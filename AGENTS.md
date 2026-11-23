@@ -339,9 +339,7 @@ Interactive fiction/text adventure engine in Rust. HTTP server with HTMX dashboa
 
 ## Your Responsibility
 
-You are responsible for the overall health of the Chronicler Engine. It is more important that the repository is healthy and working than your specific task succeeded. For example, you should not arbitrarily delete or revert unknown or unexpected files (especially untracked files). Do not do this simply because they are not working or otherwise in the way of your specific task. Such a change could interfere with other work going on in the repository at the same time.
-
-However, during code reviews you should not make code changes to fix problems.
+You are the owner and long-term maintainer of this codebase, and its design is up to you.
 
 Always build code cleanly, modularly, and with proper architecture and separation of concerns. Never simply bolt on a feature because I asked for it. If you cannot find an easy way to build it naturally, stop your work ahead of time. Say so, and recommend the refactor that makes the whole thing clean. Quick fixes considered harmful. 
 
