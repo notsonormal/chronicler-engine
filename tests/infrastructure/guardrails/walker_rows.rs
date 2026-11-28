@@ -56,10 +56,10 @@ pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
         allowed: &["application/generation/gate.rs", "test_support/"],
     },
     // Rule 13: only `job.rs` calls the narrator, the Agent runner hooks and the story
-    // memory writer, so no second route to a model call grows beside the Job. The row
+    // memory writer. So no second route to a model call grows beside the Job. The row
     // sees files, and `job.rs` holds only Job code. A method call is matched through
-    // the receiver's name (`narrator`, `agent_runner`, `story_memory_writer`), which
-    // `JobDeps` keeps.
+    // the receiver's name (`narrator`, `agent_runner`, `story_memory_writer`). `JobDeps`
+    // keeps those names.
     CallSiteRow {
         rule: 13,
         scope: "",
