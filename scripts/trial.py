@@ -274,6 +274,8 @@ def story_rows(conn, game_id):
     )
 
 
+# Copy of the SQL of `StoryReads::memory_entries_of` in `src/adapters/driven/storage/stories.rs`,
+# without its `m.id < ?` bound.
 def memory_entry_rows(conn, game_id):
     """The memory entries of the active Swipes of the Game, in the order of the prompt:
     oldest Message first, and the written order inside one Swipe."""
@@ -1020,11 +1022,13 @@ def story_memory_of(entry):
     return entry.get("memory_entries") or []
 
 
+# Copy of `estimate_tokens` in `src/application/prompting/token_budget.rs`.
 def estimate_tokens(text):
     """The engine's estimate: four characters to a token, rounded up."""
     return -(-len(text) // CHARS_PER_TOKEN)
 
 
+# Copy of `render_memory_entry` in `src/application/prompting/builders/sections.rs`.
 def render_memory_entry(memory_entry):
     """The form of a memory entry in a prompt."""
     others = f" Others: {', '.join(memory_entry['others'])}." if memory_entry["others"] else ""

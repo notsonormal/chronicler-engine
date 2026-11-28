@@ -26,17 +26,10 @@ pub enum LlmFailure {
         completion_tokens: Option<u64>,
         reasoning_tokens: Option<u64>,
     },
-    /// The answer does not fit the size its caller keeps, and a cut text is never an answer.
-    /// `stopped_at_limit` is true when the provider stopped it at the answer limit (finish
-    /// reason `length`); otherwise the answer came back longer than the caller keeps.
-    #[error(
-        "LLM answer is longer than its size limit{}",
-        LlmFailure::stopped_at_limit_suffix(*stopped_at_limit)
-    )]
-    AnswerTooLong {
-        raw_response: String,
-        stopped_at_limit: bool,
-    },
+    /// The provider stopped the answer at the answer limit (finish reason `length`), and a
+    /// cut text is never an answer.
+    #[error("LLM answer is longer than its size limit (finish_reason: length)")]
+    AnswerTooLong { raw_response: String },
     /// HTTP response carried a non-2xx status; `status`/`body` captured for forensics and retry decisions.
     #[error("LLM API returned HTTP {status}: {body}")]
     Http { status: u16, body: String },
@@ -114,10 +107,6 @@ impl LlmFailure {
             Some(reason) => format!(" (finish_reason: {reason})"),
             None => String::new(),
         }
-    }
-
-    fn stopped_at_limit_suffix(stopped_at_limit: bool) -> String {
-        Self::finish_reason_suffix(stopped_at_limit.then_some("length"))
     }
 
     fn token_counts_suffix(
@@ -292,12 +281,10 @@ impl EngineError {
                 "LLM Error: the model spent its whole token budget before writing an answer{}",
                 LlmFailure::token_counts_suffix(*completion_tokens, *reasoning_tokens)
             ),
-            EngineError::Llm(LlmFailure::AnswerTooLong {
-                stopped_at_limit, ..
-            }) => format!(
-                "LLM Error: the answer is longer than its size limit{}",
-                LlmFailure::stopped_at_limit_suffix(*stopped_at_limit)
-            ),
+            EngineError::Llm(LlmFailure::AnswerTooLong { .. }) => {
+                "LLM Error: the answer is longer than its size limit (finish_reason: length)"
+                    .to_string()
+            }
             EngineError::Llm(LlmFailure::Http { status, body }) => {
                 format!("LLM Error: HTTP {status} \u{2014} {body}")
             }

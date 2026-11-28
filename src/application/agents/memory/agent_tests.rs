@@ -384,13 +384,7 @@ fn test_an_answer_stopped_at_the_limit_fails() {
     );
 
     assert!(
-        matches!(
-            error,
-            EngineError::Llm(LlmFailure::AnswerTooLong {
-                stopped_at_limit: true,
-                ..
-            })
-        ),
+        matches!(error, EngineError::Llm(LlmFailure::AnswerTooLong { .. })),
         "a cut-off answer gives no entries: {error:?}"
     );
     assert_eq!(calls, 2);

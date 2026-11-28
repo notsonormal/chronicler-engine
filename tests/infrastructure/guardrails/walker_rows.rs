@@ -28,6 +28,7 @@ pub const GENERATION_CALLEES: &[&str] = &[
     "Narrator::narrate",
     "AgentRunner::after_narration",
     "AgentRunner::end_of_job",
+    "StoryMemoryWriter::run",
 ];
 
 // `narrator_tests.rs` is the `Narrator` seam contract, which calls its own entry point.
@@ -54,10 +55,11 @@ pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
         callees: &["TxToken::new"],
         allowed: &["application/generation/gate.rs", "test_support/"],
     },
-    // Rule 13: only `job.rs` calls the narrator and the Agent runner hooks, so no
-    // second route to a model call grows beside the Job. The row sees files, and
-    // `job.rs` holds only Job code. A method call is matched through the receiver's
-    // name (`narrator`, `agent_runner`), which `JobDeps` keeps.
+    // Rule 13: only `job.rs` calls the narrator, the Agent runner hooks and the story
+    // memory writer, so no second route to a model call grows beside the Job. The row
+    // sees files, and `job.rs` holds only Job code. A method call is matched through
+    // the receiver's name (`narrator`, `agent_runner`, `story_memory_writer`), which
+    // `JobDeps` keeps.
     CallSiteRow {
         rule: 13,
         scope: "",

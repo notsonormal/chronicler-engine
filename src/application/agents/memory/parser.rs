@@ -51,7 +51,6 @@ impl<'a> MemoryEntriesAnswer<'a> {
         if answer.stopped_at_limit {
             return Err(LlmFailure::AnswerTooLong {
                 raw_response: answer.raw_response_json.clone(),
-                stopped_at_limit: true,
             }
             .into());
         }
