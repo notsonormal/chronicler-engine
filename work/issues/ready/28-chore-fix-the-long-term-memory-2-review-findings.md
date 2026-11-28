@@ -127,3 +127,7 @@ Settled by the plan review, not asked:
 - **Outside check: no existing assertion changes, except the ones a section names.** The behaviour of sections 1 to 6 must not move, so `git diff` of `tests/http/story_memory.rs`, `assembler_tests.rs`, `narrator_tests.rs` and the Agent test files shows only the named edits, the helper of section 1 and the removed guard cases. A reviewer checks this diff.
 - `python build.py` passes, and `/verify-gate` if section 10 changed the gate.
 - The specs and Diátaxis docs that a fix makes false are updated (section 1 at least).
+
+## Answer
+
+- **Section 7 stays as it is** (Decision 1, owner, 2026-11-28). `is_new_production_clone` keeps the overlap rule: an edit inside an old clone makes it new, and an accept mark answers it. Nothing was built.
