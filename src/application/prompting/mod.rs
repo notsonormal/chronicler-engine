@@ -8,7 +8,7 @@ pub mod sanitize;
 pub mod token_budget;
 pub mod types;
 
-pub use assembler::{AssembledPrompt, PromptAssembler, PromptContext};
+pub use assembler::{AssembledPrompt, PromptAssembler, PromptContext, ReservedCut};
 pub use types::CharacterContext;
 
 #[cfg(test)]

@@ -111,18 +111,6 @@ impl Fixture {
         }
     }
 
-    fn history_of(&self, count: usize) -> Vec<StoryRow> {
-        (0..count)
-            .map(|index| StoryRow {
-                id: index as u64,
-                text: format!("Entry {index} of the story, told at length so it spends tokens."),
-                message_type: MessageType::Narration,
-                timestamp: chrono::Utc::now(),
-                ..default_story_row(MessageType::Narration)
-            })
-            .collect()
-    }
-
     fn look_around(&self) -> NarrationCase<'_> {
         self.narration(&self.history, "I look around.")
     }
@@ -217,7 +205,8 @@ fn narrate_on(
     budget: TokenBudget,
 ) -> Result<Narrated, GenerationFailure> {
     let call = CallSettings::of(&preset.parameters, budget.max_tokens, GameId(7));
-    narrator.narrate(&case.generation, &case.values, preset, &call, budget)
+    let plan = narrator.plan_cut(&case.generation, &case.values, preset, budget);
+    narrator.narrate(&case.generation, &case.values, preset, &call, budget, &plan)
 }
 
 fn sent_prompt(case: &NarrationCase, preset: &PromptPreset) -> ModelCall {
@@ -235,22 +224,6 @@ fn prompt_of(model: &ScriptedModel) -> ModelCall {
         .into_iter()
         .next()
         .expect("the narrator makes one call")
-}
-
-/// The number of the first history entry the call sends, from the
-/// `Entry <n> ...` text of `Fixture::history_of`.
-fn first_kept_entry(call: &ModelCall) -> Option<usize> {
-    let first = call
-        .parts
-        .iter()
-        .skip(2)
-        .map(|part| part.text.as_str())
-        .find(|text| text.contains("Entry "))?;
-    let digits: String = first[first.find("Entry ")? + "Entry ".len()..]
-        .chars()
-        .take_while(char::is_ascii_digit)
-        .collect();
-    digits.parse().ok()
 }
 
 // CASE narrator-posture-macros: the narrator hands the resolved perspective and tense of its values to the prompt.
@@ -839,33 +812,4 @@ fn test_every_generation_shows_the_story_memory() {
             call.parts[1].text
         );
     }
-}
-
-// CASE narrator-plan-cut-matches-the-call: the planned cut keeps the entries the call sends, with the user message and the memory entries of the call.
-#[test]
-fn test_the_planned_cut_keeps_the_entries_the_call_sends() {
-    let fixture = Fixture::new();
-    let history = fixture.history_of(2000);
-    let long_input = "I look around the room slowly. ".repeat(600);
-    let entries = scenes(300);
-    let budget = TokenBudget {
-        max_context_tokens: 8192,
-        max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-        max_tokens: 500,
-    };
-    let case = fixture
-        .narration(&history, &long_input)
-        .with_memory_entries(&entries);
-    let model = Arc::new(ScriptedModel::new().narration("Narration."));
-    let narrator = narrator(Arc::clone(&model));
-
-    let planned = narrator.plan_cut(&case.generation, &case.values, &preset(), budget);
-    narrate_on(&narrator, &case, &preset(), budget).expect("a narration is a result");
-
-    assert!(planned.kept_from() > 0, "the history is cut");
-    assert_eq!(
-        first_kept_entry(&prompt_of(&model)),
-        Some(planned.kept_from()),
-        "the call sends the history from the planned start"
-    );
 }

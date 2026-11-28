@@ -246,9 +246,9 @@ impl Job {
         self.writer.save_input(text, &start).map(|_| ())
     }
 
-    /// One load serves the history cut, the story memory writer and the narrator
-    /// call, so a Connection or preset edited during the writer call cannot move the
-    /// cut between the two. Rule 7 keeps loaded records inside one step, so the
+    /// One load serves the history plan, the story memory writer and the narrator
+    /// call. The plan is made once, before the writer call, and the narrator call
+    /// renders with it, so the writer and the narrator see one cut. Rule 7 keeps loaded records inside one step, so the
     /// writer runs inside this step and not as a step of its own in `generate`.
     fn narrate(
         &self,
@@ -298,9 +298,10 @@ impl Job {
             memory_entries: &memory_entries,
         };
 
-        let cut = self
+        let plan = self
             .narrator
             .plan_cut(&order.generation, &planned, &preset, call.budget);
+        let cut = plan.cut();
         let dropped = history.get(..cut.kept_from()).unwrap_or_default();
         let first_uncovered = dropped.len() - memory_entries.uncovered(dropped).len();
         let leaving_calls: Vec<&[StoryRow]> = cut
@@ -330,6 +331,7 @@ impl Job {
             &preset,
             &call.settings,
             call.budget,
+            &plan,
         )?;
         Ok((narrated.text, written))
     }

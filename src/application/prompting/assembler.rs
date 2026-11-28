@@ -20,6 +20,7 @@ use crate::application::prompting::builders::sections::{
     render_present_relationships, render_memory_entry, sanitize_for_prompt,
 };
 use crate::application::prompting::types::CharacterContext;
+use std::num::NonZeroUsize;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssembledPrompt {
@@ -53,28 +54,72 @@ pub struct PromptContext<'a> {
 #[derive(Default)]
 pub struct PromptAssembler;
 
+/// The history plan of one narration: the cut and the space it keeps for the
+/// `<StoryMemory>` block. A Job makes it once, before the story memory writer answers,
+/// and the narrator call renders with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReservedCut {
+    cut: HistoryCut,
+    memory_space: MemorySpace,
+}
+
+impl ReservedCut {
+    pub fn cut(&self) -> &HistoryCut {
+        &self.cut
+    }
+}
+
+/// The tokens that a history cut keeps for the `<StoryMemory>` block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemorySpace {
+    /// No block renders.
+    NoBlock,
+    /// The block renders, in at most these tokens.
+    Block(NonZeroUsize),
+}
+
+impl MemorySpace {
+    /// Zero tokens is no block.
+    pub fn of(tokens: usize) -> Self {
+        NonZeroUsize::new(tokens).map_or(Self::NoBlock, Self::Block)
+    }
+
+    pub fn tokens(self) -> usize {
+        match self {
+            Self::NoBlock => 0,
+            Self::Block(tokens) => tokens.get(),
+        }
+    }
+
+    /// The space shrunk to at most `tokens`.
+    pub fn at_most(self, tokens: usize) -> Self {
+        Self::of(self.tokens().min(tokens))
+    }
+}
+
 impl PromptAssembler {
+    /// Renders the prompt with `plan`, which `plan_cut` made from the same history.
     pub fn assemble(
         &self,
         context: &PromptContext,
         preset: &PromptPreset,
         global_rules: &[String],
         budget: TokenBudget,
+        plan: &ReservedCut,
     ) -> Result<AssembledPrompt, EngineError> {
         let (parts, max_tokens) =
-            Self::renderer(context, preset, global_rules).render_and_fit(budget)?;
+            Self::renderer(context, preset, global_rules).render_and_fit(budget, plan)?;
         Ok(AssembledPrompt { parts, max_tokens })
     }
 
-    /// The history cut that `assemble` makes for the same arguments.
     pub fn plan_cut(
         &self,
         context: &PromptContext,
         preset: &PromptPreset,
         global_rules: &[String],
         budget: TokenBudget,
-    ) -> HistoryCut {
-        Self::renderer(context, preset, global_rules).history_cut(budget)
+    ) -> ReservedCut {
+        Self::renderer(context, preset, global_rules).plan(budget)
     }
 
     fn renderer<'a>(
@@ -199,56 +244,27 @@ const LAYER_SEPARATOR: &str = "\n\n";
 /// part counts as a new part, the worst case, though it can join the last entry.
 const FIXED_USER_PARTS: usize = 2;
 
-struct CutPrompt {
-    system: String,
-    system_tokens: usize,
-    entries: Vec<PromptPart>,
-    cut: HistoryCut,
-    /// The tokens that the cut keeps for the `<StoryMemory>` block. The block renders
-    /// when this is not zero.
-    memory_space: usize,
-}
-
-/// The cut of the history, with the tokens that the cut keeps for the `<StoryMemory>` block,
-/// after the overflow guard has shrunk them.
-struct ReservedCut {
-    cut: HistoryCut,
-    memory_space: usize,
-}
-
 impl<'a> LayerRenderer<'a> {
-    fn render_and_fit(&self, budget: TokenBudget) -> Result<(Vec<PromptPart>, u32), EngineError> {
-        let CutPrompt {
-            system,
-            system_tokens,
-            entries,
-            cut,
-            memory_space,
-        } = self.cut_prompt(budget);
-        let parts = self.render_prompt(&system, &entries, &cut, memory_space);
+    fn render_and_fit(
+        &self,
+        budget: TokenBudget,
+        plan: &ReservedCut,
+    ) -> Result<(Vec<PromptPart>, u32), EngineError> {
+        let system = self.render_system_layer();
+        let system_tokens = Self::part_tokens(&system);
+        let entries = self.render_history_entries();
+        let parts = self.render_prompt(&system, &entries, &plan.cut, plan.memory_space);
 
         let tokens_after_system = Self::tokens_after_system(&parts);
         let max_tokens = budget.response_tokens(system_tokens, tokens_after_system)?;
         Ok((parts, max_tokens))
     }
 
-    fn history_cut(&self, budget: TokenBudget) -> HistoryCut {
-        self.cut_prompt(budget).cut
-    }
-
-    fn cut_prompt(&self, budget: TokenBudget) -> CutPrompt {
+    fn plan(&self, budget: TokenBudget) -> ReservedCut {
         let system = self.render_system_layer();
         let system_tokens = Self::part_tokens(&system);
         let entries = self.render_history_entries();
-        let ReservedCut { cut, memory_space } =
-            self.cut_of(&system, &entries, budget, system_tokens);
-        CutPrompt {
-            system,
-            system_tokens,
-            entries,
-            cut,
-            memory_space,
-        }
+        self.cut_of(&system, &entries, budget, system_tokens)
     }
 
     fn render_history_entries(&self) -> Vec<PromptPart> {
@@ -258,10 +274,10 @@ impl<'a> LayerRenderer<'a> {
             .collect()
     }
 
-    /// The story memory takes no room while the history fits its space and no scene
-    /// entry exists. After that the cut reserves half of the history space that it
-    /// measures with no reserve. The reserve never reads the list, so the planned cut
-    /// and the cut of the call that shows the list are one. The guard can shrink it.
+    /// The story memory takes no room while the history fits its space and no memory
+    /// entry is stored. After that the cut reserves half of the space it measures with
+    /// no reserve, and the guard can shrink it. The Job plans once, before the writer
+    /// adds entries, so the choice reads the stored entries only.
     fn cut_of(
         &self,
         system: &str,
@@ -270,22 +286,18 @@ impl<'a> LayerRenderer<'a> {
         system_tokens: usize,
     ) -> ReservedCut {
         let unreserved_space = budget.history_space(system_tokens, self.fixed_tokens());
-        let unreserved = self
-            .cut_with_reserve(system, entries, budget, system_tokens, 0)
-            .cut;
-        if self.memory_entries.entries().is_empty() && unreserved.blocks().is_empty() {
-            return ReservedCut {
-                cut: unreserved,
-                memory_space: 0,
-            };
+        let unreserved =
+            self.cut_with_reserve(system, entries, budget, system_tokens, MemorySpace::NoBlock);
+        if self.memory_entries.entries().is_empty() && unreserved.cut.blocks().is_empty() {
+            return unreserved;
         }
         // Half: a large window leaves the history its full size, and a small window
         // splits the room, so the history never drops to zero.
-        let memory_space = unreserved_space / 2;
-        self.cut_with_reserve(system, entries, budget, system_tokens, memory_space)
+        let reserve = MemorySpace::of(unreserved_space / 2);
+        self.cut_with_reserve(system, entries, budget, system_tokens, reserve)
     }
 
-    /// The cut with `reserve_tokens` kept for the `<StoryMemory>` block. The history
+    /// The cut with `reserve` kept for the `<StoryMemory>` block. The history
     /// keeps priority over the list. The overflow guard drops history only for what
     /// the prompt passes with the opening alone as the block, which stays whole. The
     /// block then gets the room that is left, up to the reserve, and it saturates at 0.
@@ -295,10 +307,10 @@ impl<'a> LayerRenderer<'a> {
         entries: &[PromptPart],
         budget: TokenBudget,
         system_tokens: usize,
-        reserve_tokens: usize,
+        reserve: MemorySpace,
     ) -> ReservedCut {
         let entry_tokens: Vec<usize> = entries.iter().map(|e| Self::part_tokens(&e.text)).collect();
-        let space = budget.history_space(system_tokens, self.fixed_tokens() + reserve_tokens);
+        let space = budget.history_space(system_tokens, self.fixed_tokens() + reserve.tokens());
         let mut cut = HistoryCut::of(&entry_tokens, space);
 
         // The overflow guard: a part outside the space (a long Player Input) can
@@ -306,13 +318,14 @@ impl<'a> LayerRenderer<'a> {
         // characters, because a token cost rounds each entry up and the sum of those
         // would drop too few.
         let allowed_chars = budget.input_limit().saturating_sub(system_tokens) * CHARS_PER_TOKEN;
-        let opening_chars = if reserve_tokens == 0 {
-            0
-        } else {
-            Self::story_memory_block(&self.opening_text(), &[])
-                .chars()
-                .count()
-                + LAYER_SEPARATOR.len()
+        let opening_chars = match reserve {
+            MemorySpace::NoBlock => 0,
+            MemorySpace::Block(_) => {
+                Self::story_memory_block(&self.opening_text(), &[])
+                    .chars()
+                    .count()
+                    + LAYER_SEPARATOR.len()
+            }
         };
         let guard_chars = allowed_chars.saturating_sub(opening_chars);
         let excess_chars = self.excess_chars(system, entries, &cut, guard_chars);
@@ -325,11 +338,16 @@ impl<'a> LayerRenderer<'a> {
         // so the rounding of a part cannot push the list over the limit.
         let room_tokens = budget.input_limit().saturating_sub(
             system_tokens
-                + Self::tokens_after_system(&self.render_prompt(system, entries, &cut, 0)),
+                + Self::tokens_after_system(&self.render_prompt(
+                    system,
+                    entries,
+                    &cut,
+                    MemorySpace::NoBlock,
+                )),
         );
         ReservedCut {
             cut,
-            memory_space: reserve_tokens.min(room_tokens),
+            memory_space: reserve.at_most(room_tokens),
         }
     }
 
@@ -341,7 +359,7 @@ impl<'a> LayerRenderer<'a> {
         cut: &HistoryCut,
         allowed_chars: usize,
     ) -> usize {
-        let parts = self.render_prompt(system, entries, cut, 0);
+        let parts = self.render_prompt(system, entries, cut, MemorySpace::NoBlock);
         // The input limit counts each part in whole tokens, so each part can round up by one.
         let rounding_chars = parts.len().saturating_sub(1) * CHARS_PER_TOKEN;
         (Self::chars_after_system(&parts) + rounding_chars).saturating_sub(allowed_chars)
@@ -387,7 +405,7 @@ impl<'a> LayerRenderer<'a> {
         system: &str,
         entries: &[PromptPart],
         cut: &HistoryCut,
-        memory_space: usize,
+        memory_space: MemorySpace,
     ) -> Vec<PromptPart> {
         let kept = entries.get(cut.kept_from()..).unwrap_or_default();
         let mut before = self.before_layers();
@@ -607,10 +625,10 @@ impl<'a> LayerRenderer<'a> {
     /// The opening is the first Message of the story, word for word. The entries that fit
     /// `memory_space` follow, oldest first: the oldest entries leave the prompt first and
     /// stay stored. An opening larger than the space stays whole, with no entries.
-    fn render_story_memory_layer(&self, memory_space: usize) -> String {
-        if memory_space == 0 {
+    fn render_story_memory_layer(&self, memory_space: MemorySpace) -> String {
+        let MemorySpace::Block(memory_space) = memory_space else {
             return String::new();
-        }
+        };
         let opening = self.opening_text();
         let rendered: Vec<String> = self
             .memory_entries
@@ -620,7 +638,7 @@ impl<'a> LayerRenderer<'a> {
             .collect();
         (0..=rendered.len())
             .map(|dropped| Self::story_memory_block(&opening, &rendered[dropped..]))
-            .find(|block| Self::layer_tokens(block) <= memory_space)
+            .find(|block| Self::layer_tokens(block) <= memory_space.get())
             .unwrap_or_else(|| Self::story_memory_block(&opening, &[]))
     }
 

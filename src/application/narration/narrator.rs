@@ -5,11 +5,12 @@ use std::sync::Arc;
 
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::prompting::token_budget::TokenBudget;
-use crate::application::prompting::{AssembledPrompt, CharacterContext, PromptAssembler, PromptContext};
+use crate::application::prompting::{
+    AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, ReservedCut,
+};
 use crate::domain::model::character::PersonaCard;
 use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
-use crate::domain::model::history_cut::HistoryCut;
 use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntries;
@@ -95,19 +96,21 @@ impl Narrator {
         context: &PromptContext,
         preset: &PromptPreset,
         budget: TokenBudget,
+        plan: &ReservedCut,
     ) -> Result<AssembledPrompt, EngineError> {
         self.assembler
-            .assemble(context, preset, &context.world.global_rules, budget)
+            .assemble(context, preset, &context.world.global_rules, budget, plan)
     }
 
-    /// The history cut that `narrate` would make for the same arguments.
+    /// The history plan that `narrate` renders with. The Job makes it from the same
+    /// values, before the story memory writer adds entries to them.
     pub fn plan_cut(
         &self,
         generation: &Generation,
         values: &NarrationValues,
         preset: &PromptPreset,
         budget: TokenBudget,
-    ) -> HistoryCut {
+    ) -> ReservedCut {
         let user_message = Self::user_message(generation, values);
         let context = Self::context(generation, values, &user_message);
         self.assembler
@@ -124,12 +127,13 @@ impl Narrator {
         preset: &PromptPreset,
         call: &CallSettings,
         budget: TokenBudget,
+        plan: &ReservedCut,
     ) -> Result<Narrated, GenerationFailure> {
         let role = generation.kind().role();
         let user_message = Self::user_message(generation, values);
         let context = Self::context(generation, values, &user_message);
         let assembled = self
-            .assemble(&context, preset, budget)
+            .assemble(&context, preset, budget, plan)
             .map_err(|e| GenerationFailure::from_engine_error(&e))?;
 
         tracing::info!("Narration LLM call (agent={})", role.agent_name());

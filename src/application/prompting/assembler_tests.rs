@@ -207,7 +207,8 @@ fn assemble_under(
     preset: &PromptPreset,
     budget: TokenBudget,
 ) -> Result<AssembledPrompt, EngineError> {
-    PromptAssembler.assemble(context, preset, &fixture.global_rules, budget)
+    let plan = PromptAssembler.plan_cut(context, preset, &fixture.global_rules, budget);
+    PromptAssembler.assemble(context, preset, &fixture.global_rules, budget, &plan)
 }
 
 fn assembled(fixture: &Fixture, context: &PromptContext, preset: &PromptPreset) -> AssembledPrompt {
@@ -1762,45 +1763,6 @@ fn test_a_small_window_splits_its_room_evenly() {
         room / 2 - LONGEST_SCENE_TOKENS - tolerance < block && block <= room / 2 + tolerance,
         "the list gets the other half: {block} of {room}"
     );
-}
-
-// CASE assembler-plan-cut-matches-the-assembly: the planned cut keeps the entries the assembled prompt holds, with a list of memory entries and without, and when a long Player Input drops more.
-#[test]
-fn test_the_planned_cut_keeps_the_entries_the_prompt_holds() {
-    let fixture = Fixture::new();
-    let history = fixture.history_of(2000);
-    let long_input = "I look around the room slowly. ".repeat(600);
-    let full = numbered_scenes(300);
-    let rows: [(&str, &MemoryEntries, TokenBudget); 3] = [
-        (
-            "I look around.",
-            MemoryEntries::none(),
-            history_size(CUTTING_HISTORY_TOKENS),
-        ),
-        (
-            "I look around.",
-            &full,
-            history_size(CUTTING_HISTORY_TOKENS),
-        ),
-        (&long_input, &full, window(8192, 500)),
-    ];
-
-    for (input, entries, budget) in rows {
-        let context = fixture
-            .context(&history, input)
-            .with_memory_entries(entries);
-
-        let planned = PromptAssembler.plan_cut(&context, &preset(), &fixture.global_rules, budget);
-        let prompt =
-            assemble_under(&fixture, &context, &preset(), budget).expect("the prompt fits");
-
-        assert!(planned.kept_from() > 0, "the history is cut");
-        assert_eq!(
-            first_kept_entry(&prompt),
-            Some(planned.kept_from()),
-            "the prompt holds the history from the planned start"
-        );
-    }
 }
 
 // CASE assembler-story-memory-size-does-not-move-the-cut: a short list and a full list leave the history start in one place.
