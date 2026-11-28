@@ -25,3 +25,10 @@ Source: `/retro` 2026-11-01, the coordinator session of layout-trials ticket 09 
 - **B.** A as well as a line in the "Decide, then build" Note of each map that names `/simple-after-plan`.
 - **C.** A line in the `AGENTS.md` section "Subagents and delegation extra rules": a brief never names a skill that starts subagents.
 - **D.** The `delegate` extension adds a note to each child's task: "You cannot start subagents."
+
+## More evidence (2026-11-28)
+
+Source: `/retro` 2026-11-28, chief-of-staff session of the unclebob-quality-tools map. The coordinator's briefs for tasks 08, 09 and 10 asked the child to run `/code-review` (two reviewer subagents).
+- **known** The `implementer` child of task 10 (session `b93a244b-…`) said: "I have no sub-agent tool in this session", and reviewed its own diff. The coordinator then ran `/code-review` itself.
+- **known** The `strong-implementer` children of tasks 08 and 09 did produce two-axis reports (`tmp/review/dup09/spec.out`). How they ran reviewers without `delegate` is not checked (guessed: one pass that wrote both axes). Either way the review was not independent of the author.
+- **inferred** The rule belongs with option C or D, and covers every skill that starts subagents, not only `/simple-after-plan`.

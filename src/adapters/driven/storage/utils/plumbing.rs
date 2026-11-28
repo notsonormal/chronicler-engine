@@ -14,7 +14,87 @@ pub(crate) fn parse_datetime(
         .map(|dt| dt.with_timezone(&chrono::Utc))
 }
 
-const LATEST_VERSION: i32 = 35;
+/// One schema step. A database whose `user_version` is below `version` runs it, and
+/// the runner then sets `user_version` to `version_after`.
+struct MigrationStep {
+    version: i32,
+    version_after: i32,
+    apply: fn(&Connection) -> Result<(), EngineError>,
+}
+
+impl MigrationStep {
+    const fn at(version: i32, apply: fn(&Connection) -> Result<(), EngineError>) -> Self {
+        Self {
+            version,
+            version_after: version,
+            apply,
+        }
+    }
+}
+
+/// A new migration is one step function at the end of this file and one entry at the end
+/// of this list, at the next version. Keep the step functions in version order:
+/// `scripts/tests/test_trial.py` reads the SQL literals of this file in source order.
+const MIGRATION_STEPS: &[MigrationStep] = &[
+    MigrationStep::at(9, create_game_story_and_preset_tables),
+    // Step 10 has always written user_version 11, so a database that ran it reports 11.
+    MigrationStep {
+        version: 10,
+        version_after: 11,
+        apply: create_world_persona_character_and_settings_tables,
+    },
+    MigrationStep::at(12, backfill_game_world_key),
+    MigrationStep::at(13, add_game_persona_and_drop_world_player_key),
+    MigrationStep::at(14, drop_world_starting_room),
+    MigrationStep::at(15, add_swipe_replay),
+    MigrationStep::at(16, add_settings_impersonate_preset),
+    MigrationStep::at(17, drop_message_sender),
+    MigrationStep::at(18, add_settings_narrative_posture),
+    MigrationStep::at(
+        19,
+        move_posture_to_world_and_game_and_presets_to_mode_registry,
+    ),
+    MigrationStep::at(
+        20,
+        add_preset_allowed_modes_and_turn_mode_registry_into_list,
+    ),
+    MigrationStep::at(21, drop_game_posture_copies),
+    MigrationStep::at(22, split_swipe_replay_into_columns),
+    MigrationStep::at(23, restore_game_posture_copies),
+    MigrationStep::at(24, add_options_autogeneration),
+    MigrationStep::at(25, add_game_display_name),
+    MigrationStep::at(26, split_swipe_steering_instruction),
+    MigrationStep::at(27, add_message_kind_swipe_state_and_game_docks),
+    MigrationStep::at(28, rebuild_story_tables_without_snapshots),
+    MigrationStep::at(29, drop_swipe_room_report),
+    MigrationStep::at(30, erase_games_for_event_record_change),
+    MigrationStep::at(31, rename_available_npc_ids_in_presets),
+    MigrationStep::at(32, rename_latest_narration_in_presets),
+    MigrationStep::at(33, move_response_length_into_system_preset),
+    MigrationStep::at(34, add_preset_parameters_and_option_count),
+    MigrationStep::at(35, create_memory_entries),
+];
+
+// A gap or a repeat in the versions would make a database skip a step or run it twice.
+const _: () = {
+    let mut index = 0;
+    while index < MIGRATION_STEPS.len() {
+        let step = &MIGRATION_STEPS[index];
+        assert!(
+            step.version <= step.version_after,
+            "a step must not set user_version below its own version"
+        );
+        if index > 0 {
+            assert!(
+                step.version == MIGRATION_STEPS[index - 1].version_after + 1,
+                "each step must follow the version the step before it sets"
+            );
+        }
+        index += 1;
+    }
+};
+
+const LATEST_VERSION: i32 = MIGRATION_STEPS[MIGRATION_STEPS.len() - 1].version_after;
 
 pub(crate) fn run_migrations(conn: &Connection) -> Result<(), EngineError> {
     migrate_up_to(conn, LATEST_VERSION)
@@ -23,46 +103,76 @@ pub(crate) fn run_migrations(conn: &Connection) -> Result<(), EngineError> {
 /// Runs the steps after the database's version, up to and including `up_to`. A
 /// test stops before a later step that erases the rows an earlier step wrote.
 pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineError> {
-    fn column_exists(conn: &Connection, table: &str, col: &str) -> bool {
-        conn.query_row(
-            "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
-            [table, col],
-            |r| r.get::<_, i64>(0),
-        )
-        .unwrap_or(0)
-            > 0
-    }
-
-    fn games_with_unknown_world(conn: &Connection) -> Result<Vec<String>, EngineError> {
-        let mut stmt = conn
-            .prepare(
-                "SELECT name FROM games \
-                 WHERE world_key NOT IN (SELECT key FROM worlds)",
-            )
-            .db_context("Migration failed")?;
-        let rows = stmt
-            .query_map([], |row| row.get::<_, String>(0))
-            .db_context("Migration failed")?;
-        rows.collect::<Result<Vec<_>, _>>()
-            .db_context("Migration failed")
-    }
-
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap_or(0);
-    let due = |step: i32| version < step && step <= up_to;
 
     // Batched to avoid one fsync per statement under default `synchronous=FULL`;
     // the single commit is still fsynced, so durability is unchanged.
     let tx = conn
         .unchecked_transaction()
         .db_context("Failed to begin migration")?;
-    let conn = &tx;
-    let exec = |sql: &str| conn.execute(sql, []).db_context("Migration failed");
 
-    if due(9) {
-        exec(
-            "CREATE TABLE IF NOT EXISTS games (
+    for due_step in MIGRATION_STEPS
+        .iter()
+        .filter(|due_step| version < due_step.version && due_step.version <= up_to)
+    {
+        (due_step.apply)(&tx)?;
+        tx.pragma_update(None, "user_version", due_step.version_after)
+            .db_context("Failed to set user_version")?;
+    }
+
+    tx.commit().db_context("Failed to commit migrations")?;
+
+    Ok(())
+}
+
+fn exec(conn: &Connection, sql: &str) -> Result<(), EngineError> {
+    conn.execute(sql, []).db_context("Migration failed")?;
+    Ok(())
+}
+
+fn column_exists(conn: &Connection, table: &str, col: &str) -> bool {
+    conn.query_row(
+        "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
+        [table, col],
+        |r| r.get::<_, i64>(0),
+    )
+    .unwrap_or(0)
+        > 0
+}
+
+fn games_with_unknown_world(conn: &Connection) -> Result<Vec<String>, EngineError> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT name FROM games \
+             WHERE world_key NOT IN (SELECT key FROM worlds)",
+        )
+        .db_context("Migration failed")?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .db_context("Migration failed")?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .db_context("Migration failed")
+}
+
+fn warn_games_with_unknown_world(
+    conn: &Connection,
+    step_version: i32,
+    outcome: &str,
+) -> Result<(), EngineError> {
+    for key in games_with_unknown_world(conn)? {
+        tracing::warn!(
+            "migration v{step_version}: game '{key}' references world_key with no matching world row; {outcome}"
+        );
+    }
+    Ok(())
+}
+
+fn create_game_story_and_preset_tables(conn: &Connection) -> Result<(), EngineError> {
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS games (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 world_name TEXT NOT NULL DEFAULT 'default',
                 world_key TEXT NOT NULL DEFAULT 'default',
@@ -70,10 +180,11 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )",
-        )?;
+    )?;
 
-        exec(
-            "CREATE TABLE IF NOT EXISTS game_state_snapshots (
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS game_state_snapshots (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 game_id INTEGER NOT NULL DEFAULT 1 REFERENCES games(id) ON DELETE CASCADE,
                 movement TEXT NOT NULL,
@@ -82,14 +193,16 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 npc_encounter_log TEXT NOT NULL,
                 created_at TEXT NOT NULL
             )",
-        )?;
+    )?;
 
-        exec(
-            "CREATE INDEX IF NOT EXISTS idx_snapshots_game_latest ON game_state_snapshots(game_id, created_at DESC)",
-        )?;
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_snapshots_game_latest ON game_state_snapshots(game_id, created_at DESC)",
+    )?;
 
-        exec(
-            "CREATE TABLE IF NOT EXISTS messages (
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 game_id INTEGER NOT NULL DEFAULT 1 REFERENCES games(id) ON DELETE CASCADE,
                 sender TEXT,
@@ -98,14 +211,18 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 active_swipe_index INTEGER NOT NULL DEFAULT 0,
                 is_deleted INTEGER NOT NULL DEFAULT 0
             )",
-        )?;
+    )?;
 
-        exec("CREATE INDEX IF NOT EXISTS idx_messages_game_id ON messages(game_id, id)")?;
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_messages_game_id ON messages(game_id, id)",
+    )?;
 
-        // `snapshot_id` is deliberately not a FOREIGN KEY: a cascade would delete
-        // a swipe whenever its snapshot is deleted.
-        exec(
-            "CREATE TABLE IF NOT EXISTS message_swipes (
+    // `snapshot_id` is deliberately not a FOREIGN KEY: a cascade would delete
+    // a swipe whenever its snapshot is deleted.
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS message_swipes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
                 swipe_index INTEGER NOT NULL,
@@ -115,10 +232,11 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 event_header TEXT,
                 UNIQUE(message_id, swipe_index)
             )",
-        )?;
+    )?;
 
-        exec(
-            "CREATE TABLE IF NOT EXISTS llm_messages (
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS llm_messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 agent_name TEXT NOT NULL,
                 backend_name TEXT NOT NULL,
@@ -131,14 +249,16 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 error_message TEXT,
                 created_at TEXT NOT NULL
             )",
-        )?;
+    )?;
 
-        exec(
-            "CREATE INDEX IF NOT EXISTS idx_llm_messages_created_at ON llm_messages(created_at DESC)",
-        )?;
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_llm_messages_created_at ON llm_messages(created_at DESC)",
+    )?;
 
-        exec(
-            "CREATE TABLE IF NOT EXISTS prompt_presets (
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS prompt_presets (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
                 preset_type TEXT NOT NULL,
@@ -150,17 +270,22 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )",
-        )?;
+    )?;
 
-        exec("CREATE INDEX IF NOT EXISTS idx_prompt_presets_type ON prompt_presets(preset_type)")?;
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_prompt_presets_type ON prompt_presets(preset_type)",
+    )?;
 
-        conn.pragma_update(None, "user_version", 9)
-            .db_context("Failed to set user_version")?;
-    }
+    Ok(())
+}
 
-    if due(10) {
-        exec(
-            "CREATE TABLE IF NOT EXISTS worlds (
+fn create_world_persona_character_and_settings_tables(
+    conn: &Connection,
+) -> Result<(), EngineError> {
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS worlds (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 key TEXT NOT NULL UNIQUE,      -- original string ID (e.g. 'redmist_estate')
                 name TEXT NOT NULL,
@@ -173,21 +298,26 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )",
-        )?;
+    )?;
 
-        exec(
-            "CREATE TABLE IF NOT EXISTS maps (
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS maps (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
                 map_data TEXT NOT NULL,         -- JSON: full serialized MapDef
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )",
-        )?;
-        exec("CREATE INDEX IF NOT EXISTS idx_maps_world ON maps(world_id)")?;
+    )?;
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_maps_world ON maps(world_id)",
+    )?;
 
-        exec(
-            "CREATE TABLE IF NOT EXISTS personas (
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS personas (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 key TEXT NOT NULL UNIQUE,      -- filename stem (e.g. 'julian')
                 name TEXT NOT NULL,
@@ -202,10 +332,11 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )",
-        )?;
+    )?;
 
-        exec(
-            "CREATE TABLE IF NOT EXISTS characters (
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS characters (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 key TEXT NOT NULL,             -- from CharacterCard.id (e.g. 'elena_voss')
                 world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
@@ -224,11 +355,15 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 updated_at TEXT NOT NULL,
                 UNIQUE(key, world_id)
             )",
-        )?;
-        exec("CREATE INDEX IF NOT EXISTS idx_characters_world ON characters(world_id)")?;
+    )?;
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_characters_world ON characters(world_id)",
+    )?;
 
-        exec(
-            "CREATE TABLE IF NOT EXISTS settings (
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS settings (
                 id INTEGER PRIMARY KEY CHECK (id = 1),  -- singleton row
                 connections TEXT NOT NULL DEFAULT '[]',  -- JSON: Vec<Connection>
                 narration_connection_id TEXT NOT NULL DEFAULT 'openrouter-gpt-4o-mini',
@@ -241,216 +376,261 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )",
-        )?;
+    )?;
 
-        conn.pragma_update(None, "user_version", 11)
-            .db_context("Failed to set user_version")?;
-    }
+    Ok(())
+}
 
-    if due(12) {
-        if !column_exists(conn, "games", "world_key") {
-            exec("ALTER TABLE games ADD COLUMN world_key TEXT NOT NULL DEFAULT ''")?;
-        }
+fn backfill_game_world_key(conn: &Connection) -> Result<(), EngineError> {
+    if !column_exists(conn, "games", "world_key") {
         exec(
-            "UPDATE games SET world_key = COALESCE(
+            conn,
+            "ALTER TABLE games ADD COLUMN world_key TEXT NOT NULL DEFAULT ''",
+        )?;
+    }
+    exec(
+        conn,
+        "UPDATE games SET world_key = COALESCE(
             (SELECT key FROM worlds WHERE worlds.name = games.world_name),
             'redmist_estate'
         ) WHERE world_key = ''",
-        )?;
+    )?;
 
-        conn.pragma_update(None, "user_version", 12)
-            .db_context("Failed to set user_version")?;
+    Ok(())
+}
+
+fn add_game_persona_and_drop_world_player_key(conn: &Connection) -> Result<(), EngineError> {
+    exec(
+        conn,
+        "ALTER TABLE games ADD COLUMN persona_key TEXT NOT NULL DEFAULT ''",
+    )?;
+    exec(
+        conn,
+        "ALTER TABLE games ADD COLUMN persona_name TEXT NOT NULL DEFAULT ''",
+    )?;
+    exec(conn, "ALTER TABLE worlds DROP COLUMN player_key")?;
+
+    Ok(())
+}
+
+fn drop_world_starting_room(conn: &Connection) -> Result<(), EngineError> {
+    if column_exists(conn, "worlds", "starting_room_id") {
+        exec(conn, "ALTER TABLE worlds DROP COLUMN starting_room_id")?;
     }
 
-    if due(13) {
-        exec("ALTER TABLE games ADD COLUMN persona_key TEXT NOT NULL DEFAULT ''")?;
-        exec("ALTER TABLE games ADD COLUMN persona_name TEXT NOT NULL DEFAULT ''")?;
-        exec("ALTER TABLE worlds DROP COLUMN player_key")?;
-        conn.pragma_update(None, "user_version", 13)
-            .db_context("Failed to set user_version")?;
+    Ok(())
+}
+
+fn add_swipe_replay(conn: &Connection) -> Result<(), EngineError> {
+    if !column_exists(conn, "message_swipes", "replay") {
+        exec(conn, "ALTER TABLE message_swipes ADD COLUMN replay TEXT")?;
     }
 
-    if due(14) {
-        if column_exists(conn, "worlds", "starting_room_id") {
-            exec("ALTER TABLE worlds DROP COLUMN starting_room_id")?;
-        }
-        conn.pragma_update(None, "user_version", 14)
-            .db_context("Failed to set user_version")?;
-    }
+    Ok(())
+}
 
-    if due(15) {
-        if !column_exists(conn, "message_swipes", "replay") {
-            exec("ALTER TABLE message_swipes ADD COLUMN replay TEXT")?;
-        }
-        conn.pragma_update(None, "user_version", 15)
-            .db_context("Failed to set user_version")?;
-    }
-
-    if due(16) {
-        if !column_exists(conn, "settings", "active_impersonate_prompt_preset_id") {
-            exec(
-                "ALTER TABLE settings ADD COLUMN active_impersonate_prompt_preset_id \
-                 TEXT NOT NULL DEFAULT 'impersonate_default'",
-            )?;
-        }
-        conn.pragma_update(None, "user_version", 16)
-            .db_context("Failed to set user_version")?;
-    }
-
-    if due(17) {
-        if column_exists(conn, "messages", "sender") {
-            exec("ALTER TABLE messages DROP COLUMN sender")?;
-        }
-        conn.pragma_update(None, "user_version", 17)
-            .db_context("Failed to set user_version")?;
-    }
-
-    if due(18) {
-        if !column_exists(conn, "settings", "narrative_perspective") {
-            exec(
-                "ALTER TABLE settings ADD COLUMN narrative_perspective \
-                 TEXT NOT NULL DEFAULT 'third'",
-            )?;
-        }
-        if !column_exists(conn, "settings", "narrative_tense") {
-            exec(
-                "ALTER TABLE settings ADD COLUMN narrative_tense \
-                 TEXT NOT NULL DEFAULT 'past'",
-            )?;
-        }
-        conn.pragma_update(None, "user_version", 18)
-            .db_context("Failed to set user_version")?;
-    }
-
-    if due(19) {
-        if !column_exists(conn, "worlds", "narrator_mode") {
-            exec("ALTER TABLE worlds ADD COLUMN narrator_mode TEXT NOT NULL DEFAULT 'novel'")?;
-        }
-        if !column_exists(conn, "worlds", "narrative_perspective") {
-            exec(
-                "ALTER TABLE worlds ADD COLUMN narrative_perspective TEXT NOT NULL DEFAULT 'third'",
-            )?;
-        }
-        if !column_exists(conn, "worlds", "narrative_tense") {
-            exec("ALTER TABLE worlds ADD COLUMN narrative_tense TEXT NOT NULL DEFAULT 'past'")?;
-        }
-
-        if !column_exists(conn, "games", "narrator_mode") {
-            exec("ALTER TABLE games ADD COLUMN narrator_mode TEXT NOT NULL DEFAULT 'novel'")?;
-        }
-        if !column_exists(conn, "games", "narrative_perspective") {
-            exec(
-                "ALTER TABLE games ADD COLUMN narrative_perspective TEXT NOT NULL DEFAULT 'third'",
-            )?;
-        }
-        if !column_exists(conn, "games", "narrative_tense") {
-            exec("ALTER TABLE games ADD COLUMN narrative_tense TEXT NOT NULL DEFAULT 'past'")?;
-        }
-        if !column_exists(conn, "games", "active_system_prompt_preset_id") {
-            exec(
-                "ALTER TABLE games ADD COLUMN active_system_prompt_preset_id \
-                 TEXT NOT NULL DEFAULT 'system_default'",
-            )?;
-        }
-        if !column_exists(conn, "games", "active_quantifier_prompt_preset_id") {
-            exec(
-                "ALTER TABLE games ADD COLUMN active_quantifier_prompt_preset_id \
-                 TEXT NOT NULL DEFAULT 'quantifier_default'",
-            )?;
-        }
-        if !column_exists(conn, "games", "active_impersonate_prompt_preset_id") {
-            exec(
-                "ALTER TABLE games ADD COLUMN active_impersonate_prompt_preset_id \
-                 TEXT NOT NULL DEFAULT 'impersonate_default'",
-            )?;
-        }
-
-        // COALESCE keeps the migration alive for a game whose world_key has
-        // no matching world row: the subquery would otherwise produce NULL and
-        // fail the NOT NULL constraint, aborting startup.
+fn add_settings_impersonate_preset(conn: &Connection) -> Result<(), EngineError> {
+    if !column_exists(conn, "settings", "active_impersonate_prompt_preset_id") {
         exec(
-            "UPDATE games SET \
+            conn,
+            "ALTER TABLE settings ADD COLUMN active_impersonate_prompt_preset_id \
+                 TEXT NOT NULL DEFAULT 'impersonate_default'",
+        )?;
+    }
+
+    Ok(())
+}
+
+fn drop_message_sender(conn: &Connection) -> Result<(), EngineError> {
+    if column_exists(conn, "messages", "sender") {
+        exec(conn, "ALTER TABLE messages DROP COLUMN sender")?;
+    }
+
+    Ok(())
+}
+
+fn add_settings_narrative_posture(conn: &Connection) -> Result<(), EngineError> {
+    if !column_exists(conn, "settings", "narrative_perspective") {
+        exec(
+            conn,
+            "ALTER TABLE settings ADD COLUMN narrative_perspective \
+                 TEXT NOT NULL DEFAULT 'third'",
+        )?;
+    }
+    if !column_exists(conn, "settings", "narrative_tense") {
+        exec(
+            conn,
+            "ALTER TABLE settings ADD COLUMN narrative_tense \
+                 TEXT NOT NULL DEFAULT 'past'",
+        )?;
+    }
+
+    Ok(())
+}
+
+fn move_posture_to_world_and_game_and_presets_to_mode_registry(
+    conn: &Connection,
+) -> Result<(), EngineError> {
+    if !column_exists(conn, "worlds", "narrator_mode") {
+        exec(
+            conn,
+            "ALTER TABLE worlds ADD COLUMN narrator_mode TEXT NOT NULL DEFAULT 'novel'",
+        )?;
+    }
+    if !column_exists(conn, "worlds", "narrative_perspective") {
+        exec(
+            conn,
+            "ALTER TABLE worlds ADD COLUMN narrative_perspective TEXT NOT NULL DEFAULT 'third'",
+        )?;
+    }
+    if !column_exists(conn, "worlds", "narrative_tense") {
+        exec(
+            conn,
+            "ALTER TABLE worlds ADD COLUMN narrative_tense TEXT NOT NULL DEFAULT 'past'",
+        )?;
+    }
+
+    if !column_exists(conn, "games", "narrator_mode") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN narrator_mode TEXT NOT NULL DEFAULT 'novel'",
+        )?;
+    }
+    if !column_exists(conn, "games", "narrative_perspective") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN narrative_perspective TEXT NOT NULL DEFAULT 'third'",
+        )?;
+    }
+    if !column_exists(conn, "games", "narrative_tense") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN narrative_tense TEXT NOT NULL DEFAULT 'past'",
+        )?;
+    }
+    if !column_exists(conn, "games", "active_system_prompt_preset_id") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN active_system_prompt_preset_id \
+                 TEXT NOT NULL DEFAULT 'system_default'",
+        )?;
+    }
+    if !column_exists(conn, "games", "active_quantifier_prompt_preset_id") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN active_quantifier_prompt_preset_id \
+                 TEXT NOT NULL DEFAULT 'quantifier_default'",
+        )?;
+    }
+    if !column_exists(conn, "games", "active_impersonate_prompt_preset_id") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN active_impersonate_prompt_preset_id \
+                 TEXT NOT NULL DEFAULT 'impersonate_default'",
+        )?;
+    }
+
+    // COALESCE keeps the migration alive for a game whose world_key has
+    // no matching world row: the subquery would otherwise produce NULL and
+    // fail the NOT NULL constraint, aborting startup.
+    exec(
+        conn,
+        "UPDATE games SET \
                narrator_mode = COALESCE((SELECT narrator_mode FROM worlds WHERE worlds.key = games.world_key), 'novel'), \
                narrative_perspective = COALESCE((SELECT narrative_perspective FROM worlds WHERE worlds.key = games.world_key), 'third'), \
                narrative_tense = COALESCE((SELECT narrative_tense FROM worlds WHERE worlds.key = games.world_key), 'past')",
+    )?;
+
+    warn_games_with_unknown_world(conn, 19, "posture defaulted to novel/third/past")?;
+
+    if !column_exists(conn, "settings", "mode_preset_registry") {
+        exec(
+            conn,
+            "ALTER TABLE settings ADD COLUMN mode_preset_registry TEXT NOT NULL DEFAULT '{}'",
         )?;
-
-        let orphans = games_with_unknown_world(conn)?;
-        for key in &orphans {
-            tracing::warn!(
-                "migration v19: game '{key}' references world_key with no matching world row; \
-                 posture defaulted to novel/third/past"
-            );
-        }
-
-        if !column_exists(conn, "settings", "mode_preset_registry") {
-            exec(
-                "ALTER TABLE settings ADD COLUMN mode_preset_registry TEXT NOT NULL DEFAULT '{}'",
-            )?;
-            // Fresh default for rows that took the '{}' default (no legacy columns).
-            exec(
-                "UPDATE settings SET mode_preset_registry = '{\"novel\":{\"system_prompt_preset_id\":\"system_default\",\"quantifier_prompt_preset_id\":\"quantifier_default\",\"impersonate_prompt_preset_id\":\"impersonate_default\"},\"interactive_fiction\":{\"system_prompt_preset_id\":\"system_if_default\",\"quantifier_prompt_preset_id\":\"quantifier_default\",\"impersonate_prompt_preset_id\":\"impersonate_default\"}}' \
+        exec(
+            conn,
+            "UPDATE settings SET mode_preset_registry = '{\"novel\":{\"system_prompt_preset_id\":\"system_default\",\"quantifier_prompt_preset_id\":\"quantifier_default\",\"impersonate_prompt_preset_id\":\"impersonate_default\"},\"interactive_fiction\":{\"system_prompt_preset_id\":\"system_if_default\",\"quantifier_prompt_preset_id\":\"quantifier_default\",\"impersonate_prompt_preset_id\":\"impersonate_default\"}}' \
                WHERE mode_preset_registry = '{}'",
-            )?;
-            exec(
-                "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.novel.system_prompt_preset_id', active_system_prompt_preset_id) \
+        )?;
+        exec(
+            conn,
+            "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.novel.system_prompt_preset_id', active_system_prompt_preset_id) \
                WHERE active_system_prompt_preset_id IS NOT NULL",
-            )?;
-            exec(
-                "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.novel.quantifier_prompt_preset_id', active_quantifier_prompt_preset_id) \
+        )?;
+        exec(
+            conn,
+            "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.novel.quantifier_prompt_preset_id', active_quantifier_prompt_preset_id) \
                WHERE active_quantifier_prompt_preset_id IS NOT NULL",
-            )?;
-            exec(
-                "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.novel.impersonate_prompt_preset_id', active_impersonate_prompt_preset_id) \
+        )?;
+        exec(
+            conn,
+            "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.novel.impersonate_prompt_preset_id', active_impersonate_prompt_preset_id) \
                WHERE active_impersonate_prompt_preset_id IS NOT NULL",
-            )?;
-            exec(
-                "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.interactive_fiction.quantifier_prompt_preset_id', mode_preset_registry->'$.novel.quantifier_prompt_preset_id')",
-            )?;
-            exec(
-                "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.interactive_fiction.impersonate_prompt_preset_id', mode_preset_registry->'$.novel.impersonate_prompt_preset_id')",
-            )?;
-        }
-
-        if column_exists(conn, "settings", "narrative_perspective") {
-            exec("ALTER TABLE settings DROP COLUMN narrative_perspective")?;
-        }
-        if column_exists(conn, "settings", "narrative_tense") {
-            exec("ALTER TABLE settings DROP COLUMN narrative_tense")?;
-        }
-        if column_exists(conn, "settings", "active_system_prompt_preset_id") {
-            exec("ALTER TABLE settings DROP COLUMN active_system_prompt_preset_id")?;
-        }
-        if column_exists(conn, "settings", "active_quantifier_prompt_preset_id") {
-            exec("ALTER TABLE settings DROP COLUMN active_quantifier_prompt_preset_id")?;
-        }
-        if column_exists(conn, "settings", "active_impersonate_prompt_preset_id") {
-            exec("ALTER TABLE settings DROP COLUMN active_impersonate_prompt_preset_id")?;
-        }
-
-        conn.pragma_update(None, "user_version", 19)
-            .db_context("Failed to set user_version")?;
+        )?;
+        exec(
+            conn,
+            "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.interactive_fiction.quantifier_prompt_preset_id', mode_preset_registry->'$.novel.quantifier_prompt_preset_id')",
+        )?;
+        exec(
+            conn,
+            "UPDATE settings SET mode_preset_registry = json_set(mode_preset_registry, '$.interactive_fiction.impersonate_prompt_preset_id', mode_preset_registry->'$.novel.impersonate_prompt_preset_id')",
+        )?;
     }
 
-    if due(20) {
-        // The column is born all-allowed on every existing row — no user value
-        // can pre-exist a column at birth.
-        if !column_exists(conn, "prompt_presets", "allowed_modes") {
-            exec(
-                "ALTER TABLE prompt_presets ADD COLUMN allowed_modes \
-                 TEXT NOT NULL DEFAULT '[\"novel\",\"interactive_fiction\"]'",
-            )?;
-        }
+    if column_exists(conn, "settings", "narrative_perspective") {
         exec(
-            "UPDATE prompt_presets SET allowed_modes = '[\"novel\"]' \
-             WHERE id = 'system_default'",
+            conn,
+            "ALTER TABLE settings DROP COLUMN narrative_perspective",
         )?;
-
-        // The RHS is evaluated against the pre-update column value (SQLite
-        // semantics). The json_type guard keeps a partially applied block safe
-        // to re-run.
+    }
+    if column_exists(conn, "settings", "narrative_tense") {
+        exec(conn, "ALTER TABLE settings DROP COLUMN narrative_tense")?;
+    }
+    if column_exists(conn, "settings", "active_system_prompt_preset_id") {
         exec(
-            "UPDATE settings SET mode_preset_registry = json_array( \
+            conn,
+            "ALTER TABLE settings DROP COLUMN active_system_prompt_preset_id",
+        )?;
+    }
+    if column_exists(conn, "settings", "active_quantifier_prompt_preset_id") {
+        exec(
+            conn,
+            "ALTER TABLE settings DROP COLUMN active_quantifier_prompt_preset_id",
+        )?;
+    }
+    if column_exists(conn, "settings", "active_impersonate_prompt_preset_id") {
+        exec(
+            conn,
+            "ALTER TABLE settings DROP COLUMN active_impersonate_prompt_preset_id",
+        )?;
+    }
+
+    Ok(())
+}
+
+fn add_preset_allowed_modes_and_turn_mode_registry_into_list(
+    conn: &Connection,
+) -> Result<(), EngineError> {
+    if !column_exists(conn, "prompt_presets", "allowed_modes") {
+        exec(
+            conn,
+            "ALTER TABLE prompt_presets ADD COLUMN allowed_modes \
+                 TEXT NOT NULL DEFAULT '[\"novel\",\"interactive_fiction\"]'",
+        )?;
+    }
+    exec(
+        conn,
+        "UPDATE prompt_presets SET allowed_modes = '[\"novel\"]' \
+             WHERE id = 'system_default'",
+    )?;
+
+    // The RHS is evaluated against the pre-update column value (SQLite
+    // semantics). The json_type guard keeps a partially applied block safe
+    // to re-run.
+    exec(
+        conn,
+        "UPDATE settings SET mode_preset_registry = json_array( \
                json_object('mode', 'novel', \
                  'system_prompt_preset_id', json_extract(mode_preset_registry, '$.novel.system_prompt_preset_id'), \
                  'quantifier_prompt_preset_id', json_extract(mode_preset_registry, '$.novel.quantifier_prompt_preset_id'), \
@@ -460,218 +640,253 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                  'quantifier_prompt_preset_id', json_extract(mode_preset_registry, '$.interactive_fiction.quantifier_prompt_preset_id'), \
                  'impersonate_prompt_preset_id', json_extract(mode_preset_registry, '$.interactive_fiction.impersonate_prompt_preset_id'))) \
              WHERE json_type(mode_preset_registry) = 'object'",
+    )?;
+
+    Ok(())
+}
+
+fn drop_game_posture_copies(conn: &Connection) -> Result<(), EngineError> {
+    // The prompt assembler stamps world posture as the sole owner; nothing
+    // reads the per-game copies.
+    if column_exists(conn, "games", "narrative_perspective") {
+        exec(conn, "ALTER TABLE games DROP COLUMN narrative_perspective")?;
+    }
+    if column_exists(conn, "games", "narrative_tense") {
+        exec(conn, "ALTER TABLE games DROP COLUMN narrative_tense")?;
+    }
+
+    Ok(())
+}
+
+fn split_swipe_replay_into_columns(conn: &Connection) -> Result<(), EngineError> {
+    // A corrupt v15 replay blob degraded the generation to a plain Retry at parse
+    // time, so the backfill skips non-JSON values. Producers never set
+    // impersonate_direction and guide together; the impersonate direction wins.
+    if !column_exists(conn, "message_swipes", "impersonated") {
+        exec(
+            conn,
+            "ALTER TABLE message_swipes ADD COLUMN impersonated INTEGER NOT NULL DEFAULT 0",
         )?;
-
-        conn.pragma_update(None, "user_version", 20)
-            .db_context("Failed to set user_version")?;
     }
-
-    if due(21) {
-        // The prompt assembler stamps world posture as the sole owner; nothing
-        // reads the per-game copies.
-        if column_exists(conn, "games", "narrative_perspective") {
-            exec("ALTER TABLE games DROP COLUMN narrative_perspective")?;
-        }
-        if column_exists(conn, "games", "narrative_tense") {
-            exec("ALTER TABLE games DROP COLUMN narrative_tense")?;
-        }
-
-        conn.pragma_update(None, "user_version", 21)
-            .db_context("Failed to set user_version")?;
+    if !column_exists(conn, "message_swipes", "steering_instruction") {
+        exec(
+            conn,
+            "ALTER TABLE message_swipes ADD COLUMN steering_instruction TEXT",
+        )?;
     }
-
-    if due(22) {
-        // A corrupt v15 replay blob degraded the generation to a plain Retry at parse
-        // time, so the backfill skips non-JSON values. Producers never set
-        // impersonate_direction and guide together; the impersonate direction wins.
-        if !column_exists(conn, "message_swipes", "impersonated") {
-            exec("ALTER TABLE message_swipes ADD COLUMN impersonated INTEGER NOT NULL DEFAULT 0")?;
-        }
-        if !column_exists(conn, "message_swipes", "steering_instruction") {
-            exec("ALTER TABLE message_swipes ADD COLUMN steering_instruction TEXT")?;
-        }
-        if column_exists(conn, "message_swipes", "replay") {
-            exec(
-                "UPDATE message_swipes \
+    if column_exists(conn, "message_swipes", "replay") {
+        exec(
+            conn,
+            "UPDATE message_swipes \
                  SET impersonated = COALESCE(json_extract(replay, '$.impersonate'), 0), \
                      steering_instruction = COALESCE(json_extract(replay, '$.impersonate_direction'), json_extract(replay, '$.guide')) \
                  WHERE replay IS NOT NULL AND json_valid(replay)",
-            )?;
-            exec("ALTER TABLE message_swipes DROP COLUMN replay")?;
-        }
-
-        conn.pragma_update(None, "user_version", 22)
-            .db_context("Failed to set user_version")?;
+        )?;
+        exec(conn, "ALTER TABLE message_swipes DROP COLUMN replay")?;
     }
 
-    if due(23) {
-        // Restore the per-game posture columns v21 dropped as write-only: the
-        // narration path now reads posture from the game, so the copies are
-        // live data again. Backfill mirrors v19.
-        if !column_exists(conn, "games", "narrative_perspective") {
-            exec(
-                "ALTER TABLE games ADD COLUMN narrative_perspective TEXT NOT NULL DEFAULT 'third'",
-            )?;
-        }
-        if !column_exists(conn, "games", "narrative_tense") {
-            exec("ALTER TABLE games ADD COLUMN narrative_tense TEXT NOT NULL DEFAULT 'past'")?;
-        }
+    Ok(())
+}
 
+fn restore_game_posture_copies(conn: &Connection) -> Result<(), EngineError> {
+    // Step 21 dropped these columns as write-only. The narration path reads
+    // posture from the game again, so the copies are live data.
+    // jscpd:ignore-start the same two columns as step 19, which step 21 dropped
+    if !column_exists(conn, "games", "narrative_perspective") {
         exec(
-            "UPDATE games SET \
+            conn,
+            "ALTER TABLE games ADD COLUMN narrative_perspective TEXT NOT NULL DEFAULT 'third'",
+        )?;
+    }
+    if !column_exists(conn, "games", "narrative_tense") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN narrative_tense TEXT NOT NULL DEFAULT 'past'",
+        )?;
+    }
+    // jscpd:ignore-end
+
+    exec(
+        conn,
+        "UPDATE games SET \
                narrative_perspective = COALESCE((SELECT narrative_perspective FROM worlds WHERE worlds.key = games.world_key), 'third'), \
                narrative_tense = COALESCE((SELECT narrative_tense FROM worlds WHERE worlds.key = games.world_key), 'past')",
-        )?;
+    )?;
 
-        let orphans = games_with_unknown_world(conn)?;
-        for key in &orphans {
-            tracing::warn!(
-                "migration v23: game '{key}' references world_key with no matching world row; \
-                 posture defaulted to third/past"
-            );
-        }
+    warn_games_with_unknown_world(conn, 23, "posture defaulted to third/past")?;
 
-        conn.pragma_update(None, "user_version", 23)
-            .db_context("Failed to set user_version")?;
-    }
+    Ok(())
+}
 
-    if due(24) {
-        // Options autogeneration follows the v19/v23 posture pattern. The options
-        // preset id is mode-agnostic; games inherit a copy from settings at creation.
-        if !column_exists(conn, "worlds", "options_always_on") {
-            exec("ALTER TABLE worlds ADD COLUMN options_always_on INTEGER NOT NULL DEFAULT 0")?;
-        }
-        if !column_exists(conn, "games", "options_always_on") {
-            exec("ALTER TABLE games ADD COLUMN options_always_on INTEGER NOT NULL DEFAULT 0")?;
-        }
-        if !column_exists(conn, "games", "active_options_prompt_preset_id") {
-            exec(
-                "ALTER TABLE games ADD COLUMN active_options_prompt_preset_id \
-                 TEXT NOT NULL DEFAULT 'options_default'",
-            )?;
-        }
-        if !column_exists(conn, "settings", "active_options_prompt_preset_id") {
-            exec(
-                "ALTER TABLE settings ADD COLUMN active_options_prompt_preset_id \
-                 TEXT NOT NULL DEFAULT 'options_default'",
-            )?;
-        }
-
+fn add_options_autogeneration(conn: &Connection) -> Result<(), EngineError> {
+    // The options preset id is mode-agnostic; games inherit a copy from settings at creation.
+    if !column_exists(conn, "worlds", "options_always_on") {
         exec(
-            "UPDATE games SET \
-               options_always_on = COALESCE((SELECT options_always_on FROM worlds WHERE worlds.key = games.world_key), 0)",
+            conn,
+            "ALTER TABLE worlds ADD COLUMN options_always_on INTEGER NOT NULL DEFAULT 0",
         )?;
-
-        let orphans = games_with_unknown_world(conn)?;
-        for key in &orphans {
-            tracing::warn!(
-                "migration v24: game '{key}' references world_key with no matching world row; \
-                 options_always_on defaulted to off"
-            );
-        }
-
-        conn.pragma_update(None, "user_version", 24)
-            .db_context("Failed to set user_version")?;
+    }
+    if !column_exists(conn, "games", "options_always_on") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN options_always_on INTEGER NOT NULL DEFAULT 0",
+        )?;
+    }
+    if !column_exists(conn, "games", "active_options_prompt_preset_id") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN active_options_prompt_preset_id \
+                 TEXT NOT NULL DEFAULT 'options_default'",
+        )?;
+    }
+    if !column_exists(conn, "settings", "active_options_prompt_preset_id") {
+        exec(
+            conn,
+            "ALTER TABLE settings ADD COLUMN active_options_prompt_preset_id \
+                 TEXT NOT NULL DEFAULT 'options_default'",
+        )?;
     }
 
-    if due(25) {
-        // The Game display name is separate from the stable generated `name`,
-        // so a rename can never disturb the uniqueness scan. Existing rows are
-        // backfilled from their key so the first render after upgrade already
-        // shows a readable label; a key that does not parse passes through.
-        if !column_exists(conn, "games", "display_name") {
-            exec("ALTER TABLE games ADD COLUMN display_name TEXT NOT NULL DEFAULT ''")?;
-        }
-        let legacy_rows: Vec<(i64, String)> = {
-            let mut stmt = conn
-                .prepare("SELECT id, name FROM games WHERE display_name = ''")
-                .db_context("Migration failed")?;
-            let rows = stmt
-                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-                .db_context("Migration failed")?;
-            rows.collect::<Result<Vec<_>, _>>()
-                .db_context("Migration failed")?
-        };
-        for (id, name) in legacy_rows {
-            let display_name = crate::domain::model::utils::game_name::default_display_name(&name);
-            conn.execute(
-                "UPDATE games SET display_name = ?1 WHERE id = ?2",
-                rusqlite::params![display_name, id],
-            )
+    exec(
+        conn,
+        "UPDATE games SET \
+               options_always_on = COALESCE((SELECT options_always_on FROM worlds WHERE worlds.key = games.world_key), 0)",
+    )?;
+
+    warn_games_with_unknown_world(conn, 24, "options_always_on defaulted to off")?;
+
+    Ok(())
+}
+
+fn add_game_display_name(conn: &Connection) -> Result<(), EngineError> {
+    // The Game display name is separate from the stable generated `name`,
+    // so a rename can never disturb the uniqueness scan.
+    if !column_exists(conn, "games", "display_name") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
+        )?;
+    }
+    let legacy_rows: Vec<(i64, String)> = {
+        let mut stmt = conn
+            .prepare("SELECT id, name FROM games WHERE display_name = ''")
             .db_context("Migration failed")?;
-        }
-
-        conn.pragma_update(None, "user_version", 25)
-            .db_context("Failed to set user_version")?;
+        let rows = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .db_context("Migration failed")?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .db_context("Migration failed")?
+    };
+    for (id, name) in legacy_rows {
+        let display_name = display_name_as_of_step_25(&name);
+        conn.execute(
+            "UPDATE games SET display_name = ?1 WHERE id = ?2",
+            rusqlite::params![display_name, id],
+        )
+        .db_context("Migration failed")?;
     }
 
-    if due(26) {
-        // The `impersonated` flag picks the owner column, so no row ends up with
-        // both: the old merged column fills that column and the split column
-        // keeps the other. The old column is dropped below, so the UPDATE runs
-        // at most once.
-        if !column_exists(conn, "message_swipes", "guide_text") {
-            exec("ALTER TABLE message_swipes ADD COLUMN guide_text TEXT")?;
-        }
-        if !column_exists(conn, "message_swipes", "impersonate_direction") {
-            exec("ALTER TABLE message_swipes ADD COLUMN impersonate_direction TEXT")?;
-        }
-        if column_exists(conn, "message_swipes", "steering_instruction") {
-            exec(
-                "UPDATE message_swipes SET \
+    Ok(())
+}
+
+// jscpd:ignore-start a frozen copy of the domain rule: it must not follow later changes to that rule
+/// `Redmist Estate_2026-09-29_1` becomes `Redmist Estate — 29 Sep 2026 (1)`; a name
+/// of any other shape stays as it is. This copy is frozen: a step that ran must
+/// not change when the domain rule for display names changes.
+fn display_name_as_of_step_25(stable_name: &str) -> String {
+    let Some((stem, ordinal)) = stable_name.rsplit_once('_') else {
+        return stable_name.to_string();
+    };
+    let Ok(ordinal) = ordinal.parse::<u32>() else {
+        return stable_name.to_string();
+    };
+    let Some((world, date)) = stem.rsplit_once('_') else {
+        return stable_name.to_string();
+    };
+    let Ok(date) = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d") else {
+        return stable_name.to_string();
+    };
+    format!("{} — {} ({})", world, date.format("%d %b %Y"), ordinal)
+}
+// jscpd:ignore-end
+
+fn split_swipe_steering_instruction(conn: &Connection) -> Result<(), EngineError> {
+    // The `impersonated` flag picks the owner column, so no row ends up with
+    // both. The old column is dropped after the UPDATE, so it runs at most once.
+    if !column_exists(conn, "message_swipes", "guide_text") {
+        exec(
+            conn,
+            "ALTER TABLE message_swipes ADD COLUMN guide_text TEXT",
+        )?;
+    }
+    if !column_exists(conn, "message_swipes", "impersonate_direction") {
+        exec(
+            conn,
+            "ALTER TABLE message_swipes ADD COLUMN impersonate_direction TEXT",
+        )?;
+    }
+    if column_exists(conn, "message_swipes", "steering_instruction") {
+        exec(
+            conn,
+            "UPDATE message_swipes SET \
                    guide_text = CASE WHEN impersonated = 0 THEN steering_instruction ELSE guide_text END, \
                    impersonate_direction = CASE WHEN impersonated = 1 THEN steering_instruction ELSE impersonate_direction END",
-            )?;
-            exec("ALTER TABLE message_swipes DROP COLUMN steering_instruction")?;
-        }
-
-        conn.pragma_update(None, "user_version", 26)
-            .db_context("Failed to set user_version")?;
-    }
-
-    if due(27) {
-        // The new columns are additive and backfill nothing. `room_report` renames
-        // today's `location_header`, so the existing rows survive with no reader
-        // picking between two columns.
-        if !column_exists(conn, "messages", "kind") {
-            exec("ALTER TABLE messages ADD COLUMN kind TEXT")?;
-        }
-        if !column_exists(conn, "message_swipes", "state") {
-            exec("ALTER TABLE message_swipes ADD COLUMN state TEXT")?;
-        }
-        if !column_exists(conn, "message_swipes", "maker") {
-            exec("ALTER TABLE message_swipes ADD COLUMN maker TEXT")?;
-        }
-        if column_exists(conn, "message_swipes", "location_header") {
-            exec("ALTER TABLE message_swipes RENAME COLUMN location_header TO room_report")?;
-        }
-        if !column_exists(conn, "games", "failure") {
-            exec("ALTER TABLE games ADD COLUMN failure TEXT")?;
-        }
-
-        // The dock is a table of its own, because the config routes write the Game
-        // record with no busy check.
-        exec(
-            "CREATE TABLE IF NOT EXISTS game_docks (\n                game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,\n                offered TEXT NOT NULL DEFAULT '[]',\n                notice TEXT\n            )",
         )?;
-
-        conn.pragma_update(None, "user_version", 27)
-            .db_context("Failed to set user_version")?;
+        exec(
+            conn,
+            "ALTER TABLE message_swipes DROP COLUMN steering_instruction",
+        )?;
     }
 
-    if due(28) {
-        // The Snapshot tables go, and so do the Games the older code saved: their
-        // Messages hold no kind and their Swipes no state and no maker, which the new
-        // records require. The two tables are rebuilt empty, because SQLite cannot
-        // add `NOT NULL` to a column in place.
-        exec("DELETE FROM game_docks")?;
-        exec("DROP TABLE IF EXISTS message_swipes")?;
-        exec("DROP TABLE IF EXISTS messages")?;
-        exec("DROP TABLE IF EXISTS game_state_snapshots")?;
-        exec("DELETE FROM games")?;
+    Ok(())
+}
 
+fn add_message_kind_swipe_state_and_game_docks(conn: &Connection) -> Result<(), EngineError> {
+    // The new columns backfill nothing. `room_report` renames `location_header`, so the
+    // existing rows survive with no reader picking between two columns.
+    if !column_exists(conn, "messages", "kind") {
+        exec(conn, "ALTER TABLE messages ADD COLUMN kind TEXT")?;
+    }
+    if !column_exists(conn, "message_swipes", "state") {
+        exec(conn, "ALTER TABLE message_swipes ADD COLUMN state TEXT")?;
+    }
+    if !column_exists(conn, "message_swipes", "maker") {
+        exec(conn, "ALTER TABLE message_swipes ADD COLUMN maker TEXT")?;
+    }
+    if column_exists(conn, "message_swipes", "location_header") {
         exec(
-            "CREATE TABLE messages (
+            conn,
+            "ALTER TABLE message_swipes RENAME COLUMN location_header TO room_report",
+        )?;
+    }
+    if !column_exists(conn, "games", "failure") {
+        exec(conn, "ALTER TABLE games ADD COLUMN failure TEXT")?;
+    }
+
+    // The dock is a table of its own, because the config routes write the Game
+    // record with no busy check.
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS game_docks (\n                game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,\n                offered TEXT NOT NULL DEFAULT '[]',\n                notice TEXT\n            )",
+    )?;
+
+    Ok(())
+}
+
+fn rebuild_story_tables_without_snapshots(conn: &Connection) -> Result<(), EngineError> {
+    // The Snapshot tables go, and so do the Games the older code saved: their
+    // Messages hold no kind and their Swipes no state and no maker, which the new
+    // records require. The two tables are rebuilt empty, because SQLite cannot
+    // add `NOT NULL` to a column in place.
+    exec(conn, "DELETE FROM game_docks")?;
+    exec(conn, "DROP TABLE IF EXISTS message_swipes")?;
+    exec(conn, "DROP TABLE IF EXISTS messages")?;
+    exec(conn, "DROP TABLE IF EXISTS game_state_snapshots")?;
+    exec(conn, "DELETE FROM games")?;
+
+    exec(
+        conn,
+        "CREATE TABLE messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 game_id INTEGER NOT NULL DEFAULT 1 REFERENCES games(id) ON DELETE CASCADE,
                 message_type TEXT NOT NULL,
@@ -679,10 +894,14 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 timestamp TEXT NOT NULL,
                 active_swipe_index INTEGER NOT NULL DEFAULT 0
             )",
-        )?;
-        exec("CREATE INDEX IF NOT EXISTS idx_messages_game_id ON messages(game_id, id)")?;
-        exec(
-            "CREATE TABLE message_swipes (
+    )?;
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_messages_game_id ON messages(game_id, id)",
+    )?;
+    exec(
+        conn,
+        "CREATE TABLE message_swipes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
                 swipe_index INTEGER NOT NULL,
@@ -696,110 +915,116 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 maker TEXT NOT NULL,
                 UNIQUE(message_id, swipe_index)
             )",
+    )?;
+
+    Ok(())
+}
+
+fn drop_swipe_room_report(conn: &Connection) -> Result<(), EngineError> {
+    // The story log derives the room it shows from each Swipe's state, so the
+    // stored room name has no reader.
+    if column_exists(conn, "message_swipes", "room_report") {
+        exec(conn, "ALTER TABLE message_swipes DROP COLUMN room_report")?;
+    }
+
+    Ok(())
+}
+
+fn erase_games_for_event_record_change(conn: &Connection) -> Result<(), EngineError> {
+    // The event record of a Swipe state changed from a Trigger reference to the
+    // whole event record, so the Games the older code saved cannot be read.
+    exec(conn, "DELETE FROM game_docks")?;
+    exec(conn, "DELETE FROM message_swipes")?;
+    exec(conn, "DELETE FROM messages")?;
+    exec(conn, "DELETE FROM games")?;
+
+    Ok(())
+}
+
+fn replace_in_preset_texts(conn: &Connection, from: &str, to: &str) -> Result<(), EngineError> {
+    for column in ["role", "instructions", "writing_style", "output_format"] {
+        exec(
+            conn,
+            &format!(
+                "UPDATE prompt_presets \
+                 SET {column} = replace({column}, '{from}', '{to}') \
+                 WHERE {column} LIKE '%{from}%'"
+            ),
         )?;
-
-        conn.pragma_update(None, "user_version", 28)
-            .db_context("Failed to set user_version")?;
     }
 
-    if due(29) {
-        // The story log derives the room it shows from each Swipe's state, so the
-        // stored room name has no reader.
-        if column_exists(conn, "message_swipes", "room_report") {
-            exec("ALTER TABLE message_swipes DROP COLUMN room_report")?;
-        }
+    Ok(())
+}
 
-        conn.pragma_update(None, "user_version", 29)
-            .db_context("Failed to set user_version")?;
+fn rename_available_npc_ids_in_presets(conn: &Connection) -> Result<(), EngineError> {
+    // The Quantifier prompt holds its id list in `<available_character_ids>`. A
+    // stored preset copy that names `<available_npc_ids>` points the model at a
+    // list that the prompt does not hold.
+    replace_in_preset_texts(conn, "available_npc_ids", "available_character_ids")
+}
+
+fn rename_latest_narration_in_presets(conn: &Connection) -> Result<(), EngineError> {
+    // The Quantifier prompt holds the newest Message in `<LatestMessage>`. A
+    // stored preset copy that names `<LatestNarration>` points the model at a
+    // block that the prompt does not hold.
+    replace_in_preset_texts(conn, "LatestNarration", "LatestMessage")
+}
+
+fn move_response_length_into_system_preset(conn: &Connection) -> Result<(), EngineError> {
+    if !column_exists(conn, "settings", "impersonate_connection_id") {
+        exec(
+            conn,
+            "ALTER TABLE settings ADD COLUMN impersonate_connection_id TEXT",
+        )?;
+    }
+    if !column_exists(conn, "settings", "options_connection_id") {
+        exec(
+            conn,
+            "ALTER TABLE settings ADD COLUMN options_connection_id TEXT",
+        )?;
     }
 
-    if due(30) {
-        // The event record of a Swipe state changed from a Trigger reference to the
-        // whole event record, so the Games the older code saved cannot be read.
-        exec("DELETE FROM game_docks")?;
-        exec("DELETE FROM message_swipes")?;
-        exec("DELETE FROM messages")?;
-        exec("DELETE FROM games")?;
-
-        conn.pragma_update(None, "user_version", 30)
-            .db_context("Failed to set user_version")?;
-    }
-
-    if due(31) {
-        // The Quantifier prompt holds its id list in `<available_character_ids>`. A
-        // stored preset copy that names `<available_npc_ids>` points the model at a
-        // list that the prompt does not hold.
-        for column in ["role", "instructions", "writing_style", "output_format"] {
-            exec(&format!(
-                "UPDATE prompt_presets \
-                 SET {column} = replace({column}, 'available_npc_ids', 'available_character_ids') \
-                 WHERE {column} LIKE '%available_npc_ids%'"
-            ))?;
-        }
-
-        conn.pragma_update(None, "user_version", 31)
-            .db_context("Failed to set user_version")?;
-    }
-
-    if due(32) {
-        // The Quantifier prompt holds the newest Message in `<LatestMessage>`. A
-        // stored preset copy that names `<LatestNarration>` points the model at a
-        // block that the prompt does not hold.
-        for column in ["role", "instructions", "writing_style", "output_format"] {
-            exec(&format!(
-                "UPDATE prompt_presets \
-                 SET {column} = replace({column}, 'LatestNarration', 'LatestMessage') \
-                 WHERE {column} LIKE '%LatestNarration%'"
-            ))?;
-        }
-
-        conn.pragma_update(None, "user_version", 32)
-            .db_context("Failed to set user_version")?;
-    }
-
-    if due(33) {
-        if !column_exists(conn, "settings", "impersonate_connection_id") {
-            exec("ALTER TABLE settings ADD COLUMN impersonate_connection_id TEXT")?;
-        }
-        if !column_exists(conn, "settings", "options_connection_id") {
-            exec("ALTER TABLE settings ADD COLUMN options_connection_id TEXT")?;
-        }
-
-        // The old render appended this same string, so a stored prompt stays byte for
-        // byte the same. A fresh database has no settings row yet: the seed writes the words.
-        if column_exists(conn, "settings", "response_length") {
-            exec(
-                "UPDATE prompt_presets \
+    // The words equal what the old render appended, so a stored prompt reads byte for
+    // byte the same. A fresh database has no settings row yet: the seed writes the words.
+    if column_exists(conn, "settings", "response_length") {
+        exec(
+            conn,
+            "UPDATE prompt_presets \
                  SET output_format = output_format || char(10) || char(10) \
                      || 'Response Length:' || char(10) \
                      || (SELECT response_length FROM settings WHERE id = 1) \
                  WHERE preset_type = 'system' AND output_format IS NOT NULL \
                    AND EXISTS (SELECT 1 FROM settings WHERE id = 1 AND response_length <> '')",
-            )?;
-            exec("ALTER TABLE settings DROP COLUMN response_length")?;
-        }
-
-        conn.pragma_update(None, "user_version", 33)
-            .db_context("Failed to set user_version")?;
+        )?;
+        exec(conn, "ALTER TABLE settings DROP COLUMN response_length")?;
     }
 
-    if due(34) {
-        if !column_exists(conn, "prompt_presets", "parameters") {
-            exec("ALTER TABLE prompt_presets ADD COLUMN parameters TEXT NOT NULL DEFAULT '{}'")?;
-        }
-        if !column_exists(conn, "prompt_presets", "option_count") {
-            exec("ALTER TABLE prompt_presets ADD COLUMN option_count INTEGER")?;
-        }
+    Ok(())
+}
 
-        conn.pragma_update(None, "user_version", 34)
-            .db_context("Failed to set user_version")?;
-    }
-
-    if due(35) {
-        // A list that grows cannot live in the Swipe state, which every Swipe copies. The
-        // entries hang on the Swipe whose cut wrote them, so a delete of its Message takes them.
+fn add_preset_parameters_and_option_count(conn: &Connection) -> Result<(), EngineError> {
+    if !column_exists(conn, "prompt_presets", "parameters") {
         exec(
-            "CREATE TABLE IF NOT EXISTS memory_entries (
+            conn,
+            "ALTER TABLE prompt_presets ADD COLUMN parameters TEXT NOT NULL DEFAULT '{}'",
+        )?;
+    }
+    if !column_exists(conn, "prompt_presets", "option_count") {
+        exec(
+            conn,
+            "ALTER TABLE prompt_presets ADD COLUMN option_count INTEGER",
+        )?;
+    }
+
+    Ok(())
+}
+
+fn create_memory_entries(conn: &Connection) -> Result<(), EngineError> {
+    // A list that grows cannot live in the Swipe state, which every Swipe copies. The
+    // entries hang on the Swipe whose cut wrote them, so a delete of its Message takes them.
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS memory_entries (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 swipe_id INTEGER NOT NULL REFERENCES message_swipes(id) ON DELETE CASCADE,
                 position INTEGER NOT NULL,
@@ -812,13 +1037,7 @@ pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineE
                 what_happened TEXT NOT NULL,
                 UNIQUE(swipe_id, position)
             )",
-        )?;
-
-        conn.pragma_update(None, "user_version", 35)
-            .db_context("Failed to set user_version")?;
-    }
-
-    tx.commit().db_context("Failed to commit migrations")?;
+    )?;
 
     Ok(())
 }

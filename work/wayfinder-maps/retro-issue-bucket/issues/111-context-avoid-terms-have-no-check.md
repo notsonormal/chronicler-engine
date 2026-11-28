@@ -30,3 +30,7 @@ Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the 
 - **known** The build named a method `LlmCallRecorder::complete_read_with_retry`. **Retry** is a glossary term with another meaning (`CONTEXT.md:73`, a new Swipe of the last Message). The word came from the ticket text: its title, "One retry frame" and "retry rules". The Standards review caught it as Mysterious Name.
 - **known** The ticket's other words, "frame", "reader" and "call record", reached `agent_system.md`. The document review caught them ("call record" is not a glossary term; `CONTEXT.md` says "LLM message").
 - **inferred** This is a glossary term used for another concept, not an *Avoid* synonym, so options A and B would not catch it. The term entered through a `work/` ticket, which no term check reads. Both reviews caught their case.
+
+## More evidence (2026-11-28)
+
+Source: `/retro` 2026-11-28, chief-of-staff session of the unclebob-quality-tools map. Task 09 added `AgentScene` and `scene_prompt.rs`. "Scene" is an *Avoid* term of **Characters present** in `CONTEXT.md`. Two per-ticket reviews passed it; only the final standards reviewer (session `816d8eda-…`) found it, and a rename round (`AgentRoomContext`, `room_context.rs`) followed.

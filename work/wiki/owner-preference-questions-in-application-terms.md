@@ -7,4 +7,6 @@
 - The rule from this: when the owner set "research and trials decide", the coordinator chooses the design details from the research, states them, and lets the trial judge. The owner gets a go or no-go on a concrete implementation, and then results. The coordinator does not ask the owner to choose a design detail by opinion.
 - The rule from this: before a question to the owner, check whether an earlier session asked it. The user messages of the charting session are the source. A broad `session_search` returned about 11,000 tokens of unrelated summaries. A read of the user messages of the three sessions that the map history names was cheaper. Give this search to a scout.
 
+- On 2026-11-28, in the duplicate-report grilling of the Uncle Bob quality tools map, three questions in this form (recommendation first, the owner's earlier words quoted, options as application behaviour) each got a one-letter answer. See [Uncle Bob quality tools map run](unclebob-quality-tools-map-run.md).
+
 Related: [Long-term memory map run](long-term-memory-map-run.md).

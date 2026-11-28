@@ -24,3 +24,8 @@ Source: `/retro` 2026-11-13, the long-term-memory-and-state session `01a1cc56` (
 ## More evidence (2026-11-22)
 
 Source: `/retro` 2026-11-22 of [Build the scene entries](../../long-term-memory-and-state/issues/17-build-scene-entries.md), retro session `e91f4262`. The coordinator ran `rm -rf tmp/review/4832b0fa-uncommitted` before the second bundle of the same tree, to avoid the refusal.
+
+## More evidence (2026-11-28)
+
+Source: `/retro` 2026-11-28, chief-of-staff session of the unclebob-quality-tools map.
+- **known** A second `--uncommitted` bundle at the same HEAD refused: "refusing to clear a directory this script did not create". The coordinator passed `--out tmp/review/wf10` and later `--out tmp/review/cos-final` by hand.

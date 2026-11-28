@@ -6,6 +6,8 @@ The one wiki of this repo. Each page is listed here with a link and a one-line s
 
 - [Long-term memory map run](long-term-memory-map-run.md): the dated log of the chief-of-staff session that works through the map Long-term memory and state.
 
+- [Uncle Bob quality tools map run](unclebob-quality-tools-map-run.md): the dated log of the sessions that work through the map Uncle Bob quality tools in build.py.
+
 ## Decisions
 
 - [The pi-note sources of `mrn-context`](pi-note-sources.md): the model and build-log notes stay; the Anthropic usage note left on 2026-11-22, because `rate-limit-wait` holds the 5h wall and the 7d wall never fired.

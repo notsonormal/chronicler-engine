@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 127.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 128.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does.
 
 ## Decisions so far
@@ -58,6 +58,8 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **97 — a worktree probe gets the API keys.** `build.py run` links the main checkout's `.env` into a linked worktree that has none, so the server reads the keys and the agent does not. The cwd route is rejected: it reads the main `data/`. [Ticket](./issues/97-worktree-probe-server-has-no-api-keys.md).
 - **96 — whole-file comment scope is intended (2026-11-14).** Decision 12 stands: the changed-lines filter and the outside-the-diff rule are rejected. Step 1 of `chronicler-comment-fixer/SKILL.md` now says the pass cleans whole files, not a diff. The user also ruled that fewer comments is the goal, so a deletion the KEEP test justifies stands, even when the comment states a real rule.
 - **118 — the prompt assembler has its own seam contract (2026-11-14).** The length cap was a symptom: `narrator_tests.rs` (1,978 lines for a 206-line `narrator.rs`) tested `PromptAssembler` through `narrate()`. The assembly cases moved, with `assembler-` ids, to `src/application/prompting/assembler_tests.rs` (58 cases, 1,482 lines), which call `assemble()` and `plan_cut()` directly. The Narrator keeps its own 27 cases (763 lines). `tests/STRATEGY.md` names the assembler as a box inside the Narrator. No guardrail change: the split-name exemption and a higher cap were not needed.
+
+- **Coordinator fix, 2026-11-28 — a delegated `/code-review` is not the end of the task.** Two of two delegates that ran `/code-review` inside a larger task ended with the review report (sessions `185df44e-…`, `d0957484-…`), though the brief said not to stop. Step 5 of `.agents/skills/code-review/SKILL.md` now ends: "When this review is one step of a larger task, the report is not your final answer. Fix the findings, run the checks again, and finish the task." Unchecked: no delegated run since. Source: [Uncle Bob quality tools map run](../../wiki/unclebob-quality-tools-map-run.md).
 
 ## Won't do
 
@@ -154,3 +156,4 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [110 — `test-pattern` cannot select the tests of a spec scenario](./issues/110-test-pattern-cannot-select-a-scenario.md)
 - [111 — The *Avoid* terms of `CONTEXT.md` have no check, so only a reviewer finds them](./issues/111-context-avoid-terms-have-no-check.md)
 - [112 — The comment finder does not read `.mjs` or `.ts` files](./issues/112-comment-finder-skips-mjs.md)
+- [128 — A seam recipe in `tests/AGENTS.md` points at a file that no longer shows the recipe](./issues/128-seam-recipe-exemplar-goes-stale.md)

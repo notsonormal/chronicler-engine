@@ -35,3 +35,8 @@ Source: `/retro` of the coordinator session of [Try the history in the ME format
 ## Recurrence (2026-11-13, long-term-memory-and-state session `01a1cc56`)
 
 - **known** `tooling.patch` was 830 KB, nearly all `work/` evidence; both reviewer briefs had to say "skip `work/` entirely".
+
+## More evidence (2026-11-28)
+
+Source: `/retro` 2026-11-28, chief-of-staff session of the unclebob-quality-tools map.
+- **known** The checkout held uncommitted work of four other efforts. Two bundles (`tmp/review/81f7462d-uncommitted`, `tmp/review/cos-final`) took the whole tree, so each reviewer brief carried a hand-made file list (`tmp/cos-scope.txt`, 39 paths) and an `awk` recipe. A `--files` option would remove this.

@@ -1,7 +1,7 @@
 # Grilling: does the CRAP report have value here, and which CC rule?
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -29,3 +29,14 @@ Evaluation: [Research: what a CRAP report shows on this codebase](./01-research-
 ## Out of scope
 
 The build of the tool. This ticket decides value and shape; a build ticket follows.
+
+## Answer
+
+Grilled with the owner on 2026-11-28 (HEAD `81f7462d`). Evidence beside asset 01: [05-crap-vs-cognitive-complexity.md](../assets/05-crap-vs-cognitive-complexity.md).
+
+1. **Value: no CRAP report, and no complexity check for now.** On 2026-10-31 (`bf3b87a5`) the production code had a median CC of 1 (`?` not counted), 15 functions at CC ≥ 10 and one at CC ≥ 15: `migrate_up_to` (CC 73, 723 lines then, 799 on 2026-11-28). The nesting guardrail (depth 3) keeps deep code out but lets long flat code through. The owner judged that agents write code that stays split up, so a CC limit is not needed now. The rejected option was a `syn` CC-limit guardrail at 15 beside `nesting.rs`.
+2. **The owner's framing, kept for later sessions:** CRAP is a separate thing from mutation testing; with full coverage CRAP = CC, so for Uncle Bob too it is a complexity limit (crapper `--threshold`), and the base of his three-tool set. The decision rests on our complexity, not on our coverage.
+3. **CC rule, threshold, coverage source, line or region coverage:** moot.
+4. **clippy `cognitive_complexity`:** not a usable limit here. The lint is in the nursery group and was never enabled, so `cognitive-complexity-threshold = 25` in `clippy.toml` did nothing. When enabled, `tracing::*` macros dominate its score (`call_chat_completions` 51 with logs, 2 without). The coordinator deleted the setting on 2026-11-28.
+
+Graduated: [Task: split `migrate_up_to` into one function per migration step](./10-task-split-migrate-up-to.md).
