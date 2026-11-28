@@ -48,14 +48,13 @@ class GatePlanTests(unittest.TestCase):
             ],
         )
 
-    def test_housekeeping_and_duplicates_are_report_only(self):
+    def test_only_housekeeping_is_report_only(self):
         report_only = [step.label for step in self.plan() if step.report_only]
         self.assertEqual(
             report_only,
             [
                 "Installing git hooks...",
                 "Removing safe worktrees and pruning stale target dirs...",
-                "Checking for duplicate code...",
             ],
         )
         # A report-only step never stops the run.

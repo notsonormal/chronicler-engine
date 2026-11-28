@@ -176,6 +176,7 @@ Interactive fiction/text adventure engine in Rust. HTTP server with HTMX dashboa
     - `world_catalogue.rs` — World catalogue — world CRUD orchestration at the application layer.
     - **agents/**
       - `mod.rs` — Agent hooks: the hook traits and the AgentRunner
+      - `room_context.rs` — The room context of an Agent prompt: the current Room, the Characters present and the recent history
       - `runner.rs` — Agent runner: the Agents of each hook, built from their configuration
       - `trait_def.rs` — Agent hook traits: one trait per hook, each giving its own kind of result
       - **memory/**
@@ -372,19 +373,20 @@ tail -n 10 "$(sed -n 's/^Full build log: //p' tmp/build-<tag>.out | head -1)"
 
 | Command | Covers | Warm cost |
 |---|---|---|
-| `python build.py clippy` | Formatting check (`cargo fmt --check`), then compile and lint of all targets with warnings as errors | ~12 s |
+| `python build.py clippy` | Formatting check (`cargo fmt --check`), then compile and lint of all targets with warnings as errors | ~19 s |
 | `python build.py test-pattern "<pattern>"` | Tests whose name contains the pattern (a substring, not a regex), in every test binary | ~3 s, depends on the pattern |
 | `python build.py test-pattern "<pattern>" --test-target <name>` | Tests whose name matches the pattern, in one test binary (`--test <name>`, or `--test-target lib` for the lib unit tests). Only that binary is rebuilt | ~6 s after a one-line edit |
-| `python build.py integration` | Every test binary, lib unit tests included, except browser, architecture and guardrails | ~21 s |
-| `python build.py guardrails` | The architecture and guardrails test binaries | ~10 s |
-| `python build.py browser` | The browser (Playwright) binary only | ~92 s |
-| `python build.py --no-browser` | The full gate without the browser tier | ~50 s |
-| `python build.py` | The full gate. It installs git hooks and removes safe-to-lose linked worktrees. Then fmt and the two doc generators (`guardrails.md`, `http_routes.md`) run. These steps rewrite tracked files (`--no-fmt` skips fmt and only checks the two docs). After that, data, doc and structure checks, Python tests, clippy, guardrails, integration, browser and packaging run | ~145 s |
+| `python build.py integration` | Every test binary, lib unit tests included, except browser, architecture and guardrails | ~77 s |
+| `python build.py guardrails` | The architecture and guardrails test binaries | ~27 s |
+| `python build.py browser` | The browser (Playwright) binary only | ~255 s (one run since 2026-11-01) |
+| `python build.py --no-browser` | The full gate without the browser tier | ~120 s |
+| `python build.py` | The full gate. It installs git hooks and removes safe-to-lose linked worktrees. Then fmt and the two doc generators (`guardrails.md`, `http_routes.md`) run. These steps rewrite tracked files (`--no-fmt` skips fmt and only checks the two docs). After that, data, doc and structure checks, Python tests, clippy, the duplicate-code gate, guardrails, integration, browser and packaging run | ~370 s |
+| `python build.py duplicates` | jscpd clones of the files changed against `main`, production first. It fails on a new production clone. `--all` lists the whole repo. The rule and the accept mark are in `docs/diataxis/reference/coding_standards/guardrails.md` | ~2 s (one run since 2026-11-14) |
 | `python build.py validate-docs` | Markdown docs and DOC anchors under `docs/`, and the source paths that `AGENTS.md`, `tests/AGENTS.md` and the other root docs name | <1 s |
 | `python build.py vale` | Vale prose rules on `docs/` and the root docs. Sentences over 25 words, paragraphs over six sentences and semicolons fail the step. The `build.py` docstring has the install command | <1 s |
 | `python build.py run` | Builds and runs the dev server | see `ENVIRONMENT.md` |
 
-Warm cost is the median of recent runs in `logs/build_history.txt`, including runs after a Rust edit. A run with no Rust change is faster (`ENVIRONMENT.md`, *Typical gate cost*). A narrow loop with `--test-target` does not compile the other test binaries. So a change to a shared API shows in `clippy` or in the full gate instead.
+Warm cost is the median of the passing runs in `logs/build_history.txt` from 2026-11-14 to 2026-11-28, including runs after a Rust edit. A duration is wall time, so it includes any wait for the build slot that other checkouts hold. A row with a "one run since" note rests on that one passing run. A run with no Rust change is faster (`ENVIRONMENT.md`, *Typical gate cost*). A narrow loop with `--test-target` does not compile the other test binaries. So a change to a shared API shows in `clippy` or in the full gate instead.
 
 `python build.py --help` lists every subcommand and flag. `ENVIRONMENT.md`: read it when a build or test run is slow, waits for the build slot, or runs out of memory. It also says where the dev server keeps its DB and reads its data.
 

@@ -40,7 +40,7 @@ Recurring HTTP/spec-test seams — the exemplar file is the documentation. Keep 
 
 - Assert what the narrator was sent → storage-backed recorder (`make_test_recorder_with_storage`, `src/test_support/fixtures.rs`) + `GameViewQuery::list_latest_llm_messages`
 - Inject a storage failure → `Storage::with_failure` + `TestOverride::internal`, exemplar `tests/http/settings.rs`
-- Wire an options agent → an `options`-type `AgentConfig` through `AgentRunner::from_configs` (`configured_runner` in test support, and `configured_runner_without` leaves one type out), exemplar `src/application/agents/options/agent_tests.rs`
+- Wire an options agent → an `options`-type `AgentConfig` through `AgentRunner::from_configs` (`configured_runner` in test support, and `configured_runner_without` leaves one type out), exemplar `src/application/agents/runner_tests.rs`
 - Observe generated options in the UI → `fetch_part(app, "options-dock")` (`tests/http/support/http_requests.rs`), which reads `GET /screen?parts=options-dock`
 
 ## STRUCTURE

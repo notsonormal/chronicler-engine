@@ -68,48 +68,26 @@ pub(crate) fn extract_characters(
 pub(crate) fn try_parse_json_full(
     response: &str,
 ) -> Result<(Vec<String>, Option<MovementJson>), String> {
-    let mut last_error = match serde_json::from_str::<QuantifierJsonResponse>(response) {
-        Ok(parsed) => {
-            tracing::debug!(
-                "[Quantifier] JSON parsed successfully: characters={:?}, movement={:?}",
-                parsed.characters_present,
-                parsed.movement
-            );
-            return Ok((parsed.characters_present, parsed.movement));
-        }
-        Err(e) => {
-            tracing::debug!("[Quantifier] Direct JSON parse failed: {}", e);
-            e.to_string()
-        }
-    };
-    if let Some(json_content) = extract_json_from_code_fence(response) {
-        match serde_json::from_str::<QuantifierJsonResponse>(&json_content) {
+    let fenced = extract_json_from_code_fence(response);
+    let shapes = [
+        ("Direct", Some(response)),
+        ("Code fence", fenced.as_deref()),
+        ("Extracted", json_object_in(response)),
+    ];
+    let mut last_error = String::new();
+    for (shape, text) in shapes {
+        let Some(text) = text else { continue };
+        match serde_json::from_str::<QuantifierJsonResponse>(text) {
             Ok(parsed) => {
                 tracing::debug!(
-                    "[Quantifier] Code fence JSON parsed: characters={:?}, movement={:?}",
+                    "[Quantifier] {shape} JSON parsed: characters={:?}, movement={:?}",
                     parsed.characters_present,
                     parsed.movement
                 );
                 return Ok((parsed.characters_present, parsed.movement));
             }
             Err(e) => {
-                tracing::debug!("[Quantifier] Code fence JSON parse failed: {}", e);
-                last_error = e.to_string();
-            }
-        }
-    }
-    if let Some(json_str) = json_object_in(response) {
-        match serde_json::from_str::<QuantifierJsonResponse>(json_str) {
-            Ok(parsed) => {
-                tracing::debug!(
-                    "[Quantifier] Extracted JSON parsed: characters={:?}, movement={:?}",
-                    parsed.characters_present,
-                    parsed.movement
-                );
-                return Ok((parsed.characters_present, parsed.movement));
-            }
-            Err(e) => {
-                tracing::debug!("[Quantifier] Extracted JSON parse failed: {}", e);
+                tracing::debug!("[Quantifier] {shape} JSON parse failed: {}", e);
                 last_error = e.to_string();
             }
         }

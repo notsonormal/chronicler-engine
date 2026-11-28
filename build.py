@@ -346,8 +346,9 @@ REGISTRY: dict[str, StepSpec] = {
             "Checking for duplicate code...",
             "python scripts/healthcheck.py duplicates",
             help=(
-                "Report duplicate-code clones, scoped to files changed vs main"
-                " (report-only; pass --all for the whole repo or --ref <ref>)."
+                "List duplicate-code clones of the files changed vs main, production first, and"
+                " fail on a new production clone (rule: guardrails.md, Duplicate-Code Gate;"
+                " --all lists the whole repo, --ref <ref> sets the base)."
             ),
         ),
         StepSpec(
@@ -592,13 +593,13 @@ def parse_args(argv=None):
                 "--all",
                 action="store_true",
                 dest="duplicates_all",
-                help="Report the whole repo instead of only changed files",
+                help="List the whole repo instead of only changed files (same gate)",
             )
             step_parser.add_argument(
                 "--ref",
                 dest="duplicates_ref",
                 default=None,
-                help="Base ref for the changed-files scope (default: main)",
+                help="Base ref the changes are measured against (default: main)",
             )
 
     args = parser.parse_args(argv)
@@ -1167,7 +1168,7 @@ def _plan_gate_steps(args) -> list[Step]:
         plan.append(_spec_step("fmt", args))
     plan += [_spec_step(_gate_step_name(name, args), args) for name in _GATE_CHECKS]
     plan += [
-        _spec_step("duplicates", args, report_only=True),
+        _spec_step("duplicates", args),
         Step(
             "Copying data and assets for deployment...",
             action=lambda ctx: _copy_deployment_assets(ctx.args),

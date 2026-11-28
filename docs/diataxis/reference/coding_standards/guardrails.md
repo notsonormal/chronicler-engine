@@ -5,11 +5,11 @@ title: Architecture Guardrails
 
 ## Overview
 
-The Chronicler Engine enforces coding standards through three complementary layers. Clippy lints work at compile time. Declarative `arch-lint` rules work at test time. Custom `syn`-based convention walkers also work at test time. A coverage exclusion policy (`cargo-llvm-cov` with `--ignore-filename-regex`) keeps the wiring/lifecycle code from being unit-tested separately from its integration tests.
+The Chronicler Engine enforces coding standards through four complementary layers. Clippy lints work at compile time. Declarative `arch-lint` rules work at test time. Custom `syn`-based convention walkers also work at test time. A duplicate-code gate in `build.py` fails on a new production clone. A coverage exclusion policy (`cargo-llvm-cov` with `--ignore-filename-regex`) keeps the wiring/lifecycle code from being unit-tested separately from its integration tests.
 
 ## 1. Clippy (Compile-Time)
 
-Clippy lints are denied at the crate root in `src/lib.rs` via `#![deny(...)]`. Tests are exempt via `#![cfg_attr(test, allow(...))]`. `cognitive-complexity-threshold` and `too-many-arguments-threshold` thresholds live in `clippy.toml`.
+Clippy lints are denied at the crate root in `src/lib.rs` via `#![deny(...)]`. Tests are exempt via `#![cfg_attr(test, allow(...))]`. Lint thresholds live in `clippy.toml`.
 
 <!-- AUTO-GUARDRAILS: clippy START -->
 | Lint | Rationale |
@@ -129,6 +129,26 @@ A row with no reason or no `rule:` field fails the generator. It fails `build.py
 ## 4. Coverage Exclusion Policy
 
 Coverage is measured via `cargo-llvm-cov` with file-level exclusions configured through the `--ignore-filename-regex` flag in `build.py`. The flag is used in preference to `#[coverage(off)]` attributes because the latter requires nightly Rust (feature `coverage_attribute`) and stable Rust compatibility is required. The excluded files and the reason for each are in `_generate_coverage_report` in `build.py`.
+
+## 5. Duplicate-Code Gate (Build-Time)
+
+The `duplicates` step of the full gate runs jscpd on the Rust files of the repository. It fails the build on a new production clone, on a broken accept mark, or when jscpd cannot run.
+
+**The rule.** A clone fails the step when it is long enough, it has a production side, and that side is new. A side is new when it overlaps a line that the branch adds against `main`. Old clones do not fail the step, but an edit inside the span of an old clone makes it new. The length floor is `NEW_CLONE_MIN_LINES` in `scripts/healthcheck.py`.
+
+Test code is the integration tests, the test-support modules and the unit-test sibling files. Everything else is production code. A clone with one production side is a production clone. A new clone on the test side alone does not fail the step.
+
+**The accept mark.** An intended duplicate is marked with jscpd's own comments, with the reason on the first one:
+
+```rust
+// jscpd:ignore-start the two agents get different retry rules next
+...
+// jscpd:ignore-end
+```
+
+jscpd then leaves the marked lines out of its report. A broken mark in a changed Rust file also fails the step. A mark is broken when the start has no reason or no end, or an end has no start.
+
+`--all` widens the printed list and does not change the rule. When the step finds no base to compare the branch with, it skips the rule and passes.
 
 ## Document References
 
