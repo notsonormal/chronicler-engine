@@ -5,12 +5,17 @@ Status: open
 
 ## Destination
 
-Each idea that the two `mrn-wiki` comparison pages say Chronicler Engine could take has a decision: adopt, reject or defer, with the evidence for it. The two pages are `comparisons/chronicler-engine-vs-willison-workflow.md` (eight ranked ideas) and `comparisons/chronicler-engine-vs-vibestack.md` (four ideas, plus the property-test note). An adopted idea leaves this map as a described change that someone can build. Building it is a later effort.
+Each idea that Chronicler Engine took from the two `mrn-wiki` comparison pages is built, or the owner drops it with a reason; and each deferred idea is checked against what brings it back. The adopted ideas are this map's tickets 11 to 36. The deferred ideas are the Watch items under Out of scope. The map closes only when no adopted idea is open, so closing it loses nothing (owner, 2026-11-28).
+
+The first half of the map, now done, decided every one of the 191 candidate ideas from `comparisons/chronicler-engine-vs-willison-workflow.md` and `comparisons/chronicler-engine-vs-vibestack.md` and the sources behind them: adopt, reject or defer, with the evidence for each.
 
 ## Notes
 
 - **Origin (owner, 2026-11-28).** The owner named the two wiki pages and asked for research tickets on them, two for each page, not run at charting. The research behind the pages already exists in the vault: for Willison, how he builds his games and projects, from eight of his repos (`raw/research-sessions/2026-11-27-willison-dev-workflow/report.md`); for VibeStack, a read of the repo at `22d3744` (`raw/research-sessions/2026-11-28-vibestack/`). This map starts from those pages and does not redo them.
 - **Redrawn (owner, 2026-11-28).** The first charting read a stale clone of the vault, found no pages, and researched the subjects again. Tickets 01 and 02 came from that mistake. They are under **Out of scope**.
+- **No filter before the owner picks (owner, 2026-11-28).** Tickets 03 to 06 covered only the ideas each page put in its "take" list, and the coordinator and researchers filtered again. The owner asked for the full list, so [List every candidate idea, with no filter](issues/08-list-every-candidate-idea.md) lists every idea from every source with who dropped it and why, and the decision ticket starts from the owner's picks.
+- **Overlap is information, not a decision (owner, 2026-11-28).** Each idea is decided here on its own merit: adopt, reject or defer. Other work that covers the same ground is listed as "also in", and it never decides the idea. Otherwise two efforts can each point at the other, and closing either one loses the idea. An adopted idea is a ticket on this map, which links the overlapping work. It is not a one-off issue: those bloat the pending list (owner, 2026-11-28). This map holds it until it is built or dropped. A deferred idea keeps its row, its reason, and what would bring it back.
+- **A pattern needs a count (owner, 2026-11-28).** One or two owner quotes show that a problem happened, not that it recurs. Weigh an idea only on counted evidence.
 - **Read the vault at its current commit.** `/workspace/mrn-wiki` was fast-forwarded to `4c2376b` on 2026-11-28. Run `git -C /workspace/mrn-wiki fetch` and compare with `origin/main` before you read, and record the vault commit that you read. The vault is read-only for this map.
 - **The pages read an older Chronicler.** Both pages read Chronicler at `4baba0a` (2026-11-11). This checkout is newer. So each ticket first checks every claim the idea rests on against `git rev-parse HEAD`, and records the gap as still there, changed, or closed. An idea whose gap has closed is reported as closed. It is not researched further.
 - **Earlier decisions in this repo.** Several ideas touch decisions that a map has already made. Read the ticket before you recommend against it: [Decide the role of the statechart skill](../statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md) rejected a test generator and trace validation with TLC in the build, and [Research: tying a TLA+ model to code](../statechart-models/issues/02-research-tying-a-tla-model-to-code.md) ranked generated tests last. A research ticket can show that a decision should be reopened. Only the owner reopens it.
@@ -23,17 +28,50 @@ Each idea that the two `mrn-wiki` comparison pages say Chronicler Engine could t
 
 <!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
+- [Decide each idea](issues/07-decide-each-idea.md) — all 191 ideas decided in six batches; 26 adopted as pending issues 28 to 53, each deferral names what brings it back, and overlap with other work is listed as "also in", never as the decision.
+- [List every candidate idea, with no filter](issues/08-list-every-candidate-idea.md) — 191 ideas (102 Willison, 89 VibeStack) in 11 themes; 17 reached a research ticket, 111 stopped at the wiki page, 49 at the coordinator and 14 at a researcher. The owner picks from it which ideas go forward. A draft of [30 groups](assets/candidate-groups.md) holds every id exactly once, so the owner can pick groups instead of 191 rows.
+- [Find which idea groups match problems from the last 60 days of sessions](issues/10-overlap-with-session-problems.md) — 622 owner sessions and 784 delegate sessions read; every group meets at least two session problems, and six recurring problems match no group (grilling load, losing the state of a map, records that go stale with the harness, the shared checkout, docs growth, model workarounds with no exit test). Both overlaps are joined per group in [one table](assets/candidate-groups-overlap.md).
+- [Find where each idea group overlaps work this repo already has](issues/09-overlap-with-existing-work.md) — 120 matches across the 30 groups: 12 groups have the same idea in existing work, 7 cover part of it, 5 meet a decision against (for example Won't do 09 on a minimal `AGENTS.md`), 5 only a related problem, and group 2 (how the owner reads a change) has no match.
+- [Research: the review ideas from the Willison comparison](issues/03-willison-review-ideas.md) — all three gaps are still open at `1fa05a1`; recommends a cross-family judge for P1 findings only, from a frozen findings file; screenshots of render-visible changes in the ticket's `assets/`, not `tmp/`; and a spec-and-doc-diff-first line in both after-plan workflows. A reviewer run costs a median of $1.22.
+- [Research: the process and safety ideas from the Willison comparison](issues/04-willison-process-ideas.md) — all five gaps are open at `aa715e6`; recommends deferring the failing-test proof to retro ticket 23 (deferred by the owner), rejecting a baseline build at each session start (the `--no-browser` gate takes about 130 s, not the ~50 s in `AGENTS.md`, and it shares the build slot), rewording the commit-approval rule and restoring the denies for destructive git commands, a `prepare-commit-msg` hook that names the model, and one report-only clean-install step.
+- [Research: the model and property checks from the VibeStack comparison](issues/06-vibestack-model-checks.md) — at `aa715e6`, a TLC run of "a Job always ends" takes 5 s and 246 MiB but finds three faults in the model, so liveness is deferred; recommends adopting the TLC coverage report (2 s); the driver protocol stays rejected (statechart ticket 04); `proptest` is used in one file and is worth adding for `HistoryCut`.
+- [Research: catch spec drift under a model rule, from the VibeStack comparison](issues/05-vibestack-spec-drift.md) — the gap is open at `1fa05a1`: 17 rules of `VerifyGate.tla` quote 28 spec fragments, and one quote has already drifted from scenario 46.5 with no warning; recommends a warning-only text search in `scripts/verify_coverage.py`; the decision belongs to the open retro ticket [A rule quote in a TLA+ model drifts from its spec scenario, and no check finds it](../retro-issue-bucket/issues/105-rule-quote-drifts-from-the-spec.md), and it means reopening part of statechart ticket 04.
+
 ## Not yet specified
 
-- **The decision on each idea.** After each research ticket, the owner decides adopt, reject or defer for each idea it covers. Whether that takes one grilling ticket for each research ticket, or one for the whole map, depends on how many ideas survive the check against HEAD.
-- **How an adopted idea leaves the map.** A one-off issue in `work/issues/pending/`, a ticket on an open map that owns the area (for example a verify-gate change), or a new map. This depends on the size of each adopted idea.
-- **Ideas that overlap across the two pages.** Both pages touch review and checks: Willison's idea 2 (put back a failing-test step) and VibeStack's witness goals both ask whether a check can fail. The decision tickets may merge such ideas.
 - **The wiki pages after the decisions.** Whether the vault pages get a note of what Chronicler adopted is a vault edit, outside this repo. The owner decides whether a later effort does it.
 
 ## Out of scope
 
 - [Research: what VibeStack does, against Chronicler Engine](issues/01-vibestack.md) — resolved before the redraw. It is an independent second reading of VibeStack at `2c8af93` (2026-11-28), newer than the vault's `22d3744`. Tickets 05 and 06 may cite it for a VibeStack fact. Out of scope because it researches VibeStack itself, which the vault had already done.
 - [Research: Simon Willison's workflow, against Chronicler Engine's build practice](issues/02-willison-workflow.md) — resolved before the redraw. It reads his essays, not how he builds his games and projects, which is what the owner wanted and what the vault page already holds. Kept as history only.
-- **Building any adopted idea.** A later effort, per idea.
 - **Editing the `mrn-wiki` vault.** Read-only for this map.
 - **Adopting VibeStack itself.** Both the vault page and ticket 01 say its proofs, codegen and toolchain are TypeScript-only. The page's "Leave" list (codegen from the model, a Quint port, the stack, its autonomy stance) is out of scope.
+- Watch: Balance numbers (group 17): the game has none yet. Back when a system with numbers lands, such as combat or resources.
+- Watch: W-42, human play is the judge: the owner does not play by hand (fable audit D16). Back when the owner plays.
+- Watch: W-24, W-25, phone and desktop sizes and a debug API for scripted playthroughs: back when the dashboard must work on a phone.
+- Watch: V-10, random browser exploration: back when the browser tier is fast enough to carry it (92 to 210 s today).
+- Watch: V-14, a nightly run: back when a test is too slow for the gate.
+- Watch: W-2, W-6, a second family reviews every change: back when ticket 18 shows the second family catches findings the first missed.
+- Watch: W-20, W-21, W-66, video demos, contact sheets, streamed evidence: back when a screenshot cannot show a change.
+- Watch: V-19, the text tie for the 611 `SCENARIO` tags: back when ticket 28 has run for a while without false warnings.
+- Watch: V-20, a ledger of reviewed rules: back when ticket 28 exists, since its fingerprints are the base.
+- Watch: V-36, note each rule a check forced: back when TLC forces new rules into the gate model.
+- Watch: V-21, a Job always ends: back when ticket 31 lands.
+- Watch: V-34 and the witness half of V-23: back when coverage shows steps never reached.
+- Watch: V-30, a lossy-network model: back when a bug from a repeated request appears. Not checked whether the model already repeats requests.
+- Watch: W-46, trim the skills by hand: back when a count shows the skill list costs context or misleads.
+- Watch: V-55, fix root causes: back when a review count shows symptom fixes.
+- Watch: V-49, restate the goal: back when a count shows agents drift from the goal.
+- Watch: V-65, give up after five rounds: back when a count shows agents loop on one gate failure.
+- Watch: V-71, a structured build report: back when a count shows agents misread the build log.
+- Watch: V-72, V-73, check only what a change reaches and remember a pass: back when the build-slot waits are counted.
+- Watch: V-79, V-80, V-81, V-82: back when a count shows the problem. Correction after the decision: `python build.py duplicates` already finds copied code with jscpd, so V-79 is partly in place.
+- Watch: V-74, operations as typed subcommands: back when a count shows trouble from the loose scripts.
+- Watch: V-87, a hard deny on editing check files: back when the rule of ticket 24 is broken.
+- Watch: W-69, a sandbox with test-only keys: back when the container setup is known.
+- Watch: W-73, spend per session and a hard budget cap: back when a count shows spending the owner did not expect.
+- Watch: W-28, one living design spec: back when a count shows settled decisions coming back.
+- Watch: W-94, W-95, a walkthrough of each change: back when a count shows the owner asking what a change did.
+- Watch: W-100, named risk levels: back when a kind of work gets the wrong weight of review.
+- Watch: W-8, how much of a change the owner reads (batch 2 left it open): back when a fault reaches the code that the owner's reading would have caught. No count today; the known weakened test passed two agent reviews and is in ticket 24.

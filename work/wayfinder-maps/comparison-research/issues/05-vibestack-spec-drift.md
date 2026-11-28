@@ -1,7 +1,7 @@
 # Research: catch spec drift under a model rule, from the VibeStack comparison
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -22,3 +22,17 @@ The vault page `comparisons/chronicler-engine-vs-vibestack.md` ("Take", idea 1) 
 `assets/research-vibestack-spec-drift.md`: the claim check against HEAD, the count of quoted sentences, the design options with their cost, how the idea stands against ticket 04 of the statechart map, and a recommendation. Then a short list of questions for the owner.
 
 ## Answer
+
+**The page's claim holds at HEAD, and the gap is still open** (known, `1fa05a1c`). `verify-gate` hashes 53 Rust functions and no spec text. Nothing reads the quotes: `check.py` names no `docs/specs/` path, and `verify_coverage.py` reads only Rust. The page's numbers moved: the model is 742 lines with 43 actions, not 691 and 34.
+
+**The drift is not hypothetical.** `RunEndReasons` quotes "a model whose story memory writer call fails", and `story_memory.md` 46.5 now says "fails on both tries". Nothing warned. That is the second instance: the first, at 41.27, only a document review found.
+
+**The count.** 17 rules carry 28 quoted fragments over 20 scenarios in 10 files. 22 fragments are exact, 5 elide with `...`, 7 span two comment lines, 1 holds an inner quote, and 2 rules cite no scenario number. So ticket 105's "the quotes have one form" is false at HEAD.
+
+**A text search costs one warning, and it is true.** Splitting each fragment on `...` and searching the cited file reports exactly the `story_memory.md` drift and nothing else. That shape also survives a renumber, which a scenario-block hash does not.
+
+**Against ticket 04.** I agree that the idea is narrower than the rejected pairing validator: it asserts no coverage and adds no id to a doc. I disagree that this settles it: 04's fog line says "No validator" without separating drift from pairing, so the check needs a reopening, not an exemption. It is consistent with 04's Q5, which chose a warning for the code side.
+
+**Recommendation (not a decision).** Adopt the text search as a warning, recorded by `record`, inside `scripts/verify_coverage.py`. Reject the block hash first. Answer ticket 105 first, because it already asks this question.
+
+[the pack](../assets/research-vibestack-spec-drift.md)

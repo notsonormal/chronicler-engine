@@ -1,7 +1,7 @@
 # Research: the model and property checks from the VibeStack comparison
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -28,3 +28,27 @@ The vault page `comparisons/chronicler-engine-vs-vibestack.md` names more checks
 `assets/research-vibestack-model-checks.md`: for each item, the claim check against HEAD, the shape of the check, the cost, any earlier decision it touches, and a recommendation. Then a short list of questions for the owner.
 
 ## Answer
+
+Read at Chronicler `aa715e6f` and the vault at `4c2376b`. The fetch showed that `origin/main` did not move.
+The working tree holds only sibling-ticket edits, and no file this ticket cites differs from HEAD.
+The model grew since the page: 691 to 742 lines, 34 to 36 actions, 24 to 25 mutants, 53 hashed functions.
+
+- **Liveness, idea 2. Claim check: still there.** `SKILL.md` still lists "a Job always ends" as left out, and no `PROPERTY` states it.
+- **Liveness, result.** TLC on copies under `tmp/cr06/` took 5.0 s and 246 MiB, so the cost fits the 2 GiB note.
+- **Liveness, result.** The rule does not hold. A cut Job can loop in writer calls forever, and the code bounds that loop.
+- **Liveness, result.** A Job cut during a model call ends only when the call answers, so the rule assumes the LLM answers.
+- **Liveness, result.** `WF_` must name each step. On a disjunction, TLC reports a cycle that no Job's step takes.
+- **Liveness, recommendation: defer.** The rule is one line, but its repairs are model work in a hashed file, so it needs its own ticket.
+- **Witness goals, idea 3. Claim check: still there.** The 10 fixed paths remain, and they already fail when the model drops one.
+- **Witness goals, result.** Each scenario also checks every INVARIANT along its path, which the page does not claim.
+- **Witness goals, result.** `-coverage 1` works on a config copy: 2.0 s, 123 MiB, and a never-taken action shows `0:0`.
+- **Witness goals, recommendation: adopt the coverage report, defer reachability goals.** The report catches a guard that never allows its action, and a reachability goal is liveness again.
+- **Driver protocol, idea 4. Claim check: still there.** Ticket 04 still rejects it, and ticket 02's trigger is met by the letter at 36 actions.
+- **Driver protocol, result.** `BusyRegistry::hold` is private, so the seam is `GameWriter` and `Job::start`.
+- **Driver protocol, result.** No read seam carries the holder, the failure line or the Options failure, so a `{state}` line needs a new projection that can drift.
+- **Driver protocol, recommendation: reject.** `check.py` writes the path to a break, and the skill already asks an agent to replay it as a tier-1 test.
+- **Property tests, the page's Penner note. Claim check: still there.** `proptest` is used in one file, one block and 7 tests, against 26 unit-test files in `domain/model/`.
+- **Property tests, recommendation: adopt for `HistoryCut` and defer the rest.** Its doc comments already state two properties, and `Budget::parse` has no allowed home today.
+
+The four open questions for the owner are at the end of the pack.
+[the pack](../assets/research-vibestack-model-checks.md)

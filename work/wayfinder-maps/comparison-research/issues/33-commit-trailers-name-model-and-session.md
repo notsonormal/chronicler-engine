@@ -1,0 +1,17 @@
+# Each agent commit names its model and its pi session
+
+Type: task
+Status: open
+Blocked by:
+
+Source: the decision of [ticket 07 of the comparison-research map](07-decide-each-idea.md), batch 5 (owner, 2026-11-28). The idea comes from [the full list of candidate ideas](../assets/candidate-ideas.md). Ids W-51 and W-54 (Willison's agent commits carry a `Co-Authored-By:` trailer that names the model, and link the agent session).
+
+## The idea
+
+A `prepare-commit-msg` hook, installed by `scripts/install_git_hooks.py`, adds two trailers to a commit made inside a pi session: the model (`PI_MODEL`, with `PI_PROVIDER`) and the session id (`PI_SESSION_ID`). Both variables are set by the harness (known, 2026-11-28). A commit made outside pi gets no trailer. A later retro can then find the session behind any commit.
+
+At `aa715e6`, none of 949 commits names a model; two `Co-authored-by` lines name the harness "Sisyphus" ([research: the process ideas](04-willison-process-ideas.md)).
+
+## Not yet decided
+
+The trailer names, and whether a delegate's commit names the delegate's session or the parent's.

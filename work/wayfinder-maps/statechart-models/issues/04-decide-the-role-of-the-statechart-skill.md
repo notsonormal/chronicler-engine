@@ -109,3 +109,4 @@ The owner pointed at the practice of Lauren Tan (@poteto), the author of pstack,
 | Provenance | A copy by hand from `2776ddd2`, with no lock entry. |
 
 **New tickets.** [06](06-task-set-up-the-toolchain-and-the-pstack-skills.md), [07](07-task-write-the-verify-skill-of-the-gate.md), [09](09-grilling-decide-the-gaps-and-the-verify-skill.md), and [08](08-task-add-the-staleness-warning.md), which waits for 09.
+- 2026-11-28 (owner, via the comparison-research map): the rejection of a validator is reopened for one case only, a warning-only check that each spec fragment a rule quotes still appears in the spec. See [ticket 28](../../comparison-research/issues/28-warn-when-a-quoted-spec-sentence-changes.md). Pairing and coverage checks stay rejected.

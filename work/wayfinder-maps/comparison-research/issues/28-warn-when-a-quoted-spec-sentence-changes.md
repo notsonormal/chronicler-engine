@@ -1,0 +1,22 @@
+# Warn when a spec sentence that a TLA+ rule quotes changes
+
+Type: task
+Status: open
+Blocked by:
+
+Source: the decision of [ticket 07 of the comparison-research map](07-decide-each-idea.md), batch 3 (owner, 2026-11-28). The idea comes from [the full list of candidate ideas](../assets/candidate-ideas.md). Id V-18 (VibeStack's `spec/lock.json` fingerprints each rule's prose, and a changed rule is listed for review).
+
+## The idea
+
+A warning-only text search, inside `scripts/verify_coverage.py`, that each fragment a rule of `.agents/skills/verify-gate/model/VerifyGate.tla` quotes from `docs/specs/` still appears in the spec. At `1fa05a1`, 17 rules quote 28 fragments, and one has drifted: the model quotes "writer call fails" for scenario 46.5 of `story_memory.md`, which now says "fails on both tries".
+
+## Reopens an earlier decision
+
+[Decide the role of the statechart skill](../../statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md) rejected a validator without separating drift detection from pairing. The owner reopened that part for this warning on 2026-11-28.
+
+## Also in
+
+These records cover nearby ground. They do not decide this ticket.
+
+- [A rule quote in a TLA+ model drifts from its spec scenario, and no check finds it](../../retro-issue-bucket/issues/105-rule-quote-drifts-from-the-spec.md).
+- [Research: catch spec drift](05-vibestack-spec-drift.md) and [its pack](../assets/research-vibestack-spec-drift.md): the counts and the shapes of the quotes.
