@@ -206,6 +206,7 @@ ROOT_DOCS: tuple[str, ...] = (
     "CODING_STANDARDS.md",
     "CONTEXT.md",
     "ENVIRONMENT.md",
+    "VISION.md",
 )
 
 # Auto-generated docs exempt from LINE_CITATION. Their line numbers are emitted

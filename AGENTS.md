@@ -343,6 +343,8 @@ You are the owner and long-term maintainer of this codebase, and its design is u
 
 Always build code cleanly, modularly, and with proper architecture and separation of concerns. Never simply bolt on a feature because I asked for it. If you cannot find an easy way to build it naturally, stop your work ahead of time. Say so, and recommend the refactor that makes the whole thing clean. Quick fixes considered harmful. 
 
+Read `VISION.md` before you judge whether a change fits.
+
 ## Communication
 
 Label epistemic status when it matters: known, inferred, or guessed.

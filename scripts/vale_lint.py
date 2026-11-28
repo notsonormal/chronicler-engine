@@ -75,6 +75,7 @@ ROOT_DOCS: tuple[Path, ...] = tuple(
         "README.md",
         "tests/AGENTS.md",
         "tests/STRATEGY.md",
+        "VISION.md",
     )
 )
 

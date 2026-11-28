@@ -37,7 +37,7 @@ Chronicler belongs to the same family as SillyTavern and Marinara Engine. The au
 - **Rendering:** the server renders every part of the screen as an HTML fragment. The Askama templates are in Rust source (`src/adapters/driving/http/`). HTMX loads the parts into a static shell (`assets/index.html`). The styles are plain CSS in `assets/`. No JavaScript framework. The rules of the shell are in `docs/diataxis/reference/frontend/dashboard.md`.
 - **Terminology:** product copy uses the names in `CONTEXT.md` (Game, World, Persona, Character, Message, Swipe, Action, Autoplay run) and no competing word.
 - **Devices:** desktop first. A phone layout is wanted, but not built yet.
-- **Open decisions:** how much of the tuning surface a released player sees. Whether a release needs accounts or stays a local install.
+- **Release:** a release stays a local install with no accounts, and every player sees every tab.
 
 ## Brand Commitments
 
