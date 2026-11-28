@@ -86,7 +86,6 @@ fn answer_entry(from: u64, to: u64) -> serde_json::Value {
     })
 }
 
-/// One JSON answer, with the `from` and `to` the model gives for each scene.
 fn answer(scenes: &[(u64, u64)]) -> String {
     let entries: Vec<_> = scenes
         .iter()
@@ -95,7 +94,6 @@ fn answer(scenes: &[(u64, u64)]) -> String {
     json!({ "entries": entries }).to_string()
 }
 
-/// The entry the engine keeps for the scene the model started at `answered_from`.
 fn kept_entry(answered_from: u64, from: u64, to: u64) -> MemoryEntry {
     MemoryEntry {
         from,
@@ -122,7 +120,6 @@ fn entries_of(model: ScriptedModel) -> Vec<MemoryEntry> {
     run_with(&Arc::new(model), Some(&previous_entry())).expect("a good answer gives entries")
 }
 
-/// A model that gives the same answer on both tries.
 fn twice(answer: impl Into<String>) -> ScriptedModel {
     let answer = answer.into();
     ScriptedModel::new()
@@ -468,7 +465,8 @@ fn test_a_refused_try_is_recorded_with_its_failure_text() {
         .map(|call| (call.agent_name.as_str(), call.error_message.as_deref()))
         .collect();
     let refused = Some(
-        "LLM Error: unexpected response format (expected scene starts that are Messages of the call, in story order)",
+        "LLM Error: unexpected response format (expected scene starts that are Messages of the call, in story order): \
+         scene start #14 is no Message of the call",
     );
     assert_eq!(failures, vec![("memory", refused), ("memory", refused)]);
 }
@@ -492,4 +490,128 @@ fn test_a_good_second_try_is_recorded_after_the_refused_one() {
     assert_eq!(recorded[1].agent_name, "memory");
     assert!(recorded[1].error_message.is_none());
     assert_eq!(recorded[1].parsed_response, good);
+}
+
+const MEASURED_ANSWERS: &str =
+    "work/wayfinder-maps/long-term-memory-and-state/assets/scene-entries";
+const MEASURED_ANSWER_COUNT: usize = 25;
+
+/// One complete writer answer, recorded in a JSON file under `MEASURED_ANSWERS`: the
+/// Messages the call held, the raw answer, and the scenes the reader that the file was
+/// checked with kept from it.
+struct MeasuredAnswer {
+    path: std::path::PathBuf,
+    first: u64,
+    last: u64,
+    answer: String,
+    recorded_entries: Vec<serde_json::Value>,
+}
+
+fn measured_answer_files(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+    for item in std::fs::read_dir(dir).expect("the folder of the measured answers reads") {
+        let path = item.expect("a folder item reads").path();
+        if path.is_dir() {
+            measured_answer_files(&path, found);
+        } else if path
+            .extension()
+            .is_some_and(|extension| extension == "json")
+        {
+            found.push(path);
+        }
+    }
+}
+
+/// The recorded answers that end normally. A cut-off answer has its own case.
+fn measured_answers() -> Vec<MeasuredAnswer> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(MEASURED_ANSWERS);
+    let mut paths = Vec::new();
+    measured_answer_files(&root, &mut paths);
+    paths.sort();
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let text = std::fs::read_to_string(&path).expect("a measured answer reads");
+            let call: serde_json::Value =
+                serde_json::from_str(&text).expect("a measured call is JSON");
+            let answer = call.get("answer")?.as_str()?.to_string();
+            if call["finish_reason"] == "length" {
+                return None;
+            }
+            let number = |key: &str| call[key].as_u64().expect("the call names its Messages");
+            Some(MeasuredAnswer {
+                first: number("first"),
+                last: number("last"),
+                recorded_entries: call["entries"].as_array().cloned().unwrap_or_default(),
+                answer,
+                path,
+            })
+        })
+        .collect()
+}
+
+fn replay(measured: &MeasuredAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
+    let rows: Vec<StoryRow> = (measured.first..=measured.last)
+        .map(|id| StoryRow {
+            id,
+            text: format!("Message #{id}."),
+            ..default_story_row(MessageType::Narration)
+        })
+        .collect();
+    let cast = cast();
+    let input = StoryMemoryHookInput::new(None, &cast, &rows).expect("Messages leave");
+    writer(Arc::new(
+        ScriptedModel::new().story_memory(measured.answer.clone()),
+    ))
+    .run(&input, &settings())
+}
+
+/// The scene as the file recorded it; the first start is the first Message of the call.
+fn recorded_scene(entry: &serde_json::Value, index: usize, first: u64) -> serde_json::Value {
+    json!({
+        "from": if index == 0 { json!(first) } else { entry["from"].clone() },
+        "time": entry["time"],
+        "place": entry["place"],
+        "took_part": entry["took_part"],
+        "others": entry["others"],
+        "what_happened": entry["what_happened"],
+    })
+}
+
+fn engine_scene(entry: &MemoryEntry) -> serde_json::Value {
+    json!({
+        "from": entry.from,
+        "time": entry.time,
+        "place": entry.place,
+        "took_part": entry.took_part,
+        "others": entry.others,
+        "what_happened": entry.what_happened,
+    })
+}
+
+// CASE memory-replay-measured-answers: every complete recorded writer answer reads to the same scenes.
+#[test]
+fn test_the_measured_writer_answers_read() {
+    let answers = measured_answers();
+    assert_eq!(
+        answers.len(),
+        MEASURED_ANSWER_COUNT,
+        "the measured answers are all found"
+    );
+
+    for measured in &answers {
+        let name = measured.path.display();
+        let entries =
+            replay(measured).unwrap_or_else(|error| panic!("{name}: the answer reads: {error}"));
+        let expected: Vec<_> = measured
+            .recorded_entries
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| recorded_scene(entry, index, measured.first))
+            .collect();
+        let read: Vec<_> = entries.iter().map(engine_scene).collect();
+        assert_eq!(
+            read, expected,
+            "{name}: the answer reads to the recorded scenes"
+        );
+    }
 }

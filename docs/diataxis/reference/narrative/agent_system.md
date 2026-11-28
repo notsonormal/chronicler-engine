@@ -71,7 +71,11 @@ The prompt of each Agent asks the model for one of the shapes below.
 
 - **Quantifier.** One JSON object. It carries `characters_present`, the list of Character ids, and `movement`, with the fields `type` and `destination`. The `destination` names the Room the player moves to. The `type` does not change the move.
 - **Options.** One of three shapes: a `<suggestion>` tag for each option, a numbered list, or a `Suggestion N:` line for each option.
-- **Story memory.** One JSON object with a list of memory entries. The engine sets each scene's range from the scene starts. A refused answer, including an empty one, is tried once more with the same prompt.
+- **Story memory.** One JSON object with a list of memory entries. The engine sets each scene's range from the scene starts.
+
+## The second try
+
+The three Agents share one second try, `LlmCallRecorder::complete_read_tried_twice`. It sends the same prompt once more when the call fails or when the Agent's parser refuses the answer. Each try is stored as its own LLM message. A refused answer counts as a failed call, so role health reports the role as Degraded.
 
 ## Document References
 

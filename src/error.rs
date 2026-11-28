@@ -44,10 +44,12 @@ pub enum LlmFailure {
     #[error("LLM network error contacting {url}: {detail}")]
     Network { url: String, detail: String },
     /// Transport succeeded but response body did not match `expected_format`; raw bytes retained for diagnostics.
-    #[error("Failed to parse LLM response as {expected_format}")]
+    /// `reason` is the reader's own error, so the call record says why the answer was refused.
+    #[error("Failed to parse LLM response as {expected_format}: {reason}")]
     ParseError {
         raw_response: String,
         expected_format: &'static str,
+        reason: String,
     },
     /// Request exceeded the configured deadline before any response arrived; circuit-breaker may engage.
     #[error("LLM request timed out")]
@@ -233,8 +235,7 @@ pub enum EngineError {
     },
 }
 
-/// Names the storage operation behind a rusqlite failure. `EngineError` has no
-/// `From<rusqlite::Error>`, so every `?` on a rusqlite result passes through here.
+/// `EngineError` has no `From<rusqlite::Error>`, so every `?` on a rusqlite result passes through here.
 pub trait DatabaseContext<T> {
     fn db_context(self, context: &'static str) -> Result<T>;
 }
@@ -271,9 +272,13 @@ impl EngineError {
                 format!("LLM Error: network error ({url}) \u{2014} {detail}")
             }
             EngineError::Llm(LlmFailure::ParseError {
-                expected_format, ..
+                expected_format,
+                reason,
+                ..
             }) => {
-                format!("LLM Error: unexpected response format (expected {expected_format})")
+                format!(
+                    "LLM Error: unexpected response format (expected {expected_format}): {reason}"
+                )
             }
             EngineError::Llm(LlmFailure::EmptyResponse { finish_reason, .. }) => format!(
                 "LLM Error: empty response{}",

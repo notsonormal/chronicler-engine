@@ -64,6 +64,7 @@ fn test_parse_error_is_unreadable_answer() {
         kind_of(EngineError::Llm(LlmFailure::ParseError {
             raw_response: "not json".to_string(),
             expected_format: "JSON",
+            reason: "expected value at line 1 column 1".to_string(),
         })),
         GenerationFailureKind::UnreadableAnswer
     );

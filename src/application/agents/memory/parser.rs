@@ -55,28 +55,41 @@ impl<'a> MemoryEntriesAnswer<'a> {
             }
             .into());
         }
-        let scenes = json_object_in(text)
-            .and_then(|body| serde_json::from_str::<serde_json::Value>(body).ok())
-            // A struct refuses a key written twice; a `Value` keeps the last value of it.
-            .and_then(|value| serde_json::from_value::<Answer>(value).ok())
-            .map(|parsed| parsed.entries)
-            .filter(|entries| !entries.is_empty())
-            .ok_or_else(|| Self::refused(answer, MEMORY_ENTRIES_FORMAT))?;
-        if !self.starts_are_messages_in_order(&scenes) {
-            return Err(Self::refused(answer, SCENE_STARTS_FORMAT));
-        }
+        let scenes = Self::scenes_in(text)
+            .map_err(|reason| answer.refused(MEMORY_ENTRIES_FORMAT, reason))?;
+        self.check_starts(&scenes)
+            .map_err(|reason| answer.refused(SCENE_STARTS_FORMAT, reason))?;
         Ok(self.with_ranges(scenes))
+    }
+
+    fn scenes_in(text: &str) -> Result<Vec<AnswerEntry>, String> {
+        let body = json_object_in(text).ok_or("the answer holds no JSON object")?;
+        // A struct refuses a key written twice; a `Value` keeps the last value of it.
+        let value = serde_json::from_str::<serde_json::Value>(body).map_err(|e| e.to_string())?;
+        let parsed = serde_json::from_value::<Answer>(value).map_err(|e| e.to_string())?;
+        if parsed.entries.is_empty() {
+            return Err("the answer has no entry".to_string());
+        }
+        Ok(parsed.entries)
     }
 
     /// Message ids have gaps after a delete, so a later start must be an id of the
     /// call, not only a number inside its range.
-    fn starts_are_messages_in_order(&self, scenes: &[AnswerEntry]) -> bool {
+    fn check_starts(&self, scenes: &[AnswerEntry]) -> Result<(), String> {
         let is_message = |id: u64| self.input.leaving().iter().any(|row| row.id == id);
-        let later_starts: Vec<u64> = scenes.iter().skip(1).map(|scene| scene.from).collect();
-        later_starts
-            .iter()
-            .all(|&id| is_message(id) && id > self.input.oldest())
-            && later_starts.windows(2).all(|pair| pair[0] < pair[1])
+        let mut previous = self.input.oldest();
+        for start in scenes.iter().skip(1).map(|scene| scene.from) {
+            if !is_message(start) {
+                return Err(format!("scene start #{start} is no Message of the call"));
+            }
+            if start <= previous {
+                return Err(format!(
+                    "scene start #{start} does not come after #{previous}"
+                ));
+            }
+            previous = start;
+        }
+        Ok(())
     }
 
     fn with_ranges(&self, scenes: Vec<AnswerEntry>) -> Vec<MemoryEntry> {
@@ -109,13 +122,5 @@ impl<'a> MemoryEntriesAnswer<'a> {
                 }
             })
             .collect()
-    }
-
-    fn refused(answer: &LlmCallResult, expected_format: &'static str) -> EngineError {
-        LlmFailure::ParseError {
-            raw_response: answer.raw_response_json.clone(),
-            expected_format,
-        }
-        .into()
     }
 }

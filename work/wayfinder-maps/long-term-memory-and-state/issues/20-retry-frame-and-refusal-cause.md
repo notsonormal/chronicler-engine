@@ -1,7 +1,7 @@
 # Share the retry of the Agent calls and keep the cause of a refused answer
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: 17
 
 ## Question
@@ -30,3 +30,19 @@ Done when the full `python build.py` passes.
 - Whether the differences between the three retry rules are intended, or drift. Keep the behaviour of each Agent unless a rule is plainly a slip, and report each difference.
 - Where the frame lives: a method of `LlmCallRecorder`, or a small helper next to the Agents.
 - Whether the reader's error goes into `ParseError` as an owned string, or only into the log line of the failed call. It must reach the stored call record.
+
+## Answer
+
+Built on `long-term-memory-2`, uncommitted on top of `400e7480` (2026-11-22). After a standards review, a spec review and one fix round, the full `python build.py` passed (`logs/build_20261123_000650_1361608.log`: 1,754 integration, 309 guardrail and 44 browser tests, 0 failed).
+
+- **One frame.** `LlmCallRecorder::complete_read_tried_twice` runs an Agent call and gives it one more try with the same prompt when the call fails or its reader refuses the answer. Each try is recorded. The memory writer, the Options agent and the Quantifier use it; their own loops are gone, and `complete_read` is private. The name avoids "Retry", which is the glossary term for a new Swipe.
+- **The three rules (the coordinator accepted the implementer's comparison).** All three had 2 tries and tried again on a failed call and on an answer they could not use, each with its own reader: intended. Two slips were fixed: the Options agent and the Quantifier recorded an unusable answer (no options, low confidence) as a good call, and the Options agent returned an error with no raw answer after two unusable answers. The Quantifier still keeps the Room and the Characters present after two failed tries, outside the frame.
+- **The cause.** `LlmFailure::ParseError` has an owned `reason`: the reader's own error. `LlmCallResult::refused` builds it for all three readers, and the parsers keep the `serde_json` error instead of `.ok()`. The stored record reads, for example, `LLM Error: unexpected response format (expected memory entries): missing field `what_happened``. The Options dock Details text shows it too.
+- **A change a person sees.** When both tries of the Quantifier or the Options agent are refused, the newest call of that role is now a failed call, so the role shows Degraded and the failure banner names it. Scenario 2.5 (`docs/specs/actions.md`) and Scenario 24.5 (`docs/specs/options.md`) got that step, with their HTTP tests.
+- **The replay.** The seam case `memory-replay-measured-answers` (`src/application/agents/memory/agent_tests.rs`) reads the 25 complete writer answers recorded under `assets/scene-entries/` through `StoryMemoryWriter::run`, in place, and each gives the scenes that the measurement's reader gave. It counts the files, so a lost or moved file fails it. The one answer cut off at the length limit (`probes/large-call/cap-2000.json`) is left out: a cut-off answer has its own case.
+- **Docs.** `agent_system.md` has a short section "The second try and the call record"; `prompt_system.md` says that the record of a refused answer holds the reader's error.
+
+**Findings, not changed.**
+- The Options agent and the Quantifier accept an answer cut off at the length limit if it still parses; the memory writer refuses it (map, Not yet specified).
+- `read_room_report` parses the Quantifier answer again on the refusal path to get the JSON error. Removing the second parse would need `parse_with_movement` to return the JSON error.
+- The replay case builds Message ids with no gaps, so the case cannot cover a scene start that names a missing id inside the range.

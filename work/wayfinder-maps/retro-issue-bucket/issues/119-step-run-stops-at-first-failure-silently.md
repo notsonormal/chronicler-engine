@@ -19,3 +19,10 @@ Source: `/retro` 2026-11-13, the long-term-memory-and-state session `01a1cc56` (
 
 - **A.** Append "(add `--no-fail-fast` to run them)" to the count.
 - **B.** Nothing.
+
+## More evidence (2026-11-23)
+
+Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the cause of a refused answer](../../long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md), build session `9865e974`.
+
+- **known** In the tests-first step the agent wrote four failing tests and ran `test-pattern "agents::" --test-target lib`. The run stopped at the first of them (`logs/build_20261122_235254_1330238.log`). The agent then ran `python build.py --help | grep fail` and ran again with `--no-fail-fast` to see all four red. Cost: one extra run (about 14 s) and one lookup.
+- **inferred** A tests-first step wants every new test red, which the fail-fast default (`build.py:243-248`, "a step run asks whether the code is still red") does not give.

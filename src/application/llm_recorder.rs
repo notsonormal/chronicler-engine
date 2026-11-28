@@ -17,6 +17,10 @@ pub type ProviderResolver =
 
 pub type SaveLlmMessageFn = Arc<dyn Fn(&LlmMessage) -> Result<(), EngineError> + Send + Sync>;
 
+/// An Agent call gets one more try with the same prompt; a third rarely helps and
+/// holds the Game longer.
+const AGENT_CALL_TRIES: u32 = 2;
+
 pub struct LlmCallRecorder {
     resolve: ProviderResolver,
     save_fn: SaveLlmMessageFn,
@@ -69,8 +73,26 @@ impl LlmCallRecorder {
             .map(|(result, ())| result)
     }
 
-    /// A refusal by `read` is recorded as a failed call, as in `complete_checked`.
-    pub fn complete_read<T>(
+    pub fn complete_read_tried_twice<T>(
+        &self,
+        agent_name: &str,
+        prompt: &[PromptPart],
+        settings: &CallSettings,
+        read: impl Fn(&LlmCallResult) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
+        let mut outcome = self.complete_read(agent_name, prompt, settings, &read);
+        for attempt in 2..=AGENT_CALL_TRIES {
+            let Err(error) = &outcome else { break };
+            tracing::warn!(
+                "[LLM] {agent_name} try {} of {AGENT_CALL_TRIES} failed: {error}",
+                attempt - 1
+            );
+            outcome = self.complete_read(agent_name, prompt, settings, &read);
+        }
+        outcome
+    }
+
+    fn complete_read<T>(
         &self,
         agent_name: &str,
         prompt: &[PromptPart],

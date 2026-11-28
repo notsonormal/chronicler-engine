@@ -388,6 +388,45 @@ fn test_a_failed_call_is_recorded_with_its_failure_text() {
     );
 }
 
+// CASE quantifier-call-record-refused [failure]: a low-confidence answer is recorded as a failed call that names why the reader refused it.
+#[test]
+fn test_a_low_confidence_answer_is_recorded_with_the_readers_error() {
+    let storage = Arc::new(crate::adapters::driven::storage::Storage::new_in_memory());
+    let model = Arc::new(
+        ScriptedModel::new()
+            .after_narration(r#"{"characters_present": "nobody"}"#)
+            .after_narration(r#"{"characters_present": []}"#),
+    );
+    let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
+    let agent = QuantifierAgent::from_config(&config(), recorder).expect("the quantifier builds");
+    let turn = Turn::new();
+
+    let world = turn.world();
+    agent
+        .run(&turn.input(&world), &settings())
+        .expect("the second answer is an output");
+
+    let mut recorded = storage
+        .list_latest_llm_messages(10)
+        .expect("the forensics read back");
+    recorded.sort_by_key(|call| call.id);
+    let errors: Vec<_> = recorded
+        .iter()
+        .map(|call| call.error_message.as_deref())
+        .collect();
+    assert_eq!(
+        errors,
+        vec![
+            Some(
+                "LLM Error: unexpected response format (expected a room report): invalid type: \
+                 string \"nobody\", expected a sequence at line 1 column 31, and no known \
+                 Character id is in the text"
+            ),
+            None,
+        ]
+    );
+}
+
 fn order_of(block: &str, names: &[&str]) -> Vec<usize> {
     names
         .iter()

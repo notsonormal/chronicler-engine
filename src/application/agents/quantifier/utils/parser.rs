@@ -7,7 +7,11 @@ use crate::application::agents::quantifier::types::{
     MovementParseResult, MovementType, QuantifierConfidence, QuantifierParseResult,
     QuantifierReading,
 };
+use crate::application::ports::llm_provider::LlmCallResult;
 use crate::application::prompting::sanitize::json_object_in;
+use crate::error::EngineError;
+
+const ROOM_REPORT_FORMAT: &str = "a room report";
 
 #[derive(Deserialize, Debug)]
 struct QuantifierJsonResponse {
@@ -37,8 +41,7 @@ pub(crate) fn extract_characters(
             .filter(|id| known_character_ids.contains(id))
             .collect();
 
-        // JSON parsed successfully - this is High confidence even if the
-        // result is empty (the LLM correctly determined no Characters are present)
+        // A parsed empty list is High confidence: the model found no Character present.
         return QuantifierParseResult {
             character_ids: valid_ids,
             confidence: QuantifierConfidence::High,
@@ -60,10 +63,12 @@ pub(crate) fn extract_characters(
     }
 }
 
+/// The error is the `serde_json` error of the last shape tried, so a refused answer
+/// names why it did not read.
 pub(crate) fn try_parse_json_full(
     response: &str,
 ) -> Result<(Vec<String>, Option<MovementJson>), String> {
-    match serde_json::from_str::<QuantifierJsonResponse>(response) {
+    let mut last_error = match serde_json::from_str::<QuantifierJsonResponse>(response) {
         Ok(parsed) => {
             tracing::debug!(
                 "[Quantifier] JSON parsed successfully: characters={:?}, movement={:?}",
@@ -74,8 +79,9 @@ pub(crate) fn try_parse_json_full(
         }
         Err(e) => {
             tracing::debug!("[Quantifier] Direct JSON parse failed: {}", e);
+            e.to_string()
         }
-    }
+    };
     if let Some(json_content) = extract_json_from_code_fence(response) {
         match serde_json::from_str::<QuantifierJsonResponse>(&json_content) {
             Ok(parsed) => {
@@ -88,6 +94,7 @@ pub(crate) fn try_parse_json_full(
             }
             Err(e) => {
                 tracing::debug!("[Quantifier] Code fence JSON parse failed: {}", e);
+                last_error = e.to_string();
             }
         }
     }
@@ -103,10 +110,29 @@ pub(crate) fn try_parse_json_full(
             }
             Err(e) => {
                 tracing::debug!("[Quantifier] Extracted JSON parse failed: {}", e);
+                last_error = e.to_string();
             }
         }
     }
-    Err("Failed to parse JSON".to_string())
+    Err(last_error)
+}
+
+/// A low-confidence reading is refused, so the call record shows a failed call.
+pub(crate) fn read_room_report(
+    answer: &LlmCallResult,
+    known_character_ids: &[String],
+) -> Result<QuantifierReading, EngineError> {
+    let reading = parse_with_movement(&answer.text, known_character_ids);
+    if !reading.characters.confidence.is_low() {
+        return Ok(reading);
+    }
+    let json_error = try_parse_json_full(answer.text.trim())
+        .err()
+        .unwrap_or_default();
+    Err(answer.refused(
+        ROOM_REPORT_FORMAT,
+        format!("{json_error}, and no known Character id is in the text"),
+    ))
 }
 
 fn extract_json_from_code_fence(response: &str) -> Option<String> {

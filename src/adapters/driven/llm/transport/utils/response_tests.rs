@@ -180,6 +180,7 @@ fn test_malformed_json_is_a_parse_error() {
         EngineError::Llm(LlmFailure::ParseError {
             raw_response,
             expected_format,
+            ..
         }) => {
             assert_eq!(raw_response, raw);
             assert_eq!(expected_format, "valid JSON");

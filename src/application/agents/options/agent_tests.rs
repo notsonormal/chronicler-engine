@@ -263,6 +263,45 @@ fn test_a_failed_call_is_recorded_with_its_failure_text() {
     );
 }
 
+// CASE options-call-record-refused [failure]: an answer with no option is recorded as a failed call that names why the reader refused it.
+#[test]
+fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
+    let storage = Arc::new(Storage::new_in_memory());
+    let model = Arc::new(
+        ScriptedModel::new()
+            .options("The model rambled about the weather.")
+            .options(SET_A),
+    );
+    let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
+    let agent =
+        OptionsGeneratorAgent::from_config(&config(), recorder).expect("the options agent builds");
+    let scene = Scene::new();
+
+    let world = scene.world();
+    agent
+        .run(&scene.input(&world), &AgentSettings::default())
+        .expect("the second answer is an offered set");
+
+    let mut recorded = storage
+        .list_latest_llm_messages(10)
+        .expect("the forensics read back");
+    recorded.sort_by_key(|call| call.id);
+    let errors: Vec<_> = recorded
+        .iter()
+        .map(|call| call.error_message.as_deref())
+        .collect();
+    assert_eq!(
+        errors,
+        vec![
+            Some(
+                "LLM Error: unexpected response format (expected options as `<suggestion>` tags, \
+                 a numbered list or `Suggestion N:` lines): the answer has none of these shapes"
+            ),
+            None,
+        ]
+    );
+}
+
 // CASE options-cards-in-id-order: the card list renders in Character id order, whatever order the scene holds it in.
 #[test]
 fn test_the_card_list_renders_in_character_id_order() {

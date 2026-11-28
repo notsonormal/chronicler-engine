@@ -4,8 +4,13 @@
 use once_cell::sync::Lazy;
 use regex::Regex;
 
-/// Regex patterns here are compile-time constants; an invalid pattern is a
-/// programmer error, not a runtime condition.
+use crate::application::ports::llm_provider::LlmCallResult;
+use crate::error::EngineError;
+
+const OPTIONS_FORMAT: &str =
+    "options as `<suggestion>` tags, a numbered list or `Suggestion N:` lines";
+
+/// The patterns are compile-time constants, so an invalid one is a programmer error.
 #[allow(clippy::expect_used)]
 fn compile(pattern: &str) -> Regex {
     Regex::new(pattern).expect("valid regex")
@@ -20,11 +25,7 @@ static RE_NUMBERED_LINE: Lazy<Regex> = Lazy::new(|| compile(r"(?m)^\s*\d+[.)]\s+
 static RE_SUGGESTION_PREFIX: Lazy<Regex> =
     Lazy::new(|| compile(r"(?im)suggestion\s+\d+\s*:\s*(.+?)\s*$"));
 
-/// Parse an LLM response into at most `count` option strings.
-///
-/// Strategies run in priority order — tags, numbered list, `Suggestion N:`
-/// prefix — and the first strategy that yields any item wins, so one
-/// response never mixes shapes.
+/// The first shape that yields any item wins, so one answer never mixes shapes.
 pub fn parse_options(response: &str, count: u32) -> Vec<String> {
     let take = count.max(1) as usize;
     for regex in [&RE_SUGGESTION_TAG, &RE_NUMBERED_LINE, &RE_SUGGESTION_PREFIX] {
@@ -39,4 +40,13 @@ pub fn parse_options(response: &str, count: u32) -> Vec<String> {
         }
     }
     Vec::new()
+}
+
+/// An answer with no option is refused, so the call record shows it as a failed call.
+pub fn read_options(answer: &LlmCallResult, count: u32) -> Result<Vec<String>, EngineError> {
+    let options = parse_options(&answer.text, count);
+    if options.is_empty() {
+        return Err(answer.refused(OPTIONS_FORMAT, "the answer has none of these shapes"));
+    }
+    Ok(options)
 }

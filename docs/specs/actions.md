@@ -206,6 +206,7 @@ When the client POST /action with command="look"
 And the Game is no longer busy
 Then the generation status is Idle
 And the Characters present still include "character_1"
+And the failure banner names the Quantifier
 ```
 
 #### Scenario 2.6: An Action whose needed data is missing answers 500 with the missing-data line

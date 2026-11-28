@@ -5,7 +5,7 @@ use crate::domain::model::agent::Role;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::prompt_part::PromptPart;
-use crate::error::EngineError;
+use crate::error::{EngineError, LlmFailure};
 
 pub const AGENT_NARRATOR: &str = Role::Narrator.agent_name();
 pub const AGENT_QUANTIFIER: &str = Role::Quantifier.agent_name();
@@ -17,7 +17,7 @@ pub const AGENT_STORY_MEMORY: &str = Role::StoryMemory.agent_name();
 #[derive(Debug)]
 pub struct LlmCallResult {
     pub text: String,
-    /// The provider stopped the answer at the answer limit (finish reason `length`).
+    /// True when the finish reason is `length`.
     pub stopped_at_limit: bool,
     pub raw_request_json: String,
     pub raw_response_json: String,
@@ -49,6 +49,15 @@ impl From<EngineError> for LlmCallFailure {
 }
 
 impl LlmCallResult {
+    pub fn refused(&self, expected_format: &'static str, reason: impl Into<String>) -> EngineError {
+        LlmFailure::ParseError {
+            raw_response: self.raw_response_json.clone(),
+            expected_format,
+            reason: reason.into(),
+        }
+        .into()
+    }
+
     /// `raw_request_json` is the one record of what was sent: a new row writes
     /// no `system_prompt` and no `user_prompt`.
     pub fn to_message(&self) -> LlmMessage {

@@ -21,6 +21,7 @@ fn missing_message_error(
     EngineError::Llm(LlmFailure::ParseError {
         raw_response: raw_response.to_string(),
         expected_format: "choices[0].message.content",
+        reason: "the response has no choices[0].message".to_string(),
     })
 }
 
@@ -39,13 +40,10 @@ fn token_counts(json_response: &serde_json::Value) -> (Option<u64>, Option<u64>)
 #[derive(Debug, PartialEq, Eq)]
 pub struct ChatAnswer {
     pub text: String,
-    /// A non-empty answer that the provider stopped at the answer limit is still an
-    /// answer. The caller decides whether a cut-off text serves it.
+    /// A non-empty answer cut at the answer limit is still returned; the caller decides whether it serves.
     pub stopped_at_limit: bool,
 }
 
-/// The one place the "what counts as an answer" rule lives, shared by every provider
-/// that parses a chat-completions body.
 pub fn parse_chat_response(raw_response: &str, req_id: u64) -> crate::error::Result<ChatAnswer> {
     match serde_json::from_str::<serde_json::Value>(raw_response.trim_start()) {
         Ok(json_response) => {
@@ -89,9 +87,7 @@ pub fn parse_chat_response(raw_response: &str, req_id: u64) -> crate::error::Res
                 });
             }
 
-            // `"length"` is its own failure, because only a larger output budget fixes
-            // it. Every other reason is an empty answer, and the reason goes into the
-            // failure text.
+            // `"length"` is its own failure, because only a larger output budget fixes it.
             if finish_reason == Some("length") {
                 let (completion_tokens, reasoning_tokens) = token_counts(&json_response);
                 tracing::error!(
@@ -121,6 +117,7 @@ pub fn parse_chat_response(raw_response: &str, req_id: u64) -> crate::error::Res
             Err(EngineError::Llm(LlmFailure::ParseError {
                 raw_response: raw_response.to_string(),
                 expected_format: "valid JSON",
+                reason: e.to_string(),
             }))
         }
     }

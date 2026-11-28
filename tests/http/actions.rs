@@ -566,6 +566,11 @@ async fn assert_quantifier_failure_keeps_characters(model: Arc<ScriptedModel>) {
         2,
         "the analysis retries once before it falls back"
     );
+    let banner = fetch_part(&app, "failure-banner").await;
+    assert!(
+        banner.contains("Quantifier failed"),
+        "the failure banner must name the Quantifier: {banner}"
+    );
 }
 
 // [docs/specs/actions.md] SCENARIO: 2.7

@@ -261,6 +261,11 @@ async fn test_failed_options_run_keeps_prior_set_http() {
         Some("Options generation failed"),
         "the dock must name the failure: {dock}"
     );
+    let banner = fetch_part(&app, "failure-banner").await;
+    assert!(
+        banner.contains("Options failed"),
+        "the failure banner must name the Options agent: {banner}"
+    );
 
     let resp = post_empty(&app, "/status/reset-busy").await;
     assert_eq!(resp.status(), axum::http::StatusCode::OK);

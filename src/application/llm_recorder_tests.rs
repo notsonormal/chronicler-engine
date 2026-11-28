@@ -1,7 +1,4 @@
 //! Unit tests for `LlmCallRecorder` orchestrator.
-//!
-//! Tests verify the orchestration logic: provider gets called, sanitization
-//! runs, forensics are persisted, errors propagate.
 
 use std::sync::Arc;
 
@@ -85,7 +82,6 @@ fn complete_happy_path_calls_provider_and_persists_forensics() {
 
 #[test]
 fn complete_strips_thought_tags_from_parsed_response() {
-    // MockBackend echoes user prompt in its response. We'll inject a thought tag.
     let provider = Arc::new(MockBackend::new().with_narrations(vec![
         "<thought>inner monologue</thought>Hello, user!".to_string(),
     ]));
@@ -103,7 +99,6 @@ fn complete_strips_thought_tags_from_parsed_response() {
     assert!(!result.text.contains("<thought>"));
     assert!(result.text.contains("Hello, user!"));
 
-    // Raw response JSON in forensics IS the original (unsanitized)
     let saved = storage
         .list_latest_llm_messages(10)
         .expect("list should not error")
@@ -111,7 +106,6 @@ fn complete_strips_thought_tags_from_parsed_response() {
         .expect("message should be saved");
     assert!(saved.raw_response_json.contains("<thought>"));
 
-    // Parsed response in forensics IS sanitized
     assert!(!saved.parsed_response.contains("<thought>"));
     assert!(saved.parsed_response.contains("Hello, user!"));
 }
@@ -239,7 +233,6 @@ fn complete_propagates_provider_error_and_records_failure_row() {
     assert!(text.starts_with("LLM Error:"), "{text}");
     assert!(text.contains("configured_failure"), "{text}");
 
-    // No response arrived, so every response column is empty.
     assert!(saved.raw_request_json.is_empty());
     assert!(saved.raw_response_json.is_empty());
     assert!(saved.parsed_response.is_empty());
@@ -282,8 +275,8 @@ fn complete_failed_then_succeeded_leaves_both_rows() {
 
 #[test]
 fn complete_success_row_has_no_failure_marker() {
-    // Boundary: a transport success is a success row even when the caller
-    // cannot parse the response (e.g. a 200 with no parseable options).
+    // Boundary: `complete` records a transport success as a success row whatever the
+    // text says; only `complete_read` judges the answer.
     let provider = Arc::new(
         MockBackend::new().with_prompt_responses(vec!["no parseable options here".to_string()]),
     );
@@ -383,8 +376,6 @@ fn recorder_with_configurable_mock_backend() {
 
 #[test]
 fn resolver_is_consulted_on_every_call() {
-    // Production recorders resolve per call so a dashboard connection edit takes
-    // effect without a restart; assert the resolver runs again rather than caching.
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     let calls = Arc::new(AtomicUsize::new(0));

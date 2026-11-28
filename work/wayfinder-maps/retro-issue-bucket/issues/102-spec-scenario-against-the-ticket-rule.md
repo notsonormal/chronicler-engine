@@ -24,3 +24,13 @@ Source: `/retro` 2026-11-02, the coordinator session of layout-trials ticket 15 
 - **A.** Add a point (d) to the Spec sub-agent brief in `code-review/SKILL.md`: "existing spec scenarios and tests whose behaviour the spec changes, but which the diff leaves as they were. Search `docs/specs/` for the behaviour that the spec changes."
 - **B.** The ticket or plan lists the scenarios that its rules change, and the implementer brief carries that list.
 - **C.** No change. The coordinator's check of each finding caught it.
+
+## More evidence (2026-11-23)
+
+Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the cause of a refused answer](../../long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). Coordinator session `01a205a9`, build `9865e974`, Spec review `01031e86`, fixes `dfc4c3cd`. A second shape of the same gap: here the scenario was silent, not contradicted.
+
+- **known** The build made a Quantifier or Options answer that is refused on both tries a failed call, so the role shows Degraded and the failure banner names it. Scenarios 2.5 (`docs/specs/actions.md`) and 24.5 (`docs/specs/options.md`) already script two unreadable answers, but asserted no banner. Their tests (`tests/http/actions.rs:504,517`, `tests/http/options.rs:222`) stayed green.
+- **known** The build agent reported the change under "Two changes a person can see" and wrote "No test broke on this". It edited no spec. Its brief (step 3) asked for "specs that state retry or record behaviour", which is narrower than `docs/AGENTS.md:39` ("A behaviour change edits its spec and its test"). The session has no read of `docs/AGENTS.md`.
+- **known** The Spec reviewer found the gap because the coordinator's brief named it as point (1), "say whether it contradicts any spec or test scenario". The stock brief of `code-review/SKILL.md` step 4 has no such point.
+- **known** Fix 7 of `dfc4c3cd` added the banner step to both scenarios and an assertion to each test.
+- **inferred** This favours A, or B in a form that covers a silent scenario: "for each change a person can see, name the scenario that pins it, or add a step".

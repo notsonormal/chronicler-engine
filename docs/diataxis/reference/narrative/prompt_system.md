@@ -96,6 +96,8 @@ On Ollama with a Gemma 4 model, the provider adds the channel close to the end o
 
 The transport returns the payload that it sent, on success and on failure. `LlmCallRecorder` stores it in `raw_request_json`. So the LLM message shows the messages as the model got them, with the merged message of the toggle and the channel close. A new row leaves `system_prompt` and `user_prompt` empty. The LLM record dialog shows the messages of `raw_request_json`, and an old row falls back to its two columns. A call that fails before it sends anything stores an empty `raw_request_json`.
 
+When the Agent's parser refuses an answer, the LLM message stores the parser's error in `error_message`.
+
 ## Prompt Injection Sanitization
 
 The assembler passes the `<PlayerInput>` layer through `sanitize_for_prompt`, which replaces each non-empty `{{…}}` pattern with `[FILTERED]`. History entries go to the model unchanged. In a Narration call, the current Input is the last history entry, and the call has no `<PlayerInput>` layer. So the filter does not touch that Input.

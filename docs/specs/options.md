@@ -71,6 +71,7 @@ When the client POST /action with command="/options"
 And the Game is no longer busy
 Then the dock shows the Options failure naming the failed Options run
 And the dock renders no options strip
+And the failure banner names the Options agent
 When the client POST /status/reset-busy
 Then the dock renders set A
 ```

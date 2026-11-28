@@ -22,3 +22,11 @@ Source: `/retro` 2026-11-09, the session of statechart-models ticket 14 and its 
 - **A.** A script turns the *Avoid* lines into `styles/Chronicler/Terms.yml` (a Vale `substitution` rule at warning level). `vale_lint.py` runs only that rule on the generated pages.
 - **B.** A line in `/document-review`: check each term against `CONTEXT.md` *Avoid*. No tool.
 - **C.** Nothing: the document review found them.
+
+## More evidence (2026-11-23)
+
+Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the cause of a refused answer](../../long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). Build `9865e974`, Standards review `421d5716`, document review `e0035f74`.
+
+- **known** The build named a method `LlmCallRecorder::complete_read_with_retry`. **Retry** is a glossary term with another meaning (`CONTEXT.md:73`, a new Swipe of the last Message). The word came from the ticket text: its title, "One retry frame" and "retry rules". The Standards review caught it as Mysterious Name.
+- **known** The ticket's other words, "frame", "reader" and "call record", reached `agent_system.md`. The document review caught them ("call record" is not a glossary term; `CONTEXT.md` says "LLM message").
+- **inferred** This is a glossary term used for another concept, not an *Avoid* synonym, so options A and B would not catch it. The term entered through a `work/` ticket, which no term check reads. Both reviews caught their case.

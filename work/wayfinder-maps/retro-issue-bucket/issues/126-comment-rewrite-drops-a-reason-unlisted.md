@@ -18,3 +18,15 @@ Source: `/retro` 2026-11-22 of [Build the scene entries](../../long-term-memory-
 ## Options to decide
 
 - **A.** One line in the skill: DELETED REASONS also lists each reason sentence that a rewrite removes.
+
+## More evidence (2026-11-23)
+
+Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the cause of a refused answer](../../long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). Comment pass `5532fe78`, coordinator session `01a205a9`.
+
+- **known** The coordinator's brief asked the pass to "also list any reason sentence removed inside a rewrite". The pass listed seven under a separate heading. So option A works when a brief asks for it.
+- **known** A second false "the name carries it" claim. The pass deleted `response.rs:93-95`, "`"length"` is its own failure, because only a larger output budget fixes it", with the reason "fails part 2. The variant name `TokenBudgetSpent` and the `EmptyResponse` field `finish_reason` carry it". Neither name says that only a larger budget fixes it. DELETED REASONS listed it, and the coordinator restored the first sentence (now `response.rs:90`). The first case is `Job::run_step` above.
+- **inferred** KEEP part 2 (`chronicler-comment-fixer/SKILL.md:51`) accepts "a symbol name" without saying what it must carry.
+
+## Option added (2026-11-23)
+
+- **B.** A part-2 entry under DELETED REASONS quotes the symbol and the words of the reason that the symbol carries. If the symbol carries only the subject of the comment and not its reason, keep the comment.

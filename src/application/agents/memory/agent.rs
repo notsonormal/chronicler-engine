@@ -10,11 +10,9 @@ use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::ports::llm_provider::AGENT_STORY_MEMORY;
 use crate::domain::model::agent::StoryMemoryHookInput;
 use crate::domain::model::generation_parameters::CallSettings;
-use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::memory_entry::MemoryEntry;
+use crate::domain::model::prompt_part::PromptPart;
 use crate::error::EngineError;
-
-const MAX_ATTEMPTS: u32 = 2;
 
 pub struct StoryMemoryWriter {
     recorder: Arc<LlmCallRecorder>,
@@ -29,18 +27,6 @@ impl std::fmt::Debug for StoryMemoryWriter {
 impl StoryMemoryWriter {
     pub fn new(recorder: Arc<LlmCallRecorder>) -> Self {
         Self { recorder }
-    }
-
-    fn attempt(
-        &self,
-        prompt: &[PromptPart],
-        call: &CallSettings,
-        answer: &MemoryEntriesAnswer,
-    ) -> Result<Vec<MemoryEntry>, EngineError> {
-        self.recorder
-            .complete_read(AGENT_STORY_MEMORY, prompt, call, |result| {
-                answer.read(result)
-            })
     }
 }
 
@@ -63,15 +49,9 @@ impl BeforeNarrationAgent for StoryMemoryWriter {
             input.oldest(),
             input.newest()
         );
-        let mut outcome = self.attempt(&prompt, call, &answer);
-        for attempt in 2..=MAX_ATTEMPTS {
-            let Err(error) = &outcome else { break };
-            tracing::warn!(
-                "[Memory] try {} of {MAX_ATTEMPTS} failed: {error}",
-                attempt - 1
-            );
-            outcome = self.attempt(&prompt, call, &answer);
-        }
-        outcome
+        self.recorder
+            .complete_read_tried_twice(AGENT_STORY_MEMORY, &prompt, call, |result| {
+                answer.read(result)
+            })
     }
 }

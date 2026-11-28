@@ -2,6 +2,7 @@
 //! Quantifier orchestration — LLM call + result processing + entry point.
 
 use crate::application::llm_recorder::LlmCallRecorder;
+use crate::application::ports::llm_provider::AGENT_QUANTIFIER;
 use crate::domain::model::agent::{AgentSettings, HookInput};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -9,7 +10,7 @@ use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::error::EngineError;
 
-use crate::application::agents::quantifier::parser::parse_with_movement;
+use crate::application::agents::quantifier::parser::read_room_report;
 use crate::application::agents::quantifier::prompt::QuantifierPromptBuilder;
 use crate::application::agents::quantifier::types::{
     MovementParseResult, QuantifierConfidence, QuantifierParseResult, QuantifierPromptContext,
@@ -91,71 +92,35 @@ pub(crate) fn quantify_room_with_llm_call(
         .map(|character| character.id.clone())
         .collect();
 
-    let max_attempts = 2;
-    let mut last_error = None;
-
-    for attempt in 1..=max_attempts {
-        match recorder.complete("quantifier", &prompt, call) {
-            Ok(llm_result) => {
-                let response = &llm_result.text;
-                tracing::info!("[Quantifier] Latest message: {}", context.latest_message);
-                tracing::info!(
-                    "[Quantifier] Received response ({} chars) [attempt {}/{}]",
-                    response.len(),
-                    attempt,
-                    max_attempts
-                );
-                tracing::debug!(
-                    "[Quantifier] Response: {}",
-                    &response[..response.len().min(200)]
-                );
-
-                let result = parse_with_movement(response, &known_ids);
-                tracing::info!(
-                    "[Quantifier] Detected Characters: {:?} (confidence: {:?})",
-                    result.characters.character_ids,
-                    result.characters.confidence
-                );
-                if let Some(mt) = &result.movement.movement_type {
-                    tracing::info!(
-                        "[Quantifier] Detected movement: {:?} destination: {:?}",
-                        mt,
-                        result.movement.destination
-                    );
-                } else {
-                    tracing::info!("[Quantifier] No movement detected");
-                }
-
-                if result.characters.confidence.is_low() && attempt < max_attempts {
-                    tracing::warn!("[Quantifier] Low confidence on attempt {attempt}, retrying...");
-                    continue;
-                }
-
-                return result;
-            }
-            Err(e) => {
-                tracing::warn!("[Quantifier] LLM call failed on attempt {attempt}: {e}");
-                last_error = Some(e.to_string());
-                if attempt < max_attempts {
-                    continue;
-                }
+    let reading = recorder.complete_read_tried_twice(AGENT_QUANTIFIER, &prompt, call, |answer| {
+        read_room_report(answer, &known_ids)
+    });
+    match reading {
+        Ok(result) => {
+            tracing::info!(
+                "[Quantifier] Detected Characters: {:?} (confidence: {:?}), movement: {:?} destination: {:?}",
+                result.characters.character_ids,
+                result.characters.confidence,
+                result.movement.movement_type,
+                result.movement.destination
+            );
+            result
+        }
+        Err(error) => {
+            tracing::warn!(
+                "[Quantifier] All attempts failed, keeping the Room and the Characters present. Last error: {error}"
+            );
+            QuantifierReading {
+                characters: QuantifierParseResult {
+                    character_ids: Vec::new(),
+                    confidence: QuantifierConfidence::Low,
+                },
+                movement: MovementParseResult {
+                    movement_type: None,
+                    destination: None,
+                },
             }
         }
-    }
-
-    tracing::warn!(
-        "[Quantifier] All attempts failed, keeping the Room and the Characters present. Last error: {}",
-        last_error.as_deref().unwrap_or("unknown")
-    );
-    QuantifierReading {
-        characters: QuantifierParseResult {
-            character_ids: Vec::new(),
-            confidence: QuantifierConfidence::Low,
-        },
-        movement: MovementParseResult {
-            movement_type: None,
-            destination: None,
-        },
     }
 }
 
@@ -169,7 +134,6 @@ pub(crate) fn process_quantifier_result(
                 "[Quantifier] Using dynamic Characters: {:?}",
                 result.characters.character_ids
             );
-            // A Character the World does not know cannot be present.
             let character_ids = result
                 .characters
                 .character_ids

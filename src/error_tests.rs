@@ -59,8 +59,9 @@ fn test_llm_error_string_maps_user_facing_messages() {
             EngineError::Llm(LlmFailure::ParseError {
                 raw_response: "invalid".to_string(),
                 expected_format: "JSON",
+                reason: "expected value at line 1 column 1".to_string(),
             }),
-            "LLM Error: unexpected response format (expected JSON)",
+            "LLM Error: unexpected response format (expected JSON): expected value at line 1 column 1",
         ),
         (
             EngineError::Llm(LlmFailure::EmptyResponse {
@@ -175,6 +176,7 @@ fn test_raw_response_body_is_present_for_the_body_carrying_kinds() {
     let unparsed = LlmFailure::ParseError {
         raw_response: "not json".to_string(),
         expected_format: "valid JSON",
+        reason: "expected value at line 1 column 1".to_string(),
     };
     assert_eq!(unparsed.raw_response_body(), Some("not json"));
 
