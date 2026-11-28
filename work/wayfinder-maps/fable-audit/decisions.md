@@ -1,6 +1,6 @@
 # Audit of 2026-11-10: decisions of the owner
 
-This file records each answer that the owner gave in the grilling session on `assets/questions-for-the-owner.md`. A row is added when the answer is given. The grilling session ended on 2026-11-10 with D18. D19 to D21 followed on the same day, and D22 to D29 on 2026-11-22: the accepted work is five task tickets in `issues/`, and [the map](map.md) lists them.
+This file records each answer that the owner gave in the grilling session on `assets/questions-for-the-owner.md`. A row is added when the answer is given. The grilling session ended on 2026-11-10 with D18. D19 to D21 followed on the same day, and D22 to D31 on 2026-11-22: the accepted work is five task tickets in `issues/`, and [the map](map.md) lists them.
 
 - **Reports:** `assets/`. Start with `assets/questions-for-the-owner.md`.
 - **Row numbers** in the column "Rows" are the rows of that file.
@@ -39,6 +39,8 @@ This file records each answer that the owner gave in the grilling session on `as
 | D27 | 2026-11-22 | When a full gate fails, must the build journal record which step failed? | **Yes.** One more column: the name of the first step that failed. Ticket 08 | The same | — |
 | D28 | 2026-11-22 | Must `CODING_STANDARDS.md` point to the generated list of limits that the gate enforces? | **No** | Yes, one sentence | — |
 | D29 | 2026-11-22 | Three optional rows of the environment report: an end date on a claimed ticket, ten written rules as checks, three document-review skills with one task | **Drop all three: no change** | The same | — |
+| D30 | 2026-11-22 | Must the server tell the browser to load pictures from this server only (a `Content-Security-Policy` header)? | **No change.** Ticket 01 removes pictures from other web sites in the story log | No change | — |
+| D31 | 2026-11-22 | Must the server check all Games and Worlds at start and report each stored value that it cannot read? | **No change.** Only a developer mistake causes the case, and the log names it | No change | — |
 
 ## What follows from the decisions
 
@@ -57,7 +59,7 @@ This file records each answer that the owner gave in the grilling session on `as
 | D25 | Of N17: a cut answer of the Quantifier or of the Options Agent | Ticket 06, change 17 |
 | D26 | Of N17: a `<think>` block in model text | No change until a model shows the problem |
 | D27, D28, D29 | N16 (optional rows of the environment report) | The "failed step" column: ticket 08. The other four rows: no change |
-| D19 | Of N17: a `Content-Security-Policy` header, and a boot check for an unreadable stored row | Not decided. They are in `assets/findings-not-carried.md` |
+| D30, D31 | Of N17: a `Content-Security-Policy` header, and a boot check for an unreadable stored row | No change |
 | D4 | N18: the preset proposals (the length and the echo of the Persona's Inputs, one dry voice for every speaker, the Quantifier question "in the current room", Carla's line "will never speak for Julian") | Proposals. Each needs a trial. The agent stated this on 2026-11-22, and the owner did not object |
 | D19 | An exit to a missing Room, and a duplicate Room id, in the World form | Routed to ticket 02 of the invariant audit, which decides the one World validation |
 

@@ -10,7 +10,7 @@ Each change that the owner accepted in the audit of 2026-11-10 is in place and `
 ## Notes
 
 - **Origin.** A whole-product audit at commit `b0c8fe41`: five reports, a list of 32 questions, and a grilling session of five rounds on those questions (owner, 2026-11-10).
-- **The decisions** are in [decisions.md](decisions.md), D1 to D29. A ticket names the decisions that it puts in place.
+- **The decisions** are in [decisions.md](decisions.md), D1 to D31. A ticket names the decisions that it puts in place.
 - **The reports** are in `assets/`. Start with [the questions](assets/questions-for-the-owner.md). The raw evidence is in `assets/local-only/evidence/`, which git ignores.
 - **How a finding was proved.** A report marks each finding "ran it" (on a probe server with a scripted model), "read it" (in the source), "measured" (in stored trials) or "scout only". Trust them in that order.
 - **Autoplay only.** Every story finding comes from Autoplay, where the model writes the Inputs of the Persona. No person played a session for the audit (D16).
@@ -43,4 +43,4 @@ Each change that the owner accepted in the audit of 2026-11-10 is in place and `
 - The stored key in the HTML of the Connection edit form (D22), and the three parts of D24: no change.
 - The preset proposals of row N18 of [the list](assets/findings-not-carried.md): they need a trial (D4).
 - A `<think>` block in model text (D26), and four optional rows of the environment report (D28, D29): no change.
-- Not decided: two points of row N17 of the list (a `Content-Security-Policy` header, and a boot check for an unreadable stored row).
+- A `Content-Security-Policy` header (D30), and a boot check for an unreadable stored row (D31): no change.

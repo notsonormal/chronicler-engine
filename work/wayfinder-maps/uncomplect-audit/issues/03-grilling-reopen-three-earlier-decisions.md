@@ -1,0 +1,19 @@
+# Confirm or reopen three earlier decisions that the audit questions
+
+Type: grilling (HITL)
+Status: open
+Blocked by: —
+
+## Question
+
+For each of these, does the earlier decision stand, or does the owner reopen it?
+
+1. **Role health and the 50-row log (U5).** The owner decided on 2026-10-31 that the LLM log stays a debug record of 50 rows. New evidence: role health (`application/games/view_query.rs:249`) reads those 50 rows for all Roles together. A Role that runs rarely (Trigger, Story memory) loses its newest attempt after 50 later calls, and then reads "no calls". The comment in `role_health` says the opposite.
+2. **The second try (U7).** [Retry frame and refusal cause](../../long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md) decided one more try "when the call fails or its reader refuses". New evidence: `complete_read_tried_twice` (`application/llm_recorder.rs:76`) also tries again after a failed record write of a good answer, a configuration error, an HTTP 4xx answer and `AnswerTooLong`. Is a narrower rule a reopening, or only a reading of the old one?
+3. **The backend enum (U26).** [The storage seam of the rebuild](../../../_closed/platform-choice/issues/11-decide-storage-seam-of-rebuild.md) decided to keep the `Backend` enum, with a SQLite arm and an in-memory arm. New evidence: no in-memory backend exists. `Backend` has one variant and 41 one-arm matches, and test failure injection is a second variant around it.
+
+## Context
+
+- Findings in full: U5 in [the report](../assets/REPORT.md), U7 in [the model call report](../assets/areas/llm.md) (F3), U26 in [the storage report](../assets/areas/storage.md) (F5).
+- U5 also sits in state-machines-next ticket 06 (questions 6, 11 and 12 of B10).
+- The answer graduates one task for each decision that is reopened. A reopened U7 unblocks [ticket 07](07-task-narrow-the-second-try.md).

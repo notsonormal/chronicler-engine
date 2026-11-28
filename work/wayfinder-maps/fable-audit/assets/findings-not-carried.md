@@ -14,7 +14,7 @@ Written on 2026-11-10, after the grilling session, at commit `e8d6512a`. The own
 - **N18: proposals** that need a trial (D4).
 - **N16: decided.** The "failed step" column is accepted (D27): [ticket 08](../issues/08-task-failed-step-in-the-build-journal.md). The other four rows: no change (D28, D29).
 - **N17, two more points: decided.** A cut answer of the Quantifier or of the Options Agent is a failed attempt (D25): ticket 06, change 17. A `<think>` block: no change until a model shows the problem (D26).
-- **Not decided:** two points of N17 (a `Content-Security-Policy` header, and a boot check for an unreadable stored row).
+- **N17, the last two points: no change** (D30, D31). Every row of this file now has a decision.
 
 ## How the list was made
 

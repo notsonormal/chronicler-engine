@@ -1,0 +1,50 @@
+# Map: separate the decisions that the uncomplect audit found made twice
+
+Labels: wayfinder:map
+Status: open
+
+## Destination
+
+Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdict, and the verdict is in place. A verdict is one of these: the move is done and fenced, the finding is accepted with a reason, it is rejected as a false finding, or another effort owns it. `python build.py` passes. Fresh agents that made no fix run the audit again and confirm the result ([ticket 14](issues/14-research-outside-check.md)).
+
+## Notes
+
+- **Charted 2026-11-28** (owner, two grilling rounds). Tickets 01 to 14. New tickets number from 15.
+- **Origin.** The `uncomplect` skill (`.agents/skills/uncomplect/SKILL.md`) audited the code at commit `e42069cf`, plus the uncommitted work in the model call path. The lead read the core. Four reviewers read one area each: [domain and config](assets/areas/domain-config.md), [storage](assets/areas/storage.md), [model calls](assets/areas/llm.md) and [HTTP](assets/areas/http.md). [The report](assets/REPORT.md) merges them into 29 findings, U1 to U29, in three groups. [The overlap check](assets/overlap.md) lists the open tickets in other efforts that touch each finding, and the earlier decisions that answer some of them.
+- **Names.** A finding has an id `Uxx`. In text for the owner, give its name with its id, for example "the Connection read twice for one call (U4)". Use the terms of `CONTEXT.md`.
+- **The tasks make things** (owner, round 1, Q1 Option B). Each task changes `src/`, `tests/`, `docs/specs/` or `docs/diataxis/` as its finding needs. If a fix is not local, the task stops and says so (root `AGENTS.md`: do not bolt on).
+- **Scope** (owner, round 1, Q2 Option B). Group A (U1 to U10) and group B (U11 to U20) get one verdict for each finding. Group C (U21 to U29) gets one verdict for each batch: U22 and U23 go with the model call ticket, U25 has its own ticket, and U24, U27, U28 and U29 form one batch.
+- **Ownership is not pinned yet** (owner, 2026-11-28). 23 findings also sit in open tickets of other efforts (invariant-audit, fable-audit, state-machines-next, weekly-retro-2026-11-04, and one-off issues in `work/issues/pending/`). This map does not decide now who owns each one. When a ticket of this map reaches a finding, it first reads the finding's rows in [the overlap check](assets/overlap.md). Then it takes the fix over, with a line in the other ticket, or it links the other ticket and stops. It always stops and asks when the other ticket holds an owner decision that is still open. Do not edit other maps before that point.
+- **Earlier decisions** (owner, round 2, Q7 Option C). Six findings would reverse an earlier owner decision. Three of them go to [ticket 03](issues/03-grilling-reopen-three-earlier-decisions.md), because the audit shows that the reason for the decision does not hold today: U5, U7 and U26. The other three are out of scope (see below).
+- **The uncommitted model-call work** (owner, round 1, Q5 Option B). 19 Rust files hold uncommitted changes (the single second-try loop, the reader refusals). The tickets that touch that code wait for [ticket 04](issues/04-task-the-uncommitted-model-call-work-lands.md).
+- **Who decides** (owner, round 2, Q1 Option B). Three grilling tickets hold the owner's decisions: the small product choices (01), configuration inside one generation (02, answered through the Inbox), and the three earlier decisions (03). Every other ticket is a decide-and-do task.
+- **When a task stops and asks** (owner, round 2, Q2 Option B). A task stops and asks the owner before each of these:
+  - an "accept" verdict;
+  - a change that the player sees, for example a new refusal or a boot that fails on data that exists today;
+  - a change to stored data (a migration);
+  - a change to a spec in `docs/specs/`.
+- **The end of a task** (owner, round 2, Q3 Option A). All seven must be true:
+  1. The finding is read again in the code and recorded as "holds" or "does not hold".
+  2. A test tries to break the rule. It fails before the fix and passes after it. Where no seam exists, the task says so.
+  3. `/verify-gate` runs when a function in `.agents/skills/verify-gate/coverage.toml` changed.
+  4. `python build.py` passes.
+  5. A `/code-review` runs on the change, and its findings are fixed.
+  6. One commit for each task, after the owner approves it.
+  7. The fence of the finding is in place, in this order of preference: a type or API, a guardrail row or an arch-lint rule, a written rule. Or the task says why none fits.
+- **Order** (owner, round 2, Q5 Option A). The report's five stages: small fixes, the model call, the inputs of a generation, refusals and answers, the stored shape. A ticket with no blocker can run in a parallel session.
+- **The outside check** (owner, round 1, Q4 Option C). The breaking test of each task (end item 2), and [ticket 14](issues/14-research-outside-check.md) at the end.
+- **Skills:** `/uncomplect` for each verdict. `/grilling` and `/domain-modeling` for the grilling tickets. `/verify-gate` for a gate change. `/code-review` at the end of each task.
+
+## Decisions so far
+
+## Not yet specified
+
+- **The tasks of the findings that another effort may own.** These findings have no ticket here yet: the Game rules that read the clock and the hash order (U1, the fix), the Agents that disappear at boot (U2), the seed loop that stops on one bad file (U3), a failed read that renders as a success (U8), the class and words of a failure answer (U10), the edit rules in the HTTP handlers (U11), the rules of a Message left to the callers of `Tx` (U12), and the kind of a Message stored three times (U13). Also the check-or-send rule of an Input (U19). Each one graduates when its ownership is decided (see Notes). Some may leave this map.
+- **The tasks that the grilling tickets graduate.** Ticket 01 graduates the tasks of U16 and U9 (its U6 answer feeds [ticket 06](issues/06-task-judge-an-empty-answer-once.md)). Ticket 03 graduates a task for each decision that it reopens (U5, U7, U26).
+- **How far the model call ticket goes.** The answer of ticket 02 decides whether [ticket 05](issues/05-task-one-call-plan-for-each-model-call.md) stops at one plan for each call, or hands its provider to one set of inputs for each generation.
+
+## Out of scope
+
+- **A ban on clock reads in the domain (U1, the fence only).** The owner measured this ban and did not adopt it: [Confirm the recommendations](../../_closed/hex-comparison/issues/16-grilling-confirm-the-recommendations.md) (hex-comparison, C-31). The fix of U1 itself is still in scope.
+- **The Quantifier fallback written twice (U18).** The `Low` reading that keeps the Characters present is the accepted path: [Keep the state when a state writer fails](../prompt-flexibility/issues/23-keep-state-when-a-writer-fails.md), and D20 of [fable-audit's decisions](../fable-audit/decisions.md).
+- **The three hook traits with one implementation each (U21).** The traits are a design preference: [Confirm the recommendations](../../_closed/hex-comparison/issues/16-grilling-confirm-the-recommendations.md) (hex-comparison, C-30).
