@@ -436,7 +436,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
 
     let recorded = storage
         .list_latest_llm_messages(10)
-        .expect("the forensics read back");
+        .expect("the LLM message read back");
     let call = recorded.last().expect("the call is recorded");
     assert_eq!(call.agent_name, "narrator");
     assert!(call.error_message.is_none());
@@ -528,7 +528,7 @@ fn test_a_call_carries_the_role_of_its_generation() {
 
         let recorded = storage
             .list_latest_llm_messages(10)
-            .expect("the forensics read back");
+            .expect("the LLM message read back");
         let call = recorded.last().expect("the call is recorded");
         assert_eq!(call.agent_name, agent_name, "{:?}", case.generation.kind());
     }
@@ -680,7 +680,7 @@ fn test_a_failed_call_is_recorded_with_its_failure_text() {
 
     let recorded = storage
         .list_latest_llm_messages(10)
-        .expect("the forensics read back");
+        .expect("the LLM message read back");
     let failure = recorded
         .iter()
         .find(|message| message.error_message.is_some())

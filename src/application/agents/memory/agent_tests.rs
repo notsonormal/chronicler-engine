@@ -152,7 +152,7 @@ fn recorded_run(model: ScriptedModel) -> Vec<LlmMessage> {
     let _ = StoryMemoryWriter::new(recorder).run(&input, &settings());
     let mut recorded = storage
         .list_latest_llm_messages(10)
-        .expect("the forensics read back");
+        .expect("the LLM message read back");
     recorded.sort_by_key(|call| call.id);
     recorded
 }
@@ -489,7 +489,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
 
     let recorded = storage
         .list_latest_llm_messages(10)
-        .expect("the forensics read back");
+        .expect("the LLM message read back");
     assert_eq!(recorded.len(), 1);
     let call = &recorded[0];
     assert_eq!(call.agent_name, "memory");

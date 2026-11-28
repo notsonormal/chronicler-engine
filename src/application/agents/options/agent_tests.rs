@@ -215,7 +215,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
 
     let recorded = storage
         .list_latest_llm_messages(10)
-        .expect("the forensics read back");
+        .expect("the LLM message read back");
     let call = recorded.last().expect("the call is recorded");
     assert_eq!(call.agent_name, "options");
     assert!(call.error_message.is_none());
@@ -240,7 +240,7 @@ fn test_a_failed_call_is_recorded_with_its_failure_text() {
 
     let recorded = storage
         .list_latest_llm_messages(10)
-        .expect("the forensics read back");
+        .expect("the LLM message read back");
     let failure = recorded
         .iter()
         .find(|message| message.error_message.is_some())
@@ -272,7 +272,7 @@ fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
 
     let mut recorded = storage
         .list_latest_llm_messages(10)
-        .expect("the forensics read back");
+        .expect("the LLM message read back");
     recorded.sort_by_key(|call| call.id);
     let errors: Vec<_> = recorded
         .iter()

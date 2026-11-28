@@ -62,7 +62,7 @@ const FIRST_ENTRY: &str = "Mara promised to wait at the gate at dawn.";
 const SECOND_ENTRY: &str = "Mara waited at the gate; the caravan left at noon.";
 const THIRD_ENTRY: &str = "The caravan reached the river by nightfall.";
 
-const NEXT_TURN: &str = "You listen.";
+const NEXT_NARRATION: &str = "You listen.";
 
 /// `from` and `to` are placeholders: the engine sets the first scene's start and every
 /// range itself.
@@ -152,7 +152,7 @@ impl StoryApp {
         assert_eq!(widened.status(), StatusCode::OK, "the window edit saves");
     }
 
-    /// The script must hold that Action's Narration: see `NEXT_TURN`.
+    /// The script must hold that Action's Narration: see `NEXT_NARRATION`.
     async fn next_action_shows(&self) -> Option<String> {
         self.widen_window().await;
         let calls = self.calls_of_action("listen").await;
@@ -627,7 +627,7 @@ async fn test_a_history_inside_its_space_shows_no_story_memory() {
     let story = StoryApp::new(
         ScriptedModel::new()
             .turn("You look around.")
-            .turn(NEXT_TURN),
+            .turn(NEXT_NARRATION),
         FITTING,
     );
 
@@ -753,7 +753,7 @@ async fn test_a_memory_entry_cut_off_at_the_limit_on_both_tries_keeps_the_earlie
             .cut_off(Role::StoryMemory, CUT_OFF)
             .cut_off(Role::StoryMemory, CUT_OFF)
             .turn("You look again.")
-            .turn(NEXT_TURN)
+            .turn(NEXT_NARRATION)
     })
     .await;
     story.pad(STORY_LENGTH);
@@ -852,7 +852,7 @@ async fn test_a_swipe_switch_gives_the_entries_of_that_swipe_back() {
         model
             .story_memory(scene(THIRD_ENTRY))
             .turn("You wait, and wait.")
-            .turn(NEXT_TURN)
+            .turn(NEXT_NARRATION)
     })
     .await;
     assert!(
@@ -880,7 +880,7 @@ async fn test_a_swipe_switch_gives_the_entries_of_that_swipe_back() {
 #[tokio::test]
 async fn test_a_delete_of_the_last_message_gives_the_older_entries_back() {
     let _guard = SettingsTestGuard::new();
-    let story = story_after_two_cuts(|model| model.turn(NEXT_TURN)).await;
+    let story = story_after_two_cuts(|model| model.turn(NEXT_NARRATION)).await;
 
     assert!(
         post_on_last_message(&story.app, "/history/delete")

@@ -534,7 +534,7 @@ fn test_static_character_result_fallback_to_scene_characters() {
 }
 
 #[test]
-fn test_quantifier_routes_through_recorder_for_forensics() {
+fn test_quantifier_routes_through_recorder_for_llm_message() {
     use crate::adapters::driven::storage::Storage;
     use crate::test_support::make_test_recorder_with_storage;
 
@@ -573,6 +573,6 @@ fn test_quantifier_routes_through_recorder_for_forensics() {
             .expect("list should not error")
             .len(),
         1,
-        "quantifier LLM call must route through LlmCallRecorder so forensics are saved exactly once"
+        "quantifier LLM call must route through LlmCallRecorder so the LLM message is saved exactly once"
     );
 }

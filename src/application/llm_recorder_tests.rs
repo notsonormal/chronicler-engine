@@ -44,7 +44,7 @@ const _: fn() = || {
 };
 
 #[test]
-fn complete_happy_path_calls_provider_and_persists_forensics() {
+fn complete_happy_path_calls_provider_and_persists_llm_message() {
     let provider = Arc::new(MockBackend::new());
     let storage = Arc::new(Storage::new_in_memory());
     let recorder = make_test_recorder_with_storage(provider, Arc::clone(&storage));
@@ -318,7 +318,7 @@ fn complete_returns_provider_error_even_when_failure_save_fails() {
         .unwrap_err();
     assert!(
         matches!(err, EngineError::Narration(_)),
-        "the provider error must survive a failed forensics write"
+        "the provider error must survive a failed LLM message write"
     );
 }
 

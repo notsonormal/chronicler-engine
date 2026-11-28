@@ -228,8 +228,6 @@ pub enum Step {
     /// Narrator LLM writing the Narration.
     Narrating,
     /// The story memory writer writing the memory entries of the Messages that leave.
-    /// Clients of `/debug/state` read the serialized name.
-    #[serde(rename = "WritingMemory")]
     WritingStoryMemory,
     /// Quantifier LLM evaluating which Characters are present, and movement.
     Quantifying,

@@ -51,7 +51,7 @@ fn mock_backend_path_returns_recorder_with_mock_provider() {
 }
 
 #[test]
-fn mock_backend_recorder_persists_forensics_to_storage() {
+fn mock_backend_recorder_persists_llm_message_to_storage() {
     let storage = Arc::new(Storage::new_in_memory());
 
     let wired = wired_app(mock_connection(), Arc::clone(&storage));
