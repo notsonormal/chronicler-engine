@@ -285,8 +285,8 @@ pub enum AutoplayAccept {
     /// a delete ended the run. Nothing is written.
     Ended,
     /// The accept did not accept and wrote the Game's failure line if the outcome is `Failed`.
-    /// A plan error or a failed story read removed the holder; the run's own
-    /// Job in flight (unreachable) leaves it for `end_autoplay`.
+    /// A plan error or a failed story read removed the holder; a refusal because the
+    /// run's own Job is still in flight leaves it for `end_autoplay`.
     NotAccepted(NotAccepted),
 }
 
@@ -364,7 +364,8 @@ impl GameWriter {
                 .map(|holder| holder.job().is_none());
             match between_jobs {
                 None => return AutoplayAccept::Ended,
-                // Unreachable: the loop accepts one Job at a time.
+                // The loop asks for its next Job only after its last Job ended, so this is a
+                // guard against a caller that breaks that order. It keeps the holder.
                 Some(false) => return AutoplayAccept::NotAccepted(NotAccepted::StillThinking),
                 Some(true) => {}
             }

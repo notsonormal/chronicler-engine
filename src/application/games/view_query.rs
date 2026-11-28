@@ -187,6 +187,7 @@ impl GameViewQuery {
     ///
     /// Includes the stored inputs of Swipes that are not active, which no production
     /// read returns.
+    #[cfg(feature = "testing")]
     pub fn story_messages(&self, game_id: GameId) -> Result<Vec<Message>, ApplicationError> {
         self.storage.stories().messages(game_id).map_err(Into::into)
     }

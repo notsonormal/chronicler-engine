@@ -20,7 +20,7 @@ functions = [
   { name = "BusyRegistry::hold", hash = "fae5d4605e15d5b7" },
   { name = "GameWriter::require_idle", hash = "327dacdbd8a63a68" },
   { name = "GameWriter::accept", hash = "5ada768a9985f5e0" },
-  { name = "GameWriter::accept_for_autoplay", hash = "8d8d5abcbb80ad19" },
+  { name = "GameWriter::accept_for_autoplay", hash = "7385bc5383118425" },
   { name = "GameWriter::accept_in_autoplay_hold", hash = "fc7df21d4f6c4125" },
   { name = "GameWriter::plan_and_start", hash = "9fe8d9fe630c5320" },
   { name = "GameWriter::accept_in_tx", hash = "2a487c90586859f1" },

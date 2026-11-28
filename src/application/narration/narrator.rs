@@ -72,6 +72,7 @@ impl Narrator {
         }
     }
 
+    #[cfg(feature = "testing")]
     pub fn recorder(&self) -> &Arc<LlmCallRecorder> {
         &self.recorder
     }

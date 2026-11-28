@@ -168,12 +168,9 @@ def run_vale(
     return proc.returncode, proc.stdout, proc.stderr
 
 
-def print_text_report(stdout: str, stderr: str, rc: int, quiet: bool) -> None:
+def print_text_report(stdout: str, stderr: str) -> None:
     if stderr.strip():
         print(stderr, file=sys.stderr)
-    if quiet:
-        sys.stdout.write(stdout)
-        return
     sys.stdout.write(stdout)
 
 
@@ -275,7 +272,7 @@ def main() -> int:
         quiet=args.quiet,
     )
 
-    print_text_report(stdout, stderr, rc, args.quiet)
+    print_text_report(stdout, stderr)
 
     if args.json_output:
         print_summary(len(targets), stdout)
