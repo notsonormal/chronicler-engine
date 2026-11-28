@@ -11,6 +11,9 @@ const NO_PREVIOUS_ENTRY: &str = "(none: these are the first Messages of the stor
 
 const NARRATION_LABEL: &str = "Narration";
 
+/// The name of a Persona that has none, so a label or a sentence never holds an empty name.
+const NAMELESS_PERSONA_LABEL: &str = "Player";
+
 /// No preset type holds the writer's instructions, so they are code.
 pub struct StoryMemoryPrompt<'a> {
     input: &'a StoryMemoryHookInput<'a>,
@@ -26,8 +29,15 @@ impl<'a> StoryMemoryPrompt<'a> {
     }
 
     fn build_user_prompt(&self) -> String {
-        let cast = self.input.cast.names().join(", ");
-        let persona = self.input.cast.persona_name();
+        let cast = self
+            .input
+            .cast
+            .names()
+            .iter()
+            .map(|name| Self::labelled(name))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let persona = self.persona_label();
         let previous_entry = self
             .input
             .previous_entry
@@ -46,9 +56,21 @@ impl<'a> StoryMemoryPrompt<'a> {
         )
     }
 
+    fn persona_label(&self) -> &str {
+        Self::labelled(self.input.cast.persona_name())
+    }
+
+    fn labelled(name: &str) -> &str {
+        if name.is_empty() {
+            NAMELESS_PERSONA_LABEL
+        } else {
+            name
+        }
+    }
+
     fn transcript_entry(&self, row: &StoryRow) -> String {
         let label = match row.message_type {
-            MessageType::Input => self.input.cast.persona_name(),
+            MessageType::Input => self.persona_label(),
             MessageType::Narration => NARRATION_LABEL,
             MessageType::System => "System",
         };

@@ -290,6 +290,42 @@ fn test_the_prompt_holds_the_cast_the_previous_entry_and_the_messages() {
     );
 }
 
+// CASE memory-prompt-nameless-persona: a Persona with an empty name is labelled "Player" in the cast, the sentences and the Message labels, never with an empty name.
+#[test]
+fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
+    let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
+    let rows = leaving();
+    let cast = Cast::new("", &[TestCharacter::named("mara", "Mara")]);
+    let input = StoryMemoryHookInput::new(
+        None,
+        &cast,
+        LeavingMessages::new(&rows).expect("Messages leave"),
+    );
+
+    writer(Arc::clone(&model))
+        .run(&input, &settings())
+        .expect("a good answer gives entries");
+
+    let user = model
+        .calls()
+        .into_iter()
+        .next()
+        .expect("one call")
+        .user_prompt();
+    assert!(
+        user.starts_with("The cast: Player, Mara. Player is the player character."),
+        "the cast and the player character: {user}"
+    );
+    assert!(
+        user.contains("Messages marked Player are written by the player character."),
+        "the label sentence: {user}"
+    );
+    assert!(
+        user.contains("<Messages>\n[#12 Player]\nI ask Mara when we leave."),
+        "the Input label: {user}"
+    );
+}
+
 // CASE memory-prompt-first-cut: with no previous entry, the prompt says these are the first Messages of the story.
 #[test]
 fn test_the_first_cut_has_no_previous_entry() {
