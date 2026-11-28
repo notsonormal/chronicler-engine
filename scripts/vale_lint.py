@@ -172,7 +172,6 @@ def print_text_report(stdout: str, stderr: str, rc: int, quiet: bool) -> None:
     if stderr.strip():
         print(stderr, file=sys.stderr)
     if quiet:
-        # In quiet mode, Vale's compact output is the only thing to print.
         sys.stdout.write(stdout)
         return
     sys.stdout.write(stdout)
@@ -254,7 +253,6 @@ def main() -> int:
 
     if args.paths:
         targets = collect_targets(args.paths)
-        # Normalize: if user passed a path that resolved to nothing, fail loud.
         if not targets and not any(p.exists() for p in args.paths):
             print(
                 f"ERROR: no .md files found in: {[str(p) for p in args.paths]}",

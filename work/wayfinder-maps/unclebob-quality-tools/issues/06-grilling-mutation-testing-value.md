@@ -1,8 +1,8 @@
 # Grilling: does mutation testing have value here, with which engine?
 
 Type: grilling (HITL)
-Status: open
-Blocked by: 03
+Status: claimed
+Blocked by: 03, 11
 
 ## Question
 
@@ -27,3 +27,9 @@ Evaluation: [Research: which mutation engine works on this codebase, and what it
 ## Out of scope
 
 Shared-tree safety rules: see [Grilling: how does a mutation run keep its result and its tree in step?](./07-grilling-mutation-shared-tree-safety.md). The build of the tool.
+
+## Round 1 (2026-11-28)
+
+- The owner rejected a value judgement from two files: the evaluation must cover all production code. Ticket 03 picked the two best-tested files, so it says nothing about the rest.
+- Run [ticket 11](./11-research-full-mutation-run.md) first; the value, gate, naming and changed-code questions wait for its output.
+- A tool that applies one break an agent names, to prove a new test can fail, is not mutation testing. It stays with retro bucket ticket 23.

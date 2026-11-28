@@ -132,8 +132,6 @@ fn runner_from_configs(configs: &[AgentConfig], recorder: Arc<LlmCallRecorder>) 
         .expect("configured Agents build from the default configs")
 }
 
-/// The Job's collaborators for a test: the narrator calls `recorder`, and the
-/// Agents are `agent_runner`.
 pub fn make_test_job_deps(
     storage: Arc<Storage>,
     recorder: Arc<LlmCallRecorder>,

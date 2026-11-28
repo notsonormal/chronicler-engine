@@ -57,7 +57,6 @@ class GatePlanTests(unittest.TestCase):
                 "Removing safe worktrees and pruning stale target dirs...",
             ],
         )
-        # A report-only step never stops the run.
         self.assertFalse(any(s.check for s in self.plan() if s.report_only))
 
     def test_only_the_test_tiers_let_the_gate_go_on_after_a_failure(self):

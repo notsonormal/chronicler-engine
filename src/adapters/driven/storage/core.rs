@@ -99,7 +99,6 @@ pub(crate) enum WriteOverrides {
 }
 
 impl WriteOverrides {
-    /// Refuse `write` when the test layer planted a failure on it.
     #[cfg_attr(not(feature = "testing"), allow(unused_variables))]
     pub(crate) fn fail_if_injected(&self, write: TxWrite) -> Result<(), EngineError> {
         match self {

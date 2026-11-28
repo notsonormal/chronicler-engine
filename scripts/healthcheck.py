@@ -142,7 +142,6 @@ def is_test_path(path: str) -> bool:
 
 
 def normalize_report_path(path: str) -> str:
-    """Normalize a jscpd file path to a repo-relative, forward-slash path."""
     candidate = Path(path.replace("\\", "/"))
     if candidate.is_absolute():
         try:
@@ -265,7 +264,6 @@ def parse_added_lines(diff_text: str) -> dict[str, frozenset[int]]:
 
 
 def _git_run(*args: str) -> subprocess.CompletedProcess:
-    """Run a git command in the workspace root, capturing its output."""
     return subprocess.run(
         ["git", "-c", "core.quotePath=false", *args],
         cwd=WORKSPACE_ROOT,
@@ -275,7 +273,6 @@ def _git_run(*args: str) -> subprocess.CompletedProcess:
 
 
 def is_git_available() -> bool:
-    """True when git is on PATH and the workspace is inside a work tree."""
     if shutil.which("git") is None:
         return False
     return _git_run("rev-parse", "--git-dir").returncode == 0

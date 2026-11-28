@@ -10,7 +10,7 @@ Endpoints:
 
 The story memory is the first Message of the story and a list of memory entries. A memory entry records one scene of the Messages that left the history space of the narrator call at a history cut. An entry holds the first and the last Message of its scene. It also holds the story time, the place, who took part, and what happened. The engine writes an entry once, and the entry never changes. The story log does not change.
 
-Each call with a history shows the story memory before the history in a `<StoryMemory>` block. The block holds the first Message of the story word for word in `<Opening>`, and then the memory entries, oldest first, in `<MemoryEntries>`. A story with no cut yet has no block.
+Each narrator call shows the story memory before the history in a `<StoryMemory>` block. The block holds the first Message of the story word for word in `<Opening>`, and then the memory entries, oldest first, in `<MemoryEntries>`. A story with no cut yet has no block.
 
 A memory entry belongs to the Swipe whose Job wrote it. A call shows the entries of the active Swipes of the Messages before its place. For a Retry, that is the Messages before the last Message.
 

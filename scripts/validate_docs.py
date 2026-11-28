@@ -106,24 +106,13 @@ import yaml
 ERROR = "error"  # fails build.
 WARNING = "warning"  # does not fail unless --strict.
 
-# Markdown link: [text](target). Capture group 1 = target.
-# Excludes images (leading !).
 MARKDOWN_LINK = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)]+)\)")
 
-# Heading regex for finding the `## Document References` section boundary.
-# Matches `## Document References` at start of line (any leading whitespace).
 DOC_REFERENCES_HEADING = re.compile(r"^\s*##\s+Document\s+References\s*$")
 
-# Backtick span: `…`. Captures the content between backticks. Body-prose backtick
-# refs only fire when the captured content is path-like and ends in `.md`
-# (see _is_md_path_in_backticks below). Naive (`[^`\n]+`) — multi-line backtick
-# spans in body prose are vanishingly rare.
+# A backtick span that crosses a line is not matched: those are vanishingly rare in body prose.
 BACKTICK_SPAN = re.compile(r"`([^`\n]+)`")
 
-# Plain §Section token. Fires only when the same body-prose line contains a
-# `.md` path earlier (see check_standard_body_references). Captures the §Token
-# plus optional multi-word section names that include dashes, quotes, and
-# underscores; stops at punctuation, periods, or end of line.
 SECTION_TOKEN = re.compile(r"§[\w\"]+(?:\s+[\w\-\"]+)*")
 
 # Plain path-shaped .md token on a body-prose line. Used only to find the
@@ -131,7 +120,6 @@ SECTION_TOKEN = re.compile(r"§[\w\"]+(?:\s+[\w\-\"]+)*")
 # via the same inside-docs_root check as MARKDOWN_LINK.
 LINE_MD_TOKEN = re.compile(r"[A-Za-z0-9_./-]+\.md")
 
-# Fenced code block delimiter (``` or ~~~), optionally with language tag.
 FENCE_DELIMITER = re.compile(r"^\s*(```|~~~)")
 
 # Backticked `path:line` citation: `foo.rs:123`, `foo.rs:12-14`, `foo.rs:12,15`.
@@ -147,23 +135,15 @@ SOURCE_PATH_TOKEN = re.compile(
     r"(?<![\w/.-])((?:src|tests|scripts|assets)/[A-Za-z0-9_][A-Za-z0-9_./-]*)"
 )
 
-# Front-matter delimiter: a line that is exactly `---` (optional whitespace).
 FRONTMATTER_DELIMITER = re.compile(r"^---\s*$")
 
-# DOC anchor presence on a line: `[DOC: ...]` in any form. Used to detect
-# forbidden anchors in test_support/tests paths where the strict path-parsing
-# regex would miss malformed or suffix-form anchors. Anchored to line start
-# (after an optional `//!` / `//` / `#` comment prefix) so mid-line mentions in
-# format strings or prose doc-comments inside guardrail code are not mistaken
-# for real anchors.
+# An anchor in any form, so a malformed or suffix-form anchor in test_support or tests still shows.
+# Anchored to line start (after an optional comment prefix) so a format string or prose
+# doc-comment that mentions `[DOC: ...]` is not read as an anchor.
 DOC_ANCHOR_LINE = re.compile(r"^\s*(?://!|//|#)?\s*\[DOC:[^]]*\]")
 
-# DOC anchor strict regex: `[DOC: <path>.md]`. Path-only, no section suffix.
-# Capture group 1 is the target path, which must end in `.md`. Char class
-# excludes the em dash so the legacy `— section "..."` suffix form simply
-# will not match. Anchored to line start (after an optional `//!` / `//` / `#`
-# comment prefix) so format-string literals mentioning `[DOC: ...]` inside
-# test guardrails are not mistaken for real anchors.
+# The path-only anchor. The character class excludes the em dash, so the legacy
+# `— section "..."` suffix form does not match. Anchored to line start like `DOC_ANCHOR_LINE`.
 DOC_ANCHOR = re.compile(r"^\s*(?://!|//|#)?\s*\[DOC:\s+([a-zA-Z0-9_/.\\-]+\.md)\s*\]")
 
 # A row of the generated route table: `| POST | `/games/:id/switch` | `handler` |`.
@@ -684,11 +664,8 @@ def check_standard_body_references(report: FileReport, docs_root: Path) -> None:
             )
 
         if _line_has_flag():
-            # Backtick ref already flags this line; skip § form.
             continue
 
-        # Stage 3: plain §Section text. Only fires when the same line has a
-        # `.md` path token earlier; the path is what the § resolves to.
         line_md_tokens = list(LINE_MD_TOKEN.finditer(line))
         if line_md_tokens:
             for sect_match in SECTION_TOKEN.finditer(line):
@@ -829,10 +806,6 @@ def check_diataxis_frontmatter(report: FileReport) -> None:
         )
         return
     if fm.error is not None:
-        # Map structured error_kind to the specific rule. unterminated and
-        # yaml_parse both fall under FRONTMATTER_PARSE_ERROR (the front-matter
-        # block exists but is malformed); not_mapping is its own rule because
-        # the YAML is well-formed but not a key/value mapping.
         if fm.error_kind == "not_mapping":
             rule = "FRONTMATTER_NOT_MAPPING"
         else:

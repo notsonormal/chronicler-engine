@@ -111,18 +111,14 @@ impl Storage {
         })
     }
 
-    /// Upsert a world by key. Used by bootstrap seeding of `data/worlds/*`,
-    /// where replacing an existing world's data is intended. The world row is
-    /// updated in place, so its id and dependent characters survive.
+    /// The world row is updated in place, so its id and dependent characters survive.
     pub fn seed_world(&self, world_card: &WorldCard, map: &MapDef) -> Result<i64, EngineError> {
         self.with_backend_mut(StorageCall::SeedWorld, |backend| {
             Self::write_world(backend, world_card, map, WorldWriteMode::Upsert)
         })
     }
 
-    /// Create a world, refusing a key that already exists. The user-facing
-    /// create path must never replace an authored world; bootstrap seeding
-    /// uses `seed_world` for its replace-on-key upsert instead.
+    /// The user-facing create path must never replace an authored world.
     pub fn create_world(&self, world_card: &WorldCard, map: &MapDef) -> Result<i64, EngineError> {
         self.with_backend_mut(StorageCall::CreateWorld, |backend| {
             Self::write_world(backend, world_card, map, WorldWriteMode::Insert)
@@ -229,7 +225,6 @@ impl Storage {
         }
     }
 
-    /// Whether `error` is SQLite refusing a duplicate `worlds.key`.
     fn is_unique_violation(error: &rusqlite::Error) -> bool {
         matches!(
             error,
@@ -239,8 +234,7 @@ impl Storage {
         )
     }
 
-    /// Write the `maps` row for `world_id`, updating it in place when present
-    /// so a re-seed never leaves a second map behind.
+    /// Updated in place, so a re-seed never leaves a second map behind.
     fn write_map_row(
         conn: &rusqlite::Connection,
         world_id: i64,

@@ -642,7 +642,6 @@ class CargoEnvTests(unittest.TestCase):
     def test_no_target_dir_keeps_env_clean(self):
         env = build._cargo_env_for(SimpleNamespace(target_dir=None))
         self.assertNotIn("CARGO_TARGET_DIR", env)
-        # `leak` names a passing-but-leaking test without the PASS flood.
         self.assertEqual(env["NEXTEST_STATUS_LEVEL"], "leak")
 
 
@@ -715,7 +714,6 @@ class IsTargetLockedTests(unittest.TestCase):
 
     @unittest.skipIf(fcntl is None, "the target lock probe is an flock")
     def test_a_shared_seed_holder_is_not_a_cargo_build(self):
-        # A seed in progress holds the lock shared; build.py must not warn.
         with open(self.lock, "rb") as seed:
             fcntl.flock(seed, fcntl.LOCK_SH | fcntl.LOCK_NB)
             self.assertFalse(build.is_target_locked(self.target))
