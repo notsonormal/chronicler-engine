@@ -45,7 +45,7 @@ impl BeforeNarrationAgent for StoryMemoryWriter {
             input.newest()
         );
         self.recorder
-            .complete_read_tried_twice(AGENT_STORY_MEMORY, &prompt, call, |result| {
+            .complete_and_read(AGENT_STORY_MEMORY, &prompt, call, |result| {
                 answer.read(result)
             })
     }

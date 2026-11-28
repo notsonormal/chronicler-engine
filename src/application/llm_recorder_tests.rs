@@ -276,7 +276,7 @@ fn complete_failed_then_succeeded_leaves_both_rows() {
 #[test]
 fn complete_success_row_has_no_failure_marker() {
     // Boundary: `complete` records a transport success as a success row whatever the
-    // text says; only `complete_read` judges the answer.
+    // text says; only `complete_and_read` judges the answer.
     let provider = Arc::new(
         MockBackend::new().with_prompt_responses(vec!["no parseable options here".to_string()]),
     );

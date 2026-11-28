@@ -63,50 +63,31 @@ impl LlmCallRecorder {
         prompt: &[PromptPart],
         settings: &CallSettings,
     ) -> Result<LlmCallResult, EngineError> {
-        self.complete_checked(agent_name, prompt, settings, |_| Ok(()))
-    }
-
-    /// `check` judges the sanitized answer before the save. An answer it refuses is
-    /// recorded as a failed call, so the role health shows the failure.
-    pub fn complete_checked(
-        &self,
-        agent_name: &str,
-        prompt: &[PromptPart],
-        settings: &CallSettings,
-        check: impl FnOnce(&LlmCallResult) -> Result<(), EngineError>,
-    ) -> Result<LlmCallResult, EngineError> {
-        self.complete_judged(agent_name, prompt, settings, check)
+        self.complete_judged(agent_name, prompt, settings, |_| Ok(()))
             .map(|(result, ())| result)
     }
 
-    pub fn complete_read_tried_twice<T>(
+    /// `read` judges the sanitized answer before the save. An answer it refuses is
+    /// recorded as a failed call, so the role health shows the failure. A failed
+    /// call or a refused answer gets one more try with the same prompt, as
+    /// `AGENT_CALL_TRIES` says.
+    pub fn complete_and_read<T>(
         &self,
         agent_name: &str,
         prompt: &[PromptPart],
         settings: &CallSettings,
         read: impl Fn(&LlmCallResult) -> Result<T, EngineError>,
     ) -> Result<T, EngineError> {
-        let mut outcome = self.complete_read(agent_name, prompt, settings, &read);
+        let mut outcome = self.complete_judged(agent_name, prompt, settings, &read);
         for attempt in 2..=AGENT_CALL_TRIES {
             let Err(error) = &outcome else { break };
             tracing::warn!(
                 "[LLM] {agent_name} try {} of {AGENT_CALL_TRIES} failed: {error}",
                 attempt - 1
             );
-            outcome = self.complete_read(agent_name, prompt, settings, &read);
+            outcome = self.complete_judged(agent_name, prompt, settings, &read);
         }
-        outcome
-    }
-
-    fn complete_read<T>(
-        &self,
-        agent_name: &str,
-        prompt: &[PromptPart],
-        settings: &CallSettings,
-        read: impl FnOnce(&LlmCallResult) -> Result<T, EngineError>,
-    ) -> Result<T, EngineError> {
-        self.complete_judged(agent_name, prompt, settings, read)
-            .map(|(_, value)| value)
+        outcome.map(|(_, value)| value)
     }
 
     fn complete_judged<T>(

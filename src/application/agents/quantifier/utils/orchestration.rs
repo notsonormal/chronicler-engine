@@ -92,7 +92,7 @@ pub(crate) fn quantify_room_with_llm_call(
         .map(|character| character.id.clone())
         .collect();
 
-    let reading = recorder.complete_read_tried_twice(AGENT_QUANTIFIER, &prompt, call, |answer| {
+    let reading = recorder.complete_and_read(AGENT_QUANTIFIER, &prompt, call, |answer| {
         read_room_report(answer, &known_ids)
     });
     match reading {

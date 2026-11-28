@@ -48,7 +48,7 @@ fn options_with_llm_call(
 
     tracing::info!("[Options] Calling provider: {}", recorder.provider_label());
 
-    let options = recorder.complete_read_tried_twice(AGENT_OPTIONS, &prompt, call, |answer| {
+    let options = recorder.complete_and_read(AGENT_OPTIONS, &prompt, call, |answer| {
         read_options(answer, context.option_count)
     })?;
     tracing::info!("[Options] Parsed {} options", options.len());
