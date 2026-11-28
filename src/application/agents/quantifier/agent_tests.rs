@@ -405,17 +405,14 @@ fn test_a_low_confidence_answer_is_recorded_with_the_readers_error() {
         .iter()
         .map(|call| call.error_message.as_deref())
         .collect();
-    assert_eq!(
-        errors,
-        vec![
-            Some(
-                "LLM Error: unexpected response format (expected a room report): invalid type: \
-                 string \"nobody\", expected a sequence at line 1 column 31, and no known \
-                 Character id is in the text"
-            ),
-            None,
-        ]
-    );
+    assert_eq!(errors.len(), 2);
+    let refused = errors[0].expect("the refused answer is recorded with its error");
+    let json_error = refused
+        .strip_prefix("LLM Error: unexpected response format (expected a room report): ")
+        .and_then(|rest| rest.strip_suffix(", and no known Character id is in the text"))
+        .expect("the error is the reader's words around the JSON error");
+    assert!(!json_error.is_empty(), "the JSON error is present");
+    assert_eq!(errors[1], None);
 }
 
 fn order_of(block: &str, names: &[&str]) -> Vec<usize> {

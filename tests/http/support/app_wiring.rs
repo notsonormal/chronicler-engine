@@ -195,8 +195,7 @@ pub fn long_story_app(window: Option<u32>) -> (axum::Router, AppState, Arc<Stora
         ScriptedModel::new()
             .turn("First narration.")
             .turn("Second narration.")
-            .story_memory(TALE_OF_THE_INN_ENTRIES)
-            .optional(),
+            .story_memory(TALE_OF_THE_INN_ENTRIES),
     );
     padded_story_app(model, window, 150)
 }

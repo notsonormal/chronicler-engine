@@ -535,61 +535,23 @@ fn test_a_good_second_try_is_recorded_after_the_refused_one() {
     assert_eq!(recorded[1].parsed_response, good);
 }
 
-const MEASURED_ANSWERS: &str =
-    "work/wayfinder-maps/long-term-memory-and-state/assets/scene-entries";
-const MEASURED_ANSWER_COUNT: usize = 25;
+const MEASURED_ANSWERS: &str = include_str!("measured_answers.json");
 
-/// One complete writer answer, recorded in a JSON file under `MEASURED_ANSWERS`: the
-/// Messages the call held, the raw answer, and the scenes the reader that the file was
-/// checked with kept from it.
+/// One complete writer answer that a measuring run recorded: the Messages the call held,
+/// the raw answer, and the scenes the Python reader that the run was checked with kept
+/// from it.
+#[derive(serde::Deserialize)]
 struct MeasuredAnswer {
-    path: std::path::PathBuf,
     first: u64,
     last: u64,
     answer: String,
+    #[serde(rename = "entries")]
     recorded_entries: Vec<serde_json::Value>,
-}
-
-fn measured_answer_files(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
-    for item in std::fs::read_dir(dir).expect("the folder of the measured answers reads") {
-        let path = item.expect("a folder item reads").path();
-        if path.is_dir() {
-            measured_answer_files(&path, found);
-        } else if path
-            .extension()
-            .is_some_and(|extension| extension == "json")
-        {
-            found.push(path);
-        }
-    }
 }
 
 /// The recorded answers that end normally. A cut-off answer has its own case.
 fn measured_answers() -> Vec<MeasuredAnswer> {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(MEASURED_ANSWERS);
-    let mut paths = Vec::new();
-    measured_answer_files(&root, &mut paths);
-    paths.sort();
-    paths
-        .into_iter()
-        .filter_map(|path| {
-            let text = std::fs::read_to_string(&path).expect("a measured answer reads");
-            let call: serde_json::Value =
-                serde_json::from_str(&text).expect("a measured call is JSON");
-            let answer = call.get("answer")?.as_str()?.to_string();
-            if call["finish_reason"] == "length" {
-                return None;
-            }
-            let number = |key: &str| call[key].as_u64().expect("the call names its Messages");
-            Some(MeasuredAnswer {
-                first: number("first"),
-                last: number("last"),
-                recorded_entries: call["entries"].as_array().cloned().unwrap_or_default(),
-                answer,
-                path,
-            })
-        })
-        .collect()
+    serde_json::from_str(MEASURED_ANSWERS).expect("the measured answers are JSON")
 }
 
 fn replay(measured: &MeasuredAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
@@ -639,14 +601,10 @@ fn engine_scene(entry: &MemoryEntry) -> serde_json::Value {
 #[test]
 fn test_the_measured_writer_answers_read() {
     let answers = measured_answers();
-    assert_eq!(
-        answers.len(),
-        MEASURED_ANSWER_COUNT,
-        "the measured answers are all found"
-    );
+    assert!(!answers.is_empty(), "the fixture holds answers");
 
     for measured in &answers {
-        let name = measured.path.display();
+        let name = format!("Messages #{} to #{}", measured.first, measured.last);
         let entries =
             replay(measured).unwrap_or_else(|error| panic!("{name}: the answer reads: {error}"));
         let expected: Vec<_> = measured

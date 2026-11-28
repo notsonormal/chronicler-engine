@@ -1765,6 +1765,91 @@ fn test_a_small_window_splits_its_room_evenly() {
     );
 }
 
+/// The history size of the window between the two kinds: the room is more than this and
+/// less than half as much again.
+const MIDDLE_WINDOW_HISTORY_TOKENS: u32 = 1_500;
+
+// CASE assembler-story-memory-space-middle-window: when the room is between the history size and one and a half times it, the list keeps half of the history size and the history gets the rest of the room.
+#[test]
+fn test_a_middle_window_gives_the_list_half_the_history_size_and_the_history_the_rest() {
+    let fixture = Fixture::new();
+    let history = fixture.history_of(2000);
+    let history_size = MIDDLE_WINDOW_HISTORY_TOKENS as usize;
+    let budget = TokenBudget {
+        max_context_tokens: 3_000,
+        max_history_tokens: MIDDLE_WINDOW_HISTORY_TOKENS,
+        max_tokens: 200,
+    };
+    let room = unreserved_history_space(
+        &fixture,
+        TokenBudget {
+            max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
+            ..budget
+        },
+    );
+    assert!(
+        history_size < room && room < history_size * 3 / 2,
+        "the window is the middle kind: its room is {room} for a history size of {history_size}"
+    );
+
+    let prompt = assembled_remembering(
+        &fixture,
+        &history,
+        "I look around.",
+        &numbered_scenes(300),
+        budget,
+    );
+
+    let tolerance = ROOM_MEASURE_TOLERANCE_TOKENS;
+    let history_space = room - history_size / 2;
+    let kept = kept_history_tokens(&prompt);
+    assert!(
+        history_space * 3 / 4 - LONGEST_SCENE_TOKENS < kept && kept <= history_space + tolerance,
+        "the history gets the room that the list leaves: {kept} of {history_space}"
+    );
+    let block = estimate_tokens(&story_memory_block(&prompt));
+    assert!(
+        history_size / 2 - LONGEST_SCENE_TOKENS - tolerance < block
+            && block <= history_size / 2 + tolerance,
+        "the list gets half of the history size: {block}"
+    );
+}
+
+// CASE assembler-story-memory-opening-over-space: an opening larger than the space of the block stays whole with no entries, so the block passes its space.
+#[test]
+fn test_an_opening_larger_than_the_space_of_the_block_stays_whole() {
+    let fixture = Fixture::new();
+    let mut history = fixture.history_of(2000);
+    let opening = "The opening tale runs on and on. ".repeat(100);
+    history[0].text = opening.clone();
+    let budget = window(2600, 200);
+    let room = unreserved_history_space(&fixture, budget);
+
+    let prompt = assembled_remembering(
+        &fixture,
+        &history,
+        "I look around.",
+        &numbered_scenes(300),
+        budget,
+    );
+
+    let block = story_memory_block(&prompt);
+    assert!(
+        block.contains(opening.trim()),
+        "the opening shows whole: {block}"
+    );
+    assert!(
+        !block.contains("<MemoryEntries>"),
+        "no entry fits beside it: {block}"
+    );
+    assert!(
+        room / 2 < estimate_tokens(&block),
+        "the block passes the space it was given: {} of {}",
+        estimate_tokens(&block),
+        room / 2
+    );
+}
+
 // CASE assembler-story-memory-size-does-not-move-the-cut: a short list and a full list leave the history start in one place.
 #[test]
 fn test_the_size_of_the_list_does_not_move_the_history_start() {

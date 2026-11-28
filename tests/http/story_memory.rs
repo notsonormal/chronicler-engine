@@ -7,12 +7,12 @@ use axum::http::StatusCode;
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::application::prompting::token_budget::{
-    estimate_tokens, MESSAGE_OVERHEAD_TOKENS, MEMORY_WRITER_ANSWER_TOKENS,
+    estimate_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS, MEMORY_WRITER_ANSWER_TOKENS,
     MEMORY_WRITER_CALL_TOKENS,
 };
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
-use chronicler_engine::domain::model::settings::LlmConnection;
+use chronicler_engine::domain::model::settings::{LlmConnection, DEFAULT_MAX_HISTORY_TOKENS};
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
     analysis_report, ModelCall, ScriptedModel, TestCharacter, TestDataBuilder,
@@ -466,10 +466,17 @@ async fn test_one_cut_writes_at_most_one_history_space() {
         !narration.contains(first_left_out.text()),
         "the next Message left the history too, and the writer did not get it"
     );
-    let writer_tokens = (writer.system_prompt().len() + writer.user_prompt().len()) / 4;
+    let history_space_at_most = TokenBudget {
+        max_context_tokens: LONG.window,
+        max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
+        max_tokens: of_role(&calls, Role::Narrator).settings.max_tokens,
+    }
+    .history_space(0, 0);
+    let given_tokens: usize = given.iter().map(|id| cut_tokens_of(&story, *id)).sum();
     assert!(
-        writer_tokens < LONG.window as usize,
-        "the writer's prompt fits the context window: {writer_tokens} tokens"
+        given_tokens <= history_space_at_most,
+        "the writer gets at most one history space of Messages: {given_tokens} tokens, \
+         of at most {history_space_at_most}"
     );
 
     let second = of_role(&story.calls_of_action("wait").await, Role::StoryMemory);
