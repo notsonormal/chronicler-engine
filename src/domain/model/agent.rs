@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::Step;
@@ -126,44 +127,37 @@ impl Cast {
 }
 
 /// What one writer call gets: the Messages that leave, the cast, and the last scene
-/// entry written before them. `leaving` is in story order, oldest first, and never
-/// empty: with nothing leaving there is no input, so the writer never runs.
+/// entry written before them.
 pub struct StoryMemoryHookInput<'a> {
     /// Read for the story time and the place only.
     pub previous_entry: Option<&'a MemoryEntry>,
     pub cast: &'a Cast,
-    leaving: &'a [StoryRow],
-    oldest: u64,
-    newest: u64,
+    leaving: LeavingMessages<'a>,
 }
 
 impl<'a> StoryMemoryHookInput<'a> {
     pub fn new(
         previous_entry: Option<&'a MemoryEntry>,
         cast: &'a Cast,
-        leaving: &'a [StoryRow],
-    ) -> Option<Self> {
-        let oldest = leaving.first()?.id;
-        let newest = leaving.last()?.id;
-        Some(Self {
+        leaving: LeavingMessages<'a>,
+    ) -> Self {
+        Self {
             previous_entry,
             cast,
             leaving,
-            oldest,
-            newest,
-        })
+        }
     }
 
     pub fn leaving(&self) -> &'a [StoryRow] {
-        self.leaving
+        self.leaving.rows()
     }
 
     pub fn oldest(&self) -> u64 {
-        self.oldest
+        self.leaving.oldest()
     }
 
     pub fn newest(&self) -> u64 {
-        self.newest
+        self.leaving.newest()
     }
 }
 

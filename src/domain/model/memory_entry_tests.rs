@@ -17,6 +17,10 @@ fn ids(rows: &[StoryRow]) -> Vec<u64> {
     rows.iter().map(|row| row.id).collect()
 }
 
+fn uncovered<'a>(list: &MemoryEntries, dropped: &'a [StoryRow]) -> &'a [StoryRow] {
+    &dropped[list.first_uncovered(dropped)..]
+}
+
 fn entry(from: u64, to: u64) -> MemoryEntry {
     MemoryEntry {
         from,
@@ -55,7 +59,7 @@ fn test_with_no_entry_every_dropped_message_is_uncovered() {
     let dropped = rows(&[1, 2, 3]);
 
     assert_eq!(
-        ids(MemoryEntries::default().uncovered(&dropped)),
+        ids(uncovered(&MemoryEntries::default(), &dropped)),
         vec![1, 2, 3]
     );
 }
@@ -64,32 +68,32 @@ fn test_with_no_entry_every_dropped_message_is_uncovered() {
 fn test_the_entries_cover_the_messages_up_to_their_mark() {
     let dropped = rows(&[1, 2, 5, 8]);
 
-    let uncovered = entries_covering(&[(1, 2)]).uncovered(&dropped);
+    let left = uncovered(&entries_covering(&[(1, 2)]), &dropped);
 
-    assert_eq!(ids(uncovered), vec![5, 8]);
+    assert_eq!(ids(left), vec![5, 8]);
 }
 
 #[test]
 fn test_a_mark_between_ids_covers_the_older_ones() {
     let dropped = rows(&[1, 4, 9]);
 
-    let uncovered = entries_covering(&[(1, 6)]).uncovered(&dropped);
+    let left = uncovered(&entries_covering(&[(1, 6)]), &dropped);
 
-    assert_eq!(ids(uncovered), vec![9]);
+    assert_eq!(ids(left), vec![9]);
 }
 
 #[test]
 fn test_entries_past_every_dropped_message_leave_none_uncovered() {
     let dropped = rows(&[1, 2, 3]);
 
-    assert!(entries_covering(&[(1, 7)]).uncovered(&dropped).is_empty());
+    assert!(uncovered(&entries_covering(&[(1, 7)]), &dropped).is_empty());
 }
 
 #[test]
 fn test_a_cut_that_shrank_after_a_delete_leaves_none_uncovered() {
     let dropped = rows(&[1, 2]);
 
-    assert!(entries_covering(&[(1, 5)]).uncovered(&dropped).is_empty());
+    assert!(uncovered(&entries_covering(&[(1, 5)]), &dropped).is_empty());
 }
 
 #[test]

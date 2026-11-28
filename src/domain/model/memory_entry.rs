@@ -48,13 +48,14 @@ impl MemoryEntries {
         self.0.last().map(|entry| entry.to)
     }
 
-    /// `dropped` must be in story order: the cover mark is found by binary search.
-    pub fn uncovered<'a>(&self, dropped: &'a [StoryRow]) -> &'a [StoryRow] {
-        let Some(covers_up_to) = self.covers_up_to() else {
-            return dropped;
-        };
-        let first_uncovered = dropped.partition_point(|row| row.id <= covers_up_to);
-        &dropped[first_uncovered..]
+    /// The index of the first Message of `dropped` that no entry covers, or its length
+    /// when every one is covered. `dropped` must be in story order: the cover mark is
+    /// found by binary search.
+    pub fn first_uncovered(&self, dropped: &[StoryRow]) -> usize {
+        match self.covers_up_to() {
+            Some(covers_up_to) => dropped.partition_point(|row| row.id <= covers_up_to),
+            None => 0,
+        }
     }
 
     pub fn with_written(&self, written: &[MemoryEntry]) -> Self {

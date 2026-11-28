@@ -28,6 +28,7 @@ use crate::domain::model::character::CharacterCard;
 use crate::domain::model::game::{Game, GameId};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{GenerationOrder, JobPlan, JobRequest, OptionsRun, Place};
+use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
@@ -268,18 +269,13 @@ impl Job {
             .room(&bundle.map)
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))?;
         let tail = self.tail()?;
-        let history = self.window_before(
-            match order.place {
-                Place::NewMessage => None,
-                Place::NewSwipeOnLast => Some(tail.last.id),
-            },
-            STORY_LIMIT,
-        )?;
-        let call = self.call_plan(&settings, order.generation.preset_type(), &preset)?;
-        let memory_entries = self.memory_entries_before(match order.place {
+        let before = match order.place {
             Place::NewMessage => None,
             Place::NewSwipeOnLast => Some(tail.last.id),
-        })?;
+        };
+        let history = self.window_before(before, STORY_LIMIT)?;
+        let call = self.call_plan(&settings, order.generation.preset_type(), &preset)?;
+        let memory_entries = self.memory_entries_before(before)?;
 
         let all_characters: Vec<CharacterCard> = bundle.characters.values().cloned().collect();
         let planned = NarrationValues {
@@ -301,17 +297,13 @@ impl Job {
         let plan = self
             .narrator
             .plan_cut(&order.generation, &planned, &preset, call.budget);
-        let cut = plan.cut();
-        let dropped = history.get(..cut.kept_from()).unwrap_or_default();
-        let first_uncovered = dropped.len() - memory_entries.uncovered(dropped).len();
-        let leaving_calls: Vec<&[StoryRow]> = cut
-            .writer_calls(
-                cut.dropped_within_one_space(first_uncovered),
-                MEMORY_WRITER_CALL_TOKENS,
-            )
-            .into_iter()
-            .map(|range| history.get(range).unwrap_or_default())
-            .collect();
+        let leaving_calls = LeavingMessages::writer_calls(
+            &history,
+            plan.entry_tokens(),
+            plan.cut(),
+            &memory_entries,
+            MEMORY_WRITER_CALL_TOKENS,
+        );
         let cast = Cast::new(&bundle.persona.sheet.name, &all_characters);
         let written = self.write_story_memory(
             order.kind(),
@@ -343,24 +335,21 @@ impl Job {
         &self,
         kind: Kind,
         settings: &AppSettings,
-        leaving_calls: &[&[StoryRow]],
+        leaving_calls: &[LeavingMessages],
         previous_entry: Option<&MemoryEntry>,
         cast: &Cast,
     ) -> Result<Vec<MemoryEntry>, JobFailure> {
+        let call = self.story_memory_call(settings);
         let mut written: Vec<MemoryEntry> = Vec::new();
-        if leaving_calls.is_empty() {
-            return Ok(written);
-        }
         for leaving in leaving_calls {
             self.writer.step(Step::WritingStoryMemory)?;
-            let Some(hook_input) =
-                StoryMemoryHookInput::new(written.last().or(previous_entry), cast, leaving)
-            else {
-                break;
-            };
-            let entries = self
-                .story_memory_call(settings)
-                .and_then(|call| self.story_memory_writer.run(&hook_input, &call));
+            let hook_input =
+                StoryMemoryHookInput::new(written.last().or(previous_entry), cast, *leaving);
+            let entries = call.as_ref().map_err(ToString::to_string).and_then(|call| {
+                self.story_memory_writer
+                    .run(&hook_input, call)
+                    .map_err(|error| error.to_string())
+            });
             match entries {
                 Ok(entries) => written.extend(entries),
                 Err(error) => {

@@ -10,6 +10,7 @@ use crate::application::agents::memory::parser::SCENE_STARTS_FORMAT;
 use crate::application::agents::trait_def::BeforeNarrationAgent;
 use crate::domain::model::agent::{Cast, Role, StoryMemoryHookInput};
 use crate::domain::model::game::GameId;
+use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::memory_entry::MemoryEntry;
@@ -112,7 +113,11 @@ fn run_with(
 ) -> Result<Vec<MemoryEntry>, EngineError> {
     let rows = leaving();
     let cast = cast();
-    let input = StoryMemoryHookInput::new(previous, &cast, &rows).expect("Messages leave");
+    let input = StoryMemoryHookInput::new(
+        previous,
+        &cast,
+        LeavingMessages::new(&rows).expect("Messages leave"),
+    );
     writer(Arc::clone(model)).run(&input, &settings())
 }
 
@@ -138,7 +143,11 @@ fn recorded_run(model: ScriptedModel) -> Vec<LlmMessage> {
     let storage = Arc::new(Storage::new_in_memory());
     let rows = leaving();
     let cast = cast();
-    let input = StoryMemoryHookInput::new(None, &cast, &rows).expect("Messages leave");
+    let input = StoryMemoryHookInput::new(
+        None,
+        &cast,
+        LeavingMessages::new(&rows).expect("Messages leave"),
+    );
     let recorder = make_test_recorder_with_storage(Arc::new(model), Arc::clone(&storage));
     let _ = StoryMemoryWriter::new(recorder).run(&input, &settings());
     let mut recorded = storage
@@ -439,7 +448,11 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     let model = Arc::new(ScriptedModel::new().story_memory(good.clone()));
     let rows = leaving();
     let cast = cast();
-    let input = StoryMemoryHookInput::new(None, &cast, &rows).expect("Messages leave");
+    let input = StoryMemoryHookInput::new(
+        None,
+        &cast,
+        LeavingMessages::new(&rows).expect("Messages leave"),
+    );
     StoryMemoryWriter::new(make_test_recorder_with_storage(model, Arc::clone(&storage)))
         .run(&input, &settings())
         .expect("a good answer gives entries");
@@ -558,7 +571,11 @@ fn replay(measured: &MeasuredAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
         })
         .collect();
     let cast = cast();
-    let input = StoryMemoryHookInput::new(None, &cast, &rows).expect("Messages leave");
+    let input = StoryMemoryHookInput::new(
+        None,
+        &cast,
+        LeavingMessages::new(&rows).expect("Messages leave"),
+    );
     writer(Arc::new(
         ScriptedModel::new().story_memory(measured.answer.clone()),
     ))

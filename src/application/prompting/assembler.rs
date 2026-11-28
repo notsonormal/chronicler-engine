@@ -54,18 +54,24 @@ pub struct PromptContext<'a> {
 #[derive(Default)]
 pub struct PromptAssembler;
 
-/// The history plan of one narration: the cut and the space it keeps for the
-/// `<StoryMemory>` block. A Job makes it once, before the story memory writer answers,
-/// and the narrator call renders with it.
+/// The history plan of one narration: the cut, the tokens of each history entry that
+/// the cut was made from, and the space the cut keeps for the `<StoryMemory>` block.
+/// A Job makes it once, before the story memory writer answers, and the narrator call
+/// renders with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReservedCut {
     cut: HistoryCut,
+    entry_tokens: Vec<usize>,
     memory_space: MemorySpace,
 }
 
 impl ReservedCut {
     pub fn cut(&self) -> &HistoryCut {
         &self.cut
+    }
+
+    pub fn entry_tokens(&self) -> &[usize] {
+        &self.entry_tokens
     }
 }
 
@@ -347,6 +353,7 @@ impl<'a> LayerRenderer<'a> {
         );
         ReservedCut {
             cut,
+            entry_tokens,
             memory_space: reserve.at_most(room_tokens),
         }
     }

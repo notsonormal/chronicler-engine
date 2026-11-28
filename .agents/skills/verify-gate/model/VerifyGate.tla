@@ -329,6 +329,8 @@ YouChangeTheConfig(g) ==
 \* Messages that the story memory does not cover leave the history: the action then
 \* also covers the hold of `JobWriter::step(Step::WritingStoryMemory)` before the first
 \* writer call of `Job::write_story_memory`, because only reads sit between these holds.
+\* In the other branch `Job::write_story_memory` makes no writer call, and the action
+\* also covers its last hold, `JobWriter::step(kind.step())`, for the same reason.
 \* The model keeps no story content, so either branch can happen in each generation.
 AJobStartsAGeneration(j, cuts) ==
   /\ job[j].pc = "start"
@@ -368,8 +370,7 @@ TheMemoryWriterFails(j) ==
 
 \* `Job::write_story_memory`, the `JobWriter::step(Step::WritingStoryMemory)` hold
 \* before each later writer call. A stop, a reset or a delete during the call before
-\* ends the Job here. The branch where `StoryMemoryHookInput::new` gives no input ends
-\* the run of calls with no model call: it reaches the same state as a call that fails.
+\* ends the Job here.
 TheNextMemoryCallStarts(j) ==
   /\ job[j].pc = "memnext"
   /\ IF Own(j) THEN job' = [job EXCEPT ![j].pc = "memory"] ELSE Moved(j)
