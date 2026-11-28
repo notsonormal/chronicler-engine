@@ -1,3 +1,4 @@
+use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::agents::options::types::OptionsPromptContext;
 use crate::application::agents::options::prompt::OptionsPromptBuilder;
 use crate::domain::model::character::PersonaCard;
@@ -14,10 +15,12 @@ fn make_context<'a>(
         .get_room_by_id("start")
         .expect("single_room map has 'start'");
     OptionsPromptContext {
-        room,
-        characters_present: characters,
-        recent_history: &[],
-        persona,
+        room_context: AgentRoomContext {
+            room,
+            characters_present: characters,
+            recent_history: &[],
+            persona,
+        },
         options_prompt_override: override_text,
         option_count: 3,
     }
@@ -102,10 +105,12 @@ fn user_prompt_carries_room_character_and_history_sections() {
     let persona = TestPersona::named("Julian");
 
     let context = OptionsPromptContext {
-        room,
-        characters_present: &characters,
-        recent_history: &history,
-        persona: &persona,
+        room_context: AgentRoomContext {
+            room,
+            characters_present: &characters,
+            recent_history: &history,
+            persona: &persona,
+        },
         options_prompt_override: None,
         option_count: 3,
     };
@@ -127,10 +132,12 @@ fn user_prompt_omits_character_section_when_area_is_empty() {
     let room = map.get_room_by_id("start").expect("room exists");
 
     let context = OptionsPromptContext {
-        room,
-        characters_present: &[],
-        recent_history: &[],
-        persona: &TestPersona::named("Julian"),
+        room_context: AgentRoomContext {
+            room,
+            characters_present: &[],
+            recent_history: &[],
+            persona: &TestPersona::named("Julian"),
+        },
         options_prompt_override: None,
         option_count: 3,
     };

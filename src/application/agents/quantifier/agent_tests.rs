@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::application::agents::quantifier::agent::QuantifierAgent;
 use crate::application::agents::trait_def::AfterNarrationAgent;
-use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput, Role, WorldView};
+use crate::domain::model::agent::{AgentSettings, HookInput, Role, WorldView};
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::MapDef;
@@ -22,17 +22,8 @@ use crate::domain::model::game::GameId;
 
 const CHARACTER_ID: &str = "character_1";
 
-fn config() -> AgentConfig {
-    AgentConfig {
-        name: "quantifier".to_string(),
-        agent_type: "quantifier".to_string(),
-        enabled: true,
-    }
-}
-
 fn quantifier(model: Arc<ScriptedModel>) -> QuantifierAgent {
-    QuantifierAgent::from_config(&config(), make_test_recorder(model))
-        .expect("the quantifier builds from its config")
+    QuantifierAgent::new(make_test_recorder(model))
 }
 
 struct Turn {
@@ -336,7 +327,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     let storage = Arc::new(crate::adapters::driven::storage::Storage::new_in_memory());
     let model = Arc::new(ScriptedModel::new().after_narration(r#"{"characters_present": []}"#));
     let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let agent = QuantifierAgent::from_config(&config(), recorder).expect("the quantifier builds");
+    let agent = QuantifierAgent::new(recorder);
     let turn = Turn::new();
 
     let world = turn.world();
@@ -366,7 +357,7 @@ fn test_a_failed_call_is_recorded_with_its_failure_text() {
             .failed(Role::Quantifier),
     );
     let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let agent = QuantifierAgent::from_config(&config(), recorder).expect("the quantifier builds");
+    let agent = QuantifierAgent::new(recorder);
     let turn = Turn::new();
 
     let world = turn.world();
@@ -398,7 +389,7 @@ fn test_a_low_confidence_answer_is_recorded_with_the_readers_error() {
             .after_narration(r#"{"characters_present": []}"#),
     );
     let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let agent = QuantifierAgent::from_config(&config(), recorder).expect("the quantifier builds");
+    let agent = QuantifierAgent::new(recorder);
     let turn = Turn::new();
 
     let world = turn.world();

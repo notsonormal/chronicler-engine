@@ -2,19 +2,13 @@
 //! Persona database model
 
 use crate::error::EngineError;
-use crate::domain::model::character::{CharacterSheet, PersonaCard};
+use crate::domain::model::character::PersonaCard;
+use crate::adapters::driven::storage::models::character::DbCharacterSheet;
 
 pub struct DbPersona {
     pub id: i64,
     pub key: String,
-    pub name: String,
-    pub description: String,
-    pub personality: String,
-    pub scenario: String,
-    pub example_dialogue: String,
-    pub summary: Option<String>,
-    pub profile_image: Option<String>,
-    pub headshot_image: Option<String>,
+    pub sheet: DbCharacterSheet,
     pub inventory: String, // JSON: Vec<String>
     pub created_at: String,
     pub updated_at: String,
@@ -22,20 +16,15 @@ pub struct DbPersona {
 
 impl DbPersona {
     pub fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Self> {
+        const SHEET_START: usize = 2;
+        const AFTER_SHEET: usize = SHEET_START + DbCharacterSheet::COLUMN_COUNT;
         Ok(DbPersona {
             id: row.get(0)?,
             key: row.get(1)?,
-            name: row.get(2)?,
-            description: row.get(3)?,
-            personality: row.get(4)?,
-            scenario: row.get(5)?,
-            example_dialogue: row.get(6)?,
-            summary: row.get(7)?,
-            profile_image: row.get(8)?,
-            headshot_image: row.get(9)?,
-            inventory: row.get(10)?,
-            created_at: row.get(11)?,
-            updated_at: row.get(12)?,
+            sheet: DbCharacterSheet::from_row(row, SHEET_START)?,
+            inventory: row.get(AFTER_SHEET)?,
+            created_at: row.get(AFTER_SHEET + 1)?,
+            updated_at: row.get(AFTER_SHEET + 2)?,
         })
     }
 
@@ -45,16 +34,7 @@ impl DbPersona {
 
         Ok(PersonaCard {
             key: self.key.clone(),
-            sheet: CharacterSheet {
-                name: self.name.clone(),
-                description: self.description.clone(),
-                personality: self.personality.clone(),
-                scenario: self.scenario.clone(),
-                example_dialogue: self.example_dialogue.clone(),
-                summary: self.summary.clone().filter(|s| !s.is_empty()),
-                profile_image: self.profile_image.clone().filter(|s| !s.is_empty()),
-                headshot_image: self.headshot_image.clone().filter(|s| !s.is_empty()),
-            },
+            sheet: self.sheet.to_sheet(),
             inventory,
         })
     }

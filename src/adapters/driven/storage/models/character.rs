@@ -5,10 +5,9 @@ use crate::error::EngineError;
 use crate::domain::model::character::{CharacterSheet, CharacterCard, Relationship};
 use crate::domain::model::trigger::Trigger;
 
-pub struct DbCharacter {
-    pub id: i64,
-    pub key: String,
-    pub world_id: i64,
+/// The sheet columns that the `characters` and the `personas` rows share, in
+/// the order of their SELECT.
+pub struct DbCharacterSheet {
     pub name: String,
     pub description: String,
     pub personality: String,
@@ -17,6 +16,45 @@ pub struct DbCharacter {
     pub summary: Option<String>,
     pub profile_image: Option<String>,
     pub headshot_image: Option<String>,
+}
+
+impl DbCharacterSheet {
+    /// Equals the number of columns `from_row` reads; the callers place their next column after it.
+    pub const COLUMN_COUNT: usize = 8;
+
+    pub fn from_row(row: &rusqlite::Row<'_>, first_column: usize) -> rusqlite::Result<Self> {
+        Ok(DbCharacterSheet {
+            name: row.get(first_column)?,
+            description: row.get(first_column + 1)?,
+            personality: row.get(first_column + 2)?,
+            scenario: row.get(first_column + 3)?,
+            example_dialogue: row.get(first_column + 4)?,
+            summary: row.get(first_column + 5)?,
+            profile_image: row.get(first_column + 6)?,
+            headshot_image: row.get(first_column + 7)?,
+        })
+    }
+
+    /// An empty stored summary or image reads as none.
+    pub fn to_sheet(&self) -> CharacterSheet {
+        CharacterSheet {
+            name: self.name.clone(),
+            description: self.description.clone(),
+            personality: self.personality.clone(),
+            scenario: self.scenario.clone(),
+            example_dialogue: self.example_dialogue.clone(),
+            summary: self.summary.clone().filter(|s| !s.is_empty()),
+            profile_image: self.profile_image.clone().filter(|s| !s.is_empty()),
+            headshot_image: self.headshot_image.clone().filter(|s| !s.is_empty()),
+        }
+    }
+}
+
+pub struct DbCharacter {
+    pub id: i64,
+    pub key: String,
+    pub world_id: i64,
+    pub sheet: DbCharacterSheet,
     pub inventory: String,     // JSON: Vec<String>
     pub triggers: String,      // JSON: Vec<Trigger>
     pub relationships: String, // JSON: Vec<Relationship>
@@ -26,23 +64,18 @@ pub struct DbCharacter {
 
 impl DbCharacter {
     pub fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Self> {
+        const SHEET_START: usize = 3;
+        const AFTER_SHEET: usize = SHEET_START + DbCharacterSheet::COLUMN_COUNT;
         Ok(DbCharacter {
             id: row.get(0)?,
             key: row.get(1)?,
             world_id: row.get(2)?,
-            name: row.get(3)?,
-            description: row.get(4)?,
-            personality: row.get(5)?,
-            scenario: row.get(6)?,
-            example_dialogue: row.get(7)?,
-            summary: row.get(8)?,
-            profile_image: row.get(9)?,
-            headshot_image: row.get(10)?,
-            inventory: row.get(11)?,
-            triggers: row.get(12)?,
-            relationships: row.get(13)?,
-            created_at: row.get(14)?,
-            updated_at: row.get(15)?,
+            sheet: DbCharacterSheet::from_row(row, SHEET_START)?,
+            inventory: row.get(AFTER_SHEET)?,
+            triggers: row.get(AFTER_SHEET + 1)?,
+            relationships: row.get(AFTER_SHEET + 2)?,
+            created_at: row.get(AFTER_SHEET + 3)?,
+            updated_at: row.get(AFTER_SHEET + 4)?,
         })
     }
 
@@ -56,16 +89,7 @@ impl DbCharacter {
 
         Ok(CharacterCard {
             id: self.key.clone(),
-            sheet: CharacterSheet {
-                name: self.name.clone(),
-                description: self.description.clone(),
-                personality: self.personality.clone(),
-                scenario: self.scenario.clone(),
-                example_dialogue: self.example_dialogue.clone(),
-                summary: self.summary.clone().filter(|s| !s.is_empty()),
-                profile_image: self.profile_image.clone().filter(|s| !s.is_empty()),
-                headshot_image: self.headshot_image.clone().filter(|s| !s.is_empty()),
-            },
+            sheet: self.sheet.to_sheet(),
             inventory,
             triggers,
             relationships,

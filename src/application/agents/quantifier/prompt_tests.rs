@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use crate::application::agents::room_context::AgentRoomContext;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::Room;
 use crate::domain::model::state::message_types::StoryRow;
@@ -30,12 +31,14 @@ How to determine movement:
 "#;
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &previous_characters,
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &[],
-        persona: &TestPersona::standard(),
-        recent_history: &history,
         latest_message: "I walk into the entrance hall.",
         quantifier_prompt_override: Some(override_text.to_string()),
     };
@@ -68,12 +71,14 @@ fn test_quantifier_prompt_builder_token_budget() {
     let history = make_history();
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &previous_characters,
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &[],
-        persona: &TestPersona::standard(),
-        recent_history: &history,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
     };
@@ -101,15 +106,17 @@ fn test_quantifier_prompt_includes_navigation() {
     };
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &[],
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &[],
+            recent_history: &[],
+            persona: &TestPersona::named("Player"),
+        },
         all_known_characters: &[],
         all_rooms: &[RoomInfo {
             id: "kitchen".to_string(),
             name: "Kitchen".to_string(),
         }],
-        persona: &TestPersona::named("Player"),
-        recent_history: &[],
         latest_message: "I walk to the kitchen",
         quantifier_prompt_override: None,
     };
@@ -129,12 +136,14 @@ fn test_quantifier_prompt_builder_empty_characters() {
     let history: Vec<StoryRow> = vec![];
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &previous_characters,
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &[],
-        persona: &TestPersona::standard(),
-        recent_history: &history,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
     };
@@ -165,12 +174,14 @@ fn test_quantifier_prompt_builder_all_rooms() {
     ];
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &[],
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &[],
+            recent_history: &[],
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &all_rooms,
-        persona: &TestPersona::standard(),
-        recent_history: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: None,
     };

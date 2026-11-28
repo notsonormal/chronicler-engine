@@ -3,7 +3,6 @@
 
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::template::TemplateVars;
-use crate::domain::model::state::message_types::MessageType;
 use crate::application::agents::quantifier::types::QuantifierPromptContext;
 
 pub struct QuantifierPromptBuilder<'a> {
@@ -15,13 +14,15 @@ impl<'a> QuantifierPromptBuilder<'a> {
         Self { context }
     }
 
+    // jscpd:ignore-start only the shape matches: each Agent has its own system prompt and its own question
     pub fn build(&self) -> (String, String) {
-        let vars = TemplateVars::from_persona(self.context.persona);
+        let vars = TemplateVars::from_persona(self.context.room_context.persona);
         (
             self.build_system_prompt(&vars),
             self.build_user_prompt(&vars),
         )
     }
+    // jscpd:ignore-end
 
     fn build_system_prompt(&self, vars: &TemplateVars) -> String {
         let mut prompt = vars.render(
@@ -56,53 +57,10 @@ impl<'a> QuantifierPromptBuilder<'a> {
     }
 
     fn build_user_prompt(&self, vars: &TemplateVars) -> String {
-        let mut prompt = String::new();
-
-        prompt.push_str("<CurrentRoom>\n");
-        prompt.push_str(&format!("  <Name>{}</Name>\n", self.context.room.name));
-        prompt.push_str(&format!(
-            "  <Description>{}</Description>\n",
-            self.context.room.description
-        ));
-
-        if let Some(nav_desc) = &self.context.room.navigation_description {
-            prompt.push_str(&format!("  <Navigation>{nav_desc}</Navigation>\n"));
-        }
-
-        prompt.push_str("</CurrentRoom>\n\n");
-
-        if !self.context.previous_characters_present.is_empty() {
-            prompt.push_str("<PreviousCharactersPresent>\n");
-            for character in CharacterCard::in_id_order(self.context.previous_characters_present) {
-                prompt.push_str(&format!(
-                    "  <Character id=\"{}\" name=\"{}\">{}</Character>\n",
-                    character.id,
-                    character.sheet.name,
-                    vars.render(&character.sheet.description)
-                ));
-            }
-            prompt.push_str("</PreviousCharactersPresent>\n\n");
-        }
-
-        if !self.context.recent_history.is_empty() {
-            prompt.push_str("<RecentHistory>\n");
-            for entry in self.context.recent_history {
-                let sender_label = match entry.message_type {
-                    MessageType::Narration => "Narrator",
-                    MessageType::Input => &self.context.persona.sheet.name,
-                    MessageType::System => "System",
-                };
-                if sender_label.is_empty() {
-                    prompt.push_str(&format!("  <Entry>{}</Entry>\n", entry.text));
-                } else {
-                    prompt.push_str(&format!(
-                        "  <Entry sender=\"{}\">{}</Entry>\n",
-                        sender_label, entry.text
-                    ));
-                }
-            }
-            prompt.push_str("</RecentHistory>\n\n");
-        }
+        let mut prompt = self
+            .context
+            .room_context
+            .render("PreviousCharactersPresent", vars);
 
         prompt.push_str(&format!(
             "<LatestMessage>\n  {}\n</LatestMessage>\n\n",

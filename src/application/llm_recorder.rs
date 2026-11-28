@@ -26,6 +26,12 @@ pub struct LlmCallRecorder {
     save_fn: SaveLlmMessageFn,
 }
 
+impl std::fmt::Debug for LlmCallRecorder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LlmCallRecorder").finish_non_exhaustive()
+    }
+}
+
 impl LlmCallRecorder {
     pub fn new(provider: Arc<dyn LlmProvider>, save_fn: SaveLlmMessageFn) -> Self {
         Self {

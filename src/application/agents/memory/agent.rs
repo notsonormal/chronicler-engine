@@ -14,14 +14,9 @@ use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::error::EngineError;
 
+#[derive(Debug)]
 pub struct StoryMemoryWriter {
     recorder: Arc<LlmCallRecorder>,
-}
-
-impl std::fmt::Debug for StoryMemoryWriter {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("StoryMemoryWriter").finish_non_exhaustive()
-    }
 }
 
 impl StoryMemoryWriter {

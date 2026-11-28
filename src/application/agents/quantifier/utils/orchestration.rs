@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
 //! Quantifier orchestration — LLM call + result processing + entry point.
 
+use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::ports::llm_provider::AGENT_QUANTIFIER;
 use crate::domain::model::agent::{AgentSettings, HookInput};
@@ -47,12 +48,14 @@ pub(crate) fn determine_characters_present(
         .collect();
 
     let context = QuantifierPromptContext {
-        room: current_room,
-        previous_characters_present: &previous_characters_present,
+        room_context: AgentRoomContext {
+            room: current_room,
+            characters_present: &previous_characters_present,
+            recent_history: input.story,
+            persona: world.persona,
+        },
         all_known_characters: &all_characters,
         all_rooms: &all_rooms,
-        persona: world.persona,
-        recent_history: input.story,
         latest_message: text,
         quantifier_prompt_override: settings.preset.clone(),
     };
@@ -67,12 +70,9 @@ pub(crate) fn quantify_room_with_llm_call(
     call: &CallSettings,
 ) -> QuantifierReading {
     let builder = QuantifierPromptBuilder::new(QuantifierPromptContext {
-        room: context.room,
-        previous_characters_present: context.previous_characters_present,
+        room_context: context.room_context,
         all_known_characters: context.all_known_characters,
         all_rooms: context.all_rooms,
-        persona: context.persona,
-        recent_history: context.recent_history,
         latest_message: context.latest_message,
         quantifier_prompt_override: context.quantifier_prompt_override.clone(),
     });
@@ -83,7 +83,7 @@ pub(crate) fn quantify_room_with_llm_call(
     tracing::info!(
         "[Quantifier] Calling provider: {} for room: {}",
         recorder.provider_label(),
-        context.room.name
+        context.room_context.room.name
     );
 
     let known_ids: Vec<String> = context

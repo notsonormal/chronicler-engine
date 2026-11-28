@@ -4,6 +4,7 @@
 pub mod memory;
 pub mod options;
 pub mod quantifier;
+pub mod room_context;
 pub mod runner;
 pub mod trait_def;
 

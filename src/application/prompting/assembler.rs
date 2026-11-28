@@ -475,14 +475,23 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn render_game_state_layer(&self) -> String {
-        let mut output = String::from("<GameState>\n");
-        output.push_str("Current Room: ");
-        output.push_str(&self.room.name);
-        output.push_str("\n\n");
-        output.push_str(&self.template_vars.render(&self.room.description));
-        output.push_str("\n\n");
-        output.push_str("</GameState>\n");
-        output
+        self.render_named_description_layer(
+            "GameState",
+            "Current Room",
+            &self.room.name,
+            &self.room.description,
+        )
+    }
+
+    fn render_named_description_layer(
+        &self,
+        tag: &'static str,
+        label: &str,
+        name: &str,
+        description: &str,
+    ) -> String {
+        let description = self.template_vars.render(description);
+        format!("<{tag}>\n{label}: {name}\n\n{description}\n\n</{tag}>\n")
     }
 
     fn render_known_characters_layer(&self) -> String {
@@ -575,15 +584,12 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn render_world_info_layer(&self) -> String {
-        let mut output = String::from("<WorldLore>\n");
-        output.push_str("World: ");
-        output.push_str(&self.world.name);
-        output.push_str("\n\n");
-        output.push_str(&self.template_vars.render(&self.world.description));
-        output.push_str("\n\n");
-
-        output.push_str("</WorldLore>\n");
-        output
+        self.render_named_description_layer(
+            "WorldLore",
+            "World",
+            &self.world.name,
+            &self.world.description,
+        )
     }
 
     fn render_history_entry(&self, entry: &StoryRow) -> PromptPart {

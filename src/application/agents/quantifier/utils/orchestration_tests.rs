@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
 use crate::domain::model::character::CharacterCard;
@@ -36,12 +37,14 @@ fn test_quantifier_retry_on_low_confidence() {
     let history: Vec<StoryRow> = vec![];
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &previous_characters,
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &[],
-        persona: &TestPersona::standard(),
-        recent_history: &history,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
     };
@@ -69,12 +72,14 @@ fn test_quantifier_no_retry_when_high_confidence() {
     let history: Vec<StoryRow> = vec![];
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &previous_characters,
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &[],
-        persona: &TestPersona::standard(),
-        recent_history: &history,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
     };
@@ -370,12 +375,14 @@ fn test_quantifier_retry_on_llm_error() {
     let history: Vec<StoryRow> = vec![];
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &previous_characters,
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &[],
-        persona: &TestPersona::standard(),
-        recent_history: &history,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
     };
@@ -426,12 +433,14 @@ fn test_quantifier_all_attempts_fail_fallback() {
     let history: Vec<StoryRow> = vec![];
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &previous_characters,
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &[],
-        persona: &TestPersona::standard(),
-        recent_history: &history,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
     };
@@ -454,12 +463,14 @@ fn test_quantifier_low_confidence_then_error_fallback() {
     let history: Vec<StoryRow> = vec![];
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &previous_characters,
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &[],
-        persona: &TestPersona::standard(),
-        recent_history: &history,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
     };
@@ -534,12 +545,14 @@ fn test_quantifier_routes_through_recorder_for_forensics() {
     let history: Vec<StoryRow> = vec![];
 
     let context = QuantifierPromptContext {
-        room: &room,
-        previous_characters_present: &previous_characters,
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
         all_known_characters: &all_characters,
         all_rooms: &[],
-        persona: &TestPersona::standard(),
-        recent_history: &history,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
     };

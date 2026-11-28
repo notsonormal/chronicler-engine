@@ -419,6 +419,7 @@ async fn set_role(
     }
 }
 
+// jscpd:ignore-start each route handler names only the settings field of its role; `set_role` holds the shared write
 pub async fn set_narrator_handler(
     State(app_state): State<AppState>,
     Form(form): Form<RoleForm>,
@@ -438,3 +439,4 @@ pub async fn set_quantifier_handler(
     })
     .await
 }
+// jscpd:ignore-end

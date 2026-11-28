@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
 //! Options orchestration — LLM call + result processing + entry point.
 
+use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::domain::model::agent::{AgentSettings, HookInput};
 use crate::domain::model::generation_parameters::CallSettings;
@@ -24,10 +25,12 @@ pub fn generate_options(
     })?;
 
     let context = OptionsPromptContext {
-        room: current_room,
-        characters_present: world.present,
-        recent_history: input.story,
-        persona: world.persona,
+        room_context: AgentRoomContext {
+            room: current_room,
+            characters_present: world.present,
+            recent_history: input.story,
+            persona: world.persona,
+        },
         options_prompt_override: settings.preset.clone(),
         option_count: settings.option_count.unwrap_or(DEFAULT_OPTION_COUNT),
     };

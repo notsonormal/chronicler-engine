@@ -39,8 +39,7 @@ impl AgentRunner {
             }
             match config.agent_type.as_str() {
                 "quantifier" => {
-                    let agent =
-                        QuantifierAgent::from_config(config, Arc::clone(&quantifier_recorder))?;
+                    let agent = QuantifierAgent::new(Arc::clone(&quantifier_recorder));
                     if runner.after_narration.replace(Box::new(agent)).is_some() {
                         tracing::warn!(
                             "A second after-narration Agent config replaces the first: {}",
@@ -49,8 +48,7 @@ impl AgentRunner {
                     }
                 }
                 "options" => {
-                    let agent =
-                        OptionsGeneratorAgent::from_config(config, Arc::clone(&options_recorder))?;
+                    let agent = OptionsGeneratorAgent::new(Arc::clone(&options_recorder));
                     if runner.end_of_job.replace(Box::new(agent)).is_some() {
                         tracing::warn!(
                             "A second end-of-Job Agent config replaces the first: {}",

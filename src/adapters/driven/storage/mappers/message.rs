@@ -3,6 +3,7 @@
 
 use chrono::{DateTime, Utc};
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
+use serde::de::DeserializeOwned;
 
 use crate::error::{EngineError, InternalError};
 use crate::domain::model::message::{Message, Swipe};
@@ -14,16 +15,19 @@ use crate::adapters::driven::storage::models::swipe::DbSwipe;
 /// row, which keeps one message field out of every SELECT's tuple.
 impl FromSql for MessageType {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        let json = value.as_str()?;
-        serde_json::from_str(json).map_err(|e| FromSqlError::Other(Box::new(e)))
+        json_column(value)
     }
 }
 
 impl FromSql for MessageKind {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        let json = value.as_str()?;
-        serde_json::from_str(json).map_err(|e| FromSqlError::Other(Box::new(e)))
+        json_column(value)
     }
+}
+
+fn json_column<T: DeserializeOwned>(value: ValueRef<'_>) -> FromSqlResult<T> {
+    let json = value.as_str()?;
+    serde_json::from_str(json).map_err(|e| FromSqlError::Other(Box::new(e)))
 }
 
 impl TryFrom<&DbSwipe> for Swipe {

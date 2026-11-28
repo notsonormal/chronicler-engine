@@ -84,36 +84,7 @@ impl Storage {
     pub fn get_world(&self, key: &str) -> Result<Option<WorldWithMap>, EngineError> {
         self.with_backend_mut(StorageCall::GetWorld, |backend| match backend {
             Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut world_stmt = conn
-                    .prepare(&Self::world_select_sql("WHERE key = ?"))
-                    .db_context("Failed to prepare the world query")?;
-                let db_world = match world_stmt.query_row([key], DbWorld::from_row) {
-                    Ok(w) => w,
-                    Err(rusqlite::Error::QueryReturnedNoRows) => return Ok(None),
-                    Err(e) => return Err(e).db_context("Failed to read the world"),
-                };
-
-                let mut map_stmt = conn
-                    .prepare(
-                        "SELECT id, world_id, map_data, created_at, updated_at
-                         FROM maps
-                         WHERE world_id = ?",
-                    )
-                    .db_context("Failed to prepare the map query")?;
-                let db_map = map_stmt
-                    .query_row([db_world.id], DbMap::from_row)
-                    .db_context("Failed to read the map")?;
-
-                let world_card = db_world.to_card()?;
-                let map: MapDef = serde_json::from_str(&db_map.map_data)
-                    .map_err(|e| EngineError::Parse(format!("Failed to deserialize map: {e}")))?;
-
-                Ok(Some(WorldWithMap {
-                    world_id: db_world.id,
-                    world_card,
-                    map,
-                }))
+                Self::read_world_with_map(&pool.conn(), "WHERE key = ?", key)
             }
         })
     }
@@ -337,36 +308,46 @@ impl Storage {
 
     pub fn get_world_by_id(&self, id: i64) -> Result<Option<WorldWithMap>, EngineError> {
         self.with_backend_mut(StorageCall::GetWorldById, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                // World and map are read with separate statements: `DbWorld`
-                // reads by column name, `DbMap` positionally within its own
-                // result set.
-                let mut world_stmt = conn
-                    .prepare(&Self::world_select_sql("WHERE id = ?"))
-                    .db_context("Failed to prepare the world query by id")?;
-                let db_world = match world_stmt.query_row([id], DbWorld::from_row) {
-                    Ok(w) => w,
-                    Err(rusqlite::Error::QueryReturnedNoRows) => return Ok(None),
-                    Err(e) => return Err(e).db_context("Failed to read the world by id"),
-                };
-
-                let mut map_stmt = conn
-                    .prepare(
-                        "SELECT id, world_id, map_data, created_at, updated_at FROM maps WHERE world_id = ?",
-                    )
-                    .db_context("Failed to prepare the map query by world id")?;
-                let db_map = map_stmt
-                    .query_row([db_world.id], DbMap::from_row)
-                    .db_context("Failed to read the map by world id")?;
-
-                let world_card = db_world.to_card()?;
-                let map: MapDef = serde_json::from_str(&db_map.map_data)
-                    .map_err(|e| EngineError::Parse(format!("Failed to deserialize map: {e}")))?;
-
-                Ok(Some(WorldWithMap { world_id: db_world.id, world_card, map }))
-            }
+            Backend::Sqlite { pool } => Self::read_world_with_map(&pool.conn(), "WHERE id = ?", id),
         })
+    }
+
+    /// World and map are read with separate statements: `DbWorld` reads by
+    /// column name, `DbMap` positionally within its own result set.
+    fn read_world_with_map(
+        conn: &rusqlite::Connection,
+        where_clause: &str,
+        param: impl rusqlite::ToSql,
+    ) -> Result<Option<WorldWithMap>, EngineError> {
+        let mut world_stmt = conn
+            .prepare(&Self::world_select_sql(where_clause))
+            .db_context("Failed to prepare the world query")?;
+        let db_world = match world_stmt.query_row([param], DbWorld::from_row) {
+            Ok(w) => w,
+            Err(rusqlite::Error::QueryReturnedNoRows) => return Ok(None),
+            Err(e) => return Err(e).db_context("Failed to read the world"),
+        };
+
+        let mut map_stmt = conn
+            .prepare(
+                "SELECT id, world_id, map_data, created_at, updated_at
+                 FROM maps
+                 WHERE world_id = ?",
+            )
+            .db_context("Failed to prepare the map query")?;
+        let db_map = map_stmt
+            .query_row([db_world.id], DbMap::from_row)
+            .db_context("Failed to read the map")?;
+
+        let world_card = db_world.to_card()?;
+        let map: MapDef = serde_json::from_str(&db_map.map_data)
+            .map_err(|e| EngineError::Parse(format!("Failed to deserialize map: {e}")))?;
+
+        Ok(Some(WorldWithMap {
+            world_id: db_world.id,
+            world_card,
+            map,
+        }))
     }
 
     pub fn delete_world(&self, key: &str) -> Result<(), EngineError> {

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::application::agents::options::agent::OptionsGeneratorAgent;
 use crate::application::agents::trait_def::EndOfJobAgent;
-use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput, Role, WorldView};
+use crate::domain::model::agent::{AgentSettings, HookInput, Role, WorldView};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::{
@@ -21,17 +21,8 @@ use crate::domain::model::game::GameId;
 const SET_A: &str = "<suggestion>Search the desk</suggestion>\
 <suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
 
-fn config() -> AgentConfig {
-    AgentConfig {
-        name: "options".to_string(),
-        agent_type: "options".to_string(),
-        enabled: true,
-    }
-}
-
 fn options_agent(model: Arc<ScriptedModel>) -> OptionsGeneratorAgent {
-    OptionsGeneratorAgent::from_config(&config(), make_test_recorder(model))
-        .expect("the options agent builds from its config")
+    OptionsGeneratorAgent::new(make_test_recorder(model))
 }
 
 struct Scene {
@@ -214,8 +205,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     let storage = Arc::new(Storage::new_in_memory());
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let agent =
-        OptionsGeneratorAgent::from_config(&config(), recorder).expect("the options agent builds");
+    let agent = OptionsGeneratorAgent::new(recorder);
     let scene = Scene::new();
 
     let world = scene.world();
@@ -242,8 +232,7 @@ fn test_a_failed_call_is_recorded_with_its_failure_text() {
             .failed(Role::Options),
     );
     let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let agent =
-        OptionsGeneratorAgent::from_config(&config(), recorder).expect("the options agent builds");
+    let agent = OptionsGeneratorAgent::new(recorder);
     let scene = Scene::new();
 
     let world = scene.world();
@@ -273,8 +262,7 @@ fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
             .options(SET_A),
     );
     let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let agent =
-        OptionsGeneratorAgent::from_config(&config(), recorder).expect("the options agent builds");
+    let agent = OptionsGeneratorAgent::new(recorder);
     let scene = Scene::new();
 
     let world = scene.world();
