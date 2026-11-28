@@ -239,6 +239,7 @@ Interactive fiction/text adventure engine in Rust. HTTP server with HTMX dashboa
       - **builders/**
         - `mod.rs` — Narrative prompt builder modules.
         - `sections.rs` — Multi-stage prompt builder.
+        - `story_memory.rs` — The story memory layer: the `<StoryMemory>` block of the opening and the memory entries, and the space it gets
   - **bootstrap/**
     - `init_game.rs` — Game state initialization and game resolution
     - `load.rs` — Game data seeding and initialization routines

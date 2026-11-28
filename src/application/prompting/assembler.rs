@@ -17,10 +17,12 @@ use crate::application::prompting::token_budget::{
 };
 use crate::application::prompting::builders::sections::{
     build_post_history_prompt, build_system_prompt, render_known_character_entry,
-    render_present_relationships, render_memory_entry, sanitize_for_prompt,
+    render_present_relationships, sanitize_for_prompt, LAYER_SEPARATOR,
+};
+use crate::application::prompting::builders::story_memory::{
+    opening_block, render_story_memory_layer, MemorySpace,
 };
 use crate::application::prompting::types::CharacterContext;
-use std::num::NonZeroUsize;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssembledPrompt {
@@ -72,34 +74,6 @@ impl ReservedCut {
 
     pub fn entry_tokens(&self) -> &[usize] {
         &self.entry_tokens
-    }
-}
-
-/// The tokens that a history cut keeps for the `<StoryMemory>` block.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MemorySpace {
-    /// No block renders.
-    NoBlock,
-    /// The block renders, in at most these tokens.
-    Block(NonZeroUsize),
-}
-
-impl MemorySpace {
-    /// Zero tokens is no block.
-    pub fn of(tokens: usize) -> Self {
-        NonZeroUsize::new(tokens).map_or(Self::NoBlock, Self::Block)
-    }
-
-    pub fn tokens(self) -> usize {
-        match self {
-            Self::NoBlock => 0,
-            Self::Block(tokens) => tokens.get(),
-        }
-    }
-
-    /// The space shrunk to at most `tokens`.
-    pub fn at_most(self, tokens: usize) -> Self {
-        Self::of(self.tokens().min(tokens))
     }
 }
 
@@ -236,15 +210,6 @@ const HISTORY_OPEN: &str = "<ConversationHistory>\n";
 const HISTORY_CLOSE: &str = "\n</ConversationHistory>";
 const LAST_MESSAGE_OPEN: &str = "<LastMessage>\n";
 const LAST_MESSAGE_CLOSE: &str = "\n</LastMessage>";
-const STORY_MEMORY_OPEN: &str = "<StoryMemory>\n";
-const STORY_MEMORY_CLOSE: &str = "</StoryMemory>\n";
-const OPENING_OPEN: &str = "<Opening>\n";
-const OPENING_CLOSE: &str = "\n</Opening>\n";
-const MEMORY_ENTRIES_OPEN: &str = "<MemoryEntries>\n";
-const MEMORY_ENTRIES_CLOSE: &str = "\n</MemoryEntries>\n";
-const MEMORY_ENTRIES_HEAD: &str = "Past scenes, oldest first. Each entry records what happened then. \
-    A state that an entry describes (a place, a mood, an object, a plan) may have changed since.";
-const LAYER_SEPARATOR: &str = "\n\n";
 /// The user parts that exist whatever the history: the first one with the blocks
 /// before the history, and a closing one with the blocks after it. The closing
 /// part counts as a new part, the worst case, though it can join the last entry.
@@ -327,10 +292,7 @@ impl<'a> LayerRenderer<'a> {
         let opening_chars = match reserve {
             MemorySpace::NoBlock => 0,
             MemorySpace::Block(_) => {
-                Self::story_memory_block(&self.opening_text(), &[])
-                    .chars()
-                    .count()
-                    + LAYER_SEPARATOR.len()
+                opening_block(self.history).chars().count() + LAYER_SEPARATOR.len()
             }
         };
         let guard_chars = allowed_chars.saturating_sub(opening_chars);
@@ -416,7 +378,11 @@ impl<'a> LayerRenderer<'a> {
     ) -> Vec<PromptPart> {
         let kept = entries.get(cut.kept_from()..).unwrap_or_default();
         let mut before = self.before_layers();
-        before.push(self.render_story_memory_layer(memory_space));
+        before.push(render_story_memory_layer(
+            self.history,
+            self.memory_entries,
+            memory_space,
+        ));
         if kept.is_empty() {
             before.push(Self::empty_history_layer(entries.is_empty()));
         }
@@ -627,55 +593,6 @@ impl<'a> LayerRenderer<'a> {
             role,
             text: entry.text.clone(),
         }
-    }
-
-    /// The opening is the first Message of the story, word for word. The entries that fit
-    /// `memory_space` follow, oldest first: the oldest entries leave the prompt first and
-    /// stay stored. An opening larger than the space stays whole, with no entries.
-    fn render_story_memory_layer(&self, memory_space: MemorySpace) -> String {
-        let MemorySpace::Block(memory_space) = memory_space else {
-            return String::new();
-        };
-        let opening = self.opening_text();
-        let rendered: Vec<String> = self
-            .memory_entries
-            .entries()
-            .iter()
-            .map(render_memory_entry)
-            .collect();
-        (0..=rendered.len())
-            .map(|dropped| Self::story_memory_block(&opening, &rendered[dropped..]))
-            .find(|block| Self::layer_tokens(block) <= memory_space.get())
-            .unwrap_or_else(|| Self::story_memory_block(&opening, &[]))
-    }
-
-    fn opening_text(&self) -> String {
-        self.history
-            .first()
-            .map(|first| format!("{OPENING_OPEN}{}{OPENING_CLOSE}", first.text.trim()))
-            .unwrap_or_default()
-    }
-
-    fn story_memory_block(opening: &str, rendered_entries: &[String]) -> String {
-        if opening.is_empty() && rendered_entries.is_empty() {
-            return String::new();
-        }
-        let mut block = format!("{STORY_MEMORY_OPEN}{opening}");
-        if !rendered_entries.is_empty() {
-            if !opening.is_empty() {
-                block.push('\n');
-            }
-            block.push_str(&format!(
-                "{MEMORY_ENTRIES_OPEN}{MEMORY_ENTRIES_HEAD}{LAYER_SEPARATOR}{}{MEMORY_ENTRIES_CLOSE}",
-                rendered_entries.join(LAYER_SEPARATOR)
-            ));
-        }
-        block.push_str(STORY_MEMORY_CLOSE);
-        block
-    }
-
-    fn layer_tokens(layer: &str) -> usize {
-        (layer.chars().count() + LAYER_SEPARATOR.len()).div_ceil(CHARS_PER_TOKEN)
     }
 
     fn empty_history_layer(no_history_yet: bool) -> String {

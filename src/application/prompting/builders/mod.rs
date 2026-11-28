@@ -2,3 +2,4 @@
 //! Narrative prompt builder modules.
 
 pub(crate) mod sections;
+pub(crate) mod story_memory;

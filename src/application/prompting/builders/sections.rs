@@ -6,6 +6,9 @@ use crate::domain::model::prompt_preset::{PresetField, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::template::TemplateVars;
 
+/// The text between two layers of one prompt part.
+pub(crate) const LAYER_SEPARATOR: &str = "\n\n";
+
 pub(crate) fn sanitize_for_prompt(input: &str) -> String {
     let chars: Vec<char> = input.chars().collect();
     let mut result = String::with_capacity(input.len());
