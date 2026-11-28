@@ -43,7 +43,7 @@ How to determine movement:
         quantifier_prompt_override: Some(override_text.to_string()),
     };
 
-    let builder = QuantifierPromptBuilder::new(context);
+    let builder = QuantifierPromptBuilder::new(&context);
     let (system, user) = builder.build();
 
     assert!(system.contains("scene quantifier"));
@@ -83,7 +83,7 @@ fn test_quantifier_prompt_builder_token_budget() {
         quantifier_prompt_override: None,
     };
 
-    let builder = QuantifierPromptBuilder::new(context);
+    let builder = QuantifierPromptBuilder::new(&context);
     let (system, user) = builder.build();
 
     let total_chars = system.len() + user.len();
@@ -121,7 +121,7 @@ fn test_quantifier_prompt_includes_navigation() {
         quantifier_prompt_override: None,
     };
 
-    let builder = QuantifierPromptBuilder::new(context);
+    let builder = QuantifierPromptBuilder::new(&context);
     let (_, user_prompt) = builder.build();
 
     assert!(user_prompt.contains("<Navigation>"));
@@ -148,7 +148,7 @@ fn test_quantifier_prompt_builder_empty_characters() {
         quantifier_prompt_override: None,
     };
 
-    let builder = QuantifierPromptBuilder::new(context);
+    let builder = QuantifierPromptBuilder::new(&context);
     let (system, user) = builder.build();
 
     assert!(system.contains("available_character_ids"));
@@ -186,7 +186,7 @@ fn test_quantifier_prompt_builder_all_rooms() {
         quantifier_prompt_override: None,
     };
 
-    let builder = QuantifierPromptBuilder::new(context);
+    let builder = QuantifierPromptBuilder::new(&context);
     let (system, _) = builder.build();
 
     assert!(system.contains("available_rooms"));

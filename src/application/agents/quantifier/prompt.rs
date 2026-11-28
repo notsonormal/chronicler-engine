@@ -6,11 +6,11 @@ use crate::domain::model::template::TemplateVars;
 use crate::application::agents::quantifier::types::QuantifierPromptContext;
 
 pub struct QuantifierPromptBuilder<'a> {
-    context: QuantifierPromptContext<'a>,
+    context: &'a QuantifierPromptContext<'a>,
 }
 
 impl<'a> QuantifierPromptBuilder<'a> {
-    pub fn new(context: QuantifierPromptContext<'a>) -> Self {
+    pub fn new(context: &'a QuantifierPromptContext<'a>) -> Self {
         Self { context }
     }
 

@@ -1,5 +1,15 @@
-use crate::application::agents::quantifier::parser::{extract_characters, parse_with_movement};
-use crate::application::agents::quantifier::types::{MovementType, QuantifierConfidence};
+use crate::application::agents::quantifier::parser::read_answer;
+use crate::application::agents::quantifier::types::{
+    MovementType, QuantifierConfidence, QuantifierParseResult, QuantifierReading,
+};
+
+fn parse_with_movement(response: &str, known_character_ids: &[String]) -> QuantifierReading {
+    read_answer(response, known_character_ids).0
+}
+
+fn extract_characters(response: &str, known_character_ids: &[String]) -> QuantifierParseResult {
+    parse_with_movement(response, known_character_ids).characters
+}
 
 #[test]
 fn test_parse_json_response() {
@@ -23,6 +33,20 @@ fn test_parse_json_with_markdown_code_fence() {
     let result = extract_characters(response, &known_ids);
     assert_eq!(result.character_ids, vec!["carla"]);
     assert_eq!(result.confidence, QuantifierConfidence::High);
+}
+
+#[test]
+fn test_a_brace_outside_the_code_fence_does_not_stop_the_fence_from_reading() {
+    // The extracted shape spans the first `{` to the last `}`, so a brace in the prose
+    // before the fence breaks it. Only the fence shape still reads this answer as JSON.
+    let response = "I read {the scene} as follows:\n```json\n{\"characters_present\": [\"carla\"], \"movement\": {\"type\": \"leaving\", \"destination\": \"tavern\"}}\n```";
+
+    let result = parse_with_movement(response, &["carla".to_string()]);
+
+    assert_eq!(result.characters.character_ids, vec!["carla"]);
+    assert_eq!(result.characters.confidence, QuantifierConfidence::High);
+    assert_eq!(result.movement.movement_type, Some(MovementType::Leaving));
+    assert_eq!(result.movement.destination, Some("tavern".to_string()));
 }
 
 #[test]

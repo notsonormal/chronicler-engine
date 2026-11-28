@@ -69,13 +69,7 @@ pub(crate) fn quantify_room_with_llm_call(
     recorder: &LlmCallRecorder,
     call: &CallSettings,
 ) -> QuantifierReading {
-    let builder = QuantifierPromptBuilder::new(QuantifierPromptContext {
-        room_context: context.room_context,
-        all_known_characters: context.all_known_characters,
-        all_rooms: context.all_rooms,
-        latest_message: context.latest_message,
-        quantifier_prompt_override: context.quantifier_prompt_override.clone(),
-    });
+    let builder = QuantifierPromptBuilder::new(context);
 
     let (system_prompt, user_prompt) = builder.build();
     let prompt = PromptPart::system_and_user(system_prompt, user_prompt);
@@ -110,16 +104,7 @@ pub(crate) fn quantify_room_with_llm_call(
             tracing::warn!(
                 "[Quantifier] All attempts failed, keeping the Room and the Characters present. Last error: {error}"
             );
-            QuantifierReading {
-                characters: QuantifierParseResult {
-                    character_ids: Vec::new(),
-                    confidence: QuantifierConfidence::Low,
-                },
-                movement: MovementParseResult {
-                    movement_type: None,
-                    destination: None,
-                },
-            }
+            QuantifierReading::default()
         }
     }
 }

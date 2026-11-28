@@ -29,37 +29,26 @@ pub(crate) struct MovementJson {
     destination: Option<String>,
 }
 
-pub(crate) fn extract_characters(
+fn known_ids_among(character_ids: Vec<String>, known_character_ids: &[String]) -> Vec<String> {
+    character_ids
+        .into_iter()
+        .filter(|id| known_character_ids.contains(id))
+        .collect()
+}
+
+fn read_character_ids_in_text(
     response: &str,
     known_character_ids: &[String],
 ) -> QuantifierParseResult {
-    let trimmed = response.trim();
-
-    if let Ok((character_ids, _movement)) = try_parse_json_full(trimmed) {
-        let valid_ids: Vec<String> = character_ids
-            .into_iter()
-            .filter(|id| known_character_ids.contains(id))
-            .collect();
-
-        // A parsed empty list is High confidence: the model found no Character present.
-        return QuantifierParseResult {
-            character_ids: valid_ids,
-            confidence: QuantifierConfidence::High,
-        };
-    }
-
-    let text_ids = extract_character_ids_from_text(trimmed, known_character_ids);
-
-    if !text_ids.is_empty() {
-        return QuantifierParseResult {
-            character_ids: text_ids,
-            confidence: QuantifierConfidence::Medium,
-        };
-    }
-
+    let text_ids = extract_character_ids_from_text(response, known_character_ids);
+    let confidence = if text_ids.is_empty() {
+        QuantifierConfidence::Low
+    } else {
+        QuantifierConfidence::Medium
+    };
     QuantifierParseResult {
-        character_ids: Vec::new(),
-        confidence: QuantifierConfidence::Low,
+        character_ids: text_ids,
+        confidence,
     }
 }
 
@@ -100,16 +89,16 @@ pub(crate) fn read_room_report(
     answer: &LlmCallResult,
     known_character_ids: &[String],
 ) -> Result<QuantifierReading, EngineError> {
-    let reading = parse_with_movement(&answer.text, known_character_ids);
+    let (reading, json_error) = read_answer(&answer.text, known_character_ids);
     if !reading.characters.confidence.is_low() {
         return Ok(reading);
     }
-    let json_error = try_parse_json_full(answer.text.trim())
-        .err()
-        .unwrap_or_default();
     Err(answer.refused(
         ROOM_REPORT_FORMAT,
-        format!("{json_error}, and no known Character id is in the text"),
+        format!(
+            "{}, and no known Character id is in the text",
+            json_error.unwrap_or_default()
+        ),
     ))
 }
 
@@ -141,68 +130,59 @@ pub(crate) fn extract_character_ids_from_text(
     found
 }
 
-pub(crate) fn parse_with_movement(
+/// The reading of an answer, with the JSON error when the answer did not read as
+/// JSON and the text scan took over.
+pub(crate) fn read_answer(
     response: &str,
     known_character_ids: &[String],
-) -> QuantifierReading {
+) -> (QuantifierReading, Option<String>) {
     let trimmed = response.trim();
 
     tracing::debug!(
         "[Quantifier Parser] Attempting to parse {} chars",
         trimmed.len()
     );
-    if let Ok((character_ids, movement_json)) = try_parse_json_full(trimmed) {
-        tracing::debug!(
-            "[Quantifier Parser] JSON parsing succeeded: {} Characters found",
-            character_ids.len()
-        );
-        let valid_ids: Vec<String> = character_ids
-            .into_iter()
-            .filter(|id| known_character_ids.contains(id))
-            .collect();
-        tracing::debug!(
-            "[Quantifier Parser] After filtering: {} valid Characters ({:?})",
-            valid_ids.len(),
-            valid_ids
-        );
-
-        let movement = movement_json.map(|m| MovementParseResult {
-            movement_type: m
-                .movement_type
-                .as_ref()
-                .and_then(|t| match t.to_lowercase().as_str() {
-                    "entering" => Some(MovementType::Entering),
-                    "leaving" => Some(MovementType::Leaving),
-                    _ => None,
+    let json_error = match try_parse_json_full(trimmed) {
+        Ok((character_ids, movement_json)) => {
+            let valid_ids = known_ids_among(character_ids, known_character_ids);
+            tracing::debug!(
+                "[Quantifier Parser] JSON parsing succeeded: {} valid Characters ({:?})",
+                valid_ids.len(),
+                valid_ids
+            );
+            let movement = movement_json.map(|m| MovementParseResult {
+                movement_type: m.movement_type.as_ref().and_then(|t| {
+                    match t.to_lowercase().as_str() {
+                        "entering" => Some(MovementType::Entering),
+                        "leaving" => Some(MovementType::Leaving),
+                        _ => None,
+                    }
                 }),
-            destination: m.destination,
-        });
+                destination: m.destination,
+            });
+            let reading = QuantifierReading {
+                characters: QuantifierParseResult {
+                    character_ids: valid_ids,
+                    confidence: QuantifierConfidence::High,
+                },
+                movement: movement.unwrap_or_default(),
+            };
+            return (reading, None);
+        }
+        Err(json_error) => json_error,
+    };
 
-        return QuantifierReading {
-            characters: QuantifierParseResult {
-                character_ids: valid_ids,
-                confidence: QuantifierConfidence::High,
-            },
-            movement: movement.unwrap_or(MovementParseResult {
-                movement_type: None,
-                destination: None,
-            }),
-        };
-    }
     tracing::debug!("[Quantifier Parser] JSON failed, falling back to text extraction");
-    let characters = extract_characters(response, known_character_ids);
+    let characters = read_character_ids_in_text(trimmed, known_character_ids);
     tracing::debug!(
         "[Quantifier Parser] Text extraction found {} Characters ({:?}) with {:?} confidence",
         characters.character_ids.len(),
         characters.character_ids,
         characters.confidence
     );
-    let movement = MovementParseResult {
-        movement_type: None,
-        destination: None,
-    };
-    QuantifierReading {
+    let reading = QuantifierReading {
         characters,
-        movement,
-    }
+        movement: MovementParseResult::default(),
+    };
+    (reading, Some(json_error))
 }
