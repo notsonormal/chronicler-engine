@@ -9,7 +9,9 @@
 //   herdr closes the pane.
 //
 // Job folders live in ~/.pi/agent/delegate/<id>/: job.json, task.md,
-// result.json, exit (the child's exit code) and status.json (a blocking prompt).
+// result.json, exit (the child's exit code), status.json (a blocking prompt) and
+// pane-gone (a poll found the pane closed). The run limit counts the folders of
+// every pi process, under the lock file .queue.lock in the same root.
 // Roles come from ~/.pi/agent/agents/*.md and <cwd>/.pi/agents/*.md; only
 // name, model, thinking and tools are read.
 // @ts-nocheck
@@ -24,19 +26,27 @@ import { promisify } from "node:util";
 import { StringEnum, Type } from "@earendil-works/pi-ai";
 
 import {
+	cancelJob,
 	childCommand,
+	claimPlace,
 	formatResult,
+	holdsPlace,
 	type JobStatus,
 	MAX_RUNNING_JOBS,
+	markPaneGone,
 	mergeRoles,
 	modelLabel,
 	pickModel,
 	pickSplit,
+	providerOf,
 	queueNotice,
+	readJobFolders,
+	readJson,
 	resultStatus,
-	startsNow,
+	startSequence,
 	summarizeEntries,
 	taskText,
+	writeJson,
 } from "./lib.ts";
 import { readState } from "../rate-limit-wait/state.ts";
 
@@ -46,20 +56,6 @@ const TAB_LABEL = "agents";
 const POLL_MS = 2000;
 const PANE_CHECK_MS = 15000;
 const BLOCKED_SCREEN_LINES = 15;
-
-const readJson = (file) => {
-	try {
-		return JSON.parse(fs.readFileSync(file, "utf8"));
-	} catch {
-		return undefined;
-	}
-};
-
-// The other process polls these files, so it must never see a partial write.
-const writeJson = (file, value) => {
-	fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(value, null, 2)}\n`);
-	fs.renameSync(`${file}.tmp`, file);
-};
 
 export default function delegate(pi) {
 	const jobDir = process.env.PI_DELEGATE_JOB;
@@ -143,36 +139,52 @@ async function openPane(cwd) {
 function parentMode(pi) {
 	const roles = loadRoles(process.cwd());
 	if (!roles.size) return;
+	// The jobs of this session whose agent runs.
 	const jobs = new Map();
-	// Tasks whose pane is opening: they hold a place, and are reachable by id.
+	// Jobs of this session whose pane is opening: they hold a place, and are reachable by id.
 	const starting = new Map();
-	// Tasks that wait for a free place, oldest first.
+	// Jobs of this session that wait for a place, oldest first. The order across
+	// sessions comes from the job folders (`claimPlace`).
 	const pending = [];
 	let ctxRef;
 	let timer;
 	let polling = false;
 	let lastPaneCheck = 0;
 	let paneQueue = Promise.resolve();
+	let draining = Promise.resolve();
 
 	const save = (job) => writeJson(path.join(job.dir, "job.json"), job);
 
 	const heldJobs = () => [...pending, ...starting.values(), ...jobs.values()];
 	const findJob = (id) => jobs.get(id) ?? starting.get(id) ?? pending.find((job) => job.id === id);
-	const freePlace = () => startsNow(jobs.size + starting.size);
 
-	const startJob = async (job) => {
-		// Serialized, so that parallel calls never split the same pane.
-		const opened = paneQueue.then(() => openPane(job.cwd));
+	// Serialized, so that parallel starts never split the same pane.
+	const openPaneInTurn = (cwd) => {
+		const opened = paneQueue.then(() => openPane(cwd));
 		paneQueue = opened.catch(() => {});
-		const paneId = await opened;
-		// A cancel during the pane open leaves nothing to run.
-		if (job.settled) {
-			await herdr("pane", "close", paneId).catch(() => {});
-			throw new Error("cancelled before it started");
-		}
-		const pick = pickModel(job.role, readState(), Date.now() / 1000);
-		job.role = pick.spare ? { ...job.role, model: pick.model } : job.role;
+		return opened;
+	};
+
+	// The model, and so the provider whose place the job takes, is picked again
+	// at each claim, from the role as defined.
+	const pickFor = (job) => {
+		const base = job.baseRole ?? job.role;
+		const pick = pickModel(base, readState(), Date.now() / 1000);
+		job.baseRole = base;
+		job.role = pick.spare ? { ...base, model: pick.model } : base;
 		job.pick = pick;
+		job.provider = providerOf(job.role.model);
+		job.parentPid = process.pid;
+	};
+
+	const claim = (job) => {
+		pickFor(job);
+		return claimPlace(JOBS_ROOT, job);
+	};
+
+	// Holds the place that `claim` took while the pane opens.
+	const startReserved = async (job) => {
+		starting.set(job.id, job);
 		const command = childCommand({
 			jobDir: job.dir,
 			role: job.role,
@@ -181,38 +193,40 @@ function parentMode(pi) {
 			sessionName: `delegate · ${job.role.name} · ${job.label}`,
 			taskFile: path.join(job.dir, "task.md"),
 		});
-		await herdr("pane", "rename", paneId, job.label).catch(() => {});
-		// Recorded before the run, so that a restart mid-start cannot start it twice.
-		job.paneId = paneId;
-		job.status = "starting";
-		save(job);
-		await herdr("pane", "run", paneId, command);
-		job.status = "running";
-		job.startedAt = Date.now();
-		save(job);
-		jobs.set(job.id, job);
-		watch();
-		return paneId;
-	};
-
-	// Holds a place while a task starts, and gives the place back when it cannot.
-	const startReserved = async (job) => {
-		starting.set(job.id, job);
 		try {
-			return await startJob(job);
+			return await startSequence(job, command, {
+				openPane: openPaneInTurn,
+				herdr,
+				save,
+				onRunning: (running) => {
+					jobs.set(running.id, running);
+					watch();
+				},
+			});
 		} finally {
 			if (starting.get(job.id) === job) starting.delete(job.id);
 			startWaiting();
 		}
 	};
 
-	const startWaiting = () => {
-		while (pending.length && freePlace()) {
-			const job = pending.shift();
+	// One pass over the own queue at a time, so a job is never claimed twice.
+	const drain = async () => {
+		for (const job of [...pending]) {
+			if (job.settled || !pending.includes(job)) continue;
+			const decision = await claim(job);
+			if (!decision.starts || job.settled) continue;
+			pending.splice(pending.indexOf(job), 1);
 			startReserved(job).catch((error) =>
 				finish(job, "failed", `Delegate failed · ${job.label} (${job.id}): it could not start. ${error.message}`),
 			);
 		}
+	};
+
+	const startWaiting = () => {
+		draining = draining
+			.then(drain)
+			.catch((error) => ctxRef?.ui?.notify?.(`delegate queue: ${error.message}`, "error"));
+		return draining;
 	};
 
 	// Drops a task from every queue, so that nothing can start it again.
@@ -234,6 +248,20 @@ function parentMode(pi) {
 			{ triggerTurn: true, deliverAs: "followUp" },
 		);
 		startWaiting();
+	};
+
+	// A place held by another session's job whose pane is gone, with no exit
+	// file: a killed pane or a crashed parent. The mark frees the place.
+	const markDeadHolders = async () => {
+		for (const entry of readJobFolders(JOBS_ROOT)) {
+			const { job } = entry;
+			if (jobs.has(job.id) || starting.has(job.id) || !job.paneId || !holdsPlace(entry)) continue;
+			try {
+				await herdr("pane", "get", job.paneId);
+			} catch (error) {
+				if (error.code === "pane_not_found") markPaneGone(entry.dir);
+			}
+		}
 	};
 
 	const settleFromFiles = (job) => {
@@ -297,6 +325,10 @@ function parentMode(pi) {
 				finish(job, "cancelled", `Delegate cancelled · ${job.label} (${job.id}): its pane closed before a result.\nSession ${job.sessionId}`);
 			}
 		}
+		if (!pending.length) return;
+		// Places free up in other sessions too, and only a poll sees that.
+		if (checkPanes) await markDeadHolders();
+		await startWaiting();
 	};
 
 	const poll = async () => {
@@ -309,7 +341,7 @@ function parentMode(pi) {
 		} finally {
 			polling = false;
 		}
-		if (!jobs.size && timer) {
+		if (!jobs.size && !pending.length && timer) {
 			clearInterval(timer);
 			timer = undefined;
 		}
@@ -324,19 +356,21 @@ function parentMode(pi) {
 	pi.on("session_start", (_event, ctx) => {
 		ctxRef = ctx;
 		const parent = ctx.sessionManager.getSessionId();
-		if (!fs.existsSync(JOBS_ROOT)) return;
-		for (const id of fs.readdirSync(JOBS_ROOT)) {
-			const job = readJson(path.join(JOBS_ROOT, id, "job.json"));
-			if (job?.parentSessionId !== parent) continue;
+		for (const { job } of readJobFolders(JOBS_ROOT)) {
+			if (job.parentSessionId !== parent) continue;
 			if (job.status === "running") jobs.set(job.id, job);
-			else if (job.status === "queued") pending.push(job);
-			else if (job.status === "starting") {
+			else if (job.status === "queued") {
+				// This process owns it now, so its place in the queue counts again.
+				job.parentPid = process.pid;
+				save(job);
+				pending.push(job);
+			} else if (job.status === "starting") {
 				// The parent stopped while the pane opened, so the run was never recorded.
 				finish(job, "failed", `Delegate failed · ${job.label} (${job.id}): the parent stopped while its pane was opening, so it was not restarted. Pane ${job.paneId} stays open.`);
 			}
 		}
 		pending.sort((a, b) => a.queuedAt - b.queuedAt);
-		if (jobs.size) watch();
+		if (jobs.size || pending.length) watch();
 		startWaiting();
 	});
 
@@ -359,7 +393,7 @@ function parentMode(pi) {
 		name: "delegate",
 		label: "Delegate",
 		description: [
-			`Start an agent in its own herdr pane on one task. The call returns at once. The agent's last message comes back later as a delegate-result message, which starts your next turn. Calls in one message start together, but at most ${MAX_RUNNING_JOBS} agents run at once; the rest wait in a queue and start in the order they were asked for, and the answer of such a task says it is queued.`,
+			`Start an agent in its own herdr pane on one task. The call returns at once. The agent's last message comes back later as a delegate-result message, which starts your next turn. Calls in one message start together, but at most ${MAX_RUNNING_JOBS} agents per provider run at once, counted over every pi session on the machine; the rest wait in the queue of their provider and start in the order they were asked for, and the answer of such a task says it is queued and at which place.`,
 			"The agent sees `task`, `files` and the project instructions, but not this conversation.",
 			"Roles (model, thinking, tools):",
 			roleList,
@@ -400,17 +434,19 @@ function parentMode(pi) {
 				parentSessionId: ctx.sessionManager.getSessionId(),
 				queuedAt: Date.now(),
 			};
-			if (!freePlace()) {
-				pending.push(job);
-				save(job);
-				return {
-					content: [{ type: "text", text: queueNotice(label, id, pending.length) }],
-					details: { id, role: roleDef.name, sessionId: job.sessionId, queued: true },
-				};
-			}
-			let paneId;
+			let outcome;
 			try {
-				paneId = await startReserved(job);
+				const decision = await claim(job);
+				if (!decision.starts) {
+					pending.push(job);
+					pending.sort((a, b) => a.queuedAt - b.queuedAt);
+					watch();
+					return {
+						content: [{ type: "text", text: queueNotice(label, id, decision.place, job.provider) }],
+						details: { id, role: roleDef.name, sessionId: job.sessionId, queued: true },
+					};
+				}
+				outcome = await startReserved(job);
 			} catch (error) {
 				// A cancel already recorded its own status.
 				if (!job.settled) {
@@ -419,6 +455,10 @@ function parentMode(pi) {
 				}
 				throw error;
 			}
+			if (outcome.cancelled) {
+				return { content: [{ type: "text", text: `Cancelled ${label} (${id}) before it started.` }], details: { id, cancelled: true } };
+			}
+			const { paneId } = outcome;
 			return {
 				content: [
 					{
@@ -440,9 +480,7 @@ function parentMode(pi) {
 			const job = findJob(params.id);
 			if (!job) throw new Error(`No running delegate ${params.id}`);
 			release(job);
-			job.status = "cancelled";
-			save(job);
-			if (job.paneId) await herdr("pane", "close", job.paneId).catch(() => {});
+			await cancelJob(job, { herdr, save });
 			startWaiting();
 			const where = job.paneId ? "" : " It had not started.";
 			return { content: [{ type: "text", text: `Cancelled ${job.label} (${job.id}).${where}` }], details: { id: job.id } };

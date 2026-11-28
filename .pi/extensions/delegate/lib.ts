@@ -1,6 +1,11 @@
-// Pure helpers of the delegate extension: roles, the run limit, the child
-// command, the result text and the pane split. index.ts holds the Pi and herdr
-// wiring. Tests: node --test .pi/extensions/delegate/lib.test.ts
+// Helpers of the delegate extension: roles, the run limit and its queue over
+// the job folders, the start sequence, the child command, the result text and
+// the pane split. index.ts holds the Pi wiring and the real herdr call; the
+// functions here take the job-folder root and the herdr call as arguments.
+// Tests: node --test .pi/extensions/delegate/lib.test.ts
+
+import fs from "node:fs";
+import path from "node:path";
 
 import { FIVE_HOUR_S, type LimitState, pct, SEVEN_DAY_S, windowEnded } from "../rate-limit-wait/state.ts";
 
@@ -13,18 +18,270 @@ export interface Role {
 	spareModel?: string;
 }
 
-export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+export type JobStatus = "queued" | "starting" | "running" | "done" | "failed" | "cancelled";
 
-// One place count for every role: further tasks wait in a queue, oldest first.
+// The places of one provider, counted over every pi process on the machine: a
+// provider limits concurrent use whichever session the agents come from.
+// Further tasks wait in the queue of their provider, oldest first.
 export const MAX_RUNNING_JOBS = 5;
 
 export function startsNow(taken: number): boolean {
 	return taken < MAX_RUNNING_JOBS;
 }
 
-// The answer to a task that waits: its place in the line, counted from 1.
-export function queueNotice(label: string, id: string, place: number): string {
-	return `Queued ${label} (${id}) at place ${place}: all ${MAX_RUNNING_JOBS} agent places are busy. It starts when one ends, and its result arrives as a message.`;
+// The answer to a task that waits: its place in the queue of its provider, counted from 1.
+export function queueNotice(label: string, id: string, place: number, provider: string): string {
+	return `Queued ${label} (${id}) at place ${place} in the ${provider} queue: at most ${MAX_RUNNING_JOBS} ${provider} agents run at once over all pi sessions. It starts when its turn comes, and its result arrives as a message.`;
+}
+
+// `opencode-go/deepseek-v4.1-flash` → `opencode-go`.
+export function providerOf(model: string): string {
+	const at = model.indexOf("/");
+	return at < 0 ? model : model.slice(0, at);
+}
+
+export const readJson = (file: string): any => {
+	try {
+		return JSON.parse(fs.readFileSync(file, "utf8"));
+	} catch {
+		return undefined;
+	}
+};
+
+// Other processes read these files, so they must never see a partial write.
+export const writeJson = (file: string, value: unknown): void => {
+	const tmp = `${file}.${process.pid}.tmp`;
+	fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
+	fs.renameSync(tmp, file);
+};
+
+// The fields of job.json that the queue reads.
+export interface QueueJob {
+	id: string;
+	dir: string;
+	status: JobStatus;
+	queuedAt: number;
+	role: Role;
+	provider?: string;
+	// The pi process that owns the job; a job written before this field had none.
+	parentPid?: number;
+	paneId?: string;
+	settled?: boolean;
+}
+
+export interface JobEntry {
+	dir: string;
+	job: QueueJob;
+	// The child wrote result.json or exit, or a poll found its pane gone.
+	ended: boolean;
+}
+
+// Written into a job folder by a poll that finds the pane of the job gone.
+export const PANE_GONE_FILE = "pane-gone";
+
+export function markPaneGone(dir: string): void {
+	fs.writeFileSync(path.join(dir, PANE_GONE_FILE), `${Date.now()}\n`);
+}
+
+// Every job folder under `root`. A job.json that does not parse, for example
+// one that another process writes at this moment, is skipped.
+export function readJobFolders(root: string): JobEntry[] {
+	let names: string[];
+	try {
+		names = fs.readdirSync(root);
+	} catch {
+		return [];
+	}
+	const entries: JobEntry[] = [];
+	for (const name of names) {
+		const dir = path.join(root, name);
+		const job = readJson(path.join(dir, "job.json"));
+		if (!job || typeof job !== "object" || typeof job.status !== "string" || !job.id) continue;
+		const ended = ["result.json", "exit", PANE_GONE_FILE].some((file) => fs.existsSync(path.join(dir, file)));
+		entries.push({ dir, job, ended });
+	}
+	return entries;
+}
+
+export function jobProvider(job: QueueJob): string {
+	return job.provider ?? providerOf(job.role?.model ?? "");
+}
+
+// EPERM means the process exists under another user. A job with no pid is old
+// and counts as alive.
+export function pidAlive(pid: number | undefined): boolean {
+	if (!pid) return true;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
+// A running child holds its place until it ends or its pane is gone, even when
+// its parent died. A start holds a place only while its parent lives.
+export function holdsPlace(entry: JobEntry, alive = pidAlive): boolean {
+	if (entry.ended) return false;
+	if (entry.job.status === "running") return true;
+	if (entry.job.status === "starting") return alive(entry.job.parentPid);
+	return false;
+}
+
+// A queued job of a dead parent waits for that session to come back, and
+// blocks no one until then.
+export function waitsInQueue(entry: JobEntry, alive = pidAlive): boolean {
+	return entry.job.status === "queued" && alive(entry.job.parentPid);
+}
+
+const queuedBefore = (a: QueueJob, b: QueueJob) => a.queuedAt < b.queuedAt || (a.queuedAt === b.queuedAt && a.id < b.id);
+
+export interface QueueDecision {
+	starts: boolean;
+	// Its place in the queue of its provider, counted from 1.
+	place: number;
+}
+
+// A job starts when its provider has a free place and no older job of that
+// provider waits, in any process.
+export function queueDecision(entries: JobEntry[], job: QueueJob, alive = pidAlive): QueueDecision {
+	const provider = jobProvider(job);
+	const same = entries.filter((e) => e.job.id !== job.id && jobProvider(e.job) === provider);
+	const held = same.filter((e) => holdsPlace(e, alive)).length;
+	const ahead = same.filter((e) => waitsInQueue(e, alive) && queuedBefore(e.job, job)).length;
+	return { starts: startsNow(held) && ahead === 0, place: ahead + 1 };
+}
+
+export const LOCK_FILE = ".queue.lock";
+// The work under the lock reads job files and takes milliseconds, so a lock
+// this old belongs to a process that died while it held it.
+export const LOCK_STALE_MS = 10_000;
+
+export interface LockOptions {
+	staleMs?: number;
+	retryMs?: number;
+	now?: () => number;
+}
+
+// Runs `fn` while this process holds the lock file of `root`, made by an
+// exclusive create. Another process may break a lock older than `staleMs`.
+export async function withQueueLock<T>(root: string, fn: () => T, options: LockOptions = {}): Promise<T> {
+	const { staleMs = LOCK_STALE_MS, retryMs = 20, now = Date.now } = options;
+	const lock = path.join(root, LOCK_FILE);
+	fs.mkdirSync(root, { recursive: true });
+	for (;;) {
+		try {
+			fs.writeFileSync(lock, `${process.pid}\n`, { flag: "wx" });
+			break;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+		}
+		let age = 0;
+		try {
+			age = now() - fs.statSync(lock).mtimeMs;
+		} catch {
+			continue; // released between the create and the stat
+		}
+		if (age > staleMs) {
+			fs.rmSync(lock, { force: true });
+			continue;
+		}
+		await new Promise((resolve) => setTimeout(resolve, retryMs));
+	}
+	try {
+		return fn();
+	} finally {
+		fs.rmSync(lock, { force: true });
+	}
+}
+
+// The check and the write of a place, under the lock, so that two processes
+// cannot both take the last place. Saves the job as "starting" when it starts,
+// or as "queued". A job cancelled while it waited for the lock is not written.
+export async function claimPlace(
+	root: string,
+	job: QueueJob,
+	options: { alive?: (pid: number | undefined) => boolean; lock?: LockOptions } = {},
+): Promise<QueueDecision> {
+	return withQueueLock(
+		root,
+		() => {
+			if (job.settled) return { starts: false, place: 0 };
+			const decision = queueDecision(readJobFolders(root), job, options.alive);
+			job.status = decision.starts ? "starting" : "queued";
+			writeJson(path.join(job.dir, "job.json"), job);
+			return decision;
+		},
+		options.lock,
+	);
+}
+
+export type Herdr = (...args: string[]) => Promise<unknown>;
+
+export interface StartDeps {
+	// Opens the pane of the job and returns its id.
+	openPane: (cwd: string) => Promise<string>;
+	herdr: Herdr;
+	save: (job: QueueJob) => void;
+	// Called once the agent runs, never for a cancelled job.
+	onRunning: (job: QueueJob) => void;
+	now?: () => number;
+}
+
+export interface StartJob extends QueueJob {
+	label: string;
+	cwd: string;
+	startedAt?: number;
+}
+
+export type StartOutcome = { paneId: string; cancelled?: undefined } | { cancelled: true };
+
+const CANCELLED: StartOutcome = { cancelled: true };
+
+// Opens the pane of a job that holds a place and runs `command` in it. A
+// cancel can land at any await: `job.paneId` is set as soon as the pane exists,
+// so the cancel closes it, and `job.settled` is checked after each await, so a
+// cancelled job is never saved again nor reported as running. A herdr call that
+// fails after a cancel ends as the cancel, not as an error.
+export async function startSequence(job: StartJob, command: string, deps: StartDeps): Promise<StartOutcome> {
+	let paneId: string;
+	try {
+		paneId = await deps.openPane(job.cwd);
+	} catch (error) {
+		if (job.settled) return CANCELLED;
+		throw error;
+	}
+	job.paneId = paneId;
+	if (job.settled) {
+		// The cancel came before the pane existed, so it closed nothing.
+		await deps.herdr("pane", "close", paneId).catch(() => {});
+		return CANCELLED;
+	}
+	await deps.herdr("pane", "rename", paneId, job.label).catch(() => {});
+	if (job.settled) return CANCELLED;
+	// Recorded before the run, so that a restart mid-start cannot start it twice.
+	deps.save(job);
+	try {
+		await deps.herdr("pane", "run", paneId, command);
+	} catch (error) {
+		if (job.settled) return CANCELLED;
+		throw error;
+	}
+	if (job.settled) return CANCELLED;
+	job.status = "running";
+	job.startedAt = (deps.now ?? Date.now)();
+	deps.save(job);
+	deps.onRunning(job);
+	return { paneId };
+}
+
+// Marks the job cancelled, saves it, and closes its pane when it has one. The
+// caller first drops the job from its own queues.
+export async function cancelJob(job: QueueJob, deps: { herdr: Herdr; save: (job: QueueJob) => void }): Promise<void> {
+	job.settled = true;
+	job.status = "cancelled";
+	deps.save(job);
+	if (job.paneId) await deps.herdr("pane", "close", job.paneId).catch(() => {});
 }
 
 const unquote = (value: string) => value.trim().replace(/^["']|["']$/g, "");

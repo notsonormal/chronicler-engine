@@ -2,11 +2,23 @@
 // node --test .pi/extensions/delegate/lib.test.ts
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 import {
+	cancelJob,
 	childCommand,
+	claimPlace,
 	formatResult,
+	LOCK_FILE,
+	markPaneGone,
+	providerOf,
+	queueDecision,
+	readJobFolders,
+	startSequence,
+	withQueueLock,
 	mergeRoles,
 	parseRole,
 	pickModel,
@@ -233,8 +245,272 @@ test("startsNow holds five agents and queues the rest", () => {
 	assert.equal(startsNow(6), false);
 });
 
-test("queueNotice says the task waits, its place and that the limit is full", () => {
-	const text = queueNotice("scout-a1b2", "a1b2", 2);
-	assert.match(text, /^Queued scout-a1b2 \(a1b2\) at place 2: all 5 agent places are busy\./);
-	assert.match(text, /It starts when one ends, and its result arrives as a message\.$/);
+test("queueNotice names the place in the queue of the provider", () => {
+	const text = queueNotice("scout-a1b2", "a1b2", 2, "opencode-go");
+	assert.match(text, /^Queued scout-a1b2 \(a1b2\) at place 2 in the opencode-go queue: at most 5 opencode-go agents run at once over all pi sessions\./);
+	assert.match(text, /its result arrives as a message\.$/);
+});
+
+test("providerOf takes the part of the model before the slash", () => {
+	assert.equal(providerOf("opencode-go/deepseek-v4.1-flash"), "opencode-go");
+	assert.equal(providerOf("anthropic/claude-opus-5-5"), "anthropic");
+	assert.equal(providerOf("local"), "local");
+});
+
+// --- The queue over the job folders -------------------------------------
+
+const tempRoot = () => fs.mkdtempSync(path.join(os.tmpdir(), "delegate-test-"));
+const LIVE = 100;
+const DEAD = 200;
+const alive = (pid?: number) => pid !== DEAD;
+
+// Writes a job folder as a parent of another pi process would.
+function writeJob(root: string, id: string, fields: Record<string, unknown>, files: string[] = []) {
+	const dir = path.join(root, id);
+	fs.mkdirSync(dir, { recursive: true });
+	const job = { id, dir, status: "running", queuedAt: 1, role: { name: "scout", model: "go/x" }, parentPid: LIVE, ...fields };
+	fs.writeFileSync(path.join(dir, "job.json"), JSON.stringify(job));
+	for (const file of files) fs.writeFileSync(path.join(dir, file), "0\n");
+	return job;
+}
+
+const newJob = (root: string, id: string, fields: Record<string, unknown> = {}) => {
+	const dir = path.join(root, id);
+	fs.mkdirSync(dir, { recursive: true });
+	return { id, dir, status: "queued" as const, queuedAt: 50, role: { name: "scout", model: "go/x" }, parentPid: LIVE, ...fields };
+};
+
+const statusOnDisk = (job: { dir: string }) => JSON.parse(fs.readFileSync(path.join(job.dir, "job.json"), "utf8")).status;
+
+test("the count covers the job folders of two parents", async () => {
+	const root = tempRoot();
+	for (let i = 0; i < 3; i++) writeJob(root, `a${i}`, { parentSessionId: "A", parentPid: 101 });
+	for (let i = 0; i < 2; i++) writeJob(root, `b${i}`, { parentSessionId: "B", parentPid: 102, status: i ? "starting" : "running" });
+	const job = newJob(root, "new");
+	assert.deepEqual(await claimPlace(root, job, { alive }), { starts: false, place: 1 });
+	assert.equal(statusOnDisk(job), "queued");
+	// One holder ends: its exit file frees the place.
+	fs.writeFileSync(path.join(root, "a0", "exit"), "0\n");
+	assert.deepEqual(await claimPlace(root, job, { alive }), { starts: true, place: 1 });
+	assert.equal(statusOnDisk(job), "starting");
+});
+
+test("two providers do not block each other", async () => {
+	const root = tempRoot();
+	for (let i = 0; i < 5; i++) writeJob(root, `go${i}`, { role: { name: "scout", model: "opencode-go/x" } });
+	writeJob(root, "wait", { status: "queued", queuedAt: 1, role: { name: "scout", model: "opencode-go/x" } });
+	const other = newJob(root, "ant", { role: { name: "reviewer", model: "anthropic/opus" } });
+	assert.equal((await claimPlace(root, other, { alive })).starts, true);
+	const same = newJob(root, "go-new", { role: { name: "scout", model: "opencode-go/y" } });
+	assert.deepEqual(await claimPlace(root, same, { alive }), { starts: false, place: 2 });
+});
+
+test("a dead holder frees its place", async () => {
+	const root = tempRoot();
+	writeJob(root, "gone", {}, ["pane-gone"]);
+	writeJob(root, "result", {}, ["result.json"]);
+	writeJob(root, "orphan-start", { status: "starting", parentPid: DEAD });
+	writeJob(root, "orphan-queued", { status: "queued", parentPid: DEAD, queuedAt: 0 });
+	for (let i = 0; i < 4; i++) writeJob(root, `live${i}`, {});
+	// A running child keeps its place when only its parent died.
+	writeJob(root, "child-of-dead", { parentPid: DEAD });
+	const job = newJob(root, "new");
+	assert.deepEqual(await claimPlace(root, job, { alive }), { starts: false, place: 1 });
+	markPaneGone(path.join(root, "child-of-dead"));
+	assert.deepEqual(await claimPlace(root, job, { alive }), { starts: true, place: 1 });
+});
+
+test("the oldest queued job of a provider starts first, across parents", async () => {
+	const root = tempRoot();
+	for (let i = 0; i < 4; i++) writeJob(root, `run${i}`, {});
+	writeJob(root, "older-of-B", { status: "queued", queuedAt: 10, parentSessionId: "B", parentPid: 102 });
+	const mine = newJob(root, "mine", { queuedAt: 20, parentSessionId: "A" });
+	// A place is free, but parent B's job asked first.
+	assert.deepEqual(await claimPlace(root, mine, { alive }), { starts: false, place: 2 });
+	const entries = readJobFolders(root);
+	const older = entries.find((e) => e.job.id === "older-of-B")!.job;
+	assert.deepEqual(queueDecision(entries, older, alive), { starts: true, place: 1 });
+	// Once B's job starts, the place is gone and A's job is first in line.
+	writeJob(root, "older-of-B", { status: "starting", queuedAt: 10, parentPid: 102 });
+	assert.deepEqual(await claimPlace(root, mine, { alive }), { starts: false, place: 1 });
+});
+
+test("a job.json that does not parse is skipped for the count", async () => {
+	const root = tempRoot();
+	for (let i = 0; i < 4; i++) writeJob(root, `run${i}`, {});
+	fs.mkdirSync(path.join(root, "half"));
+	fs.writeFileSync(path.join(root, "half", "job.json"), '{"id": "half", "status": "runn');
+	fs.mkdirSync(path.join(root, "empty"));
+	fs.writeFileSync(path.join(root, LOCK_FILE + ".x"), "");
+	assert.equal(readJobFolders(root).length, 4);
+	assert.equal((await claimPlace(root, newJob(root, "new"), { alive })).starts, true);
+});
+
+test("a stale lock is broken, and a fresh one is waited for", async () => {
+	const root = tempRoot();
+	const lock = path.join(root, LOCK_FILE);
+	fs.writeFileSync(lock, "999\n");
+	const old = (Date.now() - 60_000) / 1000;
+	fs.utimesSync(lock, old, old);
+	assert.equal(await withQueueLock(root, () => "ran", { staleMs: 10_000 }), "ran");
+	assert.equal(fs.existsSync(lock), false);
+
+	fs.writeFileSync(lock, "998\n");
+	let ran = false;
+	const waiting = withQueueLock(root, () => (ran = true), { retryMs: 5 });
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	assert.equal(ran, false);
+	fs.rmSync(lock);
+	await waiting;
+	assert.equal(ran, true);
+});
+
+test("the lock is released when the work under it throws", async () => {
+	const root = tempRoot();
+	await assert.rejects(withQueueLock(root, () => {
+		throw new Error("boom");
+	}));
+	assert.equal(fs.existsSync(path.join(root, LOCK_FILE)), false);
+});
+
+test("a job cancelled while it waits for the lock is not written", async () => {
+	const root = tempRoot();
+	const job = { ...newJob(root, "c"), settled: true, status: "cancelled" as const };
+	await claimPlace(root, job, { alive });
+	assert.equal(fs.existsSync(path.join(job.dir, "job.json")), false);
+});
+
+// --- The start sequence ---------------------------------------------------
+
+// A herdr fake whose calls can be held, so a cancel can land at each await.
+function fakeHerdr(root: string) {
+	const calls: string[][] = [];
+	const holds = new Map<string, { at: Promise<void>; release: () => void }>();
+	const failures = new Set<string>();
+	const hold = (name: string) => {
+		let release!: () => void;
+		const at = new Promise<void>((resolve) => (release = resolve));
+		holds.set(name, { at, release });
+		return release;
+	};
+	// Resolves once the named call is reached.
+	const reached = new Map<string, () => void>();
+	const reach = (name: string) => new Promise<void>((resolve) => reached.set(name, resolve));
+	const step = async (name: string) => {
+		reached.get(name)?.();
+		await holds.get(name)?.at;
+		if (failures.has(name)) throw new Error(`${name} failed`);
+	};
+	const job = { ...newJob(root, "s"), status: "starting" as const, label: "l", cwd: "/w" } as any;
+	const running: unknown[] = [];
+	const deps = {
+		openPane: async () => {
+			calls.push(["open"]);
+			await step("open");
+			return "p1";
+		},
+		herdr: async (...args: string[]) => {
+			calls.push(args);
+			await step(args[1]);
+		},
+		save: (j: any) => fs.writeFileSync(path.join(j.dir, "job.json"), JSON.stringify(j)),
+		onRunning: (j: unknown) => running.push(j),
+		now: () => 7,
+	};
+	const cancel = () => cancelJob(job, deps);
+	const closed = () => calls.filter((c) => c[1] === "close").map((c) => c[2]);
+	const ran = () => calls.some((c) => c[1] === "run");
+	return { job, deps, calls, hold, reach, failures, cancel, closed, ran, running };
+}
+
+// After a cancel: no agent runs (it never ran, or its pane closed), the job is
+// cancelled on disk, so it holds no place, and it never reached the running set.
+function assertCancelledClean(f: ReturnType<typeof fakeHerdr>, outcome: unknown) {
+	assert.deepEqual(outcome, { cancelled: true });
+	assert.deepEqual(f.closed(), ["p1"]);
+	assert.equal(statusOnDisk(f.job), "cancelled");
+	assert.equal(f.running.length, 0);
+}
+
+test("startSequence runs the agent and reports it running", async () => {
+	const root = tempRoot();
+	const f = fakeHerdr(root);
+	const outcome = await startSequence(f.job, "cmd", f.deps);
+	assert.deepEqual(outcome, { paneId: "p1" });
+	assert.deepEqual(f.calls, [["open"], ["pane", "rename", "p1", "l"], ["pane", "run", "p1", "cmd"]]);
+	assert.equal(statusOnDisk(f.job), "running");
+	assert.equal(f.job.startedAt, 7);
+	assert.equal(f.running.length, 1);
+});
+
+test("a cancel before the rename (while the pane opens) closes the new pane", async () => {
+	const root = tempRoot();
+	const f = fakeHerdr(root);
+	const release = f.hold("open");
+	const reached = f.reach("open");
+	const start = startSequence(f.job, "cmd", f.deps);
+	await reached;
+	await f.cancel(); // no pane yet, so the cancel closes nothing
+	assert.deepEqual(f.closed(), []);
+	release();
+	assertCancelledClean(f, await start);
+	assert.equal(f.ran(), false);
+});
+
+test("a cancel between the rename and the run closes the pane and runs nothing", async () => {
+	const root = tempRoot();
+	const f = fakeHerdr(root);
+	const release = f.hold("rename");
+	const reached = f.reach("rename");
+	const start = startSequence(f.job, "cmd", f.deps);
+	await reached;
+	await f.cancel();
+	release();
+	assertCancelledClean(f, await start);
+	assert.equal(f.ran(), false);
+});
+
+test("a cancel during the run closes the pane and does not report it running", async () => {
+	const root = tempRoot();
+	const f = fakeHerdr(root);
+	const release = f.hold("run");
+	const reached = f.reach("run");
+	const start = startSequence(f.job, "cmd", f.deps);
+	await reached;
+	await f.cancel();
+	release();
+	assertCancelledClean(f, await start);
+});
+
+test("a cancel after the run leaves the job cancelled with its pane closed", async () => {
+	const root = tempRoot();
+	const f = fakeHerdr(root);
+	await startSequence(f.job, "cmd", f.deps);
+	await f.cancel();
+	assert.deepEqual(f.closed(), ["p1"]);
+	assert.equal(statusOnDisk(f.job), "cancelled");
+});
+
+test("a herdr call that fails after a cancel ends as the cancel, not as an error", async () => {
+	const root = tempRoot();
+	for (const failing of ["open", "run"]) {
+		const f = fakeHerdr(root);
+		f.failures.add(failing);
+		const release = f.hold(failing);
+		const reached = f.reach(failing);
+		const start = startSequence(f.job, "cmd", f.deps);
+		await reached;
+		await f.cancel();
+		release();
+		assert.deepEqual(await start, { cancelled: true });
+		assert.equal(statusOnDisk(f.job), "cancelled");
+	}
+});
+
+test("a herdr run that fails without a cancel throws", async () => {
+	const root = tempRoot();
+	const f = fakeHerdr(root);
+	f.failures.add("run");
+	await assert.rejects(startSequence(f.job, "cmd", f.deps), /run failed/);
+	assert.equal(f.running.length, 0);
 });
