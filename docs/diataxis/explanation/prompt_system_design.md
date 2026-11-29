@@ -29,7 +29,7 @@ The history space leaves out the `<PlayerInput>` layer and the Guide. The Input 
 
 The story memory stands before the history, after Layer 3 in the first `user` message. The memory entries only grow at a cut, and a cut already moves the history start. So between two cuts the cache still reaches the history.
 
-The cut comes before the writer calls, and the narrator call renders with it. So the plan cannot measure the list that the narrator call shows, because the writer adds entries after the plan. The plan reserves a share of the history space instead, and the list drops its oldest entries to fit the share. A call with no memory entry before its place and a history inside its space keeps no room, so a short story keeps its whole history.
+The cut comes before the writer calls, and the narrator call renders with it. So the plan cannot measure the list that the narrator call shows, because the writer adds entries after the plan. The plan reserves a share of the history space instead, and the list drops its oldest entries to fit the share. A call keeps no room when no memory entry comes before its place and its history fits its space. So a short story keeps its whole history.
 
 ## The history as chat messages
 
