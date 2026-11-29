@@ -29,7 +29,7 @@ Its real work is small: 15 layer rules on about 330 files. The time goes to the 
 ## Not in scope
 
 - The rules of `arch-lint.toml`.
-- Moving `target/` or the worktrees: [issue 48](../ready/48-task-build-output-and-worktrees-outside-the-checkout.md).
+- Moving `target/` or the worktrees: [issue 48](48-task-build-output-and-worktrees-outside-the-checkout.md).
 
 Do not commit.
 

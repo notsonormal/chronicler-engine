@@ -56,8 +56,8 @@ An inherent `impl` of a type lives in the file that defines the type, or in a fo
 ## Deployment Contract
 
 - **HTTP port** — binds a single HTTP port (configurable). It serves the dashboard, the fragment and `POST` endpoints, and `GET /changes`, which the page asks every second. TLS termination and reverse proxying are workspace-operator concerns.
-- **SQLite database** — one file per instance (for example `chronicler_3000.db`). The engine creates it on first access.
-- **File system** — reads JSON seeds from `data/`. It writes the SQLite database file. Prompt presets and settings are database rows.
+- **SQLite database** — one file per instance, placed by the `--db` flag (default `db/chronicler_<port>.db` in the working directory). The engine creates it on first access.
+- **File system** — reads JSON seeds from `data/` and serves `assets/`, both in the working directory. It writes the SQLite database file. Prompt presets and settings are database rows.
 - **Outbound LLM calls** — HTTPS to an OpenAI-compatible chat-completions host (OpenRouter, OpenCode Go, Ollama). The endpoint URL is configurable.
 - **In-process text check** — `harper_core` linked into the engine binary.
 

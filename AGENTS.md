@@ -320,14 +320,17 @@ Interactive fiction/text adventure engine in Rust. HTTP server with HTMX dashboa
   - `generate_structure_index.py` — Generate AGENTS.md structure index from module summaries.
   - `generate_tests_structure_index.py` — Generate tests/AGENTS.md structure index from module summaries.
   - `healthcheck.py` — Chronicler Engine healthcheck dispatcher.
-  - `install_git_hooks.py` — Install git hooks from scripts/git-hooks/ to .git/hooks/.
+  - `install_git_hooks.py` — Install git hooks from scripts/git-hooks/ to .git/hooks/, and link the worktrees folder.
+  - `live_use.py` — What live processes use: their working directories and the files they hold open.
   - `move_issue.py` — Move a one-off issue to another status folder, and rewrite the links and cited paths to it.
   - `parse_coverage.py` — Parse coverage report from cargo-llvm-cov JSON output.
   - `precommit_regenerate.py` — Regenerate the four generated index files for the git pre-commit hook.
   - `prepare_review_bundle.py` — Assemble a review bundle (stat, per-area patches, untracked/deleted lists) under tmp/.
   - `refine_character_json.py` — Split character card descriptions into structured personality/scenario/description fields.
   - `remove_worktrees.py` — Remove linked git worktrees, but only ones that are safe to lose, and prune stale target dirs.
+  - `target_dir.py` — The cargo target dir of a checkout: one folder per checkout, under one root outside every checkout.
   - `target_seed.py` — Seed a cold cargo target dir with dependency artifacts from a warm sibling checkout.
+  - `tmp_cleanup.py` — Remove the stale scratch files and empty folders of ``tmp/``, and nothing that is still in use.
   - `trial.py` — Run a test setup through Autoplay on a probe server and write its reading pack.
   - `vale_lint.py` — Vale prose linter wrapper for Chronicler Engine docs.
   - `validate_data.py` — Validate JSON data files against schemas and check cross-file references.
@@ -363,7 +366,9 @@ When responding to user feedback or an analysis, explicitly say whether you agre
 
 ## Development Loop
 
-`tmp/` is the git-ignored scratch folder.
+`tmp/` is the git-ignored folder for short-lived scratch files. A clone of another project for research goes in `/tmp/research/<name>/`.
+
+Linked worktrees go in `/workspace/worktrees/chronicler-engine/<name>/`.
 
 Every build action goes through `build.py`. Each run writes `logs/build_*.log` and appends a row to `logs/build_history.txt`. Run `build.py` in the foreground, with the `timeout` parameter of the bash tool set to 1200. A piped `tail` of stdout loses the result when the run times out. Other agents can build at the same time, so the newest log can be theirs. Send the output to a file of your own, and read your log from the `Full build log:` line that the run writes first:
 
@@ -384,7 +389,7 @@ tail -n 10 "$(sed -n 's/^Full build log: //p' tmp/build-<tag>.out | head -1)"
 | `python build.py run` | The dev server | see `ENVIRONMENT.md` |
 
 
-`python build.py --help` lists every subcommand and flag. Read `ENVIRONMENT.md` when a build is slow, waits for the build slot, or runs out of memory. It also says where the dev server keeps its DB and data.c
+`python build.py --help` lists every subcommand and flag. Read `ENVIRONMENT.md` when a build is slow, waits for the build slot, or runs out of memory. It also says where the dev server keeps its DB and data.
 
 ## Agent Skills
 

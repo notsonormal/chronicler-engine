@@ -418,6 +418,19 @@ class JscpdFailureTests(unittest.TestCase):
         self.assertIn("--version", result.message)
 
 
+class JscpdScopeTests(unittest.TestCase):
+    def test_the_scan_skips_the_worktrees_link(self):
+        # jscpd follows symlinks, so a worktree under `worktrees/` would show as clones of the checkout.
+        done = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+        with mock.patch.object(
+            healthcheck.shutil, "which", return_value="/usr/bin/npx"
+        ), mock.patch.object(healthcheck.subprocess, "run", return_value=done) as run:
+            healthcheck.run_jscpd(Path(tempfile.gettempdir()) / "jscpd-report.json")
+        cmd = run.call_args.args[0]
+        ignored = cmd[cmd.index("--ignore") + 1].split(",")
+        self.assertIn("worktrees", ignored)
+
+
 class ParserTests(unittest.TestCase):
     def test_defaults(self):
         args = healthcheck.build_parser().parse_args(["duplicates"])

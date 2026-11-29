@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ except ImportError:
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import target_dir  # noqa: E402
 import target_seed  # noqa: E402
 
 OWN = "aaaaaaaaaaaaaaaa"
@@ -167,17 +169,17 @@ class SeedIfColdTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.src = self.root / "target" / "debug"
+        # The shared root of the target dirs: each folder is the target dir of one checkout.
+        self.src = self.root / "warm" / "debug"
         make_profile_dir(self.src, rlibs=3)
-        self.target = self.root / "target" / "t1"
+        self.target = self.root / "t1"
         self.messages: list[str] = []
-        for name, value in (
-            ("shareable_packages", SHAREABLE),
-            ("worktree_roots", [self.root]),
-        ):
-            patcher = mock.patch.object(target_seed, name, return_value=value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        env = mock.patch.dict(os.environ, {target_dir.ROOT_ENV: str(self.root)})
+        env.start()
+        self.addCleanup(env.stop)
+        patcher = mock.patch.object(target_seed, "shareable_packages", return_value=SHAREABLE)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         os.environ.pop(target_seed.DISABLE_ENV, None)
         target_seed.stamp(self.src, target_seed.build_signature(self.root))
 
@@ -187,17 +189,21 @@ class SeedIfColdTests(unittest.TestCase):
     def test_seeds_a_cold_target_dir_and_leaves_no_staging_dir(self):
         self.assertTrue(self.seed())
         self.assertTrue(target_seed.is_warm(self.target / "debug"))
-        self.assertEqual(sorted(p.name for p in self.target.iterdir()), [".gitignore", "debug"])
+        self.assertEqual(sorted(p.name for p in self.target.iterdir()), ["debug"])
 
-    def test_a_seeded_target_dir_is_ignored_by_git(self):
-        self.seed()
-        self.assertIn("*", (self.target / ".gitignore").read_text().splitlines())
+    def test_only_the_folders_of_the_shared_root_are_sources(self):
+        nested = self.root / "warm" / "target" / "debug"
+        make_profile_dir(nested, rlibs=9)
+        ranked = target_seed.candidate_sources("debug", self.target / "debug")
+        self.assertEqual(ranked, [self.src])
 
-    def test_an_existing_gitignore_is_kept(self):
-        self.target.mkdir(parents=True)
-        (self.target / ".gitignore").write_text("mine\n")
-        self.seed()
-        self.assertEqual((self.target / ".gitignore").read_text(), "mine\n")
+    def test_a_symlinked_folder_of_the_shared_root_is_not_a_source(self):
+        elsewhere = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, elsewhere, True)
+        make_profile_dir(elsewhere / "debug", rlibs=9)
+        (self.root / "linked").symlink_to(elsewhere, target_is_directory=True)
+        ranked = target_seed.candidate_sources("debug", self.target / "debug")
+        self.assertEqual(ranked, [self.src])
 
     def test_a_warm_target_dir_is_left_alone(self):
         self.seed()
@@ -218,32 +224,32 @@ class SeedIfColdTests(unittest.TestCase):
         self.assertTrue(any("every candidate source is busy" in m for m in self.messages))
 
     def test_the_richer_source_wins(self):
-        poor = self.root / "target" / "poor" / "debug"
+        poor = self.root / "poor" / "debug"
         make_profile_dir(poor, rlibs=0)
         for rlib in (poor / "deps").glob("*.rlib"):  # a check-only target holds no .rlib
             rlib.unlink()
-        ranked = target_seed.candidate_sources(self.root, "debug", self.target / "debug")
+        ranked = target_seed.candidate_sources("debug", self.target / "debug")
         self.assertEqual(ranked, [self.src])
 
     def test_an_unstamped_source_does_not_qualify_when_a_signature_is_known(self):
-        newer = self.root / "target" / "n1" / "debug"
+        newer = self.root / "n1" / "debug"
         make_profile_dir(newer, rlibs=0)
         target_seed.stamp(newer, "sig-now")  # self.src carries the real signature, not this one
-        ranked = target_seed.candidate_sources(self.root, "debug", self.target / "debug", "sig-now")
+        ranked = target_seed.candidate_sources("debug", self.target / "debug", "sig-now")
         self.assertEqual(ranked, [newer])
-        unstamped = self.root / "target" / "raw" / "debug"
+        unstamped = self.root / "raw" / "debug"
         make_profile_dir(unstamped, rlibs=9)
-        ranked = target_seed.candidate_sources(self.root, "debug", self.target / "debug", "sig-now")
+        ranked = target_seed.candidate_sources("debug", self.target / "debug", "sig-now")
         self.assertEqual(ranked, [newer])
 
     def test_a_source_stamped_with_another_signature_is_skipped(self):
         target_seed.stamp(self.src, "sig-old")
-        ranked = target_seed.candidate_sources(self.root, "debug", self.target / "debug", "sig-now")
+        ranked = target_seed.candidate_sources("debug", self.target / "debug", "sig-now")
         self.assertEqual(ranked, [])
 
     def test_without_a_signature_every_warm_dir_qualifies(self):
         target_seed.stamp(self.src, "sig-old")
-        ranked = target_seed.candidate_sources(self.root, "debug", self.target / "debug")
+        ranked = target_seed.candidate_sources("debug", self.target / "debug")
         self.assertEqual(ranked, [self.src])
 
     def test_disabled_by_environment(self):
@@ -269,7 +275,7 @@ class SeedIfColdTests(unittest.TestCase):
         self.assertIn("signature sig-old", miss[0])
 
     def test_a_miss_names_a_check_only_warm_dir(self):
-        check_only = self.root / "target" / "check" / "debug"
+        check_only = self.root / "check" / "debug"
         make_profile_dir(check_only, rlibs=0)
         for rlib in (check_only / "deps").glob("*.rlib"):  # a check-only target holds no .rlib
             rlib.unlink()
@@ -286,7 +292,7 @@ class SeedIfColdTests(unittest.TestCase):
         self.assertFalse(self.seed())
         miss = [m for m in self.messages if m.startswith("Target seeding: no warm sibling")]
         self.assertEqual(len(miss), 1, self.messages)
-        self.assertIn("no warm target dir in any worktree", miss[0])
+        self.assertIn("no warm target dir in the shared root", miss[0])
 
     def test_no_candidates_means_a_normal_cold_build(self):
         for path in sorted(self.src.rglob("*"), reverse=True):

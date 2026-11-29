@@ -80,9 +80,9 @@ different `EngineError` arms.
 observe the SQLite file that it opens. This is the only tier that reaches the
 CLI startup path.
 
-`run` opens `<exe_parent>/chronicler_<port>.db` and its WAL/SHM sidecars, so
-call `cleanup_db_for_port(port)` first. A stale file makes migrations re-apply
-`ALTER TABLE` statements ("duplicate column name"), and WAL files from
+`run` opens the database that `Args.db` names. Give each test
+its own temporary folder (`args_with_own_db`). A shared file makes migrations
+re-apply `ALTER TABLE` statements ("duplicate column name"), and WAL files from
 concurrent runs give a transient "disk I/O error".
 
 **Exemplar.** `tests/bootstrap/run_branches.rs`.

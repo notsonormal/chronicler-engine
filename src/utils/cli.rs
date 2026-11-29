@@ -35,24 +35,31 @@ pub struct Args {
     // or forwarded port. `--host 127.0.0.1` limits it to the local machine.
     #[arg(long, default_value = "0.0.0.0")]
     pub host: IpAddr,
+
+    /// Where the SQLite database lives: a folder that holds `chronicler_<port>.db`, or a path
+    /// that ends in `.db` and names the file. A relative path starts at the working directory.
+    // The default is outside the build output, so `cargo clean` keeps the Games, the API keys
+    // and the edited presets.
+    #[arg(long, default_value = "db")]
+    pub db: PathBuf,
+}
+
+impl Args {
+    pub fn database_path(&self) -> PathBuf {
+        if self.db.extension().is_some_and(|ext| ext == "db") {
+            self.db.clone()
+        } else {
+            self.db.join(format!("chronicler_{}.db", self.port))
+        }
+    }
 }
 
 pub fn parse_args() -> Args {
     Args::parse()
 }
 
-pub fn resolve_engine_data_path() -> PathBuf {
-    if let Ok(exe_path) = std::env::current_exe() {
-        if let Some(exe_dir) = exe_path.parent() {
-            let data_dir = exe_dir.join("data");
-            if data_dir.exists() {
-                return data_dir;
-            }
-        }
-    }
-
-    PathBuf::from("data")
-}
+/// The server reads `data/` from its working directory, as it serves `assets/` from there.
+pub const ENGINE_DATA_DIR: &str = "data";
 
 pub fn scan_worlds(data_dir: &Path) -> crate::error::Result<Vec<(String, String)>> {
     let worlds_dir = data_dir.join("worlds");
@@ -89,7 +96,7 @@ fn parse_world_at(path: &Path) -> Option<(String, String)> {
 }
 
 pub fn list_available_worlds() -> crate::error::Result<()> {
-    let worlds = scan_worlds(&resolve_engine_data_path())?;
+    let worlds = scan_worlds(Path::new(ENGINE_DATA_DIR))?;
 
     if worlds.is_empty() {
         println!("No worlds found in data/worlds/");

@@ -85,14 +85,11 @@ class RegistryTests(unittest.TestCase):
         self.assertFalse(build.REGISTRY["clippy"].pattern_arg)
 
     def test_run_is_not_a_gate_step(self):
-        """`run` has its own dispatcher and must not join the full gate."""
         labels = [step.label for step in build._plan_gate_steps(gate_args())]
         self.assertNotIn(build.REGISTRY["run"].label, labels)
 
 
 class ParseArgsTests(unittest.TestCase):
-    """parse_args is pure and enforces mode exclusivity at parse time."""
-
     def test_no_subcommand_is_full_gate(self):
         self.assertIsNone(build.parse_args([]).command)
 
@@ -148,14 +145,6 @@ class ParseArgsTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             build.parse_args(["--coverage", "clippy"])
 
-    def test_target_dir_before_step(self):
-        args = build.parse_args(["--target-dir", "target/agent2", "clippy"])
-        self.assertEqual(args.target_dir, "target/agent2")
-
-    def test_target_dir_after_step(self):
-        args = build.parse_args(["clippy", "--target-dir", "target/agent2"])
-        self.assertEqual(args.target_dir, "target/agent2")
-
     def test_strict_flag_rejected(self):
         with self.assertRaises(SystemExit) as ctx:
             build.parse_args(["clippy", "--strict"])
@@ -202,16 +191,6 @@ class RunPassthroughTests(unittest.TestCase):
 
     def test_no_passthrough_is_empty(self):
         self.assertEqual(build.parse_args(["run"]).server_flags, [])
-
-    def test_target_dir_before_run(self):
-        args = build.parse_args(["--target-dir", "t/a", "run", "--", "--port", "9"])
-        self.assertEqual(args.target_dir, "t/a")
-        self.assertEqual(build._strip_passthrough(args.server_flags), ["--port", "9"])
-
-    def test_target_dir_after_run(self):
-        args = build.parse_args(["run", "--target-dir", "t/a", "--", "--port", "9"])
-        self.assertEqual(args.target_dir, "t/a")
-        self.assertEqual(build._strip_passthrough(args.server_flags), ["--port", "9"])
 
     def test_release_before_run_rejected(self):
         with self.assertRaises(SystemExit) as ctx:
@@ -300,20 +279,20 @@ class PortProbeTests(unittest.TestCase):
 
 
 class RunServerTests(unittest.TestCase):
-    """run_server builds through the plan and returns the argv; it never execs."""
-
     def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.targets = Path(tmp.name)
         patcher = mock.patch.dict(
-            os.environ, {"CHRONICLER_NO_LLD": "1"}
+            os.environ,
+            {"CHRONICLER_NO_LLD": "1", build.target_dir.ROOT_ENV: str(self.targets)},
         )  # keep ~/.cache untouched
         patcher.start()
         self.addCleanup(patcher.stop)
 
     @staticmethod
-    def _args(flags, target_dir=None):
-        return SimpleNamespace(
-            command="run", server_flags=flags, target_dir=target_dir, release=False
-        )
+    def _args(flags):
+        return SimpleNamespace(command="run", server_flags=flags, release=False)
 
     def _serve(self, args, port_check=None):
         with mock.patch.object(build, "_prelude"), mock.patch.object(
@@ -326,14 +305,10 @@ class RunServerTests(unittest.TestCase):
 
     def test_returns_binary_and_stripped_flags(self):
         argv, plan = self._serve(self._args(["--", "--world", "x", "--port", "3099"]))
-        self.assertEqual(
-            argv, ["target/debug/chronicler_engine", "--world", "x", "--port", "3099"]
-        )
+        binary = build.target_dir.checkout_target_dir(Path.cwd()) / "debug" / "chronicler_engine"
+        self.assertEqual(argv, [str(binary), "--world", "x", "--port", "3099"])
+        self.assertEqual(binary.parent.parent.parent, self.targets)
         self.assertEqual(plan.call_args.args[0][0].cmd, "cargo build --bin chronicler_engine")
-
-    def test_target_dir_after_run_points_at_that_binary(self):
-        argv, _ = self._serve(self._args(["--port", "3099"], target_dir="target/agent2"))
-        self.assertEqual(argv[0], "target/agent2/debug/chronicler_engine")
 
     def test_busy_port_fails_before_building(self):
         with mock.patch.object(build, "_prelude"), mock.patch.object(
@@ -398,14 +373,12 @@ class LinkMainEnvTests(unittest.TestCase):
             build, "_link_main_env"
         ) as link, mock.patch.dict(os.environ, {"CHRONICLER_NO_LLD": "1"}):
             build.run_server(
-                SimpleNamespace(command="run", server_flags=[], target_dir=None, release=False), []
+                SimpleNamespace(command="run", server_flags=[], release=False), []
             )
         link.assert_called_once_with(Path.cwd())
 
 
 class ExecPendingTests(unittest.TestCase):
-    """The __main__ exec replaces the process only after a clean build."""
-
     ARGV = ["/bin/echo", "--port", "3099"]
 
     def test_execs_when_clean(self):
@@ -431,8 +404,6 @@ class ExecPendingTests(unittest.TestCase):
 
 
 class MainRunTests(unittest.TestCase):
-    """main() routes `run` to run_server and hands the exec argv back to __main__."""
-
     def _run_main(self, run_server):
         with mock.patch.object(build, "run_server", side_effect=run_server):
             return run_main(command="run")
@@ -563,7 +534,6 @@ class FailModeTests(unittest.TestCase):
         self.assertIsNone(build.parse_args(["browser"]).fail_fast)
 
     def test_fail_fast_is_not_gate_only(self):
-        """The flag is not gate-only: `_reject_gate_flags_with_step` must pass it."""
         args = build.parse_args(["clippy", "--fail-fast"])
         self.assertEqual(args.command, "clippy")
         self.assertIs(args.fail_fast, True)
@@ -640,14 +610,25 @@ class CargoEnvTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_target_dir_sets_env_var(self):
-        env = build._cargo_env_for(SimpleNamespace(target_dir="target/agent2"))
-        self.assertIn("CARGO_TARGET_DIR", env)
-
-    def test_no_target_dir_keeps_env_clean(self):
-        env = build._cargo_env_for(SimpleNamespace(target_dir=None))
-        self.assertNotIn("CARGO_TARGET_DIR", env)
+    def test_cargo_builds_into_the_checkout_target_dir_outside_the_checkout(self):
+        with tempfile.TemporaryDirectory() as targets, mock.patch.dict(
+            os.environ, {build.target_dir.ROOT_ENV: targets}
+        ):
+            env = build._cargo_env_for()
+            folder = Path(env["CARGO_TARGET_DIR"])
+            self.assertEqual(folder, build.target_dir.checkout_target_dir(Path.cwd()))
+            self.assertEqual(build.target_dir.recorded_checkout(folder), Path.cwd().resolve())
+            self.assertEqual(folder.parent, Path(targets))
+        self.assertNotIn(Path.cwd(), folder.parents)
         self.assertEqual(env["NEXTEST_STATUS_LEVEL"], "leak")
+
+    def test_nextest_writes_its_report_where_build_py_reads_it(self):
+        # nextest puts its store under the workspace root, not under CARGO_TARGET_DIR.
+        import tomllib
+
+        config = tomllib.loads((REPO_ROOT / ".config" / "nextest.toml").read_text())
+        self.assertEqual(Path(config["store"]["dir"]), build._NEXTEST_DIR)
+        self.assertNotIn("target", build._NEXTEST_DIR.parts)
 
 
 

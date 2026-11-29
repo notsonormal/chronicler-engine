@@ -8,10 +8,9 @@ Two invocation modes:
   guardrails, the full test suite, and packaging.
 - Gate without the browser tier: ``python build.py --no-browser``.
 - Step mode: ``python build.py <step>`` runs one registry step (e.g.
-  ``clippy``, ``fmt``, ``test-pattern <pattern>``) with a minimal prelude: no
-  asset copy, no SQLite cleanup. ``--target-dir`` and ``--fail-fast`` are
-  accepted on either side of the step; all other top-level flags are gate-only
-  and rejected next to a step.
+  ``clippy``, ``fmt``, ``test-pattern <pattern>``) with a minimal prelude.
+  ``--fail-fast`` is accepted on either side of the step; all other top-level
+  flags are gate-only and rejected next to a step.
 
 Test failure mode:
 
@@ -60,13 +59,16 @@ from different checkouts run one at a time. A cold target dir is seeded from a w
 (``scripts/target_seed.py``); cargo links with the toolchain's lld (``scripts/lld-linker.sh``).
 The lock does not cover ``cargo fmt``, the Python checks or ``cargo llvm-cov report``.
 A step waits up to 30 minutes for it, then runs anyway.
-Each script's docstring lists its ``CHRONICLER_*`` switches. Use one target dir per checkout::
-
-    python build.py --target-dir target/agent2
+Each script's docstring lists its ``CHRONICLER_*`` switches. Each checkout builds into its own
+target dir in a shared root outside every checkout (``scripts/target_dir.py``); a second build that
+must not share a checkout's files runs in its own worktree. A probe server that needs its own
+database passes ``--db`` to the server: ``python build.py run -- --port 3001`` opens
+``db/chronicler_3001.db``.
 
 The full gate also removes linked worktrees that are safe to lose: clean, pushed, and with no
-live process inside (``scripts/remove_worktrees.py``). It also prunes the stale ``target/``
-dirs of the linked worktrees it keeps. It warns and continues if either fails.
+live process inside (``scripts/remove_worktrees.py``). It also prunes the stale target dirs of
+the linked worktrees it keeps and of the checkouts that are gone. It warns and continues if
+either fails.
 
 ``--cleanup`` deletes this checkout's whole cargo target dir (the next build is cold) and the
 machine-wide port-lock dir ``<tmp>/chronicler_test_ports`` that every checkout's tests share.
@@ -91,13 +93,11 @@ import argparse
 import contextlib
 import errno
 import io
-import json
 import os
 import re
 import shlex
 import shutil
 import socket
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -111,7 +111,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
 import build_history  # noqa: E402
 import build_report  # noqa: E402
 import build_slot  # noqa: E402
+import live_use  # noqa: E402
+import target_dir  # noqa: E402
 import target_seed  # noqa: E402
+import tmp_cleanup  # noqa: E402
 import verify_coverage  # noqa: E402
 
 # The Windows console codec cannot print cargo's Unicode output.
@@ -267,8 +270,8 @@ REGISTRY: dict[str, StepSpec] = {
             help=(
                 "Remove linked worktrees that are clean, pushed, and have no live process"
                 " inside; every other tree is refused with a reason. Also prunes the stale"
-                " target dirs of the linked trees that survive, which is what keeps a"
-                " multi-GiB target/ around; the main worktree's target dir is never pruned."
+                " target dirs of the linked trees that survive and of the checkouts that are"
+                " gone; the main worktree's target dir is never pruned."
             ),
         ),
         StepSpec(
@@ -515,12 +518,6 @@ def parse_args(argv=None):
         ),
     )
     parser.add_argument(
-        "--target-dir",
-        dest="target_dir",
-        default=None,
-        help="Custom cargo target directory for isolated builds (e.g., target/agent2)",
-    )
-    parser.add_argument(
         "--no-fmt",
         action="store_true",
         dest="no_fmt",
@@ -561,12 +558,6 @@ def parse_args(argv=None):
         step_parser = sub.add_parser(spec.name, help=spec.help)
         # SUPPRESS keeps the subparser from overwriting a flag typed before the step name.
         _add_fail_mode_flags(step_parser, default=argparse.SUPPRESS)
-        step_parser.add_argument(
-            "--target-dir",
-            dest="target_dir",
-            default=argparse.SUPPRESS,
-            help=argparse.SUPPRESS,
-        )
         if spec.pattern_arg:
             step_parser.add_argument(
                 "pattern", help="Test-name pattern passed to cargo nextest"
@@ -639,9 +630,7 @@ def _stamp_session_id():
 
 
 def _target_paths(args) -> tuple[Path, Path]:
-    cargo_target_dir = (
-        Path(args.target_dir) if getattr(args, "target_dir", None) else Path("target")
-    )
+    cargo_target_dir = target_dir.checkout_target_dir(Path.cwd())
     build_profile = "release" if args.release else "debug"
     return cargo_target_dir, cargo_target_dir / build_profile
 
@@ -672,32 +661,25 @@ def _lld_linker_env(host=None, cache_dir=None) -> dict:
     return {var: str(installed)}
 
 
-def _cargo_env_for(args) -> dict:
+def _cargo_env_for() -> dict:
     # `leak` prints FAIL/RETRY/SLOW/LEAK lines but no PASS flood, so a leaking test is named, not only counted.
-    env = {"NEXTEST_STATUS_LEVEL": "leak", **_lld_linker_env()}
-    if getattr(args, "target_dir", None):
-        env["CARGO_TARGET_DIR"] = str(Path(args.target_dir).resolve())
-    return env
+    cargo_target_dir = target_dir.prepare_target_dir(Path.cwd())
+    return {
+        "NEXTEST_STATUS_LEVEL": "leak",
+        "CARGO_TARGET_DIR": str(cargo_target_dir),
+        **_lld_linker_env(),
+    }
 
 
-def _warn_if_target_locked(cargo_target_dir: Path, custom: bool):
+def _warn_if_target_locked(cargo_target_dir: Path):
     if not is_target_locked(cargo_target_dir):
         return
-    if custom:
-        both_print(
-            f"WARNING: Target directory {cargo_target_dir} appears to be "
-            "locked by another cargo process."
-        )
-        both_print("         Another agent may be building in this directory.")
-    else:
-        both_print(
-            "WARNING: Default target directory (target/) appears to be "
-            "locked by another cargo process."
-        )
-        both_print(
-            "         Use --target-dir to build in a unique folder and avoid conflicts:"
-        )
-        both_print("         python build.py --target-dir target/<unique-name>")
+    both_print(
+        f"WARNING: Target directory {cargo_target_dir} appears to be "
+        "locked by another cargo process."
+    )
+    both_print("         Another build of this checkout is running; this one waits for it.")
+    both_print("         A build that must not wait runs in its own worktree.")
 
 
 def _step_command(
@@ -724,18 +706,6 @@ def _test_target_flags(test_target: str | None) -> str:
     return f" --test {shlex.quote(test_target)}"
 
 
-def clean_sqlite_dbs(data_dir: Path):
-    if not data_dir.exists():
-        return
-    removed = []
-    for pattern in ["*.db", "*.db-journal", "*.db-wal", "*.db-shm"]:
-        for f in data_dir.glob(pattern):
-            f.unlink()
-            removed.append(f.name)
-    if removed:
-        log_status(f"  Removed stale SQLite DBs: {', '.join(removed)}")
-
-
 def clean_old_logs(log_dir: Path, max_age_days: int = 3):
     if not log_dir.exists():
         return
@@ -756,68 +726,23 @@ def clean_old_logs(log_dir: Path, max_age_days: int = 3):
 
 
 def clean_tmp_dirs(tmp_dirs: list[Path], max_age_days: int = 30):
-    """Subdirectories are walked for stale files but never removed."""
-    now = time.time()
-    max_age_sec = max_age_days * 86400
-    for tmp_dir in tmp_dirs:
-        if not tmp_dir.exists():
-            continue
-        removed = []
-        for root, _dirs, files in os.walk(tmp_dir):
-            for name in files:
-                p = Path(root) / name
-                try:
-                    if (now - p.stat().st_mtime) <= max_age_sec:
-                        continue
-                    p.unlink()
-                    removed.append(str(p))
-                except Exception as e:
-                    log_status(f"  Warning: Could not remove {p}: {e}")
-        if removed:
-            log_status(f"  Removed stale entries (> {max_age_days} days) in {tmp_dir}: {', '.join(removed)}")
-
-
-def dump_sqlite_to_jsonl(db_path: Path, output_dir: Path):
-    if not db_path.exists():
+    live = live_use.LiveUse.read()
+    if live is None:
+        log_status("  Skipped the tmp cleanup: cannot inspect processes (no /proc)")
         return
-    output_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        conn = sqlite3.connect(str(db_path))
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
+    for tmp_dir in tmp_dirs:
+        result = tmp_cleanup.clean_tmp(tmp_dir, max_age_days, time.time(), live)
+        if result.removed:
+            names = ", ".join(str(p) for p in result.removed)
+            log_status(f"  Removed stale entries (> {max_age_days} days) in {tmp_dir}: {names}")
+        for path, reason in result.failed:
+            log_status(f"  Warning: Could not remove {path}: {reason}")
 
 
-        cursor.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-        )
-        tables = [row[0] for row in cursor.fetchall()]
-
-        dumped = []
-        for table in tables:
-            cursor.execute(f'SELECT * FROM "{table}"')
-            rows = cursor.fetchall()
-            if not rows:
-                continue
-            out_file = output_dir / f"{table}.jsonl"
-            with open(out_file, "w", encoding="utf-8") as f:
-                for row in rows:
-                    record = dict(row)
-                    f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
-            dumped.append(f"{table} ({len(rows)} rows)")
-
-        conn.close()
-        if dumped:
-            log_status(f"  Dumped tables to {output_dir}/: {', '.join(dumped)}")
-        else:
-            log_status(f"  No data to dump in {db_path}")
-    except Exception as e:
-        log_status(f"  Warning: Could not dump SQLite DB: {e}")
-
-
-def is_target_locked(target_dir: Path) -> bool:
+def is_target_locked(cargo_target_dir: Path) -> bool:
     """A target seed in progress holds the lock shared, so only an exclusive holder reads as a cargo build."""
     for profile in ["debug", "release"]:
-        handle = target_seed.probe_shared_lock(target_dir / profile / ".cargo-lock")
+        handle = target_seed.probe_shared_lock(cargo_target_dir / profile / ".cargo-lock")
         if handle is None:
             return True
         handle.close()
@@ -881,11 +806,9 @@ def _prelude(args, results, nextest: bool = True) -> Ctx:
     if nextest:
         require_nextest()
     cargo_target_dir, _ = _target_paths(args)
-    custom = bool(getattr(args, "target_dir", None))
-    if custom:
-        log_status(f"Using custom target directory: {cargo_target_dir}")
-    _warn_if_target_locked(cargo_target_dir, custom=custom)
-    return Ctx(args, _cargo_env_for(args), results)
+    log_status(f"Target directory: {cargo_target_dir}")
+    _warn_if_target_locked(cargo_target_dir)
+    return Ctx(args, _cargo_env_for(), results)
 
 
 def _seed_cold_target(ctx: Ctx) -> None:
@@ -963,10 +886,10 @@ def _run_command(cmd: str, env: dict, note: str = "") -> _Run:
     return _Run(proc.returncode, text, errors)
 
 
-# nextest writes its JUnit report under the workspace root whatever --target-dir says, so one
-# checkout's target dirs share one file per profile. The build slot serializes nextest steps, so
+# nextest writes its JUnit report into its store, which `.config/nextest.toml` puts in `logs/nextest`
+# of the workspace root whatever CARGO_TARGET_DIR says. The build slot serializes nextest steps, so
 # each deletes, runs and reads it alone; with the slot off, reports can mix.
-_NEXTEST_DIR = Path("target") / "nextest"
+_NEXTEST_DIR = Path("logs") / "nextest"
 
 
 def _junit_path(profile: str) -> Path:
@@ -1167,10 +1090,6 @@ def _plan_gate_steps(args) -> list[Step]:
     plan += [_spec_step(_gate_step_name(name, args), args) for name in _GATE_CHECKS]
     plan += [
         _spec_step("duplicates", args),
-        Step(
-            "Copying data and assets for deployment...",
-            action=lambda ctx: _copy_deployment_assets(ctx.args),
-        ),
         _spec_step("guardrails", args),
         *_test_steps(args),
     ]
@@ -1188,32 +1107,8 @@ def _plan_gate_steps(args) -> list[Step]:
     return plan
 
 
-def _copy_deployment_assets(args):
-    _, target_dir = _target_paths(args)
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    for src_name in ("data", "assets"):
-        src = Path(src_name)
-        if not src.exists():
-            continue
-        dest = target_dir / src_name
-        if dest.exists():
-            shutil.rmtree(dest)
-        shutil.copytree(src, dest)
-        log_status(f"  Copied {src_name}/ -> {dest}")
-
-    (target_dir / "logs").mkdir(exist_ok=True)
-    log_status("  Created logs/")
-
-    log_status(f"  Package ready in {target_dir}/")
-    log_status(f"  Deployment: copy {target_dir}/ folder to your target machine")
-
-    clean_sqlite_dbs(target_dir / "data")
-
-
 def _generate_coverage_report(ctx: Ctx) -> int:
-    cargo_target_dir, _ = _target_paths(ctx.args)
-    json_path = cargo_target_dir / "llvm-cov" / "coverage.json"
+    json_path = target_dir.coverage_report_path(Path.cwd())
     json_path.parent.mkdir(parents=True, exist_ok=True)
     ignore_regex = (
         r"src[\\/]main\.rs|bootstrap[\\/]logging\.rs"
@@ -1237,7 +1132,7 @@ def run_gate(args, results):
     if args.no_browser:
         both_print("Skipping the browser tier (--no-browser set).")
     if _run_plan(_plan_gate_steps(args), ctx):
-        _gate_tail(args)
+        _gate_tail()
 
 
 def _step_plan(args) -> list[Step]:
@@ -1261,22 +1156,16 @@ def _step_plan(args) -> list[Step]:
 
 
 def run_step(args, results):
-    """Skips the asset copy and SQLite cleanup, so a quick step does not disturb a running dev server."""
+    """Runs the steps of ``args`` with only the prelude, and none of the gate's cleanup."""
     plan = _step_plan(args)
     ctx = _prelude(args, results, nextest=any(step.profile for step in plan))
     _run_plan(plan, ctx)
 
 
-def _gate_tail(args):
+def _gate_tail():
     project_root_tmp = Path(__file__).resolve().parent.parent / "tmp"
     engine_tmp = Path("tmp")
     clean_tmp_dirs([project_root_tmp, engine_tmp], max_age_days=30)
-
-    _, target_dir = _target_paths(args)
-    db_path = target_dir / "data" / "chronicler.db"
-    if db_path.exists():
-        dump_dir = Path("tmp") / "db_dumps"
-        dump_sqlite_to_jsonl(db_path, dump_dir)
 
 
 def _step_extra_args(spec: StepSpec, args) -> list[str] | None:

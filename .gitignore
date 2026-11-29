@@ -211,6 +211,12 @@ __marimo__/
 docker/*_data/
 logs/
 tmp
+# The link to the linked worktrees outside the checkout (AGENTS.md, Development Loop).
+# No trailing slash: git sees a symlink as a file, and `worktrees/` would not match it.
+/worktrees
+
+# The server's databases (`--db`, default `db/`): Games, API keys and edited presets.
+/db/
 # A tracker map keeps files here that stay on this machine (docs/agents/issue-tracker.md)
 work/**/assets/local-only/
 /.sisyphus

@@ -1,4 +1,4 @@
-use crate::utils::cli::{resolve_engine_data_path, scan_worlds};
+use crate::utils::cli::scan_worlds;
 
 fn temp_dir(test_name: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!(
@@ -6,15 +6,6 @@ fn temp_dir(test_name: &str) -> std::path::PathBuf {
         test_name,
         std::process::id()
     ))
-}
-
-#[test]
-fn test_resolve_engine_data_path_returns_path() {
-    let path = resolve_engine_data_path();
-    assert!(
-        !path.as_os_str().is_empty(),
-        "Should return a non-empty path"
-    );
 }
 
 #[test]

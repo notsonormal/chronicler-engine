@@ -14,18 +14,15 @@ use super::html::part_of_screen;
 
 static SERVER_MANAGED: AtomicBool = AtomicBool::new(false);
 
-/// Registry of `port -> spawned_child_pid` so `kill_existing_server` can terminate
-/// only the server we spawned (not other test instances or unrelated dev servers).
+/// Lets `kill_existing_server` terminate only the servers this process spawned.
 static PORT_PIDS: OnceLock<Mutex<HashMap<u16, u32>>> = OnceLock::new();
 
 fn port_pids() -> &'static Mutex<HashMap<u16, u32>> {
     PORT_PIDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// Live stdout/stderr buffers for every engine this process spawned, keyed by
-/// port. `capture_failure_state` reads it to dump engine output on browser-
-/// test failure; `Drop` deregisters so a later test in this process never
-/// sees a dead server's logs.
+/// `Drop` deregisters a server, so a later test in this process never reads a dead
+/// server's logs.
 static SERVER_LOG_REGISTRY: OnceLock<Mutex<HashMap<u16, ServerLogBuffers>>> = OnceLock::new();
 
 #[derive(Clone)]
@@ -61,8 +58,7 @@ pub fn registered_server_logs() -> Vec<(u16, ServerLogBuffers)> {
         .collect()
 }
 
-/// Full decoded text of a log buffer. Recovers from a poisoned lock so one
-/// panicking test cannot break a later test's failure dump.
+/// Recovers from a poisoned lock, so one panicking test cannot break a later failure dump.
 pub fn buffer_text(buffer: &Arc<Mutex<Vec<u8>>>) -> String {
     let bytes = match buffer.lock() {
         Ok(guard) => guard.clone(),
@@ -77,19 +73,16 @@ pub fn tail_lines(text: &str, max_lines: usize) -> String {
     lines[start..].join("\n")
 }
 
-/// Tee target under `tmp/test_server_logs/` (gitignored scratch; files are
-/// never removed — delete the directory to prune); `None` disables the tee
-/// when the directory cannot be created.
+/// The files are never removed; delete `tmp/test_server_logs/` to prune. `None` when
+/// the directory cannot be created.
 fn tee_log_path(port: u16, stream: &str) -> Option<std::path::PathBuf> {
     let dir = std::path::PathBuf::from("tmp/test_server_logs");
     fs::create_dir_all(&dir).ok()?;
     Some(dir.join(format!("{port}_{stream}.log")))
 }
 
-/// Incremental drain: appends every chunk to the in-memory buffer (read by
-/// failure dumps and the startup-failure dump) and — best effort — to the
-/// tee file, so hung or timed-out tests still leave artifacts. A file write
-/// failure disables the tee only; the memory buffer keeps filling.
+/// The tee file is best effort, so hung or timed-out tests still leave artifacts. A file
+/// write failure disables the tee only; the memory buffer keeps filling.
 fn drain_to_buffer_and_tee(
     stream: &mut impl Read,
     buffer: Arc<Mutex<Vec<u8>>>,
@@ -124,8 +117,7 @@ fn take_port_pid(port: u16) -> Option<u32> {
     port_pids().lock().ok().and_then(|mut g| g.remove(&port))
 }
 
-/// reqwest::Client is internally Arc; one per process avoids rebuilding
-/// connection pools on every readiness attempt.
+/// One per process, so readiness attempts reuse the connection pool.
 static HTTP_PROBE: OnceLock<reqwest::Client> = OnceLock::new();
 
 fn http_probe_client() -> &'static reqwest::Client {
@@ -174,7 +166,6 @@ pub fn kill_existing_server(port: u16) {
     if let Some(pid) = take_port_pid(port) {
         terminate_pid(pid);
     }
-    // Poll for port release instead of fixed 2s sleep
     for _ in 0..40 {
         if !port_in_use(port) {
             return;
@@ -186,57 +177,28 @@ pub fn kill_existing_server(port: u16) {
 }
 
 type ChildOutputBuffer = Arc<Mutex<Vec<u8>>>;
-type StartServerResult = (
-    Child,
-    std::path::PathBuf,
-    ChildOutputBuffer,
-    ChildOutputBuffer,
-);
+type StartServerResult = (Child, ChildOutputBuffer, ChildOutputBuffer);
 
-/// Mock LLM connections are injected over HTTP after startup by
-/// `inject_mock_connections`; this function only spawns.
-pub fn start_server_with_env(port: u16, world: &str, persona: &str) -> StartServerResult {
-    // Prefer pre-built binary to avoid per-test compilation overhead.
-    // Fall back to cargo run for fresh clones or after cargo clean.
-    // Respect CARGO_TARGET_DIR for concurrent builds with custom target directories.
-    let target_dir = std::env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".to_string());
-    let binary_path = if cfg!(windows) {
-        format!("{target_dir}/debug/chronicler_engine.exe")
-    } else {
-        format!("{target_dir}/debug/chronicler_engine")
-    };
-
-    let mut cmd = if std::path::Path::new(&binary_path).exists() {
-        let mut c = Command::new(&binary_path);
-        c.env("RUST_LOG", "chronicler_engine=debug,tower_http=debug");
-        c.env("CHRONICLER_LOG_CONSOLE", "1");
-        c.args([
-            "--world",
-            world,
-            "--persona",
-            persona,
-            "--port",
-            &port.to_string(),
-        ]);
-        c
-    } else {
-        let mut c = Command::new("cargo");
-        c.env("RUST_LOG", "chronicler_engine=debug,tower_http=debug");
-        c.env("CHRONICLER_LOG_CONSOLE", "1");
-        c.args([
-            "run",
-            "--",
-            "--world",
-            world,
-            "--persona",
-            persona,
-            "--port",
-            &port.to_string(),
-        ]);
-        c
-    };
-
-    cmd.current_dir(".")
+/// `db` is the value of the server's `--db` flag. `inject_mock_connections` adds the
+/// Mock LLM connections after startup.
+pub fn start_server_with_env(
+    port: u16,
+    world: &str,
+    persona: &str,
+    db: &std::path::Path,
+) -> StartServerResult {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_chronicler_engine"));
+    cmd.env("RUST_LOG", "chronicler_engine=debug,tower_http=debug")
+        .env("CHRONICLER_LOG_CONSOLE", "1")
+        .arg("--world")
+        .arg(world)
+        .arg("--persona")
+        .arg(persona)
+        .arg("--port")
+        .arg(port.to_string())
+        .arg("--db")
+        .arg(db)
+        .current_dir(".")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     let mut child = cmd.spawn().expect("Failed to start server");
@@ -264,20 +226,12 @@ pub fn start_server_with_env(port: u16, world: &str, persona: &str) -> StartServ
         });
     }
 
-    let db_path = std::path::PathBuf::from(&target_dir)
-        .join("debug")
-        .join(format!("chronicler_{port}.db"));
-
-    (child, db_path, stdout_buf, stderr_buf)
+    (child, stdout_buf, stderr_buf)
 }
 
-/// Point the engine at a Mock LLM connection over HTTP, as both narrator and
-/// quantifier: no generation path then reaches a real provider.
-///
-/// Injection goes through the real settings endpoints rather than the SQLite
-/// file — the engine holds that file for its lifetime and `DbPool::new` replays
-/// migrations on open, so a second process writing it would collide. Run after
-/// `wait_for_server`.
+/// Goes through the real settings endpoints, not the SQLite file: the engine holds that
+/// file for its lifetime and `DbPool::new` replays migrations on open, so a second
+/// process writing it would collide. Run after `wait_for_server`.
 pub async fn inject_mock_connections(port: u16) {
     let id = add_connection(port, "test-mock", "mock", "mock-model", "").await;
     for role in ["set-narrator", "set-quantifier"] {
@@ -298,8 +252,7 @@ impl Drop for SilentModel {
     }
 }
 
-/// Make the engine's narrator a `SilentModel`. Run after `inject_mock_connections`;
-/// the quantifier stays the mock.
+/// Run after `inject_mock_connections`.
 pub async fn inject_silent_narrator(port: u16) -> SilentModel {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
         .await
@@ -526,24 +479,14 @@ pub fn get_config_port(config_path: &str) -> Result<u16, String> {
 pub struct TestServer {
     child: Child,
     port: u16,
-    db_path: std::path::PathBuf,
+    // Deleted with the server, so no database outlives its test.
+    _db_dir: tempfile::TempDir,
     log_buffers: ServerLogBuffers,
 }
 
 impl TestServer {
     pub async fn with_config(port: u16, world: &str, persona: &str, use_mock: bool) -> Self {
         Self::start(port, world, persona, use_mock).await
-    }
-
-    fn cleanup_stale_db(port: u16, db_path: &std::path::Path) {
-        if db_path.exists() {
-            let size = std::fs::metadata(db_path).map(|m| m.len()).unwrap_or(0);
-            eprintln!(
-                "🧹 Cleaning stale DB for port {port} ({size} bytes): {}",
-                db_path.display()
-            );
-            let _ = std::fs::remove_file(db_path);
-        }
     }
 
     pub async fn from_config(
@@ -563,13 +506,9 @@ impl TestServer {
         if port_in_use(port) {
             kill_existing_server(port);
         }
-        let target_dir = std::env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".to_string());
-        let db_path = std::path::PathBuf::from(&target_dir)
-            .join("debug")
-            .join(format!("chronicler_{port}.db"));
-        Self::cleanup_stale_db(port, &db_path);
-        let (mut child, _db_path, stdout_buf, stderr_buf) =
-            start_server_with_env(port, world, persona);
+        let db_dir = tempfile::tempdir().expect("temp folder for the test server database");
+        let (mut child, stdout_buf, stderr_buf) =
+            start_server_with_env(port, world, persona, db_dir.path());
         let log_buffers = ServerLogBuffers {
             stdout: Arc::clone(&stdout_buf),
             stderr: Arc::clone(&stderr_buf),
@@ -605,7 +544,7 @@ impl TestServer {
         TestServer {
             child,
             port,
-            db_path,
+            _db_dir: db_dir,
             log_buffers,
         }
     }
@@ -629,8 +568,5 @@ impl Drop for TestServer {
         let _ = take_port_pid(self.port);
         SERVER_MANAGED.store(false, Ordering::SeqCst);
         release_port_lock(self.port);
-        if self.db_path.exists() {
-            let _ = std::fs::remove_file(&self.db_path);
-        }
     }
 }

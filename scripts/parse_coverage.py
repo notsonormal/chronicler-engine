@@ -3,13 +3,19 @@
 Usage:
     python scripts/parse_coverage.py
     # Or with custom path:
-    python scripts/parse_coverage.py --json target/llvm-cov/coverage.json
+    python scripts/parse_coverage.py --json <path>/coverage.json
+
+The default report is ``llvm-cov/coverage.json`` in the checkout's target dir
+(``scripts/target_dir.py``), where ``python build.py --coverage`` writes it.
 """
 
 import argparse
 import json
 import os
 import sys
+from pathlib import Path
+
+import target_dir
 
 
 def parse_args():
@@ -18,7 +24,7 @@ def parse_args():
         "--json",
         type=str,
         default=None,
-        help="Path to JSON coverage file (default: target/llvm-cov/coverage.json)",
+        help="Path to JSON coverage file (default: llvm-cov/coverage.json in the target dir)",
     )
     parser.add_argument(
         "--threshold",
@@ -41,15 +47,12 @@ def parse_args():
     return parser.parse_args()
 
 
-def find_json_file(default_path: str) -> str | None:
-    """Find the JSON coverage file."""
-    if os.path.exists(default_path):
-        return default_path
-
+def find_json_file() -> str | None:
+    report = target_dir.coverage_report_path(Path.cwd())
     alt_paths = [
+        str(report),
         "coverage.json",
-        "target/llvm-cov/coverage.json",
-        "target/llvm-cov/codecov.json",
+        str(report.with_name("codecov.json")),
     ]
 
     for path in alt_paths:
@@ -62,7 +65,6 @@ def find_json_file(default_path: str) -> str | None:
 def parse_coverage_report(
     json_path: str, threshold: int, show_all: bool, ignore_regex: str
 ) -> dict:
-    """Parse the coverage JSON and return summary data."""
     import re
 
     with open(json_path) as f:
@@ -111,7 +113,6 @@ def parse_coverage_report(
 
 
 def print_coverage_report(report: dict, threshold: int, show_all: bool):
-    """Print a coverage report."""
     total = report["total_percent"]
     covered = report["total_covered"]
     count = report["total_count"]
@@ -149,7 +150,7 @@ def main():
 
     json_path = args.json
     if json_path is None:
-        json_path = find_json_file("target/llvm-cov/coverage.json")
+        json_path = find_json_file()
 
     if json_path is None or not os.path.exists(json_path):
         print("Error: Could not find coverage JSON file.", file=sys.stderr)

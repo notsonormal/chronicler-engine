@@ -1,36 +1,34 @@
 //! Smoke tests covering uncovered startup branches in `bootstrap::run()`.
 
 use std::net::{IpAddr, Ipv4Addr};
+use std::path::Path;
 
 use chronicler_engine::bootstrap::run;
 use chronicler_engine::error::EngineError;
-use chronicler_engine::utils::cli::{
-    list_available_worlds, resolve_engine_data_path, scan_worlds, Args,
-};
+use chronicler_engine::utils::cli::{list_available_worlds, scan_worlds, Args, ENGINE_DATA_DIR};
 
 use crate::test_utils::server::{get_available_port, get_config_port, TestServer};
 use crate::test_utils::{CONFIG_PATH, TEST_PERSONA, TEST_WORLD};
 
-fn cleanup_db_for_port(port: u16) {
-    // `bootstrap::run` opens `<exe_parent>/chronicler_{port}.db` plus SQLite
-    // WAL/SHM sidecars. Remove any stale files left by previous test runs so
-    // migrations run against a fresh DB rather than re-applying ALTER TABLE
-    // statements to an already-migrated schema (which surfaces as
-    // "duplicate column name: persona_key" or transient "disk I/O error"
-    // when WAL files from concurrent runs collide).
-    let Ok(exe) = std::env::current_exe() else {
-        return;
+fn args_with_own_db(world: &str, persona: &str, port: u16) -> (Args, tempfile::TempDir) {
+    let db_dir = tempfile::tempdir().expect("temp folder for the test database");
+    let args = Args {
+        world: world.to_string(),
+        persona: persona.to_string(),
+        list_worlds: false,
+        port,
+        host: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        db: db_dir.path().to_path_buf(),
     };
-    let Some(dir) = exe.parent() else { return };
-    let base = format!("chronicler_{port}.db");
-    let _ = std::fs::remove_file(dir.join(&base));
-    let _ = std::fs::remove_file(dir.join(format!("{base}-wal")));
-    let _ = std::fs::remove_file(dir.join(format!("{base}-shm")));
-    let _ = std::fs::remove_file(dir.join(format!("{base}-journal")));
+    (args, db_dir)
+}
+
+fn free_port() -> u16 {
+    get_available_port(3010, 3050).expect("port allocation failed for run_branches test")
 }
 
 fn first_available_world_key() -> Option<String> {
-    let worlds = scan_worlds(&resolve_engine_data_path()).ok()?;
+    let worlds = scan_worlds(Path::new(ENGINE_DATA_DIR)).ok()?;
     worlds.first().map(|(id, _)| id.clone())
 }
 
@@ -46,16 +44,11 @@ fn test_list_available_worlds_lists_seeded_worlds() {
 
 #[test]
 fn test_run_persona_not_found_after_world_fallback() {
-    let port =
-        get_available_port(3010, 3050).expect("port allocation failed for run_branches test");
-    cleanup_db_for_port(port);
-    let args = Args {
-        world: "__nonexistent_world__".to_string(),
-        persona: "__nonexistent_persona__".to_string(),
-        list_worlds: false,
-        port,
-        host: IpAddr::V4(Ipv4Addr::LOCALHOST),
-    };
+    let (args, _db_dir) = args_with_own_db(
+        "__nonexistent_world__",
+        "__nonexistent_persona__",
+        free_port(),
+    );
     let result = run(args);
     assert!(
         result.is_err(),
@@ -82,16 +75,7 @@ fn test_run_persona_not_found_errors_cleanly() {
             );
         }
     };
-    let port =
-        get_available_port(3010, 3050).expect("port allocation failed for run_branches test");
-    cleanup_db_for_port(port);
-    let args = Args {
-        world: world_key,
-        persona: "__nonexistent_persona__".to_string(),
-        list_worlds: false,
-        port,
-        host: IpAddr::V4(Ipv4Addr::LOCALHOST),
-    };
+    let (args, _db_dir) = args_with_own_db(&world_key, "__nonexistent_persona__", free_port());
     let result = run(args);
     assert!(result.is_err(), "bogus persona must error; got Ok");
     let err = result.unwrap_err();
@@ -109,11 +93,42 @@ fn test_run_persona_not_found_errors_cleanly() {
     );
 }
 
-// Infrastructure health check, not a spec scenario (no tag).
-//
-// The stdout tee is the artifact every failure dump reads. This needs a real
-// spawned engine but no browser, so it belongs to this binary rather than
-// `tests/browser/`.
+#[test]
+fn test_run_names_the_database_after_the_port_in_the_db_folder() {
+    let port = free_port();
+    let (mut args, db_dir) = args_with_own_db(TEST_WORLD, "__nonexistent_persona__", port);
+    let folder = db_dir.path().join("not-yet-made");
+    args.db = folder.clone();
+    assert!(run(args).is_err(), "a bogus persona must stop the boot");
+    let expected = folder.join(format!("chronicler_{port}.db"));
+    assert!(
+        expected.is_file(),
+        "the boot must open {}",
+        expected.display()
+    );
+}
+
+#[test]
+fn test_run_opens_the_database_file_the_db_flag_names() {
+    let (mut args, db_dir) = args_with_own_db(TEST_WORLD, "__nonexistent_persona__", free_port());
+    let named = db_dir.path().join("probe-copy.db");
+    args.db = named.clone();
+    assert!(run(args).is_err(), "a bogus persona must stop the boot");
+    assert!(named.is_file(), "the boot must open {}", named.display());
+    let others: Vec<_> = std::fs::read_dir(db_dir.path())
+        .expect("read the test folder")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("chronicler_"))
+        .collect();
+    assert!(
+        others.is_empty(),
+        "no port-named database beside it: {others:?}"
+    );
+}
+
+// Not a spec scenario, so no tag. It needs a real spawned engine but no browser,
+// so it lives in this binary and not in `tests/browser/`.
 #[tokio::test]
 async fn test_engine_output_teed_to_file() {
     let port = get_config_port(CONFIG_PATH).expect("Failed to get config port");

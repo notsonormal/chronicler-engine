@@ -1,5 +1,8 @@
 """Seed a cold cargo target dir with dependency artifacts from a warm sibling checkout.
 
+The siblings are the other folders of the shared root of the target dirs (``scripts/target_dir.py``):
+one target dir per checkout, every worktree and clone of this repo included.
+
 Only registry and git packages are copied: cargo's artifact hashes ignore absolute paths, so the
 workspace crate, path dependencies and ``[patch]`` entries look identical across checkouts with
 different code. A half-copied seed is renamed into place, and a source cargo is building is skipped.
@@ -19,6 +22,8 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
+import target_dir
+
 try:
     import fcntl
 except ImportError:  # Windows has no fcntl; seeding is skipped there.
@@ -33,8 +38,6 @@ SIGNATURE_FILE = ".chronicler-build-signature"
 # Inputs that change the hash of every unit.
 _SIGNATURE_FILES = (".cargo/config.toml", "scripts/lld-linker.sh", "rust-toolchain.toml")
 _SIGNATURE_ENV = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS")
-# Coverage builds use instrumentation flags, so none of their hashes match.
-_NOT_SEEDS = {"llvm-cov-target", "tmp", "fix"}
 _SEEN_LIMIT = 3
 
 
@@ -75,7 +78,6 @@ def is_warm(profile_dir: Path) -> bool:
 
 @functools.lru_cache(maxsize=1)
 def rustc_host_triple() -> str:
-    """The rustc host triple, probed once per process and cached for every caller."""
     out = subprocess.run(["rustc", "-vV"], capture_output=True, text=True).stdout
     match = re.search(r"^host: (\S+)$", out, re.M)
     if not match:
@@ -123,39 +125,34 @@ def worktree_roots(repo_root: Path) -> list[Path]:
     return roots or [repo_root]
 
 
-def _warm_candidates(repo_root: Path, profile: str, destination: Path) -> list[tuple[int, float, Path]]:
+def _warm_candidates(profile: str, destination: Path) -> list[tuple[int, float, Path]]:
     found = []
-    for root in worktree_roots(repo_root):
-        target = root / "target"
-        if not target.is_dir():
+    for sibling in target_dir.all_target_dirs():
+        profile_dir = sibling / profile
+        if profile_dir.resolve() == destination.resolve():
             continue
-        siblings = (p for p in sorted(target.iterdir()) if p.is_dir() and p.name not in _NOT_SEEDS)
-        for base in [target, *siblings]:
-            profile_dir = base / profile
-            if profile_dir.resolve() == destination.resolve() or not is_warm(profile_dir):
-                continue
-            deps = profile_dir / "deps"
-            libs = sum(1 for f in deps.iterdir() if f.suffix == ".rlib") if deps.is_dir() else 0
-            found.append((libs, (profile_dir / ".fingerprint").stat().st_mtime, profile_dir))
+        if not is_warm(profile_dir):
+            continue
+        deps = profile_dir / "deps"
+        libs = sum(1 for f in deps.iterdir() if f.suffix == ".rlib") if deps.is_dir() else 0
+        found.append((libs, (profile_dir / ".fingerprint").stat().st_mtime, profile_dir))
     found.sort(key=lambda item: item[:2], reverse=True)
     return found
 
 
-def candidate_sources(
-    repo_root: Path, profile: str, destination: Path, signature: str | None = None
-) -> list[Path]:
+def candidate_sources(profile: str, destination: Path, signature: str | None = None) -> list[Path]:
     """Warm profile dirs that qualify as a seed source; a signature restricts them to stamped dirs."""
     return [
         profile_dir
-        for libs, _, profile_dir in _warm_candidates(repo_root, profile, destination)
+        for libs, _, profile_dir in _warm_candidates(profile, destination)
         if libs and (signature is None or read_stamp(profile_dir) == signature)
     ]
 
 
-def _describe_rejections(repo_root: Path, profile: str, destination: Path) -> str:
-    warm = _warm_candidates(repo_root, profile, destination)
+def _describe_rejections(profile: str, destination: Path) -> str:
+    warm = _warm_candidates(profile, destination)
     if not warm:
-        return "no warm target dir in any worktree"
+        return "no warm target dir in the shared root"
     seen = []
     for libs, _, profile_dir in warm[:_SEEN_LIMIT]:
         stamp = read_stamp(profile_dir)
@@ -217,9 +214,7 @@ def copy_third_party(source: Path, destination: Path, shareable: set[str]) -> tu
 
 
 def probe_shared_lock(lock: Path):
-    """Open ``lock`` and hold a non-blocking shared flock on it.
-
-    The single lock mode used by every probe: a target-seed copy holds the lock shared, so a
+    """The single lock mode of every probe: a target-seed copy holds the lock shared, so a
     probe must not mistake it for cargo's exclusive build lock. Returns the open handle (shared
     lock held until ``close()``), or ``None`` when an exclusive holder has the lock. A missing or
     unreadable lock file, or a platform without ``fcntl``, returns a devnull handle so callers can
@@ -244,41 +239,29 @@ def _source_is_idle(source: Path):
     return probe_shared_lock(source / ".cargo-lock")
 
 
-def ignore_in_git(target_dir: Path) -> None:
-    """Write the ``.gitignore`` that cargo writes in a target dir it creates itself.
-
-    Cargo writes it only when it creates the dir, and a seed creates the dir first. Without it,
-    a target dir inside a checkout is untracked content that ``tree_identity`` must read.
-    """
-    target_dir.mkdir(parents=True, exist_ok=True)
-    marker = target_dir / ".gitignore"
-    if not marker.exists():
-        marker.write_text("# Written by scripts/target_seed.py, as cargo does.\n*\n")
-
-
 def seed_if_cold(
     repo_root: Path,
-    target_dir: Path,
+    cargo_target_dir: Path,
     profile: str,
     log: Callable[[str], None] = print,
 ) -> bool:
-    """Seed ``target_dir/<profile>`` from the best warm sibling; True when a seed was applied."""
+    """Seed ``cargo_target_dir/<profile>`` from the best warm sibling; True when a seed was applied."""
     if os.environ.get(DISABLE_ENV):
         return False
-    destination = target_dir / profile
+    destination = cargo_target_dir / profile
     if is_warm(destination) or destination.exists() and any(destination.iterdir()):
         return False
     try:
         signature = build_signature(repo_root)
         shareable = shareable_packages(repo_root)
-        sources = candidate_sources(repo_root, profile, destination, signature)
+        sources = candidate_sources(profile, destination, signature)
     except (OSError, RuntimeError, ValueError) as err:
         log(f"Target seeding skipped: {err}")
         return False
 
     if not sources:
         try:
-            seen = _describe_rejections(repo_root, profile, destination)
+            seen = _describe_rejections(profile, destination)
         except OSError as err:
             seen = f"unavailable ({err})"
         log(
@@ -292,9 +275,9 @@ def seed_if_cold(
         if guard is None:
             log(f"Target seeding: {source} is being built right now, trying the next candidate.")
             continue
-        staging = target_dir / f"{profile}.seeding-{os.getpid()}"
+        staging = cargo_target_dir / f"{profile}.seeding-{os.getpid()}"
         try:
-            ignore_in_git(target_dir)
+            cargo_target_dir.mkdir(parents=True, exist_ok=True)
             shutil.rmtree(staging, ignore_errors=True)
             log(f"Cold target dir: seeding third-party artifacts from {source} ...")
             files, size = copy_third_party(source, staging, shareable)

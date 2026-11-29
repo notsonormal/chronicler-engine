@@ -15,7 +15,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import live_use  # noqa: E402
 import remove_worktrees  # noqa: E402
+import target_dir  # noqa: E402
 
 
 def run(cwd: Path, *args: str) -> str:
@@ -44,6 +46,10 @@ class RemoveTests(unittest.TestCase):
         info = self.repo / ".git" / "info"
         info.mkdir(exist_ok=True)
         (info / "exclude").write_text("target/\n")
+        self.targets = self.root / "targets"
+        env = mock.patch.dict(os.environ, {target_dir.ROOT_ENV: str(self.targets)})
+        env.start()
+        self.addCleanup(env.stop)
 
     def add_tree(self, name: str, age_hours: float = 48) -> Path:
         """Create a worktree and backdate its admin files so it is past the age rule."""
@@ -59,8 +65,8 @@ class RemoveTests(unittest.TestCase):
             os.utime(admin / name, (stamp, stamp))
 
     def add_target(self, tree: Path, age_hours: float = 48) -> Path:
-        """Create ``tree/target`` with a backdated ``debug/artifact`` past the idle rule."""
-        target = tree / "target"
+        """Create the target dir of ``tree`` in the shared root, backdated past the idle rule."""
+        target = target_dir.prepare_target_dir(tree)
         (target / "debug").mkdir(parents=True)
         (target / "debug" / "artifact").write_bytes(b"x")
         self.set_target_age(target, age_hours)
@@ -195,7 +201,7 @@ class RemoveTests(unittest.TestCase):
 
     def test_without_proc_every_tree_is_refused(self):
         tree = self.add_tree("blind")
-        with mock.patch.object(remove_worktrees, "PROC", self.root / "no-proc"):
+        with mock.patch.object(live_use, "PROC", self.root / "no-proc"):
             out = self.remove("--apply")
         self.assertIn(f"refuse  {tree}: cannot inspect processes (no /proc)", out)
         self.assertTrue(tree.is_dir())
@@ -213,15 +219,6 @@ class RemoveTests(unittest.TestCase):
         self.assertIn(f"removed {drop}", out)
         self.assertNotIn(str(keep), out)
         self.assertTrue(keep.is_dir())
-
-    def test_process_cwd_inside_detection(self):
-        proc = self.root / "proc"
-        (proc / "123").mkdir(parents=True)
-        os.symlink(self.root / "x" / "y", proc / "123" / "cwd")
-        (proc / "self").mkdir()
-        self.assertEqual(remove_worktrees.process_cwds(proc), [self.root / "x" / "y"])
-        self.assertTrue(remove_worktrees.is_inside(self.root / "x" / "y", self.root / "x"))
-        self.assertFalse(remove_worktrees.is_inside(self.root / "xy", self.root / "x"))
 
     def test_size_text_scales_with_one_decimal(self):
         self.assertEqual(remove_worktrees.size_text(8912057139), "8.3 GiB")
@@ -269,19 +266,13 @@ class RemoveTests(unittest.TestCase):
         self.assertIn(f"prune   {target} (dry run;", out)
 
     def test_main_worktree_target_is_kept(self):
-        target = self.repo / "target"
-        (target / "debug").mkdir(parents=True)
-        (target / "debug" / "artifact").write_bytes(b"x")
-        self.set_target_age(target, 48)
+        target = self.add_target(self.repo)
         out = self.remove("--apply", "--prune-targets")
         self.assertIn(f"keep    {target}: main worktree", out)
         self.assertTrue(target.is_dir())
 
     def test_gate_in_a_linked_tree_keeps_its_own_and_the_main_target(self):
-        main_target = self.repo / "target"
-        (main_target / "debug").mkdir(parents=True)
-        (main_target / "debug" / "artifact").write_bytes(b"x")
-        self.set_target_age(main_target, 48)
+        main_target = self.add_target(self.repo)
         tree = self.add_tree("own-tree")
         own_target = self.add_target(tree)
         self.keep_tree(tree)
@@ -314,9 +305,11 @@ class RemoveTests(unittest.TestCase):
         (elsewhere / "debug").mkdir(parents=True)
         (elsewhere / "debug" / "artifact").write_bytes(b"x")
         self.set_target_age(elsewhere, 48)
-        (tree / "target").symlink_to(elsewhere)
+        link = target_dir.checkout_target_dir(tree)
+        link.parent.mkdir(parents=True)
+        link.symlink_to(elsewhere)
         out = self.remove("--apply", "--prune-targets")
-        self.assertIn(f"keep    {tree / 'target'}: is a symlink", out)
+        self.assertIn(f"keep    {link}: is a symlink", out)
         self.assertTrue((elsewhere / "debug" / "artifact").is_file())
 
     def test_without_prune_targets_nothing_is_reported_or_deleted(self):
@@ -334,20 +327,61 @@ class RemoveTests(unittest.TestCase):
         self.keep_tree(tree)
         out = self.remove("--prune-targets")
         self.assertIn(f"refuse  {tree}: dirty working tree", out)
-        self.assertNotIn(str(tree / "target"), out)
+        self.assertNotIn(str(target_dir.checkout_target_dir(tree)), out)
 
-    def test_target_of_a_removed_tree_is_not_reported(self):
+    def test_target_of_a_removed_tree_goes_with_it(self):
         tree = self.add_tree("gone")
-        target = self.add_target(tree)
-        out = self.remove("--apply", "--prune-targets")
+        target = self.add_target(tree, age_hours=1)
+        out = self.remove("--apply")
         self.assertIn(f"removed {tree}", out)
-        self.assertNotIn(str(target), out)
+        self.assertIn(f"removed {target} (target dir of the removed tree, freed ", out)
         self.assertFalse(tree.exists())
+        self.assertFalse(target.exists())
+
+    def test_a_dry_run_keeps_the_target_of_a_safe_tree(self):
+        tree = self.add_tree("would-go")
+        target = self.add_target(tree)
+        self.remove("--prune-targets")
+        self.assertTrue(target.is_dir())
+
+    def test_target_of_a_checkout_that_is_gone_is_pruned_when_idle(self):
+        gone = self.root / "moved-away"
+        target = self.add_target(gone)
+        out = self.remove("--apply", "--prune-targets")
+        self.assertIn(f"pruned  {target}", out)
+        self.assertFalse(target.exists())
+
+    def test_target_of_a_checkout_that_is_gone_is_kept_while_fresh(self):
+        target = self.add_target(self.root / "moved-away", age_hours=1)
+        out = self.remove("--apply", "--prune-targets")
+        self.assertIn(f"keep    {target}: idle 1.0h (minimum 24h)", out)
+
+    def test_target_of_another_live_checkout_is_left_out(self):
+        other_clone = self.root / "other-clone"
+        other_clone.mkdir()
+        target = self.add_target(other_clone)
+        out = self.remove("--apply", "--prune-targets")
+        self.assertNotIn(str(target), out)
+        self.assertTrue(target.is_dir())
+
+    def test_a_folder_without_a_recorded_checkout_is_kept(self):
+        stray = self.targets / "stray"
+        (stray / "debug").mkdir(parents=True)
+        self.set_target_age(stray, 48)
+        out = self.remove("--apply", "--prune-targets")
+        self.assertIn(f"keep    {stray}: no checkout recorded", out)
+        self.assertTrue(stray.is_dir())
+
+    def test_without_prune_targets_a_gone_checkout_target_stays(self):
+        target = self.add_target(self.root / "moved-away")
+        out = self.remove("--apply")
+        self.assertNotIn(str(target), out)
+        self.assertTrue(target.is_dir())
 
     def test_without_proc_targets_are_kept(self):
         tree = self.add_tree("blind-target")
         target = self.add_target(tree)
-        with mock.patch.object(remove_worktrees, "PROC", self.root / "no-proc"):
+        with mock.patch.object(live_use, "PROC", self.root / "no-proc"):
             out = self.remove("--apply", "--prune-targets")
         self.assertIn(f"keep    {target}: cannot inspect processes (no /proc)", out)
         self.assertTrue(target.is_dir())
@@ -375,8 +409,8 @@ class RemoveTests(unittest.TestCase):
     def test_empty_target_dir_is_timed_from_its_own_mtime(self):
         tree = self.add_tree("empty-target")
         self.keep_tree(tree)
-        target = tree / "target"
-        target.mkdir()
+        target = target_dir.checkout_target_dir(tree)
+        target.mkdir(parents=True)
         stamp = time.time() - 48 * 3600
         os.utime(target, (stamp, stamp))
         out = self.remove("--prune-targets")

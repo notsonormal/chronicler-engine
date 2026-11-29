@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Callable, NamedTuple
 
 DEFAULT_BASE = "http://127.0.0.1:3001"
-DEFAULT_DB = "target/ui-investigator/debug/chronicler_3001.db"
+DEFAULT_DB = "db/chronicler_3001.db"
 DEFAULT_TOKEN_LIMIT = 6_000_000
 DEFAULT_RESTART_LIMIT = 5
 DEFAULT_TIMEOUT = 3600
@@ -103,7 +103,7 @@ NON_STORY_AGENTS = frozenset(
 
 
 class Stop(Enum):
-    """Why a trial stopped. Each member carries the words of the pack's Stop line."""
+    """Each member carries the words of the pack's Stop line."""
 
     def __new__(cls, key, words):
         member = object.__new__(cls)
@@ -168,8 +168,6 @@ class TrialRequest(NamedTuple):
 
 
 class StopDecision(NamedTuple):
-    """What a run that ended asks for: another run, and the reason the trial stopped."""
-
     restart: bool
     reason: Stop
 
@@ -183,8 +181,6 @@ class Clock(NamedTuple):
 
 @dataclass(frozen=True)
 class ProbeClient:
-    """The probe server and the Game a request is bound to."""
-
     base: str
     transport: Callable
     game_id: int | None = None
@@ -213,7 +209,6 @@ class ProbeClient:
             raise RunInterrupted(stop, str(refusal)) from refusal
 
     def is_busy(self):
-        """The busy state of the Game: `/debug/is_busy` answers `true` or `false`."""
         body = self.send_during_run(TrialRequest("GET", "/debug/is_busy", None), quiet=True)
         return body.strip() == "true"
 
@@ -592,7 +587,6 @@ def apply_setup(client, setup, conn):
 
 
 def setup_snapshot(conn, setup, game_id):
-    """The values the trial applied, with the names of the rows they point at."""
     settings = rows(conn, "select * from settings")[0]
     game = rows(conn, "select * from games where id = ?", (game_id,))[0]
     connections = {
@@ -1018,19 +1012,16 @@ def state_line(entry):
 
 
 def story_memory_of(entry):
-    """The memory entries written with the active Swipe of the entry."""
     return entry.get("memory_entries") or []
 
 
 # Copy of `estimate_tokens` in `src/application/prompting/token_budget.rs`.
 def estimate_tokens(text):
-    """The engine's estimate: four characters to a token, rounded up."""
     return -(-len(text) // CHARS_PER_TOKEN)
 
 
 # Copy of `render_memory_entry` in `src/application/prompting/builders/sections.rs`.
 def render_memory_entry(memory_entry):
-    """The form of a memory entry in a prompt."""
     others = f" Others: {', '.join(memory_entry['others'])}." if memory_entry["others"] else ""
     took_part = ", ".join(memory_entry["took_part"]) or "nobody of the cast"
     return (
@@ -1057,7 +1048,6 @@ def memory_lines(written, listed):
 
 
 def failed_call_line(call, summary=""):
-    """The pack line of a failed call, naming the finish reason of its raw answer."""
     lead = f"{summary} — " if summary else ""
     return (
         f'[{call["kind"]} {call["id"]}]({call["file"]}): {lead}'
@@ -1076,7 +1066,6 @@ def median_of(values):
 
 
 def read_story(pack):
-    """The story of a pack, with each `message_type` read out of its JSON."""
     story = json.loads((pack / "story.json").read_text(encoding="utf-8"))
     for entry in story:
         entry["message_type"] = message_type_of(entry["message_type"])
@@ -1085,8 +1074,6 @@ def read_story(pack):
 
 @dataclass
 class PackData:
-    """What the pack files hold, and what is derived from the calls and the story."""
-
     folder: Path
     setup: dict
     story: list
@@ -1121,7 +1108,6 @@ class PackData:
 
 
 def kind_totals(calls):
-    """The calls, tokens and failures of each call kind."""
     kinds = {}
     for call in calls:
         kind = kinds.setdefault(
@@ -1175,7 +1161,6 @@ def message_sections(call):
 
 
 def write_call_files(pack):
-    """One markdown file for each call, with its prompts and its answer."""
     (pack.folder / "calls").mkdir(exist_ok=True)
     for call in pack.calls:
         usage = call["usage"]
@@ -1242,8 +1227,6 @@ def setup_lines(pack):
 
 
 def summary_lines(pack):
-    """The summary of the pack: the Cycles, the stop, the restarts, the tokens and the
-    table of call kinds."""
     run = pack.run
     stop = Stop(run["stop"]["reason"])
     hosts = sorted(
@@ -1362,7 +1345,6 @@ def call_line(call):
 
 
 def story_lines(pack):
-    """The story, each entry with the calls that made and judged it."""
     lines = ["## Story\n"]
     lines.append(
         "Each entry shows the Room and the Characters present of its Swipe state "

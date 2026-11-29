@@ -92,7 +92,8 @@ def run_jscpd(report_path: Path, min_lines: int = 3, min_tokens: int = 30) -> tu
         "--format",
         "rust",
         "--ignore",
-        "target,report,tmp,docs/external_applications",
+        # jscpd follows symlinks, and `worktrees` links to every linked worktree.
+        "target,report,tmp,worktrees,docs/external_applications",
         "--output",
         str(report_path.parent),
         "--reporters",
@@ -245,7 +246,6 @@ _HUNK_HEADER = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 
 
 def parse_added_lines(diff_text: str) -> dict[str, frozenset[int]]:
-    """The added line numbers per file of a ``git diff -U0`` text."""
     added: dict[str, set[int]] = {}
     current: str | None = None
     for line in diff_text.splitlines():

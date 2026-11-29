@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use crate::utils::cli::{Args, list_available_worlds, resolve_engine_data_path};
+use crate::utils::cli::{Args, ENGINE_DATA_DIR, list_available_worlds};
 use crate::adapters::driven::storage::Storage;
 use crate::adapters::driven::storage::db::DbPool;
 use crate::adapters::driving::http::ServerConfig;
@@ -42,13 +42,24 @@ pub fn run(args: Args) -> crate::error::Result<()> {
 }
 
 fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
-    let data_dir = resolve_engine_data_path();
-    let db_dir = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(std::path::PathBuf::from))
-        .unwrap_or_else(|| data_dir.clone());
-    let db_path = db_dir.join(format!("chronicler_{}.db", args.port));
-    let db_pool = DbPool::new(db_path.to_str().unwrap_or("chronicler.db"))?;
+    let data_dir = std::path::PathBuf::from(ENGINE_DATA_DIR);
+    let db_path = args.database_path();
+    if let Some(db_folder) = db_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(db_folder).map_err(|e| {
+            EngineError::Io(format!(
+                "create the database folder {}: {e}",
+                db_folder.display()
+            ))
+        })?;
+    }
+    let db_path_text = db_path.to_str().ok_or_else(|| {
+        EngineError::Config(format!(
+            "the database path {} is not UTF-8",
+            db_path.display()
+        ))
+    })?;
+    let db_pool = DbPool::new(db_path_text)?;
+    tracing::info!("Database: {}", db_path.display());
     let storage = Arc::new(Storage::new_sqlite(db_pool));
 
     if let Err(e) = ensure_presets(&storage, &data_dir) {

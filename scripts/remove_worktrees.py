@@ -17,30 +17,33 @@ refused while any of these hold:
 
 The default is a dry run that prints a verdict per tree. ``--apply`` removes the safe ones
 with ``git worktree remove`` (never ``--force``), re-inspecting each tree right before it
-goes. Branches are kept; only the checked-out directory is removed. That includes ignored
-files, so a tree's own ``target/`` goes with it.
+goes. Branches are kept; only the checked-out directory is removed, ignored files included.
 
-``--prune-targets`` also weighs ``<tree>/target`` of every tree that survives, reporting it on the
+Each checkout builds into its own target dir in a shared root outside every checkout
+(``scripts/target_dir.py``). A tree removed by ``--apply`` takes its target dir with it.
+
+``--prune-targets`` also weighs the target dir of every tree that survives, reporting it on the
 line under that tree's verdict: ``prune`` (dry run), ``pruned``, or ``keep`` with a reason. Those
-survivors are the trees that keep a multi-GiB target dir around. A target dir is kept while any of
-these hold:
+survivors are the trees that keep a multi-GiB target dir around. It then weighs each folder of the
+shared root whose recorded checkout no longer exists, such as the target dir of a worktree that
+was removed or moved by hand. A folder with no recorded checkout is kept. A folder whose checkout
+exists but is not a worktree of this repo (another clone) is left out. A target dir is kept while
+any of these hold:
 
 - it belongs to the main worktree. That checkout is long-lived, so its target dir is the last one
   worth reclaiming;
 - it is a symlink. It may point into another tree, so it is refused rather than followed;
 - this process or a live process has its cwd inside the tree (the same process check as above,
-  with the holders computed once per tree);
-- it is not idle. Idle counts from the newest mtime of the entries directly inside
-  ``<tree>/target``, against the same ``--min-age-hours``. This is approximate on purpose: a
-  build in progress is caught by the process check, so the age only has to be roughly right.
+  with the holders computed once per tree), or inside the target dir;
+- it is not idle. Idle counts from the newest mtime of the entries directly inside the target
+  dir, against the same ``--min-age-hours``. This is approximate on purpose: a build in progress
+  is caught by the process check, so the age only has to be roughly right.
 
 Tree-level vetoes do not carry over: a target dir ages on its own, so dirty, unpushed, locked and
-too-new trees still get their target pruned. Only ``<tree>/target`` is considered or deleted; a
-``CARGO_TARGET_DIR`` or ``--target-dir`` outside the tree is out of scope.
+too-new trees still get their target pruned.
 
 ``--apply`` extends the closing count with the pruned target dirs and the bytes they freed. A
-target that cannot be deleted prints ``failed`` and, like the tree-level failures, only warns. A
-tree removed here takes its target with it and prints no target line.
+target that cannot be deleted prints ``failed`` and, like the tree-level failures, only warns.
 
 The full gate runs this with ``--apply --prune-targets`` (``python build.py remove-worktrees``
 runs it alone). The tree the gate runs in is always refused, and its target is kept as well,
@@ -62,7 +65,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-PROC = Path("/proc")
+import target_dir
+from live_use import LiveUse, is_inside
+
 DEFAULT_MIN_AGE_HOURS = 24.0
 # Written when a worktree is created or checked out; not touched by `git status`.
 _AGE_FILES = ("HEAD", "gitdir")
@@ -102,30 +107,6 @@ def list_worktrees(repo: Path) -> list[Worktree]:
     return trees
 
 
-def process_cwds(proc: Path | None = None) -> list[Path] | None:
-    """Every readable process cwd, or ``None`` when processes can't be inspected at all."""
-    proc = proc or PROC
-    if not proc.is_dir():
-        return None
-    cwds: list[Path] = []
-    for entry in proc.iterdir():
-        if not entry.name.isdigit() or int(entry.name) == os.getpid():
-            continue
-        try:
-            cwds.append(Path(os.readlink(entry / "cwd")))
-        except OSError:
-            continue  # exited, or owned by another user
-    return cwds
-
-
-def is_inside(child: Path, parent: Path) -> bool:
-    try:
-        child.resolve().relative_to(parent.resolve())
-    except ValueError:
-        return False
-    return True
-
-
 def unpushed_reason(path: Path) -> str | None:
     upstream = git(path, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
     if upstream.returncode == 0:
@@ -154,7 +135,7 @@ def age_hours(path: Path) -> float | None:
 
 
 def refusal(
-    tree: Worktree, cwds: list[Path] | None, min_age_hours: float = DEFAULT_MIN_AGE_HOURS
+    tree: Worktree, live: LiveUse | None, min_age_hours: float = DEFAULT_MIN_AGE_HOURS
 ) -> str | None:
     """Why ``tree`` must not be removed, or ``None`` when it is safe."""
     if tree.is_main:
@@ -176,9 +157,9 @@ def refusal(
     reason = unpushed_reason(tree.path)
     if reason:
         return reason
-    if cwds is None:
+    if live is None:
         return "cannot inspect processes (no /proc)"
-    holders = [c for c in cwds if is_inside(c, tree.path)]
+    holders = live.cwds_within(tree.path)
     if holders:
         return f"live process cwd inside tree ({holders[0]})"
     return None
@@ -226,28 +207,46 @@ def size_text(size: int) -> str:
     return f"{size} bytes"
 
 
-def prune_target(
-    tree: Worktree, cwds: list[Path] | None, min_age_hours: float, apply: bool
-) -> tuple[bool, int]:
-    """Report one tree's ``target`` dir and, when ``apply`` allows, delete it.
+def delete_target(target: Path) -> int | None:
+    """Delete ``target`` and return the bytes it freed, or print ``failed`` and return ``None``."""
+    size = dir_size(target)
+    try:
+        shutil.rmtree(target)
+    except OSError as exc:
+        print(f"failed  {target}: cannot delete ({exc})")
+        return None
+    return size
 
-    A target dir is kept while it is the main worktree's, is a symlink (it may point into another
-    tree), is this checkout's own, has a live process cwd inside the tree, or was touched within
-    ``min_age_hours``. Any other target dir is idle and unused, so it is prunable. Returns whether
-    it was pruned and how many bytes that freed; it prints nothing when there is no target dir.
+
+def prune_target(
+    target: Path,
+    owner: Path,
+    veto: str | None,
+    live: LiveUse | None,
+    min_age_hours: float,
+    apply: bool,
+) -> tuple[bool, int]:
+    """Report one target dir and, when ``apply`` allows, delete it.
+
+    ``owner`` is the checkout the target dir belongs to, and ``veto`` is the reason to keep it
+    that the caller already knows. Returns whether it was pruned and how many bytes that freed;
+    it prints nothing when there is no target dir.
     """
-    target = tree.path / "target"
     if not target.is_dir():
         return False, 0
     idle = target_idle_hours(target)
-    holders = [] if cwds is None else [cwd for cwd in cwds if is_inside(cwd, target.parent)]
-    if tree.is_main:
-        reason = "main worktree"
+    holders = (
+        []
+        if live is None
+        else sorted({*live.cwds_within(owner), *live.cwds_within(target)})
+    )
+    if veto:
+        reason = veto
     elif target.is_symlink():
         reason = "is a symlink"
-    elif is_inside(Path.cwd(), target.parent):
+    elif is_inside(Path.cwd(), owner):
         reason = "current checkout"
-    elif cwds is None:
+    elif live is None:
         reason = "cannot inspect processes (no /proc)"
     elif holders:
         reason = f"live process cwd inside tree ({holders[0]})"
@@ -260,17 +259,39 @@ def prune_target(
     if reason:
         print(f"keep    {target}: {reason}")
         return False, 0
-    size = dir_size(target)
     if not apply:
-        print(f"prune   {target} (dry run; {size_text(size)}, idle {idle:.0f}h)")
+        print(f"prune   {target} (dry run; {size_text(dir_size(target))}, idle {idle:.0f}h)")
         return False, 0
-    try:
-        shutil.rmtree(target)
-    except OSError as exc:
-        print(f"failed  {target}: cannot delete ({exc})")
+    size = delete_target(target)
+    if size is None:
         return False, 0
     print(f"pruned  {target} (freed {size_text(size)}, idle {idle:.0f}h)")
     return True, size
+
+
+def remove_target_of_removed_tree(tree: Path) -> int:
+    """Returns the bytes freed."""
+    target = target_dir.checkout_target_dir(tree)
+    if not target.is_dir() or target.is_symlink():
+        return 0
+    size = delete_target(target)
+    if size is None:
+        return 0
+    print(f"removed {target} (target dir of the removed tree, freed {size_text(size)})")
+    return size
+
+
+def orphan_targets(trees: list[Worktree]) -> list[tuple[Path, Path | None]]:
+    """Folders of the shared root whose checkout is gone, or that record none, with that checkout."""
+    known = {target_dir.checkout_target_dir(tree.path) for tree in trees}
+    orphans = []
+    for folder in target_dir.all_target_dirs():
+        if folder in known:
+            continue
+        checkout = target_dir.recorded_checkout(folder)
+        if checkout is None or not checkout.exists():
+            orphans.append((folder, checkout))
+    return orphans
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -295,6 +316,7 @@ def main(argv: list[str] | None = None) -> int:
 
     repo = Path.cwd()
     trees = list_worktrees(repo)
+    every_tree = list(trees)
     if args.paths:
         wanted = {p.resolve() for p in args.paths}
         trees = [t for t in trees if t.path.resolve() in wanted]
@@ -304,8 +326,8 @@ def main(argv: list[str] | None = None) -> int:
 
     removed = failed = pruned = freed = 0
     for tree in trees:
-        cwds = process_cwds()  # one snapshot per tree, as the module docstring promises
-        reason = refusal(tree, cwds, args.min_age_hours)
+        live = LiveUse.read()  # one snapshot per tree, as the module docstring promises
+        reason = refusal(tree, live, args.min_age_hours)
         if reason:
             print(f"refuse  {tree.path}: {reason}")
         elif not args.apply:
@@ -319,9 +341,30 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(f"removed {tree.path}")
                 removed += 1
-                continue  # its target went with it
+                freed += remove_target_of_removed_tree(tree.path)
+                continue
         if args.prune_targets:
-            done, size = prune_target(tree, cwds, args.min_age_hours, args.apply)
+            target = target_dir.checkout_target_dir(tree.path)
+            done, size = prune_target(
+                target,
+                tree.path,
+                "main worktree" if tree.is_main else None,
+                live,
+                args.min_age_hours,
+                args.apply,
+            )
+            pruned += done
+            freed += size
+    if args.prune_targets and not args.paths:
+        for folder, checkout in orphan_targets(every_tree):
+            done, size = prune_target(
+                folder,
+                checkout or folder,
+                None if checkout is not None else "no checkout recorded",
+                LiveUse.read(),
+                args.min_age_hours,
+                args.apply,
+            )
             pruned += done
             freed += size
     if args.apply:

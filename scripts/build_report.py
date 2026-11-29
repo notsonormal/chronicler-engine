@@ -2,8 +2,8 @@
 
 ``build.py`` runs cargo and nextest with machine-readable output and reads these formats:
 
-- the nextest JUnit report (``target/nextest/<profile>/junit.xml`` under the workspace root;
-  nextest ignores ``CARGO_TARGET_DIR`` for it): the failing tests
+- the nextest JUnit report (``logs/nextest/<profile>/junit.xml`` under the workspace root, the
+  store that ``.config/nextest.toml`` names): the failing tests
   with the first line of their message, the duration of every test, and the per-check lines
   that a stub runner prints (nextest keeps the output of passing tests there, see
   ``store-success-output`` in ``.config/nextest.toml``);
@@ -42,8 +42,6 @@ _STUB_CHECK_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)s\s+\[(OK|FAIL)\]\s+(chec
 
 
 class Counts(NamedTuple):
-    """The numbers of one nextest ``Summary`` line."""
-
     passed: int
     failed: int
     skipped: int
@@ -115,8 +113,6 @@ def find_leaks(text: str) -> list[tuple[str, str]]:
 
 
 class JunitReport(NamedTuple):
-    """What ``read_junit`` takes from one JUnit file."""
-
     failures: list[tuple[str, str]]  # (test name, first message line)
     times: list[tuple[float, str]]  # (seconds, test name), every test
     stub_checks: list[tuple[float, str, str, str]]  # (seconds, runner test, check, OK|FAIL)
@@ -166,8 +162,6 @@ def read_junit(path: Path) -> JunitReport | None:
 
 
 class CargoOutput(NamedTuple):
-    """The cargo JSON stream of one command, split for the log and for the epilogue."""
-
     text: str  # rendered compiler output and the plain lines, in order, for the log
     errors: list[str]  # the compile errors, each once, in first-seen order
 
