@@ -32,7 +32,7 @@ Clippy lints are denied at the crate root in `src/lib.rs` via `#![deny(...)]`. T
 Declarative architecture rules in `arch-lint.toml`.
 
 <!-- AUTO-GUARDRAILS: arch-lint START -->
-Scan scope: `root = "./src"`, excluding `**/target/**`, `**/tests/**`, `**/*_tests.rs`, `**/.pi/**`, `**/work/**`, `**/tmp/**`.
+Scan scope: `root = "./src"`, excluding `**/tests/**`, `**/*_tests.rs`.
 
 | From Scope | To Scope(s) | Rationale |
 |------------|-------------|----------|
