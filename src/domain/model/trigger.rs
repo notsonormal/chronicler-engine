@@ -35,14 +35,14 @@ pub struct Trigger {
 }
 
 /// Per-Character encounter state.
-///
-/// - `times_met`: Increments on first encounter (Entered from !currently_meeting)
-/// - `currently_meeting`: Set on Entered, cleared on Left
-/// - `trigger_fired`: Fired non-repeatable trigger indices
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Encounter {
+    /// The visits of the Character. A visit starts when the Character joins the Characters
+    /// present, and the Characters present at the Scenario start make the first visit.
     pub times_met: u32,
+    /// Fired non-repeatable trigger indices.
     pub trigger_fired: HashMap<usize, bool>,
+    /// Set on Entered, cleared on Left.
     pub currently_meeting: bool,
 }
 

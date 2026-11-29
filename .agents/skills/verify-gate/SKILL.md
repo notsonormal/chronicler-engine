@@ -147,7 +147,7 @@ A larger bound costs much more: `run-and-jobs` with 3 Jobs has 3.1 million state
 
 The model leaves out:
 
-- Storage faults. A refused write of the failure line leaves the run ended with no failure line. That is a storage fault, not a gate order.
+- Storage faults. The `Err(refused)` arm of `Job::end`, where `JobWriter::save_failure` fails with an error other than `EntryMoved`, is out of the model. That is a storage fault, not a gate order. `TheFailureLineIsSaved` always saves the line of an owning Job. Adding this branch would break `RunFailureLineStays` (failure_display.md 38.19 pins the branch).
 - The stop whose dock read fails (dashboard.md 39.8). `GameWriter::stop` reads the dock before it removes the holder, so the failed branch changes nothing. No rule checks that order.
 - That a Job writes only to its own Game (games.md 18.4). Each Job keeps its Game id from its accept, so the model holds this by construction.
 - That a stopped Job makes no further model call. `TheNextMemoryCallStarts` and `TheNarrationStepReturns` end a Job that a stop cut during a story memory writer call, before its next model call. No spec sentence promises this, and each later write checks the Job id, so no rule reads it and no mutant can remove it.

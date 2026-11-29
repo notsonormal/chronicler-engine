@@ -501,6 +501,66 @@ async fn test_narration_turn_clears_the_options_failure_http() {
     );
 }
 
+// [docs/specs/options.md] SCENARIO: 24.28
+#[tokio::test]
+async fn test_a_job_that_fails_before_its_narration_keeps_the_options_failure_http() {
+    let (app, state, _storage) = app_with_script(
+        ScriptedModel::new()
+            .turn("You look around.")
+            .options(SET_A)
+            .options("no parseable options in this response")
+            .options("still nothing parseable here")
+            .failed(Role::Narrator),
+    );
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 1000).await,
+        "setup turn should complete"
+    );
+    for _ in 0..2 {
+        assert!(post_action(&app, "/options").await.status().is_success());
+        assert!(wait_settled(&state, 1000).await, "/options should complete");
+    }
+    assert_eq!(
+        dock_options_failure(&app).await.as_deref(),
+        Some("Options generation failed"),
+        "the setup must leave the Options failure in the dock"
+    );
+    let narrations_before = story_of(&state)
+        .iter()
+        .filter(|message| message.message_type == MessageType::Narration)
+        .count();
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 1000).await,
+        "the failing Job should end"
+    );
+    assert!(
+        wait_for_jobs(&state, 2000).await,
+        "the Job should end before the status reads"
+    );
+
+    assert_eq!(
+        dock_options_failure(&app).await.as_deref(),
+        Some("Options generation failed"),
+        "a Job that saved no Narration leaves the Options failure of the last Narration"
+    );
+    let status = fetch_busy_status(&app).await;
+    assert!(
+        status.contains("status-error-popover"),
+        "the failed Job leaves its failure line: {status}"
+    );
+    let narrations_after = story_of(&state)
+        .iter()
+        .filter(|message| message.message_type == MessageType::Narration)
+        .count();
+    assert_eq!(
+        narrations_after, narrations_before,
+        "the failed Job saved no Narration"
+    );
+}
+
 // [docs/specs/options.md] SCENARIO: 24.17
 #[tokio::test]
 async fn test_failed_always_on_options_run_clears_set_and_reports_http() {

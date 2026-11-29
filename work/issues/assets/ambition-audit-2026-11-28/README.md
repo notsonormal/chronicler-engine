@@ -22,7 +22,7 @@ The owner answered the questions of this audit on 2026-11-29. Each finding went 
 | The story memory writer after the response (owner decision) | [long-term memory ticket 21](../../../wayfinder-maps/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md) |
 | The deletion patches of track 02 | [issue 33](../../pending/33-chore-land-the-ambition-audit-deletions.md) |
 | The Windows dev-dependency gap | [issue 34](../../pending/34-bug-the-lib-tests-need-dev-dependencies-that-windows-does-not-get.md) |
-| Owner decisions on issues 07, 12, 13 and 14 | [issue 07](../../ready/07-bug-times-met-counts-every-entry.md), [issue 12](../../ready/12-bug-failed-job-with-no-failure-line.md), [issue 13](../../ready/13-question-accept-keeps-the-options-failure.md), [issue 14](../../ready/14-bug-trigger-choice-follows-hash-order.md) |
+| Owner decisions on issues 07, 12, 13 and 14 | [issue 07](../../closed/07-bug-times-met-counts-every-entry.md), [issue 12](../../closed/12-bug-failed-job-with-no-failure-line.md), [issue 13](../../closed/13-question-accept-keeps-the-options-failure.md), [issue 14](../../closed/14-bug-trigger-choice-follows-hash-order.md) |
 | B7, a Character present twice | [invariant-audit ticket 17](../../../wayfinder-maps/invariant-audit/issues/17-task-a-character-named-twice-is-present-twice.md) |
 | D3b, a marker left after one clean pass | [invariant-audit ticket 18](../../../wayfinder-maps/invariant-audit/issues/18-task-one-clean-pass-leaves-a-turn-marker.md) |
 | C6 and C8, one long Message passes the writer call limit | [invariant-audit ticket 19](../../../wayfinder-maps/invariant-audit/issues/19-task-one-long-message-passes-the-writer-call-limit.md) |

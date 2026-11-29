@@ -20,7 +20,7 @@ The candidate fixes, in the order of the map Notes:
 1. The type system: the Characters present are a set type, or a list type whose constructor refuses or drops a repeat. Then the parser, the rule step and the stored Swipe state cannot hold a repeat.
 2. One validating constructor: the Quantifier reading removes repeats in one place, before the rule step.
 
-A model can write this answer at any time, so this is real play (inferred). The owner's rule for `times_met` is one count for each visit ([issue 07](../../../issues/ready/07-bug-times-met-counts-every-entry.md)), and this defect breaks it.
+A model can write this answer at any time, so this is real play (inferred). The owner's rule for `times_met` is one count for each visit ([issue 07](../../../issues/closed/07-bug-times-met-counts-every-entry.md)), and this defect breaks it.
 
 ## Context
 

@@ -162,6 +162,8 @@ fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransi
     }
 }
 
+/// The results follow the Characters in the order of their id, then the Triggers of each
+/// Character in file order, so one state fires the same Trigger on every read of the World.
 /// Each result carries the Trigger's index on its Character's Trigger list.
 fn evaluate_triggers(
     state: &SwipeState,
@@ -170,7 +172,7 @@ fn evaluate_triggers(
     let current_room_id = &state.movement.current_room_id;
     let mut results = Vec::new();
 
-    for character in characters.values() {
+    for character in CharacterCard::in_id_order(characters.values()) {
         for (index, trigger) in character.triggers.iter().enumerate() {
             if trigger
                 .room_id

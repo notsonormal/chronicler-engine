@@ -74,7 +74,7 @@ Two examples of the quality at the top of that list:
 - `work/_closed/dashboard-ui-review/issues/35-sqlite-reseed-keeps-world-id.md` records the exact
   failing assertion before the fix: "Before the fix the SQLite test failed (`left: 2, right: 1`,
   "re-seeding must keep the world id"); InMemory passed."
-- `work/issues/ready/14-bug-trigger-choice-follows-hash-order.md` names the defect down to the
+- `work/issues/closed/14-bug-trigger-choice-follows-hash-order.md` names the defect down to the
   line: `evaluate_triggers` at `src/domain/model/utils/game_rules.rs:166-210` loops over
   `characters.values()` of a `HashMap` with a per-instance hash seed.
 

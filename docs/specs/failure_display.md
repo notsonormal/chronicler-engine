@@ -246,3 +246,16 @@ Then the status response carries the contradiction line, not the save-failed lin
 And the raw storage error is reachable only inside the response's disclosure
 And the story log holds that Action's Narration text
 ```
+
+#### Scenario 38.19: A failure line that cannot be saved leaves the Game idle with no failure line
+
+```gherkin
+Given a running Job whose Narration call is held
+And the storage fails the write of the failure line while the call is held
+And the narrator call fails
+When the call is released and the Job ends
+And the client GET /screen?parts=status-display
+Then the status display answers Ready with no failure line
+And the story log holds that Action's Input
+And the story log holds no Narration of that Action
+```

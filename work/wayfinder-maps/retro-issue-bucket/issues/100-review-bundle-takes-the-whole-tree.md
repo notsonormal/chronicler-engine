@@ -40,3 +40,7 @@ Source: `/retro` of the coordinator session of [Try the history in the ME format
 
 Source: `/retro` 2026-11-28, chief-of-staff session of the unclebob-quality-tools map.
 - **known** The checkout held uncommitted work of four other efforts. Two bundles (`tmp/review/81f7462d-uncommitted`, `tmp/review/cos-final`) took the whole tree, so each reviewer brief carried a hand-made file list (`tmp/cos-scope.txt`, 39 paths) and an `awk` recipe. A `--files` option would remove this.
+
+## Further evidence (2026-11-29, one-off issues 07, 12, 13 and 14)
+
+- **known** The bundle `tmp/review/i07-14` held the files of two other sessions: `build.py`, `scripts/build_history.py` and its test, `fable-audit/issues/08-…`, and `comparison-research/issues/14-browser-tests-wait-on-events.md`. Both reviewer briefs named the first four paths to ignore. The fifth was missed, and the Spec reviewer (`ae0efcf2`) reported it as scope creep. Option A would have kept it out.

@@ -26,3 +26,7 @@ Source: `/retro` 2026-11-02, the session of layout-trials ticket 11.
 ## Further evidence (2026-11-13, build sessions `a09ca82b` and `48a609ae`)
 
 - **known** Five guardrails failed only in the gate, over three failed gate runs: `guardrails_file_length_src`, design rule 7, `guardrails_test_file_location`, `guardrails_free_fn_location` and `guardrails_long_comment_runs`. Neither session ran `python build.py guardrails`. Option A would have caught all five.
+
+## Further evidence (2026-11-29, one-off issues 07, 12, 13 and 14)
+
+- **known** `logs/build_20261129_135951_2232066.log`: `domain/model/trigger.rs:39 [WARN] Long comment run: 5+ consecutive comment lines`. A doc-review fix (by the coordinator) made the `Encounter` doc comment one line longer. `clippy` and `test-pattern "game_rules"` had passed. Only the full gate found it, so the gate ran twice (about 6 minutes each, with the browser tier). Option A would have caught it.

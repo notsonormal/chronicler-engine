@@ -14,7 +14,7 @@ A Game run is deterministic apart from the LLM: from one start state, the same r
 
 These records cover nearby ground. They do not decide this ticket.
 
-- [The Trigger that fires follows the hash order of the Characters](../../../issues/ready/14-bug-trigger-choice-follows-hash-order.md): one known source of randomness.
+- [The Trigger that fires follows the hash order of the Characters](../../../issues/closed/14-bug-trigger-choice-follows-hash-order.md): one known source of randomness.
 - The replay rule of the [long-term memory map](../../long-term-memory-and-state/map.md): recorded writer answers are replayed through the engine's reader.
 - [Run many Autoplay games to find story faults](11-autoplay-story-fault-trials.md): the runs whose faults would be replayed.
 

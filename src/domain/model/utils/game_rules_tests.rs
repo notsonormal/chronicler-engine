@@ -160,6 +160,12 @@ fn make_trigger_with_room(requirement: TriggerRequirement, repeat: bool, room_id
     }
 }
 
+fn always_met_trigger(name: &str) -> Trigger {
+    let mut trigger = make_trigger(requirement(ComparisonOperator::Gte, 0), true);
+    trigger.narration.name = name.to_string();
+    trigger
+}
+
 fn requirement(operator: ComparisonOperator, threshold: u32) -> TriggerRequirement {
     TriggerRequirement {
         operator,
@@ -343,6 +349,31 @@ fn test_the_step_does_not_meet_a_character_again() {
 }
 
 #[test]
+fn test_the_step_counts_each_return_of_a_character_as_one_more_visit() {
+    let deps = deps_with_carla("room1");
+    let mut swipe = swipe_in("room1");
+    let visits = [
+        (vec!["carla"], 1),
+        (vec!["carla"], 1),
+        (vec![], 1),
+        (vec!["carla"], 2),
+        (vec![], 2),
+        (vec![], 2),
+        (vec!["carla"], 3),
+    ];
+
+    for (named, expected_times_met) in visits {
+        rule_step(&mut swipe, &quantifier(&named, None), &deps).unwrap();
+
+        assert_eq!(
+            swipe.encounters.get_times_met("carla"),
+            expected_times_met,
+            "after the Quantifier named {named:?}"
+        );
+    }
+}
+
+#[test]
 fn test_the_step_removes_a_character_that_left() {
     let deps = deps_with_carla("room1");
     let carla = TestCharacter::named("carla", "Carla");
@@ -405,6 +436,30 @@ fn test_the_step_skips_a_one_shot_trigger_that_fired() {
     );
 
     assert!(matched(&mut case.swipe, &case.deps, &["gabriella"]).is_none());
+}
+
+#[test]
+fn test_two_matching_triggers_fire_the_one_of_the_first_character_in_id_order() {
+    let characters = vec![
+        make_character("zora", vec![always_met_trigger("zora first")]),
+        make_character(
+            "alma",
+            vec![
+                always_met_trigger("alma first"),
+                always_met_trigger("alma second"),
+            ],
+        ),
+    ];
+    let deps = rules_deps(TestMap::single_room("room1"), characters);
+
+    let fired = matched(&mut swipe_in("room1"), &deps, &[]).expect("a Trigger matches");
+
+    assert_eq!(fired.trigger.character_id, "alma");
+    assert_eq!(
+        fired.trigger.trigger_idx, 0,
+        "the Triggers of a Character follow its file"
+    );
+    assert_eq!(fired.trigger.trigger_name, "alma first");
 }
 
 #[test]
@@ -858,5 +913,51 @@ proptest! {
             named_now,
             "a Character that left is not meeting"
         );
+    }
+
+    #[test]
+    fn prop_one_state_fires_the_same_trigger_on_every_read_of_the_world(
+        cast in Just(vec!["anna", "bert", "carla", "dora"]).prop_shuffle(),
+        size in 2usize..=4,
+    ) {
+        let characters: Vec<CharacterCard> = cast[..size]
+            .iter()
+            .map(|id| make_character(id, vec![always_met_trigger(id)]))
+            .collect();
+        let expected_first = cast[..size].iter().min().map(|id| id.to_string());
+        let fired_by = |characters: Vec<CharacterCard>| {
+            let deps = rules_deps(TestMap::single_room("room1"), characters);
+            matched(&mut swipe_in("room1"), &deps, &[])
+                .map(|record| record.trigger.character_id)
+        };
+
+        for _ in 0..8 {
+            prop_assert_eq!(
+                fired_by(characters.clone()),
+                expected_first.clone(),
+                "the Trigger of the first Character in id order fires"
+            );
+        }
+    }
+
+    #[test]
+    fn prop_times_met_rises_by_exactly_one_on_each_entry_and_never_otherwise(
+        steps in prop::collection::vec(any::<bool>(), 1..10),
+    ) {
+        let deps = deps_with_carla("room1");
+        let mut swipe = swipe_in("room1");
+        let mut present = false;
+
+        for named in steps {
+            let before = swipe.encounters.get_times_met("carla");
+            let ids: Vec<&str> = if named { vec!["carla"] } else { vec![] };
+            rule_step(&mut swipe, &quantifier(&ids, None), &deps)
+                .expect("the rule step keeps the state consistent");
+            let after = swipe.encounters.get_times_met("carla");
+            let enters = named && !present;
+
+            prop_assert_eq!(after, before + u32::from(enters), "times_met follows the entries");
+            present = named;
+        }
     }
 }

@@ -28,6 +28,7 @@ use crate::support::http_assertions::status_error_message;
 use crate::support::http_fixtures::{break_start_room, corrupt_start_state, story_of};
 use crate::support::http_requests::{
     post_action, post_form, wait_for_jobs, wait_settled, fetch_part, fetch_busy_status,
+    fetch_status_label,
 };
 // [docs/specs/failure_display.md] SCENARIO: 38.1
 #[tokio::test]
@@ -987,4 +988,68 @@ async fn state_update_refused() {
         "the Narration stays beside the opening"
     );
     assert_eq!(narrations.len(), 2);
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 38.19
+#[tokio::test]
+async fn test_a_failure_line_that_cannot_be_saved_leaves_the_game_idle_with_no_failure_line() {
+    let _guard = SettingsTestGuard::new();
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
+    let hold = model.hold(Role::Narrator);
+    let (app, state, _storage) = app_with_model_and_storage(
+        Arc::new(storage),
+        Arc::clone(&model),
+        AppSettings::default(),
+        configured_runner,
+    );
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        hold.wait_started(1000),
+        "the held narration call should reach the model"
+    );
+    // The accept has already cleared the failure line, so only the write at
+    // the end of the Job meets this failure.
+    failures.set_write(
+        TxWrite::SetGameFailure,
+        TestOverride::internal("the failure line write failed"),
+    );
+    hold.release();
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the failing Job should end"
+    );
+    assert!(
+        wait_for_jobs(&state, 2000).await,
+        "the Job should end before the status reads"
+    );
+
+    let body = fetch_busy_status(&app).await;
+    assert!(
+        !body.contains("status-error-popover"),
+        "no failure line was saved, so the status shows none: {body}"
+    );
+    assert_eq!(
+        fetch_status_label(&app).await.trim(),
+        "Ready",
+        "the Game reads Idle: {body}"
+    );
+    let messages = story_of(&state);
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|message| message.message_type == MessageType::Input)
+            .count(),
+        1,
+        "the Input saved before the failure stays in the story"
+    );
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|message| message.message_type == MessageType::Narration)
+            .count(),
+        1,
+        "the opening is the only Narration"
+    );
 }

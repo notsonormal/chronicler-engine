@@ -134,6 +134,19 @@ Then the dock renders no Options failure
 And the dock renders no options strip
 ```
 
+#### Scenario 24.28: A Job that fails before its Narration keeps the Options failure
+
+```gherkin
+Given a game whose always-on toggle is off
+And the dock shows the Options failure of scenario 24.5
+When the client POST /action with command="look"
+And the narrator call of that Job fails
+And the Game is no longer busy
+Then the dock still shows the same Options failure
+And the status carries the failure line of the new Job
+And the story log holds no Narration of that Action
+```
+
 #### Scenario 24.17: A failed always-on Options run empties the offered set and reports the failure
 
 ```gherkin

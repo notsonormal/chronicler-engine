@@ -16,6 +16,7 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry and Retrigger st
 - A Job runs on the Game that its request named, and every write of the Job names that Game.
 - A Job runs at most two generations: the Narration, and the event Narration of a fired Trigger. Then it runs at most one Options run.
 - A part that fails ends the Job. A failed state writer is the exception: the Job keeps that part of the previous state and continues. Every transaction that landed before the failure stays.
+- A failed Job saves a **failure line**, and the line stays until the player acts. When the save of the failure line itself fails, the server logs a warning. Then the Game reads Idle with no failure line. This is a known limit: the screen reads the failure line only from the database.
 
 `JobPlan::for_request` makes the plan of a request, as a pure function of the request and the end of the story. A `GenerationOrder` holds the ids and the texts of one generation. `GenerationOrder::write` is the one place that decides the new Swipe of a generation.
 
@@ -68,12 +69,12 @@ One transaction creates a Game with its opening Narration. A reset runs the same
 
 ### Trigger Evaluation
 
-The first matching Trigger fires. Its event record starts one event generation. The event generation runs with no movement and no Trigger check. The game rules apply the Quantifier result in this order:
+The game rules check the Characters in the order of their id, and the Triggers of each Character in the order of the Character file. The first matching Trigger fires. Its event record starts one event generation. The event generation runs with no movement and no Trigger check. The game rules apply the Quantifier result in this order:
 
 1. Movement resolves.
 2. The game rules set the Characters present from the Quantifier result.
 3. Trigger requirements read the encounters, before the next part of the generation changes them.
-4. Character enter and leave events update `currently_meeting` and `times_met`.
+4. Character enter and leave events update `currently_meeting` and `times_met`. `times_met` counts the visits of a Character. A visit starts when the Character joins the Characters present. The Characters present at the Scenario start make the first visit.
 
 ## Document References
 
