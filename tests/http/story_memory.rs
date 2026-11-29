@@ -12,6 +12,7 @@ use chronicler_engine::application::prompting::token_budget::{
 };
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::message::Message;
 use chronicler_engine::domain::model::settings::LlmConnection;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
@@ -164,13 +165,48 @@ impl StoryApp {
         narrator_block(&of_role(&calls, Role::Narrator))
     }
 
+    fn read(&self) -> StoryRead {
+        StoryRead {
+            messages: story_of(&self.state),
+        }
+    }
+
+    fn transcribed_ids(&self, writer: &ModelCall) -> Vec<u64> {
+        self.read().transcribed_ids(writer)
+    }
+}
+
+/// One read of the story. A test that looks at many Messages of a long story reads it once:
+/// each read of a story of 2,000 Messages takes a large part of a second.
+struct StoryRead {
+    messages: Vec<Message>,
+}
+
+impl StoryRead {
+    fn ids(&self) -> Vec<u64> {
+        self.messages.iter().map(|message| message.id).collect()
+    }
+
+    fn message(&self, id: u64) -> &Message {
+        self.messages
+            .iter()
+            .find(|message| message.id == id)
+            .expect("the Message is in the story")
+    }
+
+    /// The ids of the Messages that the writer's prompt holds, in the order of the story.
     fn transcribed_ids(&self, writer: &ModelCall) -> Vec<u64> {
         let prompt = writer.user_prompt();
-        story_of(&self.state)
-            .iter()
-            .map(|message| message.id)
+        self.ids()
+            .into_iter()
             .filter(|id| prompt.contains(&format!("[#{id} ")))
             .collect()
+    }
+
+    /// The token count of one Message in a history cut: the engine's own count, as the
+    /// `HistoryCut` takes it from the text of the Message.
+    fn cut_tokens(&self, id: u64) -> usize {
+        estimate_tokens(self.message(id).text()) + MESSAGE_OVERHEAD_TOKENS
     }
 }
 
@@ -446,34 +482,31 @@ async fn test_one_cut_writes_at_most_one_history_space() {
             .turn("You wait."),
         LONG,
     );
-    let story_ids: Vec<u64> = story_of(&story.state).iter().map(|m| m.id).collect();
 
     let calls = story.calls_of_action("look").await;
 
+    let read = story.read();
     let writers = writer_calls(&calls);
     let given: Vec<u64> = writers
         .iter()
-        .flat_map(|writer| story.transcribed_ids(writer))
+        .flat_map(|writer| read.transcribed_ids(writer))
         .collect();
     assert!(
-        !given.is_empty() && story_ids.starts_with(&given),
+        !given.is_empty() && read.ids().starts_with(&given),
         "the writer gets the oldest Messages of the story, in order: {given:?}"
     );
     let covered = *given.last().expect("Messages leave the history");
     let narration = of_role(&calls, Role::Narrator).user_prompt();
-    let first_left_out = story_of(&story.state)
-        .into_iter()
-        .find(|message| message.id == covered + 1)
-        .expect("a Message after the covered ones");
+    let first_left_out = read.message(covered + 1);
     assert!(
         !narration.contains(first_left_out.text()),
         "the next Message left the history too, and the writer did not get it"
     );
     for writer in &writers {
-        let call_tokens: usize = story
+        let call_tokens: usize = read
             .transcribed_ids(writer)
             .iter()
-            .map(|id| cut_tokens_of(&story, *id))
+            .map(|id| read.cut_tokens(*id))
             .sum();
         assert!(
             call_tokens <= MEMORY_WRITER_CALL_TOKENS,
@@ -493,21 +526,10 @@ async fn test_one_cut_writes_at_most_one_history_space() {
 
     let second = of_role(&story.calls_of_action("wait").await, Role::StoryMemory);
     assert_eq!(
-        story.transcribed_ids(&second).first(),
+        read.transcribed_ids(&second).first(),
         Some(&(covered + 1)),
         "the next writer call starts after the covered Messages"
     );
-}
-
-/// The token count of one Message in a history cut: the engine's own count, as the
-/// `HistoryCut` takes it from the text of the Message.
-fn cut_tokens_of(story: &StoryApp, id: u64) -> usize {
-    let messages = story_of(&story.state);
-    let message = messages
-        .iter()
-        .find(|message| message.id == id)
-        .expect("the Message is in the story");
-    estimate_tokens(message.text()) + MESSAGE_OVERHEAD_TOKENS
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 46.14
@@ -534,16 +556,17 @@ async fn test_a_cut_over_one_call_makes_several_writer_calls_before_the_narratio
         "the cut of this story has two writer calls, one after the other, before the narrator"
     );
     let writers = writer_calls(&calls);
-    let first = story.transcribed_ids(&writers[0]);
-    let second = story.transcribed_ids(&writers[1]);
-    let first_tokens: usize = first.iter().map(|id| cut_tokens_of(&story, *id)).sum();
-    let second_tokens: usize = second.iter().map(|id| cut_tokens_of(&story, *id)).sum();
+    let read = story.read();
+    let first = read.transcribed_ids(&writers[0]);
+    let second = read.transcribed_ids(&writers[1]);
+    let first_tokens: usize = first.iter().map(|id| read.cut_tokens(*id)).sum();
+    let second_tokens: usize = second.iter().map(|id| read.cut_tokens(*id)).sum();
     assert!(
         first_tokens <= MEMORY_WRITER_CALL_TOKENS && second_tokens <= MEMORY_WRITER_CALL_TOKENS,
         "a writer call holds at most 4,000 tokens of Messages: {first_tokens} and {second_tokens}"
     );
     assert!(
-        first_tokens + cut_tokens_of(&story, second[0]) > MEMORY_WRITER_CALL_TOKENS,
+        first_tokens + read.cut_tokens(second[0]) > MEMORY_WRITER_CALL_TOKENS,
         "the first call is full: the next Message would pass the limit"
     );
     assert_eq!(
