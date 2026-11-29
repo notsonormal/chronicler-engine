@@ -112,6 +112,11 @@ impl<'a> LeavingMessages<'a> {
         memory_entries: &MemoryEntries,
         call_limit: usize,
     ) -> Vec<Self> {
+        debug_assert_eq!(
+            history.len(),
+            entry_tokens.len(),
+            "entry_tokens are the sizes of the history the cut was made from"
+        );
         let dropped_count = cut.kept_from().min(history.len()).min(entry_tokens.len());
         let dropped = &history[..dropped_count];
         let first_uncovered = memory_entries.first_uncovered(dropped);
