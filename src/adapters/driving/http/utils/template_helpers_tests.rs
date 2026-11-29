@@ -1,5 +1,3 @@
-//! Tests for the shared `<option>` list renderer.
-
 use crate::adapters::driving::http::utils::template_helpers::select_options_html;
 use crate::adapters::driving::http::view_models::SelectOptionView;
 use crate::domain::model::settings::NarratorMode;

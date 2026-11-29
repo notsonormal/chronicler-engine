@@ -1,5 +1,3 @@
-//! Tests for `response.rs` HTTP response helpers
-
 use axum::http::StatusCode;
 
 use crate::adapters::driving::http::utils::response::{bad_request, html_escape, internal_error, ok};

@@ -1,5 +1,3 @@
-//! Unit tests for the SQLite migration chain — schema evolution on old DB shapes.
-
 use rusqlite::Connection;
 
 use super::plumbing::{migrate_up_to, run_migrations};
@@ -206,7 +204,7 @@ fn test_v22_backfills_swipe_inputs_from_replay_blob_and_drops_column() {
             None,
         ),
         (None, 0, None, None),
-        // corrupt blob: degrades to plain, mirroring the old parse-time behavior
+        // corrupt blob: degrades to plain
         (Some("{not json"), 0, None, None),
     ];
     for (idx, (blob, _, _, _)) in blobs.iter().enumerate() {

@@ -1,5 +1,3 @@
-//! Tests for `SettingsService`.
-
 use std::sync::Arc;
 
 use crate::adapters::driven::storage::Storage;

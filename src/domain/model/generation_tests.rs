@@ -1,5 +1,3 @@
-//! The plan rules of one request and the record one generation writes, one branch per test.
-
 use super::agent::Kind;
 use super::generation::{
     Generation, GenerationOrder, JobPlan, JobRequest, OptionsRun, PlanError, Place, StoryEnd,
@@ -48,8 +46,6 @@ fn swipe(text: &str, state: SwipeState) -> Swipe {
     Swipe::new(text, Maker::Narrator, state)
 }
 
-/// A story of two Messages. The last one is id 7 with two Swipes, the second one
-/// active, and the Message before it is id 6.
 fn tail_after_one_message(kind: MessageKind) -> Tail {
     let mut last = Message::new(
         MessageType::Narration,

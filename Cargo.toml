@@ -43,6 +43,7 @@ libc = "0.2"
 tower = "0.5"
 dotenv = "0.15.0"
 arch-lint = "0.4"
+toml = "0.8"
 syn = { version = "2.0", features = ["full", "visit"] }
 quote = "1.0"
 walkdir = "2.5"

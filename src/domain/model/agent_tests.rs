@@ -1,5 +1,3 @@
-//! Unit tests for the Role agent names and the Agent configuration
-
 use crate::domain::model::agent::{AgentConfig, Cast, Role, StoryMemoryHookInput};
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};

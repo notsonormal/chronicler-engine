@@ -1,5 +1,3 @@
-//! Settings HTTP handler tests.
-
 use std::sync::Arc;
 use axum::Form;
 use axum::extract::Path;

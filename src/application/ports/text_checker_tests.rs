@@ -1,9 +1,5 @@
-//! Tests for `TextChecker` port trait — polymorphism and dispatch.
-//!
-//! SCOPE GUARD: This file covers ONLY trait polymorphism. HarperTextChecker
-//! happy-path tests already exist at
-//! `src/adapters/driven/text_check/harper_text_checker_tests.rs` — do NOT
-//! duplicate them here.
+// This file covers only trait polymorphism. The Harper checker's happy-path tests live in
+// `src/adapters/driven/text_check/harper_text_checker_tests.rs`; do not duplicate them here.
 
 use std::sync::Arc;
 

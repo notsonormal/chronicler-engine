@@ -1,5 +1,3 @@
-//! The rules of the memory entries: the cover mark, the Messages no entry covers, and the list after a writer call.
-
 use super::memory_entry::{MemoryEntries, MemoryEntry};
 use super::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::default_story_row;

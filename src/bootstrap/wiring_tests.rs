@@ -1,5 +1,3 @@
-//! Unit tests for LLM provider composition through the public wiring API.
-
 use std::sync::Arc;
 
 use crate::adapters::driven::storage::Storage;

@@ -6,7 +6,7 @@ Source: the owner, 2026-11-29: "think about the slower guardrails, what value th
 
 - The guardrails step takes 25–35 s. Most of it is repeated parsing, not the checks themselves ([the slow tests](../assets/44-guardrail-value-audit/slow-tests.md)).
 - Because it is slow, `clippy` does not run it, and guardrail failures show only in the full gate ([retro-issue-bucket ticket 101](../../wayfinder-maps/retro-issue-bucket/issues/101-free-fn-guardrail-only-in-the-full-gate.md)).
-- The audit of 2026-11-28 checked whether the guardrails fire correctly, not what they are worth: issues [24](../pending/24-bug-guardrail-severity-is-not-wired-to-behaviour.md), [25](../pending/25-bug-two-doc-rules-disagree-about-a-test-file-anchor.md), [26](../pending/26-chore-dead-entries-in-the-guardrail-registers.md) and [27](../pending/27-note-guardrail-audit-claims-that-did-not-hold.md).
+- The audit of 2026-11-28 checked whether the guardrails fire correctly, not what they are worth: issues [24](../pending/24-bug-guardrail-severity-is-not-wired-to-behaviour.md), [25](25-bug-two-doc-rules-disagree-about-a-test-file-anchor.md), [26](../pending/26-chore-dead-entries-in-the-guardrail-registers.md) and [27](../pending/27-note-guardrail-audit-claims-that-did-not-hold.md).
 - The "delete half" track of the ambition audit left the guardrail tier (about 8,200 lines, 309 tests) as an owner decision ([its report](../assets/ambition-audit-2026-11-28/02-delete-half/report.md), decision 2).
 
 ## Steps

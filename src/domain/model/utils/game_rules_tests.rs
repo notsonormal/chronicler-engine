@@ -1,5 +1,3 @@
-//! Tests for `utils/game_rules.rs` game rules.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -173,7 +171,6 @@ fn requirement(operator: ComparisonOperator, threshold: u32) -> TriggerRequireme
     }
 }
 
-/// One generated Trigger, and whether the encounters already hold it fired.
 fn trigger_shapes() -> impl Strategy<Value = (Trigger, bool)> {
     (
         any::<bool>(),

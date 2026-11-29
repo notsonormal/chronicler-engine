@@ -372,26 +372,19 @@ python build.py clippy > tmp/build-<tag>.out 2>&1
 tail -n 10 "$(sed -n 's/^Full build log: //p' tmp/build-<tag>.out | head -1)"
 ```
 
-| Command | Covers | Warm cost |
+| Command | Use it for | Cost |
 |---|---|---|
-| `python build.py clippy` | Formatting check (`cargo fmt --check`), then compile and lint of all targets with warnings as errors, then the test file rules (`check_test_structure.py`) and the guardrails step | ~39 s (sum of its step times, two runs since 2026-11-29) |
-| `python build.py test-pattern "<pattern>"` | Tests whose name contains the pattern (a substring, not a regex), in every test binary | ~3 s, depends on the pattern |
-| `python build.py test-pattern "<pattern>" --test-target <name>` | Tests whose name matches the pattern, in one test binary (`--test <name>`, or `--test-target lib` for the lib unit tests). Only that binary is rebuilt | ~6 s after a one-line edit |
-| `python build.py integration` | Every test binary, lib unit tests included, except browser, architecture and guardrails | ~77 s |
-| `python build.py guardrails` | The architecture and guardrails test binaries | ~13 s (step time, two runs since 2026-11-29) |
-| `python build.py browser` | The browser (Playwright) binary only | ~255 s (one run since 2026-11-01) |
-| `python build.py --no-browser` | The full gate without the browser tier | ~120 s |
-| `python build.py` | The full gate. It installs git hooks and removes safe-to-lose linked worktrees. Then fmt and the two doc generators (`guardrails.md`, `http_routes.md`) run. These steps rewrite tracked files (`--no-fmt` skips fmt and only checks the two docs). After that, data, doc and structure checks, Python tests, pi extension tests, clippy, the duplicate-code gate, guardrails, integration, browser and packaging run | ~370 s |
-| `python build.py duplicates` | jscpd clones of the files changed against `main`, production first. It fails on a new production clone. `--all` lists the whole repo. The rule and the accept mark are in `docs/diataxis/reference/coding_standards/guardrails.md` | ~2 s (one run since 2026-11-14) |
-| `python build.py validate-docs` | Markdown docs and DOC anchors under `docs/`, and the source paths that `AGENTS.md`, `tests/AGENTS.md` and the other root docs name | <1 s |
-| `python build.py vale` | Vale prose rules on `docs/` and the root docs. Sentences over 25 words, paragraphs over six sentences and semicolons fail the step. The `build.py` docstring has the install command | <1 s |
-| `python build.py run` | Builds and runs the dev server | see `ENVIRONMENT.md` |
+| `python build.py clippy` | fmt check, lint with warnings as errors, then the guardrails | under a minute |
+| `python build.py test-pattern "<pattern>" [--test-target <name>]` | Tests whose name contains the pattern. `--test-target` rebuilds one test binary only (`lib` for the unit tests in `src/`) | seconds |
+| `python build.py guardrails` | The architecture and guardrails binaries | seconds |
+| `python build.py integration` | Every test binary except browser, architecture and guardrails | 1–2 min |
+| `python build.py --no-browser` | The full gate without the browser tier | about 2 min |
+| `python build.py browser` | The browser (Playwright) binary only | about 4 min |
+| `python build.py` | The full gate. It rewrites tracked files (fmt and the generated docs) | about 6 min |
+| `python build.py run` | The dev server | see `ENVIRONMENT.md` |
 
-Warm cost is the median of the passing runs in `logs/build_history.txt` from 2026-11-14 to 2026-11-28, including runs after a Rust edit. A duration is wall time, so it includes any wait for the build slot that other checkouts hold. A row with a "one run since" note rests on that one passing run. A row with a "step time" note gives the step time from the build log, which leaves out the wait for the build slot.
 
-A run with no Rust change is faster (`ENVIRONMENT.md`, *Typical gate cost*). A narrow loop with `--test-target` does not compile the other test binaries. So a change to a shared API shows in `clippy` or in the full gate instead.
-
-`python build.py --help` lists every subcommand and flag. `ENVIRONMENT.md`: read it when a build or test run is slow, waits for the build slot, or runs out of memory. It also says where the dev server keeps its DB and reads its data.
+`python build.py --help` lists every subcommand and flag. Read `ENVIRONMENT.md` when a build is slow, waits for the build slot, or runs out of memory. It also says where the dev server keeps its DB and data.c
 
 ## Agent Skills
 

@@ -4,13 +4,17 @@ use syn::spanned::Spanned;
 
 use crate::{ParsedFile, Violation};
 
-const MODULE_DOC_EXEMPTIONS: &[&str] = &["lib.rs", "main.rs", "test_support/"];
+const MODULE_DOC_EXEMPT_FILES: &[&str] = &["lib.rs", "main.rs"];
+const MODULE_DOC_EXEMPT_PREFIXES: &[&str] = &["test_support/"];
 
 fn is_module_doc_exempt(path: &str) -> bool {
     let normalized = path.replace('\\', "/");
-    MODULE_DOC_EXEMPTIONS
-        .iter()
-        .any(|exempt| normalized.contains(exempt))
+    // The sweep of `src/` names a file by its path under `src/`. A test may pass the path with the `src/` prefix.
+    let under_src = normalized.strip_prefix("src/").unwrap_or(&normalized);
+    MODULE_DOC_EXEMPT_FILES.contains(&under_src)
+        || MODULE_DOC_EXEMPT_PREFIXES
+            .iter()
+            .any(|prefix| under_src.starts_with(prefix))
 }
 
 fn extract_doc_anchor_path(line: &str) -> Option<&str> {
@@ -33,25 +37,42 @@ fn is_test_file(path: &str) -> bool {
         || path.starts_with("tests\\")
 }
 
-/// Enforces module-level doc-anchor standards on production files and rejects DOC anchors
-/// in test files. A file under `tests/` also needs its one-line `//!` module header.
+/// Enforces the module-doc standards: a DOC anchor on each production file, no anchor in a test file, and no `//!` header in a unit-test file of `src/`.
 pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
 
     if is_test_file(path) {
-        if let Some(first_line) = content.lines().next() {
-            if first_line.trim().starts_with("//! [DOC:") {
-                violations.push(Violation::error(
-                    path,
-                    1,
-                    format!(
-                        "Test file `{path}` has a DOC anchor. Test files must use a plain `//! <summary>` line only."
-                    ),
-                ));
-            }
+        if let Some((index, _)) = content
+            .lines()
+            .enumerate()
+            .find(|(_, line)| !line.trim().is_empty())
+            .filter(|(_, line)| line.trim().starts_with("//! [DOC:"))
+        {
+            violations.push(Violation::error(
+                path,
+                index + 1,
+                format!(
+                    "Test file `{path}` has a DOC anchor. A test file never carries a DOC anchor."
+                ),
+            ));
+            return violations;
         }
         if path.starts_with("tests/") {
             violations.extend(test_module_header(path, content));
+        } else if let Some((index, _)) = content
+            .lines()
+            .enumerate()
+            .find(|(_, line)| !line.trim().is_empty())
+            .filter(|(_, line)| line.trim_start().starts_with("//!"))
+        {
+            violations.push(Violation::error(
+                path,
+                index + 1,
+                format!(
+                    "Unit-test file `{path}` starts with a `//!` header. Unit-test files carry no `//!` header: \
+                     the file is found by its source file. If a note is needed, write a plain `//` comment that gives a reason."
+                ),
+            ));
         }
         return violations;
     }
@@ -254,9 +275,6 @@ pub fn check_file_length(path: &str, content: &str) -> Vec<Violation> {
     violations
 }
 
-/// A file under `tests/` has a single-line `//!` summary on the first non-blank line:
-/// either `//! <summary>` on line 1 (no DOC anchor), or `//! [DOC: <path>]`
-/// followed by `//! <summary>`. Continuation lines are rejected.
 fn test_module_header(path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
 
@@ -292,68 +310,24 @@ fn test_module_header(path: &str, content: &str) -> Vec<Violation> {
         return violations;
     }
 
-    let summary_line_idx = if l1_text.starts_with("[DOC:") {
-        let Some(next_non_blank) = lines
-            .iter()
-            .enumerate()
-            .skip(first_idx + 1)
-            .find(|(_, ln)| !ln.trim().is_empty())
-            .map(|(i, _)| i)
-        else {
-            violations.push(Violation::warn(
-                path,
-                first_idx + 2,
-                format!("Test file `{path}` has a DOC anchor but no `//!` summary line after it."),
-            ));
-            return violations;
-        };
+    if l1_text.is_empty() || l1_text.len() < 6 {
+        violations.push(Violation::warn(
+            path,
+            first_idx + 1,
+            format!(
+                "Test file `{path}` has an empty or trivial summary. \
+                 Describe what this file tests in plain language."
+            ),
+        ));
+        return violations;
+    }
 
-        let next_line = lines[next_non_blank];
-        let next_text = next_line.strip_prefix("//!").unwrap_or("").trim();
-
-        if !next_line.trim_start().starts_with("//!") {
-            violations.push(Violation::warn(
-                path,
-                next_non_blank + 1,
-                format!("Test file `{path}` has a DOC anchor but no `//!` summary line after it."),
-            ));
-            return violations;
-        }
-
-        if next_text.is_empty() || next_text.len() < 6 {
-            violations.push(Violation::warn(
-                path,
-                next_non_blank + 1,
-                format!(
-                    "Test file `{path}` has an empty or trivial summary. \
-                     Describe what this file tests in plain language."
-                ),
-            ));
-            return violations;
-        }
-
-        next_non_blank
-    } else {
-        if l1_text.is_empty() || l1_text.len() < 6 {
-            violations.push(Violation::warn(
-                path,
-                first_idx + 1,
-                format!(
-                    "Test file `{path}` has an empty or trivial summary. \
-                     Describe what this file tests in plain language."
-                ),
-            ));
-            return violations;
-        }
-        first_idx
-    };
-
-    let next_line = lines.get(summary_line_idx + 1);
+    let next_line = lines.get(first_idx + 1);
     if let Some(line) = next_line {
         if !line.trim().is_empty() && line.trim_start().starts_with("//!") {
             violations.push(Violation::warn(
                 path,
-                summary_line_idx + 2,
+                first_idx + 2,
                 format!(
                     "Test file `{path}` has a multi-line `//!` summary block. \
                      Multi-line summaries are not allowed; condense to a single line."

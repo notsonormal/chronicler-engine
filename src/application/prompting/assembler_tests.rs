@@ -1,5 +1,3 @@
-//! Seam contract of the PromptAssembler, the pure box that turns one prompt context into the prompt of one call.
-
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS, SAFETY_MARGIN_TOKENS,
 };
@@ -146,7 +144,6 @@ impl Fixture {
             .collect()
     }
 
-    /// Entries whose text holds a newline, so a cut in the middle of one would show.
     fn multiline_history_of(&self, count: usize) -> Vec<StoryRow> {
         self.history_of(count)
             .into_iter()
@@ -187,7 +184,6 @@ impl Fixture {
 
 trait PromptText {
     fn system_prompt(&self) -> String;
-    /// One flat text, for a check on where a layer stands in the order.
     fn user_prompt(&self) -> String;
 }
 
@@ -1513,7 +1509,6 @@ const MEMORY_HEAD: &str = "Past scenes, oldest first. Each entry records what ha
 const INNKEEPER_PROMISE: &str = "The innkeeper promised a room for three nights.";
 /// The error of the room that `unreserved_history_space` measures from a prompt, in tokens.
 const ROOM_MEASURE_TOLERANCE_TOKENS: usize = 24;
-/// The tokens of the longest memory entry that the space cases render.
 const LONGEST_SCENE_TOKENS: usize = 60;
 
 fn memory_entry(from: u64, to: u64, what_happened: &str) -> MemoryEntry {
@@ -1532,7 +1527,6 @@ fn innkeeper_scene() -> MemoryEntries {
     MemoryEntries::new(vec![memory_entry(1, 4, INNKEEPER_PROMISE)])
 }
 
-/// `count` entries whose text names their number, oldest first.
 fn numbered_scenes(count: u64) -> MemoryEntries {
     MemoryEntries::new(
         (0..count)
@@ -1588,8 +1582,6 @@ fn unreserved_history_space(fixture: &Fixture, budget: TokenBudget) -> usize {
     budget.history_space(system_tokens, fixed_tokens)
 }
 
-/// A window with a long story, a list that passes its space, and the history size that
-/// the case sets.
 const LARGE_WINDOW_HISTORY_TOKENS: u32 = 4_000;
 
 fn large_window() -> TokenBudget {

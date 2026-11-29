@@ -1,5 +1,3 @@
-//! Unit tests for GameCatalogue.
-
 use std::sync::Arc;
 
 use crate::application::errors::ApplicationError;
@@ -376,7 +374,6 @@ fn test_reset_propagates_persist_failure() {
         .create_game(&data.world_key(), &data.persona.key)
         .expect("test setup: create_game should succeed");
 
-    // The reset's create unit fails on the opening Message it writes.
     handle.set_write(
         TxWrite::InsertMessage,
         TestOverride::internal("simulated opening message failure"),

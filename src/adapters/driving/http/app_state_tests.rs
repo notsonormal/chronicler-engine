@@ -1,5 +1,3 @@
-//! Unit tests for AppState helpers.
-
 use std::sync::Arc;
 
 use chrono::Utc;

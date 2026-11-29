@@ -1,6 +1,6 @@
 # A unit-test file carries no `//!` header, and a guardrail fails one that does
 
-Source: the owner, 2026-11-29. It also absorbs [issue 25](../pending/25-bug-two-doc-rules-disagree-about-a-test-file-anchor.md), whose two defects sit in the same rule.
+Source: the owner, 2026-11-29. It also absorbs [issue 25](../closed/25-bug-two-doc-rules-disagree-about-a-test-file-anchor.md), whose two defects sit in the same rule.
 
 ## Why
 
@@ -40,3 +40,17 @@ Then move issue 25 to `closed/` with `python scripts/move_issue.py 25 closed`, w
 - Any comment inside a test body.
 
 Do not commit.
+
+## Closing comment (2026-11-29)
+
+Built.
+
+- `CODING_STANDARDS.md` ("Code comments") says a unit-test file starts with no `//!` line, gives the reason, and keeps the `tests/` header rule. The comment-fixer skill carve-out now says "module summaries of a production file".
+- `check_doc_standards` (`tests/infrastructure/guardrails/structure.rs`) raises an error for a `src/**/*_tests.rs` file whose first non-blank line starts with `//!`. The DOC-anchor message no longer tells a writer to add a summary. A DOC anchor in a `tests/` file returns at once, so only the anchor rule speaks.
+- Probe before: `//! probe summary` at the top of `src/application/agents/runner_tests.rs` passed `python build.py guardrails` (log `logs/build_20261129_175432_3549458.log`, `[OK]` guardrail tests). Probe after the new rule, before the strip: the sweep failed on the probe and the 47 headers (48 errors, `logs/build_20261129_180003_3578287.log`). The probe file is restored.
+- 47 unit-test files lost their `//!` block. Two keep a plain `//` comment with a real reason: `ports/text_checker_tests.rs` (scope guard) and `narration/narrator_tests.rs` (the prompt is the `PromptAssembler` contract). All 92 unit-test files in `src/` now start with no `//!`.
+- Issue 25: the DOC branch of `test_module_header` is gone. `is_module_doc_exempt` compares exact files (`lib.rs`, `main.rs`) and the `test_support/` prefix. Detection tests are in `structure_tests.rs` (header fails or passes, plain `//` comment passes, `src/domain/mylib.rs` is not exempt). Issue 25 is in `closed/`.
+- The structure block of `AGENTS.md` did not change. Final run: `python build.py --no-browser`, all `[OK]`, 250 guardrail tests and 1763 integration tests passed (`logs/build_20261129_182358_3693224.log`).
+
+- 2026-11-29 (chief of staff): correction to the closing comment above. After the doc review and the code review, the carve-out line of the comment-fixer skill reads "the one `//!` summary line of a production file in `src/`, or of a file under `tests/`". It does not read "module summaries of a production file".
+- 2026-11-29 (chief of staff): the owner ruled that `CODING_STANDARDS.md` needs no new sentence. Its line "Every file in `src/` (excluding `*_tests.rs` unit tests …) has:" already covers the rule, and the guardrail enforces it.

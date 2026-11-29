@@ -39,6 +39,6 @@ Three causes (known):
 
 ## Not in scope
 
-- The arch-lint search: [issue 47](47-task-arch-lint-searches-only-src.md), which comes first.
+- The arch-lint search: [issue 47](../closed/47-task-arch-lint-searches-only-src.md), which comes first.
 
 Do not commit.

@@ -1,5 +1,3 @@
-//! Tests for `ApplicationError::IntoResponse` mapping.
-
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 

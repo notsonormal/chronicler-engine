@@ -1,5 +1,3 @@
-//! Seam contract of the Options Agent, the Agent of the end-of-Job hook.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 

@@ -1,5 +1,3 @@
-//! Tests for `PromptPresetService`.
-
 use std::sync::Arc;
 
 use crate::application::errors::ApplicationError;

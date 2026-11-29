@@ -1,5 +1,3 @@
-//! Unit tests for the transport's "what counts as an answer" rule.
-
 use crate::adapters::driven::llm::transport::utils::response::{parse_chat_response, ChatAnswer};
 use crate::error::{EngineError, LlmFailure};
 

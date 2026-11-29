@@ -1,5 +1,3 @@
-//! Tests for `view_models.rs` markdown → HTML pipeline.
-
 use pulldown_cmark::{CowStr, Event};
 
 use crate::adapters::driving::http::utils::view_models::{

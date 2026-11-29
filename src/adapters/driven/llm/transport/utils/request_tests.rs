@@ -1,7 +1,3 @@
-//! The seam contract of the LLM transport request side: one
-//! `call_chat_completions` call sends one chat-completions request. The stub
-//! endpoint shows what the transport puts on the wire.
-
 use serde_json::{json, Value};
 
 use crate::adapters::driven::llm::transport::{
@@ -12,7 +8,6 @@ use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::settings::ReasoningEffort;
 use crate::test_support::chat_completions_mock::ChatCompletionsMock;
 
-/// A call that sets no sampler and no custom parameter.
 fn plain_call() -> CallSettings {
     CallSettings {
         max_tokens: 1024,
@@ -20,7 +15,6 @@ fn plain_call() -> CallSettings {
     }
 }
 
-/// The mock's address, with no key, no title and no session.
 fn plain(mock: &ChatCompletionsMock) -> ChatCompletionsEndpoint<'_> {
     ChatCompletionsEndpoint {
         base_url: &mock.base_url,

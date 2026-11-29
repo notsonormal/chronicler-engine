@@ -1,5 +1,3 @@
-//! Tests for `TextCheckService` orchestrator.
-
 use std::sync::{Arc, Mutex};
 use std::collections::VecDeque;
 

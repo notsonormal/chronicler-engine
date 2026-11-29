@@ -1,5 +1,3 @@
-//! The page rules of the saved Games.
-
 use super::saved_games_page::{SavedGamesPage, SAVED_GAMES_PAGE_SIZE};
 
 #[test]

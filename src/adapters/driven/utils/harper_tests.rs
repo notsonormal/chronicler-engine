@@ -1,5 +1,3 @@
-//! Tests for `harper.rs` text-check adapter boundary helpers.
-
 use harper_core::linting::{Lint, Suggestion};
 use harper_core::Span;
 
@@ -35,16 +33,12 @@ fn char_span_to_byte_span_ascii_identity() {
 
 #[test]
 fn char_span_to_byte_span_multibyte_boundary() {
-    // 'é' is 2 bytes; 'a' is 1.
-    // char indices: 0='a', 1='é', 2='b', 3='c'
-    // byte indices: 0='a', 1-2='é', 3='b', 4='c'
     assert_eq!(char_span_to_byte_span("aébc", 1..3), 1..4);
     assert_eq!(char_span_to_byte_span("aébc", 0..1), 0..1);
 }
 
 #[test]
 fn char_span_to_byte_span_end_beyond_text_defaults_to_text_len() {
-    // char end not found → defaults to text.len()
     assert_eq!(char_span_to_byte_span("ab", 0..5), 0..2);
 }
 
@@ -67,8 +61,6 @@ fn apply_suggestions_replaces_text_in_span() {
 
 #[test]
 fn apply_suggestions_applies_non_overlapping_lints() {
-    // Reverse-sort by span.start means later-span-first application; for
-    // non-overlapping spans either order yields the same result.
     let lints = [
         lint_with(Span::new(0, 1), Suggestion::ReplaceWith(vec!['H'])),
         lint_with(Span::new(6, 7), Suggestion::ReplaceWith(vec!['W'])),
@@ -78,7 +70,7 @@ fn apply_suggestions_applies_non_overlapping_lints() {
 
 #[test]
 fn apply_suggestions_skips_out_of_bounds_spans() {
-    // Stale-lint guard: span.end > chars.len() should be skipped, not panic.
+    // Stale-lint guard: a span past the end of the text is skipped, not a panic.
     let lints = [
         lint_with(
             Span::new(0, 5),

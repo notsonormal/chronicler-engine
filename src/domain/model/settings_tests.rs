@@ -1,5 +1,3 @@
-//! Tests for settings and configuration types.
-
 use std::str::FromStr;
 
 use crate::domain::model::agent::Role;

@@ -1,5 +1,3 @@
-//! The rules of a starting state.
-
 use std::collections::HashMap;
 
 use crate::domain::model::character::CharacterCard;

@@ -1,5 +1,3 @@
-//! Tests for the Character transitions the Game rules derive from a Quantifier result.
-
 use super::quantifier::{CharacterTransitions, CharacterTransitionType, QuantifierResult};
 use crate::test_support::fixtures::TestCharacter;
 

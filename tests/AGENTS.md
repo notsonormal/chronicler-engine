@@ -142,7 +142,7 @@ Recurring HTTP/spec-test seams — the exemplar file is the documentation. Keep 
       - `http_requests.rs` — HTTP request plumbing for the http test binary: POST builders, body readers, and the waits for a Job to end (`wait_idle`, `wait_settled`, `wait_for_jobs`).
       - `mod.rs` — Concept modules for the HTTP test binary's shared surface (requests, fixtures, assertions, app wiring).
 - **infrastructure/**
-    - `architecture.rs` — Architecture guardrail tests using arch-lint. They fail the build on any violation defined in `arch-lint.toml`. Run them with `cargo nextest run --test architecture`.
+    - `architecture.rs` — Architecture guardrail test using arch-lint. It fails the build on any violation defined in `arch-lint.toml`. Run it with `cargo nextest run --test architecture`.
     - **guardrails/**
       - `answer_words.rs` — Answer-words guardrails: every `post` route of the router has a row in the words table. Every request path that a template or the shell names matches a row. No `post` handler returns a plain `Html<String>`.
       - `answer_words_tests.rs` — Detection tests for the answer-words guardrails.

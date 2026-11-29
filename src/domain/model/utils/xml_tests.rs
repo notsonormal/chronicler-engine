@@ -1,5 +1,3 @@
-//! Tests for `utils/xml.rs` XML formatting helpers.
-
 use crate::domain::model::utils::xml::wrap_xml;
 
 #[test]

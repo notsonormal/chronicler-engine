@@ -1,5 +1,3 @@
-//! Seam contract of the Quantifier, the after-narration hook's Agent.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 

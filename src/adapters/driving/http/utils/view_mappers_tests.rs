@@ -1,5 +1,3 @@
-//! Tests for `view_mappers.rs` domain → view aggregators.
-
 use std::collections::HashMap;
 
 use crate::adapters::driving::http::utils::view_mappers::games_per_world;

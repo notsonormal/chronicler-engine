@@ -1,5 +1,3 @@
-//! Tests for `PersonaCatalogue`.
-
 use std::sync::Arc;
 
 use crate::application::persona_catalogue::PersonaCatalogue;

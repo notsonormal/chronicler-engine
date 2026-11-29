@@ -37,12 +37,77 @@ fn test_check_doc_standards_rejects_forbidden_anchor() {
 }
 
 #[test]
-fn test_check_doc_standards_test_file_no_anchor_ok() {
+fn test_check_doc_standards_test_file_rejects_a_doc_anchor_after_a_blank_line() {
+    for path in ["src/narrative/parser_tests.rs", "tests/http/actions.rs"] {
+        let violations = check_doc_standards(
+            path,
+            "\n//! [DOC: docs/diataxis/reference/narrative/prompt_system.md]\nuse super::*;\n",
+        );
+        assert_eq!(violations.len(), 1, "{path}");
+        assert_eq!(violations[0].line, 2);
+        assert!(violations[0].message.contains("never carries a DOC anchor"));
+    }
+}
+
+#[test]
+fn test_check_doc_standards_unit_test_file_without_header_ok() {
+    let violations = check_doc_standards("src/narrative/parser_tests.rs", "use super::*;\n");
+    assert_eq!(violations.len(), 0);
+}
+
+#[test]
+fn test_check_doc_standards_unit_test_file_rejects_a_summary_header() {
     let violations = check_doc_standards(
         "src/narrative/parser_tests.rs",
-        "//! Narrative parser tests\n",
+        "\n//! Narrative parser tests\nuse super::*;\n",
+    );
+    assert_eq!(violations.len(), 1);
+    assert_eq!(violations[0].line, 2);
+    assert!(
+        violations[0]
+            .message
+            .contains("src/narrative/parser_tests.rs")
+    );
+    assert!(violations[0].message.contains("carry no `//!` header"));
+    assert!(violations[0].message.contains("plain `//` comment"));
+}
+
+#[test]
+fn test_check_doc_standards_unit_test_file_allows_a_plain_comment() {
+    let violations = check_doc_standards(
+        "src/narrative/parser_tests.rs",
+        "// The parser keeps a trailing tag, which these cases rely on.\nuse super::*;\n",
     );
     assert_eq!(violations.len(), 0);
+}
+
+#[test]
+fn test_check_doc_standards_exempts_exact_files_and_a_prefix_only() {
+    let header = "//! Helper summary\n";
+    assert_eq!(check_doc_standards("src/lib.rs", header).len(), 0);
+    assert_eq!(check_doc_standards("src/main.rs", header).len(), 0);
+    assert_eq!(
+        check_doc_standards("src/test_support/fixtures.rs", header).len(),
+        0
+    );
+    assert_eq!(
+        check_doc_standards("test_support/fixtures.rs", header).len(),
+        0
+    );
+    assert_eq!(check_doc_standards("lib.rs", header).len(), 0);
+}
+
+#[test]
+fn test_check_doc_standards_does_not_exempt_a_file_that_ends_like_an_exempt_one() {
+    for path in [
+        "src/domain/mylib.rs",
+        "src/domain/remain.rs",
+        "src/domain/not_test_support/x.rs",
+    ] {
+        let violations = check_doc_standards(path, "//! Summary only\n");
+        assert_eq!(violations.len(), 1, "{path}");
+        assert!(violations[0].message.contains("DOC anchor"), "{path}");
+    }
 }
 
 #[test]
@@ -108,7 +173,6 @@ fn test_check_file_length_boundary_exactly_2000_ok() {
 
 #[test]
 fn test_check_file_length_counts_non_blank_only() {
-    // 100 code lines + 500 blank/whitespace lines => only 100 non-blank.
     let mut body = String::new();
     for _ in 0..100 {
         body.push_str("fn x() {}\n");
@@ -191,9 +255,6 @@ fn test_check_browser_interactions_use_htmx_settle_rejects_raw_click() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_scans_by_path_not_marker() {
-    // The exemption is by path: a tier-3 file that never mentions
-    // `with_test_page` (e.g. under a renamed entry-point builder) is still
-    // scanned, so the ban cannot silently escape.
     let content = "custom_entry(|page, _| async move {\n    \
                    page.locator(\"#x\").await.click(None).await;\n});\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/worlds.rs", content);
@@ -202,8 +263,6 @@ fn test_check_browser_interactions_use_htmx_settle_scans_by_path_not_marker() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_rejects_raw_set_checked() {
-    // A checkbox with `hx-trigger="change"` would recreate the
-    // lost-interaction race, so checkbox toggles are banned like clicks.
     let content = "with_test_page(x, y, z, |page, _| async move {\n    \
                    page.locator(\"#c\").await.set_checked(true, None).await;\n});\n";
     let violations =
@@ -215,9 +274,6 @@ fn test_check_browser_interactions_use_htmx_settle_rejects_raw_set_checked() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_allows_trailing_marker() {
-    // The marker is a trailing comment on the flagged line, with the why
-    // inline: the checked element carries no hx attribute, so no settle
-    // exists to wait for.
     let content = "with_test_page(x, y, z, |page, _| async move {\n    \
                    page.locator(\"#c\").await.set_checked(true, None).await // settle-guard-exempt: input carries no hx-trigger; form posts via the gated Save click.\n});\n";
     let violations =
@@ -227,8 +283,6 @@ fn test_check_browser_interactions_use_htmx_settle_allows_trailing_marker() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_marker_does_not_leak_to_next_line() {
-    // A marker suppresses only its own line: a marker-only comment cannot
-    // whitewash a banned interaction that follows it.
     let content = "with_test_page(x, y, z, |page, _| async move {\n    \
                    // settle-guard-exempt: (unrelated note)\n    \
                    page.locator(\"#x\").await.click(None).await;\n});\n";
@@ -238,8 +292,6 @@ fn test_check_browser_interactions_use_htmx_settle_marker_does_not_leak_to_next_
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_check_substring_needs_the_dot() {
-    // `.check(` bans the playwright check call, not every name ending in
-    // `_check(`: the dot is part of the match.
     let content = "with_test_page(x, y, z, |page, _| async move {\n    \
                    post_action_check(&app, \"/options\").await;\n});\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/worlds.rs", content);
@@ -282,9 +334,6 @@ fn test_check_browser_interactions_use_htmx_settle_allows_gated_helpers() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_exempts_stub_tier() {
-    // The stub tier drives a stub with no htmx swap lifecycle: raw clicks
-    // are legitimate there. The exemption is by path, not by the absence of a
-    // `with_test_page` mention — the content here carries both.
     let content = "with_test_page(a, b, c, |page, _| async move {\n    \
                    page.locator(\"#x\").await.click(None).await;\n});\n";
     let violations =

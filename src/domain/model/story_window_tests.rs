@@ -1,5 +1,3 @@
-//! The room headers of a story window.
-
 use super::story_window::StoryWindow;
 
 fn names(names: &[Option<&str>]) -> Vec<Option<String>> {

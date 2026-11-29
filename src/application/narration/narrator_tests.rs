@@ -1,6 +1,5 @@
-//! Seam contract of the Narrator, the box that turns a generation into one prompt and one call.
-//! The prompt itself is the `PromptAssembler` contract (`prompting/assembler_tests.rs`).
-//! These cases pin only what the Narrator decides.
+// The prompt itself is the `PromptAssembler` contract (`prompting/assembler_tests.rs`).
+// These cases pin only what the Narrator decides.
 
 use std::sync::Arc;
 
@@ -73,7 +72,6 @@ struct Fixture {
     characters: Vec<CharacterCard>,
     present: Vec<CharacterCard>,
     history: Vec<StoryRow>,
-    /// The story ends with the player's typed Input, which the Retry of a typed Input repeats.
     tail: Tail,
 }
 

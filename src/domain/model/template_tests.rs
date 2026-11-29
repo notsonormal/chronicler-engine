@@ -1,5 +1,3 @@
-//! Tests for template placeholder substitution
-
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::template::TemplateVars;
 

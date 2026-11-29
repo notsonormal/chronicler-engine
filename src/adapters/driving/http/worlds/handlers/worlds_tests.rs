@@ -1,5 +1,3 @@
-//! Worlds HTTP handler tests.
-
 use axum::extract::Path;
 use axum::http::StatusCode;
 
@@ -109,8 +107,6 @@ async fn test_world_posture_omitted_field_keeps_stored_value() {
     assert_eq!(saved.status, StatusCode::OK);
     assert_eq!(saved.body, "", "a saved posture answers nothing");
 
-    // Only the tense is posted; mode and perspective must keep their
-    // stored values (the posture endpoint patches per-field).
     let saved = post_posture(
         &state,
         "posture_world",
@@ -148,8 +144,7 @@ fn test_world_form_options_always_on_checkbox_grammar() {
     let form: WorldForm = serde_urlencoded::from_str(checked).unwrap();
     assert!(form.options_always_on);
 
-    // Unchecked checkbox posts nothing for the field; serde default fills
-    // false (same grammar as the PresetForm allowed-mode flags).
+    // An unchecked checkbox posts nothing for the field.
     let unchecked = "key=w&name=N&description=D&global_rules=&map_json={}&scenarios_json=[]";
     let form: WorldForm = serde_urlencoded::from_str(unchecked).unwrap();
     assert!(!form.options_always_on);
@@ -174,8 +169,7 @@ async fn test_update_world_handler_flips_options_always_on_from_form() {
         form
     };
 
-    // Absent checkbox (unchecked save) resets to false — the absent→reset
-    // contract shared with the posture fields.
+    // An unchecked save posts no field and resets it to false.
     update_world_handler(
         axum::extract::State(state.clone()),
         axum::extract::Path("toggle_world".to_string()),

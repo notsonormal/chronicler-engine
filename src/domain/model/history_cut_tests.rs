@@ -1,5 +1,3 @@
-//! The rules of the history cut, and of the story memory writer calls of a cut.
-
 use super::history_cut::{HistoryBlock, HistoryCut, LeavingMessages};
 use super::memory_entry::{MemoryEntries, MemoryEntry};
 use super::state::message_types::{MessageType, StoryRow};

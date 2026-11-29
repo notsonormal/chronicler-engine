@@ -1,5 +1,3 @@
-//! Tests for options output parsing (both seeded prompt shapes).
-
 use crate::application::agents::options::utils::parser::parse_options;
 
 #[test]
@@ -65,7 +63,6 @@ fn parses_suggestion_tags_case_insensitive_and_multiline() {
 
 #[test]
 fn first_matching_strategy_wins_no_shape_mixing() {
-    // Tags present: numbered lines inside or outside the tags are ignored.
     let response = "<suggestion>Tag option</suggestion>\n1. Numbered option";
     assert_eq!(parse_options(response, 3), vec!["Tag option".to_string()]);
 }
@@ -105,7 +102,6 @@ fn empty_tag_bodies_are_skipped() {
 
 #[test]
 fn zero_count_still_returns_one_option() {
-    // Defensive: a zero count would silently drop every option.
     let response = "<suggestion>Only</suggestion>";
     assert_eq!(parse_options(response, 0), vec!["Only".to_string()]);
 }

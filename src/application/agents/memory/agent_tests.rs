@@ -1,5 +1,3 @@
-//! Seam contract of the story memory writer, the before-narration hook's Agent.
-
 use std::sync::Arc;
 
 use serde_json::json;
@@ -138,7 +136,6 @@ fn failure_of(model: ScriptedModel) -> (EngineError, usize) {
     (error, model.calls().len())
 }
 
-/// The records of the calls that one run of the writer makes, oldest first. The run may fail.
 fn recorded_run(model: ScriptedModel) -> Vec<LlmMessage> {
     let storage = Arc::new(Storage::new_in_memory());
     let rows = leaving();
@@ -571,9 +568,8 @@ fn test_a_good_second_try_is_recorded_after_the_refused_one() {
 
 const MEASURED_ANSWERS: &str = include_str!("measured_answers.json");
 
-/// One complete writer answer that a measuring run recorded: the Messages the call held,
-/// the raw answer, and the scenes the Python reader that the run was checked with kept
-/// from it.
+/// One writer answer from a measuring run: the Messages the call held, the raw answer,
+/// and the scenes the Python reader kept from it.
 #[derive(serde::Deserialize)]
 struct MeasuredAnswer {
     first: u64,
@@ -583,7 +579,7 @@ struct MeasuredAnswer {
     recorded_entries: Vec<serde_json::Value>,
 }
 
-/// The recorded answers that end normally. A cut-off answer has its own case.
+/// Only the answers that end normally: a cut-off answer has its own case.
 fn measured_answers() -> Vec<MeasuredAnswer> {
     serde_json::from_str(MEASURED_ANSWERS).expect("the measured answers are JSON")
 }

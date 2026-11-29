@@ -1,5 +1,3 @@
-//! The rules a `Tail` derives from the end of the story.
-
 use super::message::{Maker, Message, Swipe, SwipeAt};
 use super::state::message_types::{MessageKind, MessageType};
 use super::state::movement::MovementState;

@@ -1,7 +1,3 @@
-//! The seam contract of the chat-completions provider: a connection goes in
-//! through `from_config`, one `complete` call goes out to a chat-completions
-//! endpoint. The stub endpoint shows what the provider puts on the wire.
-
 use crate::domain::model::prompt_part::PromptPart;
 use crate::adapters::driven::llm::providers::chat_completions::ChatCompletionsBackend;
 use crate::application::ports::llm_provider::LlmProvider;
@@ -26,7 +22,6 @@ fn connection_to(
     }
 }
 
-/// The content of the last message of the request the endpoint received.
 fn sent_user_content(endpoint: &ChatCompletionsMock) -> String {
     let body = endpoint.received_body();
     let last = body["messages"]

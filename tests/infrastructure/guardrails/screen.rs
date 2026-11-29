@@ -1,6 +1,7 @@
 //! Screen guardrails: each element of the dashboard shell that holds a part of the screen is written by the one screen script. No script or handler writes a part by another path.
 
 use std::collections::HashMap;
+use std::sync::LazyLock;
 
 use regex::Regex;
 
@@ -285,14 +286,16 @@ pub fn check_part_table_matches_shell(
 /// A quoted string of a script or a template; its group is the text between the quotes.
 const QUOTED_STRING: &str = r#""([^"]*)"|'([^']*)'|`([^`]*)`"#;
 
-struct PartNames {
+/// The names of the parts as one pattern, built once for a run. A sweep calls a rule once for each file.
+pub struct PartNames {
+    parts: Vec<String>,
     quoted: Regex,
     /// `None` when there is no part.
     whole_word: Option<Regex>,
 }
 
 impl PartNames {
-    fn new(parts: &[String]) -> Self {
+    pub fn new(parts: &[String]) -> Self {
         let quoted = Regex::new(QUOTED_STRING).expect("quoted string pattern");
         let whole_word = (!parts.is_empty()).then(|| {
             let names: Vec<String> = parts.iter().map(|part| regex::escape(part)).collect();
@@ -302,7 +305,15 @@ impl PartNames {
             ))
             .expect("part name pattern")
         });
-        Self { quoted, whole_word }
+        Self {
+            parts: parts.to_vec(),
+            quoted,
+            whole_word,
+        }
+    }
+
+    fn is_part(&self, name: &str) -> bool {
+        self.parts.iter().any(|part| part == name)
     }
 
     /// True when `text` holds a quoted string that names a part: an id, a class, a
@@ -493,11 +504,12 @@ pub fn check_no_abort_or_timeout_source(path: &str, content: &str) -> Vec<Violat
 /// and never steers the answer: no `HX-Retarget` header may name a part element,
 /// and no handler may answer `HX-Refresh`. A part shows what the screen load renders,
 /// and a new active Game or a changed number loads it, so no page reload is needed.
-pub fn check_handler_headers(path: &str, source: &str, parts: &[String]) -> Vec<Violation> {
-    let retarget = Regex::new(r#"HX-Retarget"([^;]*)"#).expect("retarget pattern");
-    let refresh = Regex::new(r#"(?i)"HX-Refresh""#).expect("refresh pattern");
-    let names = PartNames::new(parts);
-    let mut violations: Vec<Violation> = retarget
+pub fn check_handler_headers(path: &str, source: &str, names: &PartNames) -> Vec<Violation> {
+    static RETARGET: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"HX-Retarget"([^;]*)"#).expect("retarget pattern"));
+    static REFRESH: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"(?i)"HX-Refresh""#).expect("refresh pattern"));
+    let mut violations: Vec<Violation> = RETARGET
         .captures_iter(source)
         .filter(|capture| names.named_in(&capture[1]))
         .map(|capture| {
@@ -508,7 +520,7 @@ pub fn check_handler_headers(path: &str, source: &str, parts: &[String]) -> Vec<
             )
         })
         .collect();
-    violations.extend(refresh.find_iter(source).map(|found| {
+    violations.extend(REFRESH.find_iter(source).map(|found| {
         Violation::error(
             path,
             line_of(source, found.start()),
@@ -524,16 +536,19 @@ pub fn check_handler_headers(path: &str, source: &str, parts: &[String]) -> Vec<
 ///
 /// The check reads each start tag, including the ones in a Rust string with escaped
 /// quotes.
-pub fn check_template_targets(path: &str, content: &str, parts: &[String]) -> Vec<Violation> {
-    let start_tag = Regex::new(r"<[A-Za-z][A-Za-z0-9-]*\b([^>]*)>").expect("start tag pattern");
-    let attribute = Regex::new(r#"([A-Za-z_:][A-Za-z0-9_:.-]*)(?:\s*=\s*\\?"([^"\\]*)\\?")?"#)
-        .expect("attribute pattern");
-    let names = PartNames::new(parts);
+pub fn check_template_targets(path: &str, content: &str, names: &PartNames) -> Vec<Violation> {
+    static START_TAG: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"<[A-Za-z][A-Za-z0-9-]*\b([^>]*)>").expect("start tag pattern")
+    });
+    static ATTRIBUTE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"([A-Za-z_:][A-Za-z0-9_:.-]*)(?:\s*=\s*\\?"([^"\\]*)\\?")?"#)
+            .expect("attribute pattern")
+    });
     let mut violations = Vec::new();
 
-    for tag in start_tag.captures_iter(content) {
+    for tag in START_TAG.captures_iter(content) {
         let whole = tag.get(0).expect("whole match");
-        let attributes: Vec<(String, String)> = attribute
+        let attributes: Vec<(String, String)> = ATTRIBUTE
             .captures_iter(&tag[1])
             .map(|attr| {
                 (
@@ -569,7 +584,7 @@ pub fn check_template_targets(path: &str, content: &str, parts: &[String]) -> Ve
             let own_name = value_of("id").filter(|id| !id.is_empty()).or_else(|| {
                 value_of("class").and_then(|classes| classes.split_whitespace().next())
             });
-            if own_name.is_some_and(|name| parts.iter().any(|part| part == name)) {
+            if own_name.is_some_and(|name| names.is_part(name)) {
                 violations.push(Violation::error(
                     path,
                     line,
@@ -661,11 +676,14 @@ fn raw_string_literals(source: &str) -> Vec<(usize, &str)> {
 /// `{% if busy %} disabled{% endif %}` or `{{ disabled(busy) }}` is no attribute
 /// that holds for every render, so it must not count as one.
 fn tag_without_template_syntax(tag: &str) -> String {
-    let conditional =
-        Regex::new(r"(?s)\{%-?\s*if\b.*?\{%-?\s*endif\s*-?%\}").expect("conditional pattern");
-    let expression = Regex::new(r"(?s)\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\}").expect("template pattern");
-    let without_conditionals = conditional.replace_all(tag, "");
-    expression
+    static CONDITIONAL: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?s)\{%-?\s*if\b.*?\{%-?\s*endif\s*-?%\}").expect("conditional pattern")
+    });
+    static EXPRESSION: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?s)\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\}").expect("template pattern")
+    });
+    let without_conditionals = CONDITIONAL.replace_all(tag, "");
+    EXPRESSION
         .replace_all(&without_conditionals, "")
         .into_owned()
 }
@@ -678,9 +696,13 @@ fn tag_without_template_syntax(tag: &str) -> String {
 /// only if the same literal carries `data-dialog-form` (the edit dialog is outside
 /// every part) or `data-shell-form` (a form of the shell).
 pub fn check_draft_controls_only_in_dialog_forms(path: &str, source: &str) -> Vec<Violation> {
-    let token = Regex::new(r"(?s)<form\b[^>]*>|</form>|<(?:input|textarea|select)\b[^>]*>")
-        .expect("form control pattern");
-    let always = Regex::new(r"\s(?:disabled|readonly)(?:[\s=/>]|$)").expect("always pattern");
+    static TOKEN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?s)<form\b[^>]*>|</form>|<(?:input|textarea|select)\b[^>]*>")
+            .expect("form control pattern")
+    });
+    static ALWAYS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"\s(?:disabled|readonly)(?:[\s=/>]|$)").expect("always pattern")
+    });
     let mut violations = Vec::new();
 
     for (offset, literal) in raw_string_literals(source) {
@@ -691,7 +713,7 @@ pub fn check_draft_controls_only_in_dialog_forms(path: &str, source: &str) -> Ve
             continue;
         }
         let mut in_autosave_form = false;
-        for found in token.find_iter(literal) {
+        for found in TOKEN.find_iter(literal) {
             let tag = tag_without_template_syntax(found.as_str());
             if tag.starts_with("<form") {
                 in_autosave_form = tag.contains(r#"hx-trigger="change""#);
@@ -705,7 +727,7 @@ pub fn check_draft_controls_only_in_dialog_forms(path: &str, source: &str) -> Ve
             let holds_no_draft = [r#"type="hidden""#, r#"type="button""#, r#"type="submit""#]
                 .iter()
                 .any(|marker| tag.contains(marker))
-                || always.is_match(&tag);
+                || ALWAYS.is_match(&tag);
             if saves_on_change || holds_no_draft {
                 continue;
             }

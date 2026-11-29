@@ -1,5 +1,3 @@
-//! Prompt preset HTTP handler tests.
-
 use std::sync::Arc;
 
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};

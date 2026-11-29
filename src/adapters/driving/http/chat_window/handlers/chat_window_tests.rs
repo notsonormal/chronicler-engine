@@ -1,5 +1,3 @@
-//! Unit tests for the chat window HTTP handlers.
-
 use crate::adapters::driving::http::utils::current_game::CurrentGame;
 use crate::adapters::driving::http::chat_window::handlers::switch_swipe_handler;
 use crate::test_support::active_game_of;

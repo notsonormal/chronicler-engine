@@ -1,5 +1,3 @@
-//! Tests for `handler_helpers.rs` shared handler helpers.
-
 use super::handler_helpers::opt_string;
 
 #[test]

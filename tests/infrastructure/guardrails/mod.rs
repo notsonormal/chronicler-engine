@@ -302,11 +302,11 @@ fn guardrails_sweep_src() {
             name: "handlers steer no answer: no part retarget, no page refresh",
             scope: Some(HTTP_ADAPTER_SCOPE),
             check: SweepCheck::Texts(|files| {
-                let parts = shell_parts();
+                let names = PartNames::new(&shell_parts());
                 files
                     .iter()
                     .filter(|file| file.path.starts_with(HTTP_ADAPTER_SCOPE))
-                    .flat_map(|file| check_handler_headers(&file.path, &file.content, &parts))
+                    .flat_map(|file| check_handler_headers(&file.path, &file.content, &names))
                     .collect()
             }),
         },
@@ -314,10 +314,10 @@ fn guardrails_sweep_src() {
             name: "no template targets a part element or swaps one with outerHTML",
             scope: Some(HTTP_ADAPTER_SCOPE),
             check: SweepCheck::Texts(|files| {
-                let parts = shell_parts();
+                let names = PartNames::new(&shell_parts());
                 template_sources_of(files)
                     .iter()
-                    .flat_map(|(path, content)| check_template_targets(path, content, &parts))
+                    .flat_map(|(path, content)| check_template_targets(path, content, &names))
                     .collect()
             }),
         },

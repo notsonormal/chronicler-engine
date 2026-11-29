@@ -600,6 +600,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
+ "toml",
  "tower",
  "tower-http 0.5.2",
  "tracing",

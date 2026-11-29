@@ -8,7 +8,7 @@ use crate::screen::{
     check_scripts_fetch_only_the_screen_reads, check_scripts_write_no_disabled,
     check_scripts_write_no_part, check_shell_parts_match_the_server,
     check_stub_answers_the_parts_of_the_server, check_template_targets, part_element_names,
-    DraftControlException, ListedPart,
+    DraftControlException, ListedPart, PartNames,
 };
 
 const GOOD_PART: &str = r#"<div class="tab-content" id="game-tab"><div id="story-log" data-part="story-log"></div></div>"#;
@@ -135,6 +135,10 @@ const SHELL: &str = r#"
 
 fn parts() -> Vec<String> {
     part_element_names(SHELL)
+}
+
+fn part_names() -> PartNames {
+    PartNames::new(&parts())
 }
 
 #[test]
@@ -300,7 +304,7 @@ fn test_scripts_fetch_only_the_screen_reads_rejects_the_reads_outside_the_screen
 fn test_handlers_retarget_no_part_rejects_a_retarget_into_a_part() {
     let source =
         r##"response.headers_mut().insert("HX-Retarget", HeaderValue::from_static("#header"));"##;
-    let violations = check_handler_headers("src/x.rs", source, &parts());
+    let violations = check_handler_headers("src/x.rs", source, &part_names());
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("HX-Retarget"));
 }
@@ -308,13 +312,13 @@ fn test_handlers_retarget_no_part_rejects_a_retarget_into_a_part() {
 #[test]
 fn test_handlers_retarget_no_part_accepts_a_retarget_to_another_element() {
     let source = r##"response.headers_mut().insert("HX-Retarget", HeaderValue::from_static("#action-preview"));"##;
-    assert!(check_handler_headers("src/x.rs", source, &parts()).is_empty());
+    assert!(check_handler_headers("src/x.rs", source, &part_names()).is_empty());
 }
 
 #[test]
 fn test_handler_headers_rejects_a_refresh_header() {
     let source = r#"Response::builder().header("HX-Refresh", "true").body(Body::empty())"#;
-    let violations = check_handler_headers("src/x.rs", source, &parts());
+    let violations = check_handler_headers("src/x.rs", source, &part_names());
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("HX-Refresh"));
 }
@@ -322,7 +326,7 @@ fn test_handler_headers_rejects_a_refresh_header() {
 #[test]
 fn test_handler_headers_accepts_a_comment_free_handler_without_refresh() {
     let source = r#"ok("")"#;
-    assert!(check_handler_headers("src/x.rs", source, &parts()).is_empty());
+    assert!(check_handler_headers("src/x.rs", source, &part_names()).is_empty());
 }
 
 #[test]
@@ -336,7 +340,7 @@ fn test_templates_target_no_part_rejects_an_hx_target_that_names_a_part() {
         let source = format!(
             r##"<button hx-post="/x" hx-target="{target}" hx-swap="innerHTML">Go</button>"##
         );
-        let violations = check_template_targets("src/x.rs", &source, &parts());
+        let violations = check_template_targets("src/x.rs", &source, &part_names());
         assert_eq!(violations.len(), 1, "{target}");
         assert!(violations[0].message.contains("names a part element"));
     }
@@ -347,7 +351,7 @@ fn test_templates_target_no_part_reads_a_target_in_an_escaped_rust_string() {
     let source =
         r##"format!("<select hx-post=\"/x\" hx-target=\"#header\" hx-swap=\"innerHTML\">")"##;
     assert_eq!(
-        check_template_targets("src/x.rs", source, &parts()).len(),
+        check_template_targets("src/x.rs", source, &part_names()).len(),
         1
     );
 }
@@ -355,13 +359,13 @@ fn test_templates_target_no_part_reads_a_target_in_an_escaped_rust_string() {
 #[test]
 fn test_templates_target_no_part_rejects_an_outer_html_swap_of_a_part() {
     let own = r#"<div class="games-panel" hx-get="/fragment/games" hx-swap="outerHTML"></div>"#;
-    let violations = check_template_targets("src/x.rs", own, &parts());
+    let violations = check_template_targets("src/x.rs", own, &part_names());
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("outerHTML"));
 
     let by_target = r##"<button hx-post="/x" hx-target="#header" hx-swap="outerHTML">Go</button>"##;
     assert_eq!(
-        check_template_targets("src/x.rs", by_target, &parts()).len(),
+        check_template_targets("src/x.rs", by_target, &part_names()).len(),
         1,
         "one violation: the target names a part"
     );
@@ -375,7 +379,7 @@ fn test_templates_target_no_part_accepts_targets_that_are_no_part() {
 <form hx-post="/d" hx-swap="none"></form>
 <div class="header-bar"></div>
 <div id="preset-card-x" hx-swap="outerHTML"></div>"##;
-    assert!(check_template_targets("src/x.rs", source, &parts()).is_empty());
+    assert!(check_template_targets("src/x.rs", source, &part_names()).is_empty());
 }
 
 #[test]

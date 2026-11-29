@@ -1,5 +1,3 @@
-//! Unit tests for `LlmCallRecorder` orchestrator.
-
 use std::sync::Arc;
 
 use crate::adapters::driven::llm::providers::MockBackend;
