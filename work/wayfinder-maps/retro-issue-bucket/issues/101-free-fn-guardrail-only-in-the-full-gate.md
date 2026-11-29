@@ -1,7 +1,7 @@
 # The free-fn guardrail fails only in the full gate
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -30,3 +30,16 @@ Source: `/retro` 2026-11-02, the session of layout-trials ticket 11.
 ## Further evidence (2026-11-29, one-off issues 07, 12, 13 and 14)
 
 - **known** `logs/build_20261129_135951_2232066.log`: `domain/model/trigger.rs:39 [WARN] Long comment run: 5+ consecutive comment lines`. A doc-review fix (by the coordinator) made the `Encounter` doc comment one line longer. `clippy` and `test-pattern "game_rules"` had passed. Only the full gate found it, so the gate ran twice (about 6 minutes each, with the browser tier). Option A would have caught it.
+
+## Answer
+
+Decision (owner, 2026-11-29): **A**, built by [issue 45](../../../issues/closed/45-task-apply-the-guardrail-value-audit.md), part 1. `python build.py clippy` now runs the guardrails step after the lint (`_step_plan` in `build.py`).
+
+- The guardrails parse each tree once: one sweep test for `src/` and one for `tests/` (`tests/infrastructure/guardrails/sweep.rs`). The step fell from 25.44 s (`logs/build_20261129_151348_2667362.log`) to 14.52 s (`logs/build_20261129_161916_3027119.log`).
+- A clippy run with the guardrails took 40.88 s (`logs/build_20261129_163740_3144138.log`). The Development Loop table in `AGENTS.md` gives both times.
+- `arch_lint_check` now sets the floor of the step, at 7–9 s.
+
+## Comments
+
+- 2026-11-29 (chief of staff): the owner rejected option B. Since `8eb0b057` (2026-11-09) the gate runs guardrails before the test tiers and stops on their failure, so the first example here predates that order. The step takes 25–35 s, not 10 s, because of repeated parsing. This ticket waits on [issue 44](../../../issues/closed/44-task-guardrail-value-audit.md): once the guardrails are quick, `clippy` can run them (option A).
+- 2026-11-29 (chief of staff): the build work that closes this ticket is [issue 45](../../../issues/closed/45-task-apply-the-guardrail-value-audit.md), part 1.

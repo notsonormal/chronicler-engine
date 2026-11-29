@@ -1,7 +1,7 @@
 # The build journal records which step failed
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -26,3 +26,7 @@ Add one column to the build journal: the name of the first step that failed (own
 - A report that reads the column. First collect rows. The weekly retro can then count the failed steps.
 - The build-cost table of `AGENTS.md`. Section 1 of [ticket 05](05-task-text.md) holds it.
 - The other rows of N16: no change (D28, D29).
+
+## Answer
+
+2026-11-29. `build_history.append` now takes a `failed_step` argument and writes it as a seventh column, `failed_step`, after `tests`. `build.py` passes the label of the first `StepResult` that failed, so a `report_only` step does not count. A run with no failed step, or no step at all, writes `-`. `HEADER` and the module docstring name the column. `last_tier_sizes` is unchanged: it reads columns by position, and a test now reads a journal with an old row and a new row.

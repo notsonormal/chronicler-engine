@@ -1,11 +1,19 @@
 //! Tests for the inherent impl locality guardrail.
 
 use crate::inherent_impl::*;
+use crate::ParsedFile;
+
+fn parsed_all(files: &[(&str, &str)]) -> Vec<ParsedFile> {
+    files
+        .iter()
+        .map(|(path, content)| crate::parsed(path, content))
+        .collect()
+}
 
 #[test]
 fn test_same_file_is_clean() {
     let files = vec![("foo.rs", "struct Foo;\nimpl Foo {}\n")];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert!(
         violations.is_empty(),
         "expected no violations, got {violations:?}"
@@ -15,7 +23,7 @@ fn test_same_file_is_clean() {
 #[test]
 fn test_split_in_named_folder_is_clean() {
     let files = vec![("foo.rs", "struct Foo;"), ("foo/bar.rs", "impl Foo {}")];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert!(
         violations.is_empty(),
         "expected no violations, got {violations:?}"
@@ -25,7 +33,7 @@ fn test_split_in_named_folder_is_clean() {
 #[test]
 fn test_split_in_wrong_folder_is_violation() {
     let files = vec![("foo.rs", "struct Foo;"), ("bar/baz.rs", "impl Foo {}")];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert_eq!(
         violations.len(),
         1,
@@ -40,11 +48,28 @@ fn test_cross_folder_violation() {
         ("domain/foo.rs", "struct Foo;"),
         ("app/foo_impl.rs", "impl Foo {}"),
     ];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert_eq!(
         violations.len(),
         1,
         "expected one violation, got {violations:?}"
+    );
+}
+
+#[test]
+fn test_main_rs_is_exempt_but_a_file_ending_in_main_rs_is_not() {
+    let exempt = vec![("foo.rs", "struct Foo;"), ("main.rs", "impl Foo {}")];
+    assert!(check_inherent_impl_locality(&parsed_all(&exempt)).is_empty());
+
+    let nested = vec![("foo.rs", "struct Foo;"), ("bin/main.rs", "impl Foo {}")];
+    assert!(check_inherent_impl_locality(&parsed_all(&nested)).is_empty());
+
+    let lookalike = vec![("foo.rs", "struct Foo;"), ("domain.rs", "impl Foo {}")];
+    let violations = check_inherent_impl_locality(&parsed_all(&lookalike));
+    assert_eq!(
+        violations.len(),
+        1,
+        "`domain.rs` is not `main.rs`, got {violations:?}"
     );
 }
 
@@ -54,7 +79,7 @@ fn test_trait_impl_is_ignored() {
         ("foo.rs", "struct Foo;"),
         ("bar/baz.rs", "trait Bar {}\nimpl Bar for Foo {}"),
     ];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert!(
         violations.is_empty(),
         "expected no violations, got {violations:?}"
@@ -67,7 +92,7 @@ fn test_generic_self_type_is_normalized() {
         ("foo.rs", "struct Foo<T>(T);"),
         ("foo/bar.rs", "impl<'a> Foo<&'a str> {}"),
     ];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert!(
         violations.is_empty(),
         "expected no violations, got {violations:?}"
@@ -80,7 +105,7 @@ fn test_cfg_test_block_is_skipped() {
         ("bar.rs", "struct Foo;"),
         ("foo.rs", "#[cfg(test)]\nmod tests {\n    impl Foo {}\n}\n"),
     ];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert!(
         violations.is_empty(),
         "cfg(test) mod must be skipped, got {violations:?}"
@@ -96,7 +121,7 @@ fn test_cfg_all_test_block_is_skipped() {
             "#[cfg(all(test, feature = \"x\"))]\nmod tests {\n    impl Foo {}\n}\n",
         ),
     ];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert!(
         violations.is_empty(),
         "compound cfg(all(test, ...)) must be skipped, got {violations:?}"
@@ -112,7 +137,7 @@ fn test_cfg_any_test_block_is_skipped() {
             "#[cfg(any(test, feature = \"x\"))]\nmod tests {\n    impl Foo {}\n}\n",
         ),
     ];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert!(
         violations.is_empty(),
         "compound cfg(any(test, ...)) must be skipped, got {violations:?}"
@@ -128,7 +153,7 @@ fn test_cfg_feature_test_is_not_skipped() {
             "#[cfg(feature = \"test\")]\nmod helper {\n    impl Foo {}\n}\n",
         ),
     ];
-    let violations = check_inherent_impl_locality(&files);
+    let violations = check_inherent_impl_locality(&parsed_all(&files));
     assert_eq!(
         violations.len(),
         1,

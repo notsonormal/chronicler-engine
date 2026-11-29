@@ -20,8 +20,6 @@ import build_history  # noqa: E402
 
 
 class JournalTests(unittest.TestCase):
-    """The journal records the tree and per-tier test counts of each run."""
-
     OLD_HEADER = "timestamp | duration_s | exit_code | args\n"
 
     def setUp(self):
@@ -32,30 +30,63 @@ class JournalTests(unittest.TestCase):
     def lines(self):
         return self.path.read_text(encoding="utf-8").splitlines()
 
-    def test_record_has_six_columns(self):
+    def test_record_has_seven_columns(self):
         build_history.append(
-            self.path, "--no-browser", 51.2, 0, "abc+12345678", "integration=1565"
+            self.path, "--no-browser", 51.2, 0, "abc+12345678", "integration=1565", None
         )
         header, record = self.lines()
         self.assertEqual(header, build_history.HEADER)
         parts = record.split(" | ")
-        self.assertEqual(len(parts), 6)
-        self.assertEqual(parts[3:], ["--no-browser", "abc+12345678", "integration=1565"])
+        self.assertEqual(len(parts), 7)
+        self.assertEqual(parts[3:], ["--no-browser", "abc+12345678", "integration=1565", "-"])
+
+    def test_record_names_the_failed_step(self):
+        build_history.append(self.path, "(full gate)", 240.0, 1, "abc", "-", "browser tests")
+        _, record = self.lines()
+        self.assertEqual(record.split(" | ")[6], "browser tests")
+
+    def test_failed_step_label_cannot_break_the_columns(self):
+        build_history.append(self.path, "x", 1.0, 1, "abc", "-", "a | b\nc")
+        _, record = self.lines()
+        self.assertEqual(record.split(" | ")[6], "a / b c")
+
+    def test_empty_failed_step_label_is_a_dash(self):
+        build_history.append(self.path, "x", 1.0, 1, "abc", "-", "")
+        _, record = self.lines()
+        self.assertEqual(record.split(" | ")[6], "-")
+
+    def test_last_tier_sizes_reads_old_and_new_rows(self):
+        self.path.write_text(
+            build_history.HEADER + "\n"
+            "2026-10-08T19:10:00 | 90.0 | 0 | (full gate) | aaa | guardrails=165 integration=1572\n",
+            encoding="utf-8",
+        )
+        build_history.append(self.path, "integration", 20.0, 1, "bbb", "integration=1565", "clippy")
+        newest = build_history.last_tier_sizes(self.path)
+        self.assertEqual(
+            newest,
+            {
+                "guardrails": build_history.TierRecord("2026-10-08T19:10:00", "aaa", 165),
+                "integration": build_history.TierRecord(
+                    newest["integration"].timestamp, "bbb", 1565
+                ),
+            },
+        )
 
     def test_old_header_is_replaced_not_duplicated(self):
         old_record = "2026-10-08T19:46:00 | 1.0 | 0 | clippy\n"
         self.path.write_text(self.OLD_HEADER + old_record, encoding="utf-8")
-        build_history.append(self.path, "clippy", 1.0, 0, "unknown", "-")
+        build_history.append(self.path, "clippy", 1.0, 0, "unknown", "-", None)
         lines = self.lines()
         self.assertEqual(lines[0], build_history.HEADER)
         self.assertEqual(lines[1], old_record.rstrip("\n"))
         self.assertEqual(len(lines), 3)
-        self.assertTrue(lines[2].endswith(" | clippy | unknown | -"))
+        self.assertTrue(lines[2].endswith(" | clippy | unknown | - | -"))
 
     def test_trim_keeps_the_header(self):
         with mock.patch.object(build_history, "MAX_LINES", 3):
             for n in range(5):
-                build_history.append(self.path, f"run{n}", 1.0, 0, "abc", "-")
+                build_history.append(self.path, f"run{n}", 1.0, 0, "abc", "-", None)
         lines = self.lines()
         self.assertEqual(lines[0], build_history.HEADER)
         self.assertEqual([line.split(" | ")[3] for line in lines[1:]], ["run3", "run4"])
@@ -101,8 +132,6 @@ class JournalTests(unittest.TestCase):
 
 
 class SizeSuffixTests(unittest.TestCase):
-    """The epilogue suffix compares a tier's count with its newest record."""
-
     BASE = build_history.TierRecord("2026-10-08T19:46:00", "a1b2c3d4e5", 1572)
 
     def test_decrease(self):
@@ -128,8 +157,6 @@ class SizeSuffixTests(unittest.TestCase):
 
 
 class TreeIdentityTests(unittest.TestCase):
-    """The tree name is the short HEAD, plus a content digest when dirty."""
-
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -31,7 +31,7 @@ Each change that the owner accepted in the audit of 2026-11-10 is in place and `
   5. [Correct the wrong text](issues/05-task-text.md) (D17, D19)
   6. [Engine fixes, second group](issues/06-task-engine-fixes-second-group.md) (D19, D20, D21, D25)
   7. [Pin what the mutation run missed](issues/07-task-pin-what-the-mutation-run-missed.md) (D23)
-  8. [The build journal records which step failed](issues/08-task-failed-step-in-the-build-journal.md) (D27)
+  8. [The build journal records which step failed](issues/08-task-failed-step-in-the-build-journal.md) (D27; resolved 2026-11-29: a seventh journal column, `failed_step`)
 
 ## Not yet specified
 

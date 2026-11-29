@@ -151,19 +151,19 @@ Recurring HTTP/spec-test seams — the exemplar file is the documentation. Keep 
       - `free_fn_tests.rs` — Tests for `free_fn.rs` guardrail.
       - `inherent_impl.rs` — Inherent impl locality guardrail: every inherent impl must live in the type's defining file or a folder named after the type.
       - `inherent_impl_tests.rs` — Tests for the inherent impl locality guardrail.
-      - `layers.rs` — Layer-boundary guardrail tests: server vs. application vs. storage separation, handler return-type enforcement, urlencoded form safety, and the HTTP adapter's storage leak.
-      - `location.rs` — Location guardrail tests: ensures `#[test]` / `#[cfg(test)]` units live in the correct directory (e.g., unit tests stay in `src/`, integration tests stay in `tests/`).
-      - `location_tests.rs` — Tests for `location.rs` guardrail.
-      - `mod.rs` — Infrastructure test binary root: shared guardrail harness (rule definitions, `Violation` type, file discovery, `check_src_files` / `check_tests_files` runners).
+      - `layers.rs` — Layer-boundary guardrail tests: server vs. application vs. storage separation, urlencoded form safety, and the HTTP adapter's storage leak.
+      - `mod.rs` — Infrastructure test binary root: shared guardrail harness (rule definitions, `Violation` type, file discovery, the sweep of `src/` and `tests/`).
       - `nesting.rs` — Nesting depth guardrail — fails the build when function-body control-flow nesting exceeds `MAX_NESTING_DEPTH`.
       - `registry_tests.rs` — Guardrail registry tests: every rule is reachable from `mod.rs` and has a detection test, and every design-rule walker table is registered with a detection case.
       - `screen.rs` — Screen guardrails: each element of the dashboard shell that holds a part of the screen is written by the one screen script. No script or handler writes a part by another path.
       - `screen_tests.rs` — Tests for the screen guardrail.
-      - `structure.rs` — Structure guardrail tests: doc-anchor standards, mod.rs purity, no-std-thread, file length, and the new test module-header rule.
+      - `structure.rs` — Structure guardrail tests: doc-anchor standards with the test module header, mod.rs purity, browser settle helpers, and file length.
       - `structure_tests.rs` — Tests for `structure.rs` guardrail.
-      - `style.rs` — Style guardrail tests: import ordering, single-letter variable usage, separator comments, long comment runs, and per-file `cfg(test)` tracking.
+      - `style.rs` — Style guardrail tests: long comment runs with separator comments, and per-file `cfg(test)` tracking.
       - `style_tests.rs` — Tests for `style.rs` guardrail.
-      - `test_hygiene.rs` — Test hygiene guardrails: no `#[ignore]`d test outside `tests/llm/`, and no bare sleep in a test without a comment that gives its reason.
+      - `sweep.rs` — The tree sweep: parse each file of a tree once, and run every whole-tree rule on that one parse.
+      - `sweep_tests.rs` — Tests for the tree sweep: one parse per file, failures grouped by rule, a parse failure reported once.
+      - `test_hygiene.rs` — Test hygiene guardrail: no bare sleep in a test without a comment that gives its reason.
       - `test_hygiene_tests.rs` — Tests for the `test_hygiene.rs` guardrails.
       - `unit_test_allowlist.rs` — The legacy unit-test list and its allowlist guardrail: a unit test lives in a seam contract, a `domain/model/` file, or a listed legacy file.
       - `unit_test_allowlist_tests.rs` — Detection tests for the legacy and seam-contract allowlist guardrail: a unit test lives in a listed seam contract, a `domain/model/` file, or a listed legacy file.

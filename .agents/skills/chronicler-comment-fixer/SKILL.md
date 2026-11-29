@@ -96,13 +96,14 @@ Delete a comment that defines the code by what it is not, or disclaims what the 
 
 # Carve-outs
 
-Five comment classes are machine-enforced. Keep them:
+Six comment classes are machine-enforced. Keep them:
 
 - DOC anchors: `//! [DOC: ...]`.
 - Module summaries: the `//!` line 2 of a file.
 - Semantic enum-variant docs. The `check_enum_variant_docs` guardrail requires them, and `/// [TRIVIAL_ENUM]` above the enum opts out. `/// This variant represents the cancelled state.` is slop; `/// Generation cancelled by user; partial artifacts discarded.` is the semantic form.
 - Feature-spec tags: `// [docs/specs/<spec>.md] SCENARIO: N.N`.
 - Python module docstrings under `scripts/`. `scripts/check_python_docstrings.py` requires them.
+- Guardrail rule text: the first `///` line of each `pub fn check_*` in `tests/infrastructure/guardrails/`, and the comment lines above each row of `walker_rows.rs`. `scripts/generate_guardrails_doc.py` builds the tables of `guardrails.md` from them, and its tests fail when one is missing.
 
 The anchor and module-summary rules live in `CODING_STANDARDS.md` (`## Code comments`) and `scripts/validate_docs.py --anchors`. Do not restate them here.
 

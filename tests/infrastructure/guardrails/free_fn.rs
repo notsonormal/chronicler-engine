@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::Violation;
+use crate::{ParsedFile, Violation};
 
 /// Allowlisted immediate-parent folder names for top-level free fns.
 const ALLOWED_FREE_FN_FOLDERS: &[&str] = &[
@@ -17,8 +17,7 @@ const ALLOWED_FREE_FN_FOLDERS: &[&str] = &[
 /// Composition-root entry points that are filename-exempt regardless of folder.
 const PATH_EXEMPT_FILES: &[&str] = &["main.rs"];
 
-// TODO: This is a grandfathered list of files. Do not any add any others to this list.
-//  The plan is to eventually get rid of them, only keeping `main.rs`.
+// Grandfathered files: do not add to this list. The plan is to keep only `main.rs`.
 const PATH_EXEMPT_PATHS: &[&str] = &[
     "application/generation/slot.rs",
     "application/pipeline/spawn.rs",
@@ -28,8 +27,9 @@ const PATH_EXEMPT_PATHS: &[&str] = &[
 ];
 
 /// Restricts top-level free functions to allowlisted category folders or exempt paths.
-pub fn check_free_fn_location(path: &str, content: &str) -> Vec<Violation> {
+pub fn check_free_fn_location(file: &ParsedFile) -> Vec<Violation> {
     let mut violations = Vec::new();
+    let path = file.path.as_str();
 
     if path.ends_with("_tests.rs") {
         return violations;
@@ -56,11 +56,8 @@ pub fn check_free_fn_location(path: &str, content: &str) -> Vec<Violation> {
         return violations;
     }
 
-    let Ok(ast) = syn::parse_file(content) else {
-        return violations; // let cargo's own compile step surface syntax errors
-    };
     let allowed = ALLOWED_FREE_FN_FOLDERS.join(", ");
-    for item in ast.items {
+    for item in &file.ast.items {
         if let syn::Item::Fn(f) = item {
             let line = f.sig.fn_token.span.start().line;
             violations.push(Violation::error(

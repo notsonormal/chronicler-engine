@@ -85,7 +85,7 @@ functions = [
 [[files]]
 path = "src/application/games/active.rs"
 functions = [
-  { name = "ActiveGame::get", hash = "1e331629b0120cd6" },
+  { name = "ActiveGame::get", hash = "a1ce233246a8856c" },
   { name = "ActiveGame::lock", hash = "c125dc532f391113" },
   { name = "PointerHold::get", hash = "a9fdbf33defb20d9" },
   { name = "PointerHold::set", hash = "285e33c29f60b9a5" },

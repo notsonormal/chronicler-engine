@@ -179,6 +179,8 @@ pub fn kill_existing_server(port: u16) {
         if !port_in_use(port) {
             return;
         }
+        // Polls a port of a child process from sync test setup, outside any runtime.
+        #[allow(clippy::disallowed_methods)]
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
 }
@@ -246,6 +248,8 @@ pub fn start_server_with_env(port: u16, world: &str, persona: &str) -> StartServ
     if let Some(mut out) = child.stdout.take() {
         let buf = Arc::clone(&stdout_buf);
         let tee = tee_log_path(port, "stdout");
+        // Drains a pipe of the child server, a blocking read outside any runtime.
+        #[allow(clippy::disallowed_methods)]
         std::thread::spawn(move || {
             drain_to_buffer_and_tee(&mut out, buf, tee);
         });
@@ -253,6 +257,8 @@ pub fn start_server_with_env(port: u16, world: &str, persona: &str) -> StartServ
     if let Some(mut err) = child.stderr.take() {
         let buf = Arc::clone(&stderr_buf);
         let tee = tee_log_path(port, "stderr");
+        // Drains a pipe of the child server, a blocking read outside any runtime.
+        #[allow(clippy::disallowed_methods)]
         std::thread::spawn(move || {
             drain_to_buffer_and_tee(&mut err, buf, tee);
         });
@@ -472,6 +478,8 @@ pub fn get_available_port(min: u16, max: u16) -> Result<u16, String> {
 
         if attempts > 1 {
             attempts -= 1;
+            // Backs off between lock-file retries in sync test setup, outside any runtime.
+            #[allow(clippy::disallowed_methods)]
             std::thread::sleep(std::time::Duration::from_millis(delay_ms));
             delay_ms = (delay_ms * 2).min(500);
         }

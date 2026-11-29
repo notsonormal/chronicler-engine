@@ -29,8 +29,6 @@ from build_cli_support import gate_args, run_main  # noqa: E402
 
 
 class RegistryTests(unittest.TestCase):
-    """The step registry is the single source of truth for step commands."""
-
     def test_expected_subcommands_exist(self):
         expected = {
             "fmt",
@@ -189,8 +187,6 @@ class ParseArgsTests(unittest.TestCase):
 
 
 class RunPassthroughTests(unittest.TestCase):
-    """`python build.py run [-- <server flags>]` forwards the server's own flags."""
-
     def test_strip_drops_exactly_one_double_dash(self):
         self.assertEqual(
             build._strip_passthrough(["--", "--port", "9"]), ["--port", "9"]
@@ -320,7 +316,6 @@ class RunServerTests(unittest.TestCase):
         )
 
     def _serve(self, args, port_check=None):
-        """Run run_server with the toolchain, the port check and the plan run stubbed."""
         with mock.patch.object(build, "_prelude"), mock.patch.object(
             build, "_require_free_port", side_effect=port_check
         ), mock.patch.object(build, "_run_plan") as plan, mock.patch.object(
@@ -350,8 +345,6 @@ class RunServerTests(unittest.TestCase):
 
 
 class LinkMainEnvTests(unittest.TestCase):
-    """A linked worktree with no .env gets a link to the main checkout's .env."""
-
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -526,7 +519,6 @@ class FailModeTests(unittest.TestCase):
 
     @staticmethod
     def step_plan(argv):
-        """The steps a step run plans."""
         return build._step_plan(build.parse_args(argv))
 
     def test_step_run_stops_at_the_first_failure(self):
@@ -607,18 +599,31 @@ class FailModeTests(unittest.TestCase):
         self.assertEqual(done.cmd, "")
 
 
-class ClippyFormatCheckTests(unittest.TestCase):
-    """The narrow `clippy` step runs `cargo fmt --check` first. The full gate runs `fmt` instead."""
+class NarrowClippyStepTests(unittest.TestCase):
+    """The full gate runs `fmt` and the checks as steps of its own, so only the narrow `clippy` step adds them."""
 
-    def test_clippy_runs_the_fmt_check_first(self):
-        cmds = [step.cmd for step in build._step_plan(build.parse_args(["clippy"]))]
+    def test_clippy_runs_the_fmt_check_first_then_the_test_file_rules_and_the_guardrails(self):
+        steps = build._step_plan(build.parse_args(["clippy"]))
         self.assertEqual(
-            cmds,
+            [step.cmd for step in steps[:2]],
             [
                 "cargo fmt --check -- -l",
                 "cargo clippy --all-targets --all-features -- -D warnings",
             ],
         )
+        self.assertEqual(steps[2].cmd, "python scripts/check_test_structure.py")
+        self.assertEqual(steps[3].label, "Running guardrail tests...")
+        self.assertIn("--test architecture --test guardrails", steps[3].cmd)
+
+    def test_a_clippy_run_requires_nextest_for_its_guardrails_step(self):
+        with mock.patch.object(build, "_prelude") as prelude, mock.patch.object(build, "_run_plan"):
+            build.run_step(build.parse_args(["clippy"]), [])
+        self.assertTrue(prelude.call_args.kwargs["nextest"])
+
+    def test_a_step_without_a_nextest_command_does_not_require_nextest(self):
+        with mock.patch.object(build, "_prelude") as prelude, mock.patch.object(build, "_run_plan"):
+            build.run_step(build.parse_args(["check"]), [])
+        self.assertFalse(prelude.call_args.kwargs["nextest"])
 
     def test_other_steps_do_not_run_the_fmt_check(self):
         self.assertEqual(len(build._step_plan(build.parse_args(["check"]))), 1)

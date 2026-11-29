@@ -6,29 +6,36 @@ use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{ItemEnum, ItemImpl, ItemStruct, ItemUnion, Type};
 
-use crate::Violation;
+use crate::{ParsedFile, Violation};
 
 /// Checks all files in `src/` for inherent impls that violate the module-per-type rule.
 ///
 /// An inherent impl is allowed only in the type's defining file or inside a folder named after the type.
-/// `files` is a list of `(relative_path, content)` pairs. Paths are relative to `src/`.
-pub fn check_inherent_impl_locality(files: &[(&str, &str)]) -> Vec<Violation> {
+/// Paths are relative to `src/`. Unit-test files and `main.rs` are skipped.
+pub fn check_inherent_impl_locality(files: &[ParsedFile]) -> Vec<Violation> {
+    let checked: Vec<&ParsedFile> = files
+        .iter()
+        .filter(|file| {
+            !file.path.ends_with("_tests.rs")
+                && !file.path.ends_with("_test.rs")
+                && file.path != "main.rs"
+                && !file.path.ends_with("/main.rs")
+        })
+        .collect();
     let mut definitions: HashMap<String, String> = HashMap::new();
 
-    for (path, content) in files {
-        let ast = syn::parse_file(content).unwrap();
-        let mut collector = TypeDefCollector::new(path.to_string());
-        collector.visit_file(&ast);
+    for file in &checked {
+        let mut collector = TypeDefCollector::new(file.path.clone());
+        collector.visit_file(&file.ast);
         for (name, def_path) in collector.defs {
             definitions.entry(name).or_insert(def_path);
         }
     }
 
     let mut violations = Vec::new();
-    for (path, content) in files {
-        let ast = syn::parse_file(content).unwrap();
-        let mut collector = ImplCollector::new(path, &definitions, &mut violations);
-        collector.visit_file(&ast);
+    for file in &checked {
+        let mut collector = ImplCollector::new(&file.path, &definitions, &mut violations);
+        collector.visit_file(&file.ast);
     }
     violations
 }

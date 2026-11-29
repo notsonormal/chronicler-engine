@@ -1,5 +1,7 @@
 //! Screen guardrails: each element of the dashboard shell that holds a part of the screen is written by the one screen script. No script or handler writes a part by another path.
 
+use std::collections::HashMap;
+
 use regex::Regex;
 
 use crate::Violation;
@@ -107,7 +109,7 @@ pub struct ShellPart {
     pub selector: String,
 }
 
-/// The part elements of the shell, in document order.
+/// In document order.
 pub fn parts_of_shell(index_html: &str) -> Vec<ShellPart> {
     shell_tags(index_html)
         .into_iter()
@@ -280,54 +282,98 @@ pub fn check_part_table_matches_shell(
     violations
 }
 
-/// True when `text` holds a quoted string that names a part: an id, a class, a
-/// `data-part` value or a selector that contains the name as a whole word, or a
-/// selector on the attribute itself (`[data-part]`, `[data-part="games"]`), which
-/// names every part.
-fn names_a_part(text: &str, parts: &[String]) -> bool {
-    let quoted = Regex::new(r#""([^"]*)"|'([^']*)'|`([^`]*)`"#).expect("quoted string pattern");
-    quoted.captures_iter(text).any(|capture| {
-        let literal = capture
-            .iter()
-            .skip(1)
-            .flatten()
-            .next()
-            .map(|literal| literal.as_str())
-            .unwrap_or("");
-        literal.contains("[data-part")
-            || parts.iter().any(|part| {
-                let whole_word = Regex::new(&format!(
-                    r"(^|[^A-Za-z0-9_-]){}($|[^A-Za-z0-9_-])",
-                    regex::escape(part)
-                ))
-                .expect("part name pattern");
-                whole_word.is_match(literal)
-            })
-    })
+/// A quoted string of a script or a template; its group is the text between the quotes.
+const QUOTED_STRING: &str = r#""([^"]*)"|'([^']*)'|`([^`]*)`"#;
+
+struct PartNames {
+    quoted: Regex,
+    /// `None` when there is no part.
+    whole_word: Option<Regex>,
 }
 
-/// True when `expression` names a part, or uses an identifier (outside its quoted
-/// strings) that the script declares (`const`, `let`, `var`) from an expression that does, up to three
-/// declarations deep: `const root = el.closest(CONTAINERS)` reaches a part when
-/// `CONTAINERS` is a selector that lists `[data-part]`.
-fn resolves_to_part(expression: &str, script: &str, parts: &[String], depth: usize) -> bool {
-    if names_a_part(expression, parts) {
-        return true;
+impl PartNames {
+    fn new(parts: &[String]) -> Self {
+        let quoted = Regex::new(QUOTED_STRING).expect("quoted string pattern");
+        let whole_word = (!parts.is_empty()).then(|| {
+            let names: Vec<String> = parts.iter().map(|part| regex::escape(part)).collect();
+            Regex::new(&format!(
+                r"(^|[^A-Za-z0-9_-])(?:{})($|[^A-Za-z0-9_-])",
+                names.join("|")
+            ))
+            .expect("part name pattern")
+        });
+        Self { quoted, whole_word }
     }
-    if depth == 0 {
-        return false;
+
+    /// True when `text` holds a quoted string that names a part: an id, a class, a
+    /// `data-part` value or a selector that contains the name as a whole word, or a
+    /// selector on the attribute itself (`[data-part]`, `[data-part="games"]`), which
+    /// names every part.
+    fn named_in(&self, text: &str) -> bool {
+        self.quoted.captures_iter(text).any(|capture| {
+            let literal = capture
+                .iter()
+                .skip(1)
+                .flatten()
+                .next()
+                .map(|literal| literal.as_str())
+                .unwrap_or("");
+            literal.contains("[data-part")
+                || self
+                    .whole_word
+                    .as_ref()
+                    .is_some_and(|whole_word| whole_word.is_match(literal))
+        })
     }
-    let quoted = Regex::new(r#""[^"]*"|'[^']*'|`[^`]*`"#).expect("quoted string pattern");
-    let code = quoted.replace_all(expression, "");
-    let identifier = Regex::new(r"[A-Za-z_$][\w$]*").expect("identifier pattern");
-    let declaration =
-        Regex::new(r"(?:const|let|var)\s+([\w$]+)\s*=\s*([^;]+);").expect("declaration pattern");
-    identifier.find_iter(&code).any(|used| {
-        declaration
-            .captures_iter(script)
-            .filter(|decl| &decl[1] == used.as_str())
-            .any(|decl| resolves_to_part(&decl[2], script, parts, depth - 1))
-    })
+}
+
+struct ScriptDeclarations<'a> {
+    by_name: HashMap<&'a str, Vec<&'a str>>,
+    quoted: Regex,
+    identifier: Regex,
+}
+
+impl<'a> ScriptDeclarations<'a> {
+    fn new(script: &'a str) -> Self {
+        let declaration = Regex::new(r"(?:const|let|var)\s+([\w$]+)\s*=\s*([^;]+);")
+            .expect("declaration pattern");
+        let mut by_name: HashMap<&'a str, Vec<&'a str>> = HashMap::new();
+        for found in declaration.captures_iter(script) {
+            let (Some(name), Some(value)) = (found.get(1), found.get(2)) else {
+                continue;
+            };
+            by_name
+                .entry(name.as_str())
+                .or_default()
+                .push(value.as_str());
+        }
+        Self {
+            by_name,
+            quoted: Regex::new(QUOTED_STRING).expect("quoted string pattern"),
+            identifier: Regex::new(r"[A-Za-z_$][\w$]*").expect("identifier pattern"),
+        }
+    }
+
+    /// True when `expression` names a part, or uses an identifier (outside its quoted
+    /// strings) that the script declares from an expression that does, up to `depth`
+    /// declarations deep: `const root = el.closest(CONTAINERS)` reaches a part when
+    /// `CONTAINERS` is a selector that lists `[data-part]`.
+    fn resolves_to_part(&self, expression: &str, parts: &PartNames, depth: usize) -> bool {
+        if parts.named_in(expression) {
+            return true;
+        }
+        if depth == 0 {
+            return false;
+        }
+        let code = self.quoted.replace_all(expression, "");
+        self.identifier.find_iter(&code).any(|used| {
+            self.by_name.get(used.as_str()).is_some_and(|values| {
+                values
+                    .iter()
+                    .any(|value| self.resolves_to_part(value, parts, depth - 1))
+            })
+        })
+    }
 }
 
 fn line_of(content: &str, offset: usize) -> usize {
@@ -347,16 +393,18 @@ pub fn check_scripts_write_no_part(path: &str, script: &str, parts: &[String]) -
     )
     .expect("content write pattern");
     let ajax = Regex::new(r"htmx\.ajax\(([^;]*)").expect("htmx.ajax pattern");
+    let names = PartNames::new(parts);
+    let declarations = ScriptDeclarations::new(script);
     let mut violations = Vec::new();
 
     for capture in write.captures_iter(script) {
         let whole = capture.get(0).expect("whole match");
         let chain = &capture[1];
         let names_part = if chain.contains('(') {
-            resolves_to_part(chain, script, parts, 3)
+            declarations.resolves_to_part(chain, &names, 3)
         } else {
             let root = chain.split('.').next().unwrap_or(chain);
-            resolves_to_part(root, script, parts, 3)
+            declarations.resolves_to_part(root, &names, 3)
         };
         if names_part {
             violations.push(Violation::error(
@@ -368,7 +416,7 @@ pub fn check_scripts_write_no_part(path: &str, script: &str, parts: &[String]) -
     }
     for capture in ajax.captures_iter(script) {
         let whole = capture.get(0).expect("whole match");
-        if names_a_part(&capture[1], parts) {
+        if names.named_in(&capture[1]) {
             violations.push(Violation::error(
                 path,
                 line_of(script, whole.start()),
@@ -448,9 +496,10 @@ pub fn check_no_abort_or_timeout_source(path: &str, content: &str) -> Vec<Violat
 pub fn check_handler_headers(path: &str, source: &str, parts: &[String]) -> Vec<Violation> {
     let retarget = Regex::new(r#"HX-Retarget"([^;]*)"#).expect("retarget pattern");
     let refresh = Regex::new(r#"(?i)"HX-Refresh""#).expect("refresh pattern");
+    let names = PartNames::new(parts);
     let mut violations: Vec<Violation> = retarget
         .captures_iter(source)
-        .filter(|capture| names_a_part(&capture[1], parts))
+        .filter(|capture| names.named_in(&capture[1]))
         .map(|capture| {
             Violation::error(
                 path,
@@ -479,6 +528,7 @@ pub fn check_template_targets(path: &str, content: &str, parts: &[String]) -> Ve
     let start_tag = Regex::new(r"<[A-Za-z][A-Za-z0-9-]*\b([^>]*)>").expect("start tag pattern");
     let attribute = Regex::new(r#"([A-Za-z_:][A-Za-z0-9_:.-]*)(?:\s*=\s*\\?"([^"\\]*)\\?")?"#)
         .expect("attribute pattern");
+    let names = PartNames::new(parts);
     let mut violations = Vec::new();
 
     for tag in start_tag.captures_iter(content) {
@@ -503,8 +553,7 @@ pub fn check_template_targets(path: &str, content: &str, parts: &[String]) -> Ve
         };
         let line = line_of(content, whole.start());
         let target = value_of("hx-target");
-        let target_is_part =
-            target.is_some_and(|value| names_a_part(&format!("\"{value}\""), parts));
+        let target_is_part = target.is_some_and(|value| names.named_in(&format!("\"{value}\"")));
         if target_is_part {
             violations.push(Violation::error(
                 path,
@@ -739,11 +788,12 @@ pub fn check_scripts_listen_no_part_swaps(
     let listener =
         Regex::new(r#"addEventListener\(\s*"htmx:(?:beforeSwap|afterSwap|afterSettle)""#)
             .expect("swap listener pattern");
+    let names = PartNames::new(parts);
     let mut violations = Vec::new();
     for found in listener.find_iter(script) {
         let rest = &script[found.start()..];
         let end = rest.find("\n});").map(|at| at + 4).unwrap_or(rest.len());
-        if names_a_part(&rest[..end], parts) {
+        if names.named_in(&rest[..end]) {
             violations.push(Violation::error(
                 path,
                 line_of(script, found.start()),

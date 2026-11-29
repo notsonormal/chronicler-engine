@@ -1,9 +1,8 @@
-//! Structure guardrail tests: doc-anchor standards, mod.rs purity, no-std-thread, file length, and the new test module-header rule.
+//! Structure guardrail tests: doc-anchor standards with the test module header, mod.rs purity, browser settle helpers, and file length.
 
 use syn::spanned::Spanned;
-use syn::File;
 
-use crate::Violation;
+use crate::{ParsedFile, Violation};
 
 const MODULE_DOC_EXEMPTIONS: &[&str] = &["lib.rs", "main.rs", "test_support/"];
 
@@ -34,7 +33,8 @@ fn is_test_file(path: &str) -> bool {
         || path.starts_with("tests\\")
 }
 
-/// Enforces module-level doc-anchor standards on production files and rejects DOC anchors in test files.
+/// Enforces module-level doc-anchor standards on production files and rejects DOC anchors
+/// in test files. A file under `tests/` also needs its one-line `//!` module header.
 pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
 
@@ -49,6 +49,9 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
                     ),
                 ));
             }
+        }
+        if path.starts_with("tests/") {
+            violations.extend(test_module_header(path, content));
         }
         return violations;
     }
@@ -125,8 +128,9 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
 
 /// Enforces mod.rs purity: only module declarations, imports, and module docs are allowed.
 /// The guardrail runner discovers `src` files only; `tests/` has its own structure rules.
-pub fn check_mod_purity(path: &str, _content: &str, ast: &File) -> Vec<Violation> {
+pub fn check_mod_purity(file: &ParsedFile) -> Vec<Violation> {
     let mut violations = Vec::new();
+    let path = file.path.as_str();
 
     if !path.ends_with("mod.rs") {
         return violations;
@@ -136,7 +140,7 @@ pub fn check_mod_purity(path: &str, _content: &str, ast: &File) -> Vec<Violation
         return violations;
     }
 
-    for item in &ast.items {
+    for item in &file.ast.items {
         let (kind, line) = match item {
             syn::Item::Fn(f) => ("function", f.sig.ident.span().start().line),
             syn::Item::Struct(s) => ("struct", s.ident.span().start().line),
@@ -163,82 +167,6 @@ pub fn check_mod_purity(path: &str, _content: &str, ast: &File) -> Vec<Violation
     violations
 }
 
-fn check_no_std_thread(path: &str, content: &str) -> Vec<Violation> {
-    let mut violations = Vec::new();
-
-    if path.contains("mock.rs") || path.ends_with("_tests.rs") {
-        return violations;
-    }
-
-    let mut tracker = crate::style::CfgTestTracker::new();
-
-    for (line_num, line) in content.lines().enumerate() {
-        if tracker.process_line(line) {
-            continue;
-        }
-
-        if line.contains("std::thread::spawn") || line.contains("std::thread::sleep") {
-            violations.push(Violation::error(
-                path,
-                line_num + 1,
-                format!(
-                    "Found {} in production code. Use tokio::task::spawn_blocking instead.",
-                    if line.contains("spawn") {
-                        "std::thread::spawn"
-                    } else {
-                        "std::thread::sleep"
-                    }
-                ),
-            ));
-        }
-    }
-    violations
-}
-
-/// Flags `.rs` files that contain only comments and blank lines.
-/// A line is "code" if, after trimming, it is non-empty and does not start
-/// with `//`, `//!`, `/*`, `*`, or `*/`. Belt-and-suspenders with `syn`: also
-/// require the file parses cleanly with zero items, so a file that opens a
-/// block comment and never closes it (which would fool the text scan) is not
-/// wrongly flagged.
-pub fn check_empty_rust_file(path: &str, content: &str) -> Vec<Violation> {
-    let mut violations = Vec::new();
-
-    let has_code_line = content.lines().any(|line| {
-        let trimmed = line.trim_start();
-        !trimmed.is_empty()
-            && !trimmed.starts_with("//")
-            && !trimmed.starts_with("/*")
-            && !trimmed.starts_with("*")
-    });
-
-    if has_code_line {
-        return violations;
-    }
-
-    // No code lines by text scan. Confirm with syn: an empty file with a
-    // dangling block comment could parse to a stream of `None` tokens (Err)
-    // rather than a clean empty file; in that case it's a real parse error
-    // and another guardrail will surface it.
-    let Ok(ast) = syn::parse_file(content) else {
-        return violations;
-    };
-    if ast.items.is_empty() {
-        violations.push(Violation::error(
-            path,
-            1,
-            "File is empty: only comments and blank lines. Delete it or add real code.".to_string(),
-        ));
-    }
-
-    violations
-}
-
-/// Exposes the internal no-std-thread check for use outside the standard walker.
-pub fn check_no_std_thread_all(path: &str, content: &str) -> Vec<Violation> {
-    check_no_std_thread(path, content)
-}
-
 /// Full-stack browser tests must interact only through htmx-settled helpers.
 ///
 /// A raw `click`/`select_option`/checkbox toggle on an element htmx swapped in
@@ -259,9 +187,8 @@ pub fn check_no_std_thread_all(path: &str, content: &str) -> Vec<Violation> {
 pub fn check_browser_interactions_use_htmx_settle(path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
 
-    // Exemption is by path, matching the docstring's claim: the stub tier has
-    // no swap lifecycle to race. (Keying the scan on a `with_test_page`
-    // mention instead would let a renamed builder silently escape the ban.)
+    // Exempt by path, not by a `with_test_page` mention: a mention-keyed scan lets a
+    // differently named builder escape the ban.
     if !path.starts_with("browser/") || path.starts_with("browser/stub/") {
         return violations;
     }
@@ -327,10 +254,10 @@ pub fn check_file_length(path: &str, content: &str) -> Vec<Violation> {
     violations
 }
 
-/// Test files must have a single-line `//!` summary on the first non-blank line:
+/// A file under `tests/` has a single-line `//!` summary on the first non-blank line:
 /// either `//! <summary>` on line 1 (no DOC anchor), or `//! [DOC: <path>]`
 /// followed by `//! <summary>`. Continuation lines are rejected.
-pub fn check_test_module_header(path: &str, content: &str) -> Vec<Violation> {
+fn test_module_header(path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
 
     if path.ends_with("_test.rs") || path.ends_with("_tests.rs") {

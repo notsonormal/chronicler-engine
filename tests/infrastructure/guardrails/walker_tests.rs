@@ -4,7 +4,7 @@ use crate::walkers::{
     check_banned_name_rows, check_call_count_rows, check_call_site_rows, check_type_check_rows,
     BannedName, BannedNameRow, CallCountRow, CallSiteRow, TypeCheckPosition, TypeCheckRow,
 };
-use crate::SourceFile;
+use crate::ParsedFile;
 
 /// The rule number of a fixture row. A fixture proves the walker's reach, never a
 /// design rule, so it carries a number outside the design rule set; a case that
@@ -19,20 +19,17 @@ pub struct WalkerCase<Row> {
     pub names: &'static [&'static str],
 }
 
-fn files_of(fixtures: &[(&str, &str)]) -> Vec<SourceFile> {
+fn files_of(fixtures: &[(&str, &str)]) -> Vec<ParsedFile> {
     fixtures
         .iter()
-        .map(|(path, content)| SourceFile {
-            path: (*path).to_string(),
-            content: (*content).to_string(),
-        })
+        .map(|(path, content)| crate::parsed(path, content))
         .collect()
 }
 
 fn run_cases<Row>(
     label: &str,
     cases: &[WalkerCase<Row>],
-    walker: fn(&[SourceFile], &[Row]) -> Vec<crate::Violation>,
+    walker: fn(&[ParsedFile], &[Row]) -> Vec<crate::Violation>,
 ) {
     for case in cases {
         let violations = walker(&files_of(case.files), std::slice::from_ref(&case.row));
@@ -219,7 +216,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
 pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
-            rule: 2,
+            rule: FIXTURE_RULE,
             scope: "",
             callees: &["ActiveGame::get", "ActiveGame::set"],
             allowed: &["application/games/catalogue.rs"],

@@ -2,26 +2,22 @@
 
 use syn::spanned::Spanned;
 use syn::visit::Visit;
-use syn::{ExprAsync, ExprClosure, ExprForLoop, ExprIf, ExprLoop, ExprMatch, ExprWhile, File};
+use syn::{ExprAsync, ExprClosure, ExprForLoop, ExprIf, ExprLoop, ExprMatch, ExprWhile};
 
-use crate::Violation;
+use crate::{ParsedFile, Violation};
 
 pub const MAX_NESTING_DEPTH: usize = 3;
 
 /// Fails when function-body control-flow nesting exceeds `MAX_NESTING_DEPTH`.
-pub fn check_nesting_depth(path: &str, content: &str) -> Vec<Violation> {
+pub fn check_nesting_depth(file: &ParsedFile) -> Vec<Violation> {
     let mut violations = Vec::new();
-    let ast: File = match syn::parse_file(content) {
-        Ok(ast) => ast,
-        Err(_) => return violations,
-    };
     let mut visitor = NestingVisitor {
-        file_path: path,
+        file_path: &file.path,
         current_depth: 0,
         violations: &mut violations,
         wrapping_label: None,
     };
-    visitor.visit_file(&ast);
+    visitor.visit_file(&file.ast);
     violations
 }
 
@@ -71,7 +67,7 @@ struct NestingVisitor<'a> {
     violations: &'a mut Vec<Violation>,
     /// Label of the innermost enclosing closure/async block whose body
     /// contains control flow (so it bumped the depth). `None` outside any
-    /// such wrapper. Used to give context for violations inside wrappers.
+    /// such wrapper.
     wrapping_label: Option<&'static str>,
 }
 
@@ -179,7 +175,7 @@ fn f() {
     }
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(v.is_empty(), "3-deep chain must not violate, got {v:?}");
     }
 
@@ -198,7 +194,7 @@ fn f() {
     }
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert_eq!(
             v.len(),
             1,
@@ -222,7 +218,7 @@ fn f() {
     }
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert_eq!(
             v.len(),
             2,
@@ -245,7 +241,7 @@ fn f(x: Option<i32>) -> i32 {
     }
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(
             v.is_empty(),
             "match arms with single inner if must not violate, got {v:?}"
@@ -263,7 +259,7 @@ fn f() {
     };
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(
             v.is_empty(),
             "closure + single if must not violate, got {v:?}"
@@ -286,7 +282,7 @@ fn f() {
     };
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert_eq!(
             v.len(),
             1,
@@ -305,7 +301,7 @@ fn c() { if true { let _ = 1; } }
 fn d() { if true { let _ = 1; } }
 fn e() { if true { let _ = 1; } }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(v.is_empty(), "sibling fns must not stack depth, got {v:?}");
     }
 
@@ -321,7 +317,7 @@ fn f(x: Option<i32>) -> i32 {
     a
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(
             v.is_empty(),
             "blocks and ? must not count toward depth, got {v:?}"
@@ -339,7 +335,7 @@ fn f() {
     };
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(
             v.is_empty(),
             "async block + single if must not violate, got {v:?}"
@@ -361,7 +357,7 @@ impl Foo {
     }
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(v.is_empty(), "impl method body must reset depth, got {v:?}");
     }
 
@@ -381,7 +377,7 @@ fn f() {
     }
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(
             v.is_empty(),
             "predicate closure in for-loop must not bump depth, got {v:?}"
@@ -403,7 +399,7 @@ fn f() {
     };
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert_eq!(
             v.len(),
             1,
@@ -414,8 +410,8 @@ fn f() {
 
     #[test]
     fn check_nesting_depth_map_err_in_for_loop_no_violation() {
-        // closure(1)→match(2)→for(3)→map_err-closure(skip).
-        // With the tightened rule, the predicate `.map_err(|e| ...)` should not bump.
+        // closure(1)→match(2)→for(3)→map_err-closure(skip): the predicate
+        // `.map_err(|e| ...)` does not bump.
         let src = r#"
 fn f(backend: &mut Backend) -> Result<(), ()> {
     let closure = |b: &mut Backend| match b {
@@ -430,7 +426,7 @@ fn f(backend: &mut Backend) -> Result<(), ()> {
     closure(backend)
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(
             v.is_empty(),
             ".map_err closure inside for-loop inside match inside closure must not violate, got {v:?}"
@@ -444,7 +440,7 @@ fn f() {
     let _ = |m: i32| some_iter().filter(|x: &i32| *x == m).count();
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(
             v.is_empty(),
             "outer closure with only nested predicate closure must not bump, got {v:?}"
@@ -460,7 +456,7 @@ fn f() {
     };
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert!(
             v.is_empty(),
             "async block with no control flow must not bump, got {v:?}"
@@ -482,7 +478,7 @@ fn f() {
     };
 }
 "#;
-        let v = check_nesting_depth("test.rs", src);
+        let v = check_nesting_depth(&crate::parsed("test.rs", src));
         assert_eq!(
             v.len(),
             1,

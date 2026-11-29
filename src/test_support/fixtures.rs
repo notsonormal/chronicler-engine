@@ -490,7 +490,6 @@ pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::Ne
                 Ok(Tx::write_game_row(&conn, request)?)
             }
         })
-        // arch-lint: allow(no-unwrap-expect) reason="test fixture panics when the seed write fails"
         .expect("test setup: the Game row must land")
 }
 
@@ -509,7 +508,6 @@ pub fn set_game_updated_at_row(storage: &Storage, game: GameId, updated_at: &str
                 Ok(())
             }
         })
-        // arch-lint: allow(no-unwrap-expect) reason="test fixture panics when the seed write fails"
         .expect("test setup: the Game updated_at must land");
 }
 
@@ -543,14 +541,11 @@ pub fn set_game_config_row(storage: &Storage, config: &crate::domain::model::gam
                 .iter()
                 .try_for_each(|change| tx.set_game_config(change))
         })
-        // arch-lint: allow(no-unwrap-expect) reason="test fixture panics when the seed write fails"
         .expect("test setup: the Game config must land");
 }
 
 pub fn empty_sqlite_storage() -> Storage {
-    let pool = DbPool::new(":memory:")
-        // arch-lint: allow(no-unwrap-expect) reason="test setup fixture panics on a storage failure"
-        .expect("test setup: in-memory SQLite must open");
+    let pool = DbPool::new(":memory:").expect("test setup: in-memory SQLite must open");
     Storage::new_sqlite(pool)
 }
 
@@ -639,19 +634,16 @@ pub fn make_test_recorder_with_storage(
     Arc::new(LlmCallRecorder::new(provider, save_fn))
 }
 
-/// The block that `open` opens and `close` closes, from the opening tag through
-/// the closing one.
+/// The block includes both tags.
 pub fn prompt_block(prompt: &str, open: &str, close: &str) -> String {
     let start = prompt.find(open);
     assert!(start.is_some(), "the {open} block renders: {prompt}");
-    // arch-lint: allow(no-unwrap-expect) reason="test helper: the assert above names the failure"
     let rest = &prompt[start.expect("the assert checked it")..];
     let end = rest.find(close);
     assert!(
         end.is_some(),
         "the {close} tag closes the {open} block: {prompt}"
     );
-    // arch-lint: allow(no-unwrap-expect) reason="test helper: the assert above names the failure"
     rest[..end.expect("the assert checked it") + close.len()].to_string()
 }
 
@@ -661,7 +653,6 @@ pub fn active_game_of(state: &crate::adapters::driving::http::AppState) -> GameI
     state
         .game_catalogue
         .active_game_id()
-        // arch-lint: allow(no-unwrap-expect) reason="test fixture panics on a broken fixture"
         .expect("test fixture: an active game")
 }
 

@@ -93,9 +93,10 @@ path = "tests/llm/mod.rs"
 required-features = ["testing"]
 
 # Each Harper test builds its own curated dictionary in its own process: ~3.9s
-# unoptimised, ~0.4s with these two optimised. syn stays unoptimised: it would
-# save ~3s per gate but costs a ~4 minute rebuild of syn and every proc-macro
-# crate in each cold target dir.
+# unoptimised, ~0.4s with these two optimised. syn stays unoptimised: the
+# guardrail sweep parses each tree once, ~1.6s for src/ and ~1.5s for tests/ in
+# two parallel tests, so an optimised syn saves at most ~1.5s per gate. It costs
+# a rebuild of syn and every proc-macro crate in each cold target dir.
 [profile.dev.package.harper-core]
 opt-level = 2
 

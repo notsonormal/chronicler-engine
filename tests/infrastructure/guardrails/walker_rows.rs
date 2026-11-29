@@ -38,14 +38,6 @@ pub const GENERATION_CALLERS: &[&str] = &[
 ];
 
 pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
-    // Rule 2: `GameCatalogue` is the one reader and writer of the active-Game
-    // pointer. `CurrentGame` reads through it.
-    CallSiteRow {
-        rule: 2,
-        scope: "",
-        callees: &["ActiveGame::get", "ActiveGame::lock"],
-        allowed: &["application/games/catalogue.rs"],
-    },
     // Rule 3: only `GameWriter` writes game records, and `gate.rs` is the one place
     // that opens a unit with a `TxToken`. The storage seam contract gets its token
     // from `test_support`, because its crate cannot call a crate-only constructor.

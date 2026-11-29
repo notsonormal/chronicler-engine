@@ -50,6 +50,8 @@ impl ChatCompletionsMock {
         let (sender, receiver) = mpsc::channel();
         let body = body.to_string();
         let status = status.to_string();
+        // The mock serves one blocking request on a plain listener, outside any runtime.
+        #[allow(clippy::disallowed_methods)]
         std::thread::spawn(move || serve_one_request(&listener, &sender, &status, &body));
         Self {
             base_url,

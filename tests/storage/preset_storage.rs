@@ -648,6 +648,8 @@ fn test_concurrent_save_preset_admits_exactly_one_name() {
     let storage = Arc::new(create_storage());
     let barrier = Arc::new(Barrier::new(2));
 
+    // Two OS threads race one save, so the storage lock is tested across threads.
+    #[allow(clippy::disallowed_methods)]
     let handles: Vec<_> = ["one", "two"]
         .into_iter()
         .map(|id| {

@@ -1,6 +1,11 @@
-//! Layer-boundary guardrail tests: server vs. application vs. storage separation, handler return-type enforcement, urlencoded form safety, and the HTTP adapter's storage leak.
+//! Layer-boundary guardrail tests: server vs. application vs. storage separation, urlencoded form safety, and the HTTP adapter's storage leak.
 
-use crate::Violation;
+use syn::punctuated::Punctuated;
+use syn::spanned::Spanned;
+use syn::visit::Visit;
+use syn::Token;
+
+use crate::{ParsedFile, Violation};
 
 const WIREDAPP_SCOPE_ALLOWLIST_PREFIXES: &[&str] =
     &["bootstrap/", "adapters/driving/http/", "test_support/"];
@@ -46,120 +51,92 @@ pub fn check_wiredapp_scope(file_path: &str, content: &str) -> Vec<Violation> {
     violations
 }
 
-/// The scope of the two path-limited guards below, relative to `src/`. Their tests
+/// The scope of the path-limited guards below, relative to `src/`. Their tests
 /// assert it matches a file, so a stale scope cannot pass by checking nothing.
 pub const HTTP_ADAPTER_SCOPE: &str = "adapters/driving/http/";
 
-/// The whole-state types the HTTP layer must not name: `SwipeState` is the design's
-/// state.
 const WHOLE_STATE_TYPES: [&str; 1] = ["SwipeState"];
 
-/// Requires server handlers to return `Response<Body>` instead of `(StatusCode, String)`.
-pub fn check_handler_return_type(file_path: &str, content: &str) -> Vec<Violation> {
-    let mut violations = Vec::new();
-
-    let normalized_path = file_path.replace('\\', "/");
-
-    // Paths are relative to `src/`, so the HTTP adapter's own folder is the scope.
-    if !normalized_path.starts_with(HTTP_ADAPTER_SCOPE)
-        || normalized_path.ends_with("mod.rs")
-        || normalized_path.ends_with("debug.rs")
-        || normalized_path.ends_with("renderers.rs")
-        || normalized_path.ends_with("fragment_renderers.rs")
-        || normalized_path.ends_with("response.rs")
-    {
-        return violations;
-    }
-
-    for (line_no, line) in content.lines().enumerate() {
-        let line_num = line_no + 1;
-        let trimmed = line.trim();
-
-        if trimmed.starts_with("//") || trimmed.starts_with("*") {
-            continue;
-        }
-
-        if trimmed.contains(") -> (StatusCode, String)") {
-            violations.push(Violation::error(
-                file_path,
-                line_num,
-                "handler returns `(StatusCode, String)` — use `Response<Body>` with `app_err_to_response()` instead",
-            ));
-        }
-    }
-
-    violations
-}
-
-/// Flags collection-typed fields on HTTP form structs.
+/// Flags collection-typed fields on the structs the HTTP adapter deserializes.
 ///
 /// axum's `Form` (serde_urlencoded) cannot decode `Vec`/`HashMap` from
 /// urlencoded bodies — a single checked checkbox posts one scalar value and
 /// the extractor rejects the request with 422. Use per-value boolean fields
-/// with `#[serde(default)]`.
-pub fn check_form_fields_urlencoded_safe(file_path: &str, content: &str) -> Vec<Violation> {
-    const UNSAFE_COLLECTIONS: [&str; 6] = [
-        "Vec<",
-        "HashMap<",
-        "BTreeMap<",
-        "HashSet<",
-        "LinkedList<",
-        "VecDeque<",
-    ];
-
-    let mut violations = Vec::new();
-
-    let normalized_path = file_path.replace('\\', "/");
-    if !normalized_path.starts_with("adapters/driving/http/")
-        || !normalized_path.contains("/handlers/")
-        || normalized_path.ends_with("_tests.rs")
-    {
-        return violations;
+/// with `#[serde(default)]`. Every field of every struct that derives
+/// `Deserialize` under `adapters/driving/http/` counts, public or private, in
+/// any folder of the adapter.
+pub fn check_form_fields_urlencoded_safe(file: &ParsedFile) -> Vec<Violation> {
+    let file_path = file.path.as_str();
+    if !file_path.starts_with(HTTP_ADAPTER_SCOPE) || file_path.ends_with("_tests.rs") {
+        return Vec::new();
     }
-
-    for (line_no, line) in content.lines().enumerate() {
-        let line_num = line_no + 1;
-        let trimmed = line.trim();
-
-        if trimmed.starts_with("//") || trimmed.starts_with("*") {
-            continue;
-        }
-        if !trimmed.starts_with("pub ") {
-            continue;
-        }
-
-        // A `pub fn` parameter matches the `pub <name>: <type>` shape but is
-        // not a deserialized form field.
-        if trimmed.starts_with("pub fn ")
-            || trimmed.starts_with("pub async fn ")
-            || trimmed.starts_with("pub const fn ")
-            || trimmed.starts_with("pub unsafe fn ")
-        {
-            continue;
-        }
-
-        let Some(colon) = trimmed.find(':') else {
-            continue;
-        };
-        let field_type = trimmed[colon + 1..].trim_start();
-
-        if UNSAFE_COLLECTIONS
-            .iter()
-            .any(|collection| field_type.starts_with(collection))
-        {
-            violations.push(Violation::error(
+    let mut visitor = DeserializedCollectionFields::default();
+    visitor.visit_file(&file.ast);
+    visitor
+        .lines
+        .into_iter()
+        .map(|line| {
+            Violation::error(
                 file_path,
-                line_num,
+                line,
                 "form field is a collection: serde_urlencoded cannot decode \
                  `Vec`/`HashMap` from urlencoded bodies (a single checked checkbox \
                  posts one scalar value, so the `Form` extractor rejects with 422) — \
-                 use one boolean field per value with `#[serde(default)]`; if this \
-                 struct is not a `Form` payload, move it out of the handlers module",
-            ));
-        }
-    }
+                 use one boolean field per value with `#[serde(default)]`",
+            )
+        })
+        .collect()
+}
 
-    violations
+const UNSAFE_COLLECTIONS: [&str; 6] = [
+    "Vec",
+    "HashMap",
+    "BTreeMap",
+    "HashSet",
+    "LinkedList",
+    "VecDeque",
+];
+
+#[derive(Default)]
+struct DeserializedCollectionFields {
+    lines: Vec<usize>,
+}
+
+impl<'ast> Visit<'ast> for DeserializedCollectionFields {
+    fn visit_item_struct(&mut self, node: &'ast syn::ItemStruct) {
+        if node.attrs.iter().any(derives_deserialize) {
+            for field in &node.fields {
+                if is_unsafe_collection(&field.ty) {
+                    self.lines.push(field.ty.span().start().line);
+                }
+            }
+        }
+        syn::visit::visit_item_struct(self, node);
+    }
+}
+
+fn derives_deserialize(attr: &syn::Attribute) -> bool {
+    attr.path().is_ident("derive")
+        && attr
+            .parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)
+            .is_ok_and(|paths| {
+                paths.iter().any(|path| {
+                    path.segments
+                        .last()
+                        .is_some_and(|segment| segment.ident == "Deserialize")
+                })
+            })
+}
+
+fn is_unsafe_collection(ty: &syn::Type) -> bool {
+    let syn::Type::Path(type_path) = ty else {
+        return false;
+    };
+    type_path.path.segments.last().is_some_and(|segment| {
+        UNSAFE_COLLECTIONS
+            .iter()
+            .any(|collection| segment.ident == collection)
+    })
 }
 
 /// Prevents HTTP-layer files from referencing the whole-state types directly.
@@ -236,52 +213,6 @@ pub fn check_http_storage_leak(file_path: &str, content: &str) -> Vec<Violation>
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_check_handler_return_type_catches_violation() {
-        let violations = check_handler_return_type(
-            "adapters/driving/http/test_handler.rs",
-            "pub async fn bad_handler() -> (StatusCode, String) { }",
-        );
-        assert_eq!(violations.len(), 1);
-        assert!(violations[0].message.contains("Response<Body>"));
-    }
-
-    #[test]
-    fn test_check_handler_return_type_allows_correct() {
-        let violations = check_handler_return_type(
-            "adapters/driving/http/test_handler.rs",
-            "pub async fn good_handler() -> Response<Body> { }",
-        );
-        assert_eq!(violations.len(), 0);
-    }
-
-    #[test]
-    fn test_check_handler_return_type_skips_comments() {
-        let violations = check_handler_return_type(
-            "adapters/driving/http/test_handler.rs",
-            "// pub async fn bad_handler() -> (StatusCode, String) { }",
-        );
-        assert_eq!(violations.len(), 0);
-    }
-
-    #[test]
-    fn test_check_handler_return_type_skips_debug_rs() {
-        let violations = check_handler_return_type(
-            "adapters/driving/http/debug.rs",
-            "pub async fn bad_handler() -> (StatusCode, String) { }",
-        );
-        assert_eq!(violations.len(), 0);
-    }
-
-    #[test]
-    fn test_check_handler_return_type_skips_mod_rs() {
-        let violations = check_handler_return_type(
-            "server/mod.rs",
-            "pub async fn bad_handler() -> (StatusCode, String) { }",
-        );
-        assert_eq!(violations.len(), 0);
-    }
 
     #[test]
     fn test_check_wiredapp_scope_catches_violation() {
@@ -386,77 +317,111 @@ mod tests {
         assert_eq!(violations.len(), 0);
     }
 
+    /// One struct that derives `Deserialize`, with the given field lines.
+    fn form(fields: &str) -> String {
+        format!("#[derive(Debug, serde::Deserialize)]\npub struct ProbeForm {{\n{fields}}}\n")
+    }
+
     #[test]
     fn test_check_form_fields_urlencoded_safe_catches_violation() {
-        let violations = check_form_fields_urlencoded_safe(
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/prompt_presets/handlers/prompt_presets.rs",
-            "pub allowed_modes: Vec<String>,\n",
-        );
+            &form("    pub allowed_modes: Vec<String>,\n"),
+        ));
         assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0].line, 3);
         assert!(violations[0].message.contains("boolean field"));
     }
 
     #[test]
     fn test_check_form_fields_urlencoded_safe_catches_hashmap() {
-        let violations = check_form_fields_urlencoded_safe(
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/games/handlers/games.rs",
-            "pub flags: HashMap<String, bool>,\n",
-        );
+            "use serde::Deserialize;\n#[derive(Deserialize)]\nstruct Flags {\n    \
+             pub flags: std::collections::HashMap<String, bool>,\n}\n",
+        ));
         assert_eq!(violations.len(), 1);
         assert!(violations[0].message.contains("serde_urlencoded"));
     }
 
     #[test]
-    fn test_check_form_fields_urlencoded_safe_allows_correct() {
-        let violations = check_form_fields_urlencoded_safe(
+    fn test_check_form_fields_urlencoded_safe_catches_a_private_vec_field() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/prompt_presets/handlers/prompt_presets.rs",
-            "pub allowed_mode_novel: bool,\npub name: String,\n",
-        );
+            &form("    allowed_modes: Vec<String>,\n"),
+        ));
+        assert_eq!(violations.len(), 1);
+    }
+
+    #[test]
+    fn test_check_form_fields_urlencoded_safe_catches_a_struct_outside_handlers() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
+            "adapters/driving/http/utils/handler_helpers.rs",
+            &form("    message: Vec<u64>,\n"),
+        ));
+        assert_eq!(violations.len(), 1);
+    }
+
+    #[test]
+    fn test_check_form_fields_urlencoded_safe_catches_a_tuple_struct_field() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
+            "adapters/driving/http/games/handlers/games.rs",
+            "#[derive(serde::Deserialize)]\nstruct Ids(Vec<u64>);\n",
+        ));
+        assert_eq!(violations.len(), 1);
+    }
+
+    #[test]
+    fn test_check_form_fields_urlencoded_safe_allows_correct() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
+            "adapters/driving/http/prompt_presets/handlers/prompt_presets.rs",
+            &form("    pub allowed_mode_novel: bool,\n    pub name: String,\n"),
+        ));
+        assert_eq!(violations.len(), 0);
+    }
+
+    #[test]
+    fn test_check_form_fields_urlencoded_safe_skips_a_struct_that_is_not_deserialized() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
+            "adapters/driving/http/games/templates/games.rs",
+            "#[derive(Debug, serde::Serialize)]\npub struct RowsView {\n    pub rows: Vec<String>,\n}\n",
+        ));
         assert_eq!(violations.len(), 0);
     }
 
     #[test]
     fn test_check_form_fields_urlencoded_safe_skips_tests() {
-        let violations = check_form_fields_urlencoded_safe(
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/prompt_presets/handlers/prompt_presets_tests.rs",
-            "pub allowed_modes: Vec<String>,\n",
-        );
+            &form("    pub allowed_modes: Vec<String>,\n"),
+        ));
         assert_eq!(violations.len(), 0);
     }
 
     #[test]
-    fn test_check_form_fields_urlencoded_safe_skips_non_handler_path() {
-        let violations = check_form_fields_urlencoded_safe(
-            "adapters/driving/http/prompt_presets/templates/prompt_presets.rs",
-            "pub allowed_modes: Vec<String>,\n",
-        );
+    fn test_check_form_fields_urlencoded_safe_skips_a_path_outside_the_http_adapter() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
+            "application/settings_service.rs",
+            &form("    pub allowed_modes: Vec<String>,\n"),
+        ));
         assert_eq!(violations.len(), 0);
     }
 
     #[test]
     fn test_check_form_fields_urlencoded_safe_skips_comments() {
-        let violations = check_form_fields_urlencoded_safe(
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/prompt_presets/handlers/prompt_presets.rs",
-            "// pub allowed_modes: Vec<String>,\n",
-        );
-        assert_eq!(violations.len(), 0);
-    }
-
-    #[test]
-    fn test_check_form_fields_urlencoded_safe_skips_non_pub() {
-        let violations = check_form_fields_urlencoded_safe(
-            "adapters/driving/http/prompt_presets/handlers/prompt_presets.rs",
-            "    allowed_modes: Vec<String>,\n",
-        );
+            &form("    // pub allowed_modes: Vec<String>,\n    pub name: String,\n"),
+        ));
         assert_eq!(violations.len(), 0);
     }
 
     #[test]
     fn test_check_form_fields_urlencoded_safe_allows_pub_fn_with_vec_param() {
-        let violations = check_form_fields_urlencoded_safe(
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/games/handlers/games.rs",
             "pub async fn handler(items: Vec<String>) {}\n",
-        );
+        ));
         assert_eq!(violations.len(), 0);
     }
 

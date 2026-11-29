@@ -4,9 +4,9 @@ use syn::parse::Parser;
 use syn::visit::Visit;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{File, Ident, ItemEnum, ItemMacro, Token};
+use syn::{Ident, ItemEnum, ItemMacro, Token};
 
-use crate::Violation;
+use crate::{ParsedFile, Violation};
 
 const TRIVIAL_MARKER: &str = "[TRIVIAL_ENUM]";
 
@@ -116,17 +116,13 @@ impl<'a> Visit<'a> for EnumVisitor<'a> {
 }
 
 /// Requires every enum variant to have a `///` doc unless the enum is marked `/// [TRIVIAL_ENUM]`.
-pub fn check_enum_variant_docs(path: &str, content: &str) -> Vec<Violation> {
+pub fn check_enum_variant_docs(file: &ParsedFile) -> Vec<Violation> {
     let mut violations = Vec::new();
-    let ast: File = match syn::parse_file(content) {
-        Ok(ast) => ast,
-        Err(_) => return violations,
-    };
     let mut visitor = EnumVisitor {
-        file_path: path,
+        file_path: &file.path,
         violations: &mut violations,
     };
-    visitor.visit_file(&ast);
+    visitor.visit_file(&file.ast);
     violations
 }
 
@@ -136,7 +132,7 @@ fn check_enum_variant_docs_trivial_marker_skips_check() {
 /// [TRIVIAL_ENUM]
 enum Direction { North, South, East }
 "#;
-    let v = check_enum_variant_docs("test.rs", src);
+    let v = check_enum_variant_docs(&crate::parsed("test.rs", src));
     assert!(v.is_empty(), "expected no violations, got {v:?}");
 }
 
@@ -145,7 +141,7 @@ fn check_enum_variant_docs_flags_missing_variant_docs() {
     let src = r#"
 enum PhaseError { Cancelled, Failed }
 "#;
-    let v = check_enum_variant_docs("test.rs", src);
+    let v = check_enum_variant_docs(&crate::parsed("test.rs", src));
     assert_eq!(v.len(), 2, "expected 2 violations, got {v:?}");
 }
 
@@ -159,7 +155,7 @@ enum PhaseError {
     Failed,
 }
 "#;
-    let v = check_enum_variant_docs("test.rs", src);
+    let v = check_enum_variant_docs(&crate::parsed("test.rs", src));
     assert!(v.is_empty(), "expected no violations, got {v:?}");
 }
 
@@ -168,7 +164,7 @@ fn check_enum_variant_docs_skips_empty_enum() {
     let src = r#"
 enum Never {}
 "#;
-    let v = check_enum_variant_docs("test.rs", src);
+    let v = check_enum_variant_docs(&crate::parsed("test.rs", src));
     assert!(v.is_empty());
 }
 
@@ -182,7 +178,7 @@ enum Color {
     Blue,
 }
 "#;
-    let v = check_enum_variant_docs("test.rs", src);
+    let v = check_enum_variant_docs(&crate::parsed("test.rs", src));
     assert_eq!(v.len(), 1, "expected 1 conflict violation, got {v:?}");
 }
 
@@ -195,7 +191,7 @@ failure_kinds! {
     Bare,
 }
 "#;
-    let v = check_enum_variant_docs("test.rs", src);
+    let v = check_enum_variant_docs(&crate::parsed("test.rs", src));
     assert_eq!(v.len(), 1, "expected 1 violation, got {v:?}");
 }
 
@@ -209,5 +205,5 @@ failure_kinds! {
     Two,
 }
 "#;
-    assert!(check_enum_variant_docs("test.rs", src).is_empty());
+    assert!(check_enum_variant_docs(&crate::parsed("test.rs", src)).is_empty());
 }

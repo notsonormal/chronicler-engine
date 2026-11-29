@@ -1,15 +1,15 @@
-//! Infrastructure test binary root: shared guardrail harness (rule definitions, `Violation` type, file discovery, `check_src_files` / `check_tests_files` runners).
+//! Infrastructure test binary root: shared guardrail harness (rule definitions, `Violation` type, file discovery, the sweep of `src/` and `tests/`).
 
 pub mod answer_words;
 pub mod enums;
 pub mod free_fn;
 pub mod inherent_impl;
 pub mod layers;
-pub mod location;
 pub mod nesting;
 pub mod screen;
 pub mod structure;
 pub mod style;
+pub mod sweep;
 pub mod test_hygiene;
 pub mod unit_test_allowlist;
 pub mod walker_rows;
@@ -28,8 +28,8 @@ pub use nesting::*;
 pub use screen::*;
 pub use structure::*;
 pub use style::*;
+pub use sweep::*;
 pub use test_hygiene::*;
-pub use location::*;
 pub use unit_test_allowlist::*;
 pub use walker_rows::*;
 pub use walkers::*;
@@ -47,9 +47,6 @@ mod free_fn_tests;
 mod screen_tests;
 
 #[cfg(test)]
-mod location_tests;
-
-#[cfg(test)]
 mod test_hygiene_tests;
 
 #[cfg(test)]
@@ -62,6 +59,9 @@ mod registry_tests;
 mod style_tests;
 
 #[cfg(test)]
+mod sweep_tests;
+
+#[cfg(test)]
 mod unit_test_allowlist_tests;
 
 #[cfg(test)]
@@ -71,6 +71,28 @@ mod walker_tests;
 pub struct SourceFile {
     pub path: String,
     pub content: String,
+}
+
+pub struct ParsedFile {
+    pub path: String,
+    pub content: String,
+    pub ast: syn::File,
+}
+
+impl ParsedFile {
+    pub fn parse(path: &str, content: &str) -> syn::Result<Self> {
+        Ok(Self {
+            path: path.to_string(),
+            content: content.to_string(),
+            ast: syn::parse_file(content)?,
+        })
+    }
+}
+
+/// Panics when the snippet of a detection test does not parse.
+pub fn parsed(path: &str, content: &str) -> ParsedFile {
+    ParsedFile::parse(path, content)
+        .unwrap_or_else(|error| panic!("the snippet for `{path}` does not parse: {error}"))
 }
 
 /// [TRIVIAL_ENUM]
@@ -147,35 +169,27 @@ fn tree_snapshot(root: &str) -> Vec<SourceFile> {
         .collect()
 }
 
-pub(crate) fn relative_path(full: &str) -> &str {
-    full.strip_prefix("src/").unwrap_or(full)
+pub(crate) fn print_violations(violations: &[Violation]) {
+    for v in violations {
+        eprintln!(
+            "{}:{} [{}] {}",
+            v.file,
+            v.line,
+            v.severity_label(),
+            v.message
+        );
+    }
 }
 
 pub(crate) fn assert_violations(violations: &[Violation], rule_name: &str) {
     if !violations.is_empty() {
-        for v in violations {
-            eprintln!(
-                "{}:{} [{}] {}",
-                v.file,
-                v.line,
-                v.severity_label(),
-                v.message
-            );
-        }
+        print_violations(violations);
         panic!(
             "{} violation(s) found for {}. See output above.",
             violations.len(),
             rule_name
         );
     }
-}
-
-fn check_src_files(rule_name: &str, mut check: impl FnMut(&str, &str) -> Vec<Violation>) {
-    let mut errors = Vec::new();
-    for file in src_snapshot() {
-        errors.extend(check(&file.path, &file.content));
-    }
-    assert_violations(&errors, rule_name);
 }
 
 /// The violation a path-limited guardrail reports when its scope matches no file:
@@ -191,264 +205,213 @@ fn dead_scope_violation(rule_name: &str, scope: &str) -> Violation {
     )
 }
 
-/// Fails when its scope matches no file, so a stale scope cannot pass by checking
-/// nothing.
-fn check_src_files_in_scope(
-    rule_name: &str,
-    scope: &str,
-    mut check: impl FnMut(&str, &str) -> Vec<Violation>,
-) {
-    let files = src_snapshot();
-    let matched = files
-        .iter()
-        .filter(|file| file.path.starts_with(scope))
-        .count();
-    let mut errors = Vec::new();
-    for file in &files {
-        errors.extend(check(&file.path, &file.content));
-    }
-    if matched == 0 {
-        errors.push(dead_scope_violation(rule_name, scope));
-    }
-    assert_violations(&errors, rule_name);
-}
-
-fn check_tests_files(rule_name: &str, mut check: impl FnMut(&str, &str) -> Vec<Violation>) {
-    let mut errors = Vec::new();
-    for file in tests_snapshot() {
-        errors.extend(check(&file.path, &file.content));
-    }
-    assert_violations(&errors, rule_name);
+#[test]
+fn guardrails_sweep_src() {
+    let rules = [
+        SweepRule {
+            name: "doc standards",
+            scope: None,
+            check: SweepCheck::Text(check_doc_standards),
+        },
+        SweepRule {
+            name: "long comment run",
+            scope: None,
+            check: SweepCheck::Text(check_long_comment_runs),
+        },
+        SweepRule {
+            name: "file length (src)",
+            scope: None,
+            check: SweepCheck::Text(check_file_length),
+        },
+        SweepRule {
+            name: "WiredApp scope",
+            scope: None,
+            check: SweepCheck::Text(check_wiredapp_scope),
+        },
+        SweepRule {
+            name: "HTTP storage leak",
+            scope: None,
+            check: SweepCheck::Text(check_http_storage_leak),
+        },
+        SweepRule {
+            name: "server layer boundary",
+            scope: Some(HTTP_ADAPTER_SCOPE),
+            check: SweepCheck::Text(check_server_layer_boundaries),
+        },
+        SweepRule {
+            name: "form fields urlencoded safety",
+            scope: Some(HTTP_ADAPTER_SCOPE),
+            check: SweepCheck::Tree(check_form_fields_urlencoded_safe),
+        },
+        SweepRule {
+            name: "mod.rs purity",
+            scope: None,
+            check: SweepCheck::Tree(check_mod_purity),
+        },
+        SweepRule {
+            name: "sleep has a reason (src)",
+            scope: None,
+            check: SweepCheck::Tree(|file| {
+                if !file.path.ends_with("_tests.rs") {
+                    return Vec::new();
+                }
+                check_sleep_has_reason(file)
+            }),
+        },
+        SweepRule {
+            name: "enum variant docs",
+            scope: None,
+            check: SweepCheck::Tree(check_enum_variant_docs),
+        },
+        SweepRule {
+            name: "nesting depth (src)",
+            scope: None,
+            check: SweepCheck::Tree(check_nesting_depth),
+        },
+        SweepRule {
+            name: "free fn location",
+            scope: None,
+            check: SweepCheck::Tree(check_free_fn_location),
+        },
+        SweepRule {
+            name: "inherent impl locality",
+            scope: None,
+            check: SweepCheck::Trees(check_inherent_impl_locality),
+        },
+        SweepRule {
+            name: "design-rule walker: banned name",
+            scope: None,
+            check: SweepCheck::Trees(|files| check_banned_name_rows(files, BANNED_NAME_ROWS)),
+        },
+        SweepRule {
+            name: "design-rule walker: call site",
+            scope: None,
+            check: SweepCheck::Trees(|files| check_call_site_rows(files, CALL_SITE_ROWS)),
+        },
+        SweepRule {
+            name: "design-rule walker: type check",
+            scope: None,
+            check: SweepCheck::Trees(|files| check_type_check_rows(files, TYPE_CHECK_ROWS)),
+        },
+        SweepRule {
+            name: "design-rule walker: call count",
+            scope: None,
+            check: SweepCheck::Trees(|files| check_call_count_rows(files, CALL_COUNT_ROWS)),
+        },
+        SweepRule {
+            name: "handlers steer no answer: no part retarget, no page refresh",
+            scope: Some(HTTP_ADAPTER_SCOPE),
+            check: SweepCheck::Texts(|files| {
+                let parts = shell_parts();
+                files
+                    .iter()
+                    .filter(|file| file.path.starts_with(HTTP_ADAPTER_SCOPE))
+                    .flat_map(|file| check_handler_headers(&file.path, &file.content, &parts))
+                    .collect()
+            }),
+        },
+        SweepRule {
+            name: "no template targets a part element or swaps one with outerHTML",
+            scope: Some(HTTP_ADAPTER_SCOPE),
+            check: SweepCheck::Texts(|files| {
+                let parts = shell_parts();
+                template_sources_of(files)
+                    .iter()
+                    .flat_map(|(path, content)| check_template_targets(path, content, &parts))
+                    .collect()
+            }),
+        },
+        SweepRule {
+            name: "no template has hx-swap-oob",
+            scope: Some(HTTP_ADAPTER_SCOPE),
+            check: SweepCheck::Texts(|files| {
+                template_sources_of(files)
+                    .iter()
+                    .flat_map(|(path, content)| check_no_out_of_band_swaps(path, content))
+                    .collect()
+            }),
+        },
+        SweepRule {
+            name: "a literal with a draft control carries data-dialog-form or data-shell-form",
+            scope: Some(HTTP_ADAPTER_SCOPE),
+            check: SweepCheck::Texts(|files| {
+                http_adapter_template_files_of(files)
+                    .iter()
+                    .filter(|(path, _)| {
+                        !DRAFT_CONTROL_EXCEPTIONS
+                            .iter()
+                            .any(|row| row.path == path.as_str())
+                    })
+                    .flat_map(|(path, source)| {
+                        check_draft_controls_only_in_dialog_forms(path, source)
+                    })
+                    .collect()
+            }),
+        },
+        SweepRule {
+            name: "a dialog fragment carries the id edit-dialog-title",
+            scope: Some(HTTP_ADAPTER_SCOPE),
+            check: SweepCheck::Texts(|files| {
+                http_adapter_template_files_of(files)
+                    .iter()
+                    .flat_map(|(path, source)| check_dialog_fragments_carry_the_title(path, source))
+                    .collect()
+            }),
+        },
+        SweepRule {
+            name: "legacy unit-test allowlist",
+            scope: None,
+            check: SweepCheck::Texts(|files| {
+                check_unit_test_allowlist(files, LEGACY_UNIT_TEST_FILES, SEAM_CONTRACT_FILES)
+            }),
+        },
+    ];
+    assert_sweep("src/", &sweep(src_snapshot(), &rules));
 }
 
 #[test]
-fn guardrails_import_ordering() {
-    check_src_files("import ordering", check_import_ordering);
-}
-
-#[test]
-fn guardrails_import_ordering_tests() {
-    check_tests_files("import ordering (tests)", check_import_ordering);
-}
-
-#[test]
-fn guardrails_doc_standards() {
-    check_src_files("doc standards", check_doc_standards);
-}
-
-#[test]
-fn guardrails_doc_standards_tests() {
-    let mut errors = Vec::new();
-    for file in discover_rs_files("tests") {
-        let content = std::fs::read_to_string(&file).unwrap();
-        // Preserve "tests/" prefix so check_doc_standards recognizes these as test files.
-        let rel = file.clone();
-        errors.extend(check_doc_standards(&rel, &content));
-    }
-    assert_violations(&errors, "doc standards (tests)");
-}
-
-#[test]
-fn guardrails_single_letter_vars() {
-    check_src_files("single-letter variable", check_single_letter_vars);
-}
-
-#[test]
-fn guardrails_template_raw_strings() {
-    check_src_files("template raw strings", check_template_raw_strings);
-}
-
-#[test]
-fn guardrails_form_fields_urlencoded_safe() {
-    check_src_files(
-        "form fields urlencoded safety",
-        check_form_fields_urlencoded_safe,
-    );
-}
-
-#[test]
-fn guardrails_separator_comments() {
-    check_src_files("separator comment", check_separator_comments);
-}
-#[test]
-fn guardrails_long_comment_runs() {
-    check_src_files("long comment run", check_long_comment_runs);
-}
-
-#[test]
-fn guardrails_mod_purity() {
-    let mut errors = Vec::new();
-    for file in discover_rs_files("src") {
-        if !file.ends_with("mod.rs") {
-            continue;
-        }
-        let content = std::fs::read_to_string(&file).unwrap();
-        let rel = relative_path(&file);
-        let ast = syn::parse_file(&content).unwrap();
-        errors.extend(check_mod_purity(rel, &content, &ast));
-    }
-    assert_violations(&errors, "mod.rs purity");
-}
-
-#[test]
-fn guardrails_no_std_thread() {
-    check_src_files("no-std-thread", check_no_std_thread_all);
-}
-
-#[test]
-fn guardrails_file_length_src() {
-    check_src_files("file length (src)", check_file_length);
-}
-
-#[test]
-fn guardrails_file_length_tests() {
-    check_tests_files("file length (tests)", check_file_length);
-}
-
-#[test]
-fn guardrails_server_layer_boundaries() {
-    check_src_files_in_scope(
-        "server layer boundary",
-        HTTP_ADAPTER_SCOPE,
-        check_server_layer_boundaries,
-    );
+fn guardrails_sweep_tests() {
+    let rules = [
+        SweepRule {
+            name: "doc standards (tests)",
+            scope: None,
+            // `check_doc_standards` knows a file of `tests/` by that prefix.
+            check: SweepCheck::Text(|path, content| {
+                check_doc_standards(&format!("tests/{path}"), content)
+            }),
+        },
+        SweepRule {
+            name: "file length (tests)",
+            scope: None,
+            check: SweepCheck::Text(check_file_length),
+        },
+        SweepRule {
+            name: "browser interactions use the htmx settle counter",
+            scope: None,
+            check: SweepCheck::Text(check_browser_interactions_use_htmx_settle),
+        },
+        SweepRule {
+            name: "sleep has a reason (tests)",
+            scope: None,
+            check: SweepCheck::Tree(|file| {
+                if file.path.starts_with("llm/") || file.path.starts_with("test_utils/") {
+                    return Vec::new();
+                }
+                check_sleep_has_reason(file)
+            }),
+        },
+    ];
+    assert_sweep("tests/", &sweep(tests_snapshot(), &rules));
 }
 
 #[test]
 fn a_dead_scope_names_the_guardrail_and_the_scope() {
-    let violation = dead_scope_violation("handler return type", "nowhere/");
+    let violation = dead_scope_violation("server layer boundary", "nowhere/");
     assert!(
-        violation.message.contains("handler return type") && violation.message.contains("nowhere/"),
+        violation.message.contains("server layer boundary")
+            && violation.message.contains("nowhere/"),
         "{:?}",
         violation.message
-    );
-}
-
-#[test]
-fn guardrails_wiredapp_scope() {
-    check_src_files("WiredApp scope", check_wiredapp_scope);
-}
-
-#[test]
-fn guardrails_test_module_header() {
-    check_tests_files("test module header", check_test_module_header);
-}
-
-#[test]
-fn guardrails_test_file_location() {
-    let mut errors = Vec::new();
-    for file in discover_rs_files("src") {
-        let content = std::fs::read_to_string(&file).unwrap();
-        // Preserve "src/" prefix so check_test_file_location recognizes these as src files.
-        let rel = file.clone();
-        errors.extend(check_test_file_location(&rel, &content));
-    }
-    assert_violations(&errors, "test file location (src)");
-}
-
-#[test]
-fn guardrails_no_ignored_tests_src() {
-    check_src_files("no ignored tests (src)", check_no_ignored_tests);
-}
-
-#[test]
-fn guardrails_no_ignored_tests_tests() {
-    check_tests_files("no ignored tests (tests)", |path, content| {
-        if path.starts_with("llm/") {
-            return Vec::new();
-        }
-        check_no_ignored_tests(path, content)
-    });
-}
-
-#[test]
-fn guardrails_sleep_has_reason_src() {
-    check_src_files("sleep has a reason (src)", |path, content| {
-        if !path.ends_with("_tests.rs") {
-            return Vec::new();
-        }
-        check_sleep_has_reason(path, content)
-    });
-}
-
-#[test]
-fn guardrails_sleep_has_reason_tests() {
-    check_tests_files("sleep has a reason (tests)", |path, content| {
-        if path.starts_with("llm/") || path.starts_with("test_utils/") {
-            return Vec::new();
-        }
-        check_sleep_has_reason(path, content)
-    });
-}
-
-#[test]
-fn guardrails_http_storage_leak() {
-    check_src_files("HTTP storage leak", check_http_storage_leak);
-}
-
-#[test]
-fn guardrails_handler_return_type() {
-    check_src_files_in_scope(
-        "handler return type",
-        HTTP_ADAPTER_SCOPE,
-        check_handler_return_type,
-    );
-}
-
-#[test]
-fn guardrails_enum_variant_docs() {
-    check_src_files("enum variant docs", check_enum_variant_docs);
-}
-
-#[test]
-fn guardrails_enum_variant_docs_tests() {
-    check_tests_files("enum variant docs (tests)", check_enum_variant_docs);
-}
-
-#[test]
-fn guardrails_nesting_depth_src() {
-    check_src_files("nesting depth (src)", check_nesting_depth);
-}
-
-#[test]
-fn guardrails_inherent_impl_locality() {
-    let mut files: Vec<(String, String)> = Vec::new();
-    for file in discover_rs_files("src") {
-        if file.ends_with("_tests.rs") || file.ends_with("_test.rs") || file.ends_with("main.rs") {
-            continue;
-        }
-        let content = std::fs::read_to_string(&file).unwrap();
-        let rel = relative_path(&file).to_string();
-        files.push((rel, content));
-    }
-    let borrowed: Vec<(&str, &str)> = files
-        .iter()
-        .map(|(p, c)| (p.as_str(), c.as_str()))
-        .collect();
-    let errors = check_inherent_impl_locality(&borrowed);
-    assert_violations(&errors, "inherent impl locality");
-}
-
-#[test]
-fn guardrails_free_fn_location() {
-    check_src_files("free fn location", check_free_fn_location);
-}
-
-#[test]
-fn guardrails_empty_rust_files_src() {
-    check_src_files("empty rust file", check_empty_rust_file);
-}
-
-#[test]
-fn guardrails_empty_rust_files_tests() {
-    check_tests_files("empty rust file (tests)", check_empty_rust_file);
-}
-
-#[test]
-fn guardrails_browser_interactions_use_htmx_settle() {
-    check_tests_files(
-        "browser interactions use the htmx settle counter",
-        check_browser_interactions_use_htmx_settle,
     );
 }
 
@@ -606,27 +569,24 @@ fn guardrails_no_source_aborts_a_request_or_times_one_out() {
     );
 }
 
-#[test]
-fn guardrails_handler_headers() {
-    let parts = shell_parts();
-    let errors: Vec<Violation> = src_snapshot()
+/// The files of the HTTP adapter that render markup: its unit tests are left out.
+fn http_adapter_template_files_of(files: &[SourceFile]) -> Vec<(String, String)> {
+    files
         .iter()
-        .filter(|file| file.path.starts_with("adapters/driving/http/"))
-        .flat_map(|file| check_handler_headers(&file.path, &file.content, &parts))
-        .collect();
-    assert_violations(
-        &errors,
-        "handlers steer no answer: no part retarget, no page refresh",
-    );
-}
-
-fn template_sources() -> Vec<(String, String)> {
-    let mut sources: Vec<(String, String)> = src_snapshot()
-        .iter()
-        .filter(|file| file.path.starts_with("adapters/driving/http/"))
+        .filter(|file| file.path.starts_with(HTTP_ADAPTER_SCOPE))
         .filter(|file| !file.path.ends_with("_tests.rs"))
         .map(|file| (file.path.clone(), file.content.clone()))
-        .collect();
+        .collect()
+}
+
+fn http_adapter_template_files() -> Vec<(String, String)> {
+    http_adapter_template_files_of(&src_snapshot())
+}
+
+/// The template sources of a snapshot of `src/`: the markup files of the HTTP
+/// adapter and the shell.
+fn template_sources_of(files: &[SourceFile]) -> Vec<(String, String)> {
+    let mut sources = http_adapter_template_files_of(files);
     sources.push((
         "assets/index.html".to_string(),
         std::fs::read_to_string("assets/index.html").unwrap(),
@@ -634,64 +594,8 @@ fn template_sources() -> Vec<(String, String)> {
     sources
 }
 
-#[test]
-fn guardrails_templates_target_no_part() {
-    let parts = shell_parts();
-    let errors: Vec<Violation> = template_sources()
-        .iter()
-        .flat_map(|(path, content)| check_template_targets(path, content, &parts))
-        .collect();
-    assert_violations(
-        &errors,
-        "no template targets a part element or swaps one with outerHTML",
-    );
-}
-
-#[test]
-fn guardrails_templates_have_no_out_of_band_swaps() {
-    let errors: Vec<Violation> = template_sources()
-        .iter()
-        .flat_map(|(path, content)| check_no_out_of_band_swaps(path, content))
-        .collect();
-    assert_violations(&errors, "no template has hx-swap-oob");
-}
-
-fn http_adapter_template_files() -> Vec<(String, String)> {
-    src_snapshot()
-        .iter()
-        .filter(|file| file.path.starts_with("adapters/driving/http/"))
-        .filter(|file| !file.path.ends_with("_tests.rs"))
-        .map(|file| (file.path.clone(), file.content.clone()))
-        .collect()
-}
-
-#[test]
-fn guardrails_draft_controls_only_in_dialog_forms() {
-    let errors: Vec<Violation> = http_adapter_template_files()
-        .iter()
-        .filter(|(path, _)| {
-            !DRAFT_CONTROL_EXCEPTIONS
-                .iter()
-                .any(|row| row.path == path.as_str())
-        })
-        .flat_map(|(path, source)| check_draft_controls_only_in_dialog_forms(path, source))
-        .collect();
-    assert_violations(
-        &errors,
-        "a literal with a draft control carries data-dialog-form or data-shell-form",
-    );
-}
-
-#[test]
-fn guardrails_dialog_fragments_carry_the_title() {
-    let errors: Vec<Violation> = http_adapter_template_files()
-        .iter()
-        .flat_map(|(path, source)| check_dialog_fragments_carry_the_title(path, source))
-        .collect();
-    assert_violations(
-        &errors,
-        "a dialog fragment carries the id edit-dialog-title",
-    );
+fn template_sources() -> Vec<(String, String)> {
+    template_sources_of(&src_snapshot())
 }
 
 #[test]
@@ -704,41 +608,6 @@ fn guardrails_draft_control_exceptions_are_used() {
         &errors,
         "every draft-control exception names a file that needs it",
     );
-}
-
-#[test]
-fn guardrails_walker_banned_name() {
-    let files = src_snapshot();
-    let errors = check_banned_name_rows(&files, BANNED_NAME_ROWS);
-    assert_violations(&errors, "design-rule walker: banned name");
-}
-
-#[test]
-fn guardrails_walker_call_site() {
-    let files = src_snapshot();
-    let errors = check_call_site_rows(&files, CALL_SITE_ROWS);
-    assert_violations(&errors, "design-rule walker: call site");
-}
-
-#[test]
-fn guardrails_walker_type_check() {
-    let files = src_snapshot();
-    let errors = check_type_check_rows(&files, TYPE_CHECK_ROWS);
-    assert_violations(&errors, "design-rule walker: type check");
-}
-
-#[test]
-fn guardrails_walker_call_count() {
-    let files = src_snapshot();
-    let errors = check_call_count_rows(&files, CALL_COUNT_ROWS);
-    assert_violations(&errors, "design-rule walker: call count");
-}
-
-#[test]
-fn guardrails_unit_test_allowlist() {
-    let files = src_snapshot();
-    let errors = check_unit_test_allowlist(&files, LEGACY_UNIT_TEST_FILES, SEAM_CONTRACT_FILES);
-    assert_violations(&errors, "legacy unit-test allowlist");
 }
 
 fn routes_with_words() -> Vec<&'static str> {

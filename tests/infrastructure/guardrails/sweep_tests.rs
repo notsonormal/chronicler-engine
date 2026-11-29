@@ -1,0 +1,96 @@
+//! Tests for the tree sweep: one parse per file, failures grouped by rule, a parse failure reported once.
+
+use crate::{sweep, SourceFile, SweepCheck, SweepRule, Violation, PARSE_RULE};
+
+fn file(path: &str, content: &str) -> SourceFile {
+    SourceFile {
+        path: path.to_string(),
+        content: content.to_string(),
+    }
+}
+
+fn flag_every_text(path: &str, _content: &str) -> Vec<Violation> {
+    vec![Violation::error(path, 1, "text rule")]
+}
+
+fn flag_every_tree(file: &crate::ParsedFile) -> Vec<Violation> {
+    vec![Violation::error(&file.path, 1, "tree rule")]
+}
+
+fn rules() -> [SweepRule; 2] {
+    [
+        SweepRule {
+            name: "every text",
+            scope: None,
+            check: SweepCheck::Text(flag_every_text),
+        },
+        SweepRule {
+            name: "every tree",
+            scope: None,
+            check: SweepCheck::Tree(flag_every_tree),
+        },
+    ]
+}
+
+#[test]
+fn a_file_that_does_not_parse_fails_the_sweep_once_with_its_error() {
+    let found = sweep(
+        vec![
+            file("a.rs", "fn ok() {}\n"),
+            file("broken.rs", "fn broken( {\n"),
+        ],
+        &rules(),
+    );
+    let (rule, violations) = &found[0];
+    assert_eq!(*rule, PARSE_RULE);
+    assert_eq!(violations.len(), 1);
+    assert_eq!(violations[0].file, "broken.rs");
+    assert!(
+        violations[0].message.contains("could not parse"),
+        "{}",
+        violations[0].message
+    );
+}
+
+#[test]
+fn a_text_rule_still_reads_a_file_that_does_not_parse_and_a_tree_rule_does_not() {
+    let found = sweep(
+        vec![
+            file("a.rs", "fn ok() {}\n"),
+            file("broken.rs", "fn broken( {\n"),
+        ],
+        &rules(),
+    );
+    let files_of = |name: &str| -> Vec<String> {
+        found
+            .iter()
+            .find(|(rule, _)| *rule == name)
+            .map(|(_, violations)| violations.iter().map(|v| v.file.clone()).collect())
+            .unwrap_or_default()
+    };
+    assert_eq!(files_of("every text"), vec!["a.rs", "broken.rs"]);
+    assert_eq!(files_of("every tree"), vec!["a.rs"]);
+}
+
+#[test]
+fn a_clean_tree_finds_nothing() {
+    let rules = [SweepRule {
+        name: "nothing",
+        scope: None,
+        check: SweepCheck::Trees(|_| Vec::new()),
+    }];
+    assert!(sweep(vec![file("a.rs", "fn ok() {}\n")], &rules).is_empty());
+}
+
+#[test]
+fn a_scope_that_matches_no_file_fails_its_rule() {
+    let rules = [SweepRule {
+        name: "scoped",
+        scope: Some("nowhere/"),
+        check: SweepCheck::Texts(|_| Vec::new()),
+    }];
+    let found = sweep(vec![file("a.rs", "fn ok() {}\n")], &rules);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0, "scoped");
+    assert!(found[0].1[0].message.contains("nowhere/"));
+}

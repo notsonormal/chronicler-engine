@@ -24,6 +24,8 @@ The one wiki of this repo. Each page is listed here with a link and a one-line s
 
 - [Tools in work records after the move](work-record-tools-after-the-move.md): a script or a command in a map asset names a path from before the move to `work/`.
 
+- [The cost of the guardrails step](guardrail-step-cost.md): why the guardrails step took 25–35 s (repeated `syn` parsing), and how issues 44 and 45 brought it to about 13 s and into `clippy`.
+
 ## Owner preferences
 
 - [Ask in the terms of the application](owner-preference-questions-in-application-terms.md): a question to the owner names the parts of the application, not a test method or a research name.

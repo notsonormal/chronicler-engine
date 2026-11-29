@@ -25,8 +25,8 @@ pub enum Backend {
     Sqlite { pool: DbPool },
 }
 
-/// One variant per `Storage` method that the failure layer can fail, keyed by a
-/// type like `TxWrite`, so a failure injection stays compiler-checked.
+/// One variant per `Storage` method that the failure layer can fail, so a failure
+/// injection is compiler-checked.
 /// [TRIVIAL_ENUM]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StorageCall {
@@ -131,7 +131,6 @@ impl Storage {
     #[cfg(any(test, feature = "testing"))]
     #[allow(clippy::expect_used)]
     pub fn new_in_memory() -> Self {
-        // arch-lint: allow(no-unwrap-expect) reason="a fresh :memory: database cannot fail to open or migrate"
         let pool = DbPool::new(":memory:").expect("open a SQLite :memory: database");
         Self::new_sqlite(pool)
     }

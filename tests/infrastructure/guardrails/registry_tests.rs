@@ -53,7 +53,7 @@ fn parsed(content: &str) -> syn::File {
 }
 
 /// A rule registers whether it is passed by value
-/// (`check_src_files("…", check_x)`) or called (`check_x(path, content)`); a
+/// (`SweepCheck::Tree(check_x)`) or called (`check_x(path, content)`); a
 /// name in a comment, a string, or a `use` declaration does not.
 #[derive(Default)]
 struct RuleReferences {
@@ -149,7 +149,7 @@ fn all_rule_names(files: &[PathBuf]) -> BTreeSet<String> {
 }
 
 /// Rules reachable from `mod.rs`: directly referenced, or referenced by a rule
-/// that is already reachable (composites such as `check_test_file_location`).
+/// that is already reachable (composites such as `check_draft_control_exceptions_are_used`).
 fn reachable_rules(files: &[PathBuf], all_names: &BTreeSet<String>) -> BTreeSet<String> {
     let mod_content = read(&guardrails_dir().join("mod.rs"));
     let mut reachable: BTreeSet<String> = all_names
@@ -232,7 +232,7 @@ fn defined_rules_extracts_public_checks_only() {
 #[test]
 fn calls_rule_matches_a_rule_cited_as_a_value() {
     assert!(calls_rule(
-        "fn register() { check_src_files(\"alpha\", check_alpha); }",
+        "fn register() { let check = SweepCheck::Tree(check_alpha); }",
         "check_alpha"
     ));
     assert!(!calls_rule("fn check_alpha_catches() {}", "check_alpha"));

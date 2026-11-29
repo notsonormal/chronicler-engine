@@ -140,7 +140,6 @@ def both_print(msg: str = "") -> None:
     log_status(msg)
 
 
-# An incremental build prints hundreds of per-crate progress lines that bury the warnings and errors.
 _LOG_NOISE_RE = re.compile(
     r"^\s*(?:(?:Compiling|Checking|Downloading|Updating|Adding|Building|Running `rustc`)\s+\S+"
     r"|info: cargo-llvm-cov)"
@@ -225,8 +224,6 @@ OUTPUT_RUSTFMT_CHECK = "rustfmt-check"
 
 
 class StepSpec(NamedTuple):
-    """The registry is the one source of step commands, so the gate and the step subcommands cannot drift apart."""
-
     name: str
     label: str
     cmd: str
@@ -297,13 +294,16 @@ REGISTRY: dict[str, StepSpec] = {
             "clippy",
             "Running clippy...",
             "cargo clippy --all-targets --all-features -- -D warnings",
-            help="Check formatting (cargo fmt --check), then lint Rust sources; warnings are errors.",
+            help=(
+                "Check formatting (cargo fmt --check), lint Rust sources (warnings are errors),"
+                " then run the test file rules and the architecture and guardrails test binaries."
+            ),
         ),
         StepSpec(
             "test-structure",
             "Running test structure guardrail...",
             "python scripts/check_test_structure.py",
-            help="Enforce Rust unit-test structure rules.",
+            help="Enforce the file rules of the Rust tests in src/ and tests/.",
         ),
         StepSpec(
             "spec-coverage",
@@ -706,7 +706,6 @@ def _step_command(
     extra: list[str] | None = None,
     test_target: str | None = None,
 ) -> str:
-    """``test_target`` narrows a ``pattern_arg`` step to one test binary, so a targeted run compiles only that binary."""
     if spec.pattern_arg:
         target_flags = _test_target_flags(test_target)
         cmd = f"{spec.cmd}{target_flags} {shlex.quote(pattern)}"
@@ -990,7 +989,6 @@ def _unformatted_detail(text: str) -> list[str]:
 def _run_cmd_step(step: Step, ctx: Ctx, result: StepResult) -> None:
     junit = _junit_path(step.profile) if step.profile else None
     if junit is not None:
-        # A report left by an earlier run must not read as this run's.
         junit.unlink(missing_ok=True)
     run = _run_command(step.cmd, ctx.env, "  (with --test-timings)" if step.timings else "")
     result.rc = run.rc
@@ -1217,7 +1215,6 @@ def _generate_coverage_report(ctx: Ctx) -> int:
     cargo_target_dir, _ = _target_paths(ctx.args)
     json_path = cargo_target_dir / "llvm-cov" / "coverage.json"
     json_path.parent.mkdir(parents=True, exist_ok=True)
-    # Excluded: code no test reaches, and test support.
     ignore_regex = (
         r"src[\\/]main\.rs|bootstrap[\\/]logging\.rs"
         r"|llm[\\/]transport[\\/]utils[\\/]client\.rs|test_support[\\/].*\.rs"
@@ -1244,7 +1241,7 @@ def run_gate(args, results):
 
 
 def _step_plan(args) -> list[Step]:
-    """The narrow ``clippy`` step checks formatting first; the gate's ``fmt`` step rewrites files, so it needs no check."""
+    """The gate's ``fmt`` step rewrites files and the gate runs the guardrails itself, so only the narrow ``clippy`` step adds the format check, the test file rules and the guardrails."""
     spec = REGISTRY[args.command]
     command = _step_command(
         spec,
@@ -1254,14 +1251,20 @@ def _step_plan(args) -> list[Step]:
     )
     step = _spec_step(spec.name, args, cmd=command)
     if spec.name == "clippy":
-        return [Step(_FORMAT_CHECK_LABEL, _FORMAT_CHECK_CMD, output=OUTPUT_RUSTFMT_CHECK), step]
+        return [
+            Step(_FORMAT_CHECK_LABEL, _FORMAT_CHECK_CMD, output=OUTPUT_RUSTFMT_CHECK),
+            step,
+            _spec_step("test-structure", args),
+            _spec_step("guardrails", args),
+        ]
     return [step]
 
 
 def run_step(args, results):
     """Skips the asset copy and SQLite cleanup, so a quick step does not disturb a running dev server."""
-    ctx = _prelude(args, results, nextest=REGISTRY[args.command].needs_nextest)
-    _run_plan(_step_plan(args), ctx)
+    plan = _step_plan(args)
+    ctx = _prelude(args, results, nextest=any(step.profile for step in plan))
+    _run_plan(plan, ctx)
 
 
 def _gate_tail(args):
@@ -1618,6 +1621,7 @@ def main(argv=None) -> tuple[int, list[str] | None]:
                 exit_code,
                 tree,
                 build_history.tests_column(_tier_sizes(results)),
+                next((r.label for r in results if r.failed), None),
             )
         except Exception:
             pass  # Best-effort bookkeeping; never fail a run over it.

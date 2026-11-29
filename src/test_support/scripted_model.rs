@@ -5,7 +5,7 @@
 //! on record. A scripted reply that no call used fails the test too, when the
 //! fake drops.
 //!
-//! `MockBackend` stays the lenient runtime provider of `LlmBackendType::Mock`.
+//! `MockBackend` is the lenient runtime provider of `LlmBackendType::Mock`.
 #![allow(clippy::expect_used)]
 
 use std::collections::HashMap;
@@ -171,11 +171,9 @@ impl ScriptedModel {
     #[must_use]
     pub fn optional(self) -> Self {
         {
-            // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned script lock is a broken test"
             let mut inner = self.inner.lock().expect("scripted model script lock");
             let role = inner
                 .last_pushed
-                // arch-lint: allow(no-unwrap-expect) reason="test fake: `optional` with no reply scripted is a broken test"
                 .expect("ScriptedModel: `optional` follows a scripted reply");
             if let Some(last) = inner
                 .replies
@@ -189,7 +187,6 @@ impl ScriptedModel {
     }
 
     fn push(&self, role: Role, reply: Reply) {
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned script lock is a broken test"
         let mut inner = self.inner.lock().expect("scripted model script lock");
         let count = inner.scripted.entry(role).or_default();
         let position = *count;
@@ -203,7 +200,6 @@ impl ScriptedModel {
     }
 
     pub fn calls(&self) -> Vec<ModelCall> {
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned script lock is a broken test"
         let inner = self.inner.lock().expect("scripted model call log lock");
         inner.calls.clone()
     }
@@ -213,7 +209,6 @@ impl ScriptedModel {
     }
 
     pub fn assert_no_unused_replies(&self) {
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned script lock is a broken test"
         let inner = self.inner.lock().expect("scripted model unused lock");
         let mut unused = inner
             .replies
@@ -254,7 +249,6 @@ impl ScriptedModel {
             sync: Mutex::new(HoldSync::default()),
             cv: Condvar::new(),
         });
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
         let mut hold = self.hold.lock().expect("scripted model hold lock");
         assert!(
             hold.is_none(),
@@ -268,7 +262,6 @@ impl ScriptedModel {
     /// report that the call took its answer.
     fn block_if_held(&self, role: Role) -> Option<Arc<HoldState>> {
         let state = {
-            // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
             let mut hold = self.hold.lock().expect("scripted model hold lock");
             match hold.as_ref() {
                 Some((held_role, state)) if *held_role == role => {
@@ -279,12 +272,10 @@ impl ScriptedModel {
                 _ => return None,
             }
         };
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
         let mut sync = state.sync.lock().expect("scripted model hold wait lock");
         sync.started = true;
         state.cv.notify_all();
         while !sync.released {
-            // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
             sync = state.cv.wait(sync).expect("scripted model hold wait");
         }
         drop(sync);
@@ -292,7 +283,6 @@ impl ScriptedModel {
     }
 
     fn next_reply(&self, call: &ModelCall) -> Result<Reply, EngineError> {
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned script lock is a broken test"
         let mut inner = self.inner.lock().expect("scripted model script lock");
         inner.calls.push(call.clone());
         let reply = inner
@@ -333,7 +323,6 @@ impl LlmProvider for ScriptedModel {
         settings: &CallSettings,
     ) -> Result<LlmCallResult, LlmCallFailure> {
         let role = role_of_agent_name(agent_name)
-            // arch-lint: allow(no-unwrap-expect) reason="test fake: an unknown agent name is a wiring bug"
             .expect("ScriptedModel: a call names one of the four model roles");
         let call = ModelCall {
             role,
@@ -372,7 +361,7 @@ impl LlmProvider for ScriptedModel {
 
 /// A test fails when the fake drops with a stray call on record, the way a panic
 /// inside the call itself would fail it — that panic dies in the blocking thread
-/// the Job runs on. It fails too when a scripted reply stays unused, unless the
+/// the Job runs on. It fails too when a scripted reply is left unused, unless the
 /// test marked that reply `optional`.
 impl Drop for ScriptedModel {
     fn drop(&mut self) {
@@ -400,7 +389,6 @@ struct HoldState {
 }
 
 fn assert_no_strays(inner: &Mutex<Inner>) {
-    // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned script lock is a broken test"
     let inner = inner.lock().expect("scripted model stray lock");
     assert!(
         inner.stray.is_empty(),
@@ -418,7 +406,6 @@ impl ModelHold {
     /// Blocks the calling thread, because the held call runs on the blocking pool and
     /// never on a runtime worker. `false` on timeout.
     pub fn wait_started(&self, timeout_ms: u64) -> bool {
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
         let sync = self.state.sync.lock().expect("scripted model hold lock");
         let (sync, _) = self
             .state
@@ -426,26 +413,22 @@ impl ModelHold {
             .wait_timeout_while(sync, Duration::from_millis(timeout_ms), |sync| {
                 !sync.started
             })
-            // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
             .expect("scripted model hold wait");
         sync.started
     }
 
     /// Blocks the calling thread, like `wait_started`, and answers `false` on timeout.
     pub fn wait_taken(&self, timeout_ms: u64) -> bool {
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
         let sync = self.state.sync.lock().expect("scripted model hold lock");
         let (sync, _) = self
             .state
             .cv
             .wait_timeout_while(sync, Duration::from_millis(timeout_ms), |sync| !sync.taken)
-            // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
             .expect("scripted model hold wait");
         sync.taken
     }
 
     pub fn release(&self) {
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
         let mut sync = self.state.sync.lock().expect("scripted model hold lock");
         sync.released = true;
         self.state.cv.notify_all();
@@ -454,7 +437,6 @@ impl ModelHold {
 
 impl HoldState {
     fn mark_taken(&self) {
-        // arch-lint: allow(no-unwrap-expect) reason="test fake: a poisoned hold lock is a broken test"
         let mut sync = self.sync.lock().expect("scripted model hold lock");
         sync.taken = true;
         self.cv.notify_all();

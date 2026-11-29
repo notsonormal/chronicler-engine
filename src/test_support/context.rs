@@ -35,7 +35,6 @@ pub fn seed_default_preset(storage: &Storage) {
             preset_type: PresetType::System,
             ..PromptPreset::default()
         })
-        // arch-lint: allow(no-unwrap-expect) reason="test setup fixture panics on storage failure"
         .expect("test setup: save_preset must succeed for default preset");
 
     // The default Interactive Fiction bundle selects this id; without it an
@@ -53,7 +52,6 @@ pub fn seed_default_preset(storage: &Storage) {
             preset_type: PresetType::System,
             ..PromptPreset::default()
         })
-        // arch-lint: allow(no-unwrap-expect) reason="test setup fixture panics on storage failure"
         .expect("test setup: save_preset must succeed for IF default preset");
 
     seed_default_impersonate_preset(storage);
@@ -90,7 +88,6 @@ fn seed_default_hook_presets(storage: &Storage) {
                 preset_type,
                 ..PromptPreset::default()
             })
-            // arch-lint: allow(no-unwrap-expect) reason="test setup fixture panics on storage failure"
             .expect("test setup: save_preset must succeed for a default hook preset");
     }
 }
@@ -109,7 +106,6 @@ pub fn seed_default_impersonate_preset(storage: &Storage) {
             preset_type: PresetType::Impersonate,
             ..PromptPreset::default()
         })
-        // arch-lint: allow(no-unwrap-expect) reason="test setup fixture panics on storage failure"
         .expect("test setup: save_preset must succeed for default impersonate preset");
 }
 
@@ -128,7 +124,6 @@ pub fn configured_runner_without(recorder: Arc<LlmCallRecorder>, agent_type: &st
 
 fn runner_from_configs(configs: &[AgentConfig], recorder: Arc<LlmCallRecorder>) -> AgentRunner {
     AgentRunner::from_configs(configs, Arc::clone(&recorder), recorder)
-        // arch-lint: allow(no-unwrap-expect) reason="test wiring fails on an unknown agent config"
         .expect("configured Agents build from the default configs")
 }
 

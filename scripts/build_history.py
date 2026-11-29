@@ -1,9 +1,10 @@
 """The build-history journal of ``build.py``: one record per run, and the tree each run covered.
 
 ``logs/build_history.txt`` is append-only. Each record is one pipe-delimited line with the
-columns of ``HEADER``: timestamp, duration, exit code, the arguments, the tree identity, and
-the size of each test tier. ``build.py`` compares the size of a tier with the newest record of
-that tier, so a test that vanishes shows in the epilogue.
+columns of ``HEADER``: timestamp, duration, exit code, the arguments, the tree identity, the
+size of each test tier, and the label of the first step that failed (``-`` when none did).
+Records older than the last column keep their shorter column set. ``build.py`` compares the
+size of a tier with the newest record of that tier, so a test that vanishes shows in the epilogue.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ except ImportError:  # Windows has no fcntl; journal locking is skipped there.
     fcntl = None
 
 HISTORY_FILE = Path("logs/build_history.txt")
-HEADER = "timestamp | duration_s | exit_code | args | tree | tests"
+HEADER = "timestamp | duration_s | exit_code | args | tree | tests | failed_step"
 MAX_LINES = 1000
 
 # Test tiers in journal column order. A tier is one fixed nextest command, so a step run and
@@ -32,8 +33,6 @@ LARGE_UNTRACKED_BYTES = 1 << 20
 
 
 class TierRecord(NamedTuple):
-    """A tier's newest test-set size in the journal."""
-
     timestamp: str
     tree: str
     size: int
@@ -131,7 +130,6 @@ def last_tier_sizes(path: Path) -> dict[str, TierRecord]:
 
 
 def size_suffix(size: int, baseline: TierRecord | None) -> str:
-    """The epilogue text that compares a tier's size with its newest record."""
     if baseline is None:
         return f"tests: {size} (no earlier record)"
     where = f"{baseline.timestamp}, tree {baseline.tree}"
@@ -147,10 +145,12 @@ def append(
     exit_code: int,
     tree: str,
     tests: str,
+    failed_step: str | None,
 ) -> None:
     """Append one run record to the journal, then trim.
 
-    One pipe-delimited line per run, columns per ``HEADER``, newest
+    One pipe-delimited line per run, columns per ``HEADER`` (``failed_step`` is the label of the
+    first failed step, or ``None`` when no step failed), newest
     last so ``tail`` shows recent runs. An older header in line 1 is replaced
     in place; older records keep their shorter column set. The trim keeps the header plus the
     newest records, rewritten in place while still holding the lock — flock
@@ -159,9 +159,10 @@ def append(
     must never break a build.
     """
     args_str = args_str.replace("|", "/").replace("\n", " ").strip()
+    failed_column = (failed_step or "").replace("|", "/").replace("\n", " ").strip() or "-"
     line = (
         f"{time.strftime('%Y-%m-%dT%H:%M:%S')} | {duration_sec:.1f} | "
-        f"{exit_code} | {args_str} | {tree} | {tests}\n"
+        f"{exit_code} | {args_str} | {tree} | {tests} | {failed_column}\n"
     )
     with open(path, "a+", encoding="utf-8") as fh:
         if fcntl is not None:

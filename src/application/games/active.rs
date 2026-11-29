@@ -7,8 +7,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::domain::model::game::GameId;
 use crate::error::EngineError;
 
-/// `GameCatalogue` is its only reader and its only writer; `lock`'s visibility
-/// keeps the write side a compile-time fact.
+/// `GameCatalogue` is its only reader and its only writer.
 ///
 /// The pointer always names a Game that exists: a switch, a delete, a create
 /// and a reset hold a `PointerHold` from their check to their last write.
@@ -28,7 +27,7 @@ impl ActiveGame {
         }
     }
 
-    pub fn get(&self) -> Option<GameId> {
+    pub(super) fn get(&self) -> Option<GameId> {
         *self.game.lock().unwrap_or_else(|e| e.into_inner())
     }
 

@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 129.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 131.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does.
 
 ## Decisions so far
@@ -55,6 +55,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **79 — `ScriptedModel` fails on an unused reply.** `Drop` also fails when a scripted reply was never used, and names each one. `.optional()` marks one reply as allowed to stay unused; only the stop-row script in `tests/http/races.rs` uses it. 23 tests lost a dead script line; no assertion changed.
 
 - **91 — a live test says whether it ran.** The `llm` nextest profile shows the output of passing tests (`success-output = "immediate"`), and each test in `tests/llm/` prints `Running against <provider>` or `Skipping: <KEY> not set`, so the `--llm-only` log names what reached a provider.
+- **101 — `clippy` runs the guardrails (2026-11-29).** Option A, built by [issue 45](../../issues/closed/45-task-apply-the-guardrail-value-audit.md): the step fell to about 13 s, so `python build.py clippy` runs it after the lint. [Ticket](./issues/101-free-fn-guardrail-only-in-the-full-gate.md).
 - **97 — a worktree probe gets the API keys.** `build.py run` links the main checkout's `.env` into a linked worktree that has none, so the server reads the keys and the agent does not. The cwd route is rejected: it reads the main `data/`. [Ticket](./issues/97-worktree-probe-server-has-no-api-keys.md).
 - **96 — whole-file comment scope is intended (2026-11-14).** Decision 12 stands: the changed-lines filter and the outside-the-diff rule are rejected. Step 1 of `chronicler-comment-fixer/SKILL.md` now says the pass cleans whole files, not a diff. The user also ruled that fewer comments is the goal, so a deletion the KEEP test justifies stands, even when the comment states a real rule.
 - **118 — the prompt assembler has its own seam contract (2026-11-14).** The length cap was a symptom: `narrator_tests.rs` (1,978 lines for a 206-line `narrator.rs`) tested `PromptAssembler` through `narrate()`. The assembly cases moved, with `assembler-` ids, to `src/application/prompting/assembler_tests.rs` (58 cases, 1,482 lines), which call `assemble()` and `plan_cut()` directly. The Narrator keeps its own 27 cases (763 lines). `tests/STRATEGY.md` names the assembler as a box inside the Narrator. No guardrail change: the split-name exemption and a higher cap were not needed.
@@ -145,7 +146,6 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [98 — New tests land in legacy-list files, and no check stops them](./issues/98-new-tests-in-legacy-files.md)
 - [99 — A delegated agent is told to run `/simple-after-plan`, which it cannot run](./issues/99-delegated-agent-told-to-run-simple-after-plan.md)
 - [100 — The review bundle takes the whole tree, also the files of another session](./issues/100-review-bundle-takes-the-whole-tree.md)
-- [101 — The free-fn guardrail fails only in the full gate](./issues/101-free-fn-guardrail-only-in-the-full-gate.md)
 - [102 — A spec scenario that the ticket's rule changes stays as it was, and the Spec review passes it](./issues/102-spec-scenario-against-the-ticket-rule.md)
 - [103 — A Narration wraps its paragraphs in XML speaker tags](./issues/103-narration-writes-xml-speaker-tags.md) (a product fault, filed here by the owner to track a second case)
 - [105 — A rule quote in a TLA+ model drifts from its spec scenario, and no check finds it](./issues/105-rule-quote-drifts-from-the-spec.md)
@@ -158,3 +158,5 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [112 — The comment finder does not read `.mjs` or `.ts` files](./issues/112-comment-finder-skips-mjs.md)
 - [128 — A seam recipe in `tests/AGENTS.md` points at a file that no longer shows the recipe](./issues/128-seam-recipe-exemplar-goes-stale.md)
 - [129 — A day-long mutation run keeps the build slot, and a build loop waits up to 20 minutes for each step](./issues/129-build-slot-has-no-order.md)
+- [130 — A rule moved to another tool can leave the narrow build loop, and the plan review does not ask](./issues/130-moved-rule-leaves-the-narrow-loop.md)
+- [131 — A five-part issue goes to one implementer, which runs 93 minutes with three compactions](./issues/131-five-part-issue-to-one-implementer.md)

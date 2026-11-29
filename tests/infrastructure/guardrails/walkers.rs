@@ -3,7 +3,7 @@
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
-use crate::{SourceFile, Violation};
+use crate::{ParsedFile, Violation};
 
 /// Where a row's reason is written, named in every violation so a reader can
 /// find the rule without opening the walker.
@@ -106,14 +106,6 @@ fn dead_path_violation(rule: u8, kind: &str, scope: &str, file: Option<&str>) ->
     )
 }
 
-fn parse_violation(file: &SourceFile, error: syn::Error) -> Violation {
-    Violation::error(
-        &file.path,
-        1,
-        format!("the design-rule walkers could not parse this file: {error}"),
-    )
-}
-
 fn in_scope(path: &str, scope: &str) -> bool {
     path.starts_with(scope)
 }
@@ -129,15 +121,15 @@ fn allowed(path: &str, allowed: &[&str]) -> bool {
 
 /// Runs one row over the files it selects, and reports the row when it selects none.
 fn scan_row(
-    files: &[SourceFile],
+    files: &[ParsedFile],
     kind: &str,
     rule: u8,
     scope: &str,
     file: Option<&str>,
-    skip: impl Fn(&SourceFile) -> bool,
-    on_file: impl Fn(&SourceFile, &syn::File, &mut Vec<Violation>),
+    skip: impl Fn(&ParsedFile) -> bool,
+    on_file: impl Fn(&ParsedFile, &mut Vec<Violation>),
 ) -> Vec<Violation> {
-    let selected: Vec<&SourceFile> = match file {
+    let selected: Vec<&ParsedFile> = match file {
         Some(only) => files
             .iter()
             .filter(|candidate| candidate.path == only)
@@ -156,16 +148,13 @@ fn scan_row(
         if skip(source) {
             continue;
         }
-        match syn::parse_file(&source.content) {
-            Ok(ast) => on_file(source, &ast, &mut violations),
-            Err(error) => violations.push(parse_violation(source, error)),
-        }
+        on_file(source, &mut violations);
     }
     violations
 }
 
 /// Runs the banned-name table: each row's scope must not name a banned name.
-pub fn check_banned_name_rows(files: &[SourceFile], rows: &[BannedNameRow]) -> Vec<Violation> {
+pub fn check_banned_name_rows(files: &[ParsedFile], rows: &[BannedNameRow]) -> Vec<Violation> {
     let mut violations = Vec::new();
     for row in rows {
         violations.extend(scan_row(
@@ -175,13 +164,13 @@ pub fn check_banned_name_rows(files: &[SourceFile], rows: &[BannedNameRow]) -> V
             row.scope,
             None,
             |_| false,
-            |file, ast, out| {
+            |file, out| {
                 BannedNameVisitor {
                     path: &file.path,
                     row,
                     violations: out,
                 }
-                .visit_file(ast);
+                .visit_file(&file.ast);
             },
         ));
     }
@@ -287,7 +276,6 @@ fn use_tree_idents(tree: &syn::UseTree, found: &mut Vec<syn::Ident>) {
     }
 }
 
-/// Whether a callee path ends with the row's `::`-joined callee.
 fn path_matches_callee(path: &syn::Path, callee: &str) -> bool {
     let parts: Vec<&str> = callee.split("::").collect();
     let actual: Vec<String> = path
@@ -310,7 +298,6 @@ fn associated_type(callee: &str) -> Option<&str> {
     parts.len().checked_sub(2).map(|index| parts[index])
 }
 
-/// The callee's method or function name: the last segment.
 fn callee_name(callee: &str) -> &str {
     let parts: Vec<&str> = callee.split("::").collect();
     parts[parts.len() - 1]
@@ -332,7 +319,6 @@ fn snake_case(name: &str) -> String {
     rendered
 }
 
-/// Whether a method call's receiver ends in an identifier or field named after `type_name`.
 fn receiver_names_type(receiver: &syn::Expr, type_name: &str) -> bool {
     let expected = snake_case(type_name);
     match receiver {
@@ -392,7 +378,7 @@ impl<'ast> Visit<'ast> for CallCollector<'_> {
 }
 
 /// Runs the call-site table: only what a row allows may call its callees.
-pub fn check_call_site_rows(files: &[SourceFile], rows: &[CallSiteRow]) -> Vec<Violation> {
+pub fn check_call_site_rows(files: &[ParsedFile], rows: &[CallSiteRow]) -> Vec<Violation> {
     let mut violations: Vec<Violation> = Vec::new();
     for row in rows {
         for callee in row.callees {
@@ -403,9 +389,9 @@ pub fn check_call_site_rows(files: &[SourceFile], rows: &[CallSiteRow]) -> Vec<V
                 row.scope,
                 None,
                 |file| allowed(&file.path, row.allowed),
-                |file, ast, out| {
+                |file, out| {
                     let mut collector = CallCollector::new(callee);
-                    collector.visit_file(ast);
+                    collector.visit_file(&file.ast);
                     for line in collector.hits {
                         let item = format!("call to `{callee}`");
                         out.push(row_violation(
@@ -424,7 +410,7 @@ pub fn check_call_site_rows(files: &[SourceFile], rows: &[CallSiteRow]) -> Vec<V
 }
 
 /// Runs the type-check table: no listed field or parameter holds a banned type.
-pub fn check_type_check_rows(files: &[SourceFile], rows: &[TypeCheckRow]) -> Vec<Violation> {
+pub fn check_type_check_rows(files: &[ParsedFile], rows: &[TypeCheckRow]) -> Vec<Violation> {
     let mut violations = Vec::new();
     for row in rows {
         violations.extend(scan_row(
@@ -434,13 +420,13 @@ pub fn check_type_check_rows(files: &[SourceFile], rows: &[TypeCheckRow]) -> Vec
             row.scope,
             None,
             |_| false,
-            |file, ast, out| {
+            |file, out| {
                 BannedTypeVisitor {
                     path: &file.path,
                     row,
                     violations: out,
                 }
-                .visit_file(ast);
+                .visit_file(&file.ast);
             },
         ));
     }
@@ -515,7 +501,7 @@ impl<'ast> Visit<'ast> for BannedTypeFinder<'_> {
 }
 
 /// Runs the call-count table: no function calls a row's callee more than the row allows.
-pub fn check_call_count_rows(files: &[SourceFile], rows: &[CallCountRow]) -> Vec<Violation> {
+pub fn check_call_count_rows(files: &[ParsedFile], rows: &[CallCountRow]) -> Vec<Violation> {
     let mut violations = Vec::new();
     for row in rows {
         violations.extend(scan_row(
@@ -525,8 +511,8 @@ pub fn check_call_count_rows(files: &[SourceFile], rows: &[CallCountRow]) -> Vec
             row.scope,
             row.file,
             |_| false,
-            |file, ast, out| {
-                for (name, line, calls) in function_call_counts(ast, row.callee) {
+            |file, out| {
+                for (name, line, calls) in function_call_counts(&file.ast, row.callee) {
                     if calls <= row.max_calls {
                         continue;
                     }

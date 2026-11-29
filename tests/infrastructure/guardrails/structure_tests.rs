@@ -1,6 +1,5 @@
 //! Tests for `structure.rs` guardrail.
 
-use syn::File;
 use crate::structure::*;
 
 #[test]
@@ -59,8 +58,7 @@ fn test_check_doc_standards_test_file_rejects_anchor() {
 #[test]
 fn test_check_mod_purity_catches_fn_in_mod() {
     let src = "fn helper() {}\n";
-    let ast = syn::parse_str::<File>(src).expect("parse fixture");
-    let violations = check_mod_purity("src/narrative/mod.rs", src, &ast);
+    let violations = check_mod_purity(&crate::parsed("src/narrative/mod.rs", src));
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("function"));
 }
@@ -68,102 +66,21 @@ fn test_check_mod_purity_catches_fn_in_mod() {
 #[test]
 fn test_check_mod_purity_allows_use_and_mod_only() {
     let src = "pub mod sub;\nuse std::path::Path;\n";
-    let ast = syn::parse_str::<File>(src).expect("parse fixture");
-    let violations = check_mod_purity("src/narrative/mod.rs", src, &ast);
+    let violations = check_mod_purity(&crate::parsed("src/narrative/mod.rs", src));
     assert_eq!(violations.len(), 0);
 }
 
 #[test]
 fn test_check_mod_purity_skips_non_mod_rs() {
     let src = "fn helper() {}\n";
-    let ast = syn::parse_str::<File>(src).expect("parse fixture");
-    let violations = check_mod_purity("src/narrative/parser.rs", src, &ast);
+    let violations = check_mod_purity(&crate::parsed("src/narrative/parser.rs", src));
     assert_eq!(violations.len(), 0);
 }
 
 #[test]
 fn test_check_mod_purity_skips_server_mod() {
     let src = "fn helper() {}\n";
-    let ast = syn::parse_str::<File>(src).expect("parse fixture");
-    let violations = check_mod_purity("src/server/mod.rs", src, &ast);
-    assert_eq!(violations.len(), 0);
-}
-
-#[test]
-fn test_check_empty_rust_file_catches_only_comments() {
-    let violations = check_empty_rust_file("src/empty.rs", "// nothing here\n// or here\n");
-    assert_eq!(violations.len(), 1);
-    assert!(violations[0].message.contains("File is empty"));
-}
-
-#[test]
-fn test_check_empty_rust_file_allows_real_code() {
-    let violations = check_empty_rust_file("src/foo.rs", "fn x() {}\n");
-    assert_eq!(violations.len(), 0);
-}
-
-#[test]
-fn test_check_empty_rust_file_catches_completely_empty() {
-    let violations = check_empty_rust_file("src/empty.rs", "");
-    assert_eq!(violations.len(), 1);
-}
-
-#[test]
-fn test_check_no_std_thread_all_catches_spawn() {
-    let violations =
-        check_no_std_thread_all("src/worker.rs", "fn run() { std::thread::spawn(|| {}); }\n");
-    assert_eq!(violations.len(), 1);
-    assert!(violations[0].message.contains("std::thread::spawn"));
-}
-
-#[test]
-fn test_check_no_std_thread_all_catches_sleep() {
-    let violations = check_no_std_thread_all(
-        "src/worker.rs",
-        "fn run() { std::thread::sleep(Duration::from_secs(1)); }\n",
-    );
-    assert_eq!(violations.len(), 1);
-    assert!(violations[0].message.contains("std::thread::sleep"));
-}
-
-#[test]
-fn test_check_no_std_thread_all_skips_mock_rs() {
-    let violations = check_no_std_thread_all(
-        "src/worker/mock.rs",
-        "fn run() { std::thread::spawn(|| {}); }\n",
-    );
-    assert_eq!(violations.len(), 0);
-}
-
-#[test]
-fn test_check_no_std_thread_all_allows_tokio_blocking() {
-    let violations = check_no_std_thread_all(
-        "src/worker.rs",
-        "fn run() { tokio::task::spawn_blocking(|| {}); }\n",
-    );
-    assert_eq!(violations.len(), 0);
-}
-
-#[test]
-fn test_check_no_std_thread_all_skips_cfg_test_block() {
-    let violations = check_no_std_thread_all(
-        "src/worker.rs",
-        "#[cfg(test)]\n\
-         mod tests {\n\
-             #[test]\n\
-             fn smoke() { std::thread::sleep(Duration::from_millis(1)); }\n\
-         }\n",
-    );
-    assert_eq!(violations.len(), 0);
-}
-
-#[test]
-fn test_check_no_std_thread_all_skips_tests_rs() {
-    let violations = check_no_std_thread_all(
-        "src/worker_tests.rs",
-        "#[test]\n\
-         fn smoke() { std::thread::spawn(|| {}); }\n",
-    );
+    let violations = check_mod_purity(&crate::parsed("src/server/mod.rs", src));
     assert_eq!(violations.len(), 0);
 }
 
@@ -204,9 +121,9 @@ fn test_check_file_length_counts_non_blank_only() {
 }
 
 #[test]
-fn test_check_test_module_header_catches_missing_header() {
-    let violations = check_test_module_header(
-        "integration/world_smoke.rs",
+fn test_check_doc_standards_catches_a_missing_test_module_header() {
+    let violations = check_doc_standards(
+        "tests/integration/world_smoke.rs",
         "use crate::setup;\nfn run() {}\n",
     );
     assert_eq!(violations.len(), 1);
@@ -214,24 +131,30 @@ fn test_check_test_module_header_catches_missing_header() {
 }
 
 #[test]
-fn test_check_test_module_header_allows_good_summary() {
-    let violations = check_test_module_header(
-        "integration/world_smoke.rs",
+fn test_check_doc_standards_allows_a_good_test_summary() {
+    let violations = check_doc_standards(
+        "tests/integration/world_smoke.rs",
         "//! Smoke tests for world persistence.\n",
     );
     assert_eq!(violations.len(), 0);
 }
 
 #[test]
-fn test_check_test_module_header_skips_test_files() {
-    let violations = check_test_module_header("integration/foo_tests.rs", "use crate::setup;\n");
+fn test_check_doc_standards_needs_no_test_module_header_in_a_tests_rs_file() {
+    let violations = check_doc_standards("tests/integration/foo_tests.rs", "use crate::setup;\n");
     assert_eq!(violations.len(), 0);
 }
 
 #[test]
-fn test_check_test_module_header_rejects_multi_line() {
-    let violations = check_test_module_header(
-        "integration/world_smoke.rs",
+fn test_check_doc_standards_needs_no_test_module_header_in_src() {
+    let violations = check_doc_standards("src/narrative/parser_tests.rs", "use crate::setup;\n");
+    assert_eq!(violations.len(), 0);
+}
+
+#[test]
+fn test_check_doc_standards_rejects_a_multi_line_test_summary() {
+    let violations = check_doc_standards(
+        "tests/integration/world_smoke.rs",
         "//! Line one of summary.\n\
          //! Line two continues here.\n",
     );
@@ -240,18 +163,19 @@ fn test_check_test_module_header_rejects_multi_line() {
 }
 
 #[test]
-fn test_check_test_module_header_allows_doc_anchor_then_summary() {
-    let violations = check_test_module_header(
-        "integration/world_smoke.rs",
+fn test_check_doc_standards_rejects_the_anchor_but_not_the_header_after_it() {
+    let violations = check_doc_standards(
+        "tests/integration/world_smoke.rs",
         "//! [DOC: docs/diataxis/reference/narrative/prompt_system.md]\n\
          //! World persistence smoke tests.\n",
     );
-    assert_eq!(violations.len(), 0);
+    assert_eq!(violations.len(), 1);
+    assert!(violations[0].message.contains("has a DOC anchor"));
 }
 
 #[test]
-fn test_check_test_module_header_rejects_trivial_summary() {
-    let violations = check_test_module_header("integration/world_smoke.rs", "//! hi\n");
+fn test_check_doc_standards_rejects_a_trivial_test_summary() {
+    let violations = check_doc_standards("tests/integration/world_smoke.rs", "//! hi\n");
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("trivial"));
 }

@@ -21,25 +21,32 @@ exclude = [
 # `*_tests.rs` excluded: arch-lint 0.4.3 cannot distinguish a test fake
 # (e.g. Storage::new_in_memory()) from a production leak.
 
-# ── Built-in rule overrides ──
+# ── Built-in rules: all off ──
+# arch-lint has no empty preset, so each rule of `recommended` is switched off here.
+# Only the declarative layer rules below run. Clippy's `unwrap_used` and
+# `expect_used` cover `no-unwrap-expect`. The other preset rules only warn, so
+# they never fail a build.
 
 [rules.no-unwrap-expect]
-enabled = true
-severity = "error"
-allow_in_tests = true
-
-# The project logs through `tracing` (no `log` or `env_logger` dependency).
-[rules.require-tracing]
 enabled = false
 
-# Sync I/O is used intentionally in non-async startup / CLI contexts.
 [rules.no-sync-io]
 enabled = false
 
-# Public items should be documented.
-[rules.require-doc-comments]
-enabled = true
-severity = "warning"
+[rules.no-error-swallowing]
+enabled = false
+
+[rules.no-silent-result-drop]
+enabled = false
+
+[rules.require-thiserror]
+enabled = false
+
+[rules.require-tracing]
+enabled = false
+
+[rules.tracing-env-init]
+enabled = false
 
 # ── Declarative layer rules ──
 # Enforce clean architecture: inner layers must not depend on outer layers.
