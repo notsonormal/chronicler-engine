@@ -131,3 +131,7 @@ Settled by the plan review, not asked:
 ## Answer
 
 - **Section 7 stays as it is** (Decision 1, owner, 2026-11-28). `is_new_production_clone` keeps the overlap rule: an edit inside an old clone makes it new, and an accept mark answers it. Nothing was built.
+- **Section 6, the builders that return the parts: not done.** On 2026-11-28 the Options and Quantifier `build()` methods still matched as a 9-line clone after they returned the parts (two shapes tried), and `python build.py duplicates` failed. The two `jscpd:ignore-start only the shape matches` marks stay.
+- **Section 8, the glossary word:** `CONTEXT.md` names the stored record of a model call **LLM message**, not "LLM record", so the renames use "LLM message".
+- **Section 9, `long_story_app`:** on 2026-11-28 it had 3 callers, not 8, all in `tests/http/settings_connection_form.rs`, and each cuts the history once. So all three take a required writer call, and the optional one is gone.
+- **Section 10, the `gate.rs` arm: comment only.** The word "Unreachable" is gone from the arm and from the doc of `AutoplayAccept::NotAccepted`. They now say the arm guards against a caller that breaks the one-Job-at-a-time order. No test was added: only the Autoplay loop calls `accept_for_autoplay`, so no HTTP scenario reaches the arm. A type rule would add a proof token to the gate API. `/verify-gate` holds, with every mutant caught.
