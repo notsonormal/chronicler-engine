@@ -29,7 +29,7 @@ Long play keeps the facts that left the history, the time that passed, and what 
   - The oldest memory entry leaves the prompt when the list passes its space, and it stays stored. A person can keep or edit an entry in the memory view of the dashboard.
   - Each list is tied to the Swipe and keeps its previous value when a writer fails.
 - **The player's story stays whole (owner, 2026-11-11).** The player sees the chat history as if nothing was summarized. A memory goes to the model only, and is visible to a person for debugging and, later, in the dashboard view.
-- **How to ask the owner (2026-11-11).** Ask in the terms of the application, and do not ask the owner to choose a test method or a design detail by opinion ([wiki](../../wiki/owner-preference-questions-in-application-terms.md)).
+- **How to ask the owner (2026-11-11).** Ask in the terms of the application, and do not ask the owner to choose a test method or a design detail by opinion ([grilling skill](../../../.agents/skills/grilling/SKILL.md)).
 - **The working view of memory (owner, charting).** The research and the trials test this view. They do not take it as fixed.
   - The story memory and the Character memories are different in what they are and in their structure.
   - The story memory changes with everything that happens, whoever is present. A memory for the Persona is most likely the same as the story memory.

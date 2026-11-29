@@ -223,7 +223,7 @@ Ideas: V-65, V-66, W-88.
 
 - [Per-stage implement, review and fix loops move the code away from the approved plan](../../retro-issue-bucket/issues/86-staged-fixes-drift-from-the-plan.md) — open — **Related problem** (V-65): a loop with no stop rule is the record's subject.
 - [R15 grilling rounds too large](../../weekly-retro-2026-11-04/assets/dispositions.md:36) — open — **Part of it** (V-65): a cap on rounds exists (the owner set 3, the skill still says 5), which is the same "stop after N" rule.
-- [Owner preference questions in application terms](../../../wiki/owner-preference-questions-in-application-terms.md) — decided — **Related problem** (W-88): the owner gives a go or no-go on a concrete implementation, and the coordinator states the design detail instead of asking for it by opinion (`:7`).
+- [Grilling skill: questions in application terms](../../../../.agents/skills/grilling/SKILL.md) — decided — **Related problem** (W-88): the owner gives a go or no-go on a concrete implementation, and the coordinator states the design detail instead of asking for it by opinion (`:7`).
 - **No match found** for V-66 (a fixed report order). The delegation rules of `AGENTS.md` list what a report must hold, and no work record asks for an order.
 
 ## 23. Commit history, branches and session records

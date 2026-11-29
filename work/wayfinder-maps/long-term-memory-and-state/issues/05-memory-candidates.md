@@ -68,7 +68,7 @@ Resolved on 2026-11-11, with the owner. The ticket chooses no candidates on pape
 
 **The draft candidates C1 to C4 of the Context are withdrawn.** C1 is the first form of the base. C2 and C3 are the changes 1 and 2 above. C4 (a word search over the dropped entries) is not planned. The keyed memory entry of change 3 covers its idea.
 
-**How the grilling went (for the next coordinator).** Three question rounds failed before this answer. The owner did not want to choose a test method or a design detail by opinion: at charting the owner had set "research, then trials, then the design". The wiki page [Ask in the terms of the application](../../../wiki/owner-preference-questions-in-application-terms.md) holds the rules from this.
+**How the grilling went (for the next coordinator).** At charting the order was set as research, then trials, then the design, so a design detail is the coordinator's to choose from the research. The question rules are in [the grilling skill](../../../../.agents/skills/grilling/SKILL.md).
 
 **Evidence.** A scout wrote [the evidence brief of this ticket](../assets/memory-candidates-brief.md) from the research assets. The coordinator did not check it line by line. Three points from it:
 
