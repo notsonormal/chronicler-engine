@@ -329,8 +329,10 @@ YouChangeTheConfig(g) ==
 \* Messages that the story memory does not cover leave the history: the action then
 \* also covers the hold of `JobWriter::step(Step::WritingStoryMemory)` before the first
 \* writer call of `Job::write_story_memory`, because only reads sit between these holds.
-\* In the other branch `Job::write_story_memory` makes no writer call, and the action
-\* also covers its last hold, `JobWriter::step(kind.step())`, for the same reason.
+\* In the other branch `Job::write_story_memory` makes no writer call (no Message leaves,
+\* or the Narration Connection gives no call settings, which `Job::write_story_memory`
+\* logs), and the action also covers its last hold, `JobWriter::step(kind.step())`,
+\* for the same reason.
 \* The model keeps no story content, so either branch can happen in each generation.
 AJobStartsAGeneration(j, cuts) ==
   /\ job[j].pc = "start"

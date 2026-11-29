@@ -327,9 +327,8 @@ impl Job {
         Ok((narrated.text, written))
     }
 
-    /// Each later call reads the last entry of the call before. A failed call ends the
-    /// run: its Messages and the later ones stay uncovered, so the next cut gives them
-    /// to the writer again and the entries keep covering the story with no gap.
+    /// The writer is best effort: a Connection that cannot make the call settings writes
+    /// no call, and the Job narrates with the entries it has.
     fn write_story_memory(
         &self,
         kind: Kind,
@@ -338,18 +337,37 @@ impl Job {
         previous_entry: Option<&MemoryEntry>,
         cast: &Cast,
     ) -> Result<Vec<MemoryEntry>, JobFailure> {
-        let call = self.story_memory_call(settings);
+        let mut written = Vec::new();
+        if !leaving_calls.is_empty() {
+            match self.story_memory_call(settings) {
+                Ok(call) => {
+                    written = self.run_writer_calls(leaving_calls, &call, previous_entry, cast)?;
+                }
+                Err(error) => tracing::warn!(
+                    "The Connection of the story memory writer gives no call settings: {error}"
+                ),
+            }
+        }
+        self.writer.step(kind.step())?;
+        Ok(written)
+    }
+
+    /// Each later call reads the last entry of the call before. A failed call ends the
+    /// run: its Messages and the later ones stay uncovered, so the next cut gives them
+    /// to the writer again and the entries keep covering the story with no gap.
+    fn run_writer_calls(
+        &self,
+        leaving_calls: &[LeavingMessages],
+        call: &CallSettings,
+        previous_entry: Option<&MemoryEntry>,
+        cast: &Cast,
+    ) -> Result<Vec<MemoryEntry>, JobFailure> {
         let mut written: Vec<MemoryEntry> = Vec::new();
         for leaving in leaving_calls {
             self.writer.step(Step::WritingStoryMemory)?;
             let hook_input =
                 StoryMemoryHookInput::new(written.last().or(previous_entry), cast, *leaving);
-            let entries = call.as_ref().map_err(ToString::to_string).and_then(|call| {
-                self.story_memory_writer
-                    .run(&hook_input, call)
-                    .map_err(|error| error.to_string())
-            });
-            match entries {
+            match self.story_memory_writer.run(&hook_input, call) {
                 Ok(entries) => written.extend(entries),
                 Err(error) => {
                     tracing::warn!("Agent {} failed: {error}", self.story_memory_writer.name());
@@ -357,7 +375,6 @@ impl Job {
                 }
             }
         }
-        self.writer.step(kind.step())?;
         Ok(written)
     }
 
