@@ -244,6 +244,18 @@ def _source_is_idle(source: Path):
     return probe_shared_lock(source / ".cargo-lock")
 
 
+def ignore_in_git(target_dir: Path) -> None:
+    """Write the ``.gitignore`` that cargo writes in a target dir it creates itself.
+
+    Cargo writes it only when it creates the dir, and a seed creates the dir first. Without it,
+    a target dir inside a checkout is untracked content that ``tree_identity`` must read.
+    """
+    target_dir.mkdir(parents=True, exist_ok=True)
+    marker = target_dir / ".gitignore"
+    if not marker.exists():
+        marker.write_text("# Written by scripts/target_seed.py, as cargo does.\n*\n")
+
+
 def seed_if_cold(
     repo_root: Path,
     target_dir: Path,
@@ -282,6 +294,7 @@ def seed_if_cold(
             continue
         staging = target_dir / f"{profile}.seeding-{os.getpid()}"
         try:
+            ignore_in_git(target_dir)
             shutil.rmtree(staging, ignore_errors=True)
             log(f"Cold target dir: seeding third-party artifacts from {source} ...")
             files, size = copy_third_party(source, staging, shareable)

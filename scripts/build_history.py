@@ -27,6 +27,9 @@ MAX_LINES = 1000
 # the gate's run of the same tier share one baseline.
 TIERS = ("guardrails", "integration", "browser")
 
+# An untracked file this large is named by size and change time, not read.
+LARGE_UNTRACKED_BYTES = 1 << 20
+
 
 class TierRecord(NamedTuple):
     """A tier's newest test-set size in the journal."""
@@ -41,7 +44,9 @@ def tree_identity(repo: Path) -> str:
 
     The digest hashes ``git diff HEAD`` and every untracked, non-ignored path
     with its blob id, so two dirty trees share a name only when their content
-    matches. Returns ``unknown`` when git fails (no git, not a repo, no HEAD).
+    matches. An untracked file of ``LARGE_UNTRACKED_BYTES`` or more is named by
+    its size and change time instead, so a stray build folder does not stall
+    the run. Returns ``unknown`` when git fails (no git, not a repo, no HEAD).
     """
 
     def git(*argv: str, stdin: bytes | None = None) -> bytes:
@@ -63,9 +68,17 @@ def tree_identity(repo: Path) -> str:
         if not diff and not untracked:
             return head
         digest = hashlib.sha256(diff)
+        hashable = []
         for path in untracked:
             digest.update(b"\0" + path)
-        hashable = [p for p in untracked if b"\n" not in p]
+            try:
+                info = (repo / path.decode("utf-8", "surrogateescape")).stat()
+            except OSError:
+                continue  # removed by a concurrent agent; the path still names the tree
+            if info.st_size >= LARGE_UNTRACKED_BYTES:
+                digest.update(f"\0{info.st_size}:{info.st_mtime_ns}".encode())
+            elif b"\n" not in path:
+                hashable.append(path)
         if hashable:
             # --stdin-paths reads one path per line. A file removed by a
             # concurrent agent makes it fail; the path list still names the tree.

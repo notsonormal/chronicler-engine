@@ -178,6 +178,27 @@ class TreeIdentityTests(unittest.TestCase):
         with mock.patch.object(build_history.subprocess, "run", side_effect=fail_hash_object):
             self.assertRegex(build_history.tree_identity(self.repo), rf"^{head}\+[0-9a-f]{{8}}$")
 
+    def test_a_large_untracked_file_is_named_without_being_read(self):
+        big = self.repo / "target-raw" / "big.rlib"
+        big.parent.mkdir()
+        with open(big, "wb") as fh:
+            fh.truncate(build_history.LARGE_UNTRACKED_BYTES)  # sparse: no data written
+        (self.repo / "small.txt").write_text("x\n")
+        real_run = subprocess.run
+        hashed: list[bytes] = []
+
+        def record_hash_object(argv, **kwargs):
+            if "hash-object" in argv:
+                hashed.append(kwargs["input"])
+            return real_run(argv, **kwargs)
+
+        with mock.patch.object(build_history.subprocess, "run", side_effect=record_hash_object):
+            first = build_history.tree_identity(self.repo)
+        self.assertEqual(hashed, [b"small.txt\n"])
+        with open(big, "r+b") as fh:
+            fh.truncate(build_history.LARGE_UNTRACKED_BYTES + 1)
+        self.assertNotEqual(first, build_history.tree_identity(self.repo))
+
     def test_outside_a_repo_is_unknown(self):
         with tempfile.TemporaryDirectory() as plain:
             with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": plain}):

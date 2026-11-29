@@ -187,7 +187,17 @@ class SeedIfColdTests(unittest.TestCase):
     def test_seeds_a_cold_target_dir_and_leaves_no_staging_dir(self):
         self.assertTrue(self.seed())
         self.assertTrue(target_seed.is_warm(self.target / "debug"))
-        self.assertEqual([p.name for p in self.target.iterdir()], ["debug"])
+        self.assertEqual(sorted(p.name for p in self.target.iterdir()), [".gitignore", "debug"])
+
+    def test_a_seeded_target_dir_is_ignored_by_git(self):
+        self.seed()
+        self.assertIn("*", (self.target / ".gitignore").read_text().splitlines())
+
+    def test_an_existing_gitignore_is_kept(self):
+        self.target.mkdir(parents=True)
+        (self.target / ".gitignore").write_text("mine\n")
+        self.seed()
+        self.assertEqual((self.target / ".gitignore").read_text(), "mine\n")
 
     def test_a_warm_target_dir_is_left_alone(self):
         self.seed()
