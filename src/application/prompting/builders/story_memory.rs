@@ -27,7 +27,6 @@ pub enum MemorySpace {
 }
 
 impl MemorySpace {
-    /// Zero tokens is no block.
     pub fn of(tokens: usize) -> Self {
         NonZeroUsize::new(tokens).map_or(Self::NoBlock, Self::Block)
     }
@@ -39,7 +38,6 @@ impl MemorySpace {
         }
     }
 
-    /// The space shrunk to at most `tokens`.
     pub fn at_most(self, tokens: usize) -> Self {
         Self::of(self.tokens().min(tokens))
     }

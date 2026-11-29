@@ -247,10 +247,9 @@ impl Job {
         self.writer.save_input(text, &start).map(|_| ())
     }
 
-    /// One load serves the history plan, the story memory writer and the narrator
-    /// call. The plan is made once, before the writer call, and the narrator call
-    /// renders with it, so the writer and the narrator see one cut. Rule 7 keeps loaded records inside one step, so the
-    /// writer runs inside this step and not as a step of its own in `generate`.
+    /// Rule 7 keeps loaded records inside one step, so the story memory writer runs
+    /// inside this step and not as a step of its own in `generate`. The history plan
+    /// is made once, before the writer call, so the writer and the narrator see one cut.
     fn narrate(
         &self,
         order: &GenerationOrder,

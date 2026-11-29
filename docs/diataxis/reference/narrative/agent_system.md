@@ -75,7 +75,7 @@ The prompt of each Agent asks the model for one of the shapes below.
 
 ## The second try
 
-The three Agents share one second try, `LlmCallRecorder::complete_and_read`. It sends the same prompt once more when the call fails or when the Agent's parser refuses the answer. Each try is stored as its own LLM message. A refused answer counts as a failed call, so role health reports the role as Degraded.
+The three Agents call the model through `LlmCallRecorder::complete_and_read`, which gives each call one second try. It sends the same prompt once more when the call fails or when the Agent's parser refuses the answer. Each try is stored as its own LLM message. A refused answer counts as a failed call, so role health reports the role as Degraded.
 
 ## Document References
 

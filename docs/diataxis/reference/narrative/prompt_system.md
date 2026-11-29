@@ -72,7 +72,7 @@ The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3
 
 A call shows the memory entries of the active Swipes of the Messages before its place. For a Retry, that is the Messages before the last Message.
 
-Once the history passes its space, or once a memory entry exists, the history space keeps room for the block. The room is half of the history space that the cut measures with no reserve. The room holds the whole block: the tags, `<Opening>` and the entries. When the entries pass the room, the oldest entries leave the prompt and stay stored. The cut does not measure the entries: it reads only whether a stored entry exists. The Job makes the cut once, before the writer calls, and the narrator call that shows the new entries renders with it.
+Once the history passes its space, or once a memory entry exists, the history space keeps room for the block. The room is half of the history space that the cut measures with no reserve. The room holds the whole block: the tags, `<Opening>` and the entries. When the entries pass the room, the oldest entries leave the prompt and stay stored. The cut does not measure the entries. The Job makes the cut once for each narration, before the writer calls, and the narrator call renders with it.
 
 The history keeps its priority over the block. The block gets the room that the rest of the prompt leaves under the input limit, up to its space. A long Player Input can shrink that room down to 0. The block then drops its oldest entries to fit the smaller room. The `<Opening>` stays whole, and the overflow guard counts it.
 

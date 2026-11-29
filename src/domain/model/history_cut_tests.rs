@@ -198,7 +198,6 @@ fn covering_up_to(to: u64) -> MemoryEntries {
     }])
 }
 
-/// The Message ids of each writer call of `tokens` cut at `space`.
 fn calls_of(
     tokens: &[usize],
     space: usize,
