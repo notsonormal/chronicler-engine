@@ -29,15 +29,11 @@ impl<'a> StoryMemoryPrompt<'a> {
     }
 
     fn build_user_prompt(&self) -> String {
-        let cast = self
-            .input
-            .cast
-            .names()
-            .iter()
-            .map(|name| Self::labelled(name))
+        let persona = self.persona_label();
+        let cast = std::iter::once(persona)
+            .chain(self.input.cast.character_names().iter().map(String::as_str))
             .collect::<Vec<_>>()
             .join(", ");
-        let persona = self.persona_label();
         let previous_entry = self
             .input
             .previous_entry
@@ -57,10 +53,7 @@ impl<'a> StoryMemoryPrompt<'a> {
     }
 
     fn persona_label(&self) -> &str {
-        Self::labelled(self.input.cast.persona_name())
-    }
-
-    fn labelled(name: &str) -> &str {
+        let name = self.input.cast.persona_name();
         if name.is_empty() {
             NAMELESS_PERSONA_LABEL
         } else {

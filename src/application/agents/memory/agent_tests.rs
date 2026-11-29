@@ -326,6 +326,40 @@ fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
     );
 }
 
+// CASE memory-prompt-nameless-character: only the Persona gets the "Player" stand-in; a Character with an empty name stays empty in the cast.
+#[test]
+fn test_a_character_with_no_name_is_not_labelled_player_in_the_prompt() {
+    let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
+    let rows = leaving();
+    let cast = Cast::new(PERSONA, &[TestCharacter::named("mara", "")]);
+    let input = StoryMemoryHookInput::new(
+        None,
+        &cast,
+        LeavingMessages::new(&rows).expect("Messages leave"),
+    );
+
+    writer(Arc::clone(&model))
+        .run(&input, &settings())
+        .expect("a good answer gives entries");
+
+    let user = model
+        .calls()
+        .into_iter()
+        .next()
+        .expect("one call")
+        .user_prompt();
+    assert!(
+        user.starts_with(&format!(
+            "The cast: {PERSONA}, . {PERSONA} is the player character."
+        )),
+        "the Persona keeps its name and the nameless Character stays empty: {user}"
+    );
+    assert!(
+        !user.contains("Player"),
+        "no stand-in for a Character: {user}"
+    );
+}
+
 // CASE memory-prompt-first-cut: with no previous entry, the prompt says these are the first Messages of the story.
 #[test]
 fn test_the_first_cut_has_no_previous_entry() {

@@ -62,7 +62,7 @@ fn test_memory_hook_input_names_its_oldest_and_newest_message() {
 }
 
 #[test]
-fn test_the_cast_names_the_persona_first_then_the_characters_in_id_order() {
+fn test_the_cast_names_the_persona_and_the_characters_in_id_order() {
     let characters = [
         TestCharacter::named("mara", "Mara"),
         TestCharacter::named("anna", "Anna"),
@@ -71,5 +71,5 @@ fn test_the_cast_names_the_persona_first_then_the_characters_in_id_order() {
     let cast = Cast::new("Julian", &characters);
 
     assert_eq!(cast.persona_name(), "Julian");
-    assert_eq!(cast.names(), ["Julian", "Anna", "Mara"]);
+    assert_eq!(cast.character_names(), ["Anna", "Mara"]);
 }

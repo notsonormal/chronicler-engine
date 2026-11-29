@@ -99,21 +99,18 @@ pub struct WorldView<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cast {
     persona_name: String,
-    names: Vec<String>,
+    character_names: Vec<String>,
 }
 
 impl Cast {
     pub fn new(persona_name: &str, characters: &[CharacterCard]) -> Self {
-        let names = std::iter::once(persona_name.to_string())
-            .chain(
-                CharacterCard::in_id_order(characters)
-                    .into_iter()
-                    .map(|character| character.sheet.name.clone()),
-            )
+        let character_names = CharacterCard::in_id_order(characters)
+            .into_iter()
+            .map(|character| character.sheet.name.clone())
             .collect();
         Self {
             persona_name: persona_name.to_string(),
-            names,
+            character_names,
         }
     }
 
@@ -121,8 +118,9 @@ impl Cast {
         &self.persona_name
     }
 
-    pub fn names(&self) -> &[String] {
-        &self.names
+    /// The names of the Characters in id order, as their sheets write them.
+    pub fn character_names(&self) -> &[String] {
+        &self.character_names
     }
 }
 
