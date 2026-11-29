@@ -205,8 +205,15 @@ fn narrate_on(
     budget: TokenBudget,
 ) -> Result<Narrated, GenerationFailure> {
     let call = CallSettings::of(&preset.parameters, budget.max_tokens, GameId(7));
-    let plan = narrator.plan_cut(&case.generation, &case.values, preset, budget);
-    narrator.narrate(&case.generation, &case.values, preset, &call, budget, &plan)
+    let reserved = narrator.reserve_cut(&case.generation, &case.values, preset, budget);
+    narrator.narrate(
+        &case.generation,
+        &case.values,
+        preset,
+        &call,
+        budget,
+        &reserved,
+    )
 }
 
 fn sent_prompt(case: &NarrationCase, preset: &PromptPreset) -> ModelCall {

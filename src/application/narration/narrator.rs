@@ -97,15 +97,20 @@ impl Narrator {
         context: &PromptContext,
         preset: &PromptPreset,
         budget: TokenBudget,
-        plan: &ReservedCut,
+        reserved: &ReservedCut,
     ) -> Result<AssembledPrompt, EngineError> {
-        self.assembler
-            .assemble(context, preset, &context.world.global_rules, budget, plan)
+        self.assembler.assemble(
+            context,
+            preset,
+            &context.world.global_rules,
+            budget,
+            reserved,
+        )
     }
 
-    /// The history plan that `narrate` renders with. The Job makes it from the same
-    /// values, before the story memory writer adds entries to them.
-    pub fn plan_cut(
+    /// The reserved cut that `narrate` renders with. It must come from the same inputs
+    /// as that call, and before the story memory writer adds entries.
+    pub fn reserve_cut(
         &self,
         generation: &Generation,
         values: &NarrationValues,
@@ -115,7 +120,7 @@ impl Narrator {
         let user_message = Self::user_message(generation, values);
         let context = Self::context(generation, values, &user_message);
         self.assembler
-            .plan_cut(&context, preset, &context.world.global_rules, budget)
+            .reserve_cut(&context, preset, &context.world.global_rules, budget)
     }
 
     /// The prompt rules of each kind live here: the user message, the guide and the
@@ -128,13 +133,13 @@ impl Narrator {
         preset: &PromptPreset,
         call: &CallSettings,
         budget: TokenBudget,
-        plan: &ReservedCut,
+        reserved: &ReservedCut,
     ) -> Result<Narrated, GenerationFailure> {
         let role = generation.kind().role();
         let user_message = Self::user_message(generation, values);
         let context = Self::context(generation, values, &user_message);
         let assembled = self
-            .assemble(&context, preset, budget, plan)
+            .assemble(&context, preset, budget, reserved)
             .map_err(|e| GenerationFailure::from_engine_error(&e))?;
 
         tracing::info!("Narration LLM call (agent={})", role.agent_name());

@@ -207,8 +207,8 @@ fn assemble_under(
     preset: &PromptPreset,
     budget: TokenBudget,
 ) -> Result<AssembledPrompt, EngineError> {
-    let plan = PromptAssembler.plan_cut(context, preset, &fixture.global_rules, budget);
-    PromptAssembler.assemble(context, preset, &fixture.global_rules, budget, &plan)
+    let reserved = PromptAssembler.reserve_cut(context, preset, &fixture.global_rules, budget);
+    PromptAssembler.assemble(context, preset, &fixture.global_rules, budget, &reserved)
 }
 
 fn assembled(fixture: &Fixture, context: &PromptContext, preset: &PromptPreset) -> AssembledPrompt {

@@ -248,8 +248,8 @@ impl Job {
     }
 
     /// Rule 7 keeps loaded records inside one step, so the story memory writer runs
-    /// inside this step and not as a step of its own in `generate`. The history plan
-    /// is made once, before the writer call, so the writer and the narrator see one cut.
+    /// inside this step and not as a step of its own in `generate`. The cut is reserved
+    /// once, before the writer call, so the writer and the narrator see one cut.
     fn narrate(
         &self,
         order: &GenerationOrder,
@@ -293,13 +293,13 @@ impl Job {
             memory_entries: &memory_entries,
         };
 
-        let plan = self
+        let reserved = self
             .narrator
-            .plan_cut(&order.generation, &planned, &preset, call.budget);
+            .reserve_cut(&order.generation, &planned, &preset, call.budget);
         let leaving_calls = LeavingMessages::writer_calls(
             &history,
-            plan.entry_tokens(),
-            plan.cut(),
+            reserved.entry_tokens(),
+            reserved.cut(),
             &memory_entries,
             MEMORY_WRITER_CALL_TOKENS,
         );
@@ -322,7 +322,7 @@ impl Job {
             &preset,
             &call.settings,
             call.budget,
-            &plan,
+            &reserved,
         )?;
         Ok((narrated.text, written))
     }

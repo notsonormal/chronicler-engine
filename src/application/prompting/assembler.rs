@@ -56,10 +56,10 @@ pub struct PromptContext<'a> {
 #[derive(Default)]
 pub struct PromptAssembler;
 
-/// The history plan of one narration: the cut, the tokens of each history entry that
+/// The reserved cut of one narration: the cut, the tokens of each history entry that
 /// the cut was made from, and the space the cut keeps for the `<StoryMemory>` block.
-/// A Job makes it once, before the story memory writer answers, and the narrator call
-/// renders with it.
+/// It must come from the same inputs as the call that renders with it, and before the
+/// story memory writer adds entries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReservedCut {
     cut: HistoryCut,
@@ -78,28 +78,28 @@ impl ReservedCut {
 }
 
 impl PromptAssembler {
-    /// Renders the prompt with `plan`, which `plan_cut` made from the same history.
+    /// Renders the prompt with `reserved`, which `reserve_cut` made from the same inputs.
     pub fn assemble(
         &self,
         context: &PromptContext,
         preset: &PromptPreset,
         global_rules: &[String],
         budget: TokenBudget,
-        plan: &ReservedCut,
+        reserved: &ReservedCut,
     ) -> Result<AssembledPrompt, EngineError> {
         let (parts, max_tokens) =
-            Self::renderer(context, preset, global_rules).render_and_fit(budget, plan)?;
+            Self::renderer(context, preset, global_rules).render_and_fit(budget, reserved)?;
         Ok(AssembledPrompt { parts, max_tokens })
     }
 
-    pub fn plan_cut(
+    pub fn reserve_cut(
         &self,
         context: &PromptContext,
         preset: &PromptPreset,
         global_rules: &[String],
         budget: TokenBudget,
     ) -> ReservedCut {
-        Self::renderer(context, preset, global_rules).plan(budget)
+        Self::renderer(context, preset, global_rules).reserve_cut(budget)
     }
 
     fn renderer<'a>(
@@ -219,19 +219,19 @@ impl<'a> LayerRenderer<'a> {
     fn render_and_fit(
         &self,
         budget: TokenBudget,
-        plan: &ReservedCut,
+        reserved: &ReservedCut,
     ) -> Result<(Vec<PromptPart>, u32), EngineError> {
         let system = self.render_system_layer();
         let system_tokens = Self::part_tokens(&system);
         let entries = self.render_history_entries();
-        let parts = self.render_prompt(&system, &entries, &plan.cut, plan.memory_space);
+        let parts = self.render_prompt(&system, &entries, &reserved.cut, reserved.memory_space);
 
         let tokens_after_system = Self::tokens_after_system(&parts);
         let max_tokens = budget.response_tokens(system_tokens, tokens_after_system)?;
         Ok((parts, max_tokens))
     }
 
-    fn plan(&self, budget: TokenBudget) -> ReservedCut {
+    fn reserve_cut(&self, budget: TokenBudget) -> ReservedCut {
         let system = self.render_system_layer();
         let system_tokens = Self::part_tokens(&system);
         let entries = self.render_history_entries();
@@ -247,7 +247,7 @@ impl<'a> LayerRenderer<'a> {
 
     /// The story memory takes no room while the history fits its space and no memory
     /// entry is stored. After that the cut reserves half of the space it measures with
-    /// no reserve, and the guard can shrink it. The Job plans once, before the writer
+    /// no reserve, and the guard can shrink it. The cut is reserved before the writer
     /// adds entries, so the choice reads the stored entries only.
     fn cut_of(
         &self,
