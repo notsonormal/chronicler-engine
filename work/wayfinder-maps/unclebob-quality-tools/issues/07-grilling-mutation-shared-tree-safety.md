@@ -1,8 +1,8 @@
 # Grilling: how does a mutation run keep its result and its tree in step?
 
 Type: grilling (HITL)
-Status: open
-Blocked by: 03
+Status: resolved
+Blocked by: 03, 11
 
 ## Question
 
@@ -27,3 +27,11 @@ Measured in 03:
 ## Out of scope
 
 Whether mutation testing has value: see [Grilling: does mutation testing have value here, with which engine?](./06-grilling-mutation-testing-value.md).
+
+## Answer (2026-11-29, owner, option A)
+
+All four rules, as used by the 22-hour run of [ticket 11](./11-research-full-mutation-run.md):
+1. Every run happens in a linked worktree, locked while it runs; never in the shared checkout.
+2. Each result records the commit it ran on; the worktree carries no other change, so the commit names the code.
+3. A run that dies can leave a mutant only inside its worktree; the tool resets the worktree before its next run. `git stash` stays ruled out.
+4. A hand-run break that proves a test can fail follows the same rules; that work stays with retro bucket ticket 23.

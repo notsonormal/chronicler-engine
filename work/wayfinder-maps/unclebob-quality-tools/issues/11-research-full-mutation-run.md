@@ -1,7 +1,7 @@
 # Research: what a mutation run over all production code finds
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -29,3 +29,21 @@ The owner's decision in [ticket 06](./06-grilling-mutation-testing-value.md), ro
 - Test binaries: lib, `storage`, `bootstrap`, `http`, `llm` (the integration tier without `architecture`, `guardrails` and `browser`), nextest with `--fail-fast`, `--timeout 600`.
 - Pace from the first 11 mutants: about 32–39 s per mutant, so about 22–24 hours (inferred). A slot wait counts against the 600 s timeout, so re-run timeouts before sorting them.
 - Stop cleanly: `kill -TERM <pid>`. Never `kill -9` while a mutant is applied.
+
+## Run result (2026-11-29)
+
+- Finished in 22 h: 2,455 mutants, 1,712 caught, 166 missed, 575 unviable, 2 timeouts. Machine time by outcome: caught 16.7 h, missed 3.4 h, unviable 1.7 h, timeout 0.4 h.
+- The 2 timeouts (`GameViewQuery::dock`, `GameViewQuery::autoplay_holds`) were re-run with `--timeout 1800` (`tmp/mut-run/retry.sh`, output `tmp/mut-run/retry/`): all caught. They were slot waits, not hangs.
+- The worktree is unlocked and has no tracked change; proptest wrote an untracked `proptest-regressions/` there.
+- Survivors fall in 58 files. The two `plumbing.rs:81`/`87` survivors sit in the compile-time step-order assertion, where a mutant only empties the check on a correct list.
+- Sorting (owner choice, 2026-11-29): a new session runs three read-only scouts in parallel from `tmp/mut-sort/BRIEF.md`, one per list in `tmp/mut-sort/part-*.txt`, then merges `tmp/mut-sort/sorted-*.md` into `assets/11-full-mutation-run.md`.
+
+## Answer
+
+Full table and per-file summaries: [asset 11](../assets/11-full-mutation-run.md).
+
+- **known** 2,455 mutants in 22 h: 1,714 caught, 166 survived, 575 unviable. Survival is 8.8 % of viable mutants, against 95.2 % line coverage.
+- **inferred** (read, not run) Of the 166 survivors: 92 missing-test, 50 low-value (log lines, `Debug`, mock and test-support code), 12 dead-code, 12 equivalent. The 92 missing tests split into 68 example, 24 property and 0 model tests.
+- The survivors sit in code that matters to play: the Swipe state a generation reads, prompt fitting and the history cut, the prompt sanitizer, preset rules, Character storage and seeding, the HTTP picker lists and forms.
+- **known** Reading behind one survivor found a live defect: `response.rs:149` slices an error body at byte 500 and panics on a multi-byte character there.
+- Ticket 03's two-file result (no missing test) did not hold for the rest of the code.

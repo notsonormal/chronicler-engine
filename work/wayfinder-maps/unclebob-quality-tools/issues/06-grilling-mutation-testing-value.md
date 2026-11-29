@@ -1,7 +1,7 @@
 # Grilling: does mutation testing have value here, with which engine?
 
 Type: grilling (HITL)
-Status: claimed
+Status: resolved
 Blocked by: 03, 11
 
 ## Question
@@ -42,3 +42,17 @@ The owner asked whether some of the existing tests are useless, whether coverage
 - Finding useless tests needs a kill matrix (every test on every mutant, then the smallest test set that kills the same mutants). Ticket 11's run stops each mutant at its first failing test, so it cannot give one; a matrix run costs about two more days (guessed). Mutants model small local breaks only, and the browser, guardrail and architecture tests are not in the run, so a matrix gives deletion candidates, not deletions.
 - Decision: no matrix run yet (option B). The owner decides after seeing ticket 11's sorted survivors.
 - Ticket 11's sorting also records, for each real survivor, which kind of test would kill it: example, property or model. That is the evidence for the property and model test question.
+
+## Round 3 (2026-11-29)
+
+After [ticket 11](./11-research-full-mutation-run.md): 166 survivors, 92 missing-test.
+
+- Q1: option C. A review-time run on the functions a branch changed, plus a periodic full run. Built in [ticket 19](./19-task-build-mutation-command.md).
+- Q2: option A. Never a gate.
+- Q3: option A. Write all 92 missing tests: tickets [14](./14-task-missing-tests-prompt-fitting.md) (prompt fitting first), [15](./15-task-missing-tests-storage.md), [16](./16-task-missing-tests-presets-settings.md), [17](./17-task-missing-tests-http.md), [18](./18-task-missing-tests-agents-llm.md).
+- Q4: option B. The redundant-test run comes after the missing tests: [ticket 20](./20-research-redundant-tests.md).
+- Coordinator decisions, reported: fix the error-body crash ([ticket 13](./13-task-fix-error-body-slice.md)); leave low-value code out of future runs.
+
+## Answer
+
+Mutation testing has value here. A full run found 92 missing tests and one crash in code that the two-file research never touched. It stays an on-demand tool, never a gate: a review-time run on changed functions, plus a periodic full run. The engine is cargo-mutants, driven from a locked worktree with the build slot held per mutant. The run rules are ticket 07's.
