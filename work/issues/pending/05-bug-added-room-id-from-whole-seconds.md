@@ -17,3 +17,7 @@ Low. One generation adds at most one Room, because the Quantifier result has one
 - The id of an added Room is unique in its Swipe state, whatever the time.
 - A test makes two added Rooms with the same clock second and finds both in `dynamic_rooms`.
 - A decision about the old ids: the stored Swipe states hold ids of the form `dynamic_<seconds>`. They must still read.
+
+## Comments
+
+- 2026-11-29 (ambition audit): a property test that fails today. `prop_each_walk_to_an_unknown_place_adds_its_own_room` (`game_rules_tests.rs`) in `03-bugs-to-properties/properties.patch` of [the ambition audit](../assets/ambition-audit-2026-11-28/README.md). Shrunk counterexample: two walks to unknown places keep one Room, `["far_aab"]` against `["far_aaa", "far_aab"]`. The audit wrote no fix. The patch was written at `d0c84fc1`.

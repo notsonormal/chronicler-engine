@@ -1,0 +1,1157 @@
+diff --git a/tests/http/actions.rs b/tests/http/actions.rs
+index 732722a3..d25bb61b 100644
+--- a/tests/http/actions.rs
++++ b/tests/http/actions.rs
+@@ -8,12 +8,14 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
+ use chronicler_engine::adapters::driving::http::AppState;
+ 
+ use chronicler_engine::domain::model::agent::Role;
++use chronicler_engine::domain::model::map::{MapDef, Room};
++use chronicler_engine::domain::model::message::Message;
+ use chronicler_engine::domain::model::settings::{AppSettings, TextCheckMode, TextCheckSettings};
+-use chronicler_engine::domain::model::map::Room;
+ use chronicler_engine::domain::model::state::message_types::MessageType;
++use chronicler_engine::domain::model::trigger::ComparisonOperator;
+ use chronicler_engine::test_support::{
+     active_game_of, analysis_report, configured_runner_without, empty_sqlite_storage,
+-    ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
++    ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap,
+ };
+ 
+ use crate::support::app_wiring::{
+@@ -26,10 +28,86 @@ use crate::support::http_fixtures::{
+     break_start_room, corrupt_start_state, room_header_of, story_of, OFFERED_SET,
+ };
+ use crate::support::http_requests::{
+-    fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, post_action_check,
+-    post_form, response_body, wait_settled, post_on_last_message, fetch_part,
++    assert_answers_nothing, fetch_busy_status, fetch_part, fetch_status_label, post_action,
++    post_action_check, post_form, post_on_last_message, response_body, wait_settled,
+ };
+ 
++/// Sends one Action, checks that the server took it, and waits for its Job to settle.
++async fn act(app: &axum::Router, state: &AppState, command: &str) {
++    let resp = post_action(app, command).await;
++    assert!(
++        resp.status().is_success(),
++        "the Action {command:?} is accepted"
++    );
++    assert!(
++        wait_settled(state, 2000).await,
++        "the Action {command:?} settles"
++    );
++}
++
++async fn assert_ready(app: &axum::Router, why: &str) {
++    assert_eq!(fetch_status_label(app).await, "Ready", "{why}");
++}
++
++fn of_type(messages: &[Message], kind: MessageType) -> Vec<&Message> {
++    messages.iter().filter(|m| m.message_type == kind).collect()
++}
++
++fn characters_present(state: &AppState) -> Vec<String> {
++    state
++        .game_view_query
++        .get_debug_state(active_game_of(state))
++        .expect("get_debug_state should succeed")
++        .characters_present
++}
++
++/// An app whose World holds `characters` and whose model follows `model`.
++fn app_with_characters(
++    characters: Vec<chronicler_engine::domain::model::character::CharacterCard>,
++    model: ScriptedModel,
++) -> (axum::Router, AppState) {
++    TestAppBuilder::default_test()
++        .data(
++            TestDataBuilder::default_test()
++                .characters(characters)
++                .build(),
++        )
++        .model(Arc::new(model))
++        .build_with_state()
++}
++
++/// A Character with one one-shot Trigger that fires on the first meeting.
++fn first_meeting_character(
++    id: &str,
++    name: &str,
++) -> chronicler_engine::domain::model::character::CharacterCard {
++    TestCharacter::with_times_met_trigger(id, name, ComparisonOperator::Eq, 0)
++}
++
++/// An app on the two-room test map whose model follows `model`.
++fn app_on_two_rooms(map: MapDef, model: ScriptedModel) -> (axum::Router, AppState) {
++    TestAppBuilder::default_test()
++        .data(TestDataBuilder::default_test().map(map).build())
++        .model(Arc::new(model))
++        .build_with_state()
++}
++
++fn last_narration_id(state: &AppState) -> u64 {
++    story_of(state)
++        .iter()
++        .rfind(|m| m.message_type == MessageType::Narration)
++        .expect("the Action appends a Narration")
++        .id
++}
++
++fn current_room_id(state: &AppState) -> String {
++    state
++        .game_view_query
++        .get_debug_state(active_game_of(state))
++        .expect("get_debug_state should succeed")
++        .current_room_id
++}
++
+ // [docs/specs/actions.md] SCENARIO: 1.1
+ #[tokio::test]
+ async fn test_action_succeeds_one_narration_idle_http() {
+@@ -42,16 +120,10 @@ async fn test_action_succeeds_one_narration_idle_http() {
+     assert!(wait_settled(&state, 2000).await, "action should complete");
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
++    let inputs = of_type(&messages, MessageType::Input);
+     assert_eq!(inputs.len(), 1, "one Input");
+     assert_eq!(inputs[0].text(), "look");
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert_eq!(
+         narrations.len(),
+         2,
+@@ -61,11 +133,7 @@ async fn test_action_succeeds_one_narration_idle_http() {
+         narrations.last().map(|m| m.text()),
+         Some("You see a small wooden room.")
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "action should finish in the Idle state"
+-    );
++    assert_ready(&app, "action should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.2
+@@ -75,9 +143,7 @@ async fn test_input_persisted_before_narration_http() {
+         ScriptedModel::new().turn("It is a small wooden room."),
+     ));
+ 
+-    let resp = post_action(&app, "examine the room").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "examine the room").await;
+ 
+     let messages = story_of(&state);
+     let input_idx = messages
+@@ -94,107 +160,51 @@ async fn test_input_persisted_before_narration_http() {
+     );
+     assert_eq!(messages[input_idx].text(), "examine the room");
+     assert_eq!(messages[narration_idx].text(), "It is a small wooden room.");
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "input persistence should finish in the Idle state"
+-    );
++    assert_ready(&app, "input persistence should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.4
+ #[tokio::test]
+ async fn test_quantifier_character_fires_trigger_http() {
+-    use chronicler_engine::domain::model::character::CharacterCard;
+-    use chronicler_engine::domain::model::trigger::{
+-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+-    };
+-
+-    let character = CharacterCard {
+-        id: "character_1".to_string(),
+-        sheet: chronicler_engine::test_support::TestPersona::standard().sheet,
+-        inventory: vec![],
+-        triggers: vec![Trigger {
+-            requirement: TriggerRequirement {
+-                operator: ComparisonOperator::Eq,
+-                threshold: 0,
+-            },
+-            narration: TriggerNarration {
+-                name: "Greeting".to_string(),
+-                narration_prompt: "The Character greets you warmly.".to_string(),
+-            },
+-            repeat: false,
+-            room_id: None,
+-        }],
+-        relationships: vec![],
+-    };
+-    let data = TestDataBuilder::default_test()
+-        .characters(vec![character])
+-        .build();
+-
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("The main narration.")
+-                .after_narration(analysis_report(&["character_1"], None))
+-                .event_narration("The Character greets you warmly.")
+-                .after_narration(analysis_report(&["character_1"], None)),
+-        ))
+-        .build_with_state();
++    let (app, state) = app_with_characters(
++        vec![first_meeting_character("character_1", "Character One")],
++        ScriptedModel::new()
++            .narration("The main narration.")
++            .after_narration(analysis_report(&["character_1"], None))
++            .event_narration("The Character greets you warmly.")
++            .after_narration(analysis_report(&["character_1"], None)),
++    );
+ 
+-    let resp = post_action(&app, "enter the shop").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "enter the shop").await;
+ 
+     let messages = story_of(&state);
+-    let has_event = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .any(|m| m.event_header().is_some());
+-    assert!(has_event, "trigger should fire (event_header set)");
+-    let narration_count = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .count();
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert!(
+-        narration_count >= 2,
+-        "main + trigger continuation narrations, got {narration_count}"
++        narrations.iter().any(|m| m.event_header().is_some()),
++        "trigger should fire (event_header set)"
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "trigger action should finish in the Idle state"
++    assert!(
++        narrations.len() >= 2,
++        "main + trigger continuation narrations, got {}",
++        narrations.len()
+     );
++    assert_ready(&app, "trigger action should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.7
+ #[tokio::test]
+ async fn test_no_trigger_character_produces_narration_no_event_http() {
+-    use chronicler_engine::test_support::TestCharacter;
+-
+-    let character = TestCharacter::named("bartender", "Bartender");
+-    let data = TestDataBuilder::default_test()
+-        .characters(vec![character])
+-        .build();
+-
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("The bartender nods.")
+-                .after_narration(analysis_report(&["bartender"], None)),
+-        ))
+-        .build_with_state();
++    let (app, state) = app_with_characters(
++        vec![TestCharacter::named("bartender", "Bartender")],
++        ScriptedModel::new()
++            .narration("The bartender nods.")
++            .after_narration(analysis_report(&["bartender"], None)),
++    );
+ 
+-    let resp = post_action(&app, "talk to bartender").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await, "action should complete");
++    act(&app, &state, "talk to bartender").await;
+ 
+     let messages = story_of(&state);
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert!(!narrations.is_empty(), "should have at least one Narration");
+     for n in &narrations {
+         assert!(
+@@ -203,71 +213,36 @@ async fn test_no_trigger_character_produces_narration_no_event_http() {
+             n.event_header()
+         );
+     }
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "no-trigger action should finish in the Idle state"
+-    );
++    assert_ready(&app, "no-trigger action should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.8
+ #[tokio::test]
+ async fn test_trigger_does_not_refire_on_second_encounter_http() {
+-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
+-    use chronicler_engine::test_support::TestCharacter;
+-
+-    let shopkeeper = TestCharacter::with_times_met_trigger(
+-        "shopkeeper",
+-        "Shopkeeper Sarah",
+-        ComparisonOperator::Eq,
+-        0,
+-    );
+-    let data = TestDataBuilder::default_test()
+-        .characters(vec![shopkeeper])
+-        .build();
+-
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("The shopkeeper greets you.")
+-                .after_narration(analysis_report(&["shopkeeper"], None))
+-                .event_narration("The shopkeeper greets you.")
+-                .after_narration(analysis_report(&["shopkeeper"], None))
+-                .narration("The shopkeeper greets you again.")
+-                .after_narration(analysis_report(&["shopkeeper"], None)),
+-        ))
+-        .build_with_state();
+-
+-    let resp = post_action(&app, "talk to shopkeeper").await;
+-    assert!(resp.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "first action should complete"
++    let (app, state) = app_with_characters(
++        vec![first_meeting_character("shopkeeper", "Shopkeeper Sarah")],
++        ScriptedModel::new()
++            .narration("The shopkeeper greets you.")
++            .after_narration(analysis_report(&["shopkeeper"], None))
++            .event_narration("The shopkeeper greets you.")
++            .after_narration(analysis_report(&["shopkeeper"], None))
++            .narration("The shopkeeper greets you again.")
++            .after_narration(analysis_report(&["shopkeeper"], None)),
+     );
+ 
+-    let resp = post_action(&app, "talk to shopkeeper").await;
+-    assert!(resp.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "second action should complete"
+-    );
++    act(&app, &state, "talk to shopkeeper").await;
++    act(&app, &state, "talk to shopkeeper").await;
+ 
+     let messages = story_of(&state);
+-    let trigger_narrations = messages
++    let trigger_narrations = of_type(&messages, MessageType::Narration)
+         .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+         .filter(|m| m.event_header().is_some())
+         .count();
+     assert!(
+         trigger_narrations <= 1,
+         "one-shot trigger should fire at most once, got {trigger_narrations} trigger narrations"
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "second encounter should finish in the Idle state"
+-    );
++    assert_ready(&app, "second encounter should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.5
+@@ -275,20 +250,14 @@ async fn test_trigger_does_not_refire_on_second_encounter_http() {
+ async fn test_empty_command_continuation_no_input_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("The scene continues.")));
+ 
+-    let resp = post_action(&app, "").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "").await;
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert!(inputs.is_empty(), "empty input should not add Input");
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    assert!(
++        of_type(&messages, MessageType::Input).is_empty(),
++        "empty input should not add Input"
++    );
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert_eq!(
+         narrations.len(),
+         2,
+@@ -298,33 +267,21 @@ async fn test_empty_command_continuation_no_input_http() {
+         narrations.last().map(|m| m.text()),
+         Some("The scene continues.")
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "continuation should finish in the Idle state"
+-    );
++    assert_ready(&app, "continuation should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.6
+ #[tokio::test]
+ async fn test_trigger_continuation_reruns_quantifier_detects_new_character_http() {
+-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
+-    use chronicler_engine::test_support::TestCharacter;
+-
+     // evaluate_triggers iterates every world Character, not just characters_present, so the
+     // shopkeeper's times_met trigger fires the continuation.
+-    let shopkeeper = TestCharacter::with_times_met_trigger(
+-        "shopkeeper",
+-        "Shopkeeper Sarah",
+-        ComparisonOperator::Eq,
+-        0,
+-    );
+-    let gabriella = TestCharacter::named("gabriella", "Gabriella");
+-    let data = chronicler_engine::test_support::TestDataBuilder::default_test()
+-        .characters(vec![shopkeeper, gabriella])
++    let data = TestDataBuilder::default_test()
++        .characters(vec![
++            first_meeting_character("shopkeeper", "Shopkeeper Sarah"),
++            TestCharacter::named("gabriella", "Gabriella"),
++        ])
+         .room_character("gabriella")
+         .build();
+-
+     let (app, state) = TestAppBuilder::default_test()
+         .data(data)
+         .model(Arc::new(
+@@ -336,9 +293,7 @@ async fn test_trigger_continuation_reruns_quantifier_detects_new_character_http(
+         ))
+         .build_with_state();
+ 
+-    let resp = post_action(&app, "enter shop").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await, "action should complete");
++    act(&app, &state, "enter shop").await;
+ 
+     let debug = state
+         .game_view_query
+@@ -371,21 +326,16 @@ async fn test_nonexistent_room_sets_failed_status_http() {
+         .build_with_state();
+     break_start_room(&storage, active_game_of(&state), "non_existent_room");
+ 
+-    let resp = post_action(&app, "look").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "look").await;
+ 
+     let status = fetch_busy_status(&app).await;
+     assert!(
+         status.contains("The room non_existent_room is not on the map."),
+         "the failure names the invalid room, got: {status}"
+     );
+-    let narrations = story_of(&state)
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .count();
+     assert_eq!(
+-        narrations, 1,
++        of_type(&story_of(&state), MessageType::Narration).len(),
++        1,
+         "the Action in an invalid room appends no Narration beyond the opening"
+     );
+ }
+@@ -395,9 +345,7 @@ async fn test_nonexistent_room_sets_failed_status_http() {
+ async fn test_failing_narrator_sets_failed_status_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().failed(Role::Narrator)));
+ 
+-    let resp = post_action(&app, "look").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "look").await;
+ 
+     let status = fetch_busy_status(&app).await;
+     let message = status_error_message(&status);
+@@ -407,46 +355,15 @@ async fn test_failing_narrator_sets_failed_status_http() {
+ // [docs/specs/actions.md] SCENARIO: 2.4
+ #[tokio::test]
+ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
+-    use chronicler_engine::domain::model::character::CharacterCard;
+-    use chronicler_engine::domain::model::trigger::{
+-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+-    };
+-
+-    let character = CharacterCard {
+-        id: "character_1".to_string(),
+-        sheet: chronicler_engine::test_support::TestPersona::standard().sheet,
+-        inventory: vec![],
+-        triggers: vec![Trigger {
+-            requirement: TriggerRequirement {
+-                operator: ComparisonOperator::Eq,
+-                threshold: 0,
+-            },
+-            narration: TriggerNarration {
+-                name: "Greeting".to_string(),
+-                narration_prompt: "The Character greets you.".to_string(),
+-            },
+-            repeat: false,
+-            room_id: None,
+-        }],
+-        relationships: vec![],
+-    };
+-    let data = TestDataBuilder::default_test()
+-        .characters(vec![character])
+-        .build();
+-
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("Main narration preserved.")
+-                .after_narration(analysis_report(&["character_1"], None))
+-                .failed(Role::Trigger),
+-        ))
+-        .build_with_state();
++    let (app, state) = app_with_characters(
++        vec![first_meeting_character("character_1", "Character One")],
++        ScriptedModel::new()
++            .narration("Main narration preserved.")
++            .after_narration(analysis_report(&["character_1"], None))
++            .failed(Role::Trigger),
++    );
+ 
+-    let resp = post_action(&app, "examine the character").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "examine the character").await;
+ 
+     let status = fetch_busy_status(&app).await;
+     assert!(
+@@ -505,72 +422,28 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
+ #[tokio::test]
+ async fn test_quantifier_transport_failure_completes_action_and_keeps_characters_http() {
+     // The quantifier retries once, so a failed analysis fails twice.
+-    assert_quantifier_failure_keeps_characters(Arc::new(
++    let (app, state) = app_with_model(Arc::new(
+         ScriptedModel::new()
+             .narration("The innkeeper glances your way.")
+             .failed(Role::Quantifier)
+             .failed(Role::Quantifier),
+-    ))
+-    .await;
++    ));
++    assert_action_keeps_characters(&app, &state, 2).await;
++    assert_quantifier_banner(&app).await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 2.5
+ #[tokio::test]
+ async fn test_quantifier_unparseable_answer_completes_action_and_keeps_characters_http() {
+     // The quantifier retries once, so an unparseable answer is read twice.
+-    assert_quantifier_failure_keeps_characters(Arc::new(
++    let (app, state) = app_with_model(Arc::new(
+         ScriptedModel::new()
+             .narration("The innkeeper glances your way.")
+             .after_narration("There is no room report in this answer.")
+             .after_narration("There is no room report in this answer."),
+-    ))
+-    .await;
+-}
+-
+-async fn assert_quantifier_failure_keeps_characters(model: Arc<ScriptedModel>) {
+-    let (app, state) = app_with_model(Arc::clone(&model));
+-
+-    let characters_before = state
+-        .game_view_query
+-        .get_debug_state(active_game_of(&state))
+-        .expect("get_debug_state should succeed")
+-        .characters_present;
+-    assert!(
+-        !characters_before.is_empty(),
+-        "the setup must start from a non-empty Character set: {characters_before:?}"
+-    );
+-
+-    let resp = post_action(&app, "look").await;
+-    assert!(resp.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "a quantifier failure must not stop the action"
+-    );
+-
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "the action must finish in the Idle state"
+-    );
+-    let characters_after = state
+-        .game_view_query
+-        .get_debug_state(active_game_of(&state))
+-        .expect("get_debug_state should succeed")
+-        .characters_present;
+-    assert_eq!(
+-        characters_after, characters_before,
+-        "the scene must keep its prior Character set after a quantifier failure"
+-    );
+-    assert_eq!(
+-        llm_call_count(&state, "quantifier"),
+-        2,
+-        "the analysis retries once before it falls back"
+-    );
+-    let banner = fetch_part(&app, "failure-banner").await;
+-    assert!(
+-        banner.contains("Quantifier failed"),
+-        "the failure banner must name the Quantifier: {banner}"
+-    );
++    ));
++    assert_action_keeps_characters(&app, &state, 2).await;
++    assert_quantifier_banner(&app).await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 2.7
+@@ -581,42 +454,42 @@ async fn test_action_without_a_quantifier_agent_keeps_characters_http() {
+         AppSettings::default(),
+         |recorder| configured_runner_without(recorder, "quantifier"),
+     );
++    assert_action_keeps_characters(&app, &state, 0).await;
++}
+ 
+-    let characters_before = state
+-        .game_view_query
+-        .get_debug_state(active_game_of(&state))
+-        .expect("get_debug_state should succeed")
+-        .characters_present;
++/// One Action "look" ends Ready, keeps the Character set it started from, and makes
++/// `quantifier_calls` quantifier calls.
++async fn assert_action_keeps_characters(
++    app: &axum::Router,
++    state: &AppState,
++    quantifier_calls: usize,
++) {
++    let characters_before = characters_present(state);
+     assert!(
+         !characters_before.is_empty(),
+         "the setup must start from a non-empty Character set: {characters_before:?}"
+     );
+ 
+-    let resp = post_action(&app, "look").await;
+-    assert!(resp.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the action must complete with no Quantifier Agent"
+-    );
++    act(app, state, "look").await;
+ 
++    assert_ready(app, "the action must finish in the Idle state").await;
+     assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "the action must finish in the Idle state"
++        characters_present(state),
++        characters_before,
++        "the scene must keep its prior Character set"
+     );
+-    let characters_after = state
+-        .game_view_query
+-        .get_debug_state(active_game_of(&state))
+-        .expect("get_debug_state should succeed")
+-        .characters_present;
+     assert_eq!(
+-        characters_after, characters_before,
+-        "the scene must keep its prior Character set with no Quantifier Agent"
++        llm_call_count(state, "quantifier"),
++        quantifier_calls,
++        "the analysis retries once before it falls back; no Quantifier Agent makes no call"
+     );
+-    assert_eq!(
+-        llm_call_count(&state, "quantifier"),
+-        0,
+-        "no Quantifier Agent makes no quantifier call"
++}
++
++async fn assert_quantifier_banner(app: &axum::Router) {
++    let banner = fetch_part(app, "failure-banner").await;
++    assert!(
++        banner.contains("Quantifier failed"),
++        "the failure banner must name the Quantifier: {banner}"
+     );
+ }
+ 
+@@ -641,11 +514,7 @@ async fn test_delayed_llm_completes_without_deadlock_http() {
+         wait_settled(&state, 2000).await,
+         "a held LLM call should complete once released"
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "status should not be Busy"
+-    );
++    assert_ready(&app, "status should not be Busy").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 6.1
+@@ -661,32 +530,19 @@ async fn test_three_actions_in_sequence_http() {
+     ));
+ 
+     for command in ["examine room", "look around", "check inventory"] {
+-        let resp = post_action(&app, command).await;
+-        assert!(resp.status().is_success(), "action {command} should accept");
+-        assert!(
+-            wait_settled(&state, 2000).await,
+-            "action '{command}' should complete"
+-        );
++        act(&app, &state, command).await;
+     }
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
++    let inputs: Vec<_> = of_type(&messages, MessageType::Input)
+         .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert_eq!(inputs.len(), 3, "should have 3 Input entries");
+-    assert_eq!(inputs[0].text(), "examine room");
+-    assert_eq!(inputs[1].text(), "look around");
+-    assert_eq!(inputs[2].text(), "check inventory");
+-
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
++        .map(|m| m.text())
+         .collect();
++    assert_eq!(inputs, ["examine room", "look around", "check inventory"]);
++    let narrations = of_type(&messages, MessageType::Narration).len();
+     assert!(
+-        narrations.len() >= 3,
+-        "should have at least 3 Narration entries, got {}",
+-        narrations.len()
++        narrations >= 3,
++        "should have at least 3 Narration entries, got {narrations}"
+     );
+ }
+ 
+@@ -702,30 +558,20 @@ async fn test_sequential_execute_retry_execute_http() {
+             .after_narration(analysis_report(&[], None)),
+     ));
+ 
+-    let _ = post_action(&app, "examine room").await;
+-    assert!(wait_settled(&state, 2000).await, "action A should complete");
+-
+-    let resp = post_on_last_message(&app, "/swipe/new").await;
+-    assert_eq!(resp.status(), StatusCode::OK);
+-    assert!(wait_settled(&state, 2000).await, "retry A should complete");
+-
+-    let _ = post_action(&app, "look around").await;
+-    assert!(wait_settled(&state, 2000).await, "action B should complete");
++    act(&app, &state, "examine room").await;
++    retry_last(&app, &state).await;
++    act(&app, &state, "look around").await;
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert_eq!(inputs.len(), 2, "should have 2 Input entries");
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    assert_eq!(
++        of_type(&messages, MessageType::Input).len(),
++        2,
++        "should have 2 Input entries"
++    );
++    let narrations = of_type(&messages, MessageType::Narration).len();
+     assert!(
+-        narrations.len() >= 2,
+-        "should have at least 2 Narration entries, got {}",
+-        narrations.len()
++        narrations >= 2,
++        "should have at least 2 Narration entries, got {narrations}"
+     );
+ }
+ 
+@@ -741,21 +587,21 @@ async fn test_async_action_sequence_then_retry_http() {
+             .after_narration(analysis_report(&[], None)),
+     ));
+ 
+-    let _ = post_action(&app, "hello").await;
+-    assert!(wait_settled(&state, 2000).await);
+-    let _ = post_action(&app, "examine room").await;
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "hello").await;
++    act(&app, &state, "examine room").await;
++    retry_last(&app, &state).await;
+ 
+-    let resp = post_on_last_message(&app, "/swipe/new").await;
+-    assert_eq!(resp.status(), StatusCode::OK);
+-    assert!(wait_settled(&state, 2000).await, "retry should complete");
++    assert_eq!(
++        of_type(&story_of(&state), MessageType::Input).len(),
++        2,
++        "should have 2 Input entries"
++    );
++}
+ 
+-    let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert_eq!(inputs.len(), 2, "should have 2 Input entries");
++async fn retry_last(app: &axum::Router, state: &AppState) {
++    let resp = post_on_last_message(app, "/swipe/new").await;
++    assert_eq!(resp.status(), StatusCode::OK);
++    assert!(wait_settled(state, 2000).await, "retry should complete");
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.9
+@@ -763,41 +609,25 @@ async fn test_async_action_sequence_then_retry_http() {
+ async fn test_slash_impersonate_produces_input_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You say hello.")));
+ 
+-    let resp = post_action(&app, "/impersonate hello").await;
+-    assert!(resp.status().is_success(), "/impersonate should accept");
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "impersonate action should complete"
+-    );
++    act(&app, &state, "/impersonate hello").await;
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
++    let inputs = of_type(&messages, MessageType::Input);
+     assert_eq!(
+         inputs.len(),
+         1,
+         "impersonate should produce exactly one Input entry"
+     );
+-
+-    let raw_command: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input && m.text().contains("/impersonate hello"))
+-        .collect();
+-    assert_eq!(
+-        raw_command.len(),
+-        0,
++    assert!(
++        !inputs[0].text().contains("/impersonate hello"),
+         "impersonate should not persist the raw command as an Input entry"
+     );
+-
+-    let input_entry = inputs.first().expect("exactly one Input entry");
+     assert!(
+-        input_entry.impersonated(),
++        inputs[0].impersonated(),
+         "the impersonate flag must be stored on the swipe"
+     );
+     assert_eq!(
+-        input_entry.impersonate_direction(),
++        inputs[0].impersonate_direction(),
+         Some("hello"),
+         "the impersonate direction must be stored on the swipe"
+     );
+@@ -808,21 +638,10 @@ async fn test_slash_impersonate_produces_input_http() {
+ async fn test_bare_slash_impersonate_produces_input_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You say hello.")));
+ 
+-    let resp = post_action(&app, "/impersonate").await;
+-    assert!(
+-        resp.status().is_success(),
+-        "a bare /impersonate should accept"
+-    );
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the bare impersonate should complete"
+-    );
++    act(&app, &state, "/impersonate").await;
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
++    let inputs = of_type(&messages, MessageType::Input);
+     assert_eq!(inputs.len(), 1, "one Input entry: {messages:?}");
+     let input = inputs[0];
+     assert_eq!(input.text(), "You say hello.");
+@@ -832,7 +651,7 @@ async fn test_bare_slash_impersonate_produces_input_http() {
+         None,
+         "a bare /impersonate stores no direction"
+     );
+-    assert_eq!(fetch_status_label(&app).await, "Ready");
++    assert_ready(&app, "the bare impersonate ends Ready").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.10
+@@ -840,33 +659,20 @@ async fn test_bare_slash_impersonate_produces_input_http() {
+ async fn test_slash_guide_does_not_persist_input_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You look around.")));
+ 
+-    let resp = post_action(&app, "/guide look around").await;
+-    assert!(resp.status().is_success(), "/guide should accept");
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "guide action should complete"
+-    );
++    act(&app, &state, "/guide look around").await;
+ 
+     let messages = story_of(&state);
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert_eq!(
+         narrations.len(),
+         2,
+         "the guide appends its Narration after the opening"
+     );
+-
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert_eq!(inputs.len(), 0, "guide should not persist an Input entry");
+-
+-    let narration = narrations
+-        .last()
+-        .expect("the guide appends a Narration after the opening");
++    assert!(
++        of_type(&messages, MessageType::Input).is_empty(),
++        "guide should not persist an Input entry"
++    );
++    let narration = narrations[1];
+     assert_eq!(
+         narration.guide_text(),
+         Some("look around"),
+@@ -898,82 +704,54 @@ async fn test_slash_command_bypasses_text_check_http() {
+         settings,
+     );
+ 
+-    let resp = post_action_check(&app, "/guide look at the casle").await;
+-    assert_answers_nothing(resp).await;
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "guide action should complete"
+-    );
+-
+-    // The /guide leg above already wrote story text, so this /options dispatch
++    // The /guide leg writes story text, so the /options dispatch after it
+     // passes the check that needs a story with text to work from.
+-    let resp = post_action_check(&app, "/options").await;
+-    assert_answers_nothing(resp).await;
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "/options action should complete"
+-    );
++    for command in ["/guide look at the casle", "/options"] {
++        let resp = post_action_check(&app, command).await;
++        assert_answers_nothing(resp).await;
++        assert!(
++            wait_settled(&state, 2000).await,
++            "{command} should complete"
++        );
++    }
+ 
+     let resp = post_action_check(&app, "look at the casle").await;
+     assert!(resp.status().is_success());
+-    let body = axum::body::to_bytes(resp.into_body(), 8192).await.unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
++    let body = response_body(resp).await;
+     assert!(
+-        body_str.contains("text-check-preview"),
+-        "plain input should surface the text-check preview: {body_str}"
++        body.contains("text-check-preview"),
++        "plain input should surface the text-check preview: {body}"
+     );
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.14
+ #[tokio::test]
+ async fn test_moving_narration_shows_the_room_it_arrives_in_http() {
+-    let storage = Arc::new(empty_sqlite_storage());
+-    let data = TestDataBuilder::default_test()
+-        .map(TestMap::two_rooms("room_1", "room2"))
+-        .build();
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .storage(Arc::clone(&storage))
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("You walk north into the next room.")
+-                .after_narration(analysis_report(&[], Some("room2")))
+-                .narration("You look around the new room.")
+-                .after_narration(analysis_report(&[], None)),
+-        ))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "walk north").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the Action that moves the player should complete"
++    let (app, state) = app_on_two_rooms(
++        TestMap::two_rooms("room_1", "room2"),
++        ScriptedModel::new()
++            .narration("You walk north into the next room.")
++            .after_narration(analysis_report(&[], Some("room2")))
++            .narration("You look around the new room.")
++            .after_narration(analysis_report(&[], None)),
+     );
+ 
++    act(&app, &state, "walk north").await;
++
+     let messages = story_of(&state);
+-    let narration = messages
+-        .iter()
+-        .rfind(|m| m.message_type == MessageType::Narration)
+-        .expect("the Action appends a Narration");
+     assert_eq!(
+-        room_header_of(&state, narration.id).as_deref(),
++        room_header_of(&state, last_narration_id(&state)).as_deref(),
+         Some("Room room2"),
+         "the Narration that moved the player shows the room it arrived in"
+     );
+-    let input = messages
+-        .iter()
+-        .find(|m| m.message_type == MessageType::Input)
+-        .expect("the Action appends a player input");
++    let input = of_type(&messages, MessageType::Input)[0];
+     assert_eq!(
+         room_header_of(&state, input.id),
+         None,
+         "the player input that leaves a room shows no room"
+     );
+ 
+-    assert!(post_action(&app, "look").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the later, stationary Action should complete"
+-    );
++    act(&app, &state, "look").await;
+ 
+     let messages = story_of(&state);
+     let later: Vec<_> = messages
+@@ -993,43 +771,18 @@ async fn test_moving_narration_shows_the_room_it_arrives_in_http() {
+     );
+ }
+ 
+-fn last_narration_id(state: &AppState) -> u64 {
+-    story_of(state)
+-        .iter()
+-        .rfind(|m| m.message_type == MessageType::Narration)
+-        .expect("the Action appends a Narration")
+-        .id
+-}
+-
+-fn current_room_id(state: &AppState) -> String {
+-    state
+-        .game_view_query
+-        .get_debug_state(active_game_of(state))
+-        .expect("get_debug_state should succeed")
+-        .current_room_id
+-}
+-
+ // [docs/specs/actions.md] SCENARIO: 1.15
+ #[tokio::test]
+ async fn test_narration_that_names_the_current_room_shows_no_room_http() {
+-    let data = TestDataBuilder::default_test()
+-        .map(TestMap::two_rooms("room_1", "room2"))
+-        .build();
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("You look around.")
+-                .after_narration(analysis_report(&[], Some("room_1"))),
+-        ))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "look around").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the Action should complete"
++    let (app, state) = app_on_two_rooms(
++        TestMap::two_rooms("room_1", "room2"),
++        ScriptedModel::new()
++            .narration("You look around.")
++            .after_narration(analysis_report(&[], Some("room_1"))),
+     );
+ 
++    act(&app, &state, "look around").await;
++
+     assert_eq!(current_room_id(&state), "room_1", "the player did not move");
+     assert_eq!(
+         room_header_of(&state, last_narration_id(&state)),
+@@ -1062,11 +815,7 @@ async fn test_two_added_rooms_with_the_same_name_show_one_room_name_http() {
+         start.movement.current_room_id = seeded_room.id.clone();
+     });
+ 
+-    assert!(post_action(&app, "walk on").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the Action should complete"
+-    );
++    act(&app, &state, "walk on").await;
+ 
+     let room_id = current_room_id(&state);
+     assert!(
+@@ -1094,22 +843,15 @@ async fn test_a_move_between_two_map_rooms_with_the_same_name_shows_no_room_http
+     let mut map = TestMap::two_rooms("room_1", "room2");
+     let shared_name = map.overworld.regions[0].rooms[0].name.clone();
+     map.overworld.regions[0].rooms[1].name = shared_name;
+-    let data = TestDataBuilder::default_test().map(map).build();
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("You walk north.")
+-                .after_narration(analysis_report(&[], Some("room2"))),
+-        ))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "walk north").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the Action should complete"
++    let (app, state) = app_on_two_rooms(
++        map,
++        ScriptedModel::new()
++            .narration("You walk north.")
++            .after_narration(analysis_report(&[], Some("room2"))),
+     );
+ 
++    act(&app, &state, "walk north").await;
++
+     assert_eq!(current_room_id(&state), "room2", "the player moved");
+     assert_eq!(
+         room_header_of(&state, last_narration_id(&state)),
+@@ -1160,10 +902,9 @@ async fn test_missing_persona_answers_500_with_the_missing_data_line_http() {
+         !body.contains(raw),
+         "the unreadable error text stays out of the answer: {body}"
+     );
+-
+-    let after = story_of(&state).len();
+     assert_eq!(
+-        after, before,
++        story_of(&state).len(),
++        before,
+         "the refused Action gains no Message, so the story log keeps its entries"
+     );
+ 

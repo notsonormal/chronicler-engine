@@ -1,0 +1,676 @@
+diff --git a/src/adapters/driven/llm/transport/utils/response_tests.rs b/src/adapters/driven/llm/transport/utils/response_tests.rs
+index fe30f565..1f44b63b 100644
+--- a/src/adapters/driven/llm/transport/utils/response_tests.rs
++++ b/src/adapters/driven/llm/transport/utils/response_tests.rs
+@@ -225,3 +225,176 @@ fn test_api_error_without_message_names_the_unknown_error() {
+     let err = parse_chat_response(raw, 1).unwrap_err();
+     assert!(err.to_string().contains("Unknown API error"), "{err}");
+ }
++
++// Property for the fix of 5b9c6994: a reply whose only text sits in `reasoning` or
++// `reasoning_content` must never become story text. The oracle states the whole
++// "what counts as an answer" rule over a generated body shape.
++mod answer_rule_property {
++    use proptest::prelude::*;
++    use serde_json::{json, Map, Value};
++
++    use crate::adapters::driven::llm::transport::utils::response::parse_chat_response;
++    use crate::error::{EngineError, LlmFailure};
++
++    #[derive(Debug, Clone)]
++    enum Content {
++        Absent,
++        Null,
++        Blank(&'static str),
++        Text(String),
++    }
++
++    #[derive(Debug, Clone)]
++    struct Body {
++        api_error: bool,
++        choices: usize,
++        message_is_object: bool,
++        content: Content,
++        reasoning: Option<String>,
++        reasoning_content: Option<String>,
++        finish_reason: Option<Option<&'static str>>,
++    }
++
++    fn text() -> impl Strategy<Value = String> {
++        "[a-z][a-z .]{0,12}"
++    }
++
++    fn content() -> impl Strategy<Value = Content> {
++        prop_oneof![
++            Just(Content::Absent),
++            Just(Content::Null),
++            prop_oneof![Just(""), Just("  "), Just(" \n\t ")].prop_map(Content::Blank),
++            text().prop_map(Content::Text),
++        ]
++    }
++
++    fn body() -> impl Strategy<Value = Body> {
++        (
++            prop::bool::weighted(0.1),
++            0usize..3,
++            prop::bool::weighted(0.9),
++            content(),
++            prop::option::of(text()),
++            prop::option::of(text()),
++            prop_oneof![
++                Just(None),
++                Just(Some(None)),
++                Just(Some(Some("stop"))),
++                Just(Some(Some("length"))),
++            ],
++        )
++            .prop_map(
++                |(
++                    api_error,
++                    choices,
++                    message_is_object,
++                    content,
++                    reasoning,
++                    reasoning_content,
++                    finish_reason,
++                )| Body {
++                    api_error,
++                    choices,
++                    message_is_object,
++                    content,
++                    reasoning,
++                    reasoning_content,
++                    finish_reason,
++                },
++            )
++    }
++
++    fn render(body: &Body) -> String {
++        let mut message = Map::new();
++        match &body.content {
++            Content::Absent => {}
++            Content::Null => {
++                message.insert("content".into(), Value::Null);
++            }
++            Content::Blank(blank) => {
++                message.insert("content".into(), json!(blank));
++            }
++            Content::Text(text) => {
++                message.insert("content".into(), json!(text));
++            }
++        }
++        if let Some(reasoning) = &body.reasoning {
++            message.insert("reasoning".into(), json!(reasoning));
++        }
++        if let Some(reasoning_content) = &body.reasoning_content {
++            message.insert("reasoning_content".into(), json!(reasoning_content));
++        }
++        let mut choice = Map::new();
++        choice.insert(
++            "message".into(),
++            if body.message_is_object {
++                Value::Object(message)
++            } else {
++                Value::Null
++            },
++        );
++        match body.finish_reason {
++            None => {}
++            Some(None) => {
++                choice.insert("finish_reason".into(), Value::Null);
++            }
++            Some(Some(reason)) => {
++                choice.insert("finish_reason".into(), json!(reason));
++            }
++        }
++        let mut root = Map::new();
++        root.insert(
++            "choices".into(),
++            Value::Array(vec![Value::Object(choice); body.choices]),
++        );
++        if body.api_error {
++            root.insert("error".into(), json!({ "message": "rate limited" }));
++        }
++        Value::Object(root).to_string()
++    }
++
++    /// The answer the rule promises: `content` only, and only when it is not blank.
++    fn expected_answer(body: &Body) -> Option<(String, bool)> {
++        if body.api_error || body.choices == 0 || !body.message_is_object {
++            return None;
++        }
++        match &body.content {
++            Content::Text(text) => Some((text.clone(), body.finish_reason == Some(Some("length")))),
++            _ => None,
++        }
++    }
++
++    proptest! {
++        #[test]
++        fn prop_only_non_blank_content_becomes_the_answer(body in body()) {
++            let raw = render(&body);
++            let parsed = parse_chat_response(&raw, 1);
++            match (parsed, expected_answer(&body)) {
++                (Ok(answer), Some((text, stopped_at_limit))) => {
++                    prop_assert_eq!(answer.text, text);
++                    prop_assert_eq!(answer.stopped_at_limit, stopped_at_limit);
++                }
++                (Err(error), None) => {
++                    let content_is_empty = body.message_is_object
++                        && body.choices > 0
++                        && !body.api_error;
++                    if content_is_empty {
++                        let spent = body.finish_reason == Some(Some("length"));
++                        let kind_holds = match &error {
++                            EngineError::Llm(LlmFailure::TokenBudgetSpent { raw_response, .. }) => spent && raw_response == &raw,
++                            EngineError::Llm(LlmFailure::EmptyResponse { raw_response, .. }) => !spent && raw_response == &raw,
++                            _ => false,
++                        };
++                        prop_assert!(kind_holds, "wrong failure for an empty content: {:?}", error);
++                    }
++                }
++                (Ok(answer), None) => {
++                    prop_assert!(false, "a body with no usable content became the answer {:?}", answer.text);
++                }
++                (Err(error), Some(expected)) => {
++                    prop_assert!(false, "the content {:?} was refused: {:?}", expected, error);
++                }
++            }
++        }
++    }
++}
+diff --git a/src/application/prompting/assembler_tests.rs b/src/application/prompting/assembler_tests.rs
+index 251dba8e..5ca07c97 100644
+--- a/src/application/prompting/assembler_tests.rs
++++ b/src/application/prompting/assembler_tests.rs
+@@ -1509,6 +1509,41 @@ fn test_nested_braces_in_the_players_text_filter_the_outer_pattern() {
+     assert!(prompt.contains("[FILTERED]"), "{prompt}");
+ }
+ 
++#[derive(Debug, Clone)]
++enum BraceShape {
++    Span(String),
++    Empty,
++    Unclosed(String),
++}
++
++fn brace_shape() -> impl proptest::strategy::Strategy<Value = BraceShape> {
++    use proptest::prelude::*;
++    prop_oneof![
++        "[a-z][a-z .]{0,6}".prop_map(BraceShape::Span),
++        Just(BraceShape::Empty),
++        "[a-z .{]{0,6}".prop_map(BraceShape::Unclosed),
++    ]
++}
++
++// CASE assembler-input-braces-property: for every player text made of plain text around one brace shape, the prompt holds that text with only a complete `{{…}}` span replaced (pins the fix of 99f95b07).
++proptest::proptest! {
++    #[test]
++    fn prop_only_a_complete_brace_span_is_filtered_from_the_players_text(
++        before in "[a-z .]{0,8}",
++        shape in brace_shape(),
++        after in "[a-z .]{0,8}",
++    ) {
++        let (raw, kept) = match &shape {
++            BraceShape::Span(inner) => (format!("{{{{{inner}}}}}"), "[FILTERED]".to_string()),
++            BraceShape::Empty => ("{{}}".to_string(), "{{}}".to_string()),
++            BraceShape::Unclosed(tail) => (format!("{{{{{tail}"), format!("{{{{{tail}")),
++        };
++        let prompt = user_prompt_with_input(&format!("{before}{raw}{after}"));
++        let expected = format!("{before}{kept}{after}");
++        proptest::prop_assert!(prompt.contains(&expected), "expected {:?} in the prompt:\n{}", expected, prompt);
++    }
++}
++
+ const MEMORY_HEAD: &str = "Past scenes, oldest first. Each entry records what happened then. A state that an entry describes (a place, a mood, an object, a plan) may have changed since.";
+ const INNKEEPER_PROMISE: &str = "The innkeeper promised a room for three nights.";
+ /// The error of the room that `unreserved_history_space` measures from a prompt, in tokens.
+diff --git a/src/bootstrap/load_tests.rs b/src/bootstrap/load_tests.rs
+index a4d0ebb3..ba55e003 100644
+--- a/src/bootstrap/load_tests.rs
++++ b/src/bootstrap/load_tests.rs
+@@ -312,3 +312,66 @@ fn test_seed_settings_dangling_optional_slot_fails() {
+         "error should name the missing id, got: {err}"
+     );
+ }
++
++// Bug-to-property audit (track 03), pending issue 09: one World seed file whose map is
++// missing or malformed is skipped alone; every other World and every Persona is seeded.
++mod one_bad_world_property {
++    use proptest::prelude::*;
++
++    use crate::adapters::driven::storage::Storage;
++    use crate::bootstrap::load::seed_game_data;
++
++    const MAP: &str = r#"{"overworld":{"id":"m","name":"M","regions":[{"id":"r","name":"R","rooms":[{"id":"start","name":"Start","description":"Start room","exits":{}}]}]}}"#;
++    const PERSONA: &str = r#"{"name":"Test Player","description":"d","personality":"p","scenario":"s","example_dialogue":"e","inventory":[]}"#;
++
++    fn write_world(worlds_dir: &std::path::Path, key: &str, map: Option<&str>) {
++        let world_dir = worlds_dir.join(key);
++        std::fs::create_dir_all(&world_dir).unwrap();
++        std::fs::write(
++            world_dir.join("world.json"),
++            format!(r#"{{"id":"{key}","name":"{key}","description":"d","global_rules":[],"map_file":"map.json","scenarios":[],"default_scenario_id":null}}"#),
++        )
++        .unwrap();
++        if let Some(map) = map {
++            std::fs::write(world_dir.join("map.json"), map).unwrap();
++        }
++    }
++
++    proptest! {
++        #![proptest_config(ProptestConfig::with_cases(32))]
++
++        #[test]
++        fn prop_one_world_with_a_bad_map_does_not_stop_the_other_seeds(
++            worlds in 2usize..=4,
++            bad in 0usize..4,
++            malformed in any::<bool>(),
++        ) {
++            let bad = bad % worlds;
++            let storage = Storage::new_in_memory();
++            let data = tempfile::TempDir::new().unwrap();
++            let worlds_dir = data.path().join("worlds");
++            for index in 0..worlds {
++                let map = if index != bad {
++                    Some(MAP)
++                } else if malformed {
++                    Some("{ not json")
++                } else {
++                    None
++                };
++                write_world(&worlds_dir, &format!("world_{index}"), map);
++            }
++            let personas_dir = data.path().join("personas");
++            std::fs::create_dir_all(&personas_dir).unwrap();
++            std::fs::write(personas_dir.join("test_player.json"), PERSONA).unwrap();
++
++            let _ = seed_game_data(&storage, data.path());
++
++            for index in (0..worlds).filter(|index| *index != bad) {
++                let key = format!("world_{index}");
++                prop_assert!(storage.get_world(&key).unwrap().is_some(), "the good World {} is seeded", key);
++            }
++            prop_assert!(storage.get_world(&format!("world_{bad}")).unwrap().is_none(), "the bad World is skipped");
++            prop_assert!(storage.get_persona("test_player").unwrap().is_some(), "the Persona is seeded");
++        }
++    }
++}
+diff --git a/src/domain/model/history_cut_tests.rs b/src/domain/model/history_cut_tests.rs
+index 8caf9fce..dda80ab1 100644
+--- a/src/domain/model/history_cut_tests.rs
++++ b/src/domain/model/history_cut_tests.rs
+@@ -318,3 +318,33 @@ fn test_calls_after_the_cover_mark_split_only_the_uncovered_messages() {
+ fn test_a_cut_that_drops_nothing_makes_no_call() {
+     assert!(calls_of(&[10; 4], 100, &MemoryEntries::default(), 100).is_empty());
+ }
++
++// Bug-to-property audit (track 03), on the overflow guard's drop of 14c8ec20. Track 04
++// owns the invariants of the cut (block cover, call limit); this property pins only the
++// count: the guard drops the fewest oldest kept Messages whose sizes reach the excess.
++proptest::proptest! {
++    #[test]
++    fn prop_drop_to_free_drops_the_fewest_messages_that_reach_the_excess(
++        sizes in proptest::collection::vec(0usize..60, 0..10),
++        history_space in 0usize..300,
++        excess in 0usize..400,
++    ) {
++        let mut cut = HistoryCut::of(&sizes, history_space);
++        let kept_from = cut.kept_from();
++
++        cut.drop_to_free(&sizes, excess);
++
++        let dropped_now = &sizes[kept_from..cut.kept_from()];
++        let freed: usize = dropped_now.iter().sum();
++        proptest::prop_assert!(
++            freed >= excess || cut.kept_from() == sizes.len(),
++            "freed {} of {} with Messages still kept", freed, excess
++        );
++        if let Some((_, all_but_last)) = dropped_now.split_last() {
++            proptest::prop_assert!(
++                all_but_last.iter().sum::<usize>() < excess,
++                "one Message fewer already reached the excess"
++            );
++        }
++    }
++}
+diff --git a/src/domain/model/utils/game_rules_tests.rs b/src/domain/model/utils/game_rules_tests.rs
+index fd10a3fe..9f89f879 100644
+--- a/src/domain/model/utils/game_rules_tests.rs
++++ b/src/domain/model/utils/game_rules_tests.rs
+@@ -860,3 +860,164 @@ proptest! {
+         );
+     }
+ }
++
++// Properties of the bug-to-property audit (track 03). Each names the commit or the
++// pending issue it pins.
++
++const AUDIT_CAST: [&str; 4] = ["anna", "bert", "carla", "dora"];
++
++fn audit_cast() -> Vec<CharacterCard> {
++    AUDIT_CAST
++        .iter()
++        .map(|id| TestCharacter::named(id, id))
++        .collect()
++}
++
++/// A Trigger that every Swipe state meets: `times_met >= 0`, any Room, repeatable.
++fn always_met_trigger(name: &str) -> Trigger {
++    Trigger {
++        requirement: requirement(ComparisonOperator::Gte, 0),
++        narration: TriggerNarration {
++            name: name.to_string(),
++            narration_prompt: "Test trigger".to_string(),
++        },
++        repeat: true,
++        room_id: None,
++    }
++}
++
++proptest! {
++    // 3e41eb8a: a state writer that gives no reading must leave the Room and the
++    // Characters present as they were. `keeping_present` is that reading.
++    #[test]
++    fn prop_a_writer_with_no_reading_keeps_the_room_and_the_characters_present(
++        present_mask in prop::collection::vec(any::<bool>(), AUDIT_CAST.len()),
++        in_second_room in any::<bool>(),
++    ) {
++        let cast = audit_cast();
++        let deps = rules_deps(TestMap::two_rooms("room1", "room2"), cast.clone());
++        let present: Vec<CharacterCard> = cast
++            .into_iter()
++            .zip(&present_mask)
++            .filter(|(_, present)| **present)
++            .map(|(character, _)| character)
++            .collect();
++        let mut log = Encounters::default();
++        for character in &present {
++            log.set_currently_meeting(&character.id, true);
++            log.increment_times_met(&character.id);
++        }
++        let room = if in_second_room { "room2" } else { "room1" };
++        let mut swipe = swipe_with(room, present.clone(), log);
++        let before = swipe.clone();
++
++        rule_step(&mut swipe, &QuantifierResult::keeping_present(&present), &deps)
++            .expect("the rule step keeps the state consistent");
++
++        prop_assert_eq!(&swipe.movement, &before.movement, "the Room is kept");
++        prop_assert_eq!(&swipe.scene, &before.scene, "the Characters present are kept");
++        for character in &present {
++            prop_assert_eq!(
++                swipe.encounters.get_times_met(&character.id),
++                before.encounters.get_times_met(&character.id),
++                "no Character re-enters"
++            );
++        }
++    }
++
++    // c5ba1958: the Room of a Swipe state is found whether it is a map Room or an
++    // added Room; an id that names neither has no Room.
++    #[test]
++    fn prop_the_room_is_found_for_a_map_room_and_an_added_room(
++        current in prop_oneof![Just("room1"), Just("room2"), Just("added_a"), Just("added_b"), Just("nowhere")],
++        added in prop::collection::btree_set(prop_oneof![Just("added_a"), Just("added_b")], 0..3),
++    ) {
++        let map = TestMap::two_rooms("room1", "room2");
++        let mut swipe = swipe_in(current);
++        for id in &added {
++            let mut room = Room::new_dynamic(id, "An added place.");
++            room.id = id.to_string();
++            swipe.movement.dynamic_rooms.insert(room.id.clone(), room);
++        }
++
++        let known = current == "room1" || current == "room2" || added.contains(current);
++        let found = swipe.room(&map);
++
++        prop_assert_eq!(found.is_some(), known, "a Room exists exactly for a known id");
++        if let Some(room) = found {
++            prop_assert_eq!(room.id.as_str(), current, "the Room found is the one named");
++        }
++    }
++
++    // Pending issue 14: one Swipe state fires one Trigger. Two reads of the same World
++    // (each Job builds its Character map again) must fire the same Character's Trigger.
++    // The intended order is an owner decision; this property only asks for one order.
++    #[test]
++    fn prop_one_state_fires_the_same_trigger_on_every_read_of_the_world(
++        cast in Just(AUDIT_CAST.to_vec()).prop_shuffle(),
++        size in 2usize..=4,
++    ) {
++        let characters: Vec<CharacterCard> = cast[..size]
++            .iter()
++            .map(|id| make_character(id, vec![always_met_trigger(id)]))
++            .collect();
++        let fired_by = |characters: Vec<CharacterCard>| {
++            let deps = rules_deps(TestMap::single_room("room1"), characters);
++            let mut swipe = swipe_in("room1");
++            matched(&mut swipe, &deps, &[])
++                .map(|record| record.trigger.character_id)
++        };
++
++        let first = fired_by(characters.clone());
++        prop_assert!(first.is_some(), "an always-met Trigger fires");
++        for _ in 0..8 {
++            prop_assert_eq!(fired_by(characters.clone()), first.clone(), "the same state fired another Trigger");
++        }
++    }
++
++    // Pending issue 05: each walk to a place the map does not know adds its own Room,
++    // so no added Room replaces another.
++    #[test]
++    fn prop_each_walk_to_an_unknown_place_adds_its_own_room(
++        places in prop::collection::btree_set("far_[a-z]{3,6}", 2..4),
++    ) {
++        let deps = deps_with_carla("room1");
++        let mut swipe = swipe_in("room1");
++
++        for place in &places {
++            rule_step(&mut swipe, &quantifier(&[], Some(place)), &deps)
++                .expect("the rule step keeps the state consistent");
++        }
++
++        let mut names: Vec<&str> = swipe.movement.dynamic_rooms.values().map(|room| room.name.as_str()).collect();
++        names.sort_unstable();
++        let walked: Vec<&str> = places.iter().map(String::as_str).collect();
++        prop_assert_eq!(names, walked, "every unknown place keeps its added Room");
++    }
++
++    // Pending issue 07, the undisputed part only: whether `times_met` counts every entry
++    // or only the first meeting is an owner decision. Both readings agree that it never
++    // falls, and that it rises by at most one, and only on a step where the Character enters.
++    #[test]
++    fn prop_times_met_rises_only_when_the_character_enters(
++        steps in prop::collection::vec(any::<bool>(), 1..10),
++    ) {
++        let deps = deps_with_carla("room1");
++        let mut swipe = swipe_in("room1");
++        let mut present = false;
++
++        for named in steps {
++            let before = swipe.encounters.get_times_met("carla");
++            let ids: Vec<&str> = if named { vec!["carla"] } else { vec![] };
++            rule_step(&mut swipe, &quantifier(&ids, None), &deps)
++                .expect("the rule step keeps the state consistent");
++            let after = swipe.encounters.get_times_met("carla");
++            let enters = named && !present;
++
++            prop_assert!(after >= before, "times_met fell from {} to {}", before, after);
++            prop_assert!(after <= before + 1, "times_met rose by more than one");
++            prop_assert!(enters || after == before, "times_met rose on a step with no entry");
++            present = named;
++        }
++    }
++}
+diff --git a/tests/storage/changes.rs b/tests/storage/changes.rs
+index 8b158f95..7328d3d8 100644
+--- a/tests/storage/changes.rs
++++ b/tests/storage/changes.rs
+@@ -423,3 +423,61 @@ fn the_server_id_is_stable_for_one_storage_and_differs_between_two() {
+         first
+     );
+ }
++
++/// The writes of a unit that name only the Game row of the unit, not a Message.
++const GAME_ROW_WRITES: [TxWrite; 6] = [
++    TxWrite::DeleteGame,
++    TxWrite::SetGameFailure,
++    TxWrite::SetGameConfig,
++    TxWrite::PutDock,
++    TxWrite::PutOptionsFailure,
++    TxWrite::ClearDock,
++];
++
++fn write_on_the_game_row(
++    tx: &mut Tx<'_>,
++    write: TxWrite,
++) -> Result<(), chronicler_engine::error::EngineError> {
++    match write {
++        TxWrite::DeleteGame => tx.delete_game(),
++        TxWrite::SetGameFailure => tx.set_game_failure(Some(&GenerationFailure::save_failed(
++            &chronicler_engine::error::EngineError::Config("probe".to_string()),
++        ))),
++        TxWrite::SetGameConfig => tx.set_game_config(&ConfigChange::Posture {
++            perspective: NarrativePerspective::Second,
++            tense: NarrativeTense::Present,
++        }),
++        TxWrite::PutDock => tx.put_dock(&DockRecord::default()),
++        TxWrite::PutOptionsFailure => tx.put_options_failure(&OptionsFailure {
++            reason: "no set".to_string(),
++            raw: "raw".to_string(),
++        }),
++        TxWrite::ClearDock => tx.clear_dock(),
++        other => panic!("{other:?} is not a write on the Game row"),
++    }
++}
++
++// CASE storage-changes-tx-removed-game [failure]: for every write on the Game row, a unit on a Game that was removed and forgotten raises no per-Game number (pending issue 15)
++#[test]
++fn a_unit_on_a_removed_game_raises_no_per_game_number() {
++    // The domain is six writes, so the loop covers it whole; a proptest would only
++    // repeat these six cases at the cost of a fresh database for each.
++    for write in GAME_ROW_WRITES {
++        let storage = empty_sqlite_storage();
++        let game = seed_game_row(&storage, &new_game("Removed"));
++        storage
++            .transaction(game, tx_token(), |tx| tx.delete_game())
++            .expect("the delete unit commits");
++        storage.changes().forget_game(game);
++        let before = versions_of(&storage, game);
++
++        let result = storage.transaction(game, tx_token(), |tx| write_on_the_game_row(tx, write));
++
++        assert_eq!(
++            versions_of(&storage, game).game,
++            before.game,
++            "the unit of {write:?} on a removed Game (result {:?}) raised a per-Game number",
++            result.map(|_| ())
++        );
++    }
++}
+diff --git a/tests/storage/world_storage.rs b/tests/storage/world_storage.rs
+index 1e4c8d79..09433052 100644
+--- a/tests/storage/world_storage.rs
++++ b/tests/storage/world_storage.rs
+@@ -788,3 +788,100 @@ fn test_world_stored_with_the_old_scenario_key_still_loads() {
+         vec!["bartender".to_string()]
+     );
+ }
++
++// Properties of the bug-to-property audit (track 03).
++mod world_write_properties {
++    use proptest::prelude::*;
++
++    use chronicler_engine::adapters::driven::storage::db::DbPool;
++    use chronicler_engine::adapters::driven::storage::Storage;
++    use chronicler_engine::error::EngineError;
++
++    use super::{make_test_character, make_test_map, make_test_world};
++
++    fn seed_shape() -> impl Strategy<Value = (String, String)> {
++        ("[A-Z][a-z]{2,6}", "map_[a-z]{3,6}")
++    }
++
++    proptest! {
++        #![proptest_config(ProptestConfig::with_cases(64))]
++
++        // f1521a0f: a re-seed of a World updates it in place. Its id and its Characters
++        // survive any number of re-seeds, and the key keeps one World and one map.
++        #[test]
++        fn prop_a_reseed_keeps_the_world_id_and_its_characters(
++            first in seed_shape(),
++            reseeds in prop::collection::vec(seed_shape(), 1..5),
++            characters in 0usize..3,
++        ) {
++            let storage = Storage::new_in_memory();
++            storage.seed_world(&make_test_world("reseeded", &first.0), &make_test_map(&first.1, "Map")).unwrap();
++            let id = storage.get_world("reseeded").unwrap().unwrap().world_id;
++            for index in 0..characters {
++                storage.seed_character(id, &make_test_character(&format!("character_{index}"), "Someone")).unwrap();
++            }
++
++            for (name, map_id) in &reseeds {
++                storage.seed_world(&make_test_world("reseeded", name), &make_test_map(map_id, "Map")).unwrap();
++            }
++
++            let (last_name, last_map) = reseeds.last().unwrap();
++            let stored = storage.get_world("reseeded").unwrap().unwrap();
++            prop_assert_eq!(stored.world_id, id, "the World id survives a re-seed");
++            prop_assert_eq!(&stored.world_card.name, last_name);
++            prop_assert_eq!(&stored.map.overworld.id, last_map);
++            prop_assert_eq!(storage.list_characters(id).unwrap().len(), characters, "the Characters survive");
++            prop_assert_eq!(storage.list_worlds().unwrap().len(), 1, "one World for one key");
++        }
++
++        // f03ee45f: creating a World whose key exists is refused, and the stored World
++        // and map stay as the first create wrote them.
++        #[test]
++        fn prop_a_create_on_an_existing_key_is_refused_and_changes_nothing(
++            key in "[a-z]{1,10}",
++            first in seed_shape(),
++            second in seed_shape(),
++        ) {
++            let storage = Storage::new_in_memory();
++            let id = storage.create_world(&make_test_world(&key, &first.0), &make_test_map(&first.1, "Map")).unwrap();
++            storage.seed_character(id, &make_test_character("kept", "Kept")).unwrap();
++
++            let result = storage.create_world(&make_test_world(&key, &second.0), &make_test_map(&second.1, "Map"));
++
++            prop_assert!(
++                matches!(&result, Err(EngineError::WorldAlreadyExists(refused)) if *refused == key),
++                "a duplicate key must be refused, got {:?}", result
++            );
++            let stored = storage.get_world(&key).unwrap().unwrap();
++            prop_assert_eq!(stored.world_id, id);
++            prop_assert_eq!(&stored.world_card.name, &first.0);
++            prop_assert_eq!(&stored.map.overworld.id, &first.1);
++            prop_assert_eq!(storage.list_characters(id).unwrap().len(), 1, "the Characters survive");
++        }
++
++        // Pending issue 08: `update_world` writes the World row and the map row as one
++        // write. When the map write fails, the World row keeps its old values.
++        #[test]
++        fn prop_a_failed_map_write_leaves_the_world_row_unchanged(
++            first in seed_shape(),
++            second in seed_shape(),
++        ) {
++            let pool = DbPool::new(":memory:").unwrap();
++            let storage = Storage::new_sqlite(pool.clone());
++            let id = storage.create_world(&make_test_world("updated", &first.0), &make_test_map(&first.1, "Map")).unwrap();
++            pool.conn()
++                .execute_batch(
++                    "CREATE TRIGGER fail_map_update BEFORE UPDATE ON maps \
++                     BEGIN SELECT RAISE(ABORT, 'injected map write failure'); END;",
++                )
++                .unwrap();
++
++            let result = storage.update_world(id, &make_test_world("updated", &format!("{}x", second.0)), &make_test_map(&second.1, "Map"));
++
++            prop_assert!(result.is_err(), "the injected map failure fails the update");
++            let stored = storage.get_world("updated").unwrap().unwrap();
++            prop_assert_eq!(&stored.world_card.name, &first.0, "the World row is unchanged");
++            prop_assert_eq!(&stored.map.overworld.id, &first.1, "the map is unchanged");
++        }
++    }
++}

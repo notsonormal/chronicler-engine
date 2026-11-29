@@ -121,3 +121,7 @@ The changes are in five groups, and one agent can take one group. The owner deci
 - [The story report](../assets/story-damage-and-false-screen.md): findings 1, 3, 4 and 10.
 - [The lenses report](../assets/code-lenses.md): sections 2 to 5.
 - `leads/pass3-tests-vs-behaviours.md` in `assets/`: which of these behaviours a test pins today.
+
+## Comments
+
+- 2026-11-29 (ambition audit): **the cost of the HTTP client that each call builds.** Measured in the dev build over 12 real calls to OpenCode Go: building a `reqwest` client costs 0.08 to 0.54 s, median 0.21 s, for each call. A shared client costs nothing after its first call. A normal turn has two calls before the controls are usable (the Narration and the Quantifier), so the change saves about 0.4 s, which is 8 to 12 % of a turn of 3.4 to 4.7 s. The handshake with the provider (DNS, TCP and TLS) is only 0.05 to 0.09 s, so the client build is the cost, not the connection. `01-faster/B2-B3-stream-and-client-probe.patch` of [the ambition audit](../../../issues/assets/ambition-audit-2026-11-28/README.md) has a probe that shares the client behind `CHRONICLER_PROBE_REUSE=1`. It is a measurement probe, not the fix. The streaming half of that patch is [issue 30](../../../issues/pending/30-feature-stream-the-narration-to-the-screen.md).

@@ -33,3 +33,12 @@ Shared-tree safety rules: see [Grilling: how does a mutation run keep its result
 - The owner rejected a value judgement from two files: the evaluation must cover all production code. Ticket 03 picked the two best-tested files, so it says nothing about the rest.
 - Run [ticket 11](./11-research-full-mutation-run.md) first; the value, gate, naming and changed-code questions wait for its output.
 - A tool that applies one break an agent names, to prove a new test can fail, is not mutation testing. It stays with retro bucket ticket 23.
+
+## Round 2 (2026-11-29)
+
+The owner asked whether some of the existing tests are useless, whether coverage leaves out the integration tests, and whether example tests should give way to property or model tests.
+
+- Coverage includes the integration and browser tests (known: 95.2 % line coverage in ticket 01). The survivors are lines that tests run but do not check.
+- Finding useless tests needs a kill matrix (every test on every mutant, then the smallest test set that kills the same mutants). Ticket 11's run stops each mutant at its first failing test, so it cannot give one; a matrix run costs about two more days (guessed). Mutants model small local breaks only, and the browser, guardrail and architecture tests are not in the run, so a matrix gives deletion candidates, not deletions.
+- Decision: no matrix run yet (option B). The owner decides after seeing ticket 11's sorted survivors.
+- Ticket 11's sorting also records, for each real survivor, which kind of test would kill it: example, property or model. That is the evidence for the property and model test question.

@@ -18,6 +18,13 @@ Low. The path needs a storage write to fail at the end of a Job, which most ofte
 
 ## Done when
 
-- A decision: what the player sees when the failure line itself cannot be saved. Options: a failure line that only memory holds (for example in the busy registry, until the next accept), or a log line only, documented as the known limit.
+- ~~A decision: what the player sees when the failure line itself cannot be saved. Options: a failure line that only memory holds (for example in the busy registry, until the next accept), or a log line only, documented as the known limit.~~ Decided (owner, 2026-11-29): a log line only, documented as the known limit. See the comment below.
+- The known limit is stated in `docs/diataxis/reference/game_flow.md`, next to the failure line rule at `:99`.
 - A test with an injected failure of `set_game_failure` at the end of a failed Job checks that decision.
 - `VerifyGate.tla` models the branch, or `coverage.toml` of `verify-gate` names it as a branch that the TLA+ model leaves out.
+
+## Comments
+
+- 2026-11-29 (owner, through the ambition audit): keep the log line, and document the case as a known limit. Do not hold a failure line in memory.
+  - The reason: the save fails when the database refuses writes. Then the next action of the player also fails, and that request shows its own error (inferred, not run). A failure line held only in memory would be a second home for the failure line, and the screen reads the line from the database.
+  - So the code keeps its behaviour. The work is the doc sentence, the test of the injected failure, and the TLA+ step above.

@@ -1,0 +1,73 @@
+diff --git a/tests/browser/stub/support.rs b/tests/browser/stub/support.rs
+index 41ec6621..9d975227 100644
+--- a/tests/browser/stub/support.rs
++++ b/tests/browser/stub/support.rs
+@@ -65,17 +65,32 @@ impl StubRunner {
+         let name = check_name(&check);
+         let start = Instant::now();
+         let stub = StubServer::start(outcome).await;
++        let t_stub = start.elapsed();
+         let page = self.browser.open_page(&stub).await;
++        let t_open = start.elapsed();
++        let t_check = std::sync::Arc::new(std::sync::Mutex::new(std::time::Duration::ZERO));
++        let t_check_in = std::sync::Arc::clone(&t_check);
+ 
+         let result = AssertUnwindSafe(async {
+             check(page.clone(), stub.lent()).await;
++            *t_check_in.lock().unwrap() = start.elapsed();
+             if converges {
+                 assert_screen_converged(&page).await;
+             }
+         })
+         .catch_unwind()
+         .await;
++        let t_conv = start.elapsed();
++        let t_checked = *t_check.lock().unwrap();
+         let _ = page.close().await;
++        eprintln!(
++            "PHASES {name}: stub={:.3} open={:.3} check={:.3} converge={:.3} close={:.3}",
++            t_stub.as_secs_f64(),
++            (t_open - t_stub).as_secs_f64(),
++            t_checked.saturating_sub(t_open).as_secs_f64(),
++            t_conv.saturating_sub(t_checked).as_secs_f64(),
++            start.elapsed().saturating_sub(t_conv).as_secs_f64()
++        );
+ 
+         self.reports.push(CheckReport {
+             name,
+diff --git a/tests/test_utils/browser.rs b/tests/test_utils/browser.rs
+index 4c0cc8cc..2a40101f 100644
+--- a/tests/test_utils/browser.rs
++++ b/tests/test_utils/browser.rs
+@@ -151,17 +151,31 @@ impl SharedBrowser {
+     }
+ 
+     pub async fn open_page(&self, stub: &StubServer) -> playwright_rs::Page {
++        let t0 = std::time::Instant::now();
+         let page = self.browser.new_page().await.unwrap();
++        let t1 = t0.elapsed();
+         let url = stub.url();
+         install_htmx_settle(&page).await;
+         page.add_init_script(WAIT_FOR_SCREEN_INIT_SCRIPT)
+             .await
+             .expect("add_init_script for the screen waiter");
++        let t2 = t0.elapsed();
+         page.goto(&url, None)
+             .await
+             .unwrap_or_else(|e| panic!("navigate to stub at {url}: {e}"));
++        let t3 = t0.elapsed();
+         wait_for_story_log(&page).await;
++        let t4 = t0.elapsed();
+         wait_for_screen_current(&page).await;
++        let t5 = t0.elapsed();
++        eprintln!(
++            "OPEN new_page={:.3} init={:.3} goto={:.3} story_log={:.3} screen={:.3}",
++            t1.as_secs_f64(),
++            (t2 - t1).as_secs_f64(),
++            (t3 - t2).as_secs_f64(),
++            (t4 - t3).as_secs_f64(),
++            (t5 - t4).as_secs_f64()
++        );
+         page
+     }
+ }

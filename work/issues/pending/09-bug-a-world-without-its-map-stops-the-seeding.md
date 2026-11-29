@@ -16,3 +16,7 @@ Medium on a first run, low later. On a fresh database, the boot then fails at `r
 
 - A World with a missing or malformed map file is skipped with a warning, and the other Worlds and the Personas are still seeded.
 - A test seeds a data folder with one World whose map file is missing, and finds the other World and the Personas in the database.
+
+## Comments
+
+- 2026-11-29 (ambition audit): a property test that fails today, and a fix. `prop_one_world_with_a_bad_map_does_not_stop_the_other_seeds` (`src/bootstrap/load_tests.rs`, 32 cases) in `03-bugs-to-properties/properties.patch` of [the ambition audit](../assets/ambition-audit-2026-11-28/README.md). Shrunk counterexample: two Worlds, the first with no map file, and then the Persona is not seeded. `03-bugs-to-properties/fix-09.patch` skips that World with a warning, and the test passes. `load_tests.rs` is on the legacy unit-test list, which only shrinks (`tests/STRATEGY.md`). So the audit proposes the `bootstrap` integration binary (`tests/bootstrap/`) for the test.

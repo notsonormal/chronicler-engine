@@ -1,0 +1,552 @@
+diff --git a/src/adapters/driven/storage/mod.rs b/src/adapters/driven/storage/mod.rs
+index aad48e92..c0d13bba 100644
+--- a/src/adapters/driven/storage/mod.rs
++++ b/src/adapters/driven/storage/mod.rs
+@@ -37,6 +37,8 @@ mod db_tests;
+ #[cfg(test)]
+ mod games_tests;
+ #[cfg(test)]
++mod invariants_audit2_tests;
++#[cfg(test)]
+ mod llm_messages_tests;
+ #[cfg(test)]
+ mod personas_tests;
+diff --git a/src/adapters/driven/storage/invariants_audit2_tests.rs b/src/adapters/driven/storage/invariants_audit2_tests.rs
+new file mode 100644
+index 00000000..ea9f7333
+--- /dev/null
++++ b/src/adapters/driven/storage/invariants_audit2_tests.rs
+@@ -0,0 +1,533 @@
++//! Ambition audit 04, phase 2b: checks of the catalogue rows phase 2 left unchecked
++//! (G1, C3, D4 with entries, G2 loader, E4, E6, E14). Audit evidence, not a merge candidate.
++
++use std::collections::HashMap;
++use std::sync::Arc;
++use std::sync::atomic::{AtomicBool, Ordering};
++
++use chrono::{DateTime, TimeZone, Utc};
++use proptest::collection::vec;
++use proptest::prelude::*;
++
++use crate::adapters::driven::storage::{Storage, StorageCall, TestOverride};
++use crate::application::generation::gate::GameWriter;
++use crate::application::prompting::builders::sections::LAYER_SEPARATOR;
++use crate::application::prompting::builders::story_memory::{
++    opening_block, render_story_memory_layer, MemorySpace,
++};
++use crate::application::prompting::token_budget::CHARS_PER_TOKEN;
++use crate::domain::model::character::CharacterCard;
++use crate::domain::model::game::{ConfigChange, GameId, NewGame};
++use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
++use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
++use crate::domain::model::settings::{
++    NarrativePerspective, NarrativeTense, NarratorMode,
++};
++use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
++use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
++use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
++use crate::domain::model::state::movement::MovementState;
++use crate::domain::model::state::scene_state::SceneState;
++use crate::domain::model::state::swipe_state::SwipeState;
++use crate::domain::model::trigger::{Encounter, Encounters};
++use crate::domain::model::world::WorldManifest;
++use crate::test_support::fixtures::{default_story_row, test_new_game, tx_token};
++use crate::test_support::TestDataBuilder;
++
++// ---------- G1: row -> domain -> row keeps every field ----------
++
++fn text() -> impl Strategy<Value = String> {
++    // Any printable text, plus the characters a hand-written mapper is most likely to lose.
++    prop_oneof![
++        "\\PC{0,24}",
++        Just(String::new()),
++        Just("  padded  ".to_string()),
++        Just("line\r\nbreak\t\u{0}nul".to_string()),
++        Just("'); DROP TABLE messages; --".to_string()),
++    ]
++}
++
++fn timestamp() -> impl Strategy<Value = DateTime<Utc>> {
++    // Years 1..=9999, any nanosecond.
++    (-62_135_596_800i64..253_402_300_799, 0u32..1_000_000_000)
++        .prop_map(|(secs, nanos)| Utc.timestamp_opt(secs, nanos).single().unwrap_or_default())
++}
++
++fn event_record() -> impl Strategy<Value = EventRecord> {
++    (text(), 0usize..1000, text(), any::<bool>(), text(), text()).prop_map(
++        |(character_id, trigger_idx, trigger_name, trigger_repeat, header_name, direction)| {
++            EventRecord {
++                trigger: TriggerRef {
++                    character_id,
++                    trigger_idx,
++                    trigger_name,
++                    trigger_repeat,
++                },
++                header_name,
++                direction,
++            }
++        },
++    )
++}
++
++fn swipe_state() -> impl Strategy<Value = SwipeState> {
++    (
++        text(),
++        vec((text(), any::<u32>(), vec((0usize..50, any::<bool>()), 0..3), any::<bool>()), 0..3),
++        proptest::option::of(event_record()),
++    )
++        .prop_map(|(room, encounters, event_record)| SwipeState {
++            movement: MovementState {
++                current_room_id: room,
++                dynamic_rooms: HashMap::new(),
++            },
++            scene: SceneState::default(),
++            encounters: Encounters {
++                characters: encounters
++                    .into_iter()
++                    .map(|(id, times_met, fired, currently_meeting)| {
++                        (
++                            id,
++                            Encounter {
++                                times_met,
++                                trigger_fired: fired.into_iter().collect(),
++                                currently_meeting,
++                            },
++                        )
++                    })
++                    .collect(),
++            },
++            event_record,
++        })
++}
++
++fn swipe() -> impl Strategy<Value = Swipe> {
++    (
++        text(),
++        proptest::option::of(text()),
++        any::<bool>(),
++        proptest::option::of(text()),
++        proptest::option::of(text()),
++        swipe_state(),
++        prop_oneof![Just(Maker::WorldOpening), Just(Maker::Player), Just(Maker::Narrator)],
++    )
++        .prop_map(
++            |(text, event_header, impersonated, guide_text, impersonate_direction, state, maker)| {
++                Swipe {
++                    text,
++                    event_header,
++                    impersonated,
++                    guide_text,
++                    impersonate_direction,
++                    state,
++                    maker,
++                }
++            },
++        )
++}
++
++fn message() -> impl Strategy<Value = Message> {
++    (
++        prop_oneof![
++            Just(MessageType::Narration),
++            Just(MessageType::System),
++            Just(MessageType::Input)
++        ],
++        prop_oneof![
++            Just(MessageKind::TypedInput),
++            Just(MessageKind::ImpersonateInput),
++            Just(MessageKind::Narration),
++            event_record().prop_map(MessageKind::EventNarration),
++        ],
++        timestamp(),
++        vec(swipe(), 1..4),
++        any::<prop::sample::Index>(),
++    )
++        .prop_map(|(message_type, kind, timestamp, swipes, active)| Message {
++            id: 0,
++            message_type,
++            kind,
++            timestamp,
++            active_swipe_index: active.index(swipes.len()),
++            swipes,
++        })
++}
++
++fn write_messages(storage: &Storage, messages: &[Message]) -> (GameId, Vec<u64>) {
++    storage
++        .transaction_new_game(&test_new_game("W", "w", "p", "P", "g"), tx_token(), |game, tx| {
++            let mut ids = Vec::new();
++            for message in messages {
++                let id = tx.insert_message(message)?;
++                for (index, swipe) in message.swipes.iter().enumerate() {
++                    tx.insert_swipe(SwipeAt { message: id, swipe: index }, swipe)?;
++                }
++                ids.push(id);
++            }
++            Ok((game, ids))
++        })
++        .expect("the write unit should succeed")
++}
++
++proptest! {
++    #![proptest_config(ProptestConfig::with_cases(150))]
++
++    #[test]
++    fn prop_audit2_g1_message_and_swipes_round_trip(messages in vec(message(), 1..4)) {
++        let storage = Storage::new_in_memory();
++        let (game, ids) = write_messages(&storage, &messages);
++        let read = storage.stories().messages(game).expect("the story read should succeed");
++        prop_assert_eq!(read.len(), messages.len());
++        for ((written, id), read) in messages.iter().zip(&ids).zip(&read) {
++            let expected = Message { id: *id, ..written.clone() };
++            prop_assert_eq!(read, &expected, "G1: a Message reads back with every field");
++        }
++    }
++
++    #[test]
++    fn prop_audit2_g1_game_round_trip(
++        names in vec(text(), 9),
++        mode in prop_oneof![Just(NarratorMode::Novel), Just(NarratorMode::InteractiveFiction)],
++        perspective in prop_oneof![Just(NarrativePerspective::Second), Just(NarrativePerspective::Third)],
++        tense in prop_oneof![Just(NarrativeTense::Past), Just(NarrativeTense::Present)],
++        options_always_on in any::<bool>(),
++        failure in proptest::option::of((any::<prop::sample::Index>(), text(), text())),
++    ) {
++        let request = NewGame {
++            world_name: names[0].clone(),
++            world_key: names[1].clone(),
++            persona_key: names[2].clone(),
++            persona_name: names[3].clone(),
++            name: names[4].clone(),
++            narrator_mode: mode,
++            narrative_perspective: perspective,
++            narrative_tense: tense,
++            system_prompt_preset_id: names[5].clone(),
++            quantifier_prompt_preset_id: names[6].clone(),
++            impersonate_prompt_preset_id: names[7].clone(),
++            options_prompt_preset_id: names[8].clone(),
++            options_always_on,
++        };
++        let failure = failure.map(|(kind, named, raw)| GenerationFailure {
++            kind: GenerationFailureKind::ALL[kind.index(GenerationFailureKind::ALL.len())],
++            named,
++            raw,
++        });
++        let storage = Storage::new_in_memory();
++        let game = storage
++            .transaction_new_game(&request, tx_token(), |game, tx| {
++                tx.set_game_failure(failure.as_ref())?;
++                Ok(game)
++            })
++            .expect("the create unit should succeed");
++        let read = storage.get_game(game.0).expect("read").expect("the Game exists");
++        prop_assert_eq!(&read.world_name, &request.world_name);
++        prop_assert_eq!(&read.world_key, &request.world_key);
++        prop_assert_eq!(&read.persona_key, &request.persona_key);
++        prop_assert_eq!(&read.persona_name, &request.persona_name);
++        prop_assert_eq!(&read.name, &request.name);
++        prop_assert_eq!(&read.display_name, &request.display_name());
++        prop_assert_eq!(read.narrator_mode, request.narrator_mode);
++        prop_assert_eq!(read.narrative_perspective, request.narrative_perspective);
++        prop_assert_eq!(read.narrative_tense, request.narrative_tense);
++        prop_assert_eq!(&read.active_system_prompt_preset_id, &request.system_prompt_preset_id);
++        prop_assert_eq!(&read.active_quantifier_prompt_preset_id, &request.quantifier_prompt_preset_id);
++        prop_assert_eq!(&read.active_impersonate_prompt_preset_id, &request.impersonate_prompt_preset_id);
++        prop_assert_eq!(&read.active_options_prompt_preset_id, &request.options_prompt_preset_id);
++        prop_assert_eq!(read.options_always_on, request.options_always_on);
++        prop_assert_eq!(&read.failure, &failure);
++    }
++}
++
++/// G1/S2 side check: a stored active index past the Swipes does not read back; the read
++/// sets it to 0 without a word (mappers/message.rs:76 ignores the bool).
++#[test]
++fn test_audit2_g1_an_active_index_past_the_swipes_reads_back_as_zero() {
++    let storage = Storage::new_in_memory();
++    let mut message = Message::new(
++        MessageType::Narration,
++        MessageKind::Narration,
++        Swipe::new("a", Maker::Narrator, SwipeState::starting(None, &HashMap::new(), "r")),
++    );
++    message.active_swipe_index = 3;
++    let (game, _) = write_messages(&storage, &[message]);
++    let read = storage.stories().messages(game).expect("read");
++    assert_eq!(read[0].active_swipe_index, 3, "G1: the stored index reads back");
++}
++
++// ---------- C3: the memory entries read oldest first, with a growing cover mark ----------
++
++/// One step of the story a test plays against the storage, as the gate allows it: a new
++/// Message, a new Swipe of the last Message, a switch of the last Message's Swipe, or a
++/// delete of the last Message. A written Swipe carries the entries of a cut that starts at
++/// the first Message the active entries before it do not cover (`first_uncovered`).
++#[derive(Debug, Clone)]
++enum StoryStep {
++    NewMessage { covers: usize, scenes: usize },
++    NewSwipe { covers: usize, scenes: usize },
++    Switch(prop::sample::Index),
++    DeleteLast,
++}
++
++fn story_step() -> impl Strategy<Value = StoryStep> {
++    prop_oneof![
++        3 => (0usize..4, 1usize..3).prop_map(|(covers, scenes)| StoryStep::NewMessage { covers, scenes }),
++        2 => (0usize..4, 1usize..3).prop_map(|(covers, scenes)| StoryStep::NewSwipe { covers, scenes }),
++        1 => any::<prop::sample::Index>().prop_map(StoryStep::Switch),
++        1 => Just(StoryStep::DeleteLast),
++    ]
++}
++
++fn memory_entry(from: u64, to: u64) -> MemoryEntry {
++    MemoryEntry {
++        from,
++        to,
++        time: String::new(),
++        place: String::new(),
++        took_part: vec![],
++        others: vec![],
++        what_happened: String::new(),
++    }
++}
++
++/// The entries of a cut over `rows` (the Messages before the written one): the `covers`
++/// oldest uncovered ones, split into up to `scenes` entries with no gap.
++fn cut_entries(rows: &[StoryRow], before: &MemoryEntries, covers: usize, scenes: usize) -> Vec<MemoryEntry> {
++    let first = before.first_uncovered(rows);
++    let leaving = &rows[first..(first + covers).min(rows.len())];
++    if leaving.is_empty() {
++        return Vec::new();
++    }
++    let per = leaving.len().div_ceil(scenes);
++    leaving
++        .chunks(per)
++        .map(|chunk| memory_entry(chunk[0].id, chunk[chunk.len() - 1].id))
++        .collect()
++}
++
++fn swipe_of(text: &str) -> Swipe {
++    Swipe::new(text, Maker::Narrator, SwipeState::starting(None, &HashMap::new(), "r"))
++}
++
++proptest! {
++    #![proptest_config(ProptestConfig::with_cases(60))]
++
++    #[test]
++    fn prop_audit2_c3_memory_entries_read_in_order(steps in vec(story_step(), 1..25)) {
++        let storage = Storage::new_in_memory();
++        let (game, _) = write_messages(&storage, &[Message::new(MessageType::Narration, MessageKind::Narration, swipe_of("opening"))]);
++        for step in steps {
++            let tail = storage.stories().tail(game).expect("tail").expect("a story");
++            match step {
++                StoryStep::NewMessage { covers, scenes } => {
++                    let rows = storage.stories().entries(game, None, usize::MAX >> 1).expect("rows");
++                    let before = storage.stories().memory_entries(game, None).expect("entries");
++                    let entries = cut_entries(&rows, &before, covers, scenes);
++                    storage.transaction(game, tx_token(), |tx| {
++                        let id = tx.insert_message(&Message::new(MessageType::Narration, MessageKind::Narration, swipe_of("m")))?;
++                        let at = SwipeAt { message: id, swipe: 0 };
++                        tx.insert_swipe(at, &swipe_of("m"))?;
++                        if !entries.is_empty() { tx.insert_memory_entries(at, &entries)?; }
++                        Ok(())
++                    }).expect("new message");
++                }
++                StoryStep::NewSwipe { covers, scenes } => {
++                    let last = tail.last.id;
++                    let rows = storage.stories().entries(game, Some(last), usize::MAX >> 1).expect("rows");
++                    let before = storage.stories().memory_entries(game, Some(last)).expect("entries");
++                    let entries = cut_entries(&rows, &before, covers, scenes);
++                    let at = SwipeAt { message: last, swipe: tail.last.swipes.len() };
++                    storage.transaction(game, tx_token(), |tx| {
++                        tx.insert_swipe(at, &swipe_of("s"))?;
++                        if !entries.is_empty() { tx.insert_memory_entries(at, &entries)?; }
++                        tx.set_active_swipe(at)
++                    }).expect("new swipe");
++                }
++                StoryStep::Switch(index) => {
++                    let at = SwipeAt { message: tail.last.id, swipe: index.index(tail.last.swipes.len()) };
++                    storage.transaction(game, tx_token(), |tx| tx.set_active_swipe(at)).expect("switch");
++                }
++                StoryStep::DeleteLast => {
++                    if tail.can_delete() {
++                        storage.transaction(game, tx_token(), |tx| tx.delete_message(tail.last.id)).expect("delete");
++                    }
++                }
++            }
++            let entries = storage.stories().memory_entries(game, None).expect("entries");
++            let mut previous_to = 0;
++            for entry in entries.entries() {
++                prop_assert!(entry.from <= entry.to, "C2: {entry:?}");
++                prop_assert!(entry.from > previous_to, "C3: entries oldest first, no overlap: {entries:?}");
++                previous_to = entry.to;
++            }
++            prop_assert_eq!(entries.covers_up_to(), entries.entries().iter().map(|e| e.to).max(), "C3: the cover mark is the largest `to`");
++        }
++    }
++}
++
++// ---------- D4: the <StoryMemory> block fits its space, with entries ----------
++
++fn layer_tokens(block: &str) -> usize {
++    (block.chars().count() + LAYER_SEPARATOR.len()).div_ceil(CHARS_PER_TOKEN)
++}
++
++proptest! {
++    #![proptest_config(ProptestConfig::with_cases(5_000))]
++
++    #[test]
++    fn prop_audit2_d4_the_block_fits_or_is_the_opening_alone(
++        opening in "\\PC{0,300}",
++        texts in vec("\\PC{0,200}", 0..8),
++        space in 0usize..400,
++    ) {
++        let history = vec![StoryRow { id: 1, text: opening, ..default_story_row(MessageType::Narration) }];
++        let entries: Vec<MemoryEntry> = texts
++            .into_iter()
++            .enumerate()
++            .map(|(i, what)| MemoryEntry { what_happened: what, ..memory_entry(2 * i as u64 + 2, 2 * i as u64 + 3) })
++            .collect();
++        let all = MemoryEntries::new(entries.clone());
++        let block = render_story_memory_layer(&history, &all, MemorySpace::of(space));
++        if space == 0 {
++            prop_assert!(block.is_empty(), "no space renders no block");
++            return Ok(());
++        }
++        let unbounded = |kept: &[MemoryEntry]| render_story_memory_layer(&history, &MemoryEntries::new(kept.to_vec()), MemorySpace::of(usize::MAX));
++        // The kept entries are the newest ones: the block equals the block of a suffix.
++        let kept = (0..=entries.len()).find(|&k| unbounded(&entries[k..]) == block);
++        prop_assert!(kept.is_some(), "D4: the block keeps a suffix of the entries");
++        let kept = kept.unwrap_or_default();
++        if layer_tokens(&block) > space {
++            prop_assert_eq!(&block, &opening_block(&history), "D4: an over-space block is the opening alone");
++        } else if kept > 0 {
++            prop_assert!(layer_tokens(&unbounded(&entries[kept - 1..])) > space, "D4: the block keeps as many entries as fit");
++        }
++    }
++}
++
++// ---------- G2: an authored JSON file with an unknown key ----------
++
++fn data_file(path: &str) -> serde_json::Value {
++    let full = format!("{}/data/{path}", env!("CARGO_MANIFEST_DIR"));
++    serde_json::from_str(&std::fs::read_to_string(full).expect("read")).expect("json")
++}
++
++#[test]
++fn test_audit2_g2_the_loader_refuses_an_unknown_world_key() {
++    let mut world = data_file("worlds/test/world.json");
++    world["opening_txt"] = serde_json::json!("a typo of a real key");
++    let read = serde_json::from_value::<WorldManifest>(world);
++    assert!(read.is_err(), "G2: a World file with an unknown key loads without a word");
++}
++
++#[test]
++fn test_audit2_g2_the_loader_refuses_an_unknown_character_key() {
++    let mut character = data_file("characters/test/bartender.json");
++    character["persnality"] = serde_json::json!("a typo of a real key");
++    let read = serde_json::from_value::<CharacterCard>(character);
++    assert!(read.is_err(), "G2: a Character file with an unknown key loads without a word");
++}
++
++// ---------- E4: the Test layer never nests, and a second wrap is caught ----------
++
++#[test]
++fn test_audit2_e4_a_failure_added_twice_keeps_one_test_layer() {
++    let storage = Storage::new_in_memory()
++        .with_failure(StorageCall::GetGame, TestOverride::internal("one"))
++        .with_failure(StorageCall::ListGames, TestOverride::internal("two"));
++    assert_eq!(storage.backend_layer_info().0, "Test");
++    assert!(storage.get_game(1).is_err(), "E4: the first override stays");
++    assert!(storage.list_games().is_err(), "E4: the second override joins it");
++}
++
++#[test]
++#[should_panic(expected = "existing overrides silently dropped")]
++fn test_audit2_e4_a_second_wrap_trips_the_debug_assert() {
++    let _ = Storage::new_in_memory()
++        .with_failure(StorageCall::GetGame, TestOverride::internal("one"))
++        .with_test_failures();
++}
++
++// ---------- E6: a raised number never comes before its data ----------
++
++#[test]
++fn test_audit2_e6_a_reader_never_sees_a_number_before_its_data() {
++    let storage = Arc::new(Storage::new_in_memory());
++    let (game, _) = write_messages(&storage, &[Message::new(MessageType::Narration, MessageKind::Narration, swipe_of("o"))]);
++    let base_story = storage.changes().versions(Some(game)).game.map_or(0, |g| g.numbers.story);
++    let done = Arc::new(AtomicBool::new(false));
++    let writer = {
++        let (storage, done) = (Arc::clone(&storage), Arc::clone(&done));
++        std::thread::spawn(move || {
++            for _ in 0..300 {
++                storage
++                    .transaction(game, tx_token(), |tx| {
++                        let id = tx.insert_message(&Message::new(MessageType::Narration, MessageKind::Narration, swipe_of("m")))?;
++                        tx.insert_swipe(SwipeAt { message: id, swipe: 0 }, &swipe_of("m"))
++                    })
++                    .expect("write");
++            }
++            done.store(true, Ordering::SeqCst);
++        })
++    };
++    let mut reads = 0;
++    while !done.load(Ordering::SeqCst) {
++        let story = storage.changes().versions(Some(game)).game.map_or(0, |g| g.numbers.story);
++        let count = storage.stories().tail(game).expect("tail").expect("story").count;
++        // Each unit raises Story once (the guard dedupes the kinds of a unit) and adds one
++        // Message, so a number can only run ahead of the data if a raise lands before its commit.
++        assert!(count as u64 >= 1 + (story - base_story), "E6: number {story} ahead of {count} Messages");
++        reads += 1;
++    }
++    writer.join().expect("writer");
++    assert!(reads > 0);
++}
++
++// ---------- E14: a deleted Game keeps no numbers ----------
++
++#[test]
++fn test_audit2_e14_writes_that_name_a_deleted_game_raise_nothing() {
++    let data = TestDataBuilder::default_test().build();
++    let storage = Arc::new(crate::test_support::empty_sqlite_storage());
++    let game = data.seed_into(&storage);
++    let writer = GameWriter::new(Arc::clone(&storage));
++    writer.delete(game).expect("delete");
++    assert_eq!(storage.changes().versions(Some(game)).game.map(|g| g.numbers), Some(Default::default()));
++    let stop = writer.stop(game);
++    let config = writer.save_config(
++        game,
++        &ConfigChange::Posture { perspective: NarrativePerspective::Third, tense: NarrativeTense::Past },
++    );
++    let numbers = storage.changes().versions(Some(game)).game.map(|g| g.numbers);
++    assert_eq!(
++        numbers,
++        Some(Default::default()),
++        "E14: a write that names the deleted Game raised its numbers (stop: {stop:?}, config: {config:?})"
++    );
++}
++
++// ---------- D2: the Kani counterexample, pinned ----------
++
++use crate::application::prompting::token_budget::{TokenBudget, SAFETY_MARGIN_TOKENS};
++
++fn d2_total(budget: TokenBudget, system: usize, after: usize) -> usize {
++    assert!(system + after <= budget.input_limit(), "the prompt fits input_limit");
++    let response = budget.response_tokens(system, after).expect("no overflow");
++    system + after + response as usize + SAFETY_MARGIN_TOKENS as usize
++}
++
++/// Kani (`kani_d2_response_keeps_call_in_window`) found that a prompt filling `input_limit`
++/// exactly leaves no room, and `.max(1)` (token_budget.rs:85) still asks for one token.
++#[test]
++fn test_audit2_d2_a_preset_max_tokens_of_zero_passes_the_window_by_one() {
++    let budget = TokenBudget { max_context_tokens: 4096, max_history_tokens: 65536, max_tokens: 0 };
++    assert!(d2_total(budget, 1000, 2840) <= 4096, "D2: total {}", d2_total(budget, 1000, 2840));
++}
++
++/// Same cause through the `.max(MIN_INPUT_BUDGET_TOKENS)` floor of `input_limit`: a window
++/// of at most 768 tokens.
++#[test]
++fn test_audit2_d2_a_small_window_passes_by_one() {
++    let budget = TokenBudget { max_context_tokens: 768, max_history_tokens: 65536, max_tokens: 1024 };
++    assert!(d2_total(budget, 0, 512) <= 768, "D2: total {}", d2_total(budget, 0, 512));
++}

@@ -1,0 +1,304 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 1492a053..34b9b5c9 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -175,10 +175,9 @@ Interactive fiction/text adventure engine in Rust. HTTP server with HTMX dashboa
+     - `text_check_service.rs` — TextCheckService orchestrator for text checking
+     - `world_catalogue.rs` — World catalogue — world CRUD orchestration at the application layer.
+     - **agents/**
+-      - `mod.rs` — Agent hooks: the hook traits and the AgentRunner
++      - `mod.rs` — Agent hooks: the Agent of each hook and the AgentRunner
+       - `room_context.rs` — The room context of an Agent prompt: the current Room, the Characters present and the recent history
+       - `runner.rs` — Agent runner: the Agents of each hook, built from their configuration
+-      - `trait_def.rs` — Agent hook traits: one trait per hook, each giving its own kind of result
+       - **memory/**
+         - `agent.rs` — Story memory writer implementation.
+         - `mod.rs` — Story memory writer — writes the memory entries of the Messages that leave the history.
+diff --git a/docs/diataxis/explanation/agent_system_design.md b/docs/diataxis/explanation/agent_system_design.md
+index 2114e8cb..b2a6f8c3 100644
+--- a/docs/diataxis/explanation/agent_system_design.md
++++ b/docs/diataxis/explanation/agent_system_design.md
+@@ -5,7 +5,7 @@ title: Agent System Design
+ 
+ ## The agent abstraction
+ 
+-The trait-plus-runner shape keeps the Job indifferent to which optional Agents exist. Adding an agent of a known type is a wiring change in bootstrap. A new agent type also needs an arm in `AgentRunner::from_configs`. Removing one is removing it from the runner. None of these changes require editing the Job itself.
++The runner keeps the Job indifferent to which optional Agents exist. The runner holds one concrete Agent per hook, because each hook has exactly one Agent type. Turning an Agent on or off is a config change. A second Agent type for one hook needs a change to the runner's field type and a new arm in `AgentRunner::from_configs`. That cost is the price of holding concrete types. None of these changes require editing the Job itself.
+ 
+ Each Agent gives one kind of result, and each kind of result has one landing. The compiler rejects an Agent whose answer the hook cannot save.
+ 
+diff --git a/docs/diataxis/reference/narrative/agent_system.md b/docs/diataxis/reference/narrative/agent_system.md
+index 0f88e5f7..8864910a 100644
+--- a/docs/diataxis/reference/narrative/agent_system.md
++++ b/docs/diataxis/reference/narrative/agent_system.md
+@@ -5,8 +5,7 @@ title: Agent System
+ 
+ ## Overview
+ 
+-An **agent** is any type implementing one of the hook traits: `BeforeNarrationAgent`,
+-`AfterNarrationAgent` or `EndOfJobAgent`. The Agent type in `AppSettings` gives the
++An **agent** is the one type that runs at a hook. The Agent type in `AppSettings` gives the
+ hook of an optional Agent. Optional Agents are loaded from `AppSettings` at startup
+ and registered in `AgentRunner`. The engine works with **zero optional agents**.
+ 
+diff --git a/src/application/agents/memory/agent.rs b/src/application/agents/memory/agent.rs
+index 326a4817..6d9614e9 100644
+--- a/src/application/agents/memory/agent.rs
++++ b/src/application/agents/memory/agent.rs
+@@ -5,7 +5,6 @@ use std::sync::Arc;
+ 
+ use crate::application::agents::memory::parser::MemoryEntriesAnswer;
+ use crate::application::agents::memory::prompt::StoryMemoryPrompt;
+-use crate::application::agents::trait_def::BeforeNarrationAgent;
+ use crate::application::llm_recorder::LlmCallRecorder;
+ use crate::application::ports::llm_provider::AGENT_STORY_MEMORY;
+ use crate::domain::model::agent::StoryMemoryHookInput;
+@@ -23,14 +22,14 @@ impl StoryMemoryWriter {
+     pub fn new(recorder: Arc<LlmCallRecorder>) -> Self {
+         Self { recorder }
+     }
+-}
+ 
+-impl BeforeNarrationAgent for StoryMemoryWriter {
+-    fn name(&self) -> &str {
++    pub fn name(&self) -> &str {
+         AGENT_STORY_MEMORY
+     }
+ 
+-    fn run(
++    /// On `Ok` the entries are never empty, and they carry the ranges the engine set:
++    /// together they cover the Messages of the input with no gap.
++    pub fn run(
+         &self,
+         input: &StoryMemoryHookInput,
+         call: &CallSettings,
+diff --git a/src/application/agents/memory/agent_tests.rs b/src/application/agents/memory/agent_tests.rs
+index 0b6250fe..a08177be 100644
+--- a/src/application/agents/memory/agent_tests.rs
++++ b/src/application/agents/memory/agent_tests.rs
+@@ -7,7 +7,6 @@ use serde_json::json;
+ use crate::adapters::driven::storage::Storage;
+ use crate::application::agents::memory::agent::StoryMemoryWriter;
+ use crate::application::agents::memory::parser::SCENE_STARTS_FORMAT;
+-use crate::application::agents::trait_def::BeforeNarrationAgent;
+ use crate::domain::model::agent::{Cast, Role, StoryMemoryHookInput};
+ use crate::domain::model::game::GameId;
+ use crate::domain::model::history_cut::LeavingMessages;
+diff --git a/src/application/agents/mod.rs b/src/application/agents/mod.rs
+index 0986641c..c31cc812 100644
+--- a/src/application/agents/mod.rs
++++ b/src/application/agents/mod.rs
+@@ -1,15 +1,13 @@
+ //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
+-//! Agent hooks: the hook traits and the AgentRunner
++//! Agent hooks: the Agent of each hook and the AgentRunner
+ 
+ pub mod memory;
+ pub mod options;
+ pub mod quantifier;
+ pub mod room_context;
+ pub mod runner;
+-pub mod trait_def;
+ 
+ pub use runner::AgentRunner;
+-pub use trait_def::{AfterNarrationAgent, BeforeNarrationAgent, EndOfJobAgent};
+ 
+ #[cfg(test)]
+ mod runner_tests;
+diff --git a/src/application/agents/options/agent.rs b/src/application/agents/options/agent.rs
+index 6a874726..3d653a1c 100644
+--- a/src/application/agents/options/agent.rs
++++ b/src/application/agents/options/agent.rs
+@@ -7,7 +7,6 @@ use crate::error::EngineError;
+ use crate::domain::model::agent::{AgentSettings, HookInput, OfferedSet};
+ 
+ use crate::application::agents::options::utils::orchestration::generate_options;
+-use crate::application::agents::trait_def::EndOfJobAgent;
+ use crate::application::llm_recorder::LlmCallRecorder;
+ use crate::application::ports::llm_provider::AGENT_OPTIONS;
+ 
+@@ -20,14 +19,16 @@ impl OptionsGeneratorAgent {
+     pub fn new(recorder: Arc<LlmCallRecorder>) -> Self {
+         Self { recorder }
+     }
+-}
+ 
+-impl EndOfJobAgent for OptionsGeneratorAgent {
+-    fn name(&self) -> &str {
++    pub fn name(&self) -> &str {
+         AGENT_OPTIONS
+     }
+ 
+-    fn run(&self, input: &HookInput, settings: &AgentSettings) -> Result<OfferedSet, EngineError> {
++    pub fn run(
++        &self,
++        input: &HookInput,
++        settings: &AgentSettings,
++    ) -> Result<OfferedSet, EngineError> {
+         let options = generate_options(input, self.recorder.as_ref(), settings)?;
+         Ok(OfferedSet(options))
+     }
+diff --git a/src/application/agents/options/agent_tests.rs b/src/application/agents/options/agent_tests.rs
+index f7b17346..eedd668a 100644
+--- a/src/application/agents/options/agent_tests.rs
++++ b/src/application/agents/options/agent_tests.rs
+@@ -5,7 +5,6 @@ use std::sync::Arc;
+ 
+ use crate::adapters::driven::storage::Storage;
+ use crate::application::agents::options::agent::OptionsGeneratorAgent;
+-use crate::application::agents::trait_def::EndOfJobAgent;
+ use crate::domain::model::agent::{AgentSettings, HookInput, Role, WorldView};
+ use crate::domain::model::character::CharacterCard;
+ use crate::domain::model::state::message_types::{MessageType, StoryRow};
+diff --git a/src/application/agents/quantifier/agent.rs b/src/application/agents/quantifier/agent.rs
+index 0d9b475f..8d94057c 100644
+--- a/src/application/agents/quantifier/agent.rs
++++ b/src/application/agents/quantifier/agent.rs
+@@ -7,7 +7,6 @@ use crate::error::EngineError;
+ use crate::domain::model::agent::{AgentSettings, HookInput};
+ use crate::domain::model::quantifier::QuantifierResult;
+ 
+-use crate::application::agents::trait_def::AfterNarrationAgent;
+ use crate::application::llm_recorder::LlmCallRecorder;
+ use crate::application::ports::llm_provider::AGENT_QUANTIFIER;
+ 
+@@ -23,14 +22,12 @@ impl QuantifierAgent {
+     pub fn new(recorder: Arc<LlmCallRecorder>) -> Self {
+         Self { recorder }
+     }
+-}
+ 
+-impl AfterNarrationAgent for QuantifierAgent {
+-    fn name(&self) -> &str {
++    pub fn name(&self) -> &str {
+         AGENT_QUANTIFIER
+     }
+ 
+-    fn run(
++    pub fn run(
+         &self,
+         input: &HookInput,
+         settings: &AgentSettings,
+diff --git a/src/application/agents/quantifier/agent_tests.rs b/src/application/agents/quantifier/agent_tests.rs
+index 92ce0e56..742ae2a3 100644
+--- a/src/application/agents/quantifier/agent_tests.rs
++++ b/src/application/agents/quantifier/agent_tests.rs
+@@ -4,7 +4,6 @@ use std::collections::HashMap;
+ use std::sync::Arc;
+ 
+ use crate::application::agents::quantifier::agent::QuantifierAgent;
+-use crate::application::agents::trait_def::AfterNarrationAgent;
+ use crate::domain::model::agent::{AgentSettings, HookInput, Role, WorldView};
+ use crate::domain::model::quantifier::QuantifierResult;
+ use crate::domain::model::character::CharacterCard;
+diff --git a/src/application/agents/runner.rs b/src/application/agents/runner.rs
+index 0b78b475..39e9cec8 100644
+--- a/src/application/agents/runner.rs
++++ b/src/application/agents/runner.rs
+@@ -5,7 +5,6 @@ use std::sync::Arc;
+ 
+ use crate::application::agents::options::agent::OptionsGeneratorAgent;
+ use crate::application::agents::quantifier::agent::QuantifierAgent;
+-use crate::application::agents::trait_def::{AfterNarrationAgent, EndOfJobAgent};
+ use crate::application::llm_recorder::LlmCallRecorder;
+ use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput};
+ use crate::domain::model::quantifier::QuantifierResult;
+@@ -13,8 +12,8 @@ use crate::error::EngineError;
+ 
+ #[derive(Debug, Default)]
+ pub struct AgentRunner {
+-    after_narration: Option<Box<dyn AfterNarrationAgent>>,
+-    end_of_job: Option<Box<dyn EndOfJobAgent>>,
++    after_narration: Option<QuantifierAgent>,
++    end_of_job: Option<OptionsGeneratorAgent>,
+ }
+ 
+ impl AgentRunner {
+@@ -40,7 +39,7 @@ impl AgentRunner {
+             match config.agent_type.as_str() {
+                 "quantifier" => {
+                     let agent = QuantifierAgent::new(Arc::clone(&quantifier_recorder));
+-                    if runner.after_narration.replace(Box::new(agent)).is_some() {
++                    if runner.after_narration.replace(agent).is_some() {
+                         tracing::warn!(
+                             "A second after-narration Agent config replaces the first: {}",
+                             config.name
+@@ -49,7 +48,7 @@ impl AgentRunner {
+                 }
+                 "options" => {
+                     let agent = OptionsGeneratorAgent::new(Arc::clone(&options_recorder));
+-                    if runner.end_of_job.replace(Box::new(agent)).is_some() {
++                    if runner.end_of_job.replace(agent).is_some() {
+                         tracing::warn!(
+                             "A second end-of-Job Agent config replaces the first: {}",
+                             config.name
+diff --git a/src/application/agents/trait_def.rs b/src/application/agents/trait_def.rs
+deleted file mode 100644
+index 3bc1ac80..00000000
+--- a/src/application/agents/trait_def.rs
++++ /dev/null
+@@ -1,33 +0,0 @@
+-//! [DOC: docs/diataxis/reference/narrative/agent_system.md]
+-//! Agent hook traits: one trait per hook, each giving its own kind of result
+-
+-use crate::domain::model::agent::{AgentSettings, HookInput, StoryMemoryHookInput, OfferedSet};
+-use crate::domain::model::generation_parameters::CallSettings;
+-use crate::domain::model::quantifier::QuantifierResult;
+-use crate::domain::model::memory_entry::MemoryEntry;
+-use crate::error::EngineError;
+-
+-pub trait BeforeNarrationAgent: Send + Sync + std::fmt::Debug {
+-    fn name(&self) -> &str;
+-    /// On `Ok` the entries are never empty, and they carry the ranges the engine set:
+-    /// together they cover the Messages of the input with no gap.
+-    fn run(
+-        &self,
+-        input: &StoryMemoryHookInput,
+-        call: &CallSettings,
+-    ) -> Result<Vec<MemoryEntry>, EngineError>;
+-}
+-
+-pub trait AfterNarrationAgent: Send + Sync + std::fmt::Debug {
+-    fn name(&self) -> &str;
+-    fn run(
+-        &self,
+-        input: &HookInput,
+-        settings: &AgentSettings,
+-    ) -> Result<QuantifierResult, EngineError>;
+-}
+-
+-pub trait EndOfJobAgent: Send + Sync + std::fmt::Debug {
+-    fn name(&self) -> &str;
+-    fn run(&self, input: &HookInput, settings: &AgentSettings) -> Result<OfferedSet, EngineError>;
+-}
+diff --git a/src/application/pipeline/job.rs b/src/application/pipeline/job.rs
+index d107eab3..a2891bc1 100644
+--- a/src/application/pipeline/job.rs
++++ b/src/application/pipeline/job.rs
+@@ -10,7 +10,7 @@ use crate::adapters::driven::storage::stories::STORY_LIMIT;
+ use crate::adapters::driven::storage::Storage;
+ use crate::application::prompt_preset_service::PromptPresetService;
+ use crate::application::agents::runner::AgentRunner;
+-use crate::application::agents::trait_def::BeforeNarrationAgent;
++use crate::application::agents::memory::agent::StoryMemoryWriter;
+ use crate::application::generation::gate::{
+     AcceptedJob, GameWriter, JobFailure, JobWriter, OptionsResult, NotAccepted, SavedText,
+ };
+@@ -46,7 +46,7 @@ pub struct JobDeps {
+     pub narrator: Arc<Narrator>,
+     pub agent_runner: Arc<AgentRunner>,
+     /// Outside the agent config: no setting turns the story memory off.
+-    pub story_memory_writer: Arc<dyn BeforeNarrationAgent>,
++    pub story_memory_writer: Arc<StoryMemoryWriter>,
+     pub storage: Arc<Storage>,
+     pub tasks: Arc<JobTasks>,
+     pub pause: Arc<AutoplayPause>,
+@@ -71,7 +71,7 @@ pub struct Job {
+     writer: JobWriter,
+     narrator: Arc<Narrator>,
+     agent_runner: Arc<AgentRunner>,
+-    story_memory_writer: Arc<dyn BeforeNarrationAgent>,
++    story_memory_writer: Arc<StoryMemoryWriter>,
+     presets: PromptPresetService,
+     storage: Arc<Storage>,
+ }

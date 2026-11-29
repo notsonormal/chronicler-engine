@@ -23,3 +23,7 @@ Low. Game ids come from `AUTOINCREMENT` (`src/adapters/driven/storage/utils/plum
 
 - A write of the failure line on a missing Game fails, as `set_game_config` does, so the transaction rolls back and raises nothing.
 - A test removes a Game, then sends a refused accept for its id, and finds no per-Game entry for it in `ChangeCounters::versions`.
+
+## Comments
+
+- 2026-11-29 (ambition audit): a test that fails today, and a fix. `a_unit_on_a_removed_game_raises_no_per_game_number` (`tests/storage/changes.rs`, CASE `storage-changes-tx-removed-game`) in `03-bugs-to-properties/properties.patch` of [the ambition audit](../assets/ambition-audit-2026-11-28/README.md). It loops over the six writes of the Game row. Today `SetGameFailure` on a removed Game returns `Ok(())` and raises `busy_state` from 0 to 1. `03-bugs-to-properties/fix-15.patch` returns `GameNotFound` when a write changes no row (`transaction.rs`), and the test passes. A unit that deletes a removed Game also raises the `games` number. The test leaves that out, because `storage.md:68` speaks only of the per-Game numbers.

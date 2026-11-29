@@ -20,3 +20,9 @@ The candidate fixes: `refuse_stale_game` puts its one read into a request extens
 - The six end conditions of the map Notes apply. A change to `catalogue.rs` or `active.rs` runs `/verify-gate`.
 
 ## Answer
+
+## Comments
+
+- 2026-11-29 (ambition audit, F7): **a TLC trace, and a model of the fix that holds.** `04-invariants/tla/F7TwoReads.tla` in [the ambition audit](../../../issues/assets/ambition-audit-2026-11-28/README.md) gives a trace of 4 states: the layer reads Game 1, a switch makes Game 2 active, and `CurrentGame` reads Game 2. `F7OneRead.tla` models the first candidate fix (the layer puts its one read into a request extension, and `CurrentGame` reads it). It passes with 3 Games and 2 requests (675 distinct states). The `.out` files next to them are the TLC output.
+  - The audit found two more exposed routes: `/action/check` and the Autoplay start. So the list is `/action`, `/action/check`, `/reset`, the Autoplay start and `/status/reset-busy`. `/reset` is the worst case, because it rebuilds the wrong Game.
+  - [Issue 15](../../../issues/pending/15-bug-a-refused-accept-on-a-deleted-game-raises-its-counters.md) starts from the same single read of the pointer in `CurrentGame`.

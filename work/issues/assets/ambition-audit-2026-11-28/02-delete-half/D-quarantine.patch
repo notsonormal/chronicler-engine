@@ -1,0 +1,494 @@
+diff --git a/scripts/validate_feature_spec.py b/scripts/validate_feature_spec.py
+index 0b1bc48f..bbe8511c 100644
+--- a/scripts/validate_feature_spec.py
++++ b/scripts/validate_feature_spec.py
+@@ -81,7 +81,7 @@ TAG_EXEMPT_FILES = {
+ 
+ # Pins the requires_migration quarantine: the count may only go down, and a
+ # migration cleanup lowers it deliberately.
+-REQUIRES_MIGRATION_TEST_COUNT = 67
++REQUIRES_MIGRATION_TEST_COUNT = 53
+ 
+ 
+ def parse_spec_scenarios(spec_path: Path) -> set[str]:
+diff --git a/tests/http/requires_migration/connections.rs b/tests/http/requires_migration/connections.rs
+index ba74682c..3248cd49 100644
+--- a/tests/http/requires_migration/connections.rs
++++ b/tests/http/requires_migration/connections.rs
+@@ -40,30 +40,6 @@ async fn test_add_connection_openrouter() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_set_narrator() {
+-    let _guard = SettingsTestGuard::new();
+-    let app = TestAppBuilder::default_app();
+-
+-    let req = Request::builder()
+-        .uri("/connections/set-narrator")
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("connection_id=openrouter-euryale"))
+-        .unwrap();
+-    let response = app.clone().oneshot(req).await.unwrap();
+-
+-    assert_answers_nothing(response).await;
+-    let body_str = settings_panel(&app).await;
+-    assert!(
+-        body_str.contains(r#"<option value="openrouter-euryale" selected>"#),
+-        "Expected euryale selected as Narrator: {body_str}"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_set_quantifier() {
+     let _guard = SettingsTestGuard::new();
+diff --git a/tests/http/requires_migration/debug.rs b/tests/http/requires_migration/debug.rs
+index 31fd8b35..faf0deaa 100644
+--- a/tests/http/requires_migration/debug.rs
++++ b/tests/http/requires_migration/debug.rs
+@@ -110,27 +110,6 @@ async fn test_debug_state_endpoint_includes_all_documented_fields() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_debug_is_busy_returns_false_by_default() {
+-    let app = TestAppBuilder::default_app();
+-
+-    let req = Request::builder()
+-        .uri("/debug/is_busy")
+-        .body(Body::empty())
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert!(response.status().is_success());
+-    let body = axum::body::to_bytes(response.into_body(), 64)
+-        .await
+-        .unwrap();
+-    assert_eq!(
+-        &body[..],
+-        b"false",
+-        "is_busy should return 'false' by default"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_debug_backend_returns_json() {
+     let app = TestAppBuilder::default_app();
+diff --git a/tests/http/requires_migration/fragment.rs b/tests/http/requires_migration/fragment.rs
+index a9f1f32a..7103d40d 100644
+--- a/tests/http/requires_migration/fragment.rs
++++ b/tests/http/requires_migration/fragment.rs
+@@ -8,19 +8,13 @@ use axum::{
+ };
+ use tower::util::ServiceExt;
+ 
+-use chronicler_engine::domain::model::agent::Role;
+-use chronicler_engine::test_support::{
+-    active_game_of, analysis_report, empty_sqlite_storage, ScriptedModel,
+-};
++use chronicler_engine::test_support::{analysis_report, empty_sqlite_storage, ScriptedModel};
+ use chronicler_engine::TestAppBuilder;
+ 
+-use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
+ use chronicler_engine::adapters::driving::http::AppState;
+ 
+ use crate::support::app_wiring::app_with_model;
+-use crate::support::http_requests::{
+-    fetch_answer, fetch_part, post_action, post_empty, post_on_last_message, wait_settled,
+-};
++use crate::support::http_requests::{fetch_part, post_action, wait_settled};
+ use crate::TEST_PERSONA;
+ 
+ fn one_turn_app() -> (axum::Router, AppState) {
+@@ -119,36 +113,6 @@ async fn test_header_fragment_displays_game_title() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_action_handler_accepts_command() {
+-    let (app, state) = one_turn_app();
+-
+-    let req = Request::builder()
+-        .uri("/action")
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("command=look"))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert!(response.status().is_success());
+-    let body = axum::body::to_bytes(response.into_body(), 1024)
+-        .await
+-        .unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
+-    assert!(
+-        body_str.is_empty(),
+-        "an accepted command answers nothing: {body_str}"
+-    );
+-    assert!(
+-        wait_settled(&state, 1000).await,
+-        "the accepted Action's Job should settle"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_action_handler_empty_command() {
+     let (app, state) = one_turn_app();
+@@ -198,97 +162,6 @@ async fn test_reset_busy_handler() {
+     assert!(body_str.contains("reset"));
+ }
+ 
+-#[tokio::test]
+-async fn test_edit_history_handler_success() {
+-    let (app, state) = TestAppBuilder::default_test().build_with_state();
+-
+-    let entry_id = state
+-        .game_view_query
+-        .story_messages(active_game_of(&state))
+-        .unwrap()
+-        .last()
+-        .unwrap()
+-        .id;
+-
+-    let req = Request::builder()
+-        .uri(format!("/history/{entry_id}"))
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("text=Edited+text"))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert_eq!(response.status(), StatusCode::OK);
+-    let body = axum::body::to_bytes(response.into_body(), 1024)
+-        .await
+-        .unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
+-    assert!(body_str.is_empty(), "an edit answers nothing: {body_str}");
+-}
+-
+-#[tokio::test]
+-async fn test_edit_history_handler_not_found() {
+-    let app = TestAppBuilder::default_app();
+-
+-    let req = Request::builder()
+-        .uri("/history/999")
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("text=Edited text"))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert_eq!(
+-        response.status(),
+-        StatusCode::BAD_REQUEST,
+-        "a Message the story does not hold is a refused edit"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_delete_history_handler_success() {
+-    // The story keeps its opening, so the Message the delete removes is the Job's
+-    // Narration.
+-    let (app, state) = one_turn_app();
+-    assert!(post_action(&app, "look").await.status().is_success());
+-    assert!(wait_settled(&state, 1000).await, "the turn should settle");
+-    assert!(
+-        fetch_part(&app, "story-log")
+-            .await
+-            .contains("You look around.")
+-    );
+-
+-    let response = post_on_last_message(&app, "/history/delete").await;
+-
+-    assert_eq!(response.status(), StatusCode::OK);
+-
+-    let body = fetch_part(&app, "story-log").await;
+-    assert!(
+-        !body.contains("You look around."),
+-        "Log entry should be deleted from rendered story log"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_delete_history_handler_empty() {
+-    // A Game holds its opening Narration, and the delete keeps the last Message.
+-    let app = TestAppBuilder::default_app();
+-
+-    let response = post_on_last_message(&app, "/history/delete").await;
+-
+-    assert_eq!(
+-        response.status(),
+-        StatusCode::BAD_REQUEST,
+-        "a story that holds only its opening Narration refuses the delete"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_action_async_inventory() {
+     let (app, state) = one_turn_app();
+@@ -380,19 +253,6 @@ async fn test_list_games_fragment_escapes_html() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_list_games_fragment_storage_error() {
+-    let storage = Arc::new(empty_sqlite_storage().with_failure(
+-        StorageCall::ListSavedGames,
+-        TestOverride::config("list_games failed"),
+-    ));
+-
+-    let app = TestAppBuilder::default_test().storage(storage).build();
+-
+-    let (status, _body) = fetch_answer(&app, "/screen?parts=games").await;
+-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+-}
+-
+ #[tokio::test]
+ async fn test_list_games_fragment_shows_world_badge() {
+     let storage = Arc::new(empty_sqlite_storage());
+@@ -490,156 +350,6 @@ async fn test_create_game_with_world_key() {
+     assert!(!games.is_empty(), "Should have created at least one game");
+ }
+ 
+-#[tokio::test]
+-async fn test_create_game_with_invalid_world_key() {
+-    let storage = Arc::new(empty_sqlite_storage());
+-    let world_a = chronicler_engine::test_support::TestWorld::minimal();
+-    let map_a = chronicler_engine::test_support::TestMap::single_room("start");
+-    storage.seed_world(&world_a, &map_a).unwrap();
+-    let player = chronicler_engine::test_support::TestPersona::standard();
+-    storage.seed_persona(&player.key, &player).unwrap();
+-
+-    let app = TestAppBuilder::default_test()
+-        .storage(Arc::clone(&storage))
+-        .build();
+-
+-    let req = Request::builder()
+-        .uri("/games")
+-        .method(http::Method::POST)
+-        .header("Content-Type", "application/x-www-form-urlencoded")
+-        .body(Body::from(format!(
+-            "world_key=nonexistent_world&persona_key={TEST_PERSONA}",
+-        )))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-    assert_eq!(
+-        response.status(),
+-        StatusCode::BAD_REQUEST,
+-        "Should return bad_request for non-existent world"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_switch_swipe_handler_success() {
+-    let (app, state) = TestAppBuilder::default_test()
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .turn("First.")
+-                .narration("Second.")
+-                .after_narration(analysis_report(&[], None)),
+-        ))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "look").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 1000).await,
+-        "the Action should complete"
+-    );
+-    assert!(
+-        post_on_last_message(&app, "/swipe/new")
+-            .await
+-            .status()
+-            .is_success()
+-    );
+-    assert!(
+-        wait_settled(&state, 1000).await,
+-        "the Retry should complete"
+-    );
+-
+-    let game = active_game_of(&state);
+-    let entries: Vec<_> = state
+-        .game_view_query
+-        .story_window(game)
+-        .expect("the story reads back")
+-        .entries
+-        .into_iter()
+-        .map(|entry| entry.row)
+-        .collect();
+-    let last = entries.last().expect("the Retry's Narration is the last");
+-    assert_eq!(last.swipe_count, 2, "the Retry appended a Swipe");
+-
+-    let response = post_empty(&app, &format!("/message/{}/swipe/0", last.id)).await;
+-    assert_eq!(response.status(), StatusCode::OK);
+-
+-    let entries: Vec<_> = state
+-        .game_view_query
+-        .story_window(game)
+-        .expect("the story reads back")
+-        .entries
+-        .into_iter()
+-        .map(|entry| entry.row)
+-        .collect();
+-    assert_eq!(
+-        entries
+-            .last()
+-            .expect("the Narration stays last")
+-            .active_swipe_index,
+-        0,
+-        "the switch makes the first Swipe the active one"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_reset_handler_success() {
+-    let app = TestAppBuilder::default_app();
+-
+-    let req = Request::builder()
+-        .uri("/reset")
+-        .method(http::Method::POST)
+-        .body(Body::empty())
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert_eq!(response.status(), StatusCode::OK);
+-    assert!(
+-        response.headers().get("HX-Refresh").is_none(),
+-        "a reset must not reload the page"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_switch_swipe_handler_concurrent() {
+-    // The held narrator call is the busy state a swipe switch meets.
+-    let model = Arc::new(ScriptedModel::new().turn("You look around."));
+-    let hold = model.hold(Role::Narrator);
+-    let (app, state) = TestAppBuilder::default_test()
+-        .model(Arc::clone(&model))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "look").await.status().is_success());
+-    assert!(
+-        hold.wait_started(1000),
+-        "the held narrator call should reach the model"
+-    );
+-    let id = active_game_of(&state).0;
+-
+-    let req = Request::builder()
+-        .uri(format!("/message/{id}/swipe/0"))
+-        .method(http::Method::POST)
+-        .body(Body::empty())
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert_eq!(
+-        response.status(),
+-        StatusCode::CONFLICT,
+-        "a swipe switch while the Game is busy is refused with 409"
+-    );
+-    let body = axum::body::to_bytes(response.into_body(), 8192)
+-        .await
+-        .unwrap();
+-    assert!(
+-        String::from_utf8_lossy(&body).contains("Still thinking..."),
+-        "the answer carries the busy refusal line"
+-    );
+-
+-    hold.release();
+-    assert!(
+-        wait_settled(&state, 1000).await,
+-        "the released Job should complete"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_header_fragment_has_no_hardcoded_connection_status() {
+     let body = fetch_part(&TestAppBuilder::default_app(), "header").await;
+diff --git a/tests/http/requires_migration/text_check.rs b/tests/http/requires_migration/text_check.rs
+index 0bd02617..fc8e03bb 100644
+--- a/tests/http/requires_migration/text_check.rs
++++ b/tests/http/requires_migration/text_check.rs
+@@ -171,34 +171,6 @@ async fn test_action_check_auto_check_disabled() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_action_check_finds_issues() {
+-    let app = TestAppBuilder::default_test()
+-        .settings(text_check_settings(TextCheckMode::Spell))
+-        .build();
+-
+-    let req = Request::builder()
+-        .uri("/action/check")
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("command=go+to+the+casle"))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert!(response.status().is_success());
+-    let body = axum::body::to_bytes(response.into_body(), 4096)
+-        .await
+-        .unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
+-    assert!(
+-        body_str.contains("text-check-preview"),
+-        "Expected preview fragment: {body_str}"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_action_check_no_issues() {
+     let app = TestAppBuilder::default_test()
+diff --git a/tests/http/requires_migration/worlds_fragment_handlers.rs b/tests/http/requires_migration/worlds_fragment_handlers.rs
+index 4e704b61..75696087 100644
+--- a/tests/http/requires_migration/worlds_fragment_handlers.rs
++++ b/tests/http/requires_migration/worlds_fragment_handlers.rs
+@@ -144,32 +144,6 @@ async fn test_create_world_handler_valid_data() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_create_world_handler_invalid_map_json() {
+-    let app = TestAppBuilder::default_app();
+-
+-    let form_data = "key=test&name=Test&description=Test&global_rules=rule1&map_json=invalid_json&scenarios_json=[]";
+-
+-    let req = Request::builder()
+-        .uri("/worlds")
+-        .method(http::Method::POST)
+-        .header("Content-Type", "application/x-www-form-urlencoded")
+-        .body(Body::from(form_data))
+-        .unwrap();
+-
+-    let response = app.oneshot(req).await.unwrap();
+-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+-
+-    let body = axum::body::to_bytes(response.into_body(), 8192)
+-        .await
+-        .unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
+-    assert!(
+-        body_str.contains("Invalid map JSON") || body_str.contains("error"),
+-        "Expected error about invalid JSON: {body_str}"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_create_world_handler_invalid_scenarios_json() {
+     let app = TestAppBuilder::default_app();

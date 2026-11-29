@@ -16,6 +16,13 @@ Low to medium. A World with two Characters whose Triggers can match at the same 
 
 ## Done when
 
-- One defined order picks the Trigger that fires, for example the order of the Characters in the World and then the Trigger index.
+- One defined order picks the Trigger that fires: the Characters in the order of their id, then the Triggers of each Character in the order of its file (owner, 2026-11-29, see the comment below).
 - `game_flow.md` names that order.
 - A test with two matching Triggers of two Characters gets the same Trigger on every run.
+
+## Comments
+
+- 2026-11-29 (owner, through the ambition audit): the first matching Trigger fires. No order exists today because a World holds few Triggers.
+  - "First" needs an order, and only part of it exists. The Triggers of one Character are a list in its file (`character.rs:67`), so their order is the file order. Each Character is its own file, and nothing orders the files. So the order of the Characters is the order of their id. `CharacterCard::in_id_order` (`character.rs:75`) already sorts by id, and every prompt uses it.
+  - This is choice 4 of [invariant-audit ticket 01](../../wayfinder-maps/invariant-audit/issues/01-grilling-game-rules.md), and the world-04 row of change 10 of [fable-audit ticket 02](../../wayfinder-maps/fable-audit/issues/02-task-engine-fixes.md) names the same fix. Whichever lands first, write one line in the other two records.
+  - A test exists that fails today: `prop_one_state_fires_the_same_trigger_on_every_read_of_the_world` (`game_rules_tests.rs`) in `03-bugs-to-properties/properties.patch` of [the ambition audit](../assets/ambition-audit-2026-11-28/README.md). Its shrunk counterexample changes from run to run, because the hash order is random. Delete the saved proptest seeds before each run, because proptest replays them first (the audit's `03-bugs-to-properties/report.md`, section 2).

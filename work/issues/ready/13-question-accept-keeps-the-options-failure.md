@@ -18,6 +18,12 @@ This is not a plain defect: the specs do not say which result the player must se
 
 ## Done when
 
-- The owner answers question 13 of ticket 03.
-- If the answer changes the behaviour: a scenario in `docs/specs/options.md`, a test, the code change, and the matching change in `VerifyGate.tla`.
+- ~~The owner answers question 13 of ticket 03.~~ Answered (owner, 2026-11-29): keep the behaviour. See the comment below.
+- ~~If the answer changes the behaviour: a scenario in `docs/specs/options.md`, a test, the code change, and the matching change in `VerifyGate.tla`.~~
 - If the answer keeps the behaviour: a scenario in `docs/specs/options.md` that pins it, and a test. Then close this ticket.
+
+## Comments
+
+- 2026-11-29 (owner, through the ambition audit): keep the behaviour. An accept clears the failure line and keeps the Options failure.
+  - The reason: the Options failure belongs to the last saved Narration. A Job that fails before it saves its Narration does not change that Narration, so its Options failure is still true. The player sees both lines: the old Options failure and the new failure line.
+  - The answer is also written in [ticket 06 of the state-machine map](../../wayfinder-maps/state-machines-next/issues/06-grilling-decide-the-behaviour-and-review-the-dispositions.md), the ticket where the owner answers question 13. The code and `VerifyGate.tla` do not change.

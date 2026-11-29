@@ -16,3 +16,8 @@ Blocked by: 03, 04, 05
 - A behaviour answer that changes what a player sees needs a spec scenario in `docs/specs/`. Each such scenario goes into the work ticket, and not into this ticket.
 - Read the three disposition assets of tickets 03 to 05 first.
 - Use `/grilling` and `/domain-modeling`. The owner answers for themselves.
+
+## Comments
+
+- 2026-11-29 (owner, through the ambition audit): **question 13 is answered.** Keep the behaviour: an accept clears the failure line and keeps the Options failure. The Options failure belongs to the last saved Narration, and a Job that fails before it saves its Narration does not change that Narration. The work is a pinning scenario and a test, in [issue 13](../../../issues/ready/13-question-accept-keeps-the-options-failure.md).
+- 2026-11-29 (owner, through the ambition audit): two answers of the same session touch this map. [Issue 14](../../../issues/ready/14-bug-trigger-choice-follows-hash-order.md), which came from question 9: the first matching Trigger fires, in the order of the Character ids and then the file order of the Triggers. [Issue 12](../../../issues/ready/12-bug-failed-job-with-no-failure-line.md), from row A2: when the failure line itself does not save, the engine only logs it, and the docs state that as a known limit.

@@ -35,3 +35,8 @@ The candidate mechanisms, from the reports:
 - Use `/grilling` and `/domain-modeling`. Read the findings in the code again first (map Notes).
 
 ## Answer
+
+## Comments
+
+- 2026-11-29 (ambition audit, G1 and S2): **storage-03 checked.** `test_audit2_g1_an_active_index_past_the_swipes_reads_back_as_zero` in `04-invariants/checks2.patch` of [the ambition audit](../../../issues/assets/ambition-audit-2026-11-28/README.md) fails today. A stored `active_swipe_index` past the last Swipe reads back as 0. `Message::ensure_valid_swipe_index` (`src/domain/model/message.rs:148`) repairs it and returns a `bool`, which its one caller drops (`src/adapters/driven/storage/mappers/message.rs:76`). This is the silent repair on the read side that the map Notes forbid. Every other field of a Message and its Swipes reads back as written (`prop_audit2_g1_message_and_swipes_round_trip`, which passes).
+  - How a bad index gets in: only from a damaged row (inferred). Both writers of the index check the bound, a bounded Kani proof holds for the domain methods (S2, at most 2 Swipes), and no row of the 13 recorded databases breaks the rule. The column has no `CHECK` (`src/adapters/driven/storage/utils/plumbing.rs:211`).

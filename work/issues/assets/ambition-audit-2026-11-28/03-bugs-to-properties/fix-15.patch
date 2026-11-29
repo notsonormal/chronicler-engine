@@ -1,0 +1,23 @@
+diff --git a/src/adapters/driven/storage/transaction.rs b/src/adapters/driven/storage/transaction.rs
+index 67da8689..a26fbc88 100644
+--- a/src/adapters/driven/storage/transaction.rs
++++ b/src/adapters/driven/storage/transaction.rs
+@@ -276,7 +276,7 @@ impl<'a> Tx<'a> {
+         failure: Option<&GenerationFailure>,
+     ) -> Result<(), EngineError> {
+         self.write(TxWrite::SetGameFailure, |conn, game| {
+-            conn.execute(
++            let affected = conn.execute(
+                 "UPDATE games SET failure = ?1 WHERE id = ?2",
+                 rusqlite::params![
+                     failure.map(serde_json::to_string).transpose()?,
+@@ -284,6 +284,9 @@ impl<'a> Tx<'a> {
+                 ],
+             )
+             .db_context("Failed to set the failure line")?;
++            if affected == 0 {
++                return Err(EngineError::GameNotFound(game.0));
++            }
+             Ok(())
+         })
+     }

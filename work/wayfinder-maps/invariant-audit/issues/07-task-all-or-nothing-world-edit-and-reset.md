@@ -21,3 +21,7 @@ Make two writes all or nothing. Choose each fix under the enforcement order of t
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+## Comments
+
+- 2026-11-29 (ambition audit): **storage-04 has a test that fails today, and a fix.** They are in [issue 08](../../../issues/pending/08-bug-world-update-writes-the-map-outside-the-transaction.md), which is the same defect: `prop_a_failed_map_write_leaves_the_world_row_unchanged` and `03-bugs-to-properties/fix-08.patch` of [the ambition audit](../../../issues/assets/ambition-audit-2026-11-28/README.md). Whichever lands first, write one line in the other.

@@ -19,7 +19,7 @@ The owner's decision in [ticket 06](./06-grilling-mutation-testing-value.md), ro
 ## Done when
 
 - Every production mutant has an outcome (killed, survived, timeout, unviable), with the commit the run used.
-- Each surviving mutant is sorted as missing test, equivalent or dead code, with a one-line reason, in an asset `assets/11-full-mutation-run.md`, plus a per-file summary.
+- Each surviving mutant is sorted as missing test, equivalent or dead code, with a one-line reason and, for a missing test, the kind of test that would kill it (example, property or model), in an asset `assets/11-full-mutation-run.md`, plus a per-file summary.
 - The asset states the run's cost (wall time, slot wait) and the share of unviable mutants.
 
 ## Run (started 2026-11-28)

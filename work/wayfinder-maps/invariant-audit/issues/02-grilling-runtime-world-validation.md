@@ -38,3 +38,7 @@ The choices to put to the owner:
 - Use `/grilling` and `/domain-modeling`. Read the seven findings in the code again first (map Notes).
 
 ## Answer
+
+## Comments
+
+- 2026-11-29 (ambition audit, G2): **one more finding for the validation: unknown keys.** A key that no field reads, such as a typo in `world.json` or in a Character file, loads with no error, and `scripts/validate_data.py` accepts it too. So a misspelt field silently keeps its default. Tests that fail today: `test_audit2_g2_the_loader_refuses_an_unknown_world_key` and `test_audit2_g2_the_loader_refuses_an_unknown_character_key` in `04-invariants/checks2.patch` of [the ambition audit](../../../issues/assets/ambition-audit-2026-11-28/README.md). Only `map.schema.json` and `settings.schema.json` set `additionalProperties`, and no type in `src/` sets `deny_unknown_fields` (read at `d0c84fc1`). The audit's fix: `#[serde(deny_unknown_fields)]` on the authored types and `additionalProperties: false` in the schemas. Choice 5 (the role of `validate_data.py`) and choice 6 (a stored World that fails) decide where the refusal goes.

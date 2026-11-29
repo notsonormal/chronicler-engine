@@ -1,0 +1,572 @@
+diff --git a/src/domain/model/mod.rs b/src/domain/model/mod.rs
+index 69bd4adf..bec652a5 100644
+--- a/src/domain/model/mod.rs
++++ b/src/domain/model/mod.rs
+@@ -29,6 +29,9 @@ pub mod trigger;
+ pub mod utils;
+ pub mod world;
+ 
++#[cfg(kani)]
++mod kani_proofs;
++
+ #[cfg(test)]
+ mod action_tests;
+ #[cfg(test)]
+diff --git a/src/domain/model/kani_proofs.rs b/src/domain/model/kani_proofs.rs
+new file mode 100644
+index 00000000..36b6731e
+--- /dev/null
++++ b/src/domain/model/kani_proofs.rs
+@@ -0,0 +1,552 @@
++//! Kani harnesses of the ambition audit (track 04-invariants). Audit evidence, not a merge candidate.
++//!
++//! Each harness states its bounds next to it. A success is a bounded proof within those bounds.
++
++use std::collections::HashMap;
++
++use crate::application::autoplay::budget::Budget;
++use crate::application::prompting::token_budget::{SAFETY_MARGIN_TOKENS, TokenBudget};
++use crate::domain::model::history_cut::{HistoryCut, LeavingMessages};
++use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
++use crate::domain::model::message::{Maker, Message, Swipe};
++use crate::domain::model::quantifier::{CharacterTransitionType, CharacterTransitions};
++use crate::domain::model::saved_games_page::SavedGamesPage;
++use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
++use crate::domain::model::state::movement::MovementState;
++use crate::domain::model::state::scene_state::SceneState;
++use crate::domain::model::state::swipe_state::SwipeState;
++use crate::domain::model::trigger::Encounters;
++
++/// The most Messages a history-cut harness takes. The unwind bound is N + 2.
++/// N = 5 with T = 64, and N = 4 with T = 16, ran CBMC out of memory (about 3.7 GB per process
++/// on this machine; logs/oom-n5-*.log, logs/oom-n4-c5.log).
++const N: usize = 3;
++/// The largest token size of one Message in the history-cut harnesses.
++const T: usize = 16;
++
++fn row(id: u64) -> StoryRow {
++    StoryRow {
++        id,
++        kind: MessageKind::Narration,
++        message_type: MessageType::Narration,
++        timestamp: chrono::DateTime::<chrono::Utc>::default(),
++        text: String::new(),
++        event_header: None,
++        swipe_count: 1,
++        active_swipe_index: 0,
++    }
++}
++
++fn entry(from: u64, to: u64) -> MemoryEntry {
++    MemoryEntry {
++        from,
++        to,
++        time: String::new(),
++        place: String::new(),
++        took_part: Vec::new(),
++        others: Vec::new(),
++        what_happened: String::new(),
++    }
++}
++
++/// `len` symbolic token sizes in `0..=max` (the rest of the array is unused).
++fn tokens(max: usize) -> ([usize; N], usize) {
++    let len: usize = kani::any();
++    kani::assume(len <= N);
++    let mut tokens = [0usize; N];
++    for slot in tokens.iter_mut() {
++        let value: usize = kani::any();
++        kani::assume(value <= max);
++        *slot = value;
++    }
++    (tokens, len)
++}
++
++/// Rows with strictly growing symbolic ids (gaps of 0..=2 between them), as a story after deletes.
++fn rows(len: usize) -> Vec<StoryRow> {
++    let mut id = 0u64;
++    let mut rows = Vec::with_capacity(N);
++    for _ in 0..len {
++        let gap: u64 = kani::any();
++        kani::assume(gap <= 2);
++        id += 1 + gap;
++        rows.push(row(id));
++    }
++    rows
++}
++
++fn index_in(rows: &[StoryRow], call: &LeavingMessages) -> usize {
++    // SAFETY: every call is a sub-slice of `rows` (`writer_calls` slices `history`).
++    unsafe { call.rows().as_ptr().offset_from(rows.as_ptr()) as usize }
++}
++
++fn call_sum(rows: &[StoryRow], tokens: &[usize], call: &LeavingMessages) -> usize {
++    let start = index_in(rows, call);
++    tokens[start..start + call.rows().len()].iter().sum()
++}
++
++// ---------- D2, D5: the token budget ----------
++
++/// D2: when the prompt fits `input_limit`, the clamped response keeps the call in the window.
++/// Bounds: all three budget fields over the full u32 range; system and after tokens ≤ u32::MAX.
++#[kani::proof]
++fn kani_d2_response_keeps_call_in_window() {
++    let budget = TokenBudget {
++        max_context_tokens: kani::any(),
++        max_history_tokens: kani::any(),
++        max_tokens: kani::any(),
++    };
++    let system: usize = kani::any();
++    let after: usize = kani::any();
++    kani::assume(system <= u32::MAX as usize && after <= u32::MAX as usize);
++    kani::assume(system + after <= budget.input_limit());
++    match budget.response_tokens(system, after) {
++        Ok(response) => assert!(
++            system + after + response as usize + SAFETY_MARGIN_TOKENS as usize
++                <= budget.max_context_tokens as usize
++        ),
++        // The drop glue of `EngineError` (rusqlite, io and boxed errors) is what timed out
++        // CBMC; forgetting the value keeps the harness to the arithmetic. The property is
++        // about the Ok value only.
++        Err(error) => std::mem::forget(error),
++    }
++}
++
++/// D2-full: `input_limit() + max_tokens ≤ window − margin` as the catalogue states it (no clamp).
++/// Expected to FAIL: `.max(MIN_INPUT_BUDGET_TOKENS)` raises the limit above the free room.
++#[kani::proof]
++fn kani_d2_full_input_limit_plus_max_tokens_fits() {
++    let budget = TokenBudget {
++        max_context_tokens: kani::any(),
++        max_history_tokens: kani::any(),
++        max_tokens: kani::any(),
++    };
++    assert!(
++        budget.input_limit() + budget.max_tokens as usize + SAFETY_MARGIN_TOKENS as usize
++            <= budget.max_context_tokens as usize
++    );
++}
++
++/// D5: the memory reserve (half the unreserved space) leaves the history at least the other half,
++/// and never zero when the unreserved space is not zero.
++/// Bounds: all budget fields over the full u32 range; system and fixed tokens ≤ u32::MAX.
++#[kani::proof]
++fn kani_d5_reserve_leaves_history_half() {
++    let budget = TokenBudget {
++        max_context_tokens: kani::any(),
++        max_history_tokens: kani::any(),
++        max_tokens: kani::any(),
++    };
++    let system: usize = kani::any();
++    let fixed: usize = kani::any();
++    kani::assume(system <= u32::MAX as usize && fixed <= u32::MAX as usize);
++    let unreserved = budget.history_space(system, fixed);
++    let reserve = unreserved / 2;
++    let space = budget.history_space(system, fixed + reserve);
++    assert!(space >= unreserved - reserve);
++    if unreserved >= 1 {
++        assert!(space >= 1);
++    }
++}
++
++/// D5-literal: "the history never drops to zero" (assembler.rs:266) with no precondition.
++/// Expected to FAIL: a budget whose free room is zero gives a zero history space.
++#[kani::proof]
++fn kani_d5_literal_history_never_zero() {
++    let budget = TokenBudget {
++        max_context_tokens: kani::any(),
++        max_history_tokens: kani::any(),
++        max_tokens: kani::any(),
++    };
++    let system: usize = kani::any();
++    let fixed: usize = kani::any();
++    kani::assume(system <= u32::MAX as usize && fixed <= u32::MAX as usize);
++    assert!(budget.history_space(system, fixed) >= 1);
++}
++
++// ---------- C5: the blocks of a history cut ----------
++
++fn assert_blocks_cover(cut: &HistoryCut) {
++    let mut next = 0;
++    for block in cut.blocks() {
++        assert!(block.dropped.start == next, "C5: the blocks leave no gap");
++        assert!(block.dropped.end > block.dropped.start, "C5: no empty block");
++        next = block.dropped.end;
++    }
++    assert!(next == cut.kept_from(), "C5: the blocks end at kept_from");
++}
++
++/// C5: the blocks of `HistoryCut::of` and then `drop_to_free` cover `0..kept_from` with no gap
++/// and no empty block; the kept history fits the space; `kept_from ≤ len`.
++/// Bounds: ≤ N Messages, each 0..=T tokens; space 0..=4T; sizes 0..=T; excess 0..=8T; unwind N+2.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c5_blocks_cover_the_dropped_front() {
++    let (tokens, len) = tokens(T);
++    let tokens = &tokens[..len];
++    let space: usize = kani::any();
++    kani::assume(space <= 4 * T);
++    let mut cut = HistoryCut::of(tokens, space);
++    assert_blocks_cover(&cut);
++    let kept: usize = tokens[cut.kept_from()..].iter().sum();
++    assert!(kept <= space, "C5b: the kept history fits the space");
++    let (sizes, _) = tokens_sizes();
++    let excess: usize = kani::any();
++    kani::assume(excess <= 8 * T);
++    cut.drop_to_free(&sizes[..len], excess);
++    assert_blocks_cover(&cut);
++    assert!(cut.kept_from() <= len);
++}
++
++fn tokens_sizes() -> ([usize; N], ()) {
++    let mut sizes = [0usize; N];
++    for slot in sizes.iter_mut() {
++        let value: usize = kani::any();
++        kani::assume(value <= T);
++        *slot = value;
++    }
++    (sizes, ())
++}
++
++// ---------- C6, C7, C8: the writer calls ----------
++
++/// C6 as the comment states it (history_cut.rs:105-106). Expected to FAIL (counterexample).
++/// Bounds: ≤ N Messages of 0..=T tokens; space 1..=4T; call limit 1..=T; no memory entries.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c6_a_call_holds_at_most_the_call_limit() {
++    let (tokens, len) = tokens(T);
++    let tokens = &tokens[..len];
++    let rows = rows(len);
++    let space: usize = kani::any();
++    kani::assume(space >= 1 && space <= 4 * T);
++    let limit: usize = kani::any();
++    kani::assume(limit >= 1 && limit <= T);
++    let cut = HistoryCut::of(tokens, space);
++    let calls = LeavingMessages::writer_calls(&rows, tokens, &cut, MemoryEntries::none(), limit);
++    for call in &calls {
++        assert!(call_sum(&rows, tokens, call) <= limit, "C6");
++    }
++}
++
++/// C6 restricted: every Message ≤ the call limit. Same bounds, plus `kani::assume(t ≤ limit)`.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c6r_holds_when_every_message_fits_the_limit() {
++    let (tokens, len) = tokens(T);
++    let tokens = &tokens[..len];
++    let rows = rows(len);
++    let space: usize = kani::any();
++    kani::assume(space >= 1 && space <= 4 * T);
++    let limit: usize = kani::any();
++    kani::assume(limit >= 1 && limit <= T);
++    for t in tokens {
++        kani::assume(*t <= limit);
++    }
++    let cut = HistoryCut::of(tokens, space);
++    let calls = LeavingMessages::writer_calls(&rows, tokens, &cut, MemoryEntries::none(), limit);
++    for call in &calls {
++        assert!(call_sum(&rows, tokens, call) <= limit, "C6r");
++    }
++}
++
++/// C8: one cut writes at most one history space. Expected to FAIL (counterexample).
++/// Bounds: as C6.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c8_the_calls_hold_at_most_one_space() {
++    let (tokens, len) = tokens(T);
++    let tokens = &tokens[..len];
++    let rows = rows(len);
++    let space: usize = kani::any();
++    kani::assume(space >= 1 && space <= 4 * T);
++    let limit: usize = kani::any();
++    kani::assume(limit >= 1 && limit <= T);
++    let cut = HistoryCut::of(tokens, space);
++    let calls = LeavingMessages::writer_calls(&rows, tokens, &cut, MemoryEntries::none(), limit);
++    let total: usize = calls.iter().map(|c| call_sum(&rows, tokens, c)).sum();
++    assert!(total <= space, "C8");
++}
++
++/// C8 restricted: every Message ≤ the space. Same bounds, plus `kani::assume(t ≤ space)`.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c8r_holds_when_every_message_fits_the_space() {
++    let (tokens, len) = tokens(T);
++    let tokens = &tokens[..len];
++    let rows = rows(len);
++    let space: usize = kani::any();
++    kani::assume(space >= 1 && space <= 4 * T);
++    let limit: usize = kani::any();
++    kani::assume(limit >= 1 && limit <= T);
++    for t in tokens {
++        kani::assume(*t <= space);
++    }
++    let cut = HistoryCut::of(tokens, space);
++    let calls = LeavingMessages::writer_calls(&rows, tokens, &cut, MemoryEntries::none(), limit);
++    let total: usize = calls.iter().map(|c| call_sum(&rows, tokens, c)).sum();
++    assert!(total <= space, "C8r");
++}
++
++/// C7: the calls are one contiguous run of the dropped Messages from the first uncovered one,
++/// in story order, each once, non-empty, and an uncovered dropped Message gets a call.
++/// Bounds: ≤ N Messages of 0..=T tokens with id gaps 0..=2; space 1..=4T; limit 1..=T;
++/// no memory entry, or one whose cover mark is 0..=3N (every id the rows can take).
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c7_the_calls_cover_the_uncovered_front_once() {
++    let (tokens, len) = tokens(T);
++    let tokens = &tokens[..len];
++    let rows = rows(len);
++    let space: usize = kani::any();
++    kani::assume(space >= 1 && space <= 4 * T);
++    let limit: usize = kani::any();
++    kani::assume(limit >= 1 && limit <= T);
++    let cut = HistoryCut::of(tokens, space);
++    let dropped = cut.kept_from().min(len);
++    let mark: u64 = kani::any();
++    kani::assume(mark <= 3 * N as u64);
++    let entries = if kani::any() {
++        MemoryEntries::default()
++    } else {
++        MemoryEntries::new(vec![entry(0, mark)])
++    };
++    let first = entries.first_uncovered(&rows[..dropped]);
++    let calls = LeavingMessages::writer_calls(&rows, tokens, &cut, &entries, limit);
++    let mut next = first;
++    for call in &calls {
++        assert!(!call.rows().is_empty(), "C7: no empty call");
++        assert!(index_in(&rows, call) == next, "C7: contiguous, in order, each once");
++        next += call.rows().len();
++    }
++    assert!(next <= dropped, "C7: only dropped Messages leave");
++    if first < dropped {
++        assert!(!calls.is_empty(), "C7: an uncovered dropped Message gets a call");
++    }
++}
++
++// ---------- C4: first_uncovered ----------
++
++/// C4: on rows in story order, `first_uncovered` counts the covered front.
++/// Bounds: ≤ N rows with id gaps 0..=2; the cover mark over the full u64 range.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c4_first_uncovered_counts_the_covered_front() {
++    let len: usize = kani::any();
++    kani::assume(len <= N);
++    let rows = rows(len);
++    let mark: u64 = kani::any();
++    let entries = MemoryEntries::new(vec![entry(0, mark)]);
++    let expected = rows.iter().take_while(|r| r.id <= mark).count();
++    assert!(entries.first_uncovered(&rows) == expected);
++}
++
++/// C4-unsorted: the story-order precondition is load-bearing. Rows with any ids.
++/// Expected to FAIL. Bounds: ≤ N rows, ids 0..=3N.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c4_unsorted_rows_break_first_uncovered() {
++    let len: usize = kani::any();
++    kani::assume(len <= N);
++    let mut rows = Vec::new();
++    for _ in 0..len {
++        let id: u64 = kani::any();
++        kani::assume(id <= 3 * N as u64);
++        rows.push(row(id));
++    }
++    let mark: u64 = kani::any();
++    let entries = MemoryEntries::new(vec![entry(0, mark)]);
++    let expected = rows.iter().take_while(|r| r.id <= mark).count();
++    assert!(entries.first_uncovered(&rows) == expected);
++}
++
++// ---------- S2: the active Swipe index ----------
++
++/// Kani does not model the `getrandom` syscall that `RandomState::new` makes, so the
++/// harnesses that build a `HashMap` or a `HashSet` stub it with fixed keys. The keys
++/// change only the hash order, which no property here reads. Needs `-Z stubbing`.
++fn fixed_random_state() -> std::collections::hash_map::RandomState {
++    // SAFETY: `RandomState` is two `u64` keys (std/src/hash/random.rs); the size check guards it.
++    const _: () = assert!(std::mem::size_of::<std::collections::hash_map::RandomState>() == 16);
++    unsafe { std::mem::transmute::<(u64, u64), std::collections::hash_map::RandomState>((0, 0)) }
++}
++
++fn swipe() -> Swipe {
++    Swipe::new(
++        String::new(),
++        Maker::Narrator,
++        SwipeState {
++            movement: MovementState {
++                current_room_id: String::new(),
++                dynamic_rooms: HashMap::new(),
++            },
++            scene: SceneState::default(),
++            encounters: Encounters::default(),
++            event_record: None,
++        },
++    )
++}
++
++/// S2: after `ensure_valid_swipe_index` the active index names a Swipe, unless there is none;
++/// the bool says whether it changed; `set_active_swipe` never moves a valid index out.
++/// Bounds: 0..=2 Swipes (0..=4 timed out at 900 s: logs/timeout-s2-4swipes.log); active and
++/// requested index over the full usize range.
++#[kani::proof]
++#[kani::unwind(4)]
++#[kani::stub(std::collections::hash_map::RandomState::new, fixed_random_state)]
++fn kani_s2_the_active_swipe_index_is_inside() {
++    let count: usize = kani::any();
++    kani::assume(count <= 2);
++    let mut message = Message::from_db(
++        1,
++        MessageType::Narration,
++        MessageKind::Narration,
++        chrono::DateTime::<chrono::Utc>::default(),
++        kani::any(),
++    );
++    for _ in 0..count {
++        message.swipes.push(swipe());
++    }
++    let before = message.active_swipe_index;
++    let changed = message.ensure_valid_swipe_index();
++    assert!(changed == (before >= count));
++    assert!(message.swipes.is_empty() || message.active_swipe_index < message.swipes.len());
++    message.set_active_swipe(kani::any());
++    assert!(message.swipes.is_empty() || message.active_swipe_index < message.swipes.len());
++    // The drop glue of the Swipe states (maps, strings) is not under test; skip it.
++    std::mem::forget(message);
++}
++
++/// S2-empty: a Message with no Swipe keeps index 0, which names no Swipe. Expected to FAIL.
++#[kani::proof]
++fn kani_s2_empty_message_names_no_swipe() {
++    let mut message = Message::from_db(
++        1,
++        MessageType::Narration,
++        MessageKind::Narration,
++        chrono::DateTime::<chrono::Utc>::default(),
++        kani::any(),
++    );
++    message.ensure_valid_swipe_index();
++    assert!(message.active_swipe_index < message.swipes.len());
++}
++
++// ---------- F4: the Autoplay Budget ----------
++
++/// F4: an accepted Budget is 1..=100 cycles.
++/// Bounds: inputs of 0..=4 ASCII bytes (any byte 0..=127), so every 1-3 digit number and
++/// whitespace mix is covered; unwind 6.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_f4_budget_parse_bounds() {
++    let len: usize = kani::any();
++    kani::assume(len <= 4);
++    let mut bytes = [0u8; 4];
++    for b in bytes.iter_mut() {
++        let v: u8 = kani::any();
++        kani::assume(v < 128);
++        *b = v;
++    }
++    let text = std::str::from_utf8(&bytes[..len]).unwrap();
++    match Budget::parse(text) {
++        Ok(budget) => assert!(budget.cycles() >= 1 && budget.cycles() <= Budget::MAX),
++        // The error carries a `format!` message; its drop glue is not under test.
++        Err(error) => std::mem::forget(error),
++    }
++}
++
++// ---------- saved games page ----------
++
++/// The requested page of the saved Games is always 1..=page_count, and page_count ≥ 1.
++/// Bounds: requested and total over the full u64 range.
++#[kani::proof]
++fn kani_saved_games_page_in_range() {
++    let requested: u64 = kani::any();
++    let total: u64 = kani::any();
++    let page = SavedGamesPage::clamp_page(requested, total);
++    let count = SavedGamesPage::page_count_of(total);
++    assert!(page >= 1 && page <= count);
++}
++
++// ---------- B7: the Character transitions ----------
++
++fn ids(len: usize) -> Vec<String> {
++    let mut ids = Vec::new();
++    for _ in 0..len {
++        let c: u8 = kani::any();
++        kani::assume(c < 3);
++        ids.push(String::from(["a", "b", "c"][c as usize]));
++    }
++    ids
++}
++
++fn entered_twice(transitions: &CharacterTransitions) -> bool {
++    let entered: Vec<&String> = transitions
++        .events
++        .iter()
++        .filter(|e| e.event_type == CharacterTransitionType::Entered)
++        .map(|e| &e.character_id)
++        .collect();
++    (0..entered.len()).any(|i| (i + 1..entered.len()).any(|j| entered[i] == entered[j]))
++}
++
++fn has_repeat(ids: &[String]) -> bool {
++    (0..ids.len()).any(|i| (i + 1..ids.len()).any(|j| ids[i] == ids[j]))
++}
++
++/// B7 with the dedupe precondition: no Character enters twice in one step.
++/// Bounds: previous and current lists of 0..=2 ids from {a, b, c}, each without a repeat.
++#[kani::proof]
++#[kani::unwind(4)]
++#[kani::stub(std::collections::hash_map::RandomState::new, fixed_random_state)]
++fn kani_b7_deduped_lists_enter_each_once() {
++    let (p, c): (usize, usize) = (kani::any(), kani::any());
++    kani::assume(p <= 2 && c <= 2);
++    let previous = ids(p);
++    let current = ids(c);
++    kani::assume(!has_repeat(&previous) && !has_repeat(&current));
++    assert!(!entered_twice(&CharacterTransitions::from_diff(&previous, &current)));
++}
++
++/// B7 without the precondition. Expected to FAIL: `["a","a"]` enters `a` twice.
++#[kani::proof]
++#[kani::unwind(4)]
++#[kani::stub(std::collections::hash_map::RandomState::new, fixed_random_state)]
++fn kani_b7_repeated_list_enters_twice() {
++    let (p, c): (usize, usize) = (kani::any(), kani::any());
++    kani::assume(p <= 2 && c <= 2);
++    let previous = ids(p);
++    let current = ids(c);
++    assert!(!entered_twice(&CharacterTransitions::from_diff(&previous, &current)));
++}
++
++/// C5a: `HistoryCut::of` alone (the first half of C5). Bounds: ≤ N Messages of 0..=T
++/// tokens; space 0..=4T.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c5a_of_blocks_cover_the_dropped_front() {
++    let (tokens, len) = tokens(T);
++    let tokens = &tokens[..len];
++    let space: usize = kani::any();
++    kani::assume(space <= 4 * T);
++    let cut = HistoryCut::of(tokens, space);
++    assert_blocks_cover(&cut);
++    let kept: usize = tokens[cut.kept_from()..].iter().sum();
++    assert!(kept <= space, "C5b: the kept history fits the space");
++}
++
++/// C5b: the history `HistoryCut::of` keeps fits the space, and the cut point is inside the
++/// history. Reads `kept_from` only: reading the blocks back runs CBMC out of memory
++/// (kani/logs/scratch-probe.txt). Bounds: ≤ N Messages of 0..=T tokens; space 0..=4T.
++#[kani::proof]
++#[kani::unwind(5)]
++fn kani_c5b_the_kept_history_fits_the_space() {
++    let (tokens, len) = tokens(T);
++    let tokens = &tokens[..len];
++    let space: usize = kani::any();
++    kani::assume(space <= 4 * T);
++    let cut = HistoryCut::of(tokens, space);
++    assert!(cut.kept_from() <= len, "C5: the cut point is inside the history");
++    let kept: usize = tokens[cut.kept_from()..].iter().sum();
++    assert!(kept <= space, "C5b: the kept history fits the space");
++}

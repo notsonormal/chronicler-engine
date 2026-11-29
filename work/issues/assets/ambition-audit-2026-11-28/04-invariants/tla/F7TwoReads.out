@@ -1,0 +1,44 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 56 and seed 8580714303124103382 with 1 worker on 3 cores with 1820MB heap and 64MB offheap memory [pid: 1832766] (Linux 6.12.117+deb13-amd64 amd64, Eclipse Adoptium 25.0.5 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /workspace/chronicler-engine/tmp/ambition-audit/04-invariants/tla/F7TwoReads.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/FiniteSets.tla
+Parsing file /tmp/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module F7TwoReads
+Starting... (2026-11-28 23:21:29)
+Computing initial states...
+Computed 2 initial states...
+Finished computing initial states: 4 distinct states generated at 2026-11-28 23:21:30.
+Error: Invariant ActsOnNamedGame is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ acted = (r1 :> "none")
+/\ active = g1
+/\ named = (r1 :> g1)
+/\ pc = (r1 :> "layer")
+
+State 2: <Layer line 15, col 13 to line 17, col 49 of module F7TwoReads>
+/\ acted = (r1 :> "none")
+/\ active = g1
+/\ named = (r1 :> g1)
+/\ pc = (r1 :> "extract")
+
+State 3: <Switch line 22, col 14 to line 22, col 61 of module F7TwoReads>
+/\ acted = (r1 :> "none")
+/\ active = g2
+/\ named = (r1 :> g1)
+/\ pc = (r1 :> "extract")
+
+State 4: <Extract line 18, col 15 to line 21, col 44 of module F7TwoReads>
+/\ acted = (r1 :> g2)
+/\ active = g2
+/\ named = (r1 :> g1)
+/\ pc = (r1 :> "done")
+
+29 states generated, 16 distinct states found, 5 states left on queue.
+The depth of the complete state graph search is 4.
+The average outdegree of the complete state graph is 1 (minimum is 1, the maximum 2 and the 95th percentile is 2).
+Finished in 01s at (2026-11-28 23:21:30)

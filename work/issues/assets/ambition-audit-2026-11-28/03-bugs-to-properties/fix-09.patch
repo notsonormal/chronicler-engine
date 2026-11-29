@@ -1,0 +1,19 @@
+diff --git a/src/bootstrap/load.rs b/src/bootstrap/load.rs
+index c60d2f6f..af2f4c2c 100644
+--- a/src/bootstrap/load.rs
++++ b/src/bootstrap/load.rs
+@@ -119,7 +119,13 @@ fn process_world_dir(
+             let map_file = manifest.map_file.clone();
+             let world_card: WorldCard = manifest.into();
+             let map_path = world_dir.join(&map_file);
+-            let map: MapDef = read_json_file(&map_path)?;
++            let map: MapDef = match read_json_file(&map_path) {
++                Ok(map) => map,
++                Err(e) => {
++                    tracing::warn!("Skipping world {world_key}: {e}");
++                    return Ok(());
++                }
++            };
+             storage.seed_world(&world_card, &map)?
+         }
+     };

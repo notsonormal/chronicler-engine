@@ -57,3 +57,7 @@ A mutant is one small change to the code, such as `<` to `<=`, or a function bod
 
 - The lists of the run: `assets/local-only/evidence/mutants/<part>/mutants.out/missed.txt` (git-ignored, on the machine of the audit). The command to repeat it: `assets/local-only/evidence/mutants/run_shards.sh`.
 - `work/wayfinder-maps/unclebob-quality-tools/assets/03-mutation-engines.md`: the method and its rules.
+
+## Comments
+
+- 2026-11-29 (ambition audit): **change 4 meets a defect.** One pass of `sanitize_llm_output` can leave a `<channel|>` marker: `<thought>x</thought><channel|>text` gives `<channel|>text`, because the leading-marker rule runs before the thought-block rule. The fix is [invariant-audit ticket 18](../../invariant-audit/issues/18-task-one-clean-pass-leaves-a-turn-marker.md). Put that witness in the table test, and agree the order with that ticket.

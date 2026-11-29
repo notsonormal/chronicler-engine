@@ -41,3 +41,7 @@ The choices to put to the owner:
 - Use `/grilling` and `/domain-modeling`. Six choices take two rounds at most. Read the findings in the code again first (map Notes).
 
 ## Answer
+
+## Comments
+
+- 2026-11-29 (owner, through the ambition audit): **choice 4 is answered.** When several Triggers match, the first one fires. The order: the Characters in the order of their id (`CharacterCard::in_id_order`), then the Triggers of each Character in the order of its file. The owner said that no order exists today because a World holds few Triggers. The same answer is in [issue 14](../../../issues/ready/14-bug-trigger-choice-follows-hash-order.md), with a property test that fails today. The other five choices are still open.

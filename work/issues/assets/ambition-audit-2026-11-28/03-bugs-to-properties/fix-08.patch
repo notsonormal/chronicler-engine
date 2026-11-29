@@ -1,0 +1,33 @@
+diff --git a/src/adapters/driven/storage/worlds.rs b/src/adapters/driven/storage/worlds.rs
+index d094efbf..a4ef2290 100644
+--- a/src/adapters/driven/storage/worlds.rs
++++ b/src/adapters/driven/storage/worlds.rs
+@@ -269,13 +269,17 @@ impl Storage {
+             Backend::Sqlite { pool } => {
+                 let conn = pool.conn();
+                 let now = chrono::Utc::now().to_rfc3339();
++                // World and map are one write, as in `write_world`.
++                let tx = conn
++                    .unchecked_transaction()
++                    .db_context("Failed to begin the world update")?;
+                 // `params!` below binds the shared columns first, then `now`, `id`.
+                 let assignments = WORLD_COLUMNS
+                     .iter()
+                     .map(|column| format!("{column}=?"))
+                     .collect::<Vec<_>>()
+                     .join(", ");
+-                conn.execute(
++                tx.execute(
+                     &format!("UPDATE worlds SET {assignments}, updated_at=? WHERE id=?"),
+                     rusqlite::params![
+                         world_card.key,
+@@ -294,7 +298,8 @@ impl Storage {
+                     ],
+                 )
+                 .db_context("Failed to update the world")?;
+-                Self::write_map_row(&conn, id, map, &now)?;
++                Self::write_map_row(&tx, id, map, &now)?;
++                tx.commit().db_context("Failed to commit the world update")?;
+                 Ok(())
+             }
+         })

@@ -1,0 +1,539 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 3a16c7d9..ff62a607 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -585,7 +585,6 @@ dependencies = [
+  "http",
+  "libc",
+  "once_cell",
+- "parking_lot",
+  "playwright-rs",
+  "proptest",
+  "pulldown-cmark",
+diff --git a/Cargo.toml b/Cargo.toml
+index b201a969..d44abdf9 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -25,7 +25,6 @@ rusqlite = { version = "0.34", features = ["bundled"] }
+ uuid = { version = "1.16", features = ["v4", "v5", "serde"] }
+ tracing-appender = "0.2"
+ tracing = "0.1"
+-parking_lot = "0.12"
+ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ askama = "0.15"
+ regex = "1.11"
+diff --git a/src/adapters/driven/storage/changes.rs b/src/adapters/driven/storage/changes.rs
+index 9f82d1bd..3ccbeb56 100644
+--- a/src/adapters/driven/storage/changes.rs
++++ b/src/adapters/driven/storage/changes.rs
+@@ -149,14 +149,12 @@ impl ChangeCounters {
+             StorageCall::CountGamesUsingPreset
+             | StorageCall::CountSavedGames
+             | StorageCall::DocksGet
+-            | StorageCall::GetCharacter
+             | StorageCall::GetGame
+             | StorageCall::GetLlmMessage
+             | StorageCall::GetPersona
+             | StorageCall::GetPreset
+             | StorageCall::GetSettings
+             | StorageCall::GetWorld
+-            | StorageCall::GetWorldById
+             | StorageCall::ListCharacters
+             | StorageCall::ListGames
+             | StorageCall::ListLatestLlmMessages
+@@ -191,9 +189,7 @@ impl ChangeCounters {
+             | TxWrite::SetSwipeState
+             | TxWrite::InsertMemoryEntries
+             | TxWrite::SetActiveSwipe => &[ChangeKind::STORY],
+-            TxWrite::PutDock | TxWrite::PutOptionsFailure | TxWrite::ClearDock => {
+-                &[ChangeKind::OPTIONS]
+-            }
++            TxWrite::PutDock | TxWrite::PutOptionsFailure => &[ChangeKind::OPTIONS],
+             TxWrite::SetGameFailure => &[ChangeKind::BUSY_STATE],
+             TxWrite::InsertGame | TxWrite::DeleteGame | TxWrite::SetGameConfig => {
+                 &[ChangeKind::GAMES]
+diff --git a/src/adapters/driven/storage/characters.rs b/src/adapters/driven/storage/characters.rs
+index ff0d6ddc..e49b4c1c 100644
+--- a/src/adapters/driven/storage/characters.rs
++++ b/src/adapters/driven/storage/characters.rs
+@@ -26,27 +26,6 @@ impl Storage {
+         })
+     }
+ 
+-    pub fn get_character(
+-        &self,
+-        world_id: i64,
+-        key: &str,
+-    ) -> Result<Option<CharacterCard>, EngineError> {
+-        self.with_backend_mut(StorageCall::GetCharacter, |backend| match backend {
+-            Backend::Sqlite { pool } => {
+-                let conn = pool.conn();
+-                let mut stmt = conn.prepare(
+-                    "SELECT id, key, world_id, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory, triggers, relationships, created_at, updated_at FROM characters WHERE world_id = ? AND key = ?",
+-                ).db_context("Failed to prepare the character read")?;
+-                let result = stmt.query_row(rusqlite::params![world_id, key], DbCharacter::from_row);
+-                match result {
+-                    Ok(db_char) => Ok(Some(db_char.to_card()?)),
+-                    Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+-                    Err(e) => Err(e).db_context("Failed to read the character"),
+-                }
+-            }
+-        })
+-    }
+-
+     pub fn seed_character(&self, world_id: i64, card: &CharacterCard) -> Result<(), EngineError> {
+         self.with_backend_mut(StorageCall::SeedCharacter, |backend| match backend {
+             Backend::Sqlite { pool } => {
+diff --git a/src/adapters/driven/storage/characters_tests.rs b/src/adapters/driven/storage/characters_tests.rs
+index c0a628e0..8c83ffcc 100644
+--- a/src/adapters/driven/storage/characters_tests.rs
++++ b/src/adapters/driven/storage/characters_tests.rs
+@@ -23,26 +23,6 @@ fn test_list_characters_seeded() {
+     assert_eq!(characters[0].sheet.name, "Test Character");
+ }
+ 
+-#[test]
+-fn test_get_character_found() {
+-    let (storage, world_id) = storage_with_world();
+-    let card = test_character_card("char1", "Character One");
+-    storage.seed_character(world_id, &card).unwrap();
+-
+-    let result = storage.get_character(world_id, "char1").unwrap();
+-    assert!(result.is_some());
+-    let retrieved = result.unwrap();
+-    assert_eq!(retrieved.id, "char1");
+-    assert_eq!(retrieved.sheet.name, "Character One");
+-}
+-
+-#[test]
+-fn test_get_character_not_found() {
+-    let storage = Storage::new_in_memory();
+-    let result = storage.get_character(1, "nonexistent").unwrap();
+-    assert!(result.is_none());
+-}
+-
+ #[test]
+ fn test_seed_character_sqlite() {
+     let storage = sqlite_storage().unwrap();
+@@ -53,9 +33,9 @@ fn test_seed_character_sqlite() {
+     let card = test_character_card("sqlite_char", "SQLite Character");
+     storage.seed_character(1, &card).unwrap();
+ 
+-    let retrieved = storage.get_character(1, "sqlite_char").unwrap();
+-    assert!(retrieved.is_some());
+-    let card = retrieved.unwrap();
++    let characters = storage.list_characters(1).unwrap();
++    assert_eq!(characters.len(), 1);
++    let card = &characters[0];
+     assert_eq!(card.id, "sqlite_char");
+     assert_eq!(card.sheet.name, "SQLite Character");
+ 
+@@ -88,18 +68,6 @@ fn test_list_characters_failure() {
+     assert!(result.is_err());
+ }
+ 
+-#[test]
+-fn test_get_character_failure() {
+-    let (storage, handle) = Storage::new_in_memory().with_test_failures();
+-    handle.set(
+-        StorageCall::GetCharacter,
+-        TestOverride::config("get failed"),
+-    );
+-
+-    let result = storage.get_character(1, "char");
+-    assert!(result.is_err());
+-}
+-
+ #[test]
+ fn test_seed_character_failure() {
+     let (storage, handle) = Storage::new_in_memory().with_test_failures();
+diff --git a/src/adapters/driven/storage/core.rs b/src/adapters/driven/storage/core.rs
+index 3a436c83..467c59a4 100644
+--- a/src/adapters/driven/storage/core.rs
++++ b/src/adapters/driven/storage/core.rs
+@@ -36,14 +36,12 @@ pub enum StorageCall {
+     DeletePreset,
+     DeleteWorld,
+     DocksGet,
+-    GetCharacter,
+     GetGame,
+     GetLlmMessage,
+     GetPersona,
+     GetPreset,
+     GetSettings,
+     GetWorld,
+-    GetWorldById,
+     ListCharacters,
+     ListGames,
+     ListLatestLlmMessages,
+diff --git a/src/adapters/driven/storage/transaction.rs b/src/adapters/driven/storage/transaction.rs
+index 67da8689..d0209a7f 100644
+--- a/src/adapters/driven/storage/transaction.rs
++++ b/src/adapters/driven/storage/transaction.rs
+@@ -31,7 +31,6 @@ pub enum TxWrite {
+     SetGameConfig,
+     PutDock,
+     PutOptionsFailure,
+-    ClearDock,
+ }
+ 
+ /// The capability a unit of record writes needs. Its constructor is crate-only, so a
+@@ -356,14 +355,6 @@ impl<'a> Tx<'a> {
+         })
+     }
+ 
+-    /// The row stays, with no offered set and no Options failure: a Game holds one dock
+-    /// record.
+-    pub fn clear_dock(&mut self) -> Result<(), EngineError> {
+-        self.write(TxWrite::ClearDock, |conn, game| {
+-            Self::write_dock(conn, game, &DockRecord::default())
+-        })
+-    }
+-
+     fn write_dock(
+         conn: &rusqlite::Connection,
+         game: GameId,
+diff --git a/src/adapters/driven/storage/worlds.rs b/src/adapters/driven/storage/worlds.rs
+index d094efbf..0533cda9 100644
+--- a/src/adapters/driven/storage/worlds.rs
++++ b/src/adapters/driven/storage/worlds.rs
+@@ -300,12 +300,6 @@ impl Storage {
+         })
+     }
+ 
+-    pub fn get_world_by_id(&self, id: i64) -> Result<Option<WorldWithMap>, EngineError> {
+-        self.with_backend_mut(StorageCall::GetWorldById, |backend| match backend {
+-            Backend::Sqlite { pool } => Self::read_world_with_map(&pool.conn(), "WHERE id = ?", id),
+-        })
+-    }
+-
+     /// World and map are read with separate statements: `DbWorld` reads by
+     /// column name, `DbMap` positionally within its own result set.
+     fn read_world_with_map(
+diff --git a/src/domain/model/action.rs b/src/domain/model/action.rs
+index 991c5654..f1730fcd 100644
+--- a/src/domain/model/action.rs
++++ b/src/domain/model/action.rs
+@@ -41,10 +41,6 @@ impl Action {
+         }
+     }
+ 
+-    pub fn is_steering(&self) -> bool {
+-        matches!(self, Self::Guide(_) | Self::Impersonate(_))
+-    }
+-
+     /// True for slash commands the engine itself handles. These bypass the
+     /// player-input text check; unknown slash commands stay `FreeAction` and
+     /// are checked like ordinary player text.
+diff --git a/src/domain/model/action_tests.rs b/src/domain/model/action_tests.rs
+index 59c4d196..16f42430 100644
+--- a/src/domain/model/action_tests.rs
++++ b/src/domain/model/action_tests.rs
+@@ -132,21 +132,6 @@ fn test_parse_slash_after_leading_whitespace_is_recognized() {
+     );
+ }
+ 
+-#[test]
+-fn test_is_steering_true_for_guide_and_impersonate() {
+-    assert!(Action::Guide(String::new()).is_steering());
+-    assert!(Action::Impersonate(None).is_steering());
+-    assert!(Action::Impersonate(Some("be brave".to_string())).is_steering());
+-}
+-
+-#[test]
+-fn test_is_steering_false_for_free_action() {
+-    assert!(!Action::FreeAction(String::new()).is_steering());
+-    assert!(!Action::FreeAction("/shrug".to_string()).is_steering());
+-    assert!(!Action::FreeAction("look around".to_string()).is_steering());
+-    assert!(!Action::Options.is_steering());
+-}
+-
+ #[test]
+ fn test_parse_options_command_no_argument() {
+     assert_eq!(Action::parse("/options"), Action::Options);
+diff --git a/src/domain/model/message.rs b/src/domain/model/message.rs
+index a78c7745..9f025cdb 100644
+--- a/src/domain/model/message.rs
++++ b/src/domain/model/message.rs
+@@ -81,10 +81,6 @@ impl Message {
+         self.swipes.get(self.active_swipe_index)
+     }
+ 
+-    fn active_swipe_mut(&mut self) -> Option<&mut Swipe> {
+-        self.swipes.get_mut(self.active_swipe_index)
+-    }
+-
+     pub fn text(&self) -> &str {
+         self.active_swipe().map(|s| s.text.as_str()).unwrap_or("")
+     }
+@@ -121,13 +117,6 @@ impl Message {
+         self.active_swipe_index = index;
+     }
+ 
+-    pub fn update_active_swipe_text(&mut self, new_text: impl Into<String>) {
+-        let new_text = new_text.into();
+-        if let Some(swipe) = self.active_swipe_mut() {
+-            swipe.text = new_text;
+-        }
+-    }
+-
+     pub(crate) fn from_db(
+         id: u64,
+         message_type: MessageType,
+@@ -154,25 +143,3 @@ impl Message {
+         }
+     }
+ }
+-
+-impl Message {
+-    #[cfg(test)]
+-    pub(crate) fn set_event_header(&mut self, header: Option<String>) {
+-        if let Some(swipe) = self.active_swipe_mut() {
+-            swipe.event_header = header;
+-        }
+-    }
+-
+-    pub fn set_stored_inputs(
+-        &mut self,
+-        impersonated: bool,
+-        guide_text: Option<String>,
+-        impersonate_direction: Option<String>,
+-    ) {
+-        if let Some(swipe) = self.active_swipe_mut() {
+-            swipe.impersonated = impersonated;
+-            swipe.guide_text = guide_text;
+-            swipe.impersonate_direction = impersonate_direction;
+-        }
+-    }
+-}
+diff --git a/src/domain/model/message_tests.rs b/src/domain/model/message_tests.rs
+index 47193c34..a48696df 100644
+--- a/src/domain/model/message_tests.rs
++++ b/src/domain/model/message_tests.rs
+@@ -30,13 +30,6 @@ fn test_message_new_sets_fields() {
+     assert_eq!(msg.event_header(), Some("Event"));
+ }
+ 
+-#[test]
+-fn test_message_text_roundtrip() {
+-    let mut msg = message("Original", MessageType::Narration);
+-    msg.update_active_swipe_text("Updated".to_string());
+-    assert_eq!(msg.text(), "Updated");
+-}
+-
+ #[test]
+ fn test_message_new_generates_timestamp() {
+     let before = chrono::Utc::now();
+@@ -47,21 +40,6 @@ fn test_message_new_generates_timestamp() {
+     assert!(msg.timestamp <= after);
+ }
+ #[test]
+-fn test_message_set_event_header() {
+-    let mut msg = message_with_event_header(
+-        "Test narration",
+-        MessageType::Narration,
+-        Some("Original Event"),
+-    );
+-    assert_eq!(msg.event_header(), Some("Original Event"));
+-
+-    msg.set_event_header(Some("New Event".to_string()));
+-    assert_eq!(msg.event_header(), Some("New Event"));
+-
+-    msg.set_event_header(None);
+-    assert_eq!(msg.event_header(), None);
+-}
+-#[test]
+ fn test_message_from_db() {
+     let timestamp = chrono::Utc::now();
+     let msg = Message::from_db(
+@@ -96,9 +74,7 @@ fn test_message_swipe_fields_roundtrip() {
+     assert_eq!(msg.event_header(), Some("EventY"));
+ 
+     msg.set_active_swipe(0);
+-    msg.update_active_swipe_text("Updated original");
+-    assert_eq!(msg.text(), "Updated original");
+-    assert_eq!(msg.swipes[0].text, "Updated original");
++    assert_eq!(msg.text(), "Original text");
+ }
+ 
+ #[test]
+@@ -132,18 +108,3 @@ fn test_is_guided_truth_table() {
+         Some("as the player")
+     );
+ }
+-
+-#[test]
+-fn test_set_stored_inputs_on_active_swipe() {
+-    let mut msg = message("n", MessageType::Narration);
+-    msg.set_stored_inputs(false, Some("steer".to_string()), None);
+-    assert!(msg.is_guided());
+-
+-    msg.set_stored_inputs(true, None, Some("as the player".to_string()));
+-    assert!(msg.impersonated());
+-    assert!(!msg.is_guided());
+-
+-    msg.set_stored_inputs(false, None, None);
+-    assert!(!msg.impersonated());
+-    assert_eq!(msg.guide_text(), None);
+-}
+diff --git a/src/test_support/fixtures.rs b/src/test_support/fixtures.rs
+index 553ee2b5..e6246557 100644
+--- a/src/test_support/fixtures.rs
++++ b/src/test_support/fixtures.rs
+@@ -52,13 +52,6 @@ impl TestWorld {
+             ..Default::default()
+         }
+     }
+-
+-    pub fn with_rule(rule: &str) -> WorldCard {
+-        WorldCard {
+-            global_rules: vec![rule.to_string()],
+-            ..Self::minimal()
+-        }
+-    }
+ }
+ 
+ pub struct TestPersona;
+@@ -321,15 +314,6 @@ impl TestCharacterSheet {
+     }
+ }
+ 
+-pub fn create_test_world() -> WorldCard {
+-    WorldCard {
+-        key: "test".to_string(),
+-        name: "Test Realm".to_string(),
+-        description: "A small testing kingdom".to_string(),
+-        ..Default::default()
+-    }
+-}
+-
+ pub fn create_test_map() -> MapDef {
+     let mut room1_exits = HashMap::new();
+     room1_exits.insert(Direction::North, "room2".to_string());
+diff --git a/src/test_support/test_data_builder.rs b/src/test_support/test_data_builder.rs
+index cd7b0d12..1a6cfc0e 100644
+--- a/src/test_support/test_data_builder.rs
++++ b/src/test_support/test_data_builder.rs
+@@ -189,15 +189,7 @@ impl TestData {
+         )
+     }
+ 
+-    pub fn find_character(&self, id: &str) -> Option<&CharacterCard> {
+-        self.characters.iter().find(|n| n.id == id)
+-    }
+-
+     pub fn world_key(&self) -> String {
+         self.world.key.clone()
+     }
+-
+-    pub fn player_name(&self) -> String {
+-        self.persona.sheet.name.clone()
+-    }
+ }
+diff --git a/tests/storage/changes.rs b/tests/storage/changes.rs
+index 8b158f95..d881778a 100644
+--- a/tests/storage/changes.rs
++++ b/tests/storage/changes.rs
+@@ -55,7 +55,7 @@ fn write_message_with_two_swipe_writes(
+ 
+ /// Every kind of write, each once. `write_case` has no wildcard arm, so a new `TxWrite`
+ /// does not compile until it has a case there, and the slots keep this list whole.
+-const ALL_WRITES: [TxWrite; 14] = [
++const ALL_WRITES: [TxWrite; 13] = [
+     TxWrite::InsertGame,
+     TxWrite::DeleteGame,
+     TxWrite::InsertMessage,
+@@ -68,7 +68,6 @@ const ALL_WRITES: [TxWrite; 14] = [
+     TxWrite::SetGameConfig,
+     TxWrite::PutDock,
+     TxWrite::PutOptionsFailure,
+-    TxWrite::ClearDock,
+     TxWrite::InsertMemoryEntries,
+ ];
+ 
+@@ -93,8 +92,7 @@ fn write_case(write: TxWrite) -> WriteCase {
+         TxWrite::SetGameConfig => (9, &[ChangeKind::GAMES]),
+         TxWrite::PutDock => (10, &[ChangeKind::OPTIONS]),
+         TxWrite::PutOptionsFailure => (11, &[ChangeKind::OPTIONS]),
+-        TxWrite::ClearDock => (12, &[ChangeKind::OPTIONS]),
+-        TxWrite::InsertMemoryEntries => (13, &[ChangeKind::STORY]),
++        TxWrite::InsertMemoryEntries => (12, &[ChangeKind::STORY]),
+     };
+     WriteCase { slot, raises }
+ }
+@@ -137,7 +135,6 @@ fn commit_alone(storage: &Storage, game: GameId, message: u64, write: TxWrite) {
+                 raw: "raw".to_string(),
+             })
+         }),
+-        TxWrite::ClearDock => unit(&|tx| tx.clear_dock()),
+         TxWrite::InsertMemoryEntries => {
+             unit(&|tx| tx.insert_memory_entries(at, &[gate_memory_entry()]))
+         }
+diff --git a/tests/storage/story_storage.rs b/tests/storage/story_storage.rs
+index a08e0de7..42b8160d 100644
+--- a/tests/storage/story_storage.rs
++++ b/tests/storage/story_storage.rs
+@@ -656,39 +656,6 @@ fn the_dock_record_carries_its_options_failure() {
+     assert_eq!(stored.failure, record.failure);
+ }
+ 
+-// CASE story-dock-clear: a cleared dock record keeps its row with no offered set and no Options failure
+-#[test]
+-fn a_cleared_dock_record_keeps_its_row() {
+-    let storage = chronicler_engine::test_support::empty_sqlite_storage();
+-    let game_id = game_without_messages(&storage, "Docked");
+-    storage
+-        .transaction(game_id, tx_token(), |tx| {
+-            tx.put_dock(&DockRecord {
+-                offered: vec!["look around".to_string()],
+-                failure: Some(OptionsFailure {
+-                    reason: "Options generation failed".to_string(),
+-                    raw: "the model wrote no option".to_string(),
+-                }),
+-            })
+-        })
+-        .expect("the dock unit should succeed");
+-
+-    storage
+-        .transaction(game_id, tx_token(), |tx| tx.clear_dock())
+-        .expect("the clearing unit should succeed");
+-
+-    let stored = storage
+-        .docks()
+-        .get(game_id)
+-        .expect("the dock read should succeed")
+-        .expect("a Game holds one dock record");
+-    assert_eq!(
+-        stored,
+-        DockRecord::default(),
+-        "the record stays with no offered set and no Options failure"
+-    );
+-}
+-
+ // CASE options-failure-keeps-set: the Options-failure-only write replaces the Options failure and keeps the offered set
+ #[test]
+ fn the_options_failure_only_write_keeps_the_offered_set() {
+diff --git a/tests/storage/world_storage.rs b/tests/storage/world_storage.rs
+index 1e4c8d79..10a10b43 100644
+--- a/tests/storage/world_storage.rs
++++ b/tests/storage/world_storage.rs
+@@ -698,19 +698,6 @@ fn test_sqlite_seed_world_keeps_id_and_dependents() {
+     assert_eq!(characters[0].id, "elena_voss");
+ }
+ 
+-#[test]
+-fn test_sqlite_get_world_by_id() {
+-    let storage = create_test_storage(1);
+-
+-    let world_card = make_test_world("sql_by_id", "By ID");
+-    let map = make_test_map("sql_map", "SQL Map");
+-    let world_id = storage.seed_world(&world_card, &map).unwrap();
+-
+-    let result = storage.get_world_by_id(world_id).unwrap();
+-    assert!(result.is_some());
+-    assert_eq!(result.unwrap().world_card.key, "sql_by_id");
+-}
+-
+ #[test]
+ fn test_sqlite_delete_world_blocked_by_games() {
+     let storage = create_test_storage(1);

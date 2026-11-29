@@ -18,3 +18,7 @@ Low. The map write must fail after the World write succeeded, for example on a f
 
 - `update_world` writes the World row and the map row in one transaction, as `write_world` does.
 - A test makes the map write fail and finds the World row unchanged.
+
+## Comments
+
+- 2026-11-29 (ambition audit): a property test that fails today, and a fix. `prop_a_failed_map_write_leaves_the_world_row_unchanged` (`tests/storage/world_storage.rs`) in `03-bugs-to-properties/properties.patch` of [the ambition audit](../assets/ambition-audit-2026-11-28/README.md). It makes the map write fail with a SQLite trigger. Shrunk counterexample: the World name is "Aaax", and "Aaa" was expected. `03-bugs-to-properties/fix-08.patch` puts both writes in one transaction. The fix passed only in one run together with `fix-15.patch`, not alone. The same defect is storage-04 in [invariant-audit ticket 07](../../wayfinder-maps/invariant-audit/issues/07-task-all-or-nothing-world-edit-and-reset.md). Whichever lands first, write one line in the other.

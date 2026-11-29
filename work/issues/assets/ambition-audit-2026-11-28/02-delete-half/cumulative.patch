@@ -1,0 +1,2494 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 1492a053..34b9b5c9 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -175,10 +175,9 @@ Interactive fiction/text adventure engine in Rust. HTTP server with HTMX dashboa
+     - `text_check_service.rs` — TextCheckService orchestrator for text checking
+     - `world_catalogue.rs` — World catalogue — world CRUD orchestration at the application layer.
+     - **agents/**
+-      - `mod.rs` — Agent hooks: the hook traits and the AgentRunner
++      - `mod.rs` — Agent hooks: the Agent of each hook and the AgentRunner
+       - `room_context.rs` — The room context of an Agent prompt: the current Room, the Characters present and the recent history
+       - `runner.rs` — Agent runner: the Agents of each hook, built from their configuration
+-      - `trait_def.rs` — Agent hook traits: one trait per hook, each giving its own kind of result
+       - **memory/**
+         - `agent.rs` — Story memory writer implementation.
+         - `mod.rs` — Story memory writer — writes the memory entries of the Messages that leave the history.
+diff --git a/Cargo.lock b/Cargo.lock
+index 3a16c7d9..ff62a607 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -585,7 +585,6 @@ dependencies = [
+  "http",
+  "libc",
+  "once_cell",
+- "parking_lot",
+  "playwright-rs",
+  "proptest",
+  "pulldown-cmark",
+diff --git a/Cargo.toml b/Cargo.toml
+index b201a969..d44abdf9 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -25,7 +25,6 @@ rusqlite = { version = "0.34", features = ["bundled"] }
+ uuid = { version = "1.16", features = ["v4", "v5", "serde"] }
+ tracing-appender = "0.2"
+ tracing = "0.1"
+-parking_lot = "0.12"
+ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ askama = "0.15"
+ regex = "1.11"
+diff --git a/docs/diataxis/explanation/agent_system_design.md b/docs/diataxis/explanation/agent_system_design.md
+index 2114e8cb..b2a6f8c3 100644
+--- a/docs/diataxis/explanation/agent_system_design.md
++++ b/docs/diataxis/explanation/agent_system_design.md
+@@ -5,7 +5,7 @@ title: Agent System Design
+ 
+ ## The agent abstraction
+ 
+-The trait-plus-runner shape keeps the Job indifferent to which optional Agents exist. Adding an agent of a known type is a wiring change in bootstrap. A new agent type also needs an arm in `AgentRunner::from_configs`. Removing one is removing it from the runner. None of these changes require editing the Job itself.
++The runner keeps the Job indifferent to which optional Agents exist. The runner holds one concrete Agent per hook, because each hook has exactly one Agent type. Turning an Agent on or off is a config change. A second Agent type for one hook needs a change to the runner's field type and a new arm in `AgentRunner::from_configs`. That cost is the price of holding concrete types. None of these changes require editing the Job itself.
+ 
+ Each Agent gives one kind of result, and each kind of result has one landing. The compiler rejects an Agent whose answer the hook cannot save.
+ 
+diff --git a/docs/diataxis/reference/narrative/agent_system.md b/docs/diataxis/reference/narrative/agent_system.md
+index 0f88e5f7..8864910a 100644
+--- a/docs/diataxis/reference/narrative/agent_system.md
++++ b/docs/diataxis/reference/narrative/agent_system.md
+@@ -5,8 +5,7 @@ title: Agent System
+ 
+ ## Overview
+ 
+-An **agent** is any type implementing one of the hook traits: `BeforeNarrationAgent`,
+-`AfterNarrationAgent` or `EndOfJobAgent`. The Agent type in `AppSettings` gives the
++An **agent** is the one type that runs at a hook. The Agent type in `AppSettings` gives the
+ hook of an optional Agent. Optional Agents are loaded from `AppSettings` at startup
+ and registered in `AgentRunner`. The engine works with **zero optional agents**.
+ 
+diff --git a/scripts/validate_feature_spec.py b/scripts/validate_feature_spec.py
+index 0b1bc48f..bbe8511c 100644
+--- a/scripts/validate_feature_spec.py
++++ b/scripts/validate_feature_spec.py
+@@ -81,7 +81,7 @@ TAG_EXEMPT_FILES = {
+ 
+ # Pins the requires_migration quarantine: the count may only go down, and a
+ # migration cleanup lowers it deliberately.
+-REQUIRES_MIGRATION_TEST_COUNT = 67
++REQUIRES_MIGRATION_TEST_COUNT = 53
+ 
+ 
+ def parse_spec_scenarios(spec_path: Path) -> set[str]:
+diff --git a/src/adapters/driven/storage/changes.rs b/src/adapters/driven/storage/changes.rs
+index 9f82d1bd..3ccbeb56 100644
+--- a/src/adapters/driven/storage/changes.rs
++++ b/src/adapters/driven/storage/changes.rs
+@@ -149,14 +149,12 @@ impl ChangeCounters {
+             StorageCall::CountGamesUsingPreset
+             | StorageCall::CountSavedGames
+             | StorageCall::DocksGet
+-            | StorageCall::GetCharacter
+             | StorageCall::GetGame
+             | StorageCall::GetLlmMessage
+             | StorageCall::GetPersona
+             | StorageCall::GetPreset
+             | StorageCall::GetSettings
+             | StorageCall::GetWorld
+-            | StorageCall::GetWorldById
+             | StorageCall::ListCharacters
+             | StorageCall::ListGames
+             | StorageCall::ListLatestLlmMessages
+@@ -191,9 +189,7 @@ impl ChangeCounters {
+             | TxWrite::SetSwipeState
+             | TxWrite::InsertMemoryEntries
+             | TxWrite::SetActiveSwipe => &[ChangeKind::STORY],
+-            TxWrite::PutDock | TxWrite::PutOptionsFailure | TxWrite::ClearDock => {
+-                &[ChangeKind::OPTIONS]
+-            }
++            TxWrite::PutDock | TxWrite::PutOptionsFailure => &[ChangeKind::OPTIONS],
+             TxWrite::SetGameFailure => &[ChangeKind::BUSY_STATE],
+             TxWrite::InsertGame | TxWrite::DeleteGame | TxWrite::SetGameConfig => {
+                 &[ChangeKind::GAMES]
+diff --git a/src/adapters/driven/storage/characters.rs b/src/adapters/driven/storage/characters.rs
+index ff0d6ddc..e49b4c1c 100644
+--- a/src/adapters/driven/storage/characters.rs
++++ b/src/adapters/driven/storage/characters.rs
+@@ -26,27 +26,6 @@ impl Storage {
+         })
+     }
+ 
+-    pub fn get_character(
+-        &self,
+-        world_id: i64,
+-        key: &str,
+-    ) -> Result<Option<CharacterCard>, EngineError> {
+-        self.with_backend_mut(StorageCall::GetCharacter, |backend| match backend {
+-            Backend::Sqlite { pool } => {
+-                let conn = pool.conn();
+-                let mut stmt = conn.prepare(
+-                    "SELECT id, key, world_id, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory, triggers, relationships, created_at, updated_at FROM characters WHERE world_id = ? AND key = ?",
+-                ).db_context("Failed to prepare the character read")?;
+-                let result = stmt.query_row(rusqlite::params![world_id, key], DbCharacter::from_row);
+-                match result {
+-                    Ok(db_char) => Ok(Some(db_char.to_card()?)),
+-                    Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+-                    Err(e) => Err(e).db_context("Failed to read the character"),
+-                }
+-            }
+-        })
+-    }
+-
+     pub fn seed_character(&self, world_id: i64, card: &CharacterCard) -> Result<(), EngineError> {
+         self.with_backend_mut(StorageCall::SeedCharacter, |backend| match backend {
+             Backend::Sqlite { pool } => {
+diff --git a/src/adapters/driven/storage/characters_tests.rs b/src/adapters/driven/storage/characters_tests.rs
+index c0a628e0..8c83ffcc 100644
+--- a/src/adapters/driven/storage/characters_tests.rs
++++ b/src/adapters/driven/storage/characters_tests.rs
+@@ -23,26 +23,6 @@ fn test_list_characters_seeded() {
+     assert_eq!(characters[0].sheet.name, "Test Character");
+ }
+ 
+-#[test]
+-fn test_get_character_found() {
+-    let (storage, world_id) = storage_with_world();
+-    let card = test_character_card("char1", "Character One");
+-    storage.seed_character(world_id, &card).unwrap();
+-
+-    let result = storage.get_character(world_id, "char1").unwrap();
+-    assert!(result.is_some());
+-    let retrieved = result.unwrap();
+-    assert_eq!(retrieved.id, "char1");
+-    assert_eq!(retrieved.sheet.name, "Character One");
+-}
+-
+-#[test]
+-fn test_get_character_not_found() {
+-    let storage = Storage::new_in_memory();
+-    let result = storage.get_character(1, "nonexistent").unwrap();
+-    assert!(result.is_none());
+-}
+-
+ #[test]
+ fn test_seed_character_sqlite() {
+     let storage = sqlite_storage().unwrap();
+@@ -53,9 +33,9 @@ fn test_seed_character_sqlite() {
+     let card = test_character_card("sqlite_char", "SQLite Character");
+     storage.seed_character(1, &card).unwrap();
+ 
+-    let retrieved = storage.get_character(1, "sqlite_char").unwrap();
+-    assert!(retrieved.is_some());
+-    let card = retrieved.unwrap();
++    let characters = storage.list_characters(1).unwrap();
++    assert_eq!(characters.len(), 1);
++    let card = &characters[0];
+     assert_eq!(card.id, "sqlite_char");
+     assert_eq!(card.sheet.name, "SQLite Character");
+ 
+@@ -88,18 +68,6 @@ fn test_list_characters_failure() {
+     assert!(result.is_err());
+ }
+ 
+-#[test]
+-fn test_get_character_failure() {
+-    let (storage, handle) = Storage::new_in_memory().with_test_failures();
+-    handle.set(
+-        StorageCall::GetCharacter,
+-        TestOverride::config("get failed"),
+-    );
+-
+-    let result = storage.get_character(1, "char");
+-    assert!(result.is_err());
+-}
+-
+ #[test]
+ fn test_seed_character_failure() {
+     let (storage, handle) = Storage::new_in_memory().with_test_failures();
+diff --git a/src/adapters/driven/storage/core.rs b/src/adapters/driven/storage/core.rs
+index 3a436c83..467c59a4 100644
+--- a/src/adapters/driven/storage/core.rs
++++ b/src/adapters/driven/storage/core.rs
+@@ -36,14 +36,12 @@ pub enum StorageCall {
+     DeletePreset,
+     DeleteWorld,
+     DocksGet,
+-    GetCharacter,
+     GetGame,
+     GetLlmMessage,
+     GetPersona,
+     GetPreset,
+     GetSettings,
+     GetWorld,
+-    GetWorldById,
+     ListCharacters,
+     ListGames,
+     ListLatestLlmMessages,
+diff --git a/src/adapters/driven/storage/transaction.rs b/src/adapters/driven/storage/transaction.rs
+index 67da8689..d0209a7f 100644
+--- a/src/adapters/driven/storage/transaction.rs
++++ b/src/adapters/driven/storage/transaction.rs
+@@ -31,7 +31,6 @@ pub enum TxWrite {
+     SetGameConfig,
+     PutDock,
+     PutOptionsFailure,
+-    ClearDock,
+ }
+ 
+ /// The capability a unit of record writes needs. Its constructor is crate-only, so a
+@@ -356,14 +355,6 @@ impl<'a> Tx<'a> {
+         })
+     }
+ 
+-    /// The row stays, with no offered set and no Options failure: a Game holds one dock
+-    /// record.
+-    pub fn clear_dock(&mut self) -> Result<(), EngineError> {
+-        self.write(TxWrite::ClearDock, |conn, game| {
+-            Self::write_dock(conn, game, &DockRecord::default())
+-        })
+-    }
+-
+     fn write_dock(
+         conn: &rusqlite::Connection,
+         game: GameId,
+diff --git a/src/adapters/driven/storage/worlds.rs b/src/adapters/driven/storage/worlds.rs
+index d094efbf..0533cda9 100644
+--- a/src/adapters/driven/storage/worlds.rs
++++ b/src/adapters/driven/storage/worlds.rs
+@@ -300,12 +300,6 @@ impl Storage {
+         })
+     }
+ 
+-    pub fn get_world_by_id(&self, id: i64) -> Result<Option<WorldWithMap>, EngineError> {
+-        self.with_backend_mut(StorageCall::GetWorldById, |backend| match backend {
+-            Backend::Sqlite { pool } => Self::read_world_with_map(&pool.conn(), "WHERE id = ?", id),
+-        })
+-    }
+-
+     /// World and map are read with separate statements: `DbWorld` reads by
+     /// column name, `DbMap` positionally within its own result set.
+     fn read_world_with_map(
+diff --git a/src/application/agents/memory/agent.rs b/src/application/agents/memory/agent.rs
+index 326a4817..6d9614e9 100644
+--- a/src/application/agents/memory/agent.rs
++++ b/src/application/agents/memory/agent.rs
+@@ -5,7 +5,6 @@ use std::sync::Arc;
+ 
+ use crate::application::agents::memory::parser::MemoryEntriesAnswer;
+ use crate::application::agents::memory::prompt::StoryMemoryPrompt;
+-use crate::application::agents::trait_def::BeforeNarrationAgent;
+ use crate::application::llm_recorder::LlmCallRecorder;
+ use crate::application::ports::llm_provider::AGENT_STORY_MEMORY;
+ use crate::domain::model::agent::StoryMemoryHookInput;
+@@ -23,14 +22,14 @@ impl StoryMemoryWriter {
+     pub fn new(recorder: Arc<LlmCallRecorder>) -> Self {
+         Self { recorder }
+     }
+-}
+ 
+-impl BeforeNarrationAgent for StoryMemoryWriter {
+-    fn name(&self) -> &str {
++    pub fn name(&self) -> &str {
+         AGENT_STORY_MEMORY
+     }
+ 
+-    fn run(
++    /// On `Ok` the entries are never empty, and they carry the ranges the engine set:
++    /// together they cover the Messages of the input with no gap.
++    pub fn run(
+         &self,
+         input: &StoryMemoryHookInput,
+         call: &CallSettings,
+diff --git a/src/application/agents/memory/agent_tests.rs b/src/application/agents/memory/agent_tests.rs
+index 0b6250fe..a08177be 100644
+--- a/src/application/agents/memory/agent_tests.rs
++++ b/src/application/agents/memory/agent_tests.rs
+@@ -7,7 +7,6 @@ use serde_json::json;
+ use crate::adapters::driven::storage::Storage;
+ use crate::application::agents::memory::agent::StoryMemoryWriter;
+ use crate::application::agents::memory::parser::SCENE_STARTS_FORMAT;
+-use crate::application::agents::trait_def::BeforeNarrationAgent;
+ use crate::domain::model::agent::{Cast, Role, StoryMemoryHookInput};
+ use crate::domain::model::game::GameId;
+ use crate::domain::model::history_cut::LeavingMessages;
+diff --git a/src/application/agents/mod.rs b/src/application/agents/mod.rs
+index 0986641c..c31cc812 100644
+--- a/src/application/agents/mod.rs
++++ b/src/application/agents/mod.rs
+@@ -1,15 +1,13 @@
+ //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
+-//! Agent hooks: the hook traits and the AgentRunner
++//! Agent hooks: the Agent of each hook and the AgentRunner
+ 
+ pub mod memory;
+ pub mod options;
+ pub mod quantifier;
+ pub mod room_context;
+ pub mod runner;
+-pub mod trait_def;
+ 
+ pub use runner::AgentRunner;
+-pub use trait_def::{AfterNarrationAgent, BeforeNarrationAgent, EndOfJobAgent};
+ 
+ #[cfg(test)]
+ mod runner_tests;
+diff --git a/src/application/agents/options/agent.rs b/src/application/agents/options/agent.rs
+index 6a874726..3d653a1c 100644
+--- a/src/application/agents/options/agent.rs
++++ b/src/application/agents/options/agent.rs
+@@ -7,7 +7,6 @@ use crate::error::EngineError;
+ use crate::domain::model::agent::{AgentSettings, HookInput, OfferedSet};
+ 
+ use crate::application::agents::options::utils::orchestration::generate_options;
+-use crate::application::agents::trait_def::EndOfJobAgent;
+ use crate::application::llm_recorder::LlmCallRecorder;
+ use crate::application::ports::llm_provider::AGENT_OPTIONS;
+ 
+@@ -20,14 +19,16 @@ impl OptionsGeneratorAgent {
+     pub fn new(recorder: Arc<LlmCallRecorder>) -> Self {
+         Self { recorder }
+     }
+-}
+ 
+-impl EndOfJobAgent for OptionsGeneratorAgent {
+-    fn name(&self) -> &str {
++    pub fn name(&self) -> &str {
+         AGENT_OPTIONS
+     }
+ 
+-    fn run(&self, input: &HookInput, settings: &AgentSettings) -> Result<OfferedSet, EngineError> {
++    pub fn run(
++        &self,
++        input: &HookInput,
++        settings: &AgentSettings,
++    ) -> Result<OfferedSet, EngineError> {
+         let options = generate_options(input, self.recorder.as_ref(), settings)?;
+         Ok(OfferedSet(options))
+     }
+diff --git a/src/application/agents/options/agent_tests.rs b/src/application/agents/options/agent_tests.rs
+index f7b17346..eedd668a 100644
+--- a/src/application/agents/options/agent_tests.rs
++++ b/src/application/agents/options/agent_tests.rs
+@@ -5,7 +5,6 @@ use std::sync::Arc;
+ 
+ use crate::adapters::driven::storage::Storage;
+ use crate::application::agents::options::agent::OptionsGeneratorAgent;
+-use crate::application::agents::trait_def::EndOfJobAgent;
+ use crate::domain::model::agent::{AgentSettings, HookInput, Role, WorldView};
+ use crate::domain::model::character::CharacterCard;
+ use crate::domain::model::state::message_types::{MessageType, StoryRow};
+diff --git a/src/application/agents/quantifier/agent.rs b/src/application/agents/quantifier/agent.rs
+index 0d9b475f..8d94057c 100644
+--- a/src/application/agents/quantifier/agent.rs
++++ b/src/application/agents/quantifier/agent.rs
+@@ -7,7 +7,6 @@ use crate::error::EngineError;
+ use crate::domain::model::agent::{AgentSettings, HookInput};
+ use crate::domain::model::quantifier::QuantifierResult;
+ 
+-use crate::application::agents::trait_def::AfterNarrationAgent;
+ use crate::application::llm_recorder::LlmCallRecorder;
+ use crate::application::ports::llm_provider::AGENT_QUANTIFIER;
+ 
+@@ -23,14 +22,12 @@ impl QuantifierAgent {
+     pub fn new(recorder: Arc<LlmCallRecorder>) -> Self {
+         Self { recorder }
+     }
+-}
+ 
+-impl AfterNarrationAgent for QuantifierAgent {
+-    fn name(&self) -> &str {
++    pub fn name(&self) -> &str {
+         AGENT_QUANTIFIER
+     }
+ 
+-    fn run(
++    pub fn run(
+         &self,
+         input: &HookInput,
+         settings: &AgentSettings,
+diff --git a/src/application/agents/quantifier/agent_tests.rs b/src/application/agents/quantifier/agent_tests.rs
+index 92ce0e56..742ae2a3 100644
+--- a/src/application/agents/quantifier/agent_tests.rs
++++ b/src/application/agents/quantifier/agent_tests.rs
+@@ -4,7 +4,6 @@ use std::collections::HashMap;
+ use std::sync::Arc;
+ 
+ use crate::application::agents::quantifier::agent::QuantifierAgent;
+-use crate::application::agents::trait_def::AfterNarrationAgent;
+ use crate::domain::model::agent::{AgentSettings, HookInput, Role, WorldView};
+ use crate::domain::model::quantifier::QuantifierResult;
+ use crate::domain::model::character::CharacterCard;
+diff --git a/src/application/agents/runner.rs b/src/application/agents/runner.rs
+index 0b78b475..39e9cec8 100644
+--- a/src/application/agents/runner.rs
++++ b/src/application/agents/runner.rs
+@@ -5,7 +5,6 @@ use std::sync::Arc;
+ 
+ use crate::application::agents::options::agent::OptionsGeneratorAgent;
+ use crate::application::agents::quantifier::agent::QuantifierAgent;
+-use crate::application::agents::trait_def::{AfterNarrationAgent, EndOfJobAgent};
+ use crate::application::llm_recorder::LlmCallRecorder;
+ use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput};
+ use crate::domain::model::quantifier::QuantifierResult;
+@@ -13,8 +12,8 @@ use crate::error::EngineError;
+ 
+ #[derive(Debug, Default)]
+ pub struct AgentRunner {
+-    after_narration: Option<Box<dyn AfterNarrationAgent>>,
+-    end_of_job: Option<Box<dyn EndOfJobAgent>>,
++    after_narration: Option<QuantifierAgent>,
++    end_of_job: Option<OptionsGeneratorAgent>,
+ }
+ 
+ impl AgentRunner {
+@@ -40,7 +39,7 @@ impl AgentRunner {
+             match config.agent_type.as_str() {
+                 "quantifier" => {
+                     let agent = QuantifierAgent::new(Arc::clone(&quantifier_recorder));
+-                    if runner.after_narration.replace(Box::new(agent)).is_some() {
++                    if runner.after_narration.replace(agent).is_some() {
+                         tracing::warn!(
+                             "A second after-narration Agent config replaces the first: {}",
+                             config.name
+@@ -49,7 +48,7 @@ impl AgentRunner {
+                 }
+                 "options" => {
+                     let agent = OptionsGeneratorAgent::new(Arc::clone(&options_recorder));
+-                    if runner.end_of_job.replace(Box::new(agent)).is_some() {
++                    if runner.end_of_job.replace(agent).is_some() {
+                         tracing::warn!(
+                             "A second end-of-Job Agent config replaces the first: {}",
+                             config.name
+diff --git a/src/application/agents/trait_def.rs b/src/application/agents/trait_def.rs
+deleted file mode 100644
+index 3bc1ac80..00000000
+--- a/src/application/agents/trait_def.rs
++++ /dev/null
+@@ -1,33 +0,0 @@
+-//! [DOC: docs/diataxis/reference/narrative/agent_system.md]
+-//! Agent hook traits: one trait per hook, each giving its own kind of result
+-
+-use crate::domain::model::agent::{AgentSettings, HookInput, StoryMemoryHookInput, OfferedSet};
+-use crate::domain::model::generation_parameters::CallSettings;
+-use crate::domain::model::quantifier::QuantifierResult;
+-use crate::domain::model::memory_entry::MemoryEntry;
+-use crate::error::EngineError;
+-
+-pub trait BeforeNarrationAgent: Send + Sync + std::fmt::Debug {
+-    fn name(&self) -> &str;
+-    /// On `Ok` the entries are never empty, and they carry the ranges the engine set:
+-    /// together they cover the Messages of the input with no gap.
+-    fn run(
+-        &self,
+-        input: &StoryMemoryHookInput,
+-        call: &CallSettings,
+-    ) -> Result<Vec<MemoryEntry>, EngineError>;
+-}
+-
+-pub trait AfterNarrationAgent: Send + Sync + std::fmt::Debug {
+-    fn name(&self) -> &str;
+-    fn run(
+-        &self,
+-        input: &HookInput,
+-        settings: &AgentSettings,
+-    ) -> Result<QuantifierResult, EngineError>;
+-}
+-
+-pub trait EndOfJobAgent: Send + Sync + std::fmt::Debug {
+-    fn name(&self) -> &str;
+-    fn run(&self, input: &HookInput, settings: &AgentSettings) -> Result<OfferedSet, EngineError>;
+-}
+diff --git a/src/application/pipeline/job.rs b/src/application/pipeline/job.rs
+index d107eab3..a2891bc1 100644
+--- a/src/application/pipeline/job.rs
++++ b/src/application/pipeline/job.rs
+@@ -10,7 +10,7 @@ use crate::adapters::driven::storage::stories::STORY_LIMIT;
+ use crate::adapters::driven::storage::Storage;
+ use crate::application::prompt_preset_service::PromptPresetService;
+ use crate::application::agents::runner::AgentRunner;
+-use crate::application::agents::trait_def::BeforeNarrationAgent;
++use crate::application::agents::memory::agent::StoryMemoryWriter;
+ use crate::application::generation::gate::{
+     AcceptedJob, GameWriter, JobFailure, JobWriter, OptionsResult, NotAccepted, SavedText,
+ };
+@@ -46,7 +46,7 @@ pub struct JobDeps {
+     pub narrator: Arc<Narrator>,
+     pub agent_runner: Arc<AgentRunner>,
+     /// Outside the agent config: no setting turns the story memory off.
+-    pub story_memory_writer: Arc<dyn BeforeNarrationAgent>,
++    pub story_memory_writer: Arc<StoryMemoryWriter>,
+     pub storage: Arc<Storage>,
+     pub tasks: Arc<JobTasks>,
+     pub pause: Arc<AutoplayPause>,
+@@ -71,7 +71,7 @@ pub struct Job {
+     writer: JobWriter,
+     narrator: Arc<Narrator>,
+     agent_runner: Arc<AgentRunner>,
+-    story_memory_writer: Arc<dyn BeforeNarrationAgent>,
++    story_memory_writer: Arc<StoryMemoryWriter>,
+     presets: PromptPresetService,
+     storage: Arc<Storage>,
+ }
+diff --git a/src/domain/model/action.rs b/src/domain/model/action.rs
+index 991c5654..f1730fcd 100644
+--- a/src/domain/model/action.rs
++++ b/src/domain/model/action.rs
+@@ -41,10 +41,6 @@ impl Action {
+         }
+     }
+ 
+-    pub fn is_steering(&self) -> bool {
+-        matches!(self, Self::Guide(_) | Self::Impersonate(_))
+-    }
+-
+     /// True for slash commands the engine itself handles. These bypass the
+     /// player-input text check; unknown slash commands stay `FreeAction` and
+     /// are checked like ordinary player text.
+diff --git a/src/domain/model/action_tests.rs b/src/domain/model/action_tests.rs
+index 59c4d196..16f42430 100644
+--- a/src/domain/model/action_tests.rs
++++ b/src/domain/model/action_tests.rs
+@@ -132,21 +132,6 @@ fn test_parse_slash_after_leading_whitespace_is_recognized() {
+     );
+ }
+ 
+-#[test]
+-fn test_is_steering_true_for_guide_and_impersonate() {
+-    assert!(Action::Guide(String::new()).is_steering());
+-    assert!(Action::Impersonate(None).is_steering());
+-    assert!(Action::Impersonate(Some("be brave".to_string())).is_steering());
+-}
+-
+-#[test]
+-fn test_is_steering_false_for_free_action() {
+-    assert!(!Action::FreeAction(String::new()).is_steering());
+-    assert!(!Action::FreeAction("/shrug".to_string()).is_steering());
+-    assert!(!Action::FreeAction("look around".to_string()).is_steering());
+-    assert!(!Action::Options.is_steering());
+-}
+-
+ #[test]
+ fn test_parse_options_command_no_argument() {
+     assert_eq!(Action::parse("/options"), Action::Options);
+diff --git a/src/domain/model/message.rs b/src/domain/model/message.rs
+index a78c7745..9f025cdb 100644
+--- a/src/domain/model/message.rs
++++ b/src/domain/model/message.rs
+@@ -81,10 +81,6 @@ impl Message {
+         self.swipes.get(self.active_swipe_index)
+     }
+ 
+-    fn active_swipe_mut(&mut self) -> Option<&mut Swipe> {
+-        self.swipes.get_mut(self.active_swipe_index)
+-    }
+-
+     pub fn text(&self) -> &str {
+         self.active_swipe().map(|s| s.text.as_str()).unwrap_or("")
+     }
+@@ -121,13 +117,6 @@ impl Message {
+         self.active_swipe_index = index;
+     }
+ 
+-    pub fn update_active_swipe_text(&mut self, new_text: impl Into<String>) {
+-        let new_text = new_text.into();
+-        if let Some(swipe) = self.active_swipe_mut() {
+-            swipe.text = new_text;
+-        }
+-    }
+-
+     pub(crate) fn from_db(
+         id: u64,
+         message_type: MessageType,
+@@ -154,25 +143,3 @@ impl Message {
+         }
+     }
+ }
+-
+-impl Message {
+-    #[cfg(test)]
+-    pub(crate) fn set_event_header(&mut self, header: Option<String>) {
+-        if let Some(swipe) = self.active_swipe_mut() {
+-            swipe.event_header = header;
+-        }
+-    }
+-
+-    pub fn set_stored_inputs(
+-        &mut self,
+-        impersonated: bool,
+-        guide_text: Option<String>,
+-        impersonate_direction: Option<String>,
+-    ) {
+-        if let Some(swipe) = self.active_swipe_mut() {
+-            swipe.impersonated = impersonated;
+-            swipe.guide_text = guide_text;
+-            swipe.impersonate_direction = impersonate_direction;
+-        }
+-    }
+-}
+diff --git a/src/domain/model/message_tests.rs b/src/domain/model/message_tests.rs
+index 47193c34..a48696df 100644
+--- a/src/domain/model/message_tests.rs
++++ b/src/domain/model/message_tests.rs
+@@ -30,13 +30,6 @@ fn test_message_new_sets_fields() {
+     assert_eq!(msg.event_header(), Some("Event"));
+ }
+ 
+-#[test]
+-fn test_message_text_roundtrip() {
+-    let mut msg = message("Original", MessageType::Narration);
+-    msg.update_active_swipe_text("Updated".to_string());
+-    assert_eq!(msg.text(), "Updated");
+-}
+-
+ #[test]
+ fn test_message_new_generates_timestamp() {
+     let before = chrono::Utc::now();
+@@ -47,21 +40,6 @@ fn test_message_new_generates_timestamp() {
+     assert!(msg.timestamp <= after);
+ }
+ #[test]
+-fn test_message_set_event_header() {
+-    let mut msg = message_with_event_header(
+-        "Test narration",
+-        MessageType::Narration,
+-        Some("Original Event"),
+-    );
+-    assert_eq!(msg.event_header(), Some("Original Event"));
+-
+-    msg.set_event_header(Some("New Event".to_string()));
+-    assert_eq!(msg.event_header(), Some("New Event"));
+-
+-    msg.set_event_header(None);
+-    assert_eq!(msg.event_header(), None);
+-}
+-#[test]
+ fn test_message_from_db() {
+     let timestamp = chrono::Utc::now();
+     let msg = Message::from_db(
+@@ -96,9 +74,7 @@ fn test_message_swipe_fields_roundtrip() {
+     assert_eq!(msg.event_header(), Some("EventY"));
+ 
+     msg.set_active_swipe(0);
+-    msg.update_active_swipe_text("Updated original");
+-    assert_eq!(msg.text(), "Updated original");
+-    assert_eq!(msg.swipes[0].text, "Updated original");
++    assert_eq!(msg.text(), "Original text");
+ }
+ 
+ #[test]
+@@ -132,18 +108,3 @@ fn test_is_guided_truth_table() {
+         Some("as the player")
+     );
+ }
+-
+-#[test]
+-fn test_set_stored_inputs_on_active_swipe() {
+-    let mut msg = message("n", MessageType::Narration);
+-    msg.set_stored_inputs(false, Some("steer".to_string()), None);
+-    assert!(msg.is_guided());
+-
+-    msg.set_stored_inputs(true, None, Some("as the player".to_string()));
+-    assert!(msg.impersonated());
+-    assert!(!msg.is_guided());
+-
+-    msg.set_stored_inputs(false, None, None);
+-    assert!(!msg.impersonated());
+-    assert_eq!(msg.guide_text(), None);
+-}
+diff --git a/src/test_support/fixtures.rs b/src/test_support/fixtures.rs
+index 553ee2b5..e6246557 100644
+--- a/src/test_support/fixtures.rs
++++ b/src/test_support/fixtures.rs
+@@ -52,13 +52,6 @@ impl TestWorld {
+             ..Default::default()
+         }
+     }
+-
+-    pub fn with_rule(rule: &str) -> WorldCard {
+-        WorldCard {
+-            global_rules: vec![rule.to_string()],
+-            ..Self::minimal()
+-        }
+-    }
+ }
+ 
+ pub struct TestPersona;
+@@ -321,15 +314,6 @@ impl TestCharacterSheet {
+     }
+ }
+ 
+-pub fn create_test_world() -> WorldCard {
+-    WorldCard {
+-        key: "test".to_string(),
+-        name: "Test Realm".to_string(),
+-        description: "A small testing kingdom".to_string(),
+-        ..Default::default()
+-    }
+-}
+-
+ pub fn create_test_map() -> MapDef {
+     let mut room1_exits = HashMap::new();
+     room1_exits.insert(Direction::North, "room2".to_string());
+diff --git a/src/test_support/test_data_builder.rs b/src/test_support/test_data_builder.rs
+index cd7b0d12..1a6cfc0e 100644
+--- a/src/test_support/test_data_builder.rs
++++ b/src/test_support/test_data_builder.rs
+@@ -189,15 +189,7 @@ impl TestData {
+         )
+     }
+ 
+-    pub fn find_character(&self, id: &str) -> Option<&CharacterCard> {
+-        self.characters.iter().find(|n| n.id == id)
+-    }
+-
+     pub fn world_key(&self) -> String {
+         self.world.key.clone()
+     }
+-
+-    pub fn player_name(&self) -> String {
+-        self.persona.sheet.name.clone()
+-    }
+ }
+diff --git a/tests/http/actions.rs b/tests/http/actions.rs
+index 732722a3..d25bb61b 100644
+--- a/tests/http/actions.rs
++++ b/tests/http/actions.rs
+@@ -8,12 +8,14 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
+ use chronicler_engine::adapters::driving::http::AppState;
+ 
+ use chronicler_engine::domain::model::agent::Role;
++use chronicler_engine::domain::model::map::{MapDef, Room};
++use chronicler_engine::domain::model::message::Message;
+ use chronicler_engine::domain::model::settings::{AppSettings, TextCheckMode, TextCheckSettings};
+-use chronicler_engine::domain::model::map::Room;
+ use chronicler_engine::domain::model::state::message_types::MessageType;
++use chronicler_engine::domain::model::trigger::ComparisonOperator;
+ use chronicler_engine::test_support::{
+     active_game_of, analysis_report, configured_runner_without, empty_sqlite_storage,
+-    ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
++    ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap,
+ };
+ 
+ use crate::support::app_wiring::{
+@@ -26,10 +28,86 @@ use crate::support::http_fixtures::{
+     break_start_room, corrupt_start_state, room_header_of, story_of, OFFERED_SET,
+ };
+ use crate::support::http_requests::{
+-    fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, post_action_check,
+-    post_form, response_body, wait_settled, post_on_last_message, fetch_part,
++    assert_answers_nothing, fetch_busy_status, fetch_part, fetch_status_label, post_action,
++    post_action_check, post_form, post_on_last_message, response_body, wait_settled,
+ };
+ 
++/// Sends one Action, checks that the server took it, and waits for its Job to settle.
++async fn act(app: &axum::Router, state: &AppState, command: &str) {
++    let resp = post_action(app, command).await;
++    assert!(
++        resp.status().is_success(),
++        "the Action {command:?} is accepted"
++    );
++    assert!(
++        wait_settled(state, 2000).await,
++        "the Action {command:?} settles"
++    );
++}
++
++async fn assert_ready(app: &axum::Router, why: &str) {
++    assert_eq!(fetch_status_label(app).await, "Ready", "{why}");
++}
++
++fn of_type(messages: &[Message], kind: MessageType) -> Vec<&Message> {
++    messages.iter().filter(|m| m.message_type == kind).collect()
++}
++
++fn characters_present(state: &AppState) -> Vec<String> {
++    state
++        .game_view_query
++        .get_debug_state(active_game_of(state))
++        .expect("get_debug_state should succeed")
++        .characters_present
++}
++
++/// An app whose World holds `characters` and whose model follows `model`.
++fn app_with_characters(
++    characters: Vec<chronicler_engine::domain::model::character::CharacterCard>,
++    model: ScriptedModel,
++) -> (axum::Router, AppState) {
++    TestAppBuilder::default_test()
++        .data(
++            TestDataBuilder::default_test()
++                .characters(characters)
++                .build(),
++        )
++        .model(Arc::new(model))
++        .build_with_state()
++}
++
++/// A Character with one one-shot Trigger that fires on the first meeting.
++fn first_meeting_character(
++    id: &str,
++    name: &str,
++) -> chronicler_engine::domain::model::character::CharacterCard {
++    TestCharacter::with_times_met_trigger(id, name, ComparisonOperator::Eq, 0)
++}
++
++/// An app on the two-room test map whose model follows `model`.
++fn app_on_two_rooms(map: MapDef, model: ScriptedModel) -> (axum::Router, AppState) {
++    TestAppBuilder::default_test()
++        .data(TestDataBuilder::default_test().map(map).build())
++        .model(Arc::new(model))
++        .build_with_state()
++}
++
++fn last_narration_id(state: &AppState) -> u64 {
++    story_of(state)
++        .iter()
++        .rfind(|m| m.message_type == MessageType::Narration)
++        .expect("the Action appends a Narration")
++        .id
++}
++
++fn current_room_id(state: &AppState) -> String {
++    state
++        .game_view_query
++        .get_debug_state(active_game_of(state))
++        .expect("get_debug_state should succeed")
++        .current_room_id
++}
++
+ // [docs/specs/actions.md] SCENARIO: 1.1
+ #[tokio::test]
+ async fn test_action_succeeds_one_narration_idle_http() {
+@@ -42,16 +120,10 @@ async fn test_action_succeeds_one_narration_idle_http() {
+     assert!(wait_settled(&state, 2000).await, "action should complete");
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
++    let inputs = of_type(&messages, MessageType::Input);
+     assert_eq!(inputs.len(), 1, "one Input");
+     assert_eq!(inputs[0].text(), "look");
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert_eq!(
+         narrations.len(),
+         2,
+@@ -61,11 +133,7 @@ async fn test_action_succeeds_one_narration_idle_http() {
+         narrations.last().map(|m| m.text()),
+         Some("You see a small wooden room.")
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "action should finish in the Idle state"
+-    );
++    assert_ready(&app, "action should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.2
+@@ -75,9 +143,7 @@ async fn test_input_persisted_before_narration_http() {
+         ScriptedModel::new().turn("It is a small wooden room."),
+     ));
+ 
+-    let resp = post_action(&app, "examine the room").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "examine the room").await;
+ 
+     let messages = story_of(&state);
+     let input_idx = messages
+@@ -94,107 +160,51 @@ async fn test_input_persisted_before_narration_http() {
+     );
+     assert_eq!(messages[input_idx].text(), "examine the room");
+     assert_eq!(messages[narration_idx].text(), "It is a small wooden room.");
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "input persistence should finish in the Idle state"
+-    );
++    assert_ready(&app, "input persistence should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.4
+ #[tokio::test]
+ async fn test_quantifier_character_fires_trigger_http() {
+-    use chronicler_engine::domain::model::character::CharacterCard;
+-    use chronicler_engine::domain::model::trigger::{
+-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+-    };
+-
+-    let character = CharacterCard {
+-        id: "character_1".to_string(),
+-        sheet: chronicler_engine::test_support::TestPersona::standard().sheet,
+-        inventory: vec![],
+-        triggers: vec![Trigger {
+-            requirement: TriggerRequirement {
+-                operator: ComparisonOperator::Eq,
+-                threshold: 0,
+-            },
+-            narration: TriggerNarration {
+-                name: "Greeting".to_string(),
+-                narration_prompt: "The Character greets you warmly.".to_string(),
+-            },
+-            repeat: false,
+-            room_id: None,
+-        }],
+-        relationships: vec![],
+-    };
+-    let data = TestDataBuilder::default_test()
+-        .characters(vec![character])
+-        .build();
+-
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("The main narration.")
+-                .after_narration(analysis_report(&["character_1"], None))
+-                .event_narration("The Character greets you warmly.")
+-                .after_narration(analysis_report(&["character_1"], None)),
+-        ))
+-        .build_with_state();
++    let (app, state) = app_with_characters(
++        vec![first_meeting_character("character_1", "Character One")],
++        ScriptedModel::new()
++            .narration("The main narration.")
++            .after_narration(analysis_report(&["character_1"], None))
++            .event_narration("The Character greets you warmly.")
++            .after_narration(analysis_report(&["character_1"], None)),
++    );
+ 
+-    let resp = post_action(&app, "enter the shop").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "enter the shop").await;
+ 
+     let messages = story_of(&state);
+-    let has_event = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .any(|m| m.event_header().is_some());
+-    assert!(has_event, "trigger should fire (event_header set)");
+-    let narration_count = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .count();
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert!(
+-        narration_count >= 2,
+-        "main + trigger continuation narrations, got {narration_count}"
++        narrations.iter().any(|m| m.event_header().is_some()),
++        "trigger should fire (event_header set)"
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "trigger action should finish in the Idle state"
++    assert!(
++        narrations.len() >= 2,
++        "main + trigger continuation narrations, got {}",
++        narrations.len()
+     );
++    assert_ready(&app, "trigger action should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.7
+ #[tokio::test]
+ async fn test_no_trigger_character_produces_narration_no_event_http() {
+-    use chronicler_engine::test_support::TestCharacter;
+-
+-    let character = TestCharacter::named("bartender", "Bartender");
+-    let data = TestDataBuilder::default_test()
+-        .characters(vec![character])
+-        .build();
+-
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("The bartender nods.")
+-                .after_narration(analysis_report(&["bartender"], None)),
+-        ))
+-        .build_with_state();
++    let (app, state) = app_with_characters(
++        vec![TestCharacter::named("bartender", "Bartender")],
++        ScriptedModel::new()
++            .narration("The bartender nods.")
++            .after_narration(analysis_report(&["bartender"], None)),
++    );
+ 
+-    let resp = post_action(&app, "talk to bartender").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await, "action should complete");
++    act(&app, &state, "talk to bartender").await;
+ 
+     let messages = story_of(&state);
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert!(!narrations.is_empty(), "should have at least one Narration");
+     for n in &narrations {
+         assert!(
+@@ -203,71 +213,36 @@ async fn test_no_trigger_character_produces_narration_no_event_http() {
+             n.event_header()
+         );
+     }
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "no-trigger action should finish in the Idle state"
+-    );
++    assert_ready(&app, "no-trigger action should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.8
+ #[tokio::test]
+ async fn test_trigger_does_not_refire_on_second_encounter_http() {
+-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
+-    use chronicler_engine::test_support::TestCharacter;
+-
+-    let shopkeeper = TestCharacter::with_times_met_trigger(
+-        "shopkeeper",
+-        "Shopkeeper Sarah",
+-        ComparisonOperator::Eq,
+-        0,
+-    );
+-    let data = TestDataBuilder::default_test()
+-        .characters(vec![shopkeeper])
+-        .build();
+-
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("The shopkeeper greets you.")
+-                .after_narration(analysis_report(&["shopkeeper"], None))
+-                .event_narration("The shopkeeper greets you.")
+-                .after_narration(analysis_report(&["shopkeeper"], None))
+-                .narration("The shopkeeper greets you again.")
+-                .after_narration(analysis_report(&["shopkeeper"], None)),
+-        ))
+-        .build_with_state();
+-
+-    let resp = post_action(&app, "talk to shopkeeper").await;
+-    assert!(resp.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "first action should complete"
++    let (app, state) = app_with_characters(
++        vec![first_meeting_character("shopkeeper", "Shopkeeper Sarah")],
++        ScriptedModel::new()
++            .narration("The shopkeeper greets you.")
++            .after_narration(analysis_report(&["shopkeeper"], None))
++            .event_narration("The shopkeeper greets you.")
++            .after_narration(analysis_report(&["shopkeeper"], None))
++            .narration("The shopkeeper greets you again.")
++            .after_narration(analysis_report(&["shopkeeper"], None)),
+     );
+ 
+-    let resp = post_action(&app, "talk to shopkeeper").await;
+-    assert!(resp.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "second action should complete"
+-    );
++    act(&app, &state, "talk to shopkeeper").await;
++    act(&app, &state, "talk to shopkeeper").await;
+ 
+     let messages = story_of(&state);
+-    let trigger_narrations = messages
++    let trigger_narrations = of_type(&messages, MessageType::Narration)
+         .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+         .filter(|m| m.event_header().is_some())
+         .count();
+     assert!(
+         trigger_narrations <= 1,
+         "one-shot trigger should fire at most once, got {trigger_narrations} trigger narrations"
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "second encounter should finish in the Idle state"
+-    );
++    assert_ready(&app, "second encounter should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.5
+@@ -275,20 +250,14 @@ async fn test_trigger_does_not_refire_on_second_encounter_http() {
+ async fn test_empty_command_continuation_no_input_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("The scene continues.")));
+ 
+-    let resp = post_action(&app, "").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "").await;
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert!(inputs.is_empty(), "empty input should not add Input");
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    assert!(
++        of_type(&messages, MessageType::Input).is_empty(),
++        "empty input should not add Input"
++    );
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert_eq!(
+         narrations.len(),
+         2,
+@@ -298,33 +267,21 @@ async fn test_empty_command_continuation_no_input_http() {
+         narrations.last().map(|m| m.text()),
+         Some("The scene continues.")
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "continuation should finish in the Idle state"
+-    );
++    assert_ready(&app, "continuation should finish in the Idle state").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.6
+ #[tokio::test]
+ async fn test_trigger_continuation_reruns_quantifier_detects_new_character_http() {
+-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
+-    use chronicler_engine::test_support::TestCharacter;
+-
+     // evaluate_triggers iterates every world Character, not just characters_present, so the
+     // shopkeeper's times_met trigger fires the continuation.
+-    let shopkeeper = TestCharacter::with_times_met_trigger(
+-        "shopkeeper",
+-        "Shopkeeper Sarah",
+-        ComparisonOperator::Eq,
+-        0,
+-    );
+-    let gabriella = TestCharacter::named("gabriella", "Gabriella");
+-    let data = chronicler_engine::test_support::TestDataBuilder::default_test()
+-        .characters(vec![shopkeeper, gabriella])
++    let data = TestDataBuilder::default_test()
++        .characters(vec![
++            first_meeting_character("shopkeeper", "Shopkeeper Sarah"),
++            TestCharacter::named("gabriella", "Gabriella"),
++        ])
+         .room_character("gabriella")
+         .build();
+-
+     let (app, state) = TestAppBuilder::default_test()
+         .data(data)
+         .model(Arc::new(
+@@ -336,9 +293,7 @@ async fn test_trigger_continuation_reruns_quantifier_detects_new_character_http(
+         ))
+         .build_with_state();
+ 
+-    let resp = post_action(&app, "enter shop").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await, "action should complete");
++    act(&app, &state, "enter shop").await;
+ 
+     let debug = state
+         .game_view_query
+@@ -371,21 +326,16 @@ async fn test_nonexistent_room_sets_failed_status_http() {
+         .build_with_state();
+     break_start_room(&storage, active_game_of(&state), "non_existent_room");
+ 
+-    let resp = post_action(&app, "look").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "look").await;
+ 
+     let status = fetch_busy_status(&app).await;
+     assert!(
+         status.contains("The room non_existent_room is not on the map."),
+         "the failure names the invalid room, got: {status}"
+     );
+-    let narrations = story_of(&state)
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .count();
+     assert_eq!(
+-        narrations, 1,
++        of_type(&story_of(&state), MessageType::Narration).len(),
++        1,
+         "the Action in an invalid room appends no Narration beyond the opening"
+     );
+ }
+@@ -395,9 +345,7 @@ async fn test_nonexistent_room_sets_failed_status_http() {
+ async fn test_failing_narrator_sets_failed_status_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().failed(Role::Narrator)));
+ 
+-    let resp = post_action(&app, "look").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "look").await;
+ 
+     let status = fetch_busy_status(&app).await;
+     let message = status_error_message(&status);
+@@ -407,46 +355,15 @@ async fn test_failing_narrator_sets_failed_status_http() {
+ // [docs/specs/actions.md] SCENARIO: 2.4
+ #[tokio::test]
+ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
+-    use chronicler_engine::domain::model::character::CharacterCard;
+-    use chronicler_engine::domain::model::trigger::{
+-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+-    };
+-
+-    let character = CharacterCard {
+-        id: "character_1".to_string(),
+-        sheet: chronicler_engine::test_support::TestPersona::standard().sheet,
+-        inventory: vec![],
+-        triggers: vec![Trigger {
+-            requirement: TriggerRequirement {
+-                operator: ComparisonOperator::Eq,
+-                threshold: 0,
+-            },
+-            narration: TriggerNarration {
+-                name: "Greeting".to_string(),
+-                narration_prompt: "The Character greets you.".to_string(),
+-            },
+-            repeat: false,
+-            room_id: None,
+-        }],
+-        relationships: vec![],
+-    };
+-    let data = TestDataBuilder::default_test()
+-        .characters(vec![character])
+-        .build();
+-
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("Main narration preserved.")
+-                .after_narration(analysis_report(&["character_1"], None))
+-                .failed(Role::Trigger),
+-        ))
+-        .build_with_state();
++    let (app, state) = app_with_characters(
++        vec![first_meeting_character("character_1", "Character One")],
++        ScriptedModel::new()
++            .narration("Main narration preserved.")
++            .after_narration(analysis_report(&["character_1"], None))
++            .failed(Role::Trigger),
++    );
+ 
+-    let resp = post_action(&app, "examine the character").await;
+-    assert!(resp.status().is_success());
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "examine the character").await;
+ 
+     let status = fetch_busy_status(&app).await;
+     assert!(
+@@ -505,72 +422,28 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
+ #[tokio::test]
+ async fn test_quantifier_transport_failure_completes_action_and_keeps_characters_http() {
+     // The quantifier retries once, so a failed analysis fails twice.
+-    assert_quantifier_failure_keeps_characters(Arc::new(
++    let (app, state) = app_with_model(Arc::new(
+         ScriptedModel::new()
+             .narration("The innkeeper glances your way.")
+             .failed(Role::Quantifier)
+             .failed(Role::Quantifier),
+-    ))
+-    .await;
++    ));
++    assert_action_keeps_characters(&app, &state, 2).await;
++    assert_quantifier_banner(&app).await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 2.5
+ #[tokio::test]
+ async fn test_quantifier_unparseable_answer_completes_action_and_keeps_characters_http() {
+     // The quantifier retries once, so an unparseable answer is read twice.
+-    assert_quantifier_failure_keeps_characters(Arc::new(
++    let (app, state) = app_with_model(Arc::new(
+         ScriptedModel::new()
+             .narration("The innkeeper glances your way.")
+             .after_narration("There is no room report in this answer.")
+             .after_narration("There is no room report in this answer."),
+-    ))
+-    .await;
+-}
+-
+-async fn assert_quantifier_failure_keeps_characters(model: Arc<ScriptedModel>) {
+-    let (app, state) = app_with_model(Arc::clone(&model));
+-
+-    let characters_before = state
+-        .game_view_query
+-        .get_debug_state(active_game_of(&state))
+-        .expect("get_debug_state should succeed")
+-        .characters_present;
+-    assert!(
+-        !characters_before.is_empty(),
+-        "the setup must start from a non-empty Character set: {characters_before:?}"
+-    );
+-
+-    let resp = post_action(&app, "look").await;
+-    assert!(resp.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "a quantifier failure must not stop the action"
+-    );
+-
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "the action must finish in the Idle state"
+-    );
+-    let characters_after = state
+-        .game_view_query
+-        .get_debug_state(active_game_of(&state))
+-        .expect("get_debug_state should succeed")
+-        .characters_present;
+-    assert_eq!(
+-        characters_after, characters_before,
+-        "the scene must keep its prior Character set after a quantifier failure"
+-    );
+-    assert_eq!(
+-        llm_call_count(&state, "quantifier"),
+-        2,
+-        "the analysis retries once before it falls back"
+-    );
+-    let banner = fetch_part(&app, "failure-banner").await;
+-    assert!(
+-        banner.contains("Quantifier failed"),
+-        "the failure banner must name the Quantifier: {banner}"
+-    );
++    ));
++    assert_action_keeps_characters(&app, &state, 2).await;
++    assert_quantifier_banner(&app).await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 2.7
+@@ -581,42 +454,42 @@ async fn test_action_without_a_quantifier_agent_keeps_characters_http() {
+         AppSettings::default(),
+         |recorder| configured_runner_without(recorder, "quantifier"),
+     );
++    assert_action_keeps_characters(&app, &state, 0).await;
++}
+ 
+-    let characters_before = state
+-        .game_view_query
+-        .get_debug_state(active_game_of(&state))
+-        .expect("get_debug_state should succeed")
+-        .characters_present;
++/// One Action "look" ends Ready, keeps the Character set it started from, and makes
++/// `quantifier_calls` quantifier calls.
++async fn assert_action_keeps_characters(
++    app: &axum::Router,
++    state: &AppState,
++    quantifier_calls: usize,
++) {
++    let characters_before = characters_present(state);
+     assert!(
+         !characters_before.is_empty(),
+         "the setup must start from a non-empty Character set: {characters_before:?}"
+     );
+ 
+-    let resp = post_action(&app, "look").await;
+-    assert!(resp.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the action must complete with no Quantifier Agent"
+-    );
++    act(app, state, "look").await;
+ 
++    assert_ready(app, "the action must finish in the Idle state").await;
+     assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "the action must finish in the Idle state"
++        characters_present(state),
++        characters_before,
++        "the scene must keep its prior Character set"
+     );
+-    let characters_after = state
+-        .game_view_query
+-        .get_debug_state(active_game_of(&state))
+-        .expect("get_debug_state should succeed")
+-        .characters_present;
+     assert_eq!(
+-        characters_after, characters_before,
+-        "the scene must keep its prior Character set with no Quantifier Agent"
++        llm_call_count(state, "quantifier"),
++        quantifier_calls,
++        "the analysis retries once before it falls back; no Quantifier Agent makes no call"
+     );
+-    assert_eq!(
+-        llm_call_count(&state, "quantifier"),
+-        0,
+-        "no Quantifier Agent makes no quantifier call"
++}
++
++async fn assert_quantifier_banner(app: &axum::Router) {
++    let banner = fetch_part(app, "failure-banner").await;
++    assert!(
++        banner.contains("Quantifier failed"),
++        "the failure banner must name the Quantifier: {banner}"
+     );
+ }
+ 
+@@ -641,11 +514,7 @@ async fn test_delayed_llm_completes_without_deadlock_http() {
+         wait_settled(&state, 2000).await,
+         "a held LLM call should complete once released"
+     );
+-    assert_eq!(
+-        fetch_status_label(&app).await,
+-        "Ready",
+-        "status should not be Busy"
+-    );
++    assert_ready(&app, "status should not be Busy").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 6.1
+@@ -661,32 +530,19 @@ async fn test_three_actions_in_sequence_http() {
+     ));
+ 
+     for command in ["examine room", "look around", "check inventory"] {
+-        let resp = post_action(&app, command).await;
+-        assert!(resp.status().is_success(), "action {command} should accept");
+-        assert!(
+-            wait_settled(&state, 2000).await,
+-            "action '{command}' should complete"
+-        );
++        act(&app, &state, command).await;
+     }
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
++    let inputs: Vec<_> = of_type(&messages, MessageType::Input)
+         .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert_eq!(inputs.len(), 3, "should have 3 Input entries");
+-    assert_eq!(inputs[0].text(), "examine room");
+-    assert_eq!(inputs[1].text(), "look around");
+-    assert_eq!(inputs[2].text(), "check inventory");
+-
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
++        .map(|m| m.text())
+         .collect();
++    assert_eq!(inputs, ["examine room", "look around", "check inventory"]);
++    let narrations = of_type(&messages, MessageType::Narration).len();
+     assert!(
+-        narrations.len() >= 3,
+-        "should have at least 3 Narration entries, got {}",
+-        narrations.len()
++        narrations >= 3,
++        "should have at least 3 Narration entries, got {narrations}"
+     );
+ }
+ 
+@@ -702,30 +558,20 @@ async fn test_sequential_execute_retry_execute_http() {
+             .after_narration(analysis_report(&[], None)),
+     ));
+ 
+-    let _ = post_action(&app, "examine room").await;
+-    assert!(wait_settled(&state, 2000).await, "action A should complete");
+-
+-    let resp = post_on_last_message(&app, "/swipe/new").await;
+-    assert_eq!(resp.status(), StatusCode::OK);
+-    assert!(wait_settled(&state, 2000).await, "retry A should complete");
+-
+-    let _ = post_action(&app, "look around").await;
+-    assert!(wait_settled(&state, 2000).await, "action B should complete");
++    act(&app, &state, "examine room").await;
++    retry_last(&app, &state).await;
++    act(&app, &state, "look around").await;
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert_eq!(inputs.len(), 2, "should have 2 Input entries");
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    assert_eq!(
++        of_type(&messages, MessageType::Input).len(),
++        2,
++        "should have 2 Input entries"
++    );
++    let narrations = of_type(&messages, MessageType::Narration).len();
+     assert!(
+-        narrations.len() >= 2,
+-        "should have at least 2 Narration entries, got {}",
+-        narrations.len()
++        narrations >= 2,
++        "should have at least 2 Narration entries, got {narrations}"
+     );
+ }
+ 
+@@ -741,21 +587,21 @@ async fn test_async_action_sequence_then_retry_http() {
+             .after_narration(analysis_report(&[], None)),
+     ));
+ 
+-    let _ = post_action(&app, "hello").await;
+-    assert!(wait_settled(&state, 2000).await);
+-    let _ = post_action(&app, "examine room").await;
+-    assert!(wait_settled(&state, 2000).await);
++    act(&app, &state, "hello").await;
++    act(&app, &state, "examine room").await;
++    retry_last(&app, &state).await;
+ 
+-    let resp = post_on_last_message(&app, "/swipe/new").await;
+-    assert_eq!(resp.status(), StatusCode::OK);
+-    assert!(wait_settled(&state, 2000).await, "retry should complete");
++    assert_eq!(
++        of_type(&story_of(&state), MessageType::Input).len(),
++        2,
++        "should have 2 Input entries"
++    );
++}
+ 
+-    let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert_eq!(inputs.len(), 2, "should have 2 Input entries");
++async fn retry_last(app: &axum::Router, state: &AppState) {
++    let resp = post_on_last_message(app, "/swipe/new").await;
++    assert_eq!(resp.status(), StatusCode::OK);
++    assert!(wait_settled(state, 2000).await, "retry should complete");
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.9
+@@ -763,41 +609,25 @@ async fn test_async_action_sequence_then_retry_http() {
+ async fn test_slash_impersonate_produces_input_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You say hello.")));
+ 
+-    let resp = post_action(&app, "/impersonate hello").await;
+-    assert!(resp.status().is_success(), "/impersonate should accept");
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "impersonate action should complete"
+-    );
++    act(&app, &state, "/impersonate hello").await;
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
++    let inputs = of_type(&messages, MessageType::Input);
+     assert_eq!(
+         inputs.len(),
+         1,
+         "impersonate should produce exactly one Input entry"
+     );
+-
+-    let raw_command: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input && m.text().contains("/impersonate hello"))
+-        .collect();
+-    assert_eq!(
+-        raw_command.len(),
+-        0,
++    assert!(
++        !inputs[0].text().contains("/impersonate hello"),
+         "impersonate should not persist the raw command as an Input entry"
+     );
+-
+-    let input_entry = inputs.first().expect("exactly one Input entry");
+     assert!(
+-        input_entry.impersonated(),
++        inputs[0].impersonated(),
+         "the impersonate flag must be stored on the swipe"
+     );
+     assert_eq!(
+-        input_entry.impersonate_direction(),
++        inputs[0].impersonate_direction(),
+         Some("hello"),
+         "the impersonate direction must be stored on the swipe"
+     );
+@@ -808,21 +638,10 @@ async fn test_slash_impersonate_produces_input_http() {
+ async fn test_bare_slash_impersonate_produces_input_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You say hello.")));
+ 
+-    let resp = post_action(&app, "/impersonate").await;
+-    assert!(
+-        resp.status().is_success(),
+-        "a bare /impersonate should accept"
+-    );
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the bare impersonate should complete"
+-    );
++    act(&app, &state, "/impersonate").await;
+ 
+     let messages = story_of(&state);
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
++    let inputs = of_type(&messages, MessageType::Input);
+     assert_eq!(inputs.len(), 1, "one Input entry: {messages:?}");
+     let input = inputs[0];
+     assert_eq!(input.text(), "You say hello.");
+@@ -832,7 +651,7 @@ async fn test_bare_slash_impersonate_produces_input_http() {
+         None,
+         "a bare /impersonate stores no direction"
+     );
+-    assert_eq!(fetch_status_label(&app).await, "Ready");
++    assert_ready(&app, "the bare impersonate ends Ready").await;
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.10
+@@ -840,33 +659,20 @@ async fn test_bare_slash_impersonate_produces_input_http() {
+ async fn test_slash_guide_does_not_persist_input_http() {
+     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You look around.")));
+ 
+-    let resp = post_action(&app, "/guide look around").await;
+-    assert!(resp.status().is_success(), "/guide should accept");
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "guide action should complete"
+-    );
++    act(&app, &state, "/guide look around").await;
+ 
+     let messages = story_of(&state);
+-    let narrations: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Narration)
+-        .collect();
++    let narrations = of_type(&messages, MessageType::Narration);
+     assert_eq!(
+         narrations.len(),
+         2,
+         "the guide appends its Narration after the opening"
+     );
+-
+-    let inputs: Vec<_> = messages
+-        .iter()
+-        .filter(|m| m.message_type == MessageType::Input)
+-        .collect();
+-    assert_eq!(inputs.len(), 0, "guide should not persist an Input entry");
+-
+-    let narration = narrations
+-        .last()
+-        .expect("the guide appends a Narration after the opening");
++    assert!(
++        of_type(&messages, MessageType::Input).is_empty(),
++        "guide should not persist an Input entry"
++    );
++    let narration = narrations[1];
+     assert_eq!(
+         narration.guide_text(),
+         Some("look around"),
+@@ -898,82 +704,54 @@ async fn test_slash_command_bypasses_text_check_http() {
+         settings,
+     );
+ 
+-    let resp = post_action_check(&app, "/guide look at the casle").await;
+-    assert_answers_nothing(resp).await;
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "guide action should complete"
+-    );
+-
+-    // The /guide leg above already wrote story text, so this /options dispatch
++    // The /guide leg writes story text, so the /options dispatch after it
+     // passes the check that needs a story with text to work from.
+-    let resp = post_action_check(&app, "/options").await;
+-    assert_answers_nothing(resp).await;
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "/options action should complete"
+-    );
++    for command in ["/guide look at the casle", "/options"] {
++        let resp = post_action_check(&app, command).await;
++        assert_answers_nothing(resp).await;
++        assert!(
++            wait_settled(&state, 2000).await,
++            "{command} should complete"
++        );
++    }
+ 
+     let resp = post_action_check(&app, "look at the casle").await;
+     assert!(resp.status().is_success());
+-    let body = axum::body::to_bytes(resp.into_body(), 8192).await.unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
++    let body = response_body(resp).await;
+     assert!(
+-        body_str.contains("text-check-preview"),
+-        "plain input should surface the text-check preview: {body_str}"
++        body.contains("text-check-preview"),
++        "plain input should surface the text-check preview: {body}"
+     );
+ }
+ 
+ // [docs/specs/actions.md] SCENARIO: 1.14
+ #[tokio::test]
+ async fn test_moving_narration_shows_the_room_it_arrives_in_http() {
+-    let storage = Arc::new(empty_sqlite_storage());
+-    let data = TestDataBuilder::default_test()
+-        .map(TestMap::two_rooms("room_1", "room2"))
+-        .build();
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .storage(Arc::clone(&storage))
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("You walk north into the next room.")
+-                .after_narration(analysis_report(&[], Some("room2")))
+-                .narration("You look around the new room.")
+-                .after_narration(analysis_report(&[], None)),
+-        ))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "walk north").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the Action that moves the player should complete"
++    let (app, state) = app_on_two_rooms(
++        TestMap::two_rooms("room_1", "room2"),
++        ScriptedModel::new()
++            .narration("You walk north into the next room.")
++            .after_narration(analysis_report(&[], Some("room2")))
++            .narration("You look around the new room.")
++            .after_narration(analysis_report(&[], None)),
+     );
+ 
++    act(&app, &state, "walk north").await;
++
+     let messages = story_of(&state);
+-    let narration = messages
+-        .iter()
+-        .rfind(|m| m.message_type == MessageType::Narration)
+-        .expect("the Action appends a Narration");
+     assert_eq!(
+-        room_header_of(&state, narration.id).as_deref(),
++        room_header_of(&state, last_narration_id(&state)).as_deref(),
+         Some("Room room2"),
+         "the Narration that moved the player shows the room it arrived in"
+     );
+-    let input = messages
+-        .iter()
+-        .find(|m| m.message_type == MessageType::Input)
+-        .expect("the Action appends a player input");
++    let input = of_type(&messages, MessageType::Input)[0];
+     assert_eq!(
+         room_header_of(&state, input.id),
+         None,
+         "the player input that leaves a room shows no room"
+     );
+ 
+-    assert!(post_action(&app, "look").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the later, stationary Action should complete"
+-    );
++    act(&app, &state, "look").await;
+ 
+     let messages = story_of(&state);
+     let later: Vec<_> = messages
+@@ -993,43 +771,18 @@ async fn test_moving_narration_shows_the_room_it_arrives_in_http() {
+     );
+ }
+ 
+-fn last_narration_id(state: &AppState) -> u64 {
+-    story_of(state)
+-        .iter()
+-        .rfind(|m| m.message_type == MessageType::Narration)
+-        .expect("the Action appends a Narration")
+-        .id
+-}
+-
+-fn current_room_id(state: &AppState) -> String {
+-    state
+-        .game_view_query
+-        .get_debug_state(active_game_of(state))
+-        .expect("get_debug_state should succeed")
+-        .current_room_id
+-}
+-
+ // [docs/specs/actions.md] SCENARIO: 1.15
+ #[tokio::test]
+ async fn test_narration_that_names_the_current_room_shows_no_room_http() {
+-    let data = TestDataBuilder::default_test()
+-        .map(TestMap::two_rooms("room_1", "room2"))
+-        .build();
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("You look around.")
+-                .after_narration(analysis_report(&[], Some("room_1"))),
+-        ))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "look around").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the Action should complete"
++    let (app, state) = app_on_two_rooms(
++        TestMap::two_rooms("room_1", "room2"),
++        ScriptedModel::new()
++            .narration("You look around.")
++            .after_narration(analysis_report(&[], Some("room_1"))),
+     );
+ 
++    act(&app, &state, "look around").await;
++
+     assert_eq!(current_room_id(&state), "room_1", "the player did not move");
+     assert_eq!(
+         room_header_of(&state, last_narration_id(&state)),
+@@ -1062,11 +815,7 @@ async fn test_two_added_rooms_with_the_same_name_show_one_room_name_http() {
+         start.movement.current_room_id = seeded_room.id.clone();
+     });
+ 
+-    assert!(post_action(&app, "walk on").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the Action should complete"
+-    );
++    act(&app, &state, "walk on").await;
+ 
+     let room_id = current_room_id(&state);
+     assert!(
+@@ -1094,22 +843,15 @@ async fn test_a_move_between_two_map_rooms_with_the_same_name_shows_no_room_http
+     let mut map = TestMap::two_rooms("room_1", "room2");
+     let shared_name = map.overworld.regions[0].rooms[0].name.clone();
+     map.overworld.regions[0].rooms[1].name = shared_name;
+-    let data = TestDataBuilder::default_test().map(map).build();
+-    let (app, state) = TestAppBuilder::default_test()
+-        .data(data)
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .narration("You walk north.")
+-                .after_narration(analysis_report(&[], Some("room2"))),
+-        ))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "walk north").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 2000).await,
+-        "the Action should complete"
++    let (app, state) = app_on_two_rooms(
++        map,
++        ScriptedModel::new()
++            .narration("You walk north.")
++            .after_narration(analysis_report(&[], Some("room2"))),
+     );
+ 
++    act(&app, &state, "walk north").await;
++
+     assert_eq!(current_room_id(&state), "room2", "the player moved");
+     assert_eq!(
+         room_header_of(&state, last_narration_id(&state)),
+@@ -1160,10 +902,9 @@ async fn test_missing_persona_answers_500_with_the_missing_data_line_http() {
+         !body.contains(raw),
+         "the unreadable error text stays out of the answer: {body}"
+     );
+-
+-    let after = story_of(&state).len();
+     assert_eq!(
+-        after, before,
++        story_of(&state).len(),
++        before,
+         "the refused Action gains no Message, so the story log keeps its entries"
+     );
+ 
+diff --git a/tests/http/requires_migration/connections.rs b/tests/http/requires_migration/connections.rs
+index ba74682c..3248cd49 100644
+--- a/tests/http/requires_migration/connections.rs
++++ b/tests/http/requires_migration/connections.rs
+@@ -40,30 +40,6 @@ async fn test_add_connection_openrouter() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_set_narrator() {
+-    let _guard = SettingsTestGuard::new();
+-    let app = TestAppBuilder::default_app();
+-
+-    let req = Request::builder()
+-        .uri("/connections/set-narrator")
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("connection_id=openrouter-euryale"))
+-        .unwrap();
+-    let response = app.clone().oneshot(req).await.unwrap();
+-
+-    assert_answers_nothing(response).await;
+-    let body_str = settings_panel(&app).await;
+-    assert!(
+-        body_str.contains(r#"<option value="openrouter-euryale" selected>"#),
+-        "Expected euryale selected as Narrator: {body_str}"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_set_quantifier() {
+     let _guard = SettingsTestGuard::new();
+diff --git a/tests/http/requires_migration/debug.rs b/tests/http/requires_migration/debug.rs
+index 31fd8b35..faf0deaa 100644
+--- a/tests/http/requires_migration/debug.rs
++++ b/tests/http/requires_migration/debug.rs
+@@ -110,27 +110,6 @@ async fn test_debug_state_endpoint_includes_all_documented_fields() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_debug_is_busy_returns_false_by_default() {
+-    let app = TestAppBuilder::default_app();
+-
+-    let req = Request::builder()
+-        .uri("/debug/is_busy")
+-        .body(Body::empty())
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert!(response.status().is_success());
+-    let body = axum::body::to_bytes(response.into_body(), 64)
+-        .await
+-        .unwrap();
+-    assert_eq!(
+-        &body[..],
+-        b"false",
+-        "is_busy should return 'false' by default"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_debug_backend_returns_json() {
+     let app = TestAppBuilder::default_app();
+diff --git a/tests/http/requires_migration/fragment.rs b/tests/http/requires_migration/fragment.rs
+index a9f1f32a..7103d40d 100644
+--- a/tests/http/requires_migration/fragment.rs
++++ b/tests/http/requires_migration/fragment.rs
+@@ -8,19 +8,13 @@ use axum::{
+ };
+ use tower::util::ServiceExt;
+ 
+-use chronicler_engine::domain::model::agent::Role;
+-use chronicler_engine::test_support::{
+-    active_game_of, analysis_report, empty_sqlite_storage, ScriptedModel,
+-};
++use chronicler_engine::test_support::{analysis_report, empty_sqlite_storage, ScriptedModel};
+ use chronicler_engine::TestAppBuilder;
+ 
+-use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
+ use chronicler_engine::adapters::driving::http::AppState;
+ 
+ use crate::support::app_wiring::app_with_model;
+-use crate::support::http_requests::{
+-    fetch_answer, fetch_part, post_action, post_empty, post_on_last_message, wait_settled,
+-};
++use crate::support::http_requests::{fetch_part, post_action, wait_settled};
+ use crate::TEST_PERSONA;
+ 
+ fn one_turn_app() -> (axum::Router, AppState) {
+@@ -119,36 +113,6 @@ async fn test_header_fragment_displays_game_title() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_action_handler_accepts_command() {
+-    let (app, state) = one_turn_app();
+-
+-    let req = Request::builder()
+-        .uri("/action")
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("command=look"))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert!(response.status().is_success());
+-    let body = axum::body::to_bytes(response.into_body(), 1024)
+-        .await
+-        .unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
+-    assert!(
+-        body_str.is_empty(),
+-        "an accepted command answers nothing: {body_str}"
+-    );
+-    assert!(
+-        wait_settled(&state, 1000).await,
+-        "the accepted Action's Job should settle"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_action_handler_empty_command() {
+     let (app, state) = one_turn_app();
+@@ -198,97 +162,6 @@ async fn test_reset_busy_handler() {
+     assert!(body_str.contains("reset"));
+ }
+ 
+-#[tokio::test]
+-async fn test_edit_history_handler_success() {
+-    let (app, state) = TestAppBuilder::default_test().build_with_state();
+-
+-    let entry_id = state
+-        .game_view_query
+-        .story_messages(active_game_of(&state))
+-        .unwrap()
+-        .last()
+-        .unwrap()
+-        .id;
+-
+-    let req = Request::builder()
+-        .uri(format!("/history/{entry_id}"))
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("text=Edited+text"))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert_eq!(response.status(), StatusCode::OK);
+-    let body = axum::body::to_bytes(response.into_body(), 1024)
+-        .await
+-        .unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
+-    assert!(body_str.is_empty(), "an edit answers nothing: {body_str}");
+-}
+-
+-#[tokio::test]
+-async fn test_edit_history_handler_not_found() {
+-    let app = TestAppBuilder::default_app();
+-
+-    let req = Request::builder()
+-        .uri("/history/999")
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("text=Edited text"))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert_eq!(
+-        response.status(),
+-        StatusCode::BAD_REQUEST,
+-        "a Message the story does not hold is a refused edit"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_delete_history_handler_success() {
+-    // The story keeps its opening, so the Message the delete removes is the Job's
+-    // Narration.
+-    let (app, state) = one_turn_app();
+-    assert!(post_action(&app, "look").await.status().is_success());
+-    assert!(wait_settled(&state, 1000).await, "the turn should settle");
+-    assert!(
+-        fetch_part(&app, "story-log")
+-            .await
+-            .contains("You look around.")
+-    );
+-
+-    let response = post_on_last_message(&app, "/history/delete").await;
+-
+-    assert_eq!(response.status(), StatusCode::OK);
+-
+-    let body = fetch_part(&app, "story-log").await;
+-    assert!(
+-        !body.contains("You look around."),
+-        "Log entry should be deleted from rendered story log"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_delete_history_handler_empty() {
+-    // A Game holds its opening Narration, and the delete keeps the last Message.
+-    let app = TestAppBuilder::default_app();
+-
+-    let response = post_on_last_message(&app, "/history/delete").await;
+-
+-    assert_eq!(
+-        response.status(),
+-        StatusCode::BAD_REQUEST,
+-        "a story that holds only its opening Narration refuses the delete"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_action_async_inventory() {
+     let (app, state) = one_turn_app();
+@@ -380,19 +253,6 @@ async fn test_list_games_fragment_escapes_html() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_list_games_fragment_storage_error() {
+-    let storage = Arc::new(empty_sqlite_storage().with_failure(
+-        StorageCall::ListSavedGames,
+-        TestOverride::config("list_games failed"),
+-    ));
+-
+-    let app = TestAppBuilder::default_test().storage(storage).build();
+-
+-    let (status, _body) = fetch_answer(&app, "/screen?parts=games").await;
+-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+-}
+-
+ #[tokio::test]
+ async fn test_list_games_fragment_shows_world_badge() {
+     let storage = Arc::new(empty_sqlite_storage());
+@@ -490,156 +350,6 @@ async fn test_create_game_with_world_key() {
+     assert!(!games.is_empty(), "Should have created at least one game");
+ }
+ 
+-#[tokio::test]
+-async fn test_create_game_with_invalid_world_key() {
+-    let storage = Arc::new(empty_sqlite_storage());
+-    let world_a = chronicler_engine::test_support::TestWorld::minimal();
+-    let map_a = chronicler_engine::test_support::TestMap::single_room("start");
+-    storage.seed_world(&world_a, &map_a).unwrap();
+-    let player = chronicler_engine::test_support::TestPersona::standard();
+-    storage.seed_persona(&player.key, &player).unwrap();
+-
+-    let app = TestAppBuilder::default_test()
+-        .storage(Arc::clone(&storage))
+-        .build();
+-
+-    let req = Request::builder()
+-        .uri("/games")
+-        .method(http::Method::POST)
+-        .header("Content-Type", "application/x-www-form-urlencoded")
+-        .body(Body::from(format!(
+-            "world_key=nonexistent_world&persona_key={TEST_PERSONA}",
+-        )))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-    assert_eq!(
+-        response.status(),
+-        StatusCode::BAD_REQUEST,
+-        "Should return bad_request for non-existent world"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_switch_swipe_handler_success() {
+-    let (app, state) = TestAppBuilder::default_test()
+-        .model(Arc::new(
+-            ScriptedModel::new()
+-                .turn("First.")
+-                .narration("Second.")
+-                .after_narration(analysis_report(&[], None)),
+-        ))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "look").await.status().is_success());
+-    assert!(
+-        wait_settled(&state, 1000).await,
+-        "the Action should complete"
+-    );
+-    assert!(
+-        post_on_last_message(&app, "/swipe/new")
+-            .await
+-            .status()
+-            .is_success()
+-    );
+-    assert!(
+-        wait_settled(&state, 1000).await,
+-        "the Retry should complete"
+-    );
+-
+-    let game = active_game_of(&state);
+-    let entries: Vec<_> = state
+-        .game_view_query
+-        .story_window(game)
+-        .expect("the story reads back")
+-        .entries
+-        .into_iter()
+-        .map(|entry| entry.row)
+-        .collect();
+-    let last = entries.last().expect("the Retry's Narration is the last");
+-    assert_eq!(last.swipe_count, 2, "the Retry appended a Swipe");
+-
+-    let response = post_empty(&app, &format!("/message/{}/swipe/0", last.id)).await;
+-    assert_eq!(response.status(), StatusCode::OK);
+-
+-    let entries: Vec<_> = state
+-        .game_view_query
+-        .story_window(game)
+-        .expect("the story reads back")
+-        .entries
+-        .into_iter()
+-        .map(|entry| entry.row)
+-        .collect();
+-    assert_eq!(
+-        entries
+-            .last()
+-            .expect("the Narration stays last")
+-            .active_swipe_index,
+-        0,
+-        "the switch makes the first Swipe the active one"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_reset_handler_success() {
+-    let app = TestAppBuilder::default_app();
+-
+-    let req = Request::builder()
+-        .uri("/reset")
+-        .method(http::Method::POST)
+-        .body(Body::empty())
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert_eq!(response.status(), StatusCode::OK);
+-    assert!(
+-        response.headers().get("HX-Refresh").is_none(),
+-        "a reset must not reload the page"
+-    );
+-}
+-
+-#[tokio::test]
+-async fn test_switch_swipe_handler_concurrent() {
+-    // The held narrator call is the busy state a swipe switch meets.
+-    let model = Arc::new(ScriptedModel::new().turn("You look around."));
+-    let hold = model.hold(Role::Narrator);
+-    let (app, state) = TestAppBuilder::default_test()
+-        .model(Arc::clone(&model))
+-        .build_with_state();
+-
+-    assert!(post_action(&app, "look").await.status().is_success());
+-    assert!(
+-        hold.wait_started(1000),
+-        "the held narrator call should reach the model"
+-    );
+-    let id = active_game_of(&state).0;
+-
+-    let req = Request::builder()
+-        .uri(format!("/message/{id}/swipe/0"))
+-        .method(http::Method::POST)
+-        .body(Body::empty())
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert_eq!(
+-        response.status(),
+-        StatusCode::CONFLICT,
+-        "a swipe switch while the Game is busy is refused with 409"
+-    );
+-    let body = axum::body::to_bytes(response.into_body(), 8192)
+-        .await
+-        .unwrap();
+-    assert!(
+-        String::from_utf8_lossy(&body).contains("Still thinking..."),
+-        "the answer carries the busy refusal line"
+-    );
+-
+-    hold.release();
+-    assert!(
+-        wait_settled(&state, 1000).await,
+-        "the released Job should complete"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_header_fragment_has_no_hardcoded_connection_status() {
+     let body = fetch_part(&TestAppBuilder::default_app(), "header").await;
+diff --git a/tests/http/requires_migration/text_check.rs b/tests/http/requires_migration/text_check.rs
+index 0bd02617..fc8e03bb 100644
+--- a/tests/http/requires_migration/text_check.rs
++++ b/tests/http/requires_migration/text_check.rs
+@@ -171,34 +171,6 @@ async fn test_action_check_auto_check_disabled() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_action_check_finds_issues() {
+-    let app = TestAppBuilder::default_test()
+-        .settings(text_check_settings(TextCheckMode::Spell))
+-        .build();
+-
+-    let req = Request::builder()
+-        .uri("/action/check")
+-        .method(http::Method::POST)
+-        .header(
+-            http::header::CONTENT_TYPE,
+-            "application/x-www-form-urlencoded",
+-        )
+-        .body(Body::from("command=go+to+the+casle"))
+-        .unwrap();
+-    let response = app.oneshot(req).await.unwrap();
+-
+-    assert!(response.status().is_success());
+-    let body = axum::body::to_bytes(response.into_body(), 4096)
+-        .await
+-        .unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
+-    assert!(
+-        body_str.contains("text-check-preview"),
+-        "Expected preview fragment: {body_str}"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_action_check_no_issues() {
+     let app = TestAppBuilder::default_test()
+diff --git a/tests/http/requires_migration/worlds_fragment_handlers.rs b/tests/http/requires_migration/worlds_fragment_handlers.rs
+index 4e704b61..75696087 100644
+--- a/tests/http/requires_migration/worlds_fragment_handlers.rs
++++ b/tests/http/requires_migration/worlds_fragment_handlers.rs
+@@ -144,32 +144,6 @@ async fn test_create_world_handler_valid_data() {
+     );
+ }
+ 
+-#[tokio::test]
+-async fn test_create_world_handler_invalid_map_json() {
+-    let app = TestAppBuilder::default_app();
+-
+-    let form_data = "key=test&name=Test&description=Test&global_rules=rule1&map_json=invalid_json&scenarios_json=[]";
+-
+-    let req = Request::builder()
+-        .uri("/worlds")
+-        .method(http::Method::POST)
+-        .header("Content-Type", "application/x-www-form-urlencoded")
+-        .body(Body::from(form_data))
+-        .unwrap();
+-
+-    let response = app.oneshot(req).await.unwrap();
+-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+-
+-    let body = axum::body::to_bytes(response.into_body(), 8192)
+-        .await
+-        .unwrap();
+-    let body_str = String::from_utf8_lossy(&body);
+-    assert!(
+-        body_str.contains("Invalid map JSON") || body_str.contains("error"),
+-        "Expected error about invalid JSON: {body_str}"
+-    );
+-}
+-
+ #[tokio::test]
+ async fn test_create_world_handler_invalid_scenarios_json() {
+     let app = TestAppBuilder::default_app();
+diff --git a/tests/storage/changes.rs b/tests/storage/changes.rs
+index 8b158f95..d881778a 100644
+--- a/tests/storage/changes.rs
++++ b/tests/storage/changes.rs
+@@ -55,7 +55,7 @@ fn write_message_with_two_swipe_writes(
+ 
+ /// Every kind of write, each once. `write_case` has no wildcard arm, so a new `TxWrite`
+ /// does not compile until it has a case there, and the slots keep this list whole.
+-const ALL_WRITES: [TxWrite; 14] = [
++const ALL_WRITES: [TxWrite; 13] = [
+     TxWrite::InsertGame,
+     TxWrite::DeleteGame,
+     TxWrite::InsertMessage,
+@@ -68,7 +68,6 @@ const ALL_WRITES: [TxWrite; 14] = [
+     TxWrite::SetGameConfig,
+     TxWrite::PutDock,
+     TxWrite::PutOptionsFailure,
+-    TxWrite::ClearDock,
+     TxWrite::InsertMemoryEntries,
+ ];
+ 
+@@ -93,8 +92,7 @@ fn write_case(write: TxWrite) -> WriteCase {
+         TxWrite::SetGameConfig => (9, &[ChangeKind::GAMES]),
+         TxWrite::PutDock => (10, &[ChangeKind::OPTIONS]),
+         TxWrite::PutOptionsFailure => (11, &[ChangeKind::OPTIONS]),
+-        TxWrite::ClearDock => (12, &[ChangeKind::OPTIONS]),
+-        TxWrite::InsertMemoryEntries => (13, &[ChangeKind::STORY]),
++        TxWrite::InsertMemoryEntries => (12, &[ChangeKind::STORY]),
+     };
+     WriteCase { slot, raises }
+ }
+@@ -137,7 +135,6 @@ fn commit_alone(storage: &Storage, game: GameId, message: u64, write: TxWrite) {
+                 raw: "raw".to_string(),
+             })
+         }),
+-        TxWrite::ClearDock => unit(&|tx| tx.clear_dock()),
+         TxWrite::InsertMemoryEntries => {
+             unit(&|tx| tx.insert_memory_entries(at, &[gate_memory_entry()]))
+         }
+diff --git a/tests/storage/story_storage.rs b/tests/storage/story_storage.rs
+index a08e0de7..42b8160d 100644
+--- a/tests/storage/story_storage.rs
++++ b/tests/storage/story_storage.rs
+@@ -656,39 +656,6 @@ fn the_dock_record_carries_its_options_failure() {
+     assert_eq!(stored.failure, record.failure);
+ }
+ 
+-// CASE story-dock-clear: a cleared dock record keeps its row with no offered set and no Options failure
+-#[test]
+-fn a_cleared_dock_record_keeps_its_row() {
+-    let storage = chronicler_engine::test_support::empty_sqlite_storage();
+-    let game_id = game_without_messages(&storage, "Docked");
+-    storage
+-        .transaction(game_id, tx_token(), |tx| {
+-            tx.put_dock(&DockRecord {
+-                offered: vec!["look around".to_string()],
+-                failure: Some(OptionsFailure {
+-                    reason: "Options generation failed".to_string(),
+-                    raw: "the model wrote no option".to_string(),
+-                }),
+-            })
+-        })
+-        .expect("the dock unit should succeed");
+-
+-    storage
+-        .transaction(game_id, tx_token(), |tx| tx.clear_dock())
+-        .expect("the clearing unit should succeed");
+-
+-    let stored = storage
+-        .docks()
+-        .get(game_id)
+-        .expect("the dock read should succeed")
+-        .expect("a Game holds one dock record");
+-    assert_eq!(
+-        stored,
+-        DockRecord::default(),
+-        "the record stays with no offered set and no Options failure"
+-    );
+-}
+-
+ // CASE options-failure-keeps-set: the Options-failure-only write replaces the Options failure and keeps the offered set
+ #[test]
+ fn the_options_failure_only_write_keeps_the_offered_set() {
+diff --git a/tests/storage/world_storage.rs b/tests/storage/world_storage.rs
+index 1e4c8d79..10a10b43 100644
+--- a/tests/storage/world_storage.rs
++++ b/tests/storage/world_storage.rs
+@@ -698,19 +698,6 @@ fn test_sqlite_seed_world_keeps_id_and_dependents() {
+     assert_eq!(characters[0].id, "elena_voss");
+ }
+ 
+-#[test]
+-fn test_sqlite_get_world_by_id() {
+-    let storage = create_test_storage(1);
+-
+-    let world_card = make_test_world("sql_by_id", "By ID");
+-    let map = make_test_map("sql_map", "SQL Map");
+-    let world_id = storage.seed_world(&world_card, &map).unwrap();
+-
+-    let result = storage.get_world_by_id(world_id).unwrap();
+-    assert!(result.is_some());
+-    assert_eq!(result.unwrap().world_card.key, "sql_by_id");
+-}
+-
+ #[test]
+ fn test_sqlite_delete_world_blocked_by_games() {
+     let storage = create_test_storage(1);

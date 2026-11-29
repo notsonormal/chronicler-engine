@@ -22,3 +22,12 @@ The candidate fixes, from the report: a `TokenBudget` and the narrator's `Histor
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+## Comments
+
+- 2026-11-29 (owner, through the ambition audit): **the engine refuses a typed Player Input above about 16,000 characters.** The refusal comes at the form, with a clear message. The limit is 4,000 tokens at the estimate of 4 characters per token, the same as the call limit of the story memory writer (`MEMORY_WRITER_CALL_TOKENS`, `src/application/prompting/token_budget.rs:95`).
+  - Why: no maximum exists today (known). The only `maxlength` of the dashboard is the Game name (120). No Rust code checks the length of an Input. A Narration is bounded by the answer limit of its preset, so only typed text can grow without a bound. A long Input breaks two rules: the narrator prompt passes its limit (about 120,000 characters at the default window, [issue 06](../../../issues/pending/06-bug-overflow-guard-asks-for-a-one-token-answer.md)), and one Message passes the writer call limit ([ticket 19](19-task-one-long-message-passes-the-writer-call-limit.md), which waits for this limit).
+  - The change shows the player a new refusal, so it needs a spec scenario in `docs/specs/actions.md`.
+  - Not decided: an edit of a Message is typed text too (`GameWriter::edit`), and it can make the same long Message. Ask the owner before the limit goes on the edit form.
+  - The limit does not replace the fix of issue 06. A small window still overflows with a short Input.
+- 2026-11-29 (ambition audit, D2): **llm-10 has a counterexample from Kani.** `.max(1)` at `token_budget.rs:85` asks for one answer token when the prompt fills the free room exactly. With a preset `max_tokens` of 0, a window of 4096 gives a call of 4097 tokens, and a window of 768 gives 769. The HTTP preset form cannot set 0, so the path needs a preset seed file or a database edit. Tests that fail today: `test_audit2_d2_a_preset_max_tokens_of_zero_passes_the_window_by_one` and `test_audit2_d2_a_small_window_passes_by_one` in `04-invariants/checks2.patch` of [the audit](../../../issues/assets/ambition-audit-2026-11-28/README.md). Random search did not find this, because random values never fill the room exactly. The audit's fix: return `ContextOverflow` when the free room is 0.

@@ -1,0 +1,222 @@
+diff --git a/src/adapters/driven/llm/transport/utils/client.rs b/src/adapters/driven/llm/transport/utils/client.rs
+index 08821235..4674d00e 100644
+--- a/src/adapters/driven/llm/transport/utils/client.rs
++++ b/src/adapters/driven/llm/transport/utils/client.rs
+@@ -22,16 +22,19 @@ pub fn call_chat_completions(
+     let req_id = next_request_id();
+     let start_time = std::time::Instant::now();
+ 
+-    let client = reqwest::blocking::Client::builder()
+-        .timeout(std::time::Duration::from_secs(180))
+-        .build()
+-        .map_err(|e| ChatCompletionFailure {
+-            error: EngineError::Llm(LlmFailure::Network {
+-                url: format!("{base_url}/chat/completions"),
+-                detail: format!("Failed to create HTTP client: {e}"),
+-            }),
+-            raw_request_json: String::new(),
+-        })?;
++    let client_start = std::time::Instant::now();
++    let client = super::probe::client().map_err(|e| ChatCompletionFailure {
++        error: EngineError::Llm(LlmFailure::Network {
++            url: format!("{base_url}/chat/completions"),
++            detail: format!("Failed to create HTTP client: {e}"),
++        }),
++        raw_request_json: String::new(),
++    })?;
++    tracing::info!(
++        "[LLM][req:{req_id}] PROBE client ready after {:.3}s (reuse={})",
++        client_start.elapsed().as_secs_f64(),
++        super::probe::reuse_on()
++    );
+ 
+     tracing::info!("[LLM][req:{req_id}] Using model: {model}");
+     tracing::debug!(
+@@ -55,6 +58,10 @@ pub fn call_chat_completions(
+         raw_request_json: raw_request_json.clone(),
+     };
+     match res {
++        Ok(response) if super::probe::stream_on() => {
++            super::probe::handle_stream(response, req_id, start_time, &url, &raw_request_json)
++                .map_err(failed)
++        }
+         Ok(response) => {
+             handle_response(response, req_id, start_time, &url, &raw_request_json).map_err(failed)
+         }
+diff --git a/src/adapters/driven/llm/transport/utils/mod.rs b/src/adapters/driven/llm/transport/utils/mod.rs
+index 846424da..b37f4aeb 100644
+--- a/src/adapters/driven/llm/transport/utils/mod.rs
++++ b/src/adapters/driven/llm/transport/utils/mod.rs
+@@ -8,5 +8,6 @@ pub mod response;
+ #[cfg(test)]
+ mod request_tests;
+ 
++pub mod probe;
+ #[cfg(test)]
+ mod response_tests;
+diff --git a/src/adapters/driven/llm/transport/utils/probe.rs b/src/adapters/driven/llm/transport/utils/probe.rs
+new file mode 100644
+index 00000000..519cde1c
+--- /dev/null
++++ b/src/adapters/driven/llm/transport/utils/probe.rs
+@@ -0,0 +1,141 @@
++//! PROBE (ambition audit 01-faster, B2 and B3): a streamed read of one chat-completions call,
++//! and one shared HTTP client. Both are off unless an environment variable turns them on:
++//! `CHRONICLER_PROBE_STREAM=1` and `CHRONICLER_PROBE_REUSE=1`. Measurement code, not a design.
++
++use std::io::{BufRead, BufReader};
++use std::sync::OnceLock;
++use std::time::Instant;
++
++use super::request::ChatCompletionResult;
++use super::response::parse_chat_response;
++use crate::error::{EngineError, LlmFailure};
++
++fn flag(name: &str) -> bool {
++    std::env::var(name).is_ok_and(|v| v == "1")
++}
++
++pub fn stream_on() -> bool {
++    flag("CHRONICLER_PROBE_STREAM")
++}
++
++pub fn reuse_on() -> bool {
++    flag("CHRONICLER_PROBE_REUSE")
++}
++
++fn build() -> reqwest::Result<reqwest::blocking::Client> {
++    reqwest::blocking::Client::builder()
++        .timeout(std::time::Duration::from_secs(180))
++        .build()
++}
++
++/// A new client per call (the engine today), or one client for the process.
++pub fn client() -> reqwest::Result<reqwest::blocking::Client> {
++    static SHARED: OnceLock<reqwest::blocking::Client> = OnceLock::new();
++    if !reuse_on() {
++        return build();
++    }
++    if let Some(client) = SHARED.get() {
++        return Ok(client.clone());
++    }
++    let client = build()?;
++    Ok(SHARED.get_or_init(|| client).clone())
++}
++
++/// Reads the SSE stream, logs the time of the first chunk, the first reasoning delta and the
++/// first content delta, then hands a non-stream-shaped JSON to the normal parser.
++pub fn handle_stream(
++    response: reqwest::blocking::Response,
++    req_id: u64,
++    start: Instant,
++    url: &str,
++    raw_request_json: &str,
++) -> crate::error::Result<ChatCompletionResult> {
++    let status = response.status();
++    let headers = start.elapsed().as_secs_f64();
++    if !status.is_success() {
++        let body = response.text().unwrap_or_default();
++        return Err(EngineError::Llm(LlmFailure::Http {
++            status: status.as_u16(),
++            body: body.chars().take(500).collect(),
++        }));
++    }
++    let mut first_chunk = None;
++    let mut first_reasoning = None;
++    let mut first_content = None;
++    let mut content = String::new();
++    let mut reasoning_chars = 0usize;
++    let mut finish_reason = serde_json::Value::Null;
++    let mut usage = serde_json::Value::Null;
++    let mut chunks = 0usize;
++    for line in BufReader::new(response).lines() {
++        let line = line.map_err(|e| {
++            EngineError::Llm(LlmFailure::Network {
++                url: url.to_string(),
++                detail: format!("Failed to read the stream: {e}"),
++            })
++        })?;
++        let Some(data) = line.strip_prefix("data:").map(str::trim) else {
++            continue;
++        };
++        if data == "[DONE]" {
++            break;
++        }
++        let Ok(chunk) = serde_json::from_str::<serde_json::Value>(data) else {
++            continue;
++        };
++        chunks += 1;
++        first_chunk.get_or_insert(start.elapsed().as_secs_f64());
++        if let Some(u) = chunk.get("usage").filter(|u| !u.is_null()) {
++            usage = u.clone();
++        }
++        let Some(choice) = chunk.get("choices").and_then(|c| c.get(0)) else {
++            continue;
++        };
++        if let Some(reason) = choice.get("finish_reason").filter(|r| !r.is_null()) {
++            finish_reason = reason.clone();
++        }
++        let delta = choice.get("delta");
++        for key in ["reasoning_content", "reasoning"] {
++            if let Some(text) = delta.and_then(|d| d.get(key)).and_then(|t| t.as_str()) {
++                if !text.is_empty() {
++                    first_reasoning.get_or_insert(start.elapsed().as_secs_f64());
++                    reasoning_chars += text.len();
++                }
++            }
++        }
++        if let Some(text) = delta
++            .and_then(|d| d.get("content"))
++            .and_then(|t| t.as_str())
++        {
++            if !text.is_empty() {
++                first_content.get_or_insert(start.elapsed().as_secs_f64());
++                content.push_str(text);
++            }
++        }
++    }
++    let total = start.elapsed().as_secs_f64();
++    tracing::info!(
++        "[LLM][req:{req_id}] PROBE stream headers={headers:.3}s first_chunk={:.3}s first_reasoning={:?} first_content={:?} total={total:.3}s chunks={chunks} content_chars={} reasoning_chars={reasoning_chars} usage={usage}",
++        first_chunk.unwrap_or(-1.0),
++        first_reasoning.map(|t| (t * 1000.0).round() / 1000.0),
++        first_content.map(|t| (t * 1000.0).round() / 1000.0),
++        content.len()
++    );
++    let raw_response = serde_json::json!({
++        "choices": [{"message": {"role": "assistant", "content": content}, "finish_reason": finish_reason}],
++        "usage": usage,
++        "probe_stream": {"headers_s": headers, "first_chunk_s": first_chunk, "first_content_s": first_content, "total_s": total, "chunks": chunks}
++    })
++    .to_string();
++    let answer = parse_chat_response(&raw_response, req_id)?;
++    tracing::info!(
++        "[LLM][req:{req_id}] Success: {} chars in {total:.2}s total",
++        answer.text.len()
++    );
++    Ok(ChatCompletionResult {
++        text: answer.text,
++        stopped_at_limit: answer.stopped_at_limit,
++        raw_request_json: raw_request_json.to_string(),
++        raw_response_json: raw_response,
++    })
++}
+diff --git a/src/adapters/driven/llm/transport/utils/request.rs b/src/adapters/driven/llm/transport/utils/request.rs
+index a79702fe..d6d89e88 100644
+--- a/src/adapters/driven/llm/transport/utils/request.rs
++++ b/src/adapters/driven/llm/transport/utils/request.rs
+@@ -75,7 +75,13 @@ pub fn build_request_payload(request: &ChatCompletionRequest<'_>) -> (serde_json
+     let mut payload = Value::Object(request.call.custom.clone());
+     payload["model"] = json!(request.model);
+     payload["messages"] = json!(messages);
+-    payload["stream"] = json!(false);
++    // PROBE (ambition audit 01-faster, B2): CHRONICLER_PROBE_STREAM=1 asks for a stream.
++    if super::probe::stream_on() {
++        payload["stream"] = json!(true);
++        payload["stream_options"] = json!({"include_usage": true});
++    } else {
++        payload["stream"] = json!(false);
++    }
+     payload["max_tokens"] = json!(request.call.max_tokens);
+     if let Some(temperature) = request.call.temperature {
+         payload["temperature"] = json!(temperature);
