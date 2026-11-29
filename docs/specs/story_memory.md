@@ -82,9 +82,10 @@ Then the story memory writer call carries a response length of 700 tokens
 ```gherkin
 Given a Game saved before the story memory existed, whose story passes the history space of its Connection many times over
 When the client sends POST /action with command="look"
-Then the writer's prompt holds the oldest Messages of the story, up to one history space
+Then the writer's prompt holds the oldest Messages of the story
 And it holds none of the newer Messages that left the history
-And the writer's prompt fits the context window of the Connection
+And each writer call holds at most 4,000 tokens of Messages
+And each writer call, with its answer length, fits the context window of the Connection
 When the client sends POST /action with command="wait"
 Then the first Message in the writer's prompt is the first Message after the ones that the memory entries cover
 ```
