@@ -1,6 +1,6 @@
 # A cancel can keep a place of the delegate queue, and the limit counts one session only
 
-Source: the review of the branch `long-term-memory-2` against `main` on 2026-11-28, at HEAD `26f606cb` (commit `32f0bdf4`, "Queue delegate agents above a global limit of five"). Split out of [issue 28](../ready/28-chore-fix-the-long-term-memory-2-review-findings.md). Line numbers are at `26f606cb`; the symbols are the stable reference.
+Source: the review of the branch `long-term-memory-2` against `main` on 2026-11-28, at HEAD `26f606cb` (commit `32f0bdf4`, "Queue delegate agents above a global limit of five"). Split out of [issue 28](28-chore-fix-the-long-term-memory-2-review-findings.md). Line numbers are at `26f606cb`; the symbols are the stable reference.
 
 ## The defect and the fix
 

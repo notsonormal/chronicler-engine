@@ -17,6 +17,7 @@ Source: `/retro` 2026-11-08, the coordinator session of statechart-models ticket
 - **known** t12's first full gate failed on Vale because a new scenario heading had more than 25 words. `build.py vale` costs under 1 s, and the full gate costs minutes.
 - **known** The pre-commit hook regenerates the indexes (`scripts/precommit_regenerate.py`), but it does not run Vale.
 - **known** Again on 2026-11-09: commit `4e3522bb` (an owner edit of `AGENTS.md`, the delegation rule) held a sentence of 39 words. The full gate of statechart-models ticket 14 failed at the Vale step. I split the sentence into a list and ran the gate again (6 more minutes).
+- **known** Again twice on 2026-11-28, in issue 28 of `long-term-memory-2`. The phase B implementer (`f891c5b7`) added a long sentence to the rule 13 comment of `walker_rows.rs`. The pre-commit hook copied it into the generated `guardrails.md`, and the next `--no-browser` failed at Vale (fix commit `d0c84fc1`). The coordinator committed `13d4d972` before it read the failed `build.py vale` result (fix commit `e1f672e5`). Option A would catch both: the hook regenerates `guardrails.md` before the commit.
 
 ## Options to decide
 

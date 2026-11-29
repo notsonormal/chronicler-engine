@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 128.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 129.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does.
 
 ## Decisions so far
@@ -157,3 +157,4 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [111 — The *Avoid* terms of `CONTEXT.md` have no check, so only a reviewer finds them](./issues/111-context-avoid-terms-have-no-check.md)
 - [112 — The comment finder does not read `.mjs` or `.ts` files](./issues/112-comment-finder-skips-mjs.md)
 - [128 — A seam recipe in `tests/AGENTS.md` points at a file that no longer shows the recipe](./issues/128-seam-recipe-exemplar-goes-stale.md)
+- [129 — A day-long mutation run keeps the build slot, and a build loop waits up to 20 minutes for each step](./issues/129-build-slot-has-no-order.md)

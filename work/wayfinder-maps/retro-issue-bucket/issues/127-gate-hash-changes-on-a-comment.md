@@ -15,6 +15,7 @@ Source: `/retro` 2026-11-22 of [Build the scene entries](../../long-term-memory-
 - **known** `scripts/verify_coverage.py:210` hashes the raw text. Comments are blanked only to count braces (docstring :25-27).
 - **known** A comment-only edit in `Job::options_step` made the coordinator run `check.py` again (about 40 s), undo a line wrap and record new hashes.
 - Related to [121](121-verify-gate-warning-asks-each-agent.md), which is a different fix.
+- **known** Again on 2026-11-28, issue 28 section 10 (`fc0a1f00`, session `a4b29b4a`): only a comment of `GameWriter::accept_for_autoplay` changed, and the implementer ran the whole verify-gate check (`check.py`, `--mutants`, `record`) to record one new hash.
 
 ## Options to decide
 
