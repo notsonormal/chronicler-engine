@@ -39,11 +39,6 @@ fn test_agent_config_stored_with_a_backend_key_still_loads() {
 }
 
 #[test]
-fn test_memory_hook_input_needs_a_leaving_message() {
-    assert!(LeavingMessages::new(&[]).is_none());
-}
-
-#[test]
 fn test_memory_hook_input_names_its_oldest_and_newest_message() {
     let leaving = [12, 13, 15].map(|id| StoryRow {
         id,

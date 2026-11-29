@@ -27,6 +27,11 @@ fn assert_blocks_cover_the_dropped_front(cut: &HistoryCut) {
 }
 
 #[test]
+fn test_leaving_messages_refuse_an_empty_slice() {
+    assert!(LeavingMessages::new(&[]).is_none());
+}
+
+#[test]
 fn test_a_history_that_fits_drops_nothing() {
     let cut = HistoryCut::of(&[10, 10, 10], 100);
 
