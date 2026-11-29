@@ -123,6 +123,21 @@ pub fn parse_chat_response(raw_response: &str, req_id: u64) -> crate::error::Res
     }
 }
 
+const FAILURE_BODY_HEAD_BYTES: usize = 500;
+
+/// The start of a failed answer's body, cut at a character boundary so a
+/// multi-byte character at the limit cannot split.
+fn failure_body_head(body: &str) -> String {
+    if body.len() <= FAILURE_BODY_HEAD_BYTES {
+        return body.to_string();
+    }
+    let mut end = FAILURE_BODY_HEAD_BYTES;
+    while !body.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}...", &body[..end])
+}
+
 pub fn handle_response(
     response: reqwest::blocking::Response,
     req_id: u64,
@@ -145,14 +160,9 @@ pub fn handle_response(
         tracing::error!(
             "[LLM][req:{req_id}] Non-success HTTP status: {status}. Body: {error_body}"
         );
-        let snippet = if error_body.len() > 500 {
-            format!("{}...", &error_body[..500])
-        } else {
-            error_body.clone()
-        };
         return Err(EngineError::Llm(LlmFailure::Http {
             status: status.as_u16(),
-            body: snippet,
+            body: failure_body_head(&error_body),
         }));
     }
     let raw_response = response.text().map_err(|e| {

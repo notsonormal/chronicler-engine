@@ -825,3 +825,27 @@ fn chat_completions_a_refused_call_returns_the_payload_it_sent() {
         "the failed call still records what it sent"
     );
 }
+
+// CASE chat-completions-long-failure-body-cut-at-a-character [failure]: a refused call with a long body returns its first 500 bytes, cut before a character that the limit would split.
+#[test]
+fn chat_completions_a_long_refusal_is_cut_before_a_split_character() {
+    let head = "a".repeat(499);
+    let endpoint =
+        ChatCompletionsMock::failing("500 Internal Server Error", &format!("{head}é and more"));
+    let backend = ChatCompletionsBackend::from_config(&connection_to(
+        &endpoint,
+        LlmBackendType::OpenRouter,
+        "gpt-4o",
+    ));
+
+    let failure = backend
+        .complete("narrator", &story_prompt(), &CallSettings::default())
+        .unwrap_err();
+
+    match failure.error {
+        EngineError::Llm(LlmFailure::Http { status: 500, body }) => {
+            assert_eq!(body, format!("{head}..."));
+        }
+        other => panic!("expected the HTTP failure, got {other:?}"),
+    }
+}
