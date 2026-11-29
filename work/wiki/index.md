@@ -14,6 +14,8 @@ The one wiki of this repo. Each page is listed here with a link and a one-line s
 
 - [The delegate queue counts five per provider](delegate-queue-per-provider.md): on 2026-11-28 the limit became five running delegates per provider, counted over the job folders of every pi process.
 
+- [The integration test roots stay separate binaries](integration-test-roots-stay-separate.md): on 2026-11-29 a merge measured 2.2 s faster on the full test build and 0.8 s slower on the narrow loop, so it did not happen.
+
 ## Practices
 
 - [The Node tests beside the pi extensions run in the gate](pi-extension-tests-in-the-gate.md): `python build.py pi-tests` runs `node --test` over `.pi/extensions/*/*.test.ts`, in the gate since 2026-11-22.

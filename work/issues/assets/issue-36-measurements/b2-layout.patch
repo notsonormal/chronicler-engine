@@ -1,0 +1,803 @@
+diff --git a/.config/nextest.toml b/.config/nextest.toml
+index c726d021..f2ace1ab 100644
+--- a/.config/nextest.toml
++++ b/.config/nextest.toml
+@@ -18,14 +18,14 @@ slow-timeout = { period = "180s", terminate-after = 1, on-timeout = "fail" }
+ # A runner also matches the browser override below. nextest takes each setting
+ # from the first override that matches, so this block stays above it.
+ [[profile.default.overrides]]
+-filter = 'binary(browser) and test(/run_/)'
++filter = 'binary(integration) and test(/^browser::/) and test(/run_/)'
+ slow-timeout = { period = "180s", terminate-after = 1, on-timeout = "fail" }
+ 
+ # Browser concurrency is test-threads / threads-required, so 3 / 1 runs three
+ # Playwright/Chromium tests at once. Four at once gained nothing and hit the
+ # 8 GiB memory limit. Change both values together, or concurrency drops.
+ [[profile.default.overrides]]
+-filter = 'binary(browser)'
++filter = 'binary(integration) and test(/^browser::/)'
+ threads-required = 1
+ 
+ # build.py reads the failing tests and, for --test-timings, every test's duration and its
+diff --git a/Cargo.toml b/Cargo.toml
+index b201a969..085179f9 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -68,28 +68,8 @@ required-features = ["testing"]
+ # Integration test harness - temporary home for HTTP-observable tests while ticket 02 moves them to `tests/http/`.
+ # Once ticket 02/03 complete, this entry will be removed.
+ [[test]]
+-name = "storage"
+-path = "tests/storage/mod.rs"
+-required-features = ["testing"]
+-
+-[[test]]
+-name = "bootstrap"
+-path = "tests/bootstrap/mod.rs"
+-required-features = ["testing"]
+-
+-[[test]]
+-name = "http"
+-path = "tests/http/mod.rs"
+-required-features = ["testing"]
+-
+-[[test]]
+-name = "browser"
+-path = "tests/browser/mod.rs"
+-required-features = ["testing"]
+-
+-[[test]]
+-name = "llm"
+-path = "tests/llm/mod.rs"
++name = "integration"
++path = "tests/integration/main.rs"
+ required-features = ["testing"]
+ 
+ # Each Harper test builds its own curated dictionary in its own process: ~3.9s
+diff --git a/tests/bootstrap/mod.rs b/tests/bootstrap/mod.rs
+index 9e6ef285..aeaab562 100644
+--- a/tests/bootstrap/mod.rs
++++ b/tests/bootstrap/mod.rs
+@@ -1,6 +1,3 @@
+ //! Bootstrap smoke test binary: startup branches in `bootstrap::run()`.
+ 
+-#[path = "../test_utils/mod.rs"]
+-mod test_utils;
+-
+ mod run_branches;
+diff --git a/tests/browser/mod.rs b/tests/browser/mod.rs
+index 4546d58e..be5d2c3a 100644
+--- a/tests/browser/mod.rs
++++ b/tests/browser/mod.rs
+@@ -1,8 +1,6 @@
+ //! Browser test binary root (Playwright-driven): per-surface behaviour modules mirroring the `docs/specs/browser_<feature>.md` specs (`autoplay`, `dashboard`, `games`, `options`, `prompt_presets`, `worlds`) plus `stub/` (stub-browser tests against a fake engine, incl. `layout` — CSS and layout checks, declared exemption, no spec, test code is the definition).
+ 
+-#[path = "../test_utils/mod.rs"]
+-mod test_utils;
+-pub use test_utils::*;
++pub use crate::test_utils::*;
+ 
+ mod autoplay;
+ mod dashboard;
+diff --git a/tests/http/actions.rs b/tests/http/actions.rs
+index 732722a3..707ab702 100644
+--- a/tests/http/actions.rs
++++ b/tests/http/actions.rs
+@@ -16,16 +16,16 @@ use chronicler_engine::test_support::{
+     ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+ };
+ 
+-use crate::support::app_wiring::{
++use crate::http::support::app_wiring::{
+     app_with_model, app_with_model_and_settings, app_with_script_and_agents,
+ };
+-use crate::support::http_assertions::{
++use crate::http::support::http_assertions::{
+     assert_story_log_ends_with_message, llm_call_count, status_error_message,
+ };
+-use crate::support::http_fixtures::{
++use crate::http::support::http_fixtures::{
+     break_start_room, corrupt_start_state, room_header_of, story_of, OFFERED_SET,
+ };
+-use crate::support::http_requests::{
++use crate::http::support::http_requests::{
+     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, post_action_check,
+     post_form, response_body, wait_settled, post_on_last_message, fetch_part,
+ };
+diff --git a/tests/http/answer_words.rs b/tests/http/answer_words.rs
+index 877f9a72..5303df55 100644
+--- a/tests/http/answer_words.rs
++++ b/tests/http/answer_words.rs
+@@ -17,10 +17,10 @@ use chronicler_engine::test_support::{
+     active_game_of, empty_sqlite_storage, ScriptedModel, TestAppBuilder, TestMap, TestPromptPreset,
+ };
+ 
+-use crate::screen::{game_bound_rows, GAME_BOUND_READS, GAME_HEADER, STALE_GAME_LINE};
+-use crate::support::app_wiring::{app_with_model, two_game_app};
+-use crate::support::http_fixtures::{story_of, world_form_body};
+-use crate::support::http_requests::{
++use crate::http::screen::{game_bound_rows, GAME_BOUND_READS, GAME_HEADER, STALE_GAME_LINE};
++use crate::http::support::app_wiring::{app_with_model, two_game_app};
++use crate::http::support::http_fixtures::{story_of, world_form_body};
++use crate::http::support::http_requests::{
+     fetch_answer, get_with_headers, post_action, post_form, post_form_with_headers, response_body,
+     wait_for_jobs, wait_settled,
+ };
+diff --git a/tests/http/autoplay/fragments.rs b/tests/http/autoplay/fragments.rs
+index ed31f1c3..3f4a3241 100644
+--- a/tests/http/autoplay/fragments.rs
++++ b/tests/http/autoplay/fragments.rs
+@@ -8,10 +8,10 @@ use super::{
+     end_paused_run, pause_before_first_job, pause_between_two_jobs, FIRST_INPUT, FIRST_NARRATION,
+     SECOND_NARRATION,
+ };
+-use crate::support::http_assertions::{assert_action_controls, ActionControls};
+-use crate::support::app_wiring::{app_after_an_impersonate_with_a_failed_event, app_with_script};
+-use crate::support::http_fixtures::{create_game_from, seed_offered_set, story_of_game};
+-use crate::support::http_requests::{
++use crate::http::support::http_assertions::{assert_action_controls, ActionControls};
++use crate::http::support::app_wiring::{app_after_an_impersonate_with_a_failed_event, app_with_script};
++use crate::http::support::http_fixtures::{create_game_from, seed_offered_set, story_of_game};
++use crate::http::support::http_requests::{
+     fetch_part, post_action, post_empty, wait_settled, post_on_last_message,
+ };
+ 
+diff --git a/tests/http/autoplay/mod.rs b/tests/http/autoplay/mod.rs
+index b9fb00cb..5b118153 100644
+--- a/tests/http/autoplay/mod.rs
++++ b/tests/http/autoplay/mod.rs
+@@ -10,8 +10,8 @@ use chronicler_engine::domain::model::game::GameId;
+ use chronicler_engine::domain::model::state::message_types::MessageType;
+ use chronicler_engine::test_support::ScriptedModel;
+ 
+-use crate::support::http_fixtures::story_of_game;
+-use crate::support::http_requests::{
++use crate::http::support::http_fixtures::story_of_game;
++use crate::http::support::http_requests::{
+     fetch_status_label, assert_no_unscripted_model_call, post_empty, post_form, response_body,
+     wait_for_jobs,
+ };
+diff --git a/tests/http/autoplay/run.rs b/tests/http/autoplay/run.rs
+index a8972bdc..4d1cacfb 100644
+--- a/tests/http/autoplay/run.rs
++++ b/tests/http/autoplay/run.rs
+@@ -23,12 +23,12 @@ use super::{
+     story_after_opening, wait_for_run, FIRST_INPUT, FIRST_NARRATION, LATE_ANSWER, SECOND_INPUT,
+     SECOND_NARRATION,
+ };
+-use crate::support::app_wiring::{
++use crate::http::support::app_wiring::{
+     app_with_a_triggered_character, app_with_model_and_storage, app_with_script,
+ };
+-use crate::support::http_assertions::assert_still_thinking;
+-use crate::support::http_fixtures::{create_game_from, story_of_game};
+-use crate::support::http_requests::{
++use crate::http::support::http_assertions::assert_still_thinking;
++use crate::http::support::http_fixtures::{create_game_from, story_of_game};
++use crate::http::support::http_requests::{
+     assert_answers_nothing, fetch_body, fetch_busy_status, post_action, post_empty, post_form,
+     response_body, wait_for_jobs, wait_for_jobs_running_at_most, wait_settled,
+     post_on_last_message, fetch_part,
+diff --git a/tests/http/changes.rs b/tests/http/changes.rs
+index 8df6884a..3798718c 100644
+--- a/tests/http/changes.rs
++++ b/tests/http/changes.rs
+@@ -19,9 +19,9 @@ use chronicler_engine::test_support::{
+ };
+ use chronicler_engine::domain::model::message::{Maker, Swipe, SwipeAt};
+ 
+-use crate::support::app_wiring::{app_with_model, app_with_script, two_game_app};
+-use crate::support::http_fixtures::{append_narrations, create_game_from, story_of, world_form_body};
+-use crate::support::http_requests::{
++use crate::http::support::app_wiring::{app_with_model, app_with_script, two_game_app};
++use crate::http::support::http_fixtures::{append_narrations, create_game_from, story_of, world_form_body};
++use crate::http::support::http_requests::{
+     post_action, post_form, post_on_last_message, response_body, wait_for_jobs, wait_settled,
+ };
+ use crate::SettingsTestGuard;
+diff --git a/tests/http/dashboard.rs b/tests/http/dashboard.rs
+index 62628831..9bb1c595 100644
+--- a/tests/http/dashboard.rs
++++ b/tests/http/dashboard.rs
+@@ -14,11 +14,11 @@ use chronicler_engine::test_support::{
+     analysis_report, empty_sqlite_storage, ScriptedModel, TestAppBuilder,
+ };
+ 
+-use crate::support::http_assertions::{
++use crate::http::support::http_assertions::{
+     assert_action_controls, defined_icons, referenced_icons, ActionControls,
+ };
+-use crate::support::http_fixtures::{seed_offered_set, story_of};
+-use crate::support::http_requests::{
++use crate::http::support::http_fixtures::{seed_offered_set, story_of};
++use crate::http::support::http_requests::{
+     fetch_status_label, fetch_body, fetch_busy_status, fetch_part, post_action, post_empty,
+     response_body, wait_for_jobs, wait_settled,
+ };
+diff --git a/tests/http/failure_display.rs b/tests/http/failure_display.rs
+index bbc60c97..4dc9c2ee 100644
+--- a/tests/http/failure_display.rs
++++ b/tests/http/failure_display.rs
+@@ -23,10 +23,10 @@ use chronicler_engine::test_support::{
+ use chronicler_engine::test_support::{empty_sqlite_storage, set_game_config_row};
+ 
+ use crate::SettingsTestGuard;
+-use crate::support::app_wiring::{app_with_model, app_with_model_and_storage};
+-use crate::support::http_assertions::status_error_message;
+-use crate::support::http_fixtures::{break_start_room, corrupt_start_state, story_of};
+-use crate::support::http_requests::{
++use crate::http::support::app_wiring::{app_with_model, app_with_model_and_storage};
++use crate::http::support::http_assertions::status_error_message;
++use crate::http::support::http_fixtures::{break_start_room, corrupt_start_state, story_of};
++use crate::http::support::http_requests::{
+     post_action, post_form, wait_for_jobs, wait_settled, fetch_part, fetch_busy_status,
+ };
+ // [docs/specs/failure_display.md] SCENARIO: 38.1
+@@ -265,7 +265,7 @@ async fn test_failed_panel_loads_answer_non_2xx_with_an_error_fragment() {
+             response.headers().get("HX-Reswap").is_none(),
+             "{part}: the screen load steers no swap"
+         );
+-        let body = crate::support::http_requests::response_body(response).await;
++        let body = crate::http::support::http_requests::response_body(response).await;
+         assert!(
+             body.contains(r#"class="error-message""#) && body.contains("the data is unreadable"),
+             "{part}: the body is an error fragment that names the failure: {body}"
+diff --git a/tests/http/games_config.rs b/tests/http/games_config.rs
+index 6f9a696c..f292a2b9 100644
+--- a/tests/http/games_config.rs
++++ b/tests/http/games_config.rs
+@@ -9,8 +9,8 @@ use chronicler_engine::test_support::{
+     active_game_of, TestAppBuilder, TestPromptPreset, empty_sqlite_storage,
+ };
+ 
+-use crate::support::http_assertions::assert_option_selected;
+-use crate::support::http_requests::{assert_answers_nothing, post_form, response_body, fetch_part};
++use crate::http::support::http_assertions::assert_option_selected;
++use crate::http::support::http_requests::{assert_answers_nothing, post_form, response_body, fetch_part};
+ 
+ fn failing_storage() -> Arc<Storage> {
+     let (storage, failures) = empty_sqlite_storage().with_test_failures();
+diff --git a/tests/http/games_create.rs b/tests/http/games_create.rs
+index 6761a827..6750d44d 100644
+--- a/tests/http/games_create.rs
++++ b/tests/http/games_create.rs
+@@ -12,8 +12,8 @@ use chronicler_engine::test_support::{
+     active_game_of, TestMap, TestPersona, TestWorld, empty_sqlite_storage,
+ };
+ 
+-use crate::support::http_fixtures::story_of;
+-use crate::support::http_requests::assert_answers_nothing;
++use crate::http::support::http_fixtures::story_of;
++use crate::http::support::http_requests::assert_answers_nothing;
+ 
+ // [docs/specs/games.md] SCENARIO: 17.1
+ #[tokio::test]
+diff --git a/tests/http/games_delete.rs b/tests/http/games_delete.rs
+index 8a5bf5cb..5894b641 100644
+--- a/tests/http/games_delete.rs
++++ b/tests/http/games_delete.rs
+@@ -9,9 +9,9 @@ use chronicler_engine::domain::model::agent::Role;
+ use chronicler_engine::test_support::{active_game_of, ScriptedModel};
+ use chronicler_engine::TestAppBuilder;
+ 
+-use crate::support::app_wiring::{app_with_script, two_game_app};
+-use crate::support::http_fixtures::{create_game_from, seeded_storage_with_initial_game};
+-use crate::support::http_requests::{
++use crate::http::support::app_wiring::{app_with_script, two_game_app};
++use crate::http::support::http_fixtures::{create_game_from, seeded_storage_with_initial_game};
++use crate::http::support::http_requests::{
+     assert_answers_nothing, fetch_part, fetch_status_label, post_action, post_empty, wait_for_jobs,
+ };
+ 
+diff --git a/tests/http/games_fragment.rs b/tests/http/games_fragment.rs
+index 57cf8446..ee6a07aa 100644
+--- a/tests/http/games_fragment.rs
++++ b/tests/http/games_fragment.rs
+@@ -7,8 +7,8 @@ use chronicler_engine::test_support::active_game_of;
+ use chronicler_engine::adapters::driving::http::builders::router::build_router;
+ use chronicler_engine::test_support::TestAppBuilder;
+ 
+-use crate::support::http_assertions::assert_option_selected;
+-use crate::support::http_requests::{fetch_body, response_body, fetch_part};
++use crate::http::support::http_assertions::assert_option_selected;
++use crate::http::support::http_requests::{fetch_body, response_body, fetch_part};
+ use crate::test_utils::panel_section_html_slice;
+ 
+ // The fragment is a plain server render, so a GET observes the rendered
+diff --git a/tests/http/games_pages.rs b/tests/http/games_pages.rs
+index 228d44e7..336e4233 100644
+--- a/tests/http/games_pages.rs
++++ b/tests/http/games_pages.rs
+@@ -5,7 +5,7 @@ use axum::http::StatusCode;
+ use chronicler_engine::adapters::driving::http::builders::router::build_router;
+ use chronicler_engine::test_support::{seed_game_row, test_new_game, TestAppBuilder};
+ 
+-use crate::support::http_requests::{fetch_answer, post_form};
++use crate::http::support::http_requests::{fetch_answer, post_form};
+ use crate::test_utils::{panel_section_html_slice, part_of_screen};
+ 
+ const PAGE_SIZE: usize = 50;
+diff --git a/tests/http/games_rename.rs b/tests/http/games_rename.rs
+index 1386ccdd..8b9db1ab 100644
+--- a/tests/http/games_rename.rs
++++ b/tests/http/games_rename.rs
+@@ -5,7 +5,7 @@ use tower::util::ServiceExt;
+ 
+ use chronicler_engine::TestAppBuilder;
+ 
+-use crate::support::http_requests::{assert_answers_nothing, response_body, fetch_part};
++use crate::http::support::http_requests::{assert_answers_nothing, response_body, fetch_part};
+ 
+ // [docs/specs/games.md] SCENARIO: 17.4
+ #[tokio::test]
+diff --git a/tests/http/games_switch.rs b/tests/http/games_switch.rs
+index 9aacf305..8d52b990 100644
+--- a/tests/http/games_switch.rs
++++ b/tests/http/games_switch.rs
+@@ -11,8 +11,8 @@ use chronicler_engine::test_support::{
+ };
+ use chronicler_engine::TestAppBuilder;
+ 
+-use crate::support::app_wiring::two_game_app;
+-use crate::support::http_requests::assert_answers_nothing;
++use crate::http::support::app_wiring::two_game_app;
++use crate::http::support::http_requests::assert_answers_nothing;
+ 
+ // [docs/specs/games.md] SCENARIO: 18.1
+ #[tokio::test]
+diff --git a/tests/http/llm_messages.rs b/tests/http/llm_messages.rs
+index f4b10090..e7f2b2b7 100644
+--- a/tests/http/llm_messages.rs
++++ b/tests/http/llm_messages.rs
+@@ -10,8 +10,8 @@ use chronicler_engine::domain::model::agent::Role;
+ use chronicler_engine::domain::model::llm_message::LlmMessage;
+ use chronicler_engine::test_support::{analysis_report, ScriptedModel};
+ 
+-use crate::support::app_wiring::app_with_script;
+-use crate::support::http_requests::{fetch_body, post_action, response_body, wait_settled, fetch_part};
++use crate::http::support::app_wiring::app_with_script;
++use crate::http::support::http_requests::{fetch_body, post_action, response_body, wait_settled, fetch_part};
+ 
+ // [docs/specs/llm_messages.md] SCENARIO: 33.1
+ #[tokio::test]
+diff --git a/tests/http/mod.rs b/tests/http/mod.rs
+index 047ad184..b79edbc9 100644
+--- a/tests/http/mod.rs
++++ b/tests/http/mod.rs
+@@ -1,10 +1,5 @@
+ //! HTTP test binary root: real-request integration tests for action handlers, fragment rendering, connections UI, debug endpoints, and server wiring.
+ 
+-#[path = "../test_utils/mod.rs"]
+-mod test_utils;
+-pub use test_utils::settings_guard::SettingsTestGuard;
+-pub use test_utils::TEST_PERSONA;
+-
+ mod actions;
+ mod answer_words;
+ mod autoplay;
+diff --git a/tests/http/narrator_mode.rs b/tests/http/narrator_mode.rs
+index 1e9eab5a..964f57eb 100644
+--- a/tests/http/narrator_mode.rs
++++ b/tests/http/narrator_mode.rs
+@@ -6,9 +6,9 @@ use chronicler_engine::application::ports::llm_provider::AGENT_NARRATOR;
+ use chronicler_engine::domain::model::state::message_types::MessageType;
+ use chronicler_engine::test_support::{sent_system_text, sent_user_text, ScriptedModel, TestMap};
+ 
+-use crate::support::app_wiring::app_with_script;
+-use crate::support::http_fixtures::{if_world, story_of};
+-use crate::support::http_requests::{
++use crate::http::support::app_wiring::app_with_script;
++use crate::http::support::http_fixtures::{if_world, story_of};
++use crate::http::support::http_requests::{
+     assert_answers_nothing, post_action, post_form, wait_settled, fetch_part,
+ };
+ 
+diff --git a/tests/http/options.rs b/tests/http/options.rs
+index 19747f69..f109443c 100644
+--- a/tests/http/options.rs
++++ b/tests/http/options.rs
+@@ -16,12 +16,12 @@ use chronicler_engine::test_support::{
+     TestWorld,
+ };
+ 
+-use crate::support::app_wiring::{
++use crate::http::support::app_wiring::{
+     app_with_model_and_storage, app_with_script, app_with_script_and_agents,
+ };
+-use crate::support::http_assertions::{defined_icons, referenced_icons, status_error_message};
+-use crate::support::http_fixtures::{if_world, seed_offered_set, story_of};
+-use crate::support::http_requests::{
++use crate::http::support::http_assertions::{defined_icons, referenced_icons, status_error_message};
++use crate::http::support::http_fixtures::{if_world, seed_offered_set, story_of};
++use crate::http::support::http_requests::{
+     fetch_body, fetch_busy_status, post_action, post_action_check, post_empty, post_form,
+     wait_for_jobs, wait_settled, fetch_part,
+ };
+diff --git a/tests/http/prompt_presets.rs b/tests/http/prompt_presets.rs
+index 8637d1a8..b8a1ff64 100644
+--- a/tests/http/prompt_presets.rs
++++ b/tests/http/prompt_presets.rs
+@@ -25,9 +25,9 @@ use chronicler_engine::TestAppBuilder;
+ use crate::test_utils::preset_card_html_slice;
+ use crate::test_utils::panel_section_html_slice;
+ 
+-use crate::support::app_wiring::{app_with_script_and_agents, two_game_app};
+-use crate::support::http_fixtures::mock_connection;
+-use crate::support::http_requests::{fetch_body, fetch_part, post_action, post_form, wait_settled};
++use crate::http::support::app_wiring::{app_with_script_and_agents, two_game_app};
++use crate::http::support::http_fixtures::mock_connection;
++use crate::http::support::http_requests::{fetch_body, fetch_part, post_action, post_form, wait_settled};
+ use crate::SettingsTestGuard;
+ 
+ fn assert_one_error_message_holding(body: &str, failure_text: &str) {
+diff --git a/tests/http/races.rs b/tests/http/races.rs
+index 205e7cac..a31e40a1 100644
+--- a/tests/http/races.rs
++++ b/tests/http/races.rs
+@@ -16,14 +16,14 @@ use chronicler_engine::test_support::{
+     TestDataBuilder,
+ };
+ 
+-use crate::support::app_wiring::{
++use crate::http::support::app_wiring::{
+     app_with_model, app_with_script, padded_story_app, TALE_OF_THE_INN_ENTRIES,
+ };
+-use crate::support::http_assertions::{assert_still_thinking, llm_call_count, STILL_THINKING};
+-use crate::support::http_fixtures::{
++use crate::http::support::http_assertions::{assert_still_thinking, llm_call_count, STILL_THINKING};
++use crate::http::support::http_fixtures::{
+     create_game_from, room_header_of, story_of, story_of_game, OFFERED_SET,
+ };
+-use crate::support::http_requests::{
++use crate::http::support::http_requests::{
+     fetch_status_label, post_action, post_empty, post_form, response_body, wait_for_jobs,
+     wait_idle, wait_settled, post_on_last_message, post_on_message, fetch_part,
+ };
+diff --git a/tests/http/requires_migration/connections.rs b/tests/http/requires_migration/connections.rs
+index ba74682c..c0178467 100644
+--- a/tests/http/requires_migration/connections.rs
++++ b/tests/http/requires_migration/connections.rs
+@@ -7,7 +7,7 @@ use chronicler_engine::test_support::assert_answers_nothing;
+ use chronicler_engine::TestAppBuilder;
+ 
+ use crate::SettingsTestGuard;
+-use crate::support::http_requests::fetch_part;
++use crate::http::support::http_requests::fetch_part;
+ 
+ /// A saved change answers nothing, so a test reads the result from the panel.
+ async fn settings_panel(app: &axum::Router) -> String {
+diff --git a/tests/http/requires_migration/fragment.rs b/tests/http/requires_migration/fragment.rs
+index a9f1f32a..7069c20e 100644
+--- a/tests/http/requires_migration/fragment.rs
++++ b/tests/http/requires_migration/fragment.rs
+@@ -17,8 +17,8 @@ use chronicler_engine::TestAppBuilder;
+ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
+ use chronicler_engine::adapters::driving::http::AppState;
+ 
+-use crate::support::app_wiring::app_with_model;
+-use crate::support::http_requests::{
++use crate::http::support::app_wiring::app_with_model;
++use crate::http::support::http_requests::{
+     fetch_answer, fetch_part, post_action, post_empty, post_on_last_message, wait_settled,
+ };
+ use crate::TEST_PERSONA;
+diff --git a/tests/http/requires_migration/games_fragment_handlers.rs b/tests/http/requires_migration/games_fragment_handlers.rs
+index 96a4b148..1e5520ef 100644
+--- a/tests/http/requires_migration/games_fragment_handlers.rs
++++ b/tests/http/requires_migration/games_fragment_handlers.rs
+@@ -5,7 +5,7 @@ use std::sync::Arc;
+ use chronicler_engine::TestAppBuilder;
+ use chronicler_engine::test_support::empty_sqlite_storage;
+ 
+-use crate::support::http_requests::fetch_part;
++use crate::http::support::http_requests::fetch_part;
+ 
+ #[tokio::test]
+ async fn test_list_games_fragment_returns_html() {
+diff --git a/tests/http/requires_migration/worlds_fragment_handlers.rs b/tests/http/requires_migration/worlds_fragment_handlers.rs
+index 4e704b61..030b1c7f 100644
+--- a/tests/http/requires_migration/worlds_fragment_handlers.rs
++++ b/tests/http/requires_migration/worlds_fragment_handlers.rs
+@@ -12,7 +12,7 @@ use chronicler_engine::TestDataBuilder;
+ use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+ use chronicler_engine::domain::model::world::WorldCard;
+ 
+-use crate::support::http_requests::fetch_part;
++use crate::http::support::http_requests::fetch_part;
+ 
+ fn make_world_form_data(key: &str, name: &str, map_json: &str, scenarios_json: &str) -> String {
+     format!(
+diff --git a/tests/http/reset.rs b/tests/http/reset.rs
+index 92b3b5be..8ba2aa9c 100644
+--- a/tests/http/reset.rs
++++ b/tests/http/reset.rs
+@@ -8,8 +8,8 @@ use chronicler_engine::domain::model::state::message_types::MessageType;
+ use chronicler_engine::test_support::{active_game_of, empty_sqlite_storage, ScriptedModel};
+ use chronicler_engine::TestAppBuilder;
+ 
+-use crate::support::http_fixtures::story_of;
+-use crate::support::http_requests::{
++use crate::http::support::http_fixtures::story_of;
++use crate::http::support::http_requests::{
+     assert_answers_nothing, post_action, post_empty, response_body, wait_settled,
+ };
+ 
+diff --git a/tests/http/retrigger.rs b/tests/http/retrigger.rs
+index 93b3052e..5f9bee9c 100644
+--- a/tests/http/retrigger.rs
++++ b/tests/http/retrigger.rs
+@@ -14,14 +14,14 @@ use chronicler_engine::test_support::{
+     TestDataBuilder, TestMap, TestCharacter,
+ };
+ 
+-use crate::support::app_wiring::{
++use crate::http::support::app_wiring::{
+     app_ready_to_retrigger_after_a_failed_event, app_with_a_triggered_character,
+ };
+-use crate::support::http_assertions::{
++use crate::http::support::http_assertions::{
+     assert_a_stale_message_is_refused, assert_still_thinking, assert_story_log_ends_with_message,
+ };
+-use crate::support::http_fixtures::{story_of, OFFERED_SET};
+-use crate::support::http_requests::{
++use crate::http::support::http_fixtures::{story_of, OFFERED_SET};
++use crate::http::support::http_requests::{
+     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, wait_settled,
+     post_on_last_message, fetch_part,
+ };
+diff --git a/tests/http/screen.rs b/tests/http/screen.rs
+index f7a81959..2fb50496 100644
+--- a/tests/http/screen.rs
++++ b/tests/http/screen.rs
+@@ -12,11 +12,11 @@ use chronicler_engine::domain::model::agent::Role;
+ use chronicler_engine::domain::model::state::message_types::MessageType;
+ use chronicler_engine::test_support::{active_game_of, ScriptedModel, TestAppBuilder};
+ 
+-use crate::answer_words::error_lines_of;
+-use crate::support::app_wiring::{app_with_model, two_game_app};
+-use crate::support::http_assertions::assert_still_thinking;
+-use crate::support::http_fixtures::story_of;
+-use crate::support::http_requests::{
++use crate::http::answer_words::error_lines_of;
++use crate::http::support::app_wiring::{app_with_model, two_game_app};
++use crate::http::support::http_assertions::assert_still_thinking;
++use crate::http::support::http_fixtures::story_of;
++use crate::http::support::http_requests::{
+     get_with_headers, post_action, post_form, post_form_with_headers, response_body, wait_settled,
+ };
+ 
+diff --git a/tests/http/screen_load.rs b/tests/http/screen_load.rs
+index 292ff0a3..76930a95 100644
+--- a/tests/http/screen_load.rs
++++ b/tests/http/screen_load.rs
+@@ -9,8 +9,8 @@ use tower::util::ServiceExt;
+ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
+ use chronicler_engine::test_support::{active_game_of, empty_sqlite_storage, TestAppBuilder};
+ 
+-use crate::support::app_wiring::two_game_app;
+-use crate::support::http_requests::{post_form, response_body, templates_of};
++use crate::http::support::app_wiring::two_game_app;
++use crate::http::support::http_requests::{post_form, response_body, templates_of};
+ use crate::SettingsTestGuard;
+ 
+ async fn get(app: &axum::Router, uri: &str) -> axum::response::Response<Body> {
+diff --git a/tests/http/settings.rs b/tests/http/settings.rs
+index 917f3407..52453e1e 100644
+--- a/tests/http/settings.rs
++++ b/tests/http/settings.rs
+@@ -21,9 +21,9 @@ use chronicler_engine::test_support::{TestMap, TestPersona, TestWorld, seed_defa
+ use chronicler_engine::TestAppBuilder;
+ 
+ use crate::SettingsTestGuard;
+-use crate::support::app_wiring::{app_with_production_graph, app_with_production_graph_over};
+-use crate::support::http_fixtures::mock_connection;
+-use crate::support::http_requests::{fetch_part, post_action, post_form, wait_settled};
++use crate::http::support::app_wiring::{app_with_production_graph, app_with_production_graph_over};
++use crate::http::support::http_fixtures::mock_connection;
++use crate::http::support::http_requests::{fetch_part, post_action, post_form, wait_settled};
+ use crate::test_utils::card_html_slice;
+ 
+ async fn get_body(app: &axum::Router, uri: &str) -> String {
+diff --git a/tests/http/settings_connection_form.rs b/tests/http/settings_connection_form.rs
+index 72da395f..1c4f4aef 100644
+--- a/tests/http/settings_connection_form.rs
++++ b/tests/http/settings_connection_form.rs
+@@ -15,9 +15,9 @@ use chronicler_engine::test_support::{body_text, sent_user_text};
+ use chronicler_engine::TestAppBuilder;
+ 
+ use crate::SettingsTestGuard;
+-use crate::support::app_wiring::long_story_app;
+-use crate::support::http_fixtures::mock_connection;
+-use crate::support::http_requests::{fetch_body, post_action, post_form, wait_settled, fetch_part};
++use crate::http::support::app_wiring::long_story_app;
++use crate::http::support::http_fixtures::mock_connection;
++use crate::http::support::http_requests::{fetch_body, post_action, post_form, wait_settled, fetch_part};
+ 
+ /// One Mock connection serving both roles, so the production graph can resolve
+ /// its eager boot check.
+diff --git a/tests/http/story_log.rs b/tests/http/story_log.rs
+index 7845ea10..1a8c8e3a 100644
+--- a/tests/http/story_log.rs
++++ b/tests/http/story_log.rs
+@@ -12,13 +12,13 @@ use chronicler_engine::test_support::{
+     TestDataBuilder, TestCharacter,
+ };
+ 
+-use crate::support::app_wiring::{app_after_an_impersonate_with_a_failed_event, app_with_script};
+-use crate::support::http_assertions::{
++use crate::http::support::app_wiring::{app_after_an_impersonate_with_a_failed_event, app_with_script};
++use crate::http::support::http_assertions::{
+     assert_a_stale_message_is_refused, icon_buttons_without_matching_name,
+     svgs_not_hidden_from_assistive_technology,
+ };
+-use crate::support::http_fixtures::{append_narrations, story_of};
+-use crate::support::http_requests::{
++use crate::http::support::http_fixtures::{append_narrations, story_of};
++use crate::http::support::http_requests::{
+     fetch_status_label, assert_answers_nothing, post_action, post_empty, post_form, response_body,
+     wait_settled, post_on_last_message, fetch_part,
+ };
+diff --git a/tests/http/story_memory.rs b/tests/http/story_memory.rs
+index cb6aad95..cfad8e49 100644
+--- a/tests/http/story_memory.rs
++++ b/tests/http/story_memory.rs
+@@ -19,9 +19,9 @@ use chronicler_engine::test_support::{
+     analysis_report, ModelCall, ScriptedModel, TestCharacter, TestDataBuilder,
+ };
+ 
+-use crate::support::app_wiring::{pad_story, padded_story_app_over, story_connection};
+-use crate::support::http_fixtures::story_of;
+-use crate::support::http_requests::{
++use crate::http::support::app_wiring::{pad_story, padded_story_app_over, story_connection};
++use crate::http::support::http_fixtures::story_of;
++use crate::http::support::http_requests::{
+     fetch_part, post_action, post_empty, post_form, post_on_last_message, wait_settled,
+ };
+ use crate::SettingsTestGuard;
+diff --git a/tests/http/support/app_wiring.rs b/tests/http/support/app_wiring.rs
+index 38fd3fd7..04504264 100644
+--- a/tests/http/support/app_wiring.rs
++++ b/tests/http/support/app_wiring.rs
+@@ -21,8 +21,8 @@ use chronicler_engine::test_support::{
+     TestAppBuilder, TestData, TestDataBuilder, TestMap, TestCharacter, TestPersona,
+ };
+ 
+-use crate::support::http_fixtures::{append_narrations, seeded_storage_with_initial_game};
+-use crate::support::http_requests::{post_action, wait_settled};
++use crate::http::support::http_fixtures::{append_narrations, seeded_storage_with_initial_game};
++use crate::http::support::http_requests::{post_action, wait_settled};
+ 
+ pub fn app_with_model(model: Arc<ScriptedModel>) -> (axum::Router, AppState) {
+     app_with_model_and_settings(model, AppSettings::default())
+diff --git a/tests/http/support/http_fixtures.rs b/tests/http/support/http_fixtures.rs
+index d4184313..ac9da3f7 100644
+--- a/tests/http/support/http_fixtures.rs
++++ b/tests/http/support/http_fixtures.rs
+@@ -20,7 +20,7 @@ use chronicler_engine::test_support::{
+     TestWorld,
+ };
+ 
+-use crate::support::http_requests::post_form;
++use crate::http::support::http_requests::post_form;
+ 
+ /// A Mock connection whose id doubles as its name.
+ pub fn mock_connection(id: &str, model: &str) -> LlmConnection {
+diff --git a/tests/http/swipe_new.rs b/tests/http/swipe_new.rs
+index 10509379..9a2fdd9a 100644
+--- a/tests/http/swipe_new.rs
++++ b/tests/http/swipe_new.rs
+@@ -14,14 +14,14 @@ use chronicler_engine::test_support::{
+     sent_user_text, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+ };
+ 
+-use crate::support::app_wiring::{
++use crate::http::support::app_wiring::{
+     app_with_a_triggered_character, app_with_model, app_with_model_and_storage,
+ };
+-use crate::support::http_assertions::{
++use crate::http::support::http_assertions::{
+     assert_a_stale_message_is_refused, assert_still_thinking, status_error_message,
+ };
+-use crate::support::http_fixtures::{break_start_room, room_header_of, story_of};
+-use crate::support::http_requests::{
++use crate::http::support::http_fixtures::{break_start_room, room_header_of, story_of};
++use crate::http::support::http_requests::{
+     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, post_empty,
+     post_form, wait_settled, post_on_last_message,
+ };
+diff --git a/tests/http/swipe_switch.rs b/tests/http/swipe_switch.rs
+index 8745e1f1..53da4fc6 100644
+--- a/tests/http/swipe_switch.rs
++++ b/tests/http/swipe_switch.rs
+@@ -11,9 +11,9 @@ use chronicler_engine::test_support::{
+     active_game_of, analysis_report, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+ };
+ 
+-use crate::support::app_wiring::app_with_script;
+-use crate::support::http_fixtures::{room_header_of, story_of, OFFERED_SET};
+-use crate::support::http_requests::{
++use crate::http::support::app_wiring::app_with_script;
++use crate::http::support::http_fixtures::{room_header_of, story_of, OFFERED_SET};
++use crate::http::support::http_requests::{
+     assert_answers_nothing, fetch_status_label, post_action, post_empty, response_body,
+     wait_settled, post_on_last_message, fetch_part,
+ };
+diff --git a/tests/http/visual_sidebar.rs b/tests/http/visual_sidebar.rs
+index dcf623b4..8bd0a1f6 100644
+--- a/tests/http/visual_sidebar.rs
++++ b/tests/http/visual_sidebar.rs
+@@ -2,7 +2,7 @@
+ 
+ use chronicler_engine::test_support::{TestAppBuilder, TestDataBuilder, TestCharacter};
+ 
+-use crate::support::http_requests::fetch_part;
++use crate::http::support::http_requests::fetch_part;
+ 
+ // [docs/specs/visual_sidebar.md] SCENARIO: 32.1
+ #[tokio::test]
+diff --git a/tests/http/worlds.rs b/tests/http/worlds.rs
+index 5fc45a06..2b3f40c3 100644
+--- a/tests/http/worlds.rs
++++ b/tests/http/worlds.rs
+@@ -9,11 +9,11 @@ use chronicler_engine::domain::model::settings::{NarrativePerspective, Narrative
+ use chronicler_engine::domain::model::world::WorldCard;
+ use chronicler_engine::test_support::{TestAppBuilder, TestMap, empty_sqlite_storage};
+ 
+-use crate::support::http_fixtures::world_form_body;
+-use crate::support::http_requests::{
++use crate::http::support::http_fixtures::world_form_body;
++use crate::http::support::http_requests::{
+     fetch_body, post_form, post_form_with_hx, response_body, fetch_part,
+ };
+-use crate::support::http_assertions::assert_option_selected;
++use crate::http::support::http_assertions::assert_option_selected;
+ 
+ fn posture_world() -> WorldCard {
+     WorldCard {
+diff --git a/tests/integration/main.rs b/tests/integration/main.rs
+new file mode 100644
+index 00000000..584f25b2
+--- /dev/null
++++ b/tests/integration/main.rs
+@@ -0,0 +1,22 @@
++//! The one integration test binary: the storage, bootstrap, http and llm test roots.
++
++#[path = "../test_utils/mod.rs"]
++mod test_utils;
++#[path = "../helpers/fixtures.rs"]
++mod fixtures;
++#[path = "../helpers/storage_ext.rs"]
++mod storage_ext;
++
++pub use test_utils::settings_guard::SettingsTestGuard;
++pub use test_utils::TEST_PERSONA;
++
++#[path = "../storage/mod.rs"]
++mod storage;
++#[path = "../bootstrap/mod.rs"]
++mod bootstrap;
++#[path = "../http/mod.rs"]
++mod http;
++#[path = "../llm/mod.rs"]
++mod llm;
++#[path = "../browser/mod.rs"]
++mod browser;
+diff --git a/tests/storage/mod.rs b/tests/storage/mod.rs
+index 83231b70..ab08e53f 100644
+--- a/tests/storage/mod.rs
++++ b/tests/storage/mod.rs
+@@ -1,14 +1,5 @@
+ //! Driven-adapter storage seam tests: repositories exercised against a real SQLite-backed `Storage`.
+ 
+-#[path = "../test_utils/mod.rs"]
+-mod test_utils;
+-
+-#[path = "../helpers/fixtures.rs"]
+-mod fixtures;
+-
+-#[path = "../helpers/storage_ext.rs"]
+-mod storage_ext;
+-
+ mod changes;
+ mod games_pages_storage;
+ mod llm_message_storage;

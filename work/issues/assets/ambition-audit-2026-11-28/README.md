@@ -30,8 +30,16 @@ The owner answered the questions of this audit on 2026-11-29. Each finding went 
 | G1, G2, F7, issue 08 | invariant-audit tickets [11](../../../wayfinder-maps/invariant-audit/issues/11-grilling-story-record-writes.md), [02](../../../wayfinder-maps/invariant-audit/issues/02-grilling-runtime-world-validation.md), [05](../../../wayfinder-maps/invariant-audit/issues/05-task-read-the-active-game-once.md) and [07](../../../wayfinder-maps/invariant-audit/issues/07-task-all-or-nothing-world-edit-and-reset.md), Comments |
 | G3, and the sanitizer table test | fable-audit tickets [02](../../../wayfinder-maps/fable-audit/issues/02-task-engine-fixes.md) and [07](../../../wayfinder-maps/fable-audit/issues/07-task-pin-what-the-mutation-run-missed.md), Comments |
 | The failing tests and fixes of issues 05, 08, 09 and 15 | Those issues, Comments |
+| A large untracked folder stalls `build.py` | [issue 35](../../closed/35-bug-build-py-stalls-on-a-large-untracked-folder.md) |
+| Merge the integration test roots into one binary | [issue 36](../../closed/36-chore-merge-the-integration-test-roots-into-one-binary.md) |
+| Run only the tests that a change can reach | [issue 37](../../pending/37-feature-run-only-the-tests-a-change-can-reach.md) |
+| SQLite WAL and `synchronous=NORMAL` | [issue 38](../../closed/38-question-sqlite-wal-and-synchronous-normal.md) |
+| Release Send when the Narration is saved | [issue 39](../../pending/39-question-release-send-when-the-narration-is-saved.md) |
+| The passing properties and the Kani proofs | [issue 40](../../pending/40-chore-keep-the-audit-properties-and-proofs-as-regular-checks.md) |
+| The probe database ran a draft of migration step 35 | [issue 41](../../closed/41-bug-the-probe-database-ran-a-draft-of-migration-step-35.md) |
+| The deletion ideas that the audit did not try | [issue 42](../../pending/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md) |
 
-Not filed: the test reduction (the owner put it off on 2026-11-29), the build slot queue (already [retro-issue-bucket issue 129](../../../wayfinder-maps/retro-issue-bucket/issues/129-build-slot-has-no-order.md)), and the test machinery in the binary (decided on 2026-10-20).
+Not filed: the test reduction (the owner put it off on 2026-11-29), the build slot queue (already [retro-issue-bucket issue 129](../../../wayfinder-maps/retro-issue-bucket/issues/129-build-slot-has-no-order.md)), the test machinery in the binary (decided on 2026-10-20), and a crate split or Cranelift (declined on 2026-10-16, platform-choice ticket 07). Two speed ideas were left out on purpose: one browser page per test runner, because it gives up the isolation of the browser tests for a guessed saving of 20 to 25 % of that tier, and `clippy --lib` for a change in `src/` only, a guessed 10 s per run.
 
 ## The four targets
 

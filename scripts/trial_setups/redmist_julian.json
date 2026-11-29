@@ -11,8 +11,8 @@
     "options": "options_default"
   },
   "connections": {
-    "narration": "conn-1793449507061-3a1cb15f",
-    "quantifier": "conn-1793449507061-3a1cb15f"
+    "narration": "opencode-go-deepseek-v4.1-flash",
+    "quantifier": "opencode-go-deepseek-v4.1-flash"
   },
   "history_tokens": 16000,
   "cycles": 100,
