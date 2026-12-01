@@ -24,3 +24,9 @@ Source: `/retro` 2026-11-08, the coordinator session of statechart-models ticket
 - **A.** The pre-commit hook runs Vale on the staged `.md` files and refuses the commit on an error.
 - **B.** The Development Loop table says: after a docs or spec edit, run `build.py vale` before the full gate.
 - **C.** Both.
+
+## Recurrence (2026-11-29, unclebob ticket 19, implementer session `6e338ec5`)
+
+- **known** The two fix rounds after the reviews rewrote prose in `AGENTS.md`, `ENVIRONMENT.md`, `guardrails.md` and three `SKILL.md` files. The check list of each brief was `py-tests`, `clippy` and `validate-docs`, so Vale did not run on those edits. `build.py clippy` runs fmt, clippy and the guardrails, not Vale. The coordinator ran `build.py vale` afterwards, and it passed (under 1 s).
+- **known** In the ticket 22 doc fixes on 2026-11-30, Vale rejected a sentence of more than 25 words in `tests/AGENTS.md` that `validate-docs` had passed.
+- **inferred** A fourth option: `build.py validate-docs` also runs Vale, so the check list an agent is usually given covers prose.

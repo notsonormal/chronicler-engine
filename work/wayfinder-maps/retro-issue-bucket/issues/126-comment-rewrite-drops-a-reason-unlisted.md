@@ -30,3 +30,9 @@ Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the 
 ## Option added (2026-11-23)
 
 - **B.** A part-2 entry under DELETED REASONS quotes the symbol and the words of the reason that the symbol carries. If the symbol carries only the subject of the comment and not its reason, keep the comment.
+
+## More evidence (2026-11-30, unclebob ticket 22, comment pass `3664fab5`)
+
+- **known** The pass deleted "Only the answers that end normally: a cut-off answer has its own case." above `measured_answers()` in `src/application/agents/memory/agent_tests.rs`. Its DELETED REASONS said "`measured_answers()` does not filter, so the comment is false". But the comment described the data file `measured_answers.json`, which holds only answers that ended normally. The spec review caught the loss, and the coordinator put back a corrected comment above the `include_str!` line.
+- **known** The standards review asked for one more deleted reason back: "The create unit serves a new Game, and it raises no Game kind." above `commit_alone` in `tests/storage/changes.rs`.
+- **inferred** A new mode: the pass judged a comment false against the code beside it, when the comment was about data. Option B (quote the symbol and the reason for each deletion) would have put the wrong claim in front of the coordinator before the review.

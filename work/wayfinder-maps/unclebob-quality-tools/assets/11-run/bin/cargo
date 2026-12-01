@@ -1,0 +1,29 @@
+#!/home/node/.local/bin/python
+"""Run-only `cargo` shim for the ticket-11 mutation run: takes the machine-wide build slot per call."""
+import os, signal, subprocess, sys, time
+sys.path.insert(0, "/workspace/chronicler-engine/tmp/mut-wt/scripts")
+import build_slot
+
+REAL = "/usr/local/cargo/bin/cargo"
+LOG = "/workspace/chronicler-engine/tmp/mut-run/shim.log"
+args = sys.argv[1:]
+sub = args[0] if args else ""
+def log(msg):
+    with open(LOG, "a") as f:
+        f.write(f"{time.strftime('%F %T')} pid={os.getpid()} {msg}\n")
+
+if sub in {"metadata", "mutants", "locate-project", "--version", "-V", "version", "fmt"}:
+    os.execv(REAL, [REAL, *args])
+
+t0 = time.monotonic()
+with build_slot.hold("cargo-mutants ticket-11", echo=lambda m: log("slot: " + m)) as acquired:
+    waited = time.monotonic() - t0
+    t1 = time.monotonic()
+    p = subprocess.Popen([REAL, *args], start_new_session=False)
+    def fwd(sig, _f):
+        p.send_signal(sig)
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, fwd)
+    rc = p.wait()
+    log(f"acquired={acquired} wait={waited:.1f}s run={time.monotonic()-t1:.1f}s rc={rc} args={' '.join(args)[:140]}")
+sys.exit(rc if rc >= 0 else 128 - rc)

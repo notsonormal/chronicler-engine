@@ -1,0 +1,2 @@
+src/application/games/view_query.rs:195:9: replace GameViewQuery::dock -> Result<DockRecord, ApplicationError> with Ok(Default::default())
+src/application/games/view_query.rs:225:9: replace GameViewQuery::autoplay_holds -> bool with false

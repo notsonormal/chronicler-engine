@@ -20,3 +20,7 @@ Source: `/retro` 2026-11-13, the long-term-memory-and-state session `01a1cc56` (
 - **A.** Give each of these roles a non-Anthropic `spare_model`.
 - **B.** The start message of a delegate gives the reset time, and the lead waits or picks another role.
 - **C.** Nothing.
+
+## Recurrence (2026-11-30, unclebob ticket 22, implementer session `7634d3a3`)
+
+- **known** The `strong-implementer` run took 142.7 minutes of wall time. 129.6 of them (91 %) were one stop at the Anthropic limit, from 00:01:22 to 02:11:00. The work itself took about 13 minutes: 5.4 minutes of builds and 7.7 minutes of turns.

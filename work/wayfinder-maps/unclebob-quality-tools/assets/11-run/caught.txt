@@ -1,0 +1,1712 @@
+src/main.rs:14:5: replace main -> chronicler_engine::Result<()> with Ok(())
+src/error.rs:103:9: replace LlmFailure::raw_response_body -> Option<&str> with None
+src/error.rs:103:9: replace LlmFailure::raw_response_body -> Option<&str> with Some("")
+src/error.rs:103:9: replace LlmFailure::raw_response_body -> Option<&str> with Some("xyzzy")
+src/error.rs:113:9: replace LlmFailure::finish_reason_suffix -> String with String::new()
+src/error.rs:113:9: replace LlmFailure::finish_reason_suffix -> String with "xyzzy".into()
+src/error.rs:127:9: replace LlmFailure::token_counts_suffix -> String with String::new()
+src/error.rs:127:9: replace LlmFailure::token_counts_suffix -> String with "xyzzy".into()
+src/error.rs:128:13: delete match arm (Some(completion), Some(reasoning)) in LlmFailure::token_counts_suffix
+src/error.rs:131:13: delete match arm (Some(completion), None) in LlmFailure::token_counts_suffix
+src/error.rs:258:9: replace EngineError::count_of_games -> String with String::new()
+src/error.rs:258:9: replace EngineError::count_of_games -> String with "xyzzy".into()
+src/error.rs:262:9: replace EngineError::raw_response_body -> Option<&str> with None
+src/error.rs:262:9: replace EngineError::raw_response_body -> Option<&str> with Some("")
+src/error.rs:262:9: replace EngineError::raw_response_body -> Option<&str> with Some("xyzzy")
+src/error.rs:263:13: delete match arm EngineError::Llm(failure) in EngineError::raw_response_body
+src/error.rs:269:9: replace EngineError::llm_error_string -> String with String::new()
+src/error.rs:269:9: replace EngineError::llm_error_string -> String with "xyzzy".into()
+src/error.rs:270:13: delete match arm EngineError::Llm(LlmFailure::Timeout) in EngineError::llm_error_string
+src/error.rs:271:13: delete match arm EngineError::Llm(LlmFailure::Network{url, detail}) in EngineError::llm_error_string
+src/error.rs:274:13: delete match arm EngineError::Llm(LlmFailure::ParseError{expected_format, reason, ..}) in EngineError::llm_error_string
+src/error.rs:283:13: delete match arm EngineError::Llm(LlmFailure::EmptyResponse{finish_reason, ..}) in EngineError::llm_error_string
+src/error.rs:287:13: delete match arm EngineError::Llm(LlmFailure::TokenBudgetSpent{completion_tokens, reasoning_tokens, ..}) in EngineError::llm_error_string
+src/error.rs:301:13: delete match arm EngineError::Llm(LlmFailure::Http{status, body}) in EngineError::llm_error_string
+src/error.rs:304:13: delete match arm EngineError::Narration(nf) in EngineError::llm_error_string
+src/application/connection_test_service.rs:96:13: delete field provider_factory from struct Self expression in ConnectionTestService::with_provider_factory
+src/application/errors.rs:47:9: replace <impl std::fmt::Display for ApplicationError>::fmt -> std::fmt::Result with Ok(Default::default())
+src/application/persona_catalogue.rs:21:9: replace PersonaCatalogue::list_personas -> Result<Vec<PersonaCard>, ApplicationError> with Ok(vec![])
+src/application/persona_catalogue.rs:21:9: replace PersonaCatalogue::list_personas -> Result<Vec<PersonaCard>, ApplicationError> with Ok(vec![Default::default()])
+src/application/prompt_preset_service.rs:39:9: replace PromptPresetService::get_preset -> Result<Option<PromptPreset>> with Ok(None)
+src/application/prompt_preset_service.rs:39:9: replace PromptPresetService::get_preset -> Result<Option<PromptPreset>> with Ok(Some(Default::default()))
+src/application/prompt_preset_service.rs:43:9: replace PromptPresetService::list_presets -> Result<Vec<PromptPreset>> with Ok(vec![])
+src/application/prompt_preset_service.rs:43:9: replace PromptPresetService::list_presets -> Result<Vec<PromptPreset>> with Ok(vec![Default::default()])
+src/application/prompt_preset_service.rs:47:9: replace PromptPresetService::name_available -> bool with true
+src/application/prompt_preset_service.rs:47:9: replace PromptPresetService::name_available -> bool with false
+src/application/prompt_preset_service.rs:57:9: replace PromptPresetService::save_preset -> std::result::Result<(), ApplicationError> with Ok(())
+src/application/prompt_preset_service.rs:67:9: replace PromptPresetService::chosen_preset -> Result<PromptPreset> with Ok(Default::default())
+src/application/prompt_preset_service.rs:75:9: replace PromptPresetService::editable -> std::result::Result<PromptPreset, ApplicationError> with Ok(Default::default())
+src/application/prompt_preset_service.rs:84:9: replace PromptPresetService::ensure_editable -> std::result::Result<(), ApplicationError> with Ok(())
+src/application/prompt_preset_service.rs:95:9: replace PromptPresetService::edit_preset -> std::result::Result<PromptPreset, ApplicationError> with Ok(Default::default())
+src/application/prompt_preset_service.rs:111:9: replace PromptPresetService::delete_preset -> std::result::Result<(), ApplicationError> with Ok(())
+src/application/prompt_preset_service.rs:125:80: replace == with != in PromptPresetService::delete_preset
+src/application/prompt_preset_service.rs:131:23: replace > with == in PromptPresetService::delete_preset
+src/application/prompt_preset_service.rs:131:23: replace > with < in PromptPresetService::delete_preset
+src/application/prompt_preset_service.rs:131:23: replace > with >= in PromptPresetService::delete_preset
+src/application/prompt_preset_service.rs:145:9: replace PromptPresetService::next_copy_name -> std::result::Result<String, ApplicationError> with Ok(String::new())
+src/application/prompt_preset_service.rs:145:9: replace PromptPresetService::next_copy_name -> std::result::Result<String, ApplicationError> with Ok("xyzzy".into())
+src/application/prompt_preset_service.rs:157:25: replace += with -= in PromptPresetService::next_copy_name
+src/application/prompt_preset_service.rs:157:25: replace += with *= in PromptPresetService::next_copy_name
+src/application/settings_service.rs:26:9: replace SettingsService::get_settings -> Result<AppSettings> with Ok(Default::default())
+src/application/settings_service.rs:42:9: replace SettingsService::add_connection -> std::result::Result<AppSettings, ApplicationError> with Ok(Default::default())
+src/application/settings_service.rs:63:68: replace == with != in SettingsService::update_connection
+src/application/settings_service.rs:64:71: replace == with != in SettingsService::update_connection
+src/application/settings_service.rs:83:9: replace SettingsService::ensure_connection_name_available -> Result<()> with Ok(())
+src/application/text_check_service.rs:25:9: replace TextCheckService::check_player_input -> Result<Option<CheckResult>, EngineError> with Ok(None)
+src/application/text_check_service.rs:25:17: replace == with != in TextCheckService::check_player_input
+src/application/world_catalogue.rs:23:9: replace WorldCatalogue::list_worlds -> Result<Vec<WorldCard>, ApplicationError> with Ok(vec![])
+src/application/world_catalogue.rs:23:9: replace WorldCatalogue::list_worlds -> Result<Vec<WorldCard>, ApplicationError> with Ok(vec![Default::default()])
+src/application/world_catalogue.rs:30:9: replace WorldCatalogue::get_world -> Result<Option<(i64, WorldCard, MapDef)>, ApplicationError> with Ok(None)
+src/application/world_catalogue.rs:30:9: replace WorldCatalogue::get_world -> Result<Option<(i64, WorldCard, MapDef)>, ApplicationError> with Ok(Some((0, Default::default(), Default::default())))
+src/application/world_catalogue.rs:30:9: replace WorldCatalogue::get_world -> Result<Option<(i64, WorldCard, MapDef)>, ApplicationError> with Ok(Some((1, Default::default(), Default::default())))
+src/application/world_catalogue.rs:30:9: replace WorldCatalogue::get_world -> Result<Option<(i64, WorldCard, MapDef)>, ApplicationError> with Ok(Some((-1, Default::default(), Default::default())))
+src/application/world_catalogue.rs:44:9: replace WorldCatalogue::create_world -> Result<i64, ApplicationError> with Ok(0)
+src/application/world_catalogue.rs:44:9: replace WorldCatalogue::create_world -> Result<i64, ApplicationError> with Ok(1)
+src/application/world_catalogue.rs:44:9: replace WorldCatalogue::create_world -> Result<i64, ApplicationError> with Ok(-1)
+src/application/world_catalogue.rs:58:9: replace WorldCatalogue::update_world -> Result<(), ApplicationError> with Ok(())
+src/application/world_catalogue.rs:64:9: replace WorldCatalogue::delete_world -> Result<(), ApplicationError> with Ok(())
+src/bootstrap/load.rs:32:5: replace seed_game_data -> crate::error::Result<()> with Ok(())
+src/bootstrap/load.rs:53:5: replace seed_settings -> crate::error::Result<()> with Ok(())
+src/bootstrap/load.rs:56:8: delete ! in seed_settings
+src/bootstrap/load.rs:81:5: replace seed_worlds -> crate::error::Result<()> with Ok(())
+src/bootstrap/load.rs:84:12: delete ! in seed_worlds
+src/bootstrap/load.rs:97:5: replace process_world_dir -> crate::error::Result<()> with Ok(())
+src/bootstrap/load.rs:98:8: delete ! in process_world_dir
+src/bootstrap/load.rs:133:8: delete ! in process_world_dir
+src/bootstrap/load.rs:163:5: replace seed_personas -> crate::error::Result<()> with Ok(())
+src/bootstrap/load.rs:166:54: replace != with == in seed_personas
+src/bootstrap/run.rs:29:5: replace run -> crate::error::Result<()> with Ok(())
+src/bootstrap/run.rs:133:5: replace start_server -> crate::error::Result<()> with Ok(())
+src/bootstrap/run.rs:147:5: replace ensure_presets -> crate::error::Result<()> with Ok(())
+src/bootstrap/run.rs:156:12: delete ! in ensure_presets
+src/bootstrap/run.rs:184:5: replace seed_field -> Option<T> with None
+src/bootstrap/run.rs:184:5: replace seed_field -> Option<T> with Some(Default::default())
+src/bootstrap/run.rs:203:5: replace process_preset_file -> Result<(), crate::error::EngineError> with Ok(())
+src/bootstrap/run.rs:207:50: replace != with == in process_preset_file
+src/bootstrap/run.rs:262:17: replace || with && in process_preset_file
+src/bootstrap/run.rs:265:16: delete ! in process_preset_file
+src/utils/cli.rs:45:5: replace resolve_engine_data_path -> PathBuf with Default::default()
+src/utils/cli.rs:58:5: replace scan_worlds -> crate::error::Result<Vec<(String, String)>> with Ok(vec![])
+src/utils/cli.rs:58:5: replace scan_worlds -> crate::error::Result<Vec<(String, String)>> with Ok(vec![(String::new(), String::new())])
+src/utils/cli.rs:58:5: replace scan_worlds -> crate::error::Result<Vec<(String, String)>> with Ok(vec![(String::new(), "xyzzy".into())])
+src/utils/cli.rs:58:5: replace scan_worlds -> crate::error::Result<Vec<(String, String)>> with Ok(vec![("xyzzy".into(), String::new())])
+src/utils/cli.rs:58:5: replace scan_worlds -> crate::error::Result<Vec<(String, String)>> with Ok(vec![("xyzzy".into(), "xyzzy".into())])
+src/utils/cli.rs:59:8: delete ! in scan_worlds
+src/utils/cli.rs:66:5: replace discover_worlds_in_dir -> crate::error::Result<Vec<(String, String)>> with Ok(vec![])
+src/utils/cli.rs:66:5: replace discover_worlds_in_dir -> crate::error::Result<Vec<(String, String)>> with Ok(vec![(String::new(), String::new())])
+src/utils/cli.rs:66:5: replace discover_worlds_in_dir -> crate::error::Result<Vec<(String, String)>> with Ok(vec![(String::new(), "xyzzy".into())])
+src/utils/cli.rs:66:5: replace discover_worlds_in_dir -> crate::error::Result<Vec<(String, String)>> with Ok(vec![("xyzzy".into(), String::new())])
+src/utils/cli.rs:66:5: replace discover_worlds_in_dir -> crate::error::Result<Vec<(String, String)>> with Ok(vec![("xyzzy".into(), "xyzzy".into())])
+src/utils/cli.rs:79:5: replace parse_world_at -> Option<(String, String)> with None
+src/utils/cli.rs:79:5: replace parse_world_at -> Option<(String, String)> with Some((String::new(), String::new()))
+src/utils/cli.rs:79:5: replace parse_world_at -> Option<(String, String)> with Some((String::new(), "xyzzy".into()))
+src/utils/cli.rs:79:5: replace parse_world_at -> Option<(String, String)> with Some(("xyzzy".into(), String::new()))
+src/utils/cli.rs:79:5: replace parse_world_at -> Option<(String, String)> with Some(("xyzzy".into(), "xyzzy".into()))
+src/utils/cli.rs:79:8: delete ! in parse_world_at
+src/utils/cli.rs:83:8: delete ! in parse_world_at
+src/application/agents/room_context.rs:24:9: replace AgentRoomContext<'_>::render -> String with String::new()
+src/application/agents/room_context.rs:24:9: replace AgentRoomContext<'_>::render -> String with "xyzzy".into()
+src/application/agents/room_context.rs:31:9: replace AgentRoomContext<'_>::render_current_room -> String with String::new()
+src/application/agents/room_context.rs:31:9: replace AgentRoomContext<'_>::render_current_room -> String with "xyzzy".into()
+src/application/agents/room_context.rs:46:9: replace AgentRoomContext<'_>::render_characters -> String with String::new()
+src/application/agents/room_context.rs:46:9: replace AgentRoomContext<'_>::render_characters -> String with "xyzzy".into()
+src/application/agents/room_context.rs:65:9: replace AgentRoomContext<'_>::render_recent_history -> String with String::new()
+src/application/agents/room_context.rs:65:9: replace AgentRoomContext<'_>::render_recent_history -> String with "xyzzy".into()
+src/application/agents/runner.rs:28:9: replace AgentRunner::from_configs -> Result<Self, EngineError> with Ok(Default::default())
+src/application/agents/runner.rs:37:16: delete ! in AgentRunner::from_configs
+src/application/agents/runner.rs:69:9: replace AgentRunner::after_narration -> QuantifierResult with Default::default()
+src/application/agents/runner.rs:86:9: replace AgentRunner::end_of_job -> Result<Option<Vec<String>>, EngineError> with Ok(None)
+src/application/agents/runner.rs:86:9: replace AgentRunner::end_of_job -> Result<Option<Vec<String>>, EngineError> with Ok(Some(vec![]))
+src/application/agents/runner.rs:86:9: replace AgentRunner::end_of_job -> Result<Option<Vec<String>>, EngineError> with Ok(Some(vec![String::new()]))
+src/application/agents/runner.rs:86:9: replace AgentRunner::end_of_job -> Result<Option<Vec<String>>, EngineError> with Ok(Some(vec!["xyzzy".into()]))
+src/application/agents/runner.rs:99:9: replace AgentRunner::is_empty -> bool with true
+src/application/agents/runner.rs:99:9: replace AgentRunner::is_empty -> bool with false
+src/application/agents/runner.rs:99:40: replace && with || in AgentRunner::is_empty
+src/application/autoplay/budget.rs:22:24: replace || with && in Budget::parse
+src/application/autoplay/budget.rs:22:19: replace == with != in Budget::parse
+src/application/autoplay/budget.rs:22:34: replace > with == in Budget::parse
+src/application/autoplay/budget.rs:22:34: replace > with < in Budget::parse
+src/application/autoplay/budget.rs:22:34: replace > with >= in Budget::parse
+src/application/autoplay/budget.rs:32:9: replace Budget::cycles -> u32 with 0
+src/application/autoplay/budget.rs:32:9: replace Budget::cycles -> u32 with 1
+src/application/autoplay/driver.rs:48:9: replace AutoplayRun::start -> Result<(), NotAccepted> with Ok(())
+src/application/autoplay/driver.rs:69:9: replace AutoplayRun::drive with ()
+src/application/autoplay/driver.rs:111:25: replace + with - in AutoplayRun::decide
+src/application/autoplay/driver.rs:111:25: replace + with * in AutoplayRun::decide
+src/application/autoplay/driver.rs:111:47: replace && with || in AutoplayRun::decide
+src/application/autoplay/driver.rs:116:17: replace >= with < in AutoplayRun::decide
+src/application/autoplay/driver.rs:139:9: replace <impl Drop for AutoplayRun>::drop with ()
+src/application/autoplay/pause.rs:31:9: replace AutoplayPause::point with ()
+src/application/autoplay/pause.rs:42:15: delete ! in AutoplayPause::point
+src/application/autoplay/pause.rs:73:9: replace PauseHandle::wait_paused -> bool with true
+src/application/autoplay/pause.rs:73:9: replace PauseHandle::wait_paused -> bool with false
+src/application/autoplay/pause.rs:77:81: delete ! in PauseHandle::wait_paused
+src/application/autoplay/pause.rs:83:9: replace PauseHandle::release with ()
+src/application/games/active.rs:32:9: replace ActiveGame::get -> Option<GameId> with None
+src/application/games/active.rs:50:9: replace PointerHold<'_>::get -> Option<GameId> with None
+src/application/games/active.rs:55:9: replace PointerHold<'_>::set -> Result<(), EngineError> with Ok(())
+src/application/games/active.rs:55:23: replace == with != in PointerHold<'_>::set
+src/application/games/active.rs:65:9: replace PointerHold<'_>::set_new with ()
+src/application/games/catalogue.rs:43:9: replace GameCatalogue::create_game -> Result<u64, ApplicationError> with Ok(0)
+src/application/games/catalogue.rs:43:9: replace GameCatalogue::create_game -> Result<u64, ApplicationError> with Ok(1)
+src/application/games/catalogue.rs:69:9: replace GameCatalogue::switch_game -> Result<(), ApplicationError> with Ok(())
+src/application/games/catalogue.rs:80:9: replace GameCatalogue::rename_game -> Result<Game, ApplicationError> with Ok(Default::default())
+src/application/games/catalogue.rs:91:9: replace GameCatalogue::delete_game -> Result<(), ApplicationError> with Ok(())
+src/application/games/catalogue.rs:92:26: replace == with != in GameCatalogue::delete_game
+src/application/games/catalogue.rs:102:9: replace GameCatalogue::list_games -> Result<Vec<Game>, ApplicationError> with Ok(vec![])
+src/application/games/catalogue.rs:102:9: replace GameCatalogue::list_games -> Result<Vec<Game>, ApplicationError> with Ok(vec![Default::default()])
+src/application/games/catalogue.rs:115:24: replace * with + in GameCatalogue::saved_games_page
+src/application/games/catalogue.rs:115:24: replace * with / in GameCatalogue::saved_games_page
+src/application/games/catalogue.rs:115:19: replace - with + in GameCatalogue::saved_games_page
+src/application/games/catalogue.rs:115:19: replace - with / in GameCatalogue::saved_games_page
+src/application/games/catalogue.rs:125:9: replace GameCatalogue::game -> Result<Option<Game>, ApplicationError> with Ok(None)
+src/application/games/catalogue.rs:125:9: replace GameCatalogue::game -> Result<Option<Game>, ApplicationError> with Ok(Some(Default::default()))
+src/application/games/catalogue.rs:132:9: replace GameCatalogue::newest_game_of_world -> Result<Option<GameId>, ApplicationError> with Ok(None)
+src/application/games/catalogue.rs:138:9: replace GameCatalogue::active_game_id -> Option<GameId> with None
+src/application/games/catalogue.rs:142:9: replace GameCatalogue::active_game -> Result<Option<Game>, ApplicationError> with Ok(None)
+src/application/games/catalogue.rs:142:9: replace GameCatalogue::active_game -> Result<Option<Game>, ApplicationError> with Ok(Some(Default::default()))
+src/application/games/catalogue.rs:154:9: replace GameCatalogue::set_posture -> Result<Game, ApplicationError> with Ok(Default::default())
+src/application/games/catalogue.rs:159:9: replace GameCatalogue::switch_mode -> Result<Game, ApplicationError> with Ok(Default::default())
+src/application/games/catalogue.rs:160:31: replace == with != in GameCatalogue::switch_mode
+src/application/games/catalogue.rs:174:57: replace == with != in GameCatalogue::switch_mode
+src/application/games/catalogue.rs:197:9: replace GameCatalogue::set_preset_selection -> Result<Game, ApplicationError> with Ok(Default::default())
+src/application/games/catalogue.rs:201:23: replace == with != in GameCatalogue::set_preset_selection
+src/application/games/catalogue.rs:207:45: replace && with || in GameCatalogue::set_preset_selection
+src/application/games/catalogue.rs:207:48: delete ! in GameCatalogue::set_preset_selection
+src/application/games/catalogue.rs:218:9: replace GameCatalogue::save_config -> Result<Game, ApplicationError> with Ok(Default::default())
+src/application/games/catalogue.rs:224:9: replace GameCatalogue::require_game -> Result<Game, ApplicationError> with Ok(Default::default())
+src/application/games/catalogue.rs:230:9: replace GameCatalogue::reset -> Result<(), ApplicationError> with Ok(())
+src/application/games/catalogue.rs:249:50: replace && with || in GameCatalogue::reset
+src/application/games/catalogue.rs:249:58: replace != with == in GameCatalogue::reset
+src/application/games/view_query.rs:56:9: replace GameViewQuery::get_current_room_view -> Result<(String, Option<String>), ApplicationError> with Ok((String::new(), None))
+src/application/games/view_query.rs:56:9: replace GameViewQuery::get_current_room_view -> Result<(String, Option<String>), ApplicationError> with Ok((String::new(), Some(String::new())))
+src/application/games/view_query.rs:56:9: replace GameViewQuery::get_current_room_view -> Result<(String, Option<String>), ApplicationError> with Ok((String::new(), Some("xyzzy".into())))
+src/application/games/view_query.rs:56:9: replace GameViewQuery::get_current_room_view -> Result<(String, Option<String>), ApplicationError> with Ok(("xyzzy".into(), None))
+src/application/games/view_query.rs:56:9: replace GameViewQuery::get_current_room_view -> Result<(String, Option<String>), ApplicationError> with Ok(("xyzzy".into(), Some(String::new())))
+src/application/games/view_query.rs:56:9: replace GameViewQuery::get_current_room_view -> Result<(String, Option<String>), ApplicationError> with Ok(("xyzzy".into(), Some("xyzzy".into())))
+src/application/games/view_query.rs:93:9: replace GameViewQuery::get_character_headshots -> Result<Vec<(String, String)>, ApplicationError> with Ok(vec![])
+src/application/games/view_query.rs:93:9: replace GameViewQuery::get_character_headshots -> Result<Vec<(String, String)>, ApplicationError> with Ok(vec![(String::new(), String::new())])
+src/application/games/view_query.rs:93:9: replace GameViewQuery::get_character_headshots -> Result<Vec<(String, String)>, ApplicationError> with Ok(vec![(String::new(), "xyzzy".into())])
+src/application/games/view_query.rs:93:9: replace GameViewQuery::get_character_headshots -> Result<Vec<(String, String)>, ApplicationError> with Ok(vec![("xyzzy".into(), String::new())])
+src/application/games/view_query.rs:93:9: replace GameViewQuery::get_character_headshots -> Result<Vec<(String, String)>, ApplicationError> with Ok(vec![("xyzzy".into(), "xyzzy".into())])
+src/application/games/view_query.rs:191:9: replace GameViewQuery::story_messages -> Result<Vec<Message>, ApplicationError> with Ok(vec![])
+src/application/games/view_query.rs:220:9: replace GameViewQuery::is_busy -> bool with true
+src/application/games/view_query.rs:220:9: replace GameViewQuery::is_busy -> bool with false
+src/application/games/view_query.rs:225:9: replace GameViewQuery::autoplay_holds -> bool with true
+src/application/games/view_query.rs:229:9: replace GameViewQuery::game_display_name -> Result<String, ApplicationError> with Ok(String::new())
+src/application/games/view_query.rs:229:9: replace GameViewQuery::game_display_name -> Result<String, ApplicationError> with Ok("xyzzy".into())
+src/application/games/view_query.rs:240:9: replace GameViewQuery::list_latest_llm_messages -> Result<Vec<LlmMessage>, ApplicationError> with Ok(vec![])
+src/application/games/view_query.rs:246:9: replace GameViewQuery::llm_message -> Result<Option<LlmMessage>, ApplicationError> with Ok(None)
+src/application/games/view_query.rs:252:9: replace GameViewQuery::role_health -> Result<Vec<RoleHealth>, ApplicationError> with Ok(vec![])
+src/application/games/view_query.rs:260:58: replace == with != in GameViewQuery::role_health
+src/application/generation/gate.rs:42:9: replace NotAccepted::line -> String with String::new()
+src/application/generation/gate.rs:42:9: replace NotAccepted::line -> String with "xyzzy".into()
+src/application/generation/gate.rs:116:9: replace AutoplayProgress::cycle -> u32 with 0
+src/application/generation/gate.rs:116:9: replace AutoplayProgress::cycle -> u32 with 1
+src/application/generation/gate.rs:116:19: replace + with - in AutoplayProgress::cycle
+src/application/generation/gate.rs:116:19: replace + with * in AutoplayProgress::cycle
+src/application/generation/gate.rs:134:9: replace Holder::job -> Option<&JobEntry> with None
+src/application/generation/gate.rs:141:9: replace Holder::job_mut -> Option<&mut JobEntry> with None
+src/application/generation/gate.rs:148:9: replace Holder::is_autoplay_run -> bool with true
+src/application/generation/gate.rs:148:9: replace Holder::is_autoplay_run -> bool with false
+src/application/generation/gate.rs:194:9: replace BusyRegistry::busy_of_each -> HashMap<GameId, Busy> with HashMap::new()
+src/application/generation/gate.rs:206:9: replace BusyRegistry::raise_busy_changes with ()
+src/application/generation/gate.rs:208:33: replace != with == in BusyRegistry::raise_busy_changes
+src/application/generation/gate.rs:218:30: replace != with == in BusyRegistry::raise_busy_changes
+src/application/generation/gate.rs:264:9: replace Busy::step -> Option<&Step> with None
+src/application/generation/gate.rs:317:9: replace GameWriter::next_job_id -> u64 with 0
+src/application/generation/gate.rs:317:9: replace GameWriter::next_job_id -> u64 with 1
+src/application/generation/gate.rs:336:9: replace GameWriter::require_idle -> Result<(), NotAccepted> with Ok(())
+src/application/generation/gate.rs:466:9: replace GameWriter::end_autoplay with ()
+src/application/generation/gate.rs:477:9: replace GameWriter::save_config -> Result<(), ApplicationError> with Ok(())
+src/application/generation/gate.rs:487:9: replace GameWriter::busy -> Option<Busy> with None
+src/application/generation/gate.rs:491:9: replace GameWriter::stop -> Result<(), EngineError> with Ok(())
+src/application/generation/gate.rs:508:9: replace GameWriter::switch_swipe -> Result<(), NotAccepted> with Ok(())
+src/application/generation/gate.rs:513:29: replace != with == in GameWriter::switch_swipe
+src/application/generation/gate.rs:516:22: replace >= with < in GameWriter::switch_swipe
+src/application/generation/gate.rs:535:9: replace GameWriter::edit -> Result<(), NotAccepted> with Ok(())
+src/application/generation/gate.rs:549:9: replace GameWriter::delete_last -> Result<(), NotAccepted> with Ok(())
+src/application/generation/gate.rs:554:29: replace != with == in GameWriter::delete_last
+src/application/generation/gate.rs:557:16: delete ! in GameWriter::delete_last
+src/application/generation/gate.rs:589:9: replace GameWriter::delete -> Result<(), EngineError> with Ok(())
+src/application/generation/gate.rs:617:9: replace GameWriter::dock_of -> Result<DockRecord, EngineError> with Ok(Default::default())
+src/application/generation/gate.rs:625:9: replace GameWriter::tail_or_not_accepted -> Result<Option<Tail>, NotAccepted> with Ok(None)
+src/application/generation/gate.rs:667:9: replace GameWriter::require_records -> Result<(), NotAccepted> with Ok(())
+src/application/generation/gate.rs:697:9: replace GameWriter::clear_failure_and_put_dock -> Result<(), EngineError> with Ok(())
+src/application/generation/gate.rs:702:9: replace GameWriter::accept_in_tx -> Result<(), NotAccepted> with Ok(())
+src/application/generation/gate.rs:708:9: replace GameWriter::story_has_text -> Result<bool, NotAccepted> with Ok(true)
+src/application/generation/gate.rs:708:9: replace GameWriter::story_has_text -> Result<bool, NotAccepted> with Ok(false)
+src/application/generation/gate.rs:761:32: replace match guard entry.id == id with true in JobWriter::hold
+src/application/generation/gate.rs:761:32: replace match guard entry.id == id with false in JobWriter::hold
+src/application/generation/gate.rs:761:41: replace == with != in JobWriter::hold
+src/application/generation/gate.rs:829:9: replace JobWriter::save_state_update -> Result<(), JobFailure> with Ok(())
+src/application/generation/gate.rs:837:9: replace JobWriter::save_failure -> Result<(), JobFailure> with Ok(())
+src/application/generation/gate.rs:845:9: replace JobWriter::save_options -> Result<(), JobFailure> with Ok(())
+src/application/generation/gate.rs:859:9: replace JobWriter::step -> Result<(), JobFailure> with Ok(())
+src/application/generation/gate.rs:912:9: replace JobWriter::write_swipe -> Result<(), EngineError> with Ok(())
+src/application/generation/gate.rs:913:12: delete ! in JobWriter::write_swipe
+src/application/generation/gate.rs:925:9: replace <impl Drop for JobWriter>::drop with ()
+src/application/generation/gate.rs:930:47: replace == with != in <impl Drop for JobWriter>::drop
+src/application/generation/gate.rs:931:16: delete ! in <impl Drop for JobWriter>::drop
+src/application/generation/gate.rs:935:17: delete match arm Some(Holder::Autoplay{job, ..}) in <impl Drop for JobWriter>::drop
+src/application/generation/job_tasks.rs:15:9: replace JobTasks::watch with ()
+src/application/generation/job_tasks.rs:21:9: replace JobTasks::wait -> bool with true
+src/application/generation/job_tasks.rs:21:9: replace JobTasks::wait -> bool with false
+src/application/generation/job_tasks.rs:35:9: replace JobTasks::wait_for_each with ()
+src/application/narration/narrator.rs:83:13: delete match arm PresetType::Impersonate in Narrator::recorder_for
+src/application/narration/narrator.rs:90:9: replace Narrator::backend_info -> (String, String) with (String::new(), String::new())
+src/application/narration/narrator.rs:90:9: replace Narrator::backend_info -> (String, String) with (String::new(), "xyzzy".into())
+src/application/narration/narrator.rs:90:9: replace Narrator::backend_info -> (String, String) with ("xyzzy".into(), String::new())
+src/application/narration/narrator.rs:90:9: replace Narrator::backend_info -> (String, String) with ("xyzzy".into(), "xyzzy".into())
+src/application/narration/narrator.rs:195:9: replace Narrator::user_message -> String with String::new()
+src/application/narration/narrator.rs:195:9: replace Narrator::user_message -> String with "xyzzy".into()
+src/application/narration/narrator.rs:202:31: replace match guard !text.is_empty() with false in Narrator::user_message
+src/application/narration/narrator.rs:202:31: delete ! in Narrator::user_message
+src/application/narration/narrator.rs:211:9: replace Narrator::continuation_user_message -> String with String::new()
+src/application/narration/narrator.rs:211:9: replace Narrator::continuation_user_message -> String with "xyzzy".into()
+src/application/narration/narrator.rs:223:9: replace Narrator::previous_input -> Option<&str> with Some("xyzzy")
+src/application/pipeline/job.rs:94:9: replace Job::start -> Result<(), NotAccepted> with Ok(())
+src/application/pipeline/job.rs:189:9: replace Job::generate -> Result<Option<GenerationOrder>, JobFailure> with Ok(None)
+src/application/pipeline/job.rs:205:26: replace |= with &= in Job::generate
+src/application/pipeline/job.rs:207:12: delete ! in Job::generate
+src/application/pipeline/job.rs:236:9: replace Job::room_check -> Result<(), JobFailure> with Ok(())
+src/application/pipeline/job.rs:245:9: replace Job::save_input -> Result<(), JobFailure> with Ok(())
+src/application/pipeline/job.rs:258:9: replace Job::narrate -> Result<(String, Vec<MemoryEntry>), JobFailure> with Ok((String::new(), vec![]))
+src/application/pipeline/job.rs:258:9: replace Job::narrate -> Result<(String, Vec<MemoryEntry>), JobFailure> with Ok(("xyzzy".into(), vec![]))
+src/application/pipeline/job.rs:305:45: replace - with + in Job::narrate
+src/application/pipeline/job.rs:305:45: replace - with / in Job::narrate
+src/application/pipeline/job.rs:327:17: delete field memory_entries from struct NarrationValues expression in Job::narrate
+src/application/pipeline/job.rs:348:9: replace Job::write_story_memory -> Result<Vec<MemoryEntry>, JobFailure> with Ok(vec![])
+src/application/pipeline/job.rs:377:9: replace Job::story_memory_call -> Result<CallSettings, EngineError> with Ok(Default::default())
+src/application/pipeline/job.rs:379:13: delete field max_tokens from struct CallSettings expression in Job::story_memory_call
+src/application/pipeline/job.rs:405:9: replace Job::analyse -> Result<QuantifierResult, JobFailure> with Ok(Default::default())
+src/application/pipeline/job.rs:426:9: replace Job::update_state -> Result<Option<GenerationOrder>, JobFailure> with Ok(None)
+src/application/pipeline/job.rs:440:9: replace Job::options_step -> Result<(), JobFailure> with Ok(())
+src/application/pipeline/job.rs:440:46: replace && with || in Job::options_step
+src/application/pipeline/job.rs:440:16: replace == with != in Job::options_step
+src/application/pipeline/job.rs:440:49: delete ! in Job::options_step
+src/application/pipeline/job.rs:474:9: replace Job::memory_entries_before -> Result<MemoryEntries, JobFailure> with Ok(Default::default())
+src/application/pipeline/job.rs:487:9: replace Job::window_before -> Result<Vec<StoryRow>, JobFailure> with Ok(vec![])
+src/application/pipeline/job.rs:551:9: replace Job::game_row -> Result<Game, JobFailure> with Ok(Default::default())
+src/application/pipeline/job.rs:597:9: replace Job::options_enabled -> Result<bool, JobFailure> with Ok(true)
+src/application/pipeline/job.rs:597:9: replace Job::options_enabled -> Result<bool, JobFailure> with Ok(false)
+src/application/pipeline/job.rs:601:9: replace Job::hook_settings -> Result<AgentSettings, JobFailure> with Ok(Default::default())
+src/application/ports/llm_provider.rs:38:9: replace <impl std::fmt::Display for LlmCallFailure>::fmt -> std::fmt::Result with Ok(Default::default())
+src/application/ports/text_checker.rs:42:9: replace <impl std::fmt::Display for IssueKind>::fmt -> std::fmt::Result with Ok(Default::default())
+src/application/prompting/assembler.rs:117:9: replace PromptAssembler::apply_posture with ()
+src/application/prompting/assembler.rs:221:9: replace LayerRenderer<'a>::render_and_fit -> Result<(Vec<PromptPart>, u32), EngineError> with Ok((vec![], 0))
+src/application/prompting/assembler.rs:221:9: replace LayerRenderer<'a>::render_and_fit -> Result<(Vec<PromptPart>, u32), EngineError> with Ok((vec![], 1))
+src/application/prompting/assembler.rs:255:9: replace LayerRenderer<'a>::render_history_entries -> Vec<PromptPart> with vec![]
+src/application/prompting/assembler.rs:276:53: replace && with || in LayerRenderer<'a>::cut_of
+src/application/prompting/assembler.rs:284:45: replace / with % in LayerRenderer<'a>::cut_of
+src/application/prompting/assembler.rs:284:45: replace / with * in LayerRenderer<'a>::cut_of
+src/application/prompting/assembler.rs:301:77: replace + with - in LayerRenderer<'a>::cut_with_reserve
+src/application/prompting/assembler.rs:301:77: replace + with * in LayerRenderer<'a>::cut_with_reserve
+src/application/prompting/assembler.rs:308:80: replace * with + in LayerRenderer<'a>::cut_with_reserve
+src/application/prompting/assembler.rs:308:80: replace * with / in LayerRenderer<'a>::cut_with_reserve
+src/application/prompting/assembler.rs:319:25: replace > with == in LayerRenderer<'a>::cut_with_reserve
+src/application/prompting/assembler.rs:319:25: replace > with < in LayerRenderer<'a>::cut_with_reserve
+src/application/prompting/assembler.rs:328:17: replace + with - in LayerRenderer<'a>::cut_with_reserve
+src/application/prompting/assembler.rs:328:17: replace + with * in LayerRenderer<'a>::cut_with_reserve
+src/application/prompting/assembler.rs:344:9: replace LayerRenderer<'a>::excess_chars -> usize with 0
+src/application/prompting/assembler.rs:344:9: replace LayerRenderer<'a>::excess_chars -> usize with 1
+src/application/prompting/assembler.rs:347:43: replace + with - in LayerRenderer<'a>::excess_chars
+src/application/prompting/assembler.rs:347:43: replace + with * in LayerRenderer<'a>::excess_chars
+src/application/prompting/assembler.rs:351:9: replace LayerRenderer<'a>::part_tokens -> usize with 0
+src/application/prompting/assembler.rs:351:9: replace LayerRenderer<'a>::part_tokens -> usize with 1
+src/application/prompting/assembler.rs:351:31: replace + with - in LayerRenderer<'a>::part_tokens
+src/application/prompting/assembler.rs:351:31: replace + with * in LayerRenderer<'a>::part_tokens
+src/application/prompting/assembler.rs:355:9: replace LayerRenderer<'a>::part_chars -> usize with 0
+src/application/prompting/assembler.rs:355:9: replace LayerRenderer<'a>::part_chars -> usize with 1
+src/application/prompting/assembler.rs:355:30: replace + with - in LayerRenderer<'a>::part_chars
+src/application/prompting/assembler.rs:355:30: replace + with * in LayerRenderer<'a>::part_chars
+src/application/prompting/assembler.rs:355:56: replace * with + in LayerRenderer<'a>::part_chars
+src/application/prompting/assembler.rs:355:56: replace * with / in LayerRenderer<'a>::part_chars
+src/application/prompting/assembler.rs:359:9: replace LayerRenderer<'a>::tokens_after_system -> usize with 0
+src/application/prompting/assembler.rs:359:9: replace LayerRenderer<'a>::tokens_after_system -> usize with 1
+src/application/prompting/assembler.rs:367:9: replace LayerRenderer<'a>::chars_after_system -> usize with 0
+src/application/prompting/assembler.rs:367:9: replace LayerRenderer<'a>::chars_after_system -> usize with 1
+src/application/prompting/assembler.rs:376:9: replace LayerRenderer<'a>::fixed_tokens -> usize with 0
+src/application/prompting/assembler.rs:376:9: replace LayerRenderer<'a>::fixed_tokens -> usize with 1
+src/application/prompting/assembler.rs:380:13: replace + with * in LayerRenderer<'a>::fixed_tokens
+src/application/prompting/assembler.rs:379:13: replace + with * in LayerRenderer<'a>::fixed_tokens
+src/application/prompting/assembler.rs:378:13: replace + with - in LayerRenderer<'a>::fixed_tokens
+src/application/prompting/assembler.rs:378:13: replace + with * in LayerRenderer<'a>::fixed_tokens
+src/application/prompting/assembler.rs:392:9: replace LayerRenderer<'a>::render_prompt -> Vec<PromptPart> with vec![]
+src/application/prompting/assembler.rs:408:27: replace match guard last.role == PromptRole::User with true in LayerRenderer<'a>::render_prompt
+src/application/prompting/assembler.rs:408:27: replace match guard last.role == PromptRole::User with false in LayerRenderer<'a>::render_prompt
+src/application/prompting/assembler.rs:408:37: replace == with != in LayerRenderer<'a>::render_prompt
+src/application/prompting/assembler.rs:417:9: replace LayerRenderer<'a>::before_layers -> Vec<String> with vec![]
+src/application/prompting/assembler.rs:417:9: replace LayerRenderer<'a>::before_layers -> Vec<String> with vec![String::new()]
+src/application/prompting/assembler.rs:417:9: replace LayerRenderer<'a>::before_layers -> Vec<String> with vec!["xyzzy".into()]
+src/application/prompting/assembler.rs:425:9: replace LayerRenderer<'a>::fixed_after_layers -> Vec<String> with vec![]
+src/application/prompting/assembler.rs:425:9: replace LayerRenderer<'a>::fixed_after_layers -> Vec<String> with vec![String::new()]
+src/application/prompting/assembler.rs:425:9: replace LayerRenderer<'a>::fixed_after_layers -> Vec<String> with vec!["xyzzy".into()]
+src/application/prompting/assembler.rs:436:9: replace LayerRenderer<'a>::after_layers -> Vec<String> with vec![]
+src/application/prompting/assembler.rs:436:9: replace LayerRenderer<'a>::after_layers -> Vec<String> with vec![String::new()]
+src/application/prompting/assembler.rs:436:9: replace LayerRenderer<'a>::after_layers -> Vec<String> with vec!["xyzzy".into()]
+src/application/prompting/assembler.rs:437:44: replace && with || in LayerRenderer<'a>::after_layers
+src/application/prompting/assembler.rs:437:24: replace == with != in LayerRenderer<'a>::after_layers
+src/application/prompting/assembler.rs:437:65: replace == with != in LayerRenderer<'a>::after_layers
+src/application/prompting/assembler.rs:440:12: delete ! in LayerRenderer<'a>::after_layers
+src/application/prompting/assembler.rs:448:9: replace LayerRenderer<'a>::wrap_history -> Vec<PromptPart> with vec![]
+src/application/prompting/assembler.rs:452:17: replace > with == in LayerRenderer<'a>::wrap_history
+src/application/prompting/assembler.rs:452:17: replace > with < in LayerRenderer<'a>::wrap_history
+src/application/prompting/assembler.rs:452:17: replace > with >= in LayerRenderer<'a>::wrap_history
+src/application/prompting/assembler.rs:454:27: replace - with + in LayerRenderer<'a>::wrap_history
+src/application/prompting/assembler.rs:454:27: replace - with / in LayerRenderer<'a>::wrap_history
+src/application/prompting/assembler.rs:464:9: replace LayerRenderer<'a>::join_layers -> String with String::new()
+src/application/prompting/assembler.rs:464:9: replace LayerRenderer<'a>::join_layers -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:466:25: delete ! in LayerRenderer<'a>::join_layers
+src/application/prompting/assembler.rs:474:9: replace LayerRenderer<'a>::render_system_layer -> String with String::new()
+src/application/prompting/assembler.rs:474:9: replace LayerRenderer<'a>::render_system_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:478:9: replace LayerRenderer<'a>::render_game_state_layer -> String with String::new()
+src/application/prompting/assembler.rs:478:9: replace LayerRenderer<'a>::render_game_state_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:493:9: replace LayerRenderer<'a>::render_named_description_layer -> String with String::new()
+src/application/prompting/assembler.rs:493:9: replace LayerRenderer<'a>::render_named_description_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:498:9: replace LayerRenderer<'a>::render_known_characters_layer -> String with String::new()
+src/application/prompting/assembler.rs:498:9: replace LayerRenderer<'a>::render_known_characters_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:516:9: replace LayerRenderer<'a>::render_characters_present_layer -> String with String::new()
+src/application/prompting/assembler.rs:516:9: replace LayerRenderer<'a>::render_characters_present_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:538:20: delete ! in LayerRenderer<'a>::render_characters_present_layer
+src/application/prompting/assembler.rs:565:9: replace LayerRenderer<'a>::render_persona_layer -> String with String::new()
+src/application/prompting/assembler.rs:565:9: replace LayerRenderer<'a>::render_persona_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:587:9: replace LayerRenderer<'a>::render_world_info_layer -> String with String::new()
+src/application/prompting/assembler.rs:587:9: replace LayerRenderer<'a>::render_world_info_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:611:9: replace LayerRenderer<'a>::render_story_memory_layer -> String with String::new()
+src/application/prompting/assembler.rs:611:9: replace LayerRenderer<'a>::render_story_memory_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:611:25: replace == with != in LayerRenderer<'a>::render_story_memory_layer
+src/application/prompting/assembler.rs:623:53: replace <= with > in LayerRenderer<'a>::render_story_memory_layer
+src/application/prompting/assembler.rs:628:9: replace LayerRenderer<'a>::opening_text -> String with String::new()
+src/application/prompting/assembler.rs:628:9: replace LayerRenderer<'a>::opening_text -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:635:9: replace LayerRenderer<'a>::story_memory_block -> String with String::new()
+src/application/prompting/assembler.rs:635:9: replace LayerRenderer<'a>::story_memory_block -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:635:31: replace && with || in LayerRenderer<'a>::story_memory_block
+src/application/prompting/assembler.rs:639:12: delete ! in LayerRenderer<'a>::story_memory_block
+src/application/prompting/assembler.rs:640:16: delete ! in LayerRenderer<'a>::story_memory_block
+src/application/prompting/assembler.rs:653:9: replace LayerRenderer<'a>::layer_tokens -> usize with 0
+src/application/prompting/assembler.rs:653:9: replace LayerRenderer<'a>::layer_tokens -> usize with 1
+src/application/prompting/assembler.rs:653:32: replace + with * in LayerRenderer<'a>::layer_tokens
+src/application/prompting/assembler.rs:657:9: replace LayerRenderer<'a>::empty_history_layer -> String with String::new()
+src/application/prompting/assembler.rs:657:9: replace LayerRenderer<'a>::empty_history_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:666:9: replace LayerRenderer<'a>::render_user_layer -> String with String::new()
+src/application/prompting/assembler.rs:666:9: replace LayerRenderer<'a>::render_user_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:673:9: replace LayerRenderer<'a>::render_non_blank_layer -> String with String::new()
+src/application/prompting/assembler.rs:673:9: replace LayerRenderer<'a>::render_non_blank_layer -> String with "xyzzy".into()
+src/application/prompting/assembler.rs:680:9: replace LayerRenderer<'a>::render_guide_layer -> String with String::new()
+src/application/prompting/assembler.rs:680:9: replace LayerRenderer<'a>::render_guide_layer -> String with "xyzzy".into()
+src/application/prompting/prompt_merge.rs:9:24: delete ! in merge_single_user_message
+src/application/prompting/sanitize.rs:9:5: replace sanitize_llm_output -> String with String::new()
+src/application/prompting/sanitize.rs:9:5: replace sanitize_llm_output -> String with "xyzzy".into()
+src/application/prompting/sanitize.rs:34:5: replace json_object_in -> Option<&str> with None
+src/application/prompting/sanitize.rs:34:5: replace json_object_in -> Option<&str> with Some("")
+src/application/prompting/sanitize.rs:34:5: replace json_object_in -> Option<&str> with Some("xyzzy")
+src/application/prompting/token_budget.rs:23:51: replace / with * in history_reserve_tokens
+src/application/prompting/token_budget.rs:45:9: replace TokenBudget::input_limit -> usize with 0
+src/application/prompting/token_budget.rs:45:9: replace TokenBudget::input_limit -> usize with 1
+src/application/prompting/token_budget.rs:57:9: replace TokenBudget::history_space -> usize with 0
+src/application/prompting/token_budget.rs:57:9: replace TokenBudget::history_space -> usize with 1
+src/application/prompting/token_budget.rs:71:9: replace TokenBudget::response_tokens -> Result<u32, EngineError> with Ok(0)
+src/application/prompting/token_budget.rs:71:9: replace TokenBudget::response_tokens -> Result<u32, EngineError> with Ok(1)
+src/application/prompting/token_budget.rs:75:61: replace > with == in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:75:61: replace > with < in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:75:42: replace + with - in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:75:42: replace + with * in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:75:26: replace + with - in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:75:26: replace + with * in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:83:81: replace + with - in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:83:81: replace + with * in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:83:59: replace + with - in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:83:59: replace + with * in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:84:78: replace + with * in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:84:59: replace + with - in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:84:59: replace + with * in TokenBudget::response_tokens
+src/application/prompting/token_budget.rs:100:5: replace estimate_tokens -> usize with 0
+src/application/prompting/token_budget.rs:100:5: replace estimate_tokens -> usize with 1
+src/domain/model/action.rs:31:13: delete match arm "guide" in Action::parse
+src/domain/model/action.rs:32:13: delete match arm "impersonate" in Action::parse
+src/domain/model/action.rs:39:26: replace match guard argument.is_empty() with true in Action::parse
+src/domain/model/action.rs:39:26: replace match guard argument.is_empty() with false in Action::parse
+src/domain/model/action.rs:45:9: replace Action::is_steering -> bool with true
+src/domain/model/action.rs:45:9: replace Action::is_steering -> bool with false
+src/domain/model/action.rs:52:9: replace Action::is_engine_command -> bool with true
+src/domain/model/action.rs:52:9: replace Action::is_engine_command -> bool with false
+src/domain/model/action.rs:52:9: delete ! in Action::is_engine_command
+src/domain/model/agent.rs:39:9: replace Role::agent_name -> &'static str with ""
+src/domain/model/agent.rs:39:9: replace Role::agent_name -> &'static str with "xyzzy"
+src/domain/model/agent.rs:64:13: delete match arm Self::Event in Kind::step
+src/domain/model/agent.rs:72:13: delete match arm Self::Event in Kind::role
+src/domain/model/agent.rs:80:9: replace Kind::saves_a_narration -> bool with true
+src/domain/model/agent.rs:80:9: replace Kind::saves_a_narration -> bool with false
+src/domain/model/agent.rs:120:9: replace Cast::persona_name -> &str with ""
+src/domain/model/agent.rs:120:9: replace Cast::persona_name -> &str with "xyzzy"
+src/domain/model/agent.rs:124:9: replace Cast::names -> &[String] with Vec::leak(Vec::new())
+src/domain/model/agent.rs:124:9: replace Cast::names -> &[String] with Vec::leak(vec![String::new()])
+src/domain/model/agent.rs:124:9: replace Cast::names -> &[String] with Vec::leak(vec!["xyzzy".into()])
+src/domain/model/agent.rs:158:9: replace StoryMemoryHookInput<'a>::leaving -> &'a[StoryRow] with Vec::leak(Vec::new())
+src/domain/model/agent.rs:162:9: replace StoryMemoryHookInput<'a>::oldest -> u64 with 0
+src/domain/model/agent.rs:162:9: replace StoryMemoryHookInput<'a>::oldest -> u64 with 1
+src/domain/model/agent.rs:166:9: replace StoryMemoryHookInput<'a>::newest -> u64 with 0
+src/domain/model/agent.rs:166:9: replace StoryMemoryHookInput<'a>::newest -> u64 with 1
+src/domain/model/agent.rs:194:9: replace AgentConfig::defaults -> Vec<Self> with vec![]
+src/domain/model/change.rs:23:9: replace GameKind::token -> &'static str with ""
+src/domain/model/change.rs:23:9: replace GameKind::token -> &'static str with "xyzzy"
+src/domain/model/change.rs:53:9: replace EngineKind::token -> &'static str with ""
+src/domain/model/change.rs:53:9: replace EngineKind::token -> &'static str with "xyzzy"
+src/domain/model/change.rs:95:9: replace ChangeKind::token -> &'static str with ""
+src/domain/model/change.rs:95:9: replace ChangeKind::token -> &'static str with "xyzzy"
+src/domain/model/change.rs:117:9: replace GameVersions::number -> u64 with 0
+src/domain/model/change.rs:117:9: replace GameVersions::number -> u64 with 1
+src/domain/model/change.rs:153:9: replace ChangeVersions::stamp -> String with String::new()
+src/domain/model/change.rs:153:9: replace ChangeVersions::stamp -> String with "xyzzy".into()
+src/domain/model/change.rs:157:9: replace ChangeVersions::engine_number -> u64 with 0
+src/domain/model/change.rs:157:9: replace ChangeVersions::engine_number -> u64 with 1
+src/domain/model/change.rs:168:9: replace ChangeVersions::number -> Option<u64> with None
+src/domain/model/change.rs:168:9: replace ChangeVersions::number -> Option<u64> with Some(0)
+src/domain/model/change.rs:168:9: replace ChangeVersions::number -> Option<u64> with Some(1)
+src/domain/model/character.rs:17:9: replace Relationship::display_text -> &str with ""
+src/domain/model/character.rs:17:9: replace Relationship::display_text -> &str with "xyzzy"
+src/domain/model/character.rs:43:9: replace CharacterSheet::preferred_image -> Option<&str> with None
+src/domain/model/character.rs:43:9: replace CharacterSheet::preferred_image -> Option<&str> with Some("")
+src/domain/model/character.rs:43:9: replace CharacterSheet::preferred_image -> Option<&str> with Some("xyzzy")
+src/domain/model/character.rs:76:9: replace CharacterCard::in_id_order -> Vec<&CharacterCard> with vec![]
+src/domain/model/game.rs:18:9: replace <impl std::fmt::Display for GameId>::fmt -> std::fmt::Result with Ok(Default::default())
+src/domain/model/game.rs:49:9: replace Game::active_preset_id -> &str with ""
+src/domain/model/game.rs:49:9: replace Game::active_preset_id -> &str with "xyzzy"
+src/domain/model/game.rs:58:9: replace Game::set_active_preset_id with ()
+src/domain/model/game.rs:92:9: replace PresetSelection::slots -> [(PresetType, &str); 4] with [(Default::default(), ""); 4]
+src/domain/model/game.rs:92:9: replace PresetSelection::slots -> [(PresetType, &str); 4] with [(Default::default(), "xyzzy"); 4]
+src/domain/model/game.rs:127:9: replace ConfigChange::apply_to with ()
+src/domain/model/game.rs:177:9: replace NewGame::display_name -> String with String::new()
+src/domain/model/game.rs:177:9: replace NewGame::display_name -> String with "xyzzy".into()
+src/domain/model/generation.rs:44:9: replace Generation::preset_type -> PresetType with Default::default()
+src/domain/model/generation.rs:45:13: delete match arm Self::Impersonate{..} in Generation::preset_type
+src/domain/model/generation.rs:87:9: replace GenerationOrder::is_analysed -> bool with true
+src/domain/model/generation.rs:87:9: replace GenerationOrder::is_analysed -> bool with false
+src/domain/model/generation.rs:87:9: delete ! in GenerationOrder::is_analysed
+src/domain/model/generation.rs:100:21: delete field guide_text from struct Swipe expression in GenerationOrder::write
+src/domain/model/generation.rs:108:21: delete field impersonated from struct Swipe expression in GenerationOrder::write
+src/domain/model/generation.rs:109:21: delete field impersonate_direction from struct Swipe expression in GenerationOrder::write
+src/domain/model/generation.rs:120:20: delete ! in GenerationOrder::write
+src/domain/model/generation.rs:130:25: delete field event_header from struct Swipe expression in GenerationOrder::write
+src/domain/model/generation.rs:140:13: delete field event_record from struct SwipeState expression in GenerationOrder::without_context
+src/domain/model/generation.rs:170:27: replace match guard tail.awaits_narration() with true in JobRequest::next_in_autoplay
+src/domain/model/generation.rs:170:27: replace match guard tail.awaits_narration() with false in JobRequest::next_in_autoplay
+src/domain/model/generation.rs:189:9: replace OptionsRun::follows -> bool with true
+src/domain/model/generation.rs:189:9: replace OptionsRun::follows -> bool with false
+src/domain/model/generation.rs:191:53: replace && with || in OptionsRun::follows
+src/domain/model/generation.rs:191:56: delete ! in OptionsRun::follows
+src/domain/model/generation.rs:217:9: replace StoryEnd::ends_a_cycle -> bool with true
+src/domain/model/generation.rs:217:9: replace StoryEnd::ends_a_cycle -> bool with false
+src/domain/model/generation.rs:219:33: delete ! in StoryEnd::ends_a_cycle
+src/domain/model/generation.rs:237:36: replace match guard !has_text with true in JobPlan::for_request
+src/domain/model/generation.rs:237:36: replace match guard !has_text with false in JobPlan::for_request
+src/domain/model/generation.rs:237:36: delete ! in JobPlan::for_request
+src/domain/model/generation.rs:262:30: delete ! in JobPlan::for_request
+src/domain/model/generation.rs:283:9: replace JobPlan::require_last -> Result<(), PlanError> with Ok(())
+src/domain/model/generation.rs:283:25: replace == with != in JobPlan::require_last
+src/domain/model/generation.rs:329:39: replace match guard tail.state_before_last.is_none() with true in JobPlan::redo
+src/domain/model/generation.rs:329:39: replace match guard tail.state_before_last.is_none() with false in JobPlan::redo
+src/domain/model/generation_parameters.rs:29:9: replace GenerationParameters::refused_custom_key -> Option<&'static str> with None
+src/domain/model/generation_parameters.rs:29:9: replace GenerationParameters::refused_custom_key -> Option<&'static str> with Some("")
+src/domain/model/generation_parameters.rs:29:9: replace GenerationParameters::refused_custom_key -> Option<&'static str> with Some("xyzzy")
+src/domain/model/generation_parameters.rs:61:9: replace CallSettings::of -> Self with Default::default()
+src/domain/model/history_cut.rs:25:69: replace / with % in HistoryCut::of
+src/domain/model/history_cut.rs:25:69: replace / with * in HistoryCut::of
+src/domain/model/history_cut.rs:25:44: replace * with + in HistoryCut::of
+src/domain/model/history_cut.rs:25:44: replace * with / in HistoryCut::of
+src/domain/model/history_cut.rs:35:25: replace += with -= in HistoryCut::of
+src/domain/model/history_cut.rs:35:25: replace += with *= in HistoryCut::of
+src/domain/model/history_cut.rs:36:28: replace <= with > in HistoryCut::of
+src/domain/model/history_cut.rs:40:48: replace && with || in HistoryCut::of
+src/domain/model/history_cut.rs:40:31: replace > with == in HistoryCut::of
+src/domain/model/history_cut.rs:40:31: replace > with < in HistoryCut::of
+src/domain/model/history_cut.rs:40:65: replace <= with > in HistoryCut::of
+src/domain/model/history_cut.rs:41:29: replace -= with += in HistoryCut::of
+src/domain/model/history_cut.rs:41:29: replace -= with /= in HistoryCut::of
+src/domain/model/history_cut.rs:42:31: replace += with -= in HistoryCut::of
+src/domain/model/history_cut.rs:42:31: replace += with *= in HistoryCut::of
+src/domain/model/history_cut.rs:54:9: replace HistoryCut::drop_to_free with ()
+src/domain/model/history_cut.rs:56:30: replace && with || in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:56:21: replace < with == in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:56:21: replace < with > in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:56:21: replace < with <= in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:56:48: replace < with == in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:56:48: replace < with > in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:56:48: replace < with <= in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:57:19: replace += with -= in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:57:19: replace += with *= in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:58:28: replace += with -= in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:58:28: replace += with *= in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:60:27: replace > with == in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:60:27: replace > with < in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:60:27: replace > with >= in HistoryCut::drop_to_free
+src/domain/model/history_cut.rs:68:9: replace HistoryCut::kept_from -> usize with 0
+src/domain/model/history_cut.rs:68:9: replace HistoryCut::kept_from -> usize with 1
+src/domain/model/history_cut.rs:84:9: replace HistoryCut::writer_calls -> Vec<Range<usize>> with vec![]
+src/domain/model/history_cut.rs:86:21: replace < with == in HistoryCut::writer_calls
+src/domain/model/history_cut.rs:86:21: replace < with > in HistoryCut::writer_calls
+src/domain/model/history_cut.rs:86:21: replace < with <= in HistoryCut::writer_calls
+src/domain/model/history_cut.rs:97:19: replace < with == in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:97:19: replace < with > in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:97:19: replace < with <= in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:98:20: replace += with -= in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:98:20: replace += with *= in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:99:31: replace && with || in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:99:23: replace > with == in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:99:23: replace > with < in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:99:23: replace > with >= in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:99:38: replace > with == in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:99:38: replace > with < in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:99:38: replace > with >= in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:102:17: replace += with -= in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:102:17: replace += with *= in HistoryCut::dropped_within
+src/domain/model/history_cut.rs:109:9: replace HistoryCut::blocks -> &[HistoryBlock] with Vec::leak(Vec::new())
+src/domain/model/llm_backend.rs:26:9: replace <impl FromStr for LlmBackendType>::from_str -> Result<Self, Self::Err> with Ok(Default::default())
+src/domain/model/llm_backend.rs:28:49: replace == with != in <impl FromStr for LlmBackendType>::from_str
+src/domain/model/llm_backend.rs:42:9: replace LlmBackendType::wire_id -> &'static str with ""
+src/domain/model/llm_backend.rs:42:9: replace LlmBackendType::wire_id -> &'static str with "xyzzy"
+src/domain/model/llm_backend.rs:53:9: replace LlmBackendType::display_label -> &'static str with ""
+src/domain/model/llm_backend.rs:53:9: replace LlmBackendType::display_label -> &'static str with "xyzzy"
+src/domain/model/llm_backend.rs:62:9: replace LlmBackendType::default_base_url -> &'static str with ""
+src/domain/model/llm_backend.rs:62:9: replace LlmBackendType::default_base_url -> &'static str with "xyzzy"
+src/domain/model/llm_backend.rs:71:9: replace LlmBackendType::default_max_context_tokens -> u32 with 0
+src/domain/model/llm_backend.rs:71:9: replace LlmBackendType::default_max_context_tokens -> u32 with 1
+src/domain/model/llm_backend.rs:81:9: replace LlmBackendType::attribution_title -> Option<&'static str> with None
+src/domain/model/llm_backend.rs:81:9: replace LlmBackendType::attribution_title -> Option<&'static str> with Some("")
+src/domain/model/llm_backend.rs:81:9: replace LlmBackendType::attribution_title -> Option<&'static str> with Some("xyzzy")
+src/domain/model/llm_backend.rs:88:9: replace LlmBackendType::supports_routing -> bool with true
+src/domain/model/llm_backend.rs:88:9: replace LlmBackendType::supports_routing -> bool with false
+src/domain/model/llm_backend.rs:88:14: replace == with != in LlmBackendType::supports_routing
+src/domain/model/llm_backend.rs:93:9: replace LlmBackendType::sends_game_session -> bool with true
+src/domain/model/llm_backend.rs:93:9: replace LlmBackendType::sends_game_session -> bool with false
+src/domain/model/llm_backend.rs:93:14: replace == with != in LlmBackendType::sends_game_session
+src/domain/model/llm_backend.rs:98:9: replace LlmBackendType::session_header -> Option<&'static str> with None
+src/domain/model/llm_backend.rs:98:9: replace LlmBackendType::session_header -> Option<&'static str> with Some("")
+src/domain/model/llm_backend.rs:98:9: replace LlmBackendType::session_header -> Option<&'static str> with Some("xyzzy")
+src/domain/model/llm_backend.rs:105:9: replace LlmBackendType::api_key_env_var -> Option<&'static str> with None
+src/domain/model/llm_backend.rs:105:9: replace LlmBackendType::api_key_env_var -> Option<&'static str> with Some("")
+src/domain/model/llm_backend.rs:105:9: replace LlmBackendType::api_key_env_var -> Option<&'static str> with Some("xyzzy")
+src/domain/model/llm_message.rs:28:9: replace LlmMessage::sent_parts -> Vec<PromptPart> with vec![]
+src/domain/model/llm_message.rs:43:12: delete ! in LlmMessage::sent_parts
+src/domain/model/llm_message.rs:51:24: delete ! in LlmMessage::sent_parts
+src/domain/model/map.rs:22:9: replace MapDef::get_room_by_id -> Option<&Room> with None
+src/domain/model/map.rs:26:34: replace == with != in MapDef::get_room_by_id
+src/domain/model/memory_entry.rs:36:9: replace MemoryEntries::entries -> &[MemoryEntry] with Vec::leak(Vec::new())
+src/domain/model/memory_entry.rs:42:9: replace MemoryEntries::last -> Option<&MemoryEntry> with None
+src/domain/model/memory_entry.rs:48:9: replace MemoryEntries::covers_up_to -> Option<u64> with None
+src/domain/model/memory_entry.rs:48:9: replace MemoryEntries::covers_up_to -> Option<u64> with Some(0)
+src/domain/model/memory_entry.rs:48:9: replace MemoryEntries::covers_up_to -> Option<u64> with Some(1)
+src/domain/model/memory_entry.rs:53:9: replace MemoryEntries::uncovered -> &'a[StoryRow] with Vec::leak(Vec::new())
+src/domain/model/memory_entry.rs:56:68: replace <= with > in MemoryEntries::uncovered
+src/domain/model/memory_entry.rs:61:9: replace MemoryEntries::with_written -> Self with Default::default()
+src/domain/model/message.rs:77:9: replace Message::swipe_count -> usize with 0
+src/domain/model/message.rs:77:9: replace Message::swipe_count -> usize with 1
+src/domain/model/message.rs:81:9: replace Message::active_swipe -> Option<&Swipe> with None
+src/domain/model/message.rs:85:9: replace Message::active_swipe_mut -> Option<&mut Swipe> with None
+src/domain/model/message.rs:89:9: replace Message::text -> &str with ""
+src/domain/model/message.rs:89:9: replace Message::text -> &str with "xyzzy"
+src/domain/model/message.rs:93:9: replace Message::event_header -> Option<&str> with None
+src/domain/model/message.rs:93:9: replace Message::event_header -> Option<&str> with Some("")
+src/domain/model/message.rs:93:9: replace Message::event_header -> Option<&str> with Some("xyzzy")
+src/domain/model/message.rs:97:9: replace Message::impersonated -> bool with true
+src/domain/model/message.rs:97:9: replace Message::impersonated -> bool with false
+src/domain/model/message.rs:101:9: replace Message::guide_text -> Option<&str> with None
+src/domain/model/message.rs:101:9: replace Message::guide_text -> Option<&str> with Some("")
+src/domain/model/message.rs:101:9: replace Message::guide_text -> Option<&str> with Some("xyzzy")
+src/domain/model/message.rs:105:9: replace Message::impersonate_direction -> Option<&str> with None
+src/domain/model/message.rs:105:9: replace Message::impersonate_direction -> Option<&str> with Some("")
+src/domain/model/message.rs:105:9: replace Message::impersonate_direction -> Option<&str> with Some("xyzzy")
+src/domain/model/message.rs:110:9: replace Message::is_input_or_narration -> bool with false
+src/domain/model/message.rs:110:53: replace || with && in Message::is_input_or_narration
+src/domain/model/message.rs:110:27: replace == with != in Message::is_input_or_narration
+src/domain/model/message.rs:110:74: replace == with != in Message::is_input_or_narration
+src/domain/model/message.rs:114:9: replace Message::is_guided -> bool with true
+src/domain/model/message.rs:114:9: replace Message::is_guided -> bool with false
+src/domain/model/message.rs:118:9: replace Message::set_active_swipe with ()
+src/domain/model/message.rs:118:18: replace >= with < in Message::set_active_swipe
+src/domain/model/message.rs:125:9: replace Message::update_active_swipe_text with ()
+src/domain/model/message.rs:149:9: replace Message::ensure_valid_swipe_index -> bool with true
+src/domain/model/message.rs:149:9: replace Message::ensure_valid_swipe_index -> bool with false
+src/domain/model/message.rs:149:36: replace >= with < in Message::ensure_valid_swipe_index
+src/domain/model/message.rs:172:9: replace Message::set_stored_inputs with ()
+src/domain/model/prompt_part.rs:14:9: replace PromptRole::as_str -> &'static str with ""
+src/domain/model/prompt_part.rs:14:9: replace PromptRole::as_str -> &'static str with "xyzzy"
+src/domain/model/prompt_part.rs:22:9: replace PromptRole::from_wire_name -> Option<Self> with None
+src/domain/model/prompt_part.rs:23:13: delete match arm "system" in PromptRole::from_wire_name
+src/domain/model/prompt_part.rs:24:13: delete match arm "user" in PromptRole::from_wire_name
+src/domain/model/prompt_part.rs:25:13: delete match arm "assistant" in PromptRole::from_wire_name
+src/domain/model/prompt_part.rs:60:9: replace PromptPart::to_json -> serde_json::Value with Default::default()
+src/domain/model/prompt_part.rs:64:9: replace PromptPart::system_and_user -> Vec<Self> with vec![]
+src/domain/model/prompt_preset.rs:25:9: replace PresetType::as_str -> &'static str with ""
+src/domain/model/prompt_preset.rs:25:9: replace PresetType::as_str -> &'static str with "xyzzy"
+src/domain/model/prompt_preset.rs:37:9: replace PresetType::is_mode_tagged -> bool with true
+src/domain/model/prompt_preset.rs:37:9: replace PresetType::is_mode_tagged -> bool with false
+src/domain/model/prompt_preset.rs:37:9: delete ! in PresetType::is_mode_tagged
+src/domain/model/prompt_preset.rs:45:9: replace <impl TryFrom<&str> for PresetType>::try_from -> Result<Self, Self::Error> with Ok(Default::default())
+src/domain/model/prompt_preset.rs:104:9: replace PromptPreset::validate -> Result<(), EngineError> with Ok(())
+src/domain/model/prompt_preset.rs:111:13: delete match arm Some(0) in PromptPreset::validate
+src/domain/model/prompt_preset.rs:115:24: replace match guard self.preset_type != PresetType::Options with true in PromptPreset::validate
+src/domain/model/prompt_preset.rs:115:24: replace match guard self.preset_type != PresetType::Options with false in PromptPreset::validate
+src/domain/model/prompt_preset.rs:115:41: replace != with == in PromptPreset::validate
+src/domain/model/prompt_preset.rs:127:9: replace PromptPreset::allows -> bool with true
+src/domain/model/prompt_preset.rs:127:9: replace PromptPreset::allows -> bool with false
+src/domain/model/prompt_preset.rs:132:9: replace PromptPreset::allows_novel -> bool with true
+src/domain/model/prompt_preset.rs:132:9: replace PromptPreset::allows_novel -> bool with false
+src/domain/model/prompt_preset.rs:137:9: replace PromptPreset::allows_interactive_fiction -> bool with false
+src/domain/model/prompt_preset.rs:141:9: replace PromptPreset::preview_text -> &str with ""
+src/domain/model/prompt_preset.rs:141:9: replace PromptPreset::preview_text -> &str with "xyzzy"
+src/domain/model/prompt_preset.rs:154:9: replace PromptPreset::assemble_text -> String with String::new()
+src/domain/model/prompt_preset.rs:154:9: replace PromptPreset::assemble_text -> String with "xyzzy".into()
+src/domain/model/prompt_preset.rs:166:9: replace PromptPreset::render_field_parts -> Vec<(PresetField, String)> with vec![]
+src/domain/model/prompt_preset.rs:188:12: delete ! in PromptPreset::render_field_parts
+src/domain/model/quantifier.rs:17:9: replace QuantifierResult::keeping_present -> Self with Default::default()
+src/domain/model/quantifier.rs:50:9: replace CharacterTransitions::from_diff -> Self with Default::default()
+src/domain/model/quantifier.rs:56:16: delete ! in CharacterTransitions::from_diff
+src/domain/model/quantifier.rs:64:16: delete ! in CharacterTransitions::from_diff
+src/domain/model/saved_games_page.rs:18:9: replace SavedGamesPage::page_count_of -> u64 with 0
+src/domain/model/saved_games_page.rs:18:9: replace SavedGamesPage::page_count_of -> u64 with 1
+src/domain/model/saved_games_page.rs:23:9: replace SavedGamesPage::clamp_page -> u64 with 0
+src/domain/model/saved_games_page.rs:23:9: replace SavedGamesPage::clamp_page -> u64 with 1
+src/domain/model/settings.rs:39:9: replace NarratorMode::as_str -> &'static str with ""
+src/domain/model/settings.rs:39:9: replace NarratorMode::as_str -> &'static str with "xyzzy"
+src/domain/model/settings.rs:48:9: replace NarratorMode::display_label -> &'static str with ""
+src/domain/model/settings.rs:48:9: replace NarratorMode::display_label -> &'static str with "xyzzy"
+src/domain/model/settings.rs:55:9: replace NarratorMode::parse_or_default -> Self with Default::default()
+src/domain/model/settings.rs:65:9: replace NarratorMode::default_perspective -> NarrativePerspective with Default::default()
+src/domain/model/settings.rs:76:9: replace <impl FromStr for NarratorMode>::from_str -> Result<Self, Self::Err> with Ok(Default::default())
+src/domain/model/settings.rs:77:13: delete match arm "novel" in <impl FromStr for NarratorMode>::from_str
+src/domain/model/settings.rs:78:13: delete match arm "interactive_fiction" in <impl FromStr for NarratorMode>::from_str
+src/domain/model/settings.rs:119:9: replace ReasoningEffort::as_str -> &'static str with ""
+src/domain/model/settings.rs:119:9: replace ReasoningEffort::as_str -> &'static str with "xyzzy"
+src/domain/model/settings.rs:137:44: replace == with != in <impl FromStr for ReasoningEffort>::from_str
+src/domain/model/settings.rs:164:9: replace ModePresetBundle::slot -> Option<&str> with None
+src/domain/model/settings.rs:164:9: replace ModePresetBundle::slot -> Option<&str> with Some("")
+src/domain/model/settings.rs:164:9: replace ModePresetBundle::slot -> Option<&str> with Some("xyzzy")
+src/domain/model/settings.rs:173:9: replace ModePresetBundle::slot_mut -> Option<&mut String> with None
+src/domain/model/settings.rs:173:9: replace ModePresetBundle::slot_mut -> Option<&mut String> with Some(Box::leak(Box::new(String::new())))
+src/domain/model/settings.rs:173:9: replace ModePresetBundle::slot_mut -> Option<&mut String> with Some(Box::leak(Box::new("xyzzy".into())))
+src/domain/model/settings.rs:195:9: replace ModePresetRegistry::stored_bundle -> Option<&ModePresetBundle> with None
+src/domain/model/settings.rs:195:9: replace ModePresetRegistry::stored_bundle -> Option<&ModePresetBundle> with Some(Box::leak(Box::new(Default::default())))
+src/domain/model/settings.rs:195:49: replace == with != in ModePresetRegistry::stored_bundle
+src/domain/model/settings.rs:201:9: replace ModePresetRegistry::bundle_for -> ModePresetBundle with Default::default()
+src/domain/model/settings.rs:207:9: replace ModePresetRegistry::set_bundle with ()
+src/domain/model/settings.rs:207:49: replace == with != in ModePresetRegistry::set_bundle
+src/domain/model/settings.rs:214:9: replace ModePresetRegistry::references -> bool with true
+src/domain/model/settings.rs:214:9: replace ModePresetRegistry::references -> bool with false
+src/domain/model/settings.rs:216:17: replace || with && in ModePresetRegistry::references
+src/domain/model/settings.rs:215:39: replace == with != in ModePresetRegistry::references
+src/domain/model/settings.rs:216:50: replace == with != in ModePresetRegistry::references
+src/domain/model/settings.rs:217:51: replace == with != in ModePresetRegistry::references
+src/domain/model/settings.rs:234:9: replace NarrativePerspective::as_str -> &'static str with ""
+src/domain/model/settings.rs:234:9: replace NarrativePerspective::as_str -> &'static str with "xyzzy"
+src/domain/model/settings.rs:241:9: replace NarrativePerspective::parse_or_default -> Self with Default::default()
+src/domain/model/settings.rs:252:9: replace <impl FromStr for NarrativePerspective>::from_str -> Result<Self, Self::Err> with Ok(Default::default())
+src/domain/model/settings.rs:253:13: delete match arm "second" in <impl FromStr for NarrativePerspective>::from_str
+src/domain/model/settings.rs:254:13: delete match arm "third" in <impl FromStr for NarrativePerspective>::from_str
+src/domain/model/settings.rs:272:9: replace NarrativeTense::as_str -> &'static str with ""
+src/domain/model/settings.rs:272:9: replace NarrativeTense::as_str -> &'static str with "xyzzy"
+src/domain/model/settings.rs:279:9: replace NarrativeTense::parse_or_default -> Self with Default::default()
+src/domain/model/settings.rs:290:9: replace <impl FromStr for NarrativeTense>::from_str -> Result<Self, Self::Err> with Ok(Default::default())
+src/domain/model/settings.rs:291:13: delete match arm "present" in <impl FromStr for NarrativeTense>::from_str
+src/domain/model/settings.rs:292:13: delete match arm "past" in <impl FromStr for NarrativeTense>::from_str
+src/domain/model/settings.rs:323:9: replace TextCheckSettings::effective_enable_auto_check -> bool with true
+src/domain/model/settings.rs:323:9: replace TextCheckSettings::effective_enable_auto_check -> bool with false
+src/domain/model/settings.rs:327:9: replace TextCheckSettings::set_mode_and_auto_check with ()
+src/domain/model/settings.rs:332:9: replace TextCheckSettings::normalised_auto_check -> bool with true
+src/domain/model/settings.rs:332:9: replace TextCheckSettings::normalised_auto_check -> bool with false
+src/domain/model/settings.rs:332:30: replace && with || in TextCheckSettings::normalised_auto_check
+src/domain/model/settings.rs:332:33: delete ! in TextCheckSettings::normalised_auto_check
+src/domain/model/settings.rs:373:9: replace LlmConnection::max_tokens_for -> u32 with 0
+src/domain/model/settings.rs:373:9: replace LlmConnection::max_tokens_for -> u32 with 1
+src/domain/model/settings.rs:400:9: replace LlmConnection::resolve_api_key -> Option<String> with None
+src/domain/model/settings.rs:400:9: replace LlmConnection::resolve_api_key -> Option<String> with Some(String::new())
+src/domain/model/settings.rs:400:9: replace LlmConnection::resolve_api_key -> Option<String> with Some("xyzzy".into())
+src/domain/model/settings.rs:404:9: replace LlmConnection::resolve_api_key_with -> Option<String> with None
+src/domain/model/settings.rs:404:9: replace LlmConnection::resolve_api_key_with -> Option<String> with Some(String::new())
+src/domain/model/settings.rs:404:9: replace LlmConnection::resolve_api_key_with -> Option<String> with Some("xyzzy".into())
+src/domain/model/settings.rs:404:40: delete ! in LlmConnection::resolve_api_key_with
+src/domain/model/settings.rs:414:9: replace LlmConnection::check_api_key_available -> Result<(), EngineError> with Ok(())
+src/domain/model/settings.rs:421:9: replace LlmConnection::check_api_key_available_with -> Result<(), EngineError> with Ok(())
+src/domain/model/settings.rs:440:9: replace LlmConnection::resolve_base_url -> String with String::new()
+src/domain/model/settings.rs:440:9: replace LlmConnection::resolve_base_url -> String with "xyzzy".into()
+src/domain/model/settings.rs:447:9: replace LlmConnection::resolve_max_context_tokens -> u32 with 0
+src/domain/model/settings.rs:447:9: replace LlmConnection::resolve_max_context_tokens -> u32 with 1
+src/domain/model/settings.rs:452:9: replace LlmConnection::resolve_max_history_tokens -> u32 with 0
+src/domain/model/settings.rs:452:9: replace LlmConnection::resolve_max_history_tokens -> u32 with 1
+src/domain/model/settings.rs:581:9: replace AppSettings::active_preset_id -> &str with ""
+src/domain/model/settings.rs:581:9: replace AppSettings::active_preset_id -> &str with "xyzzy"
+src/domain/model/settings.rs:581:12: delete ! in AppSettings::active_preset_id
+src/domain/model/settings.rs:593:9: replace AppSettings::set_active_preset with ()
+src/domain/model/settings.rs:593:12: delete ! in AppSettings::set_active_preset
+src/domain/model/settings.rs:605:9: replace AppSettings::find_connection -> Option<&LlmConnection> with None
+src/domain/model/settings.rs:605:47: replace == with != in AppSettings::find_connection
+src/domain/model/settings.rs:609:9: replace AppSettings::find_connection_mut -> Option<&mut LlmConnection> with None
+src/domain/model/settings.rs:609:51: replace == with != in AppSettings::find_connection_mut
+src/domain/model/settings.rs:622:9: replace AppSettings::slot_reference -> (&'static str, &str) with ("", "")
+src/domain/model/settings.rs:622:9: replace AppSettings::slot_reference -> (&'static str, &str) with ("", "xyzzy")
+src/domain/model/settings.rs:622:9: replace AppSettings::slot_reference -> (&'static str, &str) with ("xyzzy", "")
+src/domain/model/settings.rs:622:9: replace AppSettings::slot_reference -> (&'static str, &str) with ("xyzzy", "xyzzy")
+src/domain/model/settings.rs:624:43: replace == with != in AppSettings::slot_reference
+src/domain/model/settings.rs:631:9: replace AppSettings::slot_field -> &'static str with ""
+src/domain/model/settings.rs:631:9: replace AppSettings::slot_field -> &'static str with "xyzzy"
+src/domain/model/settings.rs:633:43: replace == with != in AppSettings::slot_field
+src/domain/model/settings.rs:639:9: replace AppSettings::check_connection_slots -> crate::error::Result<()> with Ok(())
+src/domain/model/settings.rs:648:9: replace AppSettings::remove_connection -> Result<(), RemoveConnectionError> with Ok(())
+src/domain/model/settings.rs:648:69: replace == with != in AppSettings::remove_connection
+src/domain/model/settings.rs:651:35: replace <= with > in AppSettings::remove_connection
+src/domain/model/settings.rs:657:45: replace match guard (slot.id)(self) == Some(id) with true in AppSettings::remove_connection
+src/domain/model/settings.rs:657:45: replace match guard (slot.id)(self) == Some(id) with false in AppSettings::remove_connection
+src/domain/model/settings.rs:657:61: replace == with != in AppSettings::remove_connection
+src/domain/model/settings.rs:661:12: delete ! in AppSettings::remove_connection
+src/domain/model/settings.rs:670:9: replace AppSettings::clear_optional_slots_naming with ()
+src/domain/model/settings.rs:672:36: replace == with != in AppSettings::clear_optional_slots_naming
+src/domain/model/story_window.rs:26:9: replace StoryWindow::room_headers -> Vec<Option<String>> with vec![]
+src/domain/model/story_window.rs:26:9: replace StoryWindow::room_headers -> Vec<Option<String>> with vec![None]
+src/domain/model/story_window.rs:26:9: replace StoryWindow::room_headers -> Vec<Option<String>> with vec![Some(String::new())]
+src/domain/model/story_window.rs:26:9: replace StoryWindow::room_headers -> Vec<Option<String>> with vec![Some("xyzzy".into())]
+src/domain/model/story_window.rs:31:35: replace match guard before != Some(name) with true in StoryWindow::room_headers
+src/domain/model/story_window.rs:31:35: replace match guard before != Some(name) with false in StoryWindow::room_headers
+src/domain/model/story_window.rs:31:42: replace != with == in StoryWindow::room_headers
+src/domain/model/tail.rs:21:9: replace Tail::current_state -> Option<&SwipeState> with None
+src/domain/model/tail.rs:51:9: replace Tail::retrigger_record -> Option<&EventRecord> with None
+src/domain/model/tail.rs:55:12: delete ! in Tail::retrigger_record
+src/domain/model/tail.rs:62:9: replace Tail::retrigger_allowed -> bool with true
+src/domain/model/tail.rs:62:9: replace Tail::retrigger_allowed -> bool with false
+src/domain/model/tail.rs:66:9: replace Tail::awaits_narration -> bool with true
+src/domain/model/tail.rs:66:9: replace Tail::awaits_narration -> bool with false
+src/domain/model/tail.rs:66:32: replace == with != in Tail::awaits_narration
+src/domain/model/tail.rs:71:9: replace Tail::can_delete -> bool with true
+src/domain/model/tail.rs:71:9: replace Tail::can_delete -> bool with false
+src/domain/model/tail.rs:71:20: replace > with == in Tail::can_delete
+src/domain/model/tail.rs:71:20: replace > with < in Tail::can_delete
+src/domain/model/tail.rs:71:20: replace > with >= in Tail::can_delete
+src/domain/model/template.rs:59:9: replace TemplateVars::render -> String with String::new()
+src/domain/model/template.rs:59:9: replace TemplateVars::render -> String with "xyzzy".into()
+src/domain/model/trigger.rs:58:9: replace Encounters::increment_times_met with ()
+src/domain/model/trigger.rs:59:25: replace += with -= in Encounters::increment_times_met
+src/domain/model/trigger.rs:59:25: replace += with *= in Encounters::increment_times_met
+src/domain/model/trigger.rs:63:9: replace Encounters::mark_trigger_fired with ()
+src/domain/model/trigger.rs:68:9: replace Encounters::set_currently_meeting with ()
+src/domain/model/trigger.rs:73:9: replace Encounters::get_times_met -> u32 with 0
+src/domain/model/trigger.rs:73:9: replace Encounters::get_times_met -> u32 with 1
+src/domain/model/trigger.rs:80:9: replace Encounters::is_trigger_fired -> bool with true
+src/domain/model/trigger.rs:80:9: replace Encounters::is_trigger_fired -> bool with false
+src/domain/model/trigger.rs:88:9: replace Encounters::is_currently_meeting -> bool with true
+src/domain/model/trigger.rs:88:9: replace Encounters::is_currently_meeting -> bool with false
+src/domain/model/trigger.rs:95:9: replace Encounters::check_condition -> bool with true
+src/domain/model/trigger.rs:95:9: replace Encounters::check_condition -> bool with false
+src/domain/model/trigger.rs:97:49: replace == with != in Encounters::check_condition
+src/domain/model/trigger.rs:98:49: replace < with == in Encounters::check_condition
+src/domain/model/trigger.rs:98:49: replace < with > in Encounters::check_condition
+src/domain/model/trigger.rs:99:50: replace >= with < in Encounters::check_condition
+src/domain/model/world.rs:64:9: replace WorldManifest::default_scenario -> Option<&StartingScenario> with Some(Box::leak(Box::new(Default::default())))
+src/domain/model/world.rs:70:9: replace WorldCard::default_scenario -> Option<&StartingScenario> with None
+src/domain/model/world.rs:70:9: replace WorldCard::default_scenario -> Option<&StartingScenario> with Some(Box::leak(Box::new(Default::default())))
+src/domain/model/world.rs:74:9: replace WorldCard::starting_room_id -> String with String::new()
+src/domain/model/world.rs:74:9: replace WorldCard::starting_room_id -> String with "xyzzy".into()
+src/domain/model/world.rs:82:9: replace <impl From<WorldManifest> for WorldCard>::from -> Self with Default::default()
+src/adapters/driven/storage/changes.rs:29:9: replace Numbers::raise_game with ()
+src/adapters/driven/storage/changes.rs:29:23: replace += with -= in Numbers::raise_game
+src/adapters/driven/storage/changes.rs:29:23: replace += with *= in Numbers::raise_game
+src/adapters/driven/storage/changes.rs:32:46: replace += with -= in Numbers::raise_game
+src/adapters/driven/storage/changes.rs:32:46: replace += with *= in Numbers::raise_game
+src/adapters/driven/storage/changes.rs:33:50: replace += with -= in Numbers::raise_game
+src/adapters/driven/storage/changes.rs:33:50: replace += with *= in Numbers::raise_game
+src/adapters/driven/storage/changes.rs:34:55: replace += with -= in Numbers::raise_game
+src/adapters/driven/storage/changes.rs:34:55: replace += with *= in Numbers::raise_game
+src/adapters/driven/storage/changes.rs:39:9: replace Numbers::raise_engine with ()
+src/adapters/driven/storage/changes.rs:39:23: replace += with -= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:39:23: replace += with *= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:41:45: replace += with -= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:41:45: replace += with *= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:42:47: replace += with -= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:42:47: replace += with *= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:43:51: replace += with -= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:43:51: replace += with *= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:44:62: replace += with -= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:44:62: replace += with *= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:45:58: replace += with -= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:45:58: replace += with *= in Numbers::raise_engine
+src/adapters/driven/storage/changes.rs:85:9: replace ChangeCounters::raise_game with ()
+src/adapters/driven/storage/changes.rs:94:9: replace ChangeCounters::raise_engine with ()
+src/adapters/driven/storage/changes.rs:104:9: replace ChangeCounters::raise_unit with ()
+src/adapters/driven/storage/changes.rs:135:9: replace ChangeCounters::kinds_of_call -> &'static[EngineKind] with Vec::leak(Vec::new())
+src/adapters/driven/storage/changes.rs:185:9: replace ChangeCounters::kinds_of_write -> &'static[ChangeKind] with Vec::leak(Vec::new())
+src/adapters/driven/storage/characters.rs:13:9: replace Storage::list_characters -> Result<Vec<CharacterCard>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/characters.rs:34:9: replace Storage::get_character -> Result<Option<CharacterCard>, EngineError> with Ok(None)
+src/adapters/driven/storage/characters.rs:51:9: replace Storage::seed_character -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/core.rs:105:9: replace WriteOverrides::fail_if_injected -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/core.rs:128:9: replace Storage::changes -> &ChangeCounters with Box::leak(Box::new(Default::default()))
+src/adapters/driven/storage/core.rs:156:9: replace Storage::add_failure with ()
+src/adapters/driven/storage/core.rs:262:9: replace Storage::touch_game_updated_at -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/docks.rs:21:9: replace DockReads<'_>::get -> Result<Option<DockRecord>, EngineError> with Ok(None)
+src/adapters/driven/storage/docks.rs:21:9: replace DockReads<'_>::get -> Result<Option<DockRecord>, EngineError> with Ok(Some(Default::default()))
+src/adapters/driven/storage/games.rs:11:9: replace Storage::list_games -> Result<Vec<Game>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/games.rs:11:9: replace Storage::list_games -> Result<Vec<Game>, EngineError> with Ok(vec![Default::default()])
+src/adapters/driven/storage/games.rs:40:9: replace Storage::list_saved_games_page -> Result<Vec<Game>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/games.rs:40:9: replace Storage::list_saved_games_page -> Result<Vec<Game>, EngineError> with Ok(vec![Default::default()])
+src/adapters/driven/storage/games.rs:68:9: replace Storage::count_saved_games -> Result<u64, EngineError> with Ok(0)
+src/adapters/driven/storage/games.rs:68:9: replace Storage::count_saved_games -> Result<u64, EngineError> with Ok(1)
+src/adapters/driven/storage/games.rs:84:9: replace Storage::update_game_display_name -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/games.rs:96:33: replace == with != in Storage::update_game_display_name
+src/adapters/driven/storage/games.rs:106:9: replace Storage::get_game -> Result<Option<Game>, EngineError> with Ok(None)
+src/adapters/driven/storage/games.rs:106:9: replace Storage::get_game -> Result<Option<Game>, EngineError> with Ok(Some(Default::default()))
+src/adapters/driven/storage/games.rs:130:9: replace Storage::require_game -> Result<Game, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/games.rs:136:9: replace Storage::newest_game_of_world -> Result<Option<GameId>, EngineError> with Ok(None)
+src/adapters/driven/storage/games.rs:166:9: replace Storage::count_games_using_preset -> Result<usize, EngineError> with Ok(0)
+src/adapters/driven/storage/games.rs:166:9: replace Storage::count_games_using_preset -> Result<usize, EngineError> with Ok(1)
+src/adapters/driven/storage/llm_messages.rs:15:9: replace Storage::save_llm_message -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/llm_messages.rs:54:9: replace Storage::get_llm_message -> Result<Option<LlmMessage>, EngineError> with Ok(None)
+src/adapters/driven/storage/llm_messages.rs:82:9: replace Storage::list_latest_llm_messages -> Result<Vec<LlmMessage>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/personas.rs:13:9: replace Storage::list_personas -> Result<Vec<PersonaCard>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/personas.rs:13:9: replace Storage::list_personas -> Result<Vec<PersonaCard>, EngineError> with Ok(vec![Default::default()])
+src/adapters/driven/storage/personas.rs:29:9: replace Storage::get_persona -> Result<Option<PersonaCard>, EngineError> with Ok(None)
+src/adapters/driven/storage/personas.rs:29:9: replace Storage::get_persona -> Result<Option<PersonaCard>, EngineError> with Ok(Some(Default::default()))
+src/adapters/driven/storage/personas.rs:49:9: replace Storage::require_persona -> Result<PersonaCard, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/personas.rs:54:9: replace Storage::seed_persona -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/presets.rs:12:9: replace Storage::list_presets -> Result<Vec<PromptPreset>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/presets.rs:12:9: replace Storage::list_presets -> Result<Vec<PromptPreset>, EngineError> with Ok(vec![Default::default()])
+src/adapters/driven/storage/presets.rs:39:9: replace Storage::get_preset -> Result<Option<PromptPreset>, EngineError> with Ok(None)
+src/adapters/driven/storage/presets.rs:39:9: replace Storage::get_preset -> Result<Option<PromptPreset>, EngineError> with Ok(Some(Default::default()))
+src/adapters/driven/storage/presets.rs:73:9: replace Storage::ensure_preset_name_available -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/presets.rs:113:9: replace Storage::save_preset -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/presets.rs:120:9: replace Storage::write_preset -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/presets.rs:171:9: replace Storage::delete_preset -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/settings.rs:24:9: replace Storage::read_settings -> Result<AppSettings, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/settings.rs:45:9: replace Storage::write_settings -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/settings.rs:93:9: replace Storage::get_settings -> Result<AppSettings, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/settings.rs:97:9: replace Storage::save_settings -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/settings.rs:121:9: replace Storage::seed_settings -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/stories.rs:45:9: replace StoryReads<'_>::tail -> Result<Option<Tail>, EngineError> with Ok(None)
+src/adapters/driven/storage/stories.rs:71:9: replace StoryReads<'_>::read_tail -> Result<Option<Tail>, EngineError> with Ok(None)
+src/adapters/driven/storage/stories.rs:72:18: replace == with != in StoryReads<'_>::read_tail
+src/adapters/driven/storage/stories.rs:104:9: replace StoryReads<'_>::swipe_state -> Result<Option<SwipeState>, EngineError> with Ok(None)
+src/adapters/driven/storage/stories.rs:118:9: replace StoryReads<'_>::messages -> Result<Vec<Message>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/stories.rs:131:9: replace StoryReads<'_>::active_swipe -> Result<Option<SwipeAt>, EngineError> with Ok(None)
+src/adapters/driven/storage/stories.rs:152:9: replace StoryReads<'_>::has_text -> Result<bool, EngineError> with Ok(true)
+src/adapters/driven/storage/stories.rs:152:9: replace StoryReads<'_>::has_text -> Result<bool, EngineError> with Ok(false)
+src/adapters/driven/storage/stories.rs:165:30: replace != with == in StoryReads<'_>::has_text
+src/adapters/driven/storage/stories.rs:178:9: replace StoryReads<'_>::entries -> Result<Vec<StoryRow>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/stories.rs:191:9: replace StoryReads<'_>::memory_entries -> Result<MemoryEntries, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/stories.rs:202:9: replace StoryReads<'_>::memory_entries_of -> Result<MemoryEntries, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/stories.rs:252:9: replace StoryReads<'_>::entries_of -> Result<Vec<StoryRow>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/stories.rs:277:9: replace StoryReads<'_>::window_entries_of -> Result<Vec<(StoryRow, SwipeState)>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/stories.rs:308:9: replace StoryReads<'_>::before_bound -> i64 with 0
+src/adapters/driven/storage/stories.rs:308:9: replace StoryReads<'_>::before_bound -> i64 with 1
+src/adapters/driven/storage/stories.rs:308:9: replace StoryReads<'_>::before_bound -> i64 with -1
+src/adapters/driven/storage/stories.rs:333:9: replace StoryReads<'_>::message_count -> Result<usize, EngineError> with Ok(0)
+src/adapters/driven/storage/stories.rs:333:9: replace StoryReads<'_>::message_count -> Result<usize, EngineError> with Ok(1)
+src/adapters/driven/storage/stories.rs:348:9: replace StoryReads<'_>::last_message_ids -> Result<Vec<i64>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/stories.rs:348:9: replace StoryReads<'_>::last_message_ids -> Result<Vec<i64>, EngineError> with Ok(vec![0])
+src/adapters/driven/storage/stories.rs:348:9: replace StoryReads<'_>::last_message_ids -> Result<Vec<i64>, EngineError> with Ok(vec![1])
+src/adapters/driven/storage/stories.rs:348:9: replace StoryReads<'_>::last_message_ids -> Result<Vec<i64>, EngineError> with Ok(vec![-1])
+src/adapters/driven/storage/stories.rs:378:9: replace StoryReads<'_>::load_swipe_rows -> Result<Vec<DbSwipe>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/stories.rs:395:9: replace StoryReads<'_>::load_swipe_state -> Result<Option<SwipeState>, EngineError> with Ok(None)
+src/adapters/driven/storage/stories.rs:410:9: replace StoryReads<'_>::active_swipe_index -> Result<usize, EngineError> with Ok(1)
+src/adapters/driven/storage/transaction.rs:131:9: replace Tx<'a>::delete_game -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:142:9: replace Tx<'a>::insert_message -> Result<u64, EngineError> with Ok(0)
+src/adapters/driven/storage/transaction.rs:142:9: replace Tx<'a>::insert_message -> Result<u64, EngineError> with Ok(1)
+src/adapters/driven/storage/transaction.rs:161:9: replace Tx<'a>::set_active_swipe -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:174:9: replace Tx<'a>::delete_message -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:186:9: replace Tx<'a>::insert_swipe -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:216:9: replace Tx<'a>::insert_memory_entries -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:247:9: replace Tx<'a>::set_swipe_text -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:259:9: replace Tx<'a>::set_swipe_state -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:278:9: replace Tx<'a>::set_game_failure -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:294:9: replace Tx<'a>::set_game_config -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:333:25: replace == with != in Tx<'a>::set_game_config
+src/adapters/driven/storage/transaction.rs:341:9: replace Tx<'a>::put_dock -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:348:9: replace Tx<'a>::put_options_failure -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:362:9: replace Tx<'a>::clear_dock -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:372:9: replace Tx<'a>::write_dock -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/transaction.rs:391:9: replace Tx<'a>::commit -> Result<Vec<ChangeKind>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/worlds.rs:62:9: replace Storage::world_select_sql -> String with String::new()
+src/adapters/driven/storage/worlds.rs:62:9: replace Storage::world_select_sql -> String with "xyzzy".into()
+src/adapters/driven/storage/worlds.rs:69:9: replace Storage::list_worlds -> Result<Vec<WorldCard>, EngineError> with Ok(vec![])
+src/adapters/driven/storage/worlds.rs:69:9: replace Storage::list_worlds -> Result<Vec<WorldCard>, EngineError> with Ok(vec![Default::default()])
+src/adapters/driven/storage/worlds.rs:85:9: replace Storage::get_world -> Result<Option<WorldWithMap>, EngineError> with Ok(None)
+src/adapters/driven/storage/worlds.rs:118:9: replace Storage::seed_world -> Result<i64, EngineError> with Ok(0)
+src/adapters/driven/storage/worlds.rs:118:9: replace Storage::seed_world -> Result<i64, EngineError> with Ok(1)
+src/adapters/driven/storage/worlds.rs:118:9: replace Storage::seed_world -> Result<i64, EngineError> with Ok(-1)
+src/adapters/driven/storage/worlds.rs:127:9: replace Storage::create_world -> Result<i64, EngineError> with Ok(0)
+src/adapters/driven/storage/worlds.rs:127:9: replace Storage::create_world -> Result<i64, EngineError> with Ok(1)
+src/adapters/driven/storage/worlds.rs:127:9: replace Storage::create_world -> Result<i64, EngineError> with Ok(-1)
+src/adapters/driven/storage/worlds.rs:140:9: replace Storage::write_world -> Result<i64, EngineError> with Ok(0)
+src/adapters/driven/storage/worlds.rs:140:9: replace Storage::write_world -> Result<i64, EngineError> with Ok(1)
+src/adapters/driven/storage/worlds.rs:140:9: replace Storage::write_world -> Result<i64, EngineError> with Ok(-1)
+src/adapters/driven/storage/worlds.rs:168:9: replace Storage::write_world_row -> Result<i64, EngineError> with Ok(0)
+src/adapters/driven/storage/worlds.rs:168:9: replace Storage::write_world_row -> Result<i64, EngineError> with Ok(1)
+src/adapters/driven/storage/worlds.rs:168:9: replace Storage::write_world_row -> Result<i64, EngineError> with Ok(-1)
+src/adapters/driven/storage/worlds.rs:180:39: replace != with == in Storage::write_world_row
+src/adapters/driven/storage/worlds.rs:211:39: replace match guard Self::is_unique_violation(&e) with false in Storage::write_world_row
+src/adapters/driven/storage/worlds.rs:234:9: replace Storage::is_unique_violation -> bool with false
+src/adapters/driven/storage/worlds.rs:250:9: replace Storage::write_map_row -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/worlds.rs:257:20: replace == with != in Storage::write_map_row
+src/adapters/driven/storage/worlds.rs:274:9: replace Storage::update_world -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/worlds.rs:310:9: replace Storage::get_world_by_id -> Result<Option<WorldWithMap>, EngineError> with Ok(None)
+src/adapters/driven/storage/worlds.rs:322:9: replace Storage::read_world_with_map -> Result<Option<WorldWithMap>, EngineError> with Ok(None)
+src/adapters/driven/storage/worlds.rs:354:9: replace Storage::delete_world -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/worlds.rs:364:26: replace > with == in Storage::delete_world
+src/adapters/driven/storage/worlds.rs:364:26: replace > with < in Storage::delete_world
+src/adapters/driven/storage/worlds.rs:364:26: replace > with >= in Storage::delete_world
+src/adapters/driven/storage/write_guard.rs:36:16: delete ! in WriteGuard::write
+src/adapters/driven/storage/write_guard.rs:45:9: replace WriteGuard::into_changed -> Vec<ChangeKind> with vec![]
+src/adapters/driven/storage/test_support.rs:30:9: replace TestFailureHandle::set with ()
+src/adapters/driven/storage/test_support.rs:37:9: replace TestFailureHandle::set_write with ()
+src/adapters/driven/storage/test_support.rs:44:9: replace TestFailureHandle::clear with ()
+src/adapters/driven/storage/test_support.rs:51:9: replace TestFailureHandle::clear_all with ()
+src/adapters/driven/text_check/harper_text_checker.rs:30:9: replace HarperTextChecker::merged -> Arc<MergedDictionary> with Arc::new(Default::default())
+src/adapters/driven/text_check/harper_text_checker.rs:32:40: replace == with != in HarperTextChecker::merged
+src/adapters/driven/text_check/harper_text_checker.rs:38:12: delete ! in HarperTextChecker::merged
+src/adapters/driven/text_check/harper_text_checker.rs:58:9: replace <impl TextChecker for HarperTextChecker>::check -> Result<Option<CheckResult>, EngineError> with Ok(None)
+src/adapters/driven/text_check/harper_text_checker.rs:58:17: replace == with != in <impl TextChecker for HarperTextChecker>::check
+src/adapters/driven/utils/harper.rs:29:21: replace == with != in char_span_to_byte_span
+src/adapters/driven/utils/harper.rs:32:21: replace == with != in char_span_to_byte_span
+src/adapters/driven/utils/harper.rs:44:5: replace apply_suggestions -> String with String::new()
+src/adapters/driven/utils/harper.rs:44:5: replace apply_suggestions -> String with "xyzzy".into()
+src/adapters/driven/utils/harper.rs:56:44: replace || with && in apply_suggestions
+src/adapters/driven/utils/harper.rs:56:28: replace > with < in apply_suggestions
+src/adapters/driven/utils/harper.rs:56:61: replace > with == in apply_suggestions
+src/adapters/driven/utils/harper.rs:56:61: replace > with < in apply_suggestions
+src/adapters/driven/utils/harper.rs:56:61: replace > with >= in apply_suggestions
+src/adapters/driven/utils/mock.rs:20:5: replace first_user_line -> String with String::new()
+src/adapters/driven/utils/mock.rs:20:5: replace first_user_line -> String with "xyzzy".into()
+src/adapters/driven/utils/mock.rs:22:32: replace != with == in first_user_line
+src/adapters/driven/utils/mock.rs:29:34: replace + with * in between
+src/adapters/driven/utils/mock.rs:31:28: replace + with - in between
+src/adapters/driven/utils/mock.rs:31:28: replace + with * in between
+src/adapters/driven/utils/mock.rs:35:5: replace request_json -> String with String::new()
+src/adapters/driven/utils/mock.rs:35:5: replace request_json -> String with "xyzzy".into()
+src/adapters/driving/http/app_state.rs:63:9: replace AppState::settings -> Result<AppSettings> with Ok(Default::default())
+src/adapters/driving/http/app_state.rs:86:9: replace AppState::render_header -> Result<String> with Ok(String::new())
+src/adapters/driving/http/app_state.rs:86:9: replace AppState::render_header -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/app_state.rs:97:9: replace AppState::render_failure_banner -> Result<String> with Ok(String::new())
+src/adapters/driving/http/app_state.rs:97:9: replace AppState::render_failure_banner -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/app_state.rs:105:9: replace AppState::render_story_log -> Result<String> with Ok(String::new())
+src/adapters/driving/http/app_state.rs:105:9: replace AppState::render_story_log -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/app_state.rs:117:9: replace AppState::render_visual_sidebar -> Result<String> with Ok(String::new())
+src/adapters/driving/http/app_state.rs:117:9: replace AppState::render_visual_sidebar -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/app_state.rs:140:9: replace AppState::render_options_dock -> Result<String> with Ok(String::new())
+src/adapters/driving/http/app_state.rs:140:9: replace AppState::render_options_dock -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/app_state.rs:155:9: replace AppState::render_llm_messages -> Result<String> with Ok(String::new())
+src/adapters/driving/http/app_state.rs:155:9: replace AppState::render_llm_messages -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/app_state.rs:168:9: replace AppState::render_llm_message_record -> Result<Option<String>> with Ok(None)
+src/adapters/driving/http/app_state.rs:168:9: replace AppState::render_llm_message_record -> Result<Option<String>> with Ok(Some(String::new()))
+src/adapters/driving/http/app_state.rs:168:9: replace AppState::render_llm_message_record -> Result<Option<String>> with Ok(Some("xyzzy".into()))
+src/adapters/driving/http/error.rs:13:9: replace <impl IntoResponse for ApplicationError>::into_response -> Response with Default::default()
+src/adapters/driving/http/error.rs:19:9: replace <impl IntoResponse for NotAccepted>::into_response -> Response with Default::default()
+src/adapters/driving/http/view_models.rs:41:9: replace SelectOptionView::narrator_modes -> Vec<Self> with vec![]
+src/adapters/driving/http/view_models.rs:46:32: replace == with != in SelectOptionView::narrator_modes
+src/adapters/driving/http/view_models.rs:63:9: replace SelectOptionView::reasoning_efforts -> Vec<Self> with vec![]
+src/adapters/driving/http/view_models.rs:71:32: replace == with != in SelectOptionView::reasoning_efforts
+src/adapters/driving/http/view_models.rs:77:9: replace SelectOptionView::reasoning_effort_label -> &'static str with ""
+src/adapters/driving/http/view_models.rs:77:9: replace SelectOptionView::reasoning_effort_label -> &'static str with "xyzzy"
+src/adapters/driving/http/view_models.rs:92:9: replace SelectOptionView::presets -> Vec<Self> with vec![]
+src/adapters/driving/http/view_models.rs:101:9: replace SelectOptionView::every_preset -> Vec<Self> with vec![]
+src/adapters/driving/http/view_models.rs:108:9: replace SelectOptionView::from_presets -> Vec<Self> with vec![]
+src/adapters/driving/http/view_models.rs:112:32: replace == with != in SelectOptionView::from_presets
+src/adapters/driving/http/view_models.rs:131:9: replace <impl fmt::Display for SafeHtml>::fmt -> fmt::Result with Ok(Default::default())
+src/adapters/driving/http/view_models.rs:171:41: replace > with == in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:171:41: replace > with < in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:171:41: replace > with >= in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:171:59: replace - with + in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:171:59: replace - with / in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:172:45: replace < with == in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:172:45: replace < with > in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:172:45: replace < with <= in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:172:41: replace + with - in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:172:41: replace + with * in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:173:29: replace + with - in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/adapters/driving/http/view_models.rs:173:29: replace + with * in <impl From<&StoryWindowEntry> for StoryRowView>::from
+src/application/agents/memory/agent.rs:38:9: replace <impl BeforeNarrationAgent for StoryMemoryWriter>::run -> Result<Vec<MemoryEntry>, EngineError> with Ok(vec![])
+src/application/agents/memory/parser.rs:43:9: replace MemoryEntriesAnswer<'a>::read -> Result<Vec<MemoryEntry>, EngineError> with Ok(vec![])
+src/application/agents/memory/parser.rs:66:9: replace MemoryEntriesAnswer<'a>::scenes_in -> Result<Vec<AnswerEntry>, String> with Ok(vec![])
+src/application/agents/memory/parser.rs:79:9: replace MemoryEntriesAnswer<'a>::check_starts -> Result<(), String> with Ok(())
+src/application/agents/memory/parser.rs:79:81: replace == with != in MemoryEntriesAnswer<'a>::check_starts
+src/application/agents/memory/parser.rs:82:16: delete ! in MemoryEntriesAnswer<'a>::check_starts
+src/application/agents/memory/parser.rs:85:22: replace <= with > in MemoryEntriesAnswer<'a>::check_starts
+src/application/agents/memory/parser.rs:96:9: replace MemoryEntriesAnswer<'a>::with_ranges -> Vec<MemoryEntry> with vec![]
+src/application/agents/memory/parser.rs:102:37: replace == with != in MemoryEntriesAnswer<'a>::with_ranges
+src/application/agents/memory/parser.rs:107:43: replace + with - in MemoryEntriesAnswer<'a>::with_ranges
+src/application/agents/memory/parser.rs:107:43: replace + with * in MemoryEntriesAnswer<'a>::with_ranges
+src/application/agents/memory/parser.rs:110:50: replace < with == in MemoryEntriesAnswer<'a>::with_ranges
+src/application/agents/memory/parser.rs:110:50: replace < with > in MemoryEntriesAnswer<'a>::with_ranges
+src/application/agents/memory/parser.rs:110:50: replace < with <= in MemoryEntriesAnswer<'a>::with_ranges
+src/application/agents/memory/prompt.rs:25:9: replace StoryMemoryPrompt<'a>::build -> (String, String) with (String::new(), String::new())
+src/application/agents/memory/prompt.rs:25:9: replace StoryMemoryPrompt<'a>::build -> (String, String) with (String::new(), "xyzzy".into())
+src/application/agents/memory/prompt.rs:25:9: replace StoryMemoryPrompt<'a>::build -> (String, String) with ("xyzzy".into(), String::new())
+src/application/agents/memory/prompt.rs:25:9: replace StoryMemoryPrompt<'a>::build -> (String, String) with ("xyzzy".into(), "xyzzy".into())
+src/application/agents/memory/prompt.rs:29:9: replace StoryMemoryPrompt<'a>::build_user_prompt -> String with String::new()
+src/application/agents/memory/prompt.rs:29:9: replace StoryMemoryPrompt<'a>::build_user_prompt -> String with "xyzzy".into()
+src/application/agents/memory/prompt.rs:50:9: replace StoryMemoryPrompt<'a>::transcript_entry -> String with String::new()
+src/application/agents/memory/prompt.rs:50:9: replace StoryMemoryPrompt<'a>::transcript_entry -> String with "xyzzy".into()
+src/application/agents/options/prompt.rs:26:9: replace OptionsPromptBuilder<'a>::build -> (String, String) with (String::new(), String::new())
+src/application/agents/options/prompt.rs:26:9: replace OptionsPromptBuilder<'a>::build -> (String, String) with (String::new(), "xyzzy".into())
+src/application/agents/options/prompt.rs:26:9: replace OptionsPromptBuilder<'a>::build -> (String, String) with ("xyzzy".into(), String::new())
+src/application/agents/options/prompt.rs:26:9: replace OptionsPromptBuilder<'a>::build -> (String, String) with ("xyzzy".into(), "xyzzy".into())
+src/application/agents/options/prompt.rs:36:9: replace OptionsPromptBuilder<'a>::build_system_prompt -> String with String::new()
+src/application/agents/options/prompt.rs:36:9: replace OptionsPromptBuilder<'a>::build_system_prompt -> String with "xyzzy".into()
+src/application/agents/options/prompt.rs:40:28: delete ! in OptionsPromptBuilder<'a>::build_system_prompt
+src/application/agents/options/prompt.rs:46:9: replace OptionsPromptBuilder<'a>::build_user_prompt -> String with String::new()
+src/application/agents/options/prompt.rs:46:9: replace OptionsPromptBuilder<'a>::build_user_prompt -> String with "xyzzy".into()
+src/application/agents/quantifier/agent.rs:38:9: replace <impl AfterNarrationAgent for QuantifierAgent>::run -> Result<QuantifierResult, EngineError> with Ok(Default::default())
+src/application/agents/quantifier/prompt.rs:19:9: replace QuantifierPromptBuilder<'a>::build -> (String, String) with (String::new(), String::new())
+src/application/agents/quantifier/prompt.rs:19:9: replace QuantifierPromptBuilder<'a>::build -> (String, String) with (String::new(), "xyzzy".into())
+src/application/agents/quantifier/prompt.rs:19:9: replace QuantifierPromptBuilder<'a>::build -> (String, String) with ("xyzzy".into(), String::new())
+src/application/agents/quantifier/prompt.rs:19:9: replace QuantifierPromptBuilder<'a>::build -> (String, String) with ("xyzzy".into(), "xyzzy".into())
+src/application/agents/quantifier/prompt.rs:28:9: replace QuantifierPromptBuilder<'a>::build_system_prompt -> String with String::new()
+src/application/agents/quantifier/prompt.rs:28:9: replace QuantifierPromptBuilder<'a>::build_system_prompt -> String with "xyzzy".into()
+src/application/agents/quantifier/prompt.rs:60:9: replace QuantifierPromptBuilder<'a>::build_user_prompt -> String with String::new()
+src/application/agents/quantifier/prompt.rs:60:9: replace QuantifierPromptBuilder<'a>::build_user_prompt -> String with "xyzzy".into()
+src/application/agents/quantifier/types.rs:23:9: replace QuantifierConfidence::is_low -> bool with true
+src/application/agents/quantifier/types.rs:23:9: replace QuantifierConfidence::is_low -> bool with false
+src/application/agents/quantifier/types.rs:56:9: replace QuantifierReading::into_result -> QuantifierResult with Default::default()
+src/application/prompting/builders/sections.rs:10:5: replace sanitize_for_prompt -> String with String::new()
+src/application/prompting/builders/sections.rs:10:5: replace sanitize_for_prompt -> String with "xyzzy".into()
+src/application/prompting/builders/sections.rs:14:13: replace < with == in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:14:13: replace < with > in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:14:13: replace < with <= in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:15:51: replace && with || in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:15:28: replace && with || in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:15:21: replace == with != in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:15:37: replace < with == in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:15:37: replace < with > in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:15:33: replace + with - in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:15:67: replace == with != in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:15:62: replace + with - in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:15:62: replace + with * in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:16:63: replace + with - in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:16:63: replace + with * in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:22:19: replace += with -= in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:22:19: replace += with *= in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:26:15: replace += with -= in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:26:15: replace += with *= in sanitize_for_prompt
+src/application/prompting/builders/sections.rs:33:5: replace scan_filtered_block -> Option<usize> with None
+src/application/prompting/builders/sections.rs:33:5: replace scan_filtered_block -> Option<usize> with Some(0)
+src/application/prompting/builders/sections.rs:33:5: replace scan_filtered_block -> Option<usize> with Some(1)
+src/application/prompting/builders/sections.rs:34:17: replace < with == in scan_filtered_block
+src/application/prompting/builders/sections.rs:34:17: replace < with > in scan_filtered_block
+src/application/prompting/builders/sections.rs:34:13: replace + with - in scan_filtered_block
+src/application/prompting/builders/sections.rs:35:28: replace && with || in scan_filtered_block
+src/application/prompting/builders/sections.rs:35:21: replace == with != in scan_filtered_block
+src/application/prompting/builders/sections.rs:35:44: replace == with != in scan_filtered_block
+src/application/prompting/builders/sections.rs:35:39: replace + with - in scan_filtered_block
+src/application/prompting/builders/sections.rs:36:25: replace > with == in scan_filtered_block
+src/application/prompting/builders/sections.rs:36:25: replace > with < in scan_filtered_block
+src/application/prompting/builders/sections.rs:36:25: replace > with >= in scan_filtered_block
+src/application/prompting/builders/sections.rs:36:42: replace + with - in scan_filtered_block
+src/application/prompting/builders/sections.rs:36:42: replace + with * in scan_filtered_block
+src/application/prompting/builders/sections.rs:38:11: replace += with -= in scan_filtered_block
+src/application/prompting/builders/sections.rs:38:11: replace += with *= in scan_filtered_block
+src/application/prompting/builders/sections.rs:48:5: replace build_system_prompt -> String with String::new()
+src/application/prompting/builders/sections.rs:48:5: replace build_system_prompt -> String with "xyzzy".into()
+src/application/prompting/builders/sections.rs:63:5: replace build_post_history_prompt -> String with String::new()
+src/application/prompting/builders/sections.rs:63:5: replace build_post_history_prompt -> String with "xyzzy".into()
+src/application/prompting/builders/sections.rs:76:5: replace render_memory_entry -> String with String::new()
+src/application/prompting/builders/sections.rs:76:5: replace render_memory_entry -> String with "xyzzy".into()
+src/application/prompting/builders/sections.rs:100:5: replace render_known_character_entry -> String with String::new()
+src/application/prompting/builders/sections.rs:100:5: replace render_known_character_entry -> String with "xyzzy".into()
+src/application/prompting/builders/sections.rs:106:21: delete ! in render_known_character_entry
+src/application/prompting/builders/sections.rs:131:5: replace render_present_relationships -> Option<String> with None
+src/application/prompting/builders/sections.rs:131:5: replace render_present_relationships -> Option<String> with Some(String::new())
+src/application/prompting/builders/sections.rs:131:5: replace render_present_relationships -> Option<String> with Some("xyzzy".into())
+src/domain/model/state/generation_status.rs:25:9: replace GenerationFailureKind::line -> String with String::new()
+src/domain/model/state/generation_status.rs:25:9: replace GenerationFailureKind::line -> String with "xyzzy".into()
+src/domain/model/state/generation_status.rs:110:9: replace Record::name -> &'static str with ""
+src/domain/model/state/generation_status.rs:110:9: replace Record::name -> &'static str with "xyzzy"
+src/domain/model/state/generation_status.rs:172:13: delete field raw from struct Self expression in GenerationFailure::unreadable
+src/domain/model/state/generation_status.rs:191:13: delete match arm Kind::Event in GenerationFailure::of_generation
+src/domain/model/state/generation_status.rs:199:9: replace GenerationFailure::line -> String with String::new()
+src/domain/model/state/generation_status.rs:199:9: replace GenerationFailure::line -> String with "xyzzy".into()
+src/domain/model/state/generation_status.rs:206:13: delete match arm EngineError::Llm(LlmFailure::Timeout | LlmFailure::Network{..} | LlmFailure::Http{..},) in GenerationFailure::from_engine_error
+src/domain/model/state/generation_status.rs:209:13: delete match arm EngineError::ContextOverflow{..} | EngineError::Narration(NarrationFailure::PromptBuild{..}) in GenerationFailure::from_engine_error
+src/domain/model/state/generation_status.rs:213:13: delete match arm EngineError::Llm(LlmFailure::ParseError{..} | LlmFailure::EmptyResponse{..}) | EngineError::Narration(NarrationFailure::Generation{..}) in GenerationFailure::from_engine_error
+src/domain/model/state/generation_status.rs:217:13: delete match arm EngineError::Llm(LlmFailure::TokenBudgetSpent{..}) in GenerationFailure::from_engine_error
+src/domain/model/state/swipe_state.rs:54:9: replace SwipeState::room -> Option<&'a Room> with None
+src/domain/model/state/swipe_state.rs:58:9: replace SwipeState::room_by_id -> Option<&'a Room> with None
+src/domain/model/state/swipe_state.rs:67:9: replace SwipeState::init_scenario_characters with ()
+src/domain/model/state/swipe_state.rs:76:20: delete ! in SwipeState::init_scenario_characters
+src/domain/model/state/swipe_state.rs:80:35: replace == with != in SwipeState::init_scenario_characters
+src/domain/model/utils/game_name.rs:7:5: replace generate_game_name -> String with String::new()
+src/domain/model/utils/game_name.rs:7:5: replace generate_game_name -> String with "xyzzy".into()
+src/domain/model/utils/game_name.rs:23:5: replace default_display_name -> String with String::new()
+src/domain/model/utils/game_name.rs:23:5: replace default_display_name -> String with "xyzzy".into()
+src/domain/model/utils/game_rules.rs:49:25: replace == with != in apply
+src/domain/model/utils/game_rules.rs:57:8: delete ! in apply
+src/domain/model/utils/game_rules.rs:88:5: replace fired_trigger -> Option<EventRecord> with None
+src/domain/model/utils/game_rules.rs:110:5: replace movement with ()
+src/domain/model/utils/game_rules.rs:125:5: replace attempt_movement with ()
+src/domain/model/utils/game_rules.rs:137:5: replace walk -> Result<()> with Ok(())
+src/domain/model/utils/game_rules.rs:148:5: replace apply_character_transitions with ()
+src/domain/model/utils/game_rules.rs:170:5: replace evaluate_triggers -> Vec<(CharacterCard, Trigger, usize)> with vec![]
+src/domain/model/utils/game_rules.rs:178:48: replace != with == in evaluate_triggers
+src/domain/model/utils/game_rules.rs:189:16: delete ! in evaluate_triggers
+src/domain/model/utils/game_rules.rs:202:32: replace && with || in evaluate_triggers
+src/domain/model/utils/game_rules.rs:202:16: delete ! in evaluate_triggers
+src/domain/model/utils/game_rules.rs:229:5: replace assert_state_consistency -> Result<()> with Ok(())
+src/domain/model/utils/game_rules.rs:261:12: delete ! in assert_character_consistency
+src/domain/model/utils/game_rules.rs:276:5: replace assert_encounters_consistency -> Result<()> with Ok(())
+src/domain/model/utils/game_rules.rs:277:12: delete ! in assert_encounters_consistency
+src/domain/model/utils/name_uniqueness.rs:10:5: replace name_is_available -> bool with true
+src/domain/model/utils/name_uniqueness.rs:10:5: replace name_is_available -> bool with false
+src/domain/model/utils/name_uniqueness.rs:13:49: replace || with && in name_is_available
+src/domain/model/utils/name_uniqueness.rs:13:37: replace == with != in name_is_available
+src/domain/model/utils/name_uniqueness.rs:13:79: replace != with == in name_is_available
+src/domain/model/utils/scenario_defaults.rs:5:5: replace default_starting_room -> String with String::new()
+src/domain/model/utils/scenario_defaults.rs:5:5: replace default_starting_room -> String with "xyzzy".into()
+src/domain/model/utils/settings_defaults.rs:27:5: replace default_active_options_prompt_preset_id -> String with String::new()
+src/domain/model/utils/settings_defaults.rs:27:5: replace default_active_options_prompt_preset_id -> String with "xyzzy".into()
+src/domain/model/utils/settings_defaults.rs:37:5: replace default_preset_id -> &'static str with ""
+src/domain/model/utils/settings_defaults.rs:37:5: replace default_preset_id -> &'static str with "xyzzy"
+src/domain/model/utils/settings_defaults.rs:51:5: replace default_allowed_modes -> Vec<crate::domain::model::settings::NarratorMode> with vec![]
+src/domain/model/utils/settings_defaults.rs:51:5: replace default_allowed_modes -> Vec<crate::domain::model::settings::NarratorMode> with vec![Default::default()]
+src/domain/model/utils/settings_defaults.rs:62:5: replace default_bundle_for_mode -> crate::domain::model::settings::ModePresetBundle with Default::default()
+src/domain/model/utils/world_defaults.rs:7:5: replace default_map_file -> String with String::new()
+src/domain/model/utils/world_defaults.rs:7:5: replace default_map_file -> String with "xyzzy".into()
+src/domain/model/utils/xml.rs:5:5: replace wrap_xml -> String with String::new()
+src/domain/model/utils/xml.rs:5:5: replace wrap_xml -> String with "xyzzy".into()
+src/adapters/driven/llm/providers/chat_completions.rs:100:36: delete ! in ChatCompletionsBackend::call
+src/adapters/driven/llm/providers/chat_completions.rs:102:38: delete ! in ChatCompletionsBackend::call
+src/adapters/driven/llm/providers/chat_completions.rs:112:9: replace ChatCompletionsBackend::session_header_value -> String with String::new()
+src/adapters/driven/llm/providers/chat_completions.rs:112:9: replace ChatCompletionsBackend::session_header_value -> String with "xyzzy".into()
+src/adapters/driven/llm/providers/chat_completions.rs:117:9: replace ChatCompletionsBackend::game_session -> String with String::new()
+src/adapters/driven/llm/providers/chat_completions.rs:117:9: replace ChatCompletionsBackend::game_session -> String with "xyzzy".into()
+src/adapters/driven/llm/providers/chat_completions.rs:125:9: replace ChatCompletionsBackend::close_gemma4_thinking_channel -> String with String::new()
+src/adapters/driven/llm/providers/chat_completions.rs:125:9: replace ChatCompletionsBackend::close_gemma4_thinking_channel -> String with "xyzzy".into()
+src/adapters/driven/llm/providers/chat_completions.rs:126:51: replace || with && in ChatCompletionsBackend::close_gemma4_thinking_channel
+src/adapters/driven/llm/providers/chat_completions.rs:127:52: replace && with || in ChatCompletionsBackend::close_gemma4_thinking_channel
+src/adapters/driven/llm/providers/chat_completions.rs:127:26: replace == with != in ChatCompletionsBackend::close_gemma4_thinking_channel
+src/adapters/driven/llm/providers/chat_completions.rs:137:9: replace <impl LlmProvider for ChatCompletionsBackend>::model -> &str with ""
+src/adapters/driven/llm/providers/chat_completions.rs:137:9: replace <impl LlmProvider for ChatCompletionsBackend>::model -> &str with "xyzzy"
+src/adapters/driven/llm/providers/chat_completions.rs:165:9: replace <impl LlmProvider for ChatCompletionsBackend>::name -> &str with ""
+src/adapters/driven/llm/providers/chat_completions.rs:165:9: replace <impl LlmProvider for ChatCompletionsBackend>::name -> &str with "xyzzy"
+src/adapters/driven/llm/providers/mock.rs:32:9: replace MockBackend::with_model -> Self with Default::default()
+src/adapters/driven/llm/providers/mock.rs:37:9: replace MockBackend::with_fail -> Self with Default::default()
+src/adapters/driven/llm/providers/mock.rs:43:9: replace MockBackend::with_fail_first_n -> Self with Default::default()
+src/adapters/driven/llm/providers/mock.rs:48:9: replace MockBackend::with_empty_response -> Self with Default::default()
+src/adapters/driven/llm/providers/mock.rs:53:9: replace MockBackend::with_trigger_narration_fail -> Self with Default::default()
+src/adapters/driven/llm/providers/mock.rs:58:9: replace MockBackend::with_narrations -> Self with Default::default()
+src/adapters/driven/llm/providers/mock.rs:63:9: replace MockBackend::with_prompt_responses -> Self with Default::default()
+src/adapters/driven/llm/providers/mock.rs:93:9: replace MockBackend::guard -> Result<(), EngineError> with Ok(())
+src/adapters/driven/llm/providers/mock.rs:93:53: replace > with == in MockBackend::guard
+src/adapters/driven/llm/providers/mock.rs:93:53: replace > with < in MockBackend::guard
+src/adapters/driven/llm/providers/mock.rs:93:53: replace > with >= in MockBackend::guard
+src/adapters/driven/llm/providers/mock.rs:106:9: replace <impl LlmProvider for MockBackend>::model -> &str with ""
+src/adapters/driven/llm/providers/mock.rs:106:9: replace <impl LlmProvider for MockBackend>::model -> &str with "xyzzy"
+src/adapters/driven/llm/providers/mock.rs:110:9: replace <impl LlmProvider for MockBackend>::name -> &str with ""
+src/adapters/driven/llm/providers/mock.rs:110:9: replace <impl LlmProvider for MockBackend>::name -> &str with "xyzzy"
+src/adapters/driven/llm/providers/mock.rs:120:13: replace || with && in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/llm/providers/mock.rs:119:39: replace == with != in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/llm/providers/mock.rs:120:27: replace == with != in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/llm/providers/mock.rs:127:16: delete ! in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/llm/providers/mock.rs:132:50: replace % with + in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/llm/providers/mock.rs:139:17: replace || with && in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/llm/providers/mock.rs:147:16: delete ! in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/llm/providers/mock.rs:152:56: replace % with / in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/llm/providers/mock.rs:152:56: replace % with + in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/llm/providers/mock.rs:156:27: replace == with != in <impl LlmProvider for MockBackend>::complete
+src/adapters/driven/storage/mappers/message.rs:40:49: replace != with == in <impl TryFrom<&DbSwipe> for Swipe>::try_from
+src/adapters/driven/storage/models/character.rs:28:47: replace + with - in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:29:47: replace + with - in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:30:44: replace + with - in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:30:44: replace + with * in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:31:52: replace + with - in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:31:52: replace + with * in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:32:43: replace + with - in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:33:49: replace + with - in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:33:49: replace + with * in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:34:50: replace + with - in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:34:50: replace + with * in DbCharacterSheet::from_row
+src/adapters/driven/storage/models/character.rs:40:9: replace DbCharacterSheet::to_sheet -> CharacterSheet with Default::default()
+src/adapters/driven/storage/models/character.rs:48:68: delete ! in DbCharacterSheet::to_sheet
+src/adapters/driven/storage/models/character.rs:68:48: replace + with * in DbCharacter::from_row
+src/adapters/driven/storage/models/character.rs:75:43: replace + with - in DbCharacter::from_row
+src/adapters/driven/storage/models/character.rs:75:43: replace + with * in DbCharacter::from_row
+src/adapters/driven/storage/models/character.rs:76:48: replace + with - in DbCharacter::from_row
+src/adapters/driven/storage/models/character.rs:76:48: replace + with * in DbCharacter::from_row
+src/adapters/driven/storage/models/character.rs:77:45: replace + with - in DbCharacter::from_row
+src/adapters/driven/storage/models/character.rs:77:45: replace + with * in DbCharacter::from_row
+src/adapters/driven/storage/models/character.rs:78:45: replace + with * in DbCharacter::from_row
+src/adapters/driven/storage/models/game.rs:47:55: replace != with == in DbGame::from_row
+src/adapters/driven/storage/models/game.rs:54:9: replace DbGame::to_game -> Result<Game, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/models/game.rs:89:9: replace DbGame::failure -> Result<Option<crate::domain::model::state::generation_status::GenerationFailure>, EngineError, > with Ok(None)
+src/adapters/driven/storage/models/persona.rs:20:48: replace + with * in DbPersona::from_row
+src/adapters/driven/storage/models/persona.rs:26:45: replace + with - in DbPersona::from_row
+src/adapters/driven/storage/models/persona.rs:27:45: replace + with - in DbPersona::from_row
+src/adapters/driven/storage/models/persona.rs:27:45: replace + with * in DbPersona::from_row
+src/adapters/driven/storage/models/persona.rs:32:9: replace DbPersona::to_card -> Result<PersonaCard, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/models/prompt_preset.rs:45:9: replace DbPromptPreset::into_preset -> Result<PromptPreset, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/models/prompt_preset.rs:67:41: replace != with == in DbPromptPreset::into_preset
+src/adapters/driven/storage/models/settings.rs:44:9: replace DbSettings::to_settings -> Result<AppSettings, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/models/world.rs:40:72: replace != with == in DbWorld::from_row
+src/adapters/driven/storage/models/world.rs:45:9: replace DbWorld::to_card -> Result<WorldCard, EngineError> with Ok(Default::default())
+src/adapters/driven/storage/models/world.rs:54:78: delete ! in DbWorld::to_card
+src/adapters/driven/storage/models/world.rs:55:76: delete ! in DbWorld::to_card
+src/adapters/driven/storage/utils/plumbing.rs:100:5: replace run_migrations -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:106:5: replace migrate_up_to -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:118:55: replace && with || in migrate_up_to
+src/adapters/driven/storage/utils/plumbing.rs:118:36: replace < with == in migrate_up_to
+src/adapters/driven/storage/utils/plumbing.rs:118:36: replace < with > in migrate_up_to
+src/adapters/driven/storage/utils/plumbing.rs:118:36: replace < with <= in migrate_up_to
+src/adapters/driven/storage/utils/plumbing.rs:118:75: replace <= with > in migrate_up_to
+src/adapters/driven/storage/utils/plumbing.rs:131:5: replace exec -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:136:5: replace column_exists -> bool with true
+src/adapters/driven/storage/utils/plumbing.rs:136:5: replace column_exists -> bool with false
+src/adapters/driven/storage/utils/plumbing.rs:142:9: replace > with == in column_exists
+src/adapters/driven/storage/utils/plumbing.rs:142:9: replace > with < in column_exists
+src/adapters/driven/storage/utils/plumbing.rs:142:9: replace > with >= in column_exists
+src/adapters/driven/storage/utils/plumbing.rs:173:5: replace create_game_story_and_preset_tables -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:286:5: replace create_world_persona_character_and_settings_tables -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:385:8: delete ! in backfill_game_world_key
+src/adapters/driven/storage/utils/plumbing.rs:403:5: replace add_game_persona_and_drop_world_player_key -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:433:5: replace add_settings_impersonate_preset -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:433:8: delete ! in add_settings_impersonate_preset
+src/adapters/driven/storage/utils/plumbing.rs:474:5: replace move_posture_to_world_and_game_and_presets_to_mode_registry -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:474:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:480:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:486:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:493:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:499:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:505:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:511:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:518:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:525:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:546:8: delete ! in move_posture_to_world_and_game_and_presets_to_mode_registry
+src/adapters/driven/storage/utils/plumbing.rs:615:5: replace add_preset_allowed_modes_and_turn_mode_registry_into_list -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:615:8: delete ! in add_preset_allowed_modes_and_turn_mode_registry_into_list
+src/adapters/driven/storage/utils/plumbing.rs:665:5: replace split_swipe_replay_into_columns -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:665:8: delete ! in split_swipe_replay_into_columns
+src/adapters/driven/storage/utils/plumbing.rs:671:8: delete ! in split_swipe_replay_into_columns
+src/adapters/driven/storage/utils/plumbing.rs:695:5: replace restore_game_posture_copies -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:695:8: delete ! in restore_game_posture_copies
+src/adapters/driven/storage/utils/plumbing.rs:701:8: delete ! in restore_game_posture_copies
+src/adapters/driven/storage/utils/plumbing.rs:723:5: replace add_options_autogeneration -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:723:8: delete ! in add_options_autogeneration
+src/adapters/driven/storage/utils/plumbing.rs:729:8: delete ! in add_options_autogeneration
+src/adapters/driven/storage/utils/plumbing.rs:735:8: delete ! in add_options_autogeneration
+src/adapters/driven/storage/utils/plumbing.rs:742:8: delete ! in add_options_autogeneration
+src/adapters/driven/storage/utils/plumbing.rs:764:5: replace add_game_display_name -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:764:8: delete ! in add_game_display_name
+src/adapters/driven/storage/utils/plumbing.rs:797:5: replace display_name_as_of_step_25 -> String with String::new()
+src/adapters/driven/storage/utils/plumbing.rs:797:5: replace display_name_as_of_step_25 -> String with "xyzzy".into()
+src/adapters/driven/storage/utils/plumbing.rs:816:5: replace split_swipe_steering_instruction -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:816:8: delete ! in split_swipe_steering_instruction
+src/adapters/driven/storage/utils/plumbing.rs:822:8: delete ! in split_swipe_steering_instruction
+src/adapters/driven/storage/utils/plumbing.rs:847:5: replace add_message_kind_swipe_state_and_game_docks -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:847:8: delete ! in add_message_kind_swipe_state_and_game_docks
+src/adapters/driven/storage/utils/plumbing.rs:850:8: delete ! in add_message_kind_swipe_state_and_game_docks
+src/adapters/driven/storage/utils/plumbing.rs:853:8: delete ! in add_message_kind_swipe_state_and_game_docks
+src/adapters/driven/storage/utils/plumbing.rs:862:8: delete ! in add_message_kind_swipe_state_and_game_docks
+src/adapters/driven/storage/utils/plumbing.rs:881:5: replace rebuild_story_tables_without_snapshots -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:926:5: replace drop_swipe_room_report -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:936:5: replace erase_games_for_event_record_change -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:945:5: replace replace_in_preset_texts -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:963:5: replace rename_available_npc_ids_in_presets -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:970:5: replace rename_latest_narration_in_presets -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:974:5: replace move_response_length_into_system_preset -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:974:8: delete ! in move_response_length_into_system_preset
+src/adapters/driven/storage/utils/plumbing.rs:980:8: delete ! in move_response_length_into_system_preset
+src/adapters/driven/storage/utils/plumbing.rs:1006:5: replace add_preset_parameters_and_option_count -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/plumbing.rs:1006:8: delete ! in add_preset_parameters_and_option_count
+src/adapters/driven/storage/utils/plumbing.rs:1012:8: delete ! in add_preset_parameters_and_option_count
+src/adapters/driven/storage/utils/plumbing.rs:1025:5: replace create_memory_entries -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/records.rs:16:5: replace require_message_of_game -> Result<(), EngineError> with Ok(())
+src/adapters/driven/storage/utils/records.rs:23:14: replace == with != in require_message_of_game
+src/adapters/driving/http/builders/forms.rs:13:5: replace textarea_field -> String with String::new()
+src/adapters/driving/http/builders/forms.rs:13:5: replace textarea_field -> String with "xyzzy".into()
+src/adapters/driving/http/builders/forms.rs:28:5: replace textarea_field_readonly -> String with String::new()
+src/adapters/driving/http/builders/forms.rs:28:5: replace textarea_field_readonly -> String with "xyzzy".into()
+src/adapters/driving/http/builders/headers.rs:19:5: replace role_label -> &'static str with ""
+src/adapters/driving/http/builders/headers.rs:19:5: replace role_label -> &'static str with "xyzzy"
+src/adapters/driving/http/builders/headers.rs:29:5: replace role_failure_effect -> &'static str with ""
+src/adapters/driving/http/builders/headers.rs:29:5: replace role_failure_effect -> &'static str with "xyzzy"
+src/adapters/driving/http/builders/headers.rs:41:5: replace role_failure_sentence -> String with String::new()
+src/adapters/driving/http/builders/headers.rs:41:5: replace role_failure_sentence -> String with "xyzzy".into()
+src/adapters/driving/http/builders/headers.rs:49:5: replace banner_message -> String with String::new()
+src/adapters/driving/http/builders/headers.rs:49:5: replace banner_message -> String with "xyzzy".into()
+src/adapters/driving/http/builders/headers.rs:70:13: delete match arm Some((Some(error), _)) in RoleHealthState<'a>::classify
+src/adapters/driving/http/builders/headers.rs:71:13: delete match arm Some((None, Some(_))) in RoleHealthState<'a>::classify
+src/adapters/driving/http/builders/headers.rs:94:5: replace banner_detail -> String with String::new()
+src/adapters/driving/http/builders/headers.rs:94:5: replace banner_detail -> String with "xyzzy".into()
+src/adapters/driving/http/builders/headers.rs:135:5: replace role_health_cell_id -> String with String::new()
+src/adapters/driving/http/builders/headers.rs:135:5: replace role_health_cell_id -> String with "xyzzy".into()
+src/adapters/driving/http/builders/headers.rs:139:5: replace connections_degraded -> bool with true
+src/adapters/driving/http/builders/headers.rs:139:5: replace connections_degraded -> bool with false
+src/adapters/driving/http/builders/headers.rs:141:65: replace && with || in connections_degraded
+src/adapters/driving/http/builders/headers.rs:145:5: replace connections_degraded_marker -> String with String::new()
+src/adapters/driving/http/builders/headers.rs:145:5: replace connections_degraded_marker -> String with "xyzzy".into()
+src/adapters/driving/http/builders/headers.rs:145:8: delete ! in connections_degraded_marker
+src/adapters/driving/http/builders/headers.rs:155:5: replace header_fragment_html -> Result<String> with Ok(String::new())
+src/adapters/driving/http/builders/headers.rs:155:5: replace header_fragment_html -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/builders/headers.rs:162:5: replace failure_banner_html -> String with String::new()
+src/adapters/driving/http/builders/headers.rs:162:5: replace failure_banner_html -> String with "xyzzy".into()
+src/adapters/driving/http/builders/presets.rs:40:5: replace preset_view_form_html -> String with String::new()
+src/adapters/driving/http/builders/presets.rs:40:5: replace preset_view_form_html -> String with "xyzzy".into()
+src/adapters/driving/http/builders/presets.rs:108:5: replace preset_edit_form_html -> String with String::new()
+src/adapters/driving/http/builders/presets.rs:108:5: replace preset_edit_form_html -> String with "xyzzy".into()
+src/adapters/driving/http/builders/presets.rs:191:5: replace mode_slot_actions -> (Vec<String>, Vec<ActivateButton>) with (vec![], vec![])
+src/adapters/driving/http/builders/presets.rs:191:5: replace mode_slot_actions -> (Vec<String>, Vec<ActivateButton>) with (vec![String::new()], vec![])
+src/adapters/driving/http/builders/presets.rs:191:5: replace mode_slot_actions -> (Vec<String>, Vec<ActivateButton>) with (vec!["xyzzy".into()], vec![])
+src/adapters/driving/http/builders/presets.rs:194:77: replace == with != in mode_slot_actions
+src/adapters/driving/http/builders/presets.rs:212:5: replace options_slot_actions -> (Vec<String>, Vec<ActivateButton>) with (vec![], vec![])
+src/adapters/driving/http/builders/presets.rs:212:5: replace options_slot_actions -> (Vec<String>, Vec<ActivateButton>) with (vec![String::new()], vec![])
+src/adapters/driving/http/builders/presets.rs:212:5: replace options_slot_actions -> (Vec<String>, Vec<ActivateButton>) with (vec!["xyzzy".into()], vec![])
+src/adapters/driving/http/builders/presets.rs:212:88: replace == with != in options_slot_actions
+src/adapters/driving/http/builders/presets.rs:227:5: replace preset_card_html -> String with String::new()
+src/adapters/driving/http/builders/presets.rs:227:5: replace preset_card_html -> String with "xyzzy".into()
+src/adapters/driving/http/builders/router.rs:29:5: replace game_bound_routes -> Router<AppState> with Router::new()
+src/adapters/driving/http/builders/router.rs:29:5: replace game_bound_routes -> Router<AppState> with Router::from(Default::default())
+src/adapters/driving/http/builders/router.rs:66:5: replace build_router -> Router with Default::default()
+src/adapters/driving/http/utils/answer_words.rs:13:44: replace * with /
+src/adapters/driving/http/utils/answer_words.rs:27:9: replace RefusalKind::reason -> &'static str with ""
+src/adapters/driving/http/utils/answer_words.rs:27:9: replace RefusalKind::reason -> &'static str with "xyzzy"
+src/adapters/driving/http/utils/answer_words.rs:36:9: replace RefusalKind::engine_line -> String with String::new()
+src/adapters/driving/http/utils/answer_words.rs:36:9: replace RefusalKind::engine_line -> String with "xyzzy".into()
+src/adapters/driving/http/utils/answer_words.rs:109:22: delete ! in ErrorAnswer::unbuilt
+src/adapters/driving/http/utils/answer_words.rs:115:9: replace ErrorAnswer::fallback_body -> String with String::new()
+src/adapters/driving/http/utils/answer_words.rs:115:9: replace ErrorAnswer::fallback_body -> String with "xyzzy".into()
+src/adapters/driving/http/utils/answer_words.rs:125:5: replace answer_response -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/answer_words.rs:125:5: replace answer_response -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/answer_words.rs:132:5: replace item_named -> Option<String> with None
+src/adapters/driving/http/utils/answer_words.rs:132:5: replace item_named -> Option<String> with Some(String::new())
+src/adapters/driving/http/utils/answer_words.rs:132:5: replace item_named -> Option<String> with Some("xyzzy".into())
+src/adapters/driving/http/utils/answer_words.rs:133:6: delete ! in item_named
+src/adapters/driving/http/utils/answer_words.rs:226:5: replace words_of_route -> Option<&'static RouteWords> with None
+src/adapters/driving/http/utils/answer_words.rs:226:46: replace == with != in words_of_route
+src/adapters/driving/http/utils/answer_words.rs:230:5: replace capitalised -> String with String::new()
+src/adapters/driving/http/utils/answer_words.rs:230:5: replace capitalised -> String with "xyzzy".into()
+src/adapters/driving/http/utils/answer_words.rs:238:5: replace first_line -> String with String::new()
+src/adapters/driving/http/utils/answer_words.rs:238:5: replace first_line -> String with "xyzzy".into()
+src/adapters/driving/http/utils/answer_words.rs:258:5: replace body_of -> String with String::new()
+src/adapters/driving/http/utils/answer_words.rs:258:5: replace body_of -> String with "xyzzy".into()
+src/adapters/driving/http/utils/answer_words.rs:266:5: replace describe_answers -> Response with Default::default()
+src/adapters/driving/http/utils/answer_words.rs:272:8: delete ! in describe_answers
+src/adapters/driving/http/utils/answer_words.rs:272:35: replace || with && in describe_answers
+src/adapters/driving/http/utils/error.rs:15:5: replace error_fragment -> String with String::new()
+src/adapters/driving/http/utils/error.rs:15:5: replace error_fragment -> String with "xyzzy".into()
+src/adapters/driving/http/utils/error.rs:27:5: replace error_disclosure -> String with String::new()
+src/adapters/driving/http/utils/error.rs:27:5: replace error_disclosure -> String with "xyzzy".into()
+src/adapters/driving/http/utils/error.rs:36:5: replace raw_error_detail -> String with String::new()
+src/adapters/driving/http/utils/error.rs:36:5: replace raw_error_detail -> String with "xyzzy".into()
+src/adapters/driving/http/utils/error.rs:41:5: replace invalid_answer -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/error.rs:41:5: replace invalid_answer -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/error.rs:46:5: replace not_found_answer -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/error.rs:46:5: replace not_found_answer -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/error.rs:50:5: replace failed_answer -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/error.rs:50:5: replace failed_answer -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/error.rs:69:5: replace short_reason -> String with String::new()
+src/adapters/driving/http/utils/error.rs:69:5: replace short_reason -> String with "xyzzy".into()
+src/adapters/driving/http/utils/error.rs:85:5: replace answer_for_error -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/error.rs:85:5: replace answer_for_error -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/fragment.rs:12:5: replace render_or_error_fragment -> String with String::new()
+src/adapters/driving/http/utils/fragment.rs:12:5: replace render_or_error_fragment -> String with "xyzzy".into()
+src/adapters/driving/http/utils/fragment.rs:24:5: replace render_response -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/fragment.rs:24:5: replace render_response -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/handler_helpers.rs:19:9: replace LastMessageForm::named -> Option<u64> with None
+src/adapters/driving/http/utils/handler_helpers.rs:19:9: replace LastMessageForm::named -> Option<u64> with Some(0)
+src/adapters/driving/http/utils/handler_helpers.rs:19:9: replace LastMessageForm::named -> Option<u64> with Some(1)
+src/adapters/driving/http/utils/handler_helpers.rs:24:5: replace names_no_message -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/handler_helpers.rs:24:5: replace names_no_message -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/handler_helpers.rs:28:5: replace opt_string -> Option<String> with None
+src/adapters/driving/http/utils/handler_helpers.rs:28:5: replace opt_string -> Option<String> with Some(String::new())
+src/adapters/driving/http/utils/handler_helpers.rs:28:5: replace opt_string -> Option<String> with Some("xyzzy".into())
+src/adapters/driving/http/utils/handler_helpers.rs:40:5: replace generate_storage_id -> String with String::new()
+src/adapters/driving/http/utils/handler_helpers.rs:40:5: replace generate_storage_id -> String with "xyzzy".into()
+src/adapters/driving/http/utils/request_layers.rs:24:5: replace stamp_request_answers -> Response with Default::default()
+src/adapters/driving/http/utils/request_layers.rs:24:36: replace == with != in stamp_request_answers
+src/adapters/driving/http/utils/request_layers.rs:44:5: replace refuse_stale_game -> Response with Default::default()
+src/adapters/driving/http/utils/request_layers.rs:47:78: replace == with != in refuse_stale_game
+src/adapters/driving/http/utils/request_layers.rs:48:12: delete ! in refuse_stale_game
+src/adapters/driving/http/utils/response.rs:10:5: replace status_response -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/response.rs:10:5: replace status_response -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/response.rs:17:5: replace ok -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/response.rs:17:5: replace ok -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/response.rs:21:5: replace bad_request -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/response.rs:21:5: replace bad_request -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/response.rs:26:5: replace refused -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/response.rs:26:5: replace refused -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/response.rs:30:5: replace internal_error -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/utils/response.rs:30:5: replace internal_error -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/utils/response.rs:34:5: replace html_escape -> String with String::new()
+src/adapters/driving/http/utils/response.rs:34:5: replace html_escape -> String with "xyzzy".into()
+src/adapters/driving/http/utils/template_helpers.rs:30:5: replace truncated_preview -> String with String::new()
+src/adapters/driving/http/utils/template_helpers.rs:30:5: replace truncated_preview -> String with "xyzzy".into()
+src/adapters/driving/http/utils/template_helpers.rs:34:29: replace <= with > in truncated_preview
+src/adapters/driving/http/utils/template_helpers.rs:43:60: replace || with && in truncated_preview
+src/adapters/driving/http/utils/view_mappers.rs:23:27: replace += with -= in games_per_world
+src/adapters/driving/http/utils/view_mappers.rs:23:27: replace += with *= in games_per_world
+src/adapters/driving/http/utils/view_models.rs:7:5: replace markdown_to_html -> String with String::new()
+src/adapters/driving/http/utils/view_models.rs:7:5: replace markdown_to_html -> String with "xyzzy".into()
+src/adapters/driving/http/utils/view_models.rs:15:5: replace sanitize_markdown_event -> Vec<Event<'static>> with vec![]
+src/adapters/driving/http/utils/view_models.rs:25:5: replace render_quote_events -> Vec<Event<'static>> with vec![]
+src/adapters/driving/http/utils/view_models.rs:30:13: delete match arm '\u{201C}' in render_quote_events
+src/adapters/driving/http/utils/view_models.rs:31:13: delete match arm '\u{201D}' in render_quote_events
+src/adapters/driving/http/utils/view_models.rs:34:23: replace < with == in render_quote_events
+src/adapters/driving/http/utils/view_models.rs:34:23: replace < with > in render_quote_events
+src/adapters/driving/http/utils/view_models.rs:38:34: replace + with - in render_quote_events
+src/adapters/driving/http/utils/view_models.rs:38:34: replace + with * in render_quote_events
+src/adapters/driving/http/utils/view_models.rs:41:19: replace < with == in render_quote_events
+src/adapters/driving/http/utils/view_models.rs:41:19: replace < with > in render_quote_events
+src/application/agents/options/utils/orchestration.rs:22:5: replace generate_options -> Result<Vec<String>, EngineError> with Ok(vec![])
+src/application/agents/options/utils/orchestration.rs:22:5: replace generate_options -> Result<Vec<String>, EngineError> with Ok(vec![String::new()])
+src/application/agents/options/utils/orchestration.rs:22:5: replace generate_options -> Result<Vec<String>, EngineError> with Ok(vec!["xyzzy".into()])
+src/application/agents/options/utils/orchestration.rs:46:5: replace options_with_llm_call -> Result<Vec<String>, EngineError> with Ok(vec![])
+src/application/agents/options/utils/orchestration.rs:46:5: replace options_with_llm_call -> Result<Vec<String>, EngineError> with Ok(vec![String::new()])
+src/application/agents/options/utils/orchestration.rs:46:5: replace options_with_llm_call -> Result<Vec<String>, EngineError> with Ok(vec!["xyzzy".into()])
+src/application/agents/options/utils/parser.rs:30:5: replace parse_options -> Vec<String> with vec![]
+src/application/agents/options/utils/parser.rs:30:5: replace parse_options -> Vec<String> with vec![String::new()]
+src/application/agents/options/utils/parser.rs:30:5: replace parse_options -> Vec<String> with vec!["xyzzy".into()]
+src/application/agents/options/utils/parser.rs:35:28: delete ! in parse_options
+src/application/agents/options/utils/parser.rs:38:12: delete ! in parse_options
+src/application/agents/options/utils/parser.rs:47:5: replace read_options -> Result<Vec<String>, EngineError> with Ok(vec![])
+src/application/agents/options/utils/parser.rs:47:5: replace read_options -> Result<Vec<String>, EngineError> with Ok(vec![String::new()])
+src/application/agents/options/utils/parser.rs:47:5: replace read_options -> Result<Vec<String>, EngineError> with Ok(vec!["xyzzy".into()])
+src/application/agents/quantifier/utils/orchestration.rs:26:5: replace determine_characters_present -> Result<QuantifierReading, EngineError> with Ok(Default::default())
+src/application/agents/quantifier/utils/orchestration.rs:72:5: replace quantify_room_with_llm_call -> QuantifierReading with Default::default()
+src/application/agents/quantifier/utils/orchestration.rs:131:5: replace process_quantifier_result -> QuantifierReading with Default::default()
+src/application/agents/quantifier/utils/orchestration.rs:162:5: replace static_character_result -> QuantifierReading with Default::default()
+src/application/agents/quantifier/utils/parser.rs:36:5: replace extract_characters -> QuantifierParseResult with Default::default()
+src/application/agents/quantifier/utils/parser.rs:53:8: delete ! in extract_characters
+src/application/agents/quantifier/utils/parser.rs:71:5: replace try_parse_json_full -> Result<(Vec<String>, Option<MovementJson>), String> with Ok((vec![], None))
+src/application/agents/quantifier/utils/parser.rs:71:5: replace try_parse_json_full -> Result<(Vec<String>, Option<MovementJson>), String> with Ok((vec![String::new()], None))
+src/application/agents/quantifier/utils/parser.rs:71:5: replace try_parse_json_full -> Result<(Vec<String>, Option<MovementJson>), String> with Ok((vec!["xyzzy".into()], None))
+src/application/agents/quantifier/utils/parser.rs:103:5: replace read_room_report -> Result<QuantifierReading, EngineError> with Ok(Default::default())
+src/application/agents/quantifier/utils/parser.rs:104:8: delete ! in read_room_report
+src/application/agents/quantifier/utils/parser.rs:121:35: replace + with - in extract_json_from_code_fence
+src/application/agents/quantifier/utils/parser.rs:132:5: replace extract_character_ids_from_text -> Vec<String> with vec![]
+src/application/agents/quantifier/utils/parser.rs:132:5: replace extract_character_ids_from_text -> Vec<String> with vec![String::new()]
+src/application/agents/quantifier/utils/parser.rs:132:5: replace extract_character_ids_from_text -> Vec<String> with vec!["xyzzy".into()]
+src/application/agents/quantifier/utils/parser.rs:148:5: replace parse_with_movement -> QuantifierReading with Default::default()
+src/application/agents/quantifier/utils/parser.rs:174:21: delete match arm "entering" in parse_with_movement
+src/application/agents/quantifier/utils/parser.rs:175:21: delete match arm "leaving" in parse_with_movement
+src/adapters/driven/llm/transport/utils/request.rs:69:5: replace build_request_payload -> (serde_json::Value, String) with (Default::default(), String::new())
+src/adapters/driven/llm/transport/utils/request.rs:69:5: replace build_request_payload -> (serde_json::Value, String) with (Default::default(), "xyzzy".into())
+src/adapters/driven/llm/transport/utils/request.rs:72:56: replace || with && in build_request_payload
+src/adapters/driven/llm/transport/utils/request.rs:72:34: replace != with == in build_request_payload
+src/adapters/driven/llm/transport/utils/request.rs:72:59: delete ! in build_request_payload
+src/adapters/driven/llm/transport/utils/response.rs:29:5: replace token_counts -> (Option<u64>, Option<u64>) with (None, None)
+src/adapters/driven/llm/transport/utils/response.rs:29:5: replace token_counts -> (Option<u64>, Option<u64>) with (None, Some(0))
+src/adapters/driven/llm/transport/utils/response.rs:29:5: replace token_counts -> (Option<u64>, Option<u64>) with (None, Some(1))
+src/adapters/driven/llm/transport/utils/response.rs:29:5: replace token_counts -> (Option<u64>, Option<u64>) with (Some(0), None)
+src/adapters/driven/llm/transport/utils/response.rs:29:5: replace token_counts -> (Option<u64>, Option<u64>) with (Some(0), Some(0))
+src/adapters/driven/llm/transport/utils/response.rs:29:5: replace token_counts -> (Option<u64>, Option<u64>) with (Some(0), Some(1))
+src/adapters/driven/llm/transport/utils/response.rs:29:5: replace token_counts -> (Option<u64>, Option<u64>) with (Some(1), None)
+src/adapters/driven/llm/transport/utils/response.rs:29:5: replace token_counts -> (Option<u64>, Option<u64>) with (Some(1), Some(0))
+src/adapters/driven/llm/transport/utils/response.rs:29:5: replace token_counts -> (Option<u64>, Option<u64>) with (Some(1), Some(1))
+src/adapters/driven/llm/transport/utils/response.rs:78:29: delete ! in parse_chat_response
+src/adapters/driven/llm/transport/utils/response.rs:86:53: replace == with != in parse_chat_response
+src/adapters/driven/llm/transport/utils/response.rs:91:30: replace == with != in parse_chat_response
+src/adapters/driven/llm/transport/utils/response.rs:143:8: delete ! in handle_response
+src/adapters/driven/llm/transport/utils/response.rs:148:43: replace > with < in handle_response
+src/adapters/driving/http/action/handlers/actions.rs:29:5: replace dispatch_action -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/action/handlers/actions.rs:29:5: replace dispatch_action -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/action/handlers/actions.rs:46:5: replace action_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/action/handlers/actions.rs:46:5: replace action_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/action/handlers/actions.rs:55:5: replace action_check_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/action/handlers/actions.rs:55:5: replace action_check_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/action/handlers/actions.rs:69:8: delete ! in action_check_handler
+src/adapters/driving/http/autoplay/handlers/autoplay.rs:26:5: replace start_autoplay_handler -> Response with Default::default()
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:20:5: replace index_handler -> Html<String> with Html::from(String::new())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:27:5: replace reset_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:27:5: replace reset_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:38:5: replace retrigger_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:38:5: replace retrigger_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:49:5: replace retry_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:49:5: replace retry_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:56:5: replace start_job -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:56:5: replace start_job -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:67:5: replace switch_swipe_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/chat_window/handlers/chat_window.rs:67:5: replace switch_swipe_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/debug/handlers/debug.rs:37:5: replace debug_is_busy_handler -> String with String::new()
+src/adapters/driving/http/debug/handlers/debug.rs:37:5: replace debug_is_busy_handler -> String with "xyzzy".into()
+src/adapters/driving/http/games/handlers/games.rs:33:5: replace render_games_panel -> Result<String, EngineError> with Ok(String::new())
+src/adapters/driving/http/games/handlers/games.rs:33:5: replace render_games_panel -> Result<String, EngineError> with Ok("xyzzy".into())
+src/adapters/driving/http/games/handlers/games.rs:75:5: replace persona_rows -> Vec<PersonaRowView> with vec![]
+src/adapters/driving/http/games/handlers/games.rs:96:5: replace rename_game_form_handler -> Response<axum::body::Body> with Response::new(Default::default())
+src/adapters/driving/http/games/handlers/games.rs:96:5: replace rename_game_form_handler -> Response<axum::body::Body> with Response::from(Default::default())
+src/adapters/driving/http/games/handlers/games.rs:107:5: replace new_game_form_handler -> Response<axum::body::Body> with Response::new(Default::default())
+src/adapters/driving/http/games/handlers/games.rs:107:5: replace new_game_form_handler -> Response<axum::body::Body> with Response::from(Default::default())
+src/adapters/driving/http/games/handlers/games.rs:127:5: replace create_game_handler -> Result<Response, ApplicationError> with Ok(Default::default())
+src/adapters/driving/http/games/handlers/games.rs:135:5: replace display_name_of_game -> Option<String> with None
+src/adapters/driving/http/games/handlers/games.rs:135:5: replace display_name_of_game -> Option<String> with Some(String::new())
+src/adapters/driving/http/games/handlers/games.rs:135:5: replace display_name_of_game -> Option<String> with Some("xyzzy".into())
+src/adapters/driving/http/games/handlers/games.rs:144:5: replace switch_game_handler -> Response with Default::default()
+src/adapters/driving/http/games/handlers/games.rs:164:5: replace rename_game_handler -> Result<Response, ApplicationError> with Ok(Default::default())
+src/adapters/driving/http/games/handlers/games.rs:169:5: replace delete_game_handler -> Response with Default::default()
+src/adapters/driving/http/games/handlers/games.rs:203:5: replace switch_game_mode_handler -> Response with Default::default()
+src/adapters/driving/http/games/handlers/games.rs:216:5: replace update_game_posture_handler -> Response with Default::default()
+src/adapters/driving/http/games/handlers/games.rs:230:5: replace update_game_presets_handler -> Response with Default::default()
+src/adapters/driving/http/games/handlers/games.rs:245:5: replace config_save_result -> Response with Default::default()
+src/adapters/driving/http/games/handlers/games.rs:254:5: replace posture_controls_html -> askama::Result<String> with Ok(String::new())
+src/adapters/driving/http/games/handlers/games.rs:254:5: replace posture_controls_html -> askama::Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/history/handlers/history.rs:26:5: replace edit_history_handler -> Response with Default::default()
+src/adapters/driving/http/history/handlers/history.rs:37:5: replace delete_history_handler -> Response with Default::default()
+src/adapters/driving/http/layout/handlers/action_controls.rs:19:5: replace send_control_answer -> String with String::new()
+src/adapters/driving/http/layout/handlers/action_controls.rs:19:5: replace send_control_answer -> String with "xyzzy".into()
+src/adapters/driving/http/layout/handlers/action_controls.rs:32:5: replace autoplay_controls_answer -> String with String::new()
+src/adapters/driving/http/layout/handlers/action_controls.rs:32:5: replace autoplay_controls_answer -> String with "xyzzy".into()
+src/adapters/driving/http/layout/handlers/action_controls.rs:47:5: replace busy_of_game -> Option<Busy> with None
+src/adapters/driving/http/layout/handlers/action_controls.rs:54:5: replace render_send_control -> String with String::new()
+src/adapters/driving/http/layout/handlers/action_controls.rs:54:5: replace render_send_control -> String with "xyzzy".into()
+src/adapters/driving/http/layout/handlers/action_controls.rs:58:5: replace render_autoplay_controls -> String with String::new()
+src/adapters/driving/http/layout/handlers/action_controls.rs:58:5: replace render_autoplay_controls -> String with "xyzzy".into()
+src/adapters/driving/http/layout/handlers/endpoints.rs:30:5: replace llm_message_record_fragment -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/layout/handlers/endpoints.rs:30:5: replace llm_message_record_fragment -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/layout/handlers/endpoints.rs:51:5: replace render_status_display -> String with String::new()
+src/adapters/driving/http/layout/handlers/endpoints.rs:51:5: replace render_status_display -> String with "xyzzy".into()
+src/adapters/driving/http/layout/handlers/endpoints.rs:66:5: replace idle_answer -> String with String::new()
+src/adapters/driving/http/layout/handlers/endpoints.rs:66:5: replace idle_answer -> String with "xyzzy".into()
+src/adapters/driving/http/layout/handlers/endpoints.rs:71:5: replace status_element -> String with String::new()
+src/adapters/driving/http/layout/handlers/endpoints.rs:71:5: replace status_element -> String with "xyzzy".into()
+src/adapters/driving/http/layout/handlers/endpoints.rs:78:5: replace step_label -> &'static str with ""
+src/adapters/driving/http/layout/handlers/endpoints.rs:78:5: replace step_label -> &'static str with "xyzzy"
+src/adapters/driving/http/layout/handlers/endpoints.rs:88:5: replace busy_answer -> String with String::new()
+src/adapters/driving/http/layout/handlers/endpoints.rs:88:5: replace busy_answer -> String with "xyzzy".into()
+src/adapters/driving/http/layout/handlers/endpoints.rs:102:5: replace failure_answer -> String with String::new()
+src/adapters/driving/http/layout/handlers/endpoints.rs:102:5: replace failure_answer -> String with "xyzzy".into()
+src/adapters/driving/http/layout/handlers/endpoints.rs:114:5: replace reset_busy_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/layout/handlers/endpoints.rs:114:5: replace reset_busy_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:81:5: replace view_preset_form_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:81:5: replace view_preset_form_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:95:5: replace new_preset_form_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:95:5: replace new_preset_form_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:102:5: replace render_prompt_presets_panel -> Result<String, EngineError> with Ok(String::new())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:102:5: replace render_prompt_presets_panel -> Result<String, EngineError> with Ok("xyzzy".into())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:129:5: replace form_allowed_modes -> Vec<NarratorMode> with vec![]
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:129:5: replace form_allowed_modes -> Vec<NarratorMode> with vec![Default::default()]
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:146:9: replace PresetForm::into_preset -> PromptPreset with Default::default()
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:166:5: replace save_preset_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:166:5: replace save_preset_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:192:5: replace edit_preset_form_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:192:5: replace edit_preset_form_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:207:5: replace update_preset_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:207:5: replace update_preset_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:207:50: replace || with && in update_preset_handler
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:229:5: replace delete_preset_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:229:5: replace delete_preset_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:246:5: replace duplicate_preset_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:246:5: replace duplicate_preset_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:274:5: replace activate_preset_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:274:5: replace activate_preset_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:283:44: replace && with || in activate_preset_handler
+src/adapters/driving/http/prompt_presets/handlers/prompt_presets.rs:283:47: delete ! in activate_preset_handler
+src/adapters/driving/http/prompt_presets/templates/prompt_presets.rs:68:9: replace PromptPresetsTemplate::cards -> Vec<SafeHtml> with vec![]
+src/adapters/driving/http/prompt_presets/templates/prompt_presets.rs:75:9: replace PromptPresetsTemplate::system_cards -> Vec<SafeHtml> with vec![]
+src/adapters/driving/http/prompt_presets/templates/prompt_presets.rs:79:9: replace PromptPresetsTemplate::quantifier_cards -> Vec<SafeHtml> with vec![]
+src/adapters/driving/http/prompt_presets/templates/prompt_presets.rs:87:9: replace PromptPresetsTemplate::options_cards -> Vec<SafeHtml> with vec![]
+src/adapters/driving/http/prompt_presets/templates/prompt_presets.rs:148:44: replace != with == in PresetAddFormTemplate::for_type
+src/adapters/driving/http/screen/handlers/parts.rs:55:5: replace render_header_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:55:5: replace render_header_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:62:5: replace render_failure_banner_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:62:5: replace render_failure_banner_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:67:5: replace render_story_log_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:67:5: replace render_story_log_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:74:5: replace render_visual_sidebar_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:74:5: replace render_visual_sidebar_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:81:5: replace render_options_dock_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:81:5: replace render_options_dock_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:88:5: replace render_send_control_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:88:5: replace render_send_control_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:92:5: replace render_autoplay_controls_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:92:5: replace render_autoplay_controls_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:96:5: replace render_status_display_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:96:5: replace render_status_display_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:100:5: replace render_settings_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:100:5: replace render_settings_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:104:5: replace render_prompt_presets_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:104:5: replace render_prompt_presets_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:108:5: replace render_worlds_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:108:5: replace render_worlds_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:112:5: replace render_games_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:112:5: replace render_games_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/parts.rs:116:5: replace render_llm_messages_part -> Result<String> with Ok(String::new())
+src/adapters/driving/http/screen/handlers/parts.rs:116:5: replace render_llm_messages_part -> Result<String> with Ok("xyzzy".into())
+src/adapters/driving/http/screen/handlers/screen.rs:27:5: replace games_page_named -> Result<u64, String> with Ok(0)
+src/adapters/driving/http/screen/handlers/screen.rs:27:5: replace games_page_named -> Result<u64, String> with Ok(1)
+src/adapters/driving/http/screen/handlers/screen.rs:29:21: replace match guard page >= 1 with true in games_page_named
+src/adapters/driving/http/screen/handlers/screen.rs:29:21: replace match guard page >= 1 with false in games_page_named
+src/adapters/driving/http/screen/handlers/screen.rs:29:26: replace >= with < in games_page_named
+src/adapters/driving/http/screen/handlers/screen.rs:39:5: replace renderers_named -> Result<Vec<(&'static str, PartRenderer)>, String> with Ok(vec![])
+src/adapters/driving/http/screen/handlers/screen.rs:47:82: replace == with != in renderers_named
+src/adapters/driving/http/screen/handlers/screen.rs:50:62: replace == with != in renderers_named
+src/adapters/driving/http/screen/handlers/screen.rs:64:5: replace screen_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/screen/handlers/screen.rs:64:5: replace screen_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:31:5: replace render_settings_panel -> Result<String, EngineError> with Ok(String::new())
+src/adapters/driving/http/settings/handlers/settings.rs:31:5: replace render_settings_panel -> Result<String, EngineError> with Ok("xyzzy".into())
+src/adapters/driving/http/settings/handlers/settings.rs:42:5: replace remove_refusal_message -> String with String::new()
+src/adapters/driving/http/settings/handlers/settings.rs:42:5: replace remove_refusal_message -> String with "xyzzy".into()
+src/adapters/driving/http/settings/handlers/settings.rs:50:9: delete match arm [one] in remove_refusal_message
+src/adapters/driving/http/settings/handlers/settings.rs:53:9: delete match arm [first, second] in remove_refusal_message
+src/adapters/driving/http/settings/handlers/settings.rs:62:5: replace optional_token_count -> Result<Option<u32>, String> with Ok(None)
+src/adapters/driving/http/settings/handlers/settings.rs:62:5: replace optional_token_count -> Result<Option<u32>, String> with Ok(Some(0))
+src/adapters/driving/http/settings/handlers/settings.rs:62:5: replace optional_token_count -> Result<Option<u32>, String> with Ok(Some(1))
+src/adapters/driving/http/settings/handlers/settings.rs:67:23: replace match guard tokens > 0 with true in optional_token_count
+src/adapters/driving/http/settings/handlers/settings.rs:67:23: replace match guard tokens > 0 with false in optional_token_count
+src/adapters/driving/http/settings/handlers/settings.rs:67:30: replace > with == in optional_token_count
+src/adapters/driving/http/settings/handlers/settings.rs:67:30: replace > with < in optional_token_count
+src/adapters/driving/http/settings/handlers/settings.rs:67:30: replace > with >= in optional_token_count
+src/adapters/driving/http/settings/handlers/settings.rs:99:9: replace ConnectionForm::resolved_max_context_tokens -> Result<Option<u32>, String> with Ok(None)
+src/adapters/driving/http/settings/handlers/settings.rs:99:9: replace ConnectionForm::resolved_max_context_tokens -> Result<Option<u32>, String> with Ok(Some(0))
+src/adapters/driving/http/settings/handlers/settings.rs:99:9: replace ConnectionForm::resolved_max_context_tokens -> Result<Option<u32>, String> with Ok(Some(1))
+src/adapters/driving/http/settings/handlers/settings.rs:107:9: replace ConnectionForm::resolved_max_history_tokens -> Result<Option<u32>, String> with Ok(None)
+src/adapters/driving/http/settings/handlers/settings.rs:107:9: replace ConnectionForm::resolved_max_history_tokens -> Result<Option<u32>, String> with Ok(Some(0))
+src/adapters/driving/http/settings/handlers/settings.rs:107:9: replace ConnectionForm::resolved_max_history_tokens -> Result<Option<u32>, String> with Ok(Some(1))
+src/adapters/driving/http/settings/handlers/settings.rs:116:9: replace ConnectionForm::resolved_reasoning_effort -> Result<Option<ReasoningEffort>, String> with Ok(None)
+src/adapters/driving/http/settings/handlers/settings.rs:128:9: replace ConnectionForm::resolved_provider_order -> Vec<String> with vec![]
+src/adapters/driving/http/settings/handlers/settings.rs:128:9: replace ConnectionForm::resolved_provider_order -> Vec<String> with vec![String::new()]
+src/adapters/driving/http/settings/handlers/settings.rs:128:9: replace ConnectionForm::resolved_provider_order -> Vec<String> with vec!["xyzzy".into()]
+src/adapters/driving/http/settings/handlers/settings.rs:131:28: delete ! in ConnectionForm::resolved_provider_order
+src/adapters/driving/http/settings/handlers/settings.rs:137:9: replace ConnectionForm::resolved_provider -> Result<LlmBackendType, String> with Ok(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:186:5: replace save_text_check_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:186:5: replace save_text_check_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:187:9: delete match arm "spell" in save_text_check_handler
+src/adapters/driving/http/settings/handlers/settings.rs:188:9: delete match arm "grammar" in save_text_check_handler
+src/adapters/driving/http/settings/handlers/settings.rs:189:9: delete match arm "spell_grammar" in save_text_check_handler
+src/adapters/driving/http/settings/handlers/settings.rs:207:5: replace new_connection_form -> Html<String> with Html::from(String::new())
+src/adapters/driving/http/settings/handlers/settings.rs:216:5: replace edit_connection_form -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:216:5: replace edit_connection_form -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:234:5: replace add_connection_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:234:5: replace add_connection_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:257:5: replace edit_connection_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:257:5: replace edit_connection_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:294:9: replace ConnectionTestSurface<'_>::popover_id -> String with String::new()
+src/adapters/driving/http/settings/handlers/settings.rs:294:9: replace ConnectionTestSurface<'_>::popover_id -> String with "xyzzy".into()
+src/adapters/driving/http/settings/handlers/settings.rs:303:5: replace connection_test_error -> Html<String> with Html::from(String::new())
+src/adapters/driving/http/settings/handlers/settings.rs:309:5: replace connection_test_failure_html -> String with String::new()
+src/adapters/driving/http/settings/handlers/settings.rs:309:5: replace connection_test_failure_html -> String with "xyzzy".into()
+src/adapters/driving/http/settings/handlers/settings.rs:317:5: replace connection_test_success -> Html<String> with Html::from(String::new())
+src/adapters/driving/http/settings/handlers/settings.rs:343:5: replace test_saved_connection_handler -> Html<String> with Html::from(String::new())
+src/adapters/driving/http/settings/handlers/settings.rs:368:5: replace test_form_connection_handler -> Html<String> with Html::from(String::new())
+src/adapters/driving/http/settings/handlers/settings.rs:384:5: replace delete_connection_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:384:5: replace delete_connection_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:408:5: replace set_role -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:408:5: replace set_role -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:427:5: replace set_narrator_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:427:5: replace set_narrator_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:437:5: replace set_quantifier_handler -> Response<Body> with Response::new(Default::default())
+src/adapters/driving/http/settings/handlers/settings.rs:437:5: replace set_quantifier_handler -> Response<Body> with Response::from(Default::default())
+src/adapters/driving/http/settings/templates/settings.rs:102:9: replace SettingsTemplate::role_rows -> Vec<RoleRowView> with vec![]
+src/adapters/driving/http/settings/templates/settings.rs:116:65: replace == with != in SettingsTemplate::role_rows
+src/adapters/driving/http/settings/templates/settings.rs:128:49: replace == with != in SettingsTemplate::role_rows
+src/adapters/driving/http/worlds/handlers/worlds.rs:50:9: replace WorldForm::parse_map -> Result<MapDef, String> with Ok(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:54:9: replace WorldForm::parse_scenarios -> Result<Vec<StartingScenario>, String> with Ok(vec![])
+src/adapters/driving/http/worlds/handlers/worlds.rs:54:9: replace WorldForm::parse_scenarios -> Result<Vec<StartingScenario>, String> with Ok(vec![Default::default()])
+src/adapters/driving/http/worlds/handlers/worlds.rs:67:9: replace WorldForm::into_world_card -> Result<(WorldCard, MapDef), String> with Ok((Default::default(), Default::default()))
+src/adapters/driving/http/worlds/handlers/worlds.rs:104:5: replace render_worlds_panel -> Result<String, EngineError> with Ok(String::new())
+src/adapters/driving/http/worlds/handlers/worlds.rs:104:5: replace render_worlds_panel -> Result<String, EngineError> with Ok("xyzzy".into())
+src/adapters/driving/http/worlds/handlers/worlds.rs:124:5: replace create_world_handler -> Response<axum::body::Body> with Response::new(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:124:5: replace create_world_handler -> Response<axum::body::Body> with Response::from(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:143:5: replace new_world_form_handler -> Response<axum::body::Body> with Response::new(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:143:5: replace new_world_form_handler -> Response<axum::body::Body> with Response::from(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:150:5: replace edit_world_form_handler -> Response<axum::body::Body> with Response::new(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:150:5: replace edit_world_form_handler -> Response<axum::body::Body> with Response::from(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:168:5: replace update_world_handler -> Response<axum::body::Body> with Response::new(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:168:5: replace update_world_handler -> Response<axum::body::Body> with Response::from(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:193:53: replace == with != in update_world_handler
+src/adapters/driving/http/worlds/handlers/worlds.rs:224:5: replace delete_world_handler -> Response<axum::body::Body> with Response::new(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:224:5: replace delete_world_handler -> Response<axum::body::Body> with Response::from(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:253:5: replace update_world_posture_handler -> Response<axum::body::Body> with Response::new(Default::default())
+src/adapters/driving/http/worlds/handlers/worlds.rs:253:5: replace update_world_posture_handler -> Response<axum::body::Body> with Response::from(Default::default())
+src/adapters/driving/http/worlds/templates/worlds.rs:231:9: replace WorldFormTemplate::option_set -> Vec<SelectOptionView> with vec![]
+src/adapters/driving/http/worlds/templates/worlds.rs:236:34: replace == with != in WorldFormTemplate::option_set

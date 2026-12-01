@@ -36,13 +36,13 @@ Status: open
 - [Research: what a mutation run over all production code finds](./issues/11-research-full-mutation-run.md) — 2026-11-29: 166 of 1,880 viable mutants survived (8.8 %); sorted 92 missing-test (68 example, 24 property), 50 low-value, 12 dead-code, 12 equivalent; one live defect (`response.rs:149` byte slice). Feeds [ticket 06](./issues/06-grilling-mutation-testing-value.md).
 - [Grilling: does mutation testing have value here, with which engine?](./issues/06-grilling-mutation-testing-value.md) — 2026-11-29: yes. On demand only, never a gate: a review-time run on changed functions plus a periodic full run, with cargo-mutants from a locked worktree ([19](./issues/19-task-build-mutation-command.md), blocked by 07). All 92 missing tests to be written ([14](./issues/14-task-missing-tests-prompt-fitting.md)–[18](./issues/18-task-missing-tests-agents-llm.md)); the crash fix in [13](./issues/13-task-fix-error-body-slice.md); the redundant-test run after them ([20](./issues/20-research-redundant-tests.md)).
 - [Grilling: how does a mutation run keep its result and its tree in step?](./issues/07-grilling-mutation-shared-tree-safety.md) — 2026-11-29: always a locked linked worktree, the result names its commit, a dead run is reset in its worktree, no `git stash`; hand-run breaks follow the same rules (retro 23). The after-plan workflow runs the changed-functions form and each survivor needs a test or an accepted mark; the full run only on the owner's request.
+- [Task: stop the LLM error snippet from panicking on a multi-byte character](./issues/13-task-fix-error-body-slice.md) — 2026-11-29: a refused call's body is cut before the character that byte 500 would split, with a regression test; committed as `38ae6aa8`.
+- [Task: build the mutation command](./issues/19-task-build-mutation-command.md) — 2026-11-30: `python build.py mutants start [--all]`, `status`, `stop`; whole changed functions against `HEAD` by default, one locked worktree, results outside the checkout, exclusions and accepted survivors with reasons in `.config/mutation.toml`; never a gate. Full-form proof accepted as the list diff at `0c0a83d1` plus a 22-mutant run; the first periodic full run compares with ticket 11. Committed as `03af198d`.
+- [Grilling: where may a unit test live?](./issues/21-grilling-unit-test-rule.md) — 2026-11-29: the one rule goes. Any module may have unit tests beside it, at its public interface, with only the ports faked; the mutation run shows where tests are missing. The legacy list, the `CASE` tags and their checker go; `tests/STRATEGY.md` keeps only the obvious rules. Graduated [ticket 22](./issues/22-task-cut-test-strategy.md).
 
 ## Not yet specified
 
-- **Form of each kept tool** (mutation testing; duplicates and CRAP settled by tickets 04 and 05): upstream, vendored, or a port (`syn` in Rust beside the guardrails, Python in `scripts/`, or both).
-- **Place in `build.py`** for mutation testing: on-demand subcommand, report-only full-gate step scoped to changed files, or a gate (as `duplicates` since ticket 08). The closed pilot and the 2026 study said "never a gate"; the user left this open.
-- **Home:** `scripts/healthcheck.py` subcommand (it already dispatches `duplicates`) or a separate script.
-- **Differential runs:** per-function hash snapshots so a run redoes only changed functions (mutator does this; `cargo-mutants` has `--iterate` and `--in-diff`).
+- Nothing. Ticket 19 settled the form, the home and the place in `build.py` of the mutation command, and its changed-functions form.
 
 ## Out of scope
 

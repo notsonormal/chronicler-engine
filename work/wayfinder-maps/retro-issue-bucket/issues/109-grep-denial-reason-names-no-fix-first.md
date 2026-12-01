@@ -25,3 +25,13 @@ Source: `/retro` 2026-11-08, the coordinator session of statechart-models ticket
 ## Recurrence (2026-11-13, document reviews `df29da40` and `c027c6d4`)
 
 - **known** Each lost one turn to the repo-root `grep` denial before it switched to `rg`.
+
+## Recurrence (2026-11-29, unclebob ticket 19 sessions `6e338ec5`, `252edd1a`, `c99652b1`)
+
+- **known** Three more `grep * . *` denials, one in each of three sessions, each followed by `rg` on the next call.
+- **known** Two rules with the same shape cost one turn each in the spec review `c99652b1`: `find / *` and `timeout *` (the bash tool's `timeout` parameter was the fix). The `find /` reason says "find a subdirectory such as src/ or tests/", but the file it looked for was in `~/.cargo/registry/src`, outside the repo. So a reason that names the fix must fit a search outside the repo too.
+
+## More evidence (2026-11-30, unclebob ticket 22 sessions `7634d3a3` and `ce01d7f6`)
+
+- **known** Two more `grep -rn … .` denials, each followed by `rg`. The reason text of this run already ends with "Use rg …", so the reason cannot stop the first try.
+- **inferred** A new option: one line in the `AGENTS.md` rules that says `rg` is the search command, so the first try is `rg`.
