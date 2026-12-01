@@ -742,6 +742,43 @@ fn test_state_mutation_order() {
     );
 }
 
+#[cfg(feature = "diagnostics")]
+#[test]
+fn test_a_state_in_a_room_the_map_lost_fails_the_check() {
+    let deps = deps_with_carla("room1");
+    let mut swipe = swipe_in("cellar");
+
+    let outcome = rule_step(&mut swipe, &quantifier(&[], None), &deps);
+
+    assert!(
+        matches!(
+            &outcome,
+            Err(crate::error::EngineError::Internal(error))
+                if error.invariant.contains("current_room_id 'cellar' not found")
+        ),
+        "a room the map no longer has fails the check: {outcome:?}"
+    );
+}
+
+#[cfg(feature = "diagnostics")]
+#[test]
+fn test_a_state_with_a_character_the_world_lost_fails_the_check() {
+    let deps = deps_with_carla("room1");
+    let stranger = TestCharacter::named("stranger", "Stranger");
+    let mut swipe = swipe_with("room1", vec![stranger], Encounters::default());
+
+    let outcome = rule_step(&mut swipe, &quantifier(&[], None), &deps);
+
+    assert!(
+        matches!(
+            &outcome,
+            Err(crate::error::EngineError::Internal(error))
+                if error.invariant.contains("'stranger' which is not in the characters map")
+        ),
+        "a Character the World no longer has fails the check: {outcome:?}"
+    );
+}
+
 proptest! {
     #[test]
     fn prop_the_step_keeps_the_state_consistent(

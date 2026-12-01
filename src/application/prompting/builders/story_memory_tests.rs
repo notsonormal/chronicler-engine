@@ -1,5 +1,6 @@
+use super::sections::LAYER_SEPARATOR;
 use super::story_memory::{render_story_memory_layer, MemorySpace};
-use crate::application::prompting::token_budget::estimate_tokens;
+use crate::application::prompting::token_budget::{estimate_tokens, CHARS_PER_TOKEN};
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::default_story_row;
@@ -88,5 +89,45 @@ fn test_an_opening_larger_than_the_space_of_the_block_stays_whole() {
         OPENING_SPACE_TOKENS < estimate_tokens(&block),
         "the block passes the space it was given: {} of {OPENING_SPACE_TOKENS}",
         estimate_tokens(&block)
+    );
+}
+
+fn one_entry(what_happened: &str) -> MemoryEntries {
+    MemoryEntries::new(vec![MemoryEntry {
+        from: 1,
+        to: 2,
+        time: "Day 1, evening".to_string(),
+        place: "The Rusty Anchor".to_string(),
+        took_part: vec!["Mara".to_string()],
+        others: Vec::new(),
+        what_happened: what_happened.to_string(),
+    }])
+}
+
+#[test]
+fn test_an_entry_shows_while_its_block_costs_at_most_the_space() {
+    let history = opening_history("The story opens at the inn.");
+    let block_with = |what_happened: &str| {
+        render_story_memory_layer(
+            &history,
+            &one_entry(what_happened),
+            MemorySpace::of(OPENING_SPACE_TOKENS),
+        )
+    };
+    let base_chars = block_with("x").chars().count();
+    // The block costs its chars and the separator after it, in whole tokens.
+    let block_chars_at_space = OPENING_SPACE_TOKENS * CHARS_PER_TOKEN - LAYER_SEPARATOR.len();
+
+    let at_space = block_with(&"x".repeat(1 + block_chars_at_space - base_chars));
+    let over_space = block_with(&"x".repeat(2 + block_chars_at_space - base_chars));
+
+    assert_eq!(at_space.chars().count(), block_chars_at_space);
+    assert!(
+        at_space.contains("<MemoryEntries>"),
+        "a block of exactly the space keeps its entry: {at_space}"
+    );
+    assert!(
+        !over_space.contains("<MemoryEntries>"),
+        "one char over the space drops the entry: {over_space}"
     );
 }

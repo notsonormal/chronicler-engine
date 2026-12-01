@@ -297,11 +297,8 @@ impl<'a> LayerRenderer<'a> {
         };
         let guard_chars = allowed_chars.saturating_sub(opening_chars);
         let excess_chars = self.excess_chars(system, entries, &cut, guard_chars);
-        if excess_chars > 0 {
-            let entry_chars: Vec<usize> =
-                entries.iter().map(|e| Self::part_chars(&e.text)).collect();
-            cut.drop_to_free(&entry_chars, excess_chars);
-        }
+        let entry_chars: Vec<usize> = entries.iter().map(|e| Self::part_chars(&e.text)).collect();
+        cut.drop_to_free(&entry_chars, excess_chars);
         // Counted in the whole tokens of each part, as the input limit counts them,
         // so the rounding of a part cannot push the list over the limit.
         let room_tokens = budget.input_limit().saturating_sub(

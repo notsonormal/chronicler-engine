@@ -1,5 +1,12 @@
-use super::sections::{build_system_prompt, render_known_character_entry, sanitize_for_prompt};
-use crate::domain::model::character::{CharacterCard, CharacterSheet};
+use std::collections::HashSet;
+
+use proptest::prelude::*;
+
+use super::sections::{
+    build_system_prompt, render_known_character_entry, render_present_relationships,
+    sanitize_for_prompt,
+};
+use crate::domain::model::character::{CharacterCard, CharacterSheet, Relationship};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::template::TemplateVars;
 
@@ -132,4 +139,70 @@ fn test_unclosed_braces_in_the_players_text_pass_through() {
 fn test_nested_braces_in_the_players_text_filter_the_outer_pattern() {
     let prompt = sanitize_for_prompt("{{a{{b}}");
     assert!(prompt.contains("[FILTERED]"), "{prompt}");
+}
+
+/// The player's text with each `{{…}}` block filtered, found by a plain search: from
+/// each `{{`, the first `}}` closes the block, and an empty or unclosed block stays.
+fn filtered_by_a_plain_search(input: &str) -> String {
+    let mut filtered = String::new();
+    let mut rest = input;
+    while let Some(open) = rest.find("{{") {
+        filtered.push_str(&rest[..open]);
+        let inside = &rest[open + 2..];
+        match inside.find("}}") {
+            Some(close) if close > 0 => {
+                filtered.push_str("[FILTERED]");
+                rest = &inside[close + 2..];
+            }
+            _ => {
+                filtered.push_str("{{");
+                rest = inside;
+            }
+        }
+    }
+    filtered.push_str(rest);
+    filtered
+}
+
+proptest! {
+    #[test]
+    fn prop_the_players_braces_filter_as_a_plain_search_does(
+        player in prop_oneof![
+            1 => Just("a{".to_string()),
+            1 => Just("{{a}".to_string()),
+            1 => Just("{{a}b}}".to_string()),
+            6 => "[{}ab]{1,16}",
+        ],
+    ) {
+        prop_assert_eq!(sanitize_for_prompt(&player), filtered_by_a_plain_search(&player));
+    }
+}
+
+#[test]
+fn test_a_relationship_line_names_the_partner_it_points_to() {
+    let mut self_card = character_card("n1", "Self", None, "d");
+    self_card.relationships = vec![Relationship {
+        with: "p2".to_string(),
+        static_text: "allies".to_string(),
+        dynamic: String::new(),
+    }];
+    let others = [
+        character_card("p1", "Bystander", None, "d"),
+        character_card("p2", "Partner", None, "d"),
+    ];
+    let all_characters = [self_card.clone(), others[0].clone(), others[1].clone()];
+    let present: HashSet<&str> = ["n1", "p1", "p2"].into_iter().collect();
+
+    let block = render_present_relationships(
+        &self_card,
+        &all_characters,
+        &present,
+        &TemplateVars::new("Player"),
+    );
+
+    assert_eq!(
+        block.as_deref(),
+        Some("Relationships:\n  → Partner: allies\n"),
+        "the line names the Character whose id the relationship holds"
+    );
 }

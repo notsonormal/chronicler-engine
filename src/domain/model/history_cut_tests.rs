@@ -1,3 +1,5 @@
+use proptest::prelude::*;
+
 use super::history_cut::{HistoryBlock, HistoryCut, LeavingMessages};
 use super::memory_entry::{MemoryEntries, MemoryEntry};
 use super::state::message_types::{MessageType, StoryRow};
@@ -128,6 +130,34 @@ fn test_an_empty_history_drops_nothing() {
 
     assert_eq!(cut.kept_from(), 0);
     assert!(cut.blocks().is_empty());
+}
+
+proptest! {
+    #[test]
+    fn prop_each_cut_keeps_the_most_messages_within_three_quarters_of_the_space(
+        tokens in prop::collection::vec(1usize..=5, 0..40),
+        history_space in 4usize..=40,
+    ) {
+        let three_quarters = history_space * 3 / 4;
+        for length in 1..=tokens.len() {
+            let before = HistoryCut::of(&tokens[..length - 1], history_space);
+            let cut = HistoryCut::of(&tokens[..length], history_space);
+            let kept = kept_tokens(&tokens[..length], &cut);
+            prop_assert!(kept <= history_space, "the kept Messages fit the space");
+            if cut.blocks().len() == before.blocks().len() {
+                continue;
+            }
+            prop_assert!(kept <= three_quarters, "a cut keeps at most three quarters: {} of {}", kept, history_space);
+            let newest_dropped = tokens[cut.kept_from() - 1];
+            prop_assert!(
+                three_quarters < kept + newest_dropped,
+                "keeping the newest dropped Message would pass three quarters: {} + {} of {}",
+                kept,
+                newest_dropped,
+                history_space
+            );
+        }
+    }
 }
 
 #[test]

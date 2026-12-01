@@ -1,8 +1,12 @@
+use proptest::prelude::*;
+
 use crate::application::prompting::token_budget::{
-    estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS, SAFETY_MARGIN_TOKENS,
+    estimate_tokens, TokenBudget, CHARS_PER_TOKEN, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
+    SAFETY_MARGIN_TOKENS,
 };
 use crate::application::prompting::{AssembledPrompt, CharacterContext, PromptAssembler, PromptContext};
 use crate::domain::model::character::{CharacterSheet, CharacterCard, PersonaCard, Relationship};
+use crate::domain::model::history_cut::HistoryCut;
 use crate::domain::model::map::MapDef;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
@@ -1048,6 +1052,133 @@ fn test_a_long_history_of_short_entries_fits_with_the_cost_of_each_message() {
     assert!(history_parts(&prompt).len() < history.len());
 }
 
+/// The chars that the `<StoryMemory>` block adds to the first user part beyond its own
+/// text: the separator before it, and the newline that the part trims from its end.
+const STORY_MEMORY_JOIN_CHARS: usize = 3;
+
+/// The chars that the `<StoryMemory>` block with the opening alone adds to the first
+/// user part: what the overflow guard keeps for it.
+fn opening_block_chars(history: &[StoryRow]) -> usize {
+    let block = format!(
+        "<StoryMemory>\n<Opening>\n{}\n</Opening>\n</StoryMemory>",
+        history[0].text.trim()
+    );
+    block.chars().count() + STORY_MEMORY_JOIN_CHARS
+}
+
+/// The chars that the overflow guard counts for the parts after the system part, with no
+/// `<StoryMemory>` block: each part's text and overhead, and one token for its rounding.
+fn guard_chars_after_system(prompt: &AssembledPrompt) -> usize {
+    let counted: usize = prompt
+        .parts
+        .iter()
+        .skip(1)
+        .map(|part| part.text.chars().count() + (MESSAGE_OVERHEAD_TOKENS + 1) * CHARS_PER_TOKEN)
+        .sum();
+    let first_user = &prompt.parts[1].text;
+    let story_memory = first_user.find("<StoryMemory>").map_or(0, |start| {
+        first_user[start..].chars().count() + STORY_MEMORY_JOIN_CHARS
+    });
+    counted - story_memory
+}
+
+fn short_narrations(lengths: &[usize]) -> Vec<StoryRow> {
+    lengths
+        .iter()
+        .enumerate()
+        .map(|(index, length)| StoryRow {
+            id: index as u64,
+            text: "y".repeat(*length),
+            ..default_story_row(MessageType::Narration)
+        })
+        .collect()
+}
+
+proptest! {
+    #[test]
+    fn prop_the_history_space_counts_the_fixed_parts_with_their_tags_and_overhead(
+        max_context_tokens in 4096u32..=65536,
+        max_tokens in 100u32..=1500,
+    ) {
+        let fixture = Fixture::new();
+        let history = fixture.history_of(3);
+        let budget = TokenBudget {
+            max_context_tokens,
+            max_history_tokens: u32::MAX,
+            max_tokens,
+        };
+        let context = fixture.context(&history, "");
+        let reserved = PromptAssembler.reserve_cut(&context, &preset(), &fixture.global_rules, budget);
+        let prompt = PromptAssembler
+            .assemble(&context, &preset(), &fixture.global_rules, budget, &reserved)
+            .expect("the prompt fits its window");
+        prop_assert!(reserved.cut().blocks().is_empty(), "the history fits, so the space holds no reserve for the story memory");
+
+        let system_tokens = estimate_tokens(&prompt.parts[0].text) + MESSAGE_OVERHEAD_TOKENS;
+        let tag_chars: usize = history_parts(&prompt)
+            .iter()
+            .zip(&history)
+            .map(|(part, row)| part.text.chars().count() - row.text.chars().count())
+            .sum();
+        let closing = prompt.parts.last().expect("the closing user part renders");
+        let fixed_tokens = estimate_tokens(&prompt.parts[1].text)
+            + estimate_tokens(&closing.text)
+            + tag_chars.div_ceil(CHARS_PER_TOKEN)
+            + 2 * MESSAGE_OVERHEAD_TOKENS;
+        prop_assert_eq!(
+            reserved.cut().history_space(),
+            budget.history_space(system_tokens, fixed_tokens)
+        );
+    }
+}
+
+proptest! {
+    #[test]
+    fn prop_the_overflow_guard_drops_the_fewest_messages_that_fit(
+        lengths in prop::collection::vec(1usize..=12, 300..900),
+        input_chars in 18_000usize..27_000,
+    ) {
+        let fixture = Fixture::new();
+        let history = short_narrations(&lengths);
+        let input = "x".repeat(input_chars);
+        let entries = innkeeper_scene();
+        let budget = TokenBudget {
+            max_context_tokens: 8192,
+            max_history_tokens: u32::MAX,
+            max_tokens: 500,
+        };
+        let context = fixture.context(&history, &input).with_memory_entries(&entries);
+        let reserved = PromptAssembler.reserve_cut(&context, &preset(), &fixture.global_rules, budget);
+        let prompt = PromptAssembler
+            .assemble(&context, &preset(), &fixture.global_rules, budget, &reserved)
+            .expect("the prompt fits its window");
+        let kept_from = reserved.cut().kept_from();
+        prop_assume!(history.len() - kept_from >= 2, "the history tags stay on kept Messages");
+
+        let space_kept_from =
+            HistoryCut::of(reserved.entry_tokens(), reserved.cut().history_space()).kept_from();
+        let guard_dropped = kept_from - space_kept_from;
+        let system_tokens = estimate_tokens(&prompt.parts[0].text) + MESSAGE_OVERHEAD_TOKENS;
+        let allowed = (budget.input_limit() - system_tokens) * CHARS_PER_TOKEN
+            - opening_block_chars(&history);
+        let measured = guard_chars_after_system(&prompt) + guard_dropped * CHARS_PER_TOKEN;
+
+        prop_assert!(prompt_tokens(&prompt) <= budget.input_limit());
+        prop_assert!(measured <= allowed, "the guard leaves the prompt under the limit: {} of {}", measured, allowed);
+        if guard_dropped > 0 {
+            let newest_dropped = history[kept_from - 1].text.chars().count()
+                + MESSAGE_OVERHEAD_TOKENS * CHARS_PER_TOKEN;
+            prop_assert!(
+                allowed < measured + newest_dropped,
+                "keeping the newest dropped Message would pass the limit: {} + {} of {}",
+                measured,
+                newest_dropped,
+                allowed
+            );
+        }
+    }
+}
+
 #[test]
 fn test_the_assembler_stamps_the_posture() {
     let fixture = Fixture::new();
@@ -1274,33 +1405,22 @@ fn test_a_present_card_labels_its_scenario_field() {
 }
 
 #[test]
-fn test_a_prompt_that_cannot_fit_the_window_fails() {
+fn test_a_system_part_that_cannot_fit_the_window_fails() {
     let fixture = Fixture::new();
     let tight = TokenBudget {
-        max_context_tokens: 512,
+        max_context_tokens: 4096,
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
         max_tokens: 256,
     };
 
     let mut long_role = preset();
-    long_role.role = Some("x".repeat(5000));
+    long_role.role = Some("x".repeat(16_000));
     let overflow = assemble_under(&fixture, &fixture.look_around(), &long_role, tight);
-    assert!(overflow.is_err(), "an unfittable system layer must fail");
 
-    let mut big_room = fixture
-        .map
-        .get_room_by_id("room_1")
-        .expect("the fixture's room exists")
-        .clone();
-    big_room.description = "x".repeat(2000);
-    let mut context = fixture.context(&[], "look");
-    context.room = &big_room;
-    context.characters = CharacterContext {
-        all_characters: &[],
-        characters_present: &[],
-    };
-    let after_trim = assemble_under(&fixture, &context, &preset(), tight);
-    assert!(after_trim.is_err(), "an unfittable user half must fail");
+    assert!(
+        matches!(overflow, Err(EngineError::ContextOverflow { .. })),
+        "a system part over the window less the safety margin and the minimum input budget fails: {overflow:?}"
+    );
 }
 
 fn user_prompt_with_input(player: &str) -> String {

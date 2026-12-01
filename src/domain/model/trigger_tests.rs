@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use proptest::prelude::*;
+
 use crate::domain::model::trigger::{
     ComparisonOperator, Encounters, Encounter, Trigger, TriggerNarration, TriggerRequirement,
 };
@@ -156,4 +158,30 @@ fn test_check_condition_missing_character_defaults_to_zero() {
         threshold: 0,
     };
     assert!(encounters.check_condition("unknown_character", &condition));
+}
+
+proptest! {
+    #[test]
+    fn prop_a_condition_compares_times_met_with_its_threshold(
+        operator in prop_oneof![
+            Just(ComparisonOperator::Eq),
+            Just(ComparisonOperator::Lt),
+            Just(ComparisonOperator::Gte),
+        ],
+        (threshold, times_met) in (0u32..5).prop_flat_map(|threshold| (Just(threshold), 0..=threshold + 1)),
+    ) {
+        let mut encounters = Encounters::default();
+        for _ in 0..times_met {
+            encounters.increment_times_met("gabriella");
+        }
+
+        let met = encounters.check_condition("gabriella", &TriggerRequirement { operator, threshold });
+
+        let expected = match operator {
+            ComparisonOperator::Eq => times_met == threshold,
+            ComparisonOperator::Lt => times_met < threshold,
+            ComparisonOperator::Gte => times_met >= threshold,
+        };
+        prop_assert_eq!(met, expected, "times_met {} against {}", times_met, threshold);
+    }
 }
