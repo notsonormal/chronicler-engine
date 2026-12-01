@@ -172,7 +172,6 @@ fn is_parse_error(error: &EngineError, format: &str) -> bool {
     )
 }
 
-// CASE memory-result: a good answer gives its entries in order, and their ranges cover the first to the last Message of the call with no gap.
 #[test]
 fn test_a_good_answer_gives_its_entries_over_the_call() {
     let entries = entries_of(ScriptedModel::new().story_memory(answer(&[(12, 13), (15, 15)])));
@@ -183,7 +182,6 @@ fn test_a_good_answer_gives_its_entries_over_the_call() {
     );
 }
 
-// CASE memory-ranges-from-starts: the model's `to` numbers are ignored; each `to` is the Message before the next scene's start, and the last is the last Message of the call.
 #[test]
 fn test_the_ranges_come_from_the_scene_starts() {
     let entries = entries_of(ScriptedModel::new().story_memory(answer(&[(12, 15), (15, 13)])));
@@ -194,7 +192,6 @@ fn test_the_ranges_come_from_the_scene_starts() {
     );
 }
 
-// CASE memory-first-from-set: the `from` of the first scene is not checked, even when it is no Message of the call; the first scene starts at the first Message.
 #[test]
 fn test_the_first_scene_starts_at_the_first_message() {
     let entries = entries_of(ScriptedModel::new().story_memory(answer(&[(8, 15)])));
@@ -202,7 +199,6 @@ fn test_the_first_scene_starts_at_the_first_message() {
     assert_eq!(entries, vec![kept_entry(8, 12, 15)]);
 }
 
-// CASE memory-fenced-answer: an answer inside a Markdown code fence is read.
 #[test]
 fn test_a_fenced_answer_is_read() {
     let fenced = format!("```json\n{}\n```", answer(&[(12, 15)]));
@@ -212,7 +208,6 @@ fn test_a_fenced_answer_is_read() {
     assert_eq!(entries, vec![kept_entry(12, 12, 15)]);
 }
 
-// CASE memory-text-around-answer: text before and after the one JSON object is ignored.
 #[test]
 fn test_text_around_the_answer_is_ignored() {
     let wrapped = format!(
@@ -225,7 +220,6 @@ fn test_text_around_the_answer_is_ignored() {
     assert_eq!(entries, vec![kept_entry(12, 12, 15)]);
 }
 
-// CASE memory-repeated-key: a key written twice in one entry is read, and the last value counts.
 #[test]
 fn test_a_key_written_twice_keeps_the_last_value() {
     let repeated = answer(&[(12, 15)]).replacen(
@@ -240,7 +234,6 @@ fn test_a_key_written_twice_keeps_the_last_value() {
     assert_eq!(entries, vec![kept_entry(12, 12, 15)]);
 }
 
-// CASE memory-prompt: the prompt holds the cast, the player character, the previous entry in the entry form, the range of the call, and each leaving Message with its id and its label.
 #[test]
 fn test_the_prompt_holds_the_cast_the_previous_entry_and_the_messages() {
     let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
@@ -287,7 +280,6 @@ fn test_the_prompt_holds_the_cast_the_previous_entry_and_the_messages() {
     );
 }
 
-// CASE memory-prompt-nameless-persona: a Persona with an empty name is labelled "Player" in the cast, the sentences and the Message labels, never with an empty name.
 #[test]
 fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
     let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
@@ -323,7 +315,6 @@ fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
     );
 }
 
-// CASE memory-prompt-nameless-character: only the Persona gets the "Player" stand-in; a Character with an empty name stays empty in the cast.
 #[test]
 fn test_a_character_with_no_name_is_not_labelled_player_in_the_prompt() {
     let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
@@ -357,7 +348,6 @@ fn test_a_character_with_no_name_is_not_labelled_player_in_the_prompt() {
     );
 }
 
-// CASE memory-prompt-first-cut: with no previous entry, the prompt says these are the first Messages of the story.
 #[test]
 fn test_the_first_cut_has_no_previous_entry() {
     let user = first_user_prompt(None);
@@ -370,7 +360,6 @@ fn test_the_first_cut_has_no_previous_entry() {
     );
 }
 
-// CASE memory-call-settings: the call keeps the call settings it gets.
 #[test]
 fn test_the_call_keeps_the_call_settings_it_gets() {
     let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
@@ -384,7 +373,6 @@ fn test_the_call_keeps_the_call_settings_it_gets() {
     assert_eq!(call.settings.game, Some(GameId(7)));
 }
 
-// CASE memory-second-try: a first try that fails and a second that succeeds give the entries of the second try, from the same prompt.
 #[test]
 fn test_a_second_try_after_a_failed_one_gives_its_entries() {
     let model = Arc::new(
@@ -404,7 +392,6 @@ fn test_a_second_try_after_a_failed_one_gives_its_entries() {
     );
 }
 
-// CASE memory-stopped-at-limit [failure]: an answer stopped at the answer limit, on both tries, fails the writer.
 #[test]
 fn test_an_answer_stopped_at_the_limit_fails() {
     let cut = "{\"entries\": [{\"from\": 12, \"time\": \"Day 2";
@@ -421,7 +408,6 @@ fn test_an_answer_stopped_at_the_limit_fails() {
     assert_eq!(calls, 2);
 }
 
-// CASE memory-empty-answer [failure]: an empty answer, on both tries, fails the writer.
 #[test]
 fn test_an_empty_answer_fails() {
     let (error, calls) = failure_of(ScriptedModel::new().story_memory("   \n").story_memory(""));
@@ -433,7 +419,6 @@ fn test_an_empty_answer_fails() {
     assert_eq!(calls, 2);
 }
 
-// CASE memory-unparseable [failure]: an answer with no JSON object, on both tries, fails the writer.
 #[test]
 fn test_an_answer_that_does_not_parse_fails() {
     let (error, calls) = failure_of(twice(NOT_JSON));
@@ -442,7 +427,6 @@ fn test_an_answer_that_does_not_parse_fails() {
     assert_eq!(calls, 2);
 }
 
-// CASE memory-missing-field [failure]: an entry with a missing field, on both tries, fails the writer.
 #[test]
 fn test_an_entry_with_a_missing_field_fails() {
     let missing = json!({ "entries": [{ "from": 12, "to": 15, "time": "Day 2", "place": "The gate",
@@ -453,7 +437,6 @@ fn test_an_entry_with_a_missing_field_fails() {
     assert!(is_parse_error(&error, MEMORY_ENTRIES_FORMAT), "{error:?}");
 }
 
-// CASE memory-empty-list [failure]: an answer with no entry, on both tries, fails the writer.
 #[test]
 fn test_an_answer_with_no_entry_fails() {
     let empty = json!({ "entries": [] }).to_string();
@@ -462,7 +445,6 @@ fn test_an_answer_with_no_entry_fails() {
     assert!(is_parse_error(&error, MEMORY_ENTRIES_FORMAT), "{error:?}");
 }
 
-// CASE memory-from-outside-call [failure]: a scene start that is no Message of the call, on both tries, fails the writer.
 #[test]
 fn test_a_scene_start_outside_the_call_fails() {
     let outside = answer(&[(12, 13), (14, 15)]);
@@ -471,7 +453,6 @@ fn test_a_scene_start_outside_the_call_fails() {
     assert!(is_parse_error(&error, SCENE_STARTS_FORMAT), "{error:?}");
 }
 
-// CASE memory-from-not-rising [failure]: later scene starts that do not go up, on both tries, fail the writer.
 #[test]
 fn test_scene_starts_that_do_not_go_up_fail() {
     let falling = answer(&[(12, 13), (15, 15), (13, 13)]);
@@ -480,7 +461,6 @@ fn test_scene_starts_that_do_not_go_up_fail() {
     assert!(is_parse_error(&error, SCENE_STARTS_FORMAT), "{error:?}");
 }
 
-// CASE memory-later-start-at-first-message [failure]: a later scene that starts at the first Message of the call, on both tries, fails the writer.
 #[test]
 fn test_a_later_scene_start_at_the_first_message_fails() {
     let doubled = answer(&[(13, 15), (12, 12)]);
@@ -489,7 +469,6 @@ fn test_a_later_scene_start_at_the_first_message_fails() {
     assert!(is_parse_error(&error, SCENE_STARTS_FORMAT), "{error:?}");
 }
 
-// CASE memory-transport-failure [failure]: two failed calls fail the writer.
 #[test]
 fn test_two_failed_calls_fail_the_writer() {
     let (_, calls) = failure_of(
@@ -501,7 +480,6 @@ fn test_two_failed_calls_fail_the_writer() {
     assert_eq!(calls, 2);
 }
 
-// CASE memory-call-record: a good call is recorded with its agent name, its prompt and its answer.
 #[test]
 fn test_a_good_call_is_recorded_with_its_prompts() {
     let storage = Arc::new(Storage::new_in_memory());
@@ -529,7 +507,6 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     assert!(sent_user_text(call).contains("[#13 Narration]"));
 }
 
-// CASE memory-call-record-failure [failure]: a refused try is recorded with its agent name and its failure text.
 #[test]
 fn test_a_refused_try_is_recorded_with_its_failure_text() {
     let recorded = recorded_run(twice(answer(&[(12, 13), (14, 15)])));
@@ -545,7 +522,6 @@ fn test_a_refused_try_is_recorded_with_its_failure_text() {
     assert_eq!(failures, vec![("memory", refused), ("memory", refused)]);
 }
 
-// CASE memory-call-record-second-try: a good second try after a refused one is recorded as a good call, after the record of the refused try.
 #[test]
 fn test_a_good_second_try_is_recorded_after_the_refused_one() {
     let good = answer(&[(12, 15)]);
@@ -566,10 +542,10 @@ fn test_a_good_second_try_is_recorded_after_the_refused_one() {
     assert_eq!(recorded[1].parsed_response, good);
 }
 
+// The file holds only answers that ended normally. A cut-off answer has its own test.
 const MEASURED_ANSWERS: &str = include_str!("measured_answers.json");
 
-/// One writer answer from a measuring run: the Messages the call held, the raw answer,
-/// and the scenes the Python reader kept from it.
+/// One writer answer from a measuring run, with the scenes the Python reader kept from it.
 #[derive(serde::Deserialize)]
 struct MeasuredAnswer {
     first: u64,
@@ -579,7 +555,6 @@ struct MeasuredAnswer {
     recorded_entries: Vec<serde_json::Value>,
 }
 
-/// Only the answers that end normally: a cut-off answer has its own case.
 fn measured_answers() -> Vec<MeasuredAnswer> {
     serde_json::from_str(MEASURED_ANSWERS).expect("the measured answers are JSON")
 }
@@ -604,7 +579,7 @@ fn replay(measured: &MeasuredAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
     .run(&input, &settings())
 }
 
-/// The scene as the file recorded it; the first start is the first Message of the call.
+/// The engine sets the first start to the first Message of the call, whatever the file recorded.
 fn recorded_scene(entry: &serde_json::Value, index: usize, first: u64) -> serde_json::Value {
     json!({
         "from": if index == 0 { json!(first) } else { entry["from"].clone() },
@@ -627,9 +602,8 @@ fn engine_scene(entry: &MemoryEntry) -> serde_json::Value {
     })
 }
 
-// CASE memory-replay-measured-answers: every complete recorded writer answer reads to the same scenes.
 #[test]
-fn test_the_measured_writer_answers_read() {
+fn test_every_recorded_writer_answer_reads_to_the_same_scenes() {
     let answers = measured_answers();
     assert!(!answers.is_empty(), "the fixture holds answers");
 

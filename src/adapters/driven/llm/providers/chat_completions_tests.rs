@@ -31,7 +31,6 @@ fn sent_user_content(endpoint: &ChatCompletionsMock) -> String {
     last["content"].as_str().expect("text content").to_string()
 }
 
-// CASE chat-completions-answers: a call returns the completion text and names the provider, the connection's model and the calling agent
 #[test]
 fn chat_completions_complete_answers_with_the_completion_and_its_names() {
     let endpoint = ChatCompletionsMock::start();
@@ -57,7 +56,6 @@ fn chat_completions_complete_answers_with_the_completion_and_its_names() {
     assert_eq!(endpoint.received_body()["model"], "gpt-4o");
 }
 
-// CASE chat-completions-ollama-named: an Ollama connection names Ollama as the provider
 #[test]
 fn chat_completions_complete_names_ollama_for_an_ollama_connection() {
     let endpoint = ChatCompletionsMock::start();
@@ -78,7 +76,6 @@ fn chat_completions_complete_names_ollama_for_an_ollama_connection() {
     assert_eq!(result.backend_name, "Ollama");
 }
 
-// CASE chat-completions-openrouter-key-and-title: an OpenRouter connection sends its key and the app title
 #[test]
 fn chat_completions_openrouter_sends_the_key_and_the_app_title() {
     let endpoint = ChatCompletionsMock::start();
@@ -107,7 +104,6 @@ fn chat_completions_openrouter_sends_the_key_and_the_app_title() {
     );
 }
 
-// CASE chat-completions-ollama-no-key-no-title: an Ollama connection sends no key and no app title
 #[test]
 fn chat_completions_ollama_sends_no_key_and_no_app_title() {
     let endpoint = ChatCompletionsMock::start();
@@ -130,7 +126,6 @@ fn chat_completions_ollama_sends_no_key_and_no_app_title() {
     assert!(!headers.contains_key("x-title"), "{headers:?}");
 }
 
-// CASE chat-completions-reasoning-effort-passed: the connection's reasoning effort goes on the wire
 #[test]
 fn chat_completions_complete_sends_the_reasoning_effort_of_the_connection() {
     let endpoint = ChatCompletionsMock::start();
@@ -150,7 +145,6 @@ fn chat_completions_complete_sends_the_reasoning_effort_of_the_connection() {
     assert_eq!(endpoint.received_body()["reasoning_effort"], "low");
 }
 
-// CASE chat-completions-single-user-message: with single user message on, every provider sends one user message that starts with the system prompt, and no system message
 #[test]
 fn chat_completions_single_user_message_sends_no_system_message() {
     for provider in LlmBackendType::SELECTABLE {
@@ -179,7 +173,6 @@ fn chat_completions_single_user_message_sends_no_system_message() {
     }
 }
 
-// CASE chat-completions-gemma4-closes-thinking-channel: a Gemma 4 model on Ollama gets the turn and thought markers after the user text
 #[test]
 fn chat_completions_ollama_closes_the_thinking_channel_of_a_gemma4_model() {
     let endpoint = ChatCompletionsMock::start();
@@ -203,7 +196,6 @@ fn chat_completions_ollama_closes_the_thinking_channel_of_a_gemma4_model() {
     );
 }
 
-// CASE chat-completions-other-models-unchanged: any other Ollama model gets the user text as given
 #[test]
 fn chat_completions_ollama_sends_the_user_text_of_another_model_unchanged() {
     let endpoint = ChatCompletionsMock::start();
@@ -224,7 +216,6 @@ fn chat_completions_ollama_sends_the_user_text_of_another_model_unchanged() {
     assert_eq!(sent_user_content(&endpoint), "User prompt");
 }
 
-// CASE chat-completions-gemma4-marker-ollama-only: a Gemma 4 model on another provider gets the user text as given
 #[test]
 fn chat_completions_gemma4_marker_is_for_ollama_only() {
     let endpoint = ChatCompletionsMock::start();
@@ -245,7 +236,6 @@ fn chat_completions_gemma4_marker_is_for_ollama_only() {
     assert_eq!(sent_user_content(&endpoint), "User prompt");
 }
 
-// CASE chat-completions-opencode-go-session-header: an OpenCode Go call with no Game sends its key, and its connection id with the agent name as the session header
 #[test]
 fn chat_completions_opencode_go_sends_the_connection_id_and_agent_as_the_session() {
     let endpoint = ChatCompletionsMock::start();
@@ -273,7 +263,6 @@ fn chat_completions_opencode_go_sends_the_connection_id_and_agent_as_the_session
     );
 }
 
-// CASE chat-completions-no-session-header: an OpenRouter connection sends no session header
 #[test]
 fn chat_completions_openrouter_sends_no_session_header() {
     let endpoint = ChatCompletionsMock::start();
@@ -298,7 +287,6 @@ fn chat_completions_openrouter_sends_no_session_header() {
     );
 }
 
-// CASE chat-completions-unsaved-connection-session: a connection with no id, as the form test sends, still sends a session value
 #[test]
 fn chat_completions_opencode_go_names_the_session_of_an_unsaved_connection() {
     let endpoint = ChatCompletionsMock::start();
@@ -345,7 +333,6 @@ fn opencode_session_sent(agent_name: &str, game: Option<u64>) -> Option<String> 
         .cloned()
 }
 
-// CASE chat-completions-opencode-go-session-per-agent: each agent of one Game sends its own session value, and a Quantifier call with no Game names the connection and the agent
 #[test]
 fn chat_completions_opencode_go_sends_one_session_for_each_agent() {
     assert_eq!(
@@ -360,7 +347,6 @@ fn chat_completions_opencode_go_sends_one_session_for_each_agent() {
     assert_ne!(quantifier, options);
 }
 
-// CASE chat-completions-opencode-go-game-session: an OpenCode Go call with a Game sends the Game session with the agent name, the same across restarts
 #[test]
 fn chat_completions_opencode_go_sends_the_game_session_with_the_agent_name() {
     assert_eq!(
@@ -369,7 +355,6 @@ fn chat_completions_opencode_go_sends_the_game_session_with_the_agent_name() {
     );
 }
 
-// CASE chat-completions-opencode-go-session-per-game: two Games on one connection send different session values for the same agent
 #[test]
 fn chat_completions_opencode_go_sends_another_session_for_another_game() {
     let first = opencode_session_sent("narrator", Some(1));
@@ -377,7 +362,6 @@ fn chat_completions_opencode_go_sends_another_session_for_another_game() {
     assert_ne!(first, opencode_session_sent("narrator", Some(2)));
 }
 
-// CASE chat-completions-empty-answer-names-its-finish-reason [failure]: an empty answer names its finish_reason in both failure texts
 #[test]
 fn chat_completions_empty_answer_names_its_finish_reason() {
     let endpoint = ChatCompletionsMock::answering(
@@ -418,7 +402,6 @@ fn chat_completions_empty_answer_names_its_finish_reason() {
     );
 }
 
-// CASE chat-completions-answer-stopped-at-limit: an answer the provider stopped at the answer limit is still an answer, and says it stopped there
 #[test]
 fn chat_completions_answer_stopped_at_the_limit_says_so() {
     let endpoint = ChatCompletionsMock::answering(
@@ -455,7 +438,6 @@ fn routed(
     }
 }
 
-// CASE chat-completions-routing-order-sent: an OpenRouter connection with a provider order sends that order and allows fallbacks
 #[test]
 fn chat_completions_openrouter_sends_the_provider_order() {
     let endpoint = ChatCompletionsMock::start();
@@ -480,7 +462,6 @@ fn chat_completions_openrouter_sends_the_provider_order() {
     );
 }
 
-// CASE chat-completions-routing-pinned: a pinned provider order sends no fallbacks
 #[test]
 fn chat_completions_pinned_provider_order_allows_no_fallbacks() {
     let endpoint = ChatCompletionsMock::start();
@@ -505,7 +486,6 @@ fn chat_completions_pinned_provider_order_allows_no_fallbacks() {
     );
 }
 
-// CASE chat-completions-routing-no-order: a connection with no provider order sends no provider field, even when pinned
 #[test]
 fn chat_completions_without_a_provider_order_sends_no_provider_field() {
     let endpoint = ChatCompletionsMock::start();
@@ -527,7 +507,6 @@ fn chat_completions_without_a_provider_order_sends_no_provider_field() {
     assert!(endpoint.received_body().get("provider").is_none());
 }
 
-// CASE chat-completions-routing-openrouter-only: a provider order on a provider without routing sends no provider field
 #[test]
 fn chat_completions_provider_order_is_for_openrouter_only() {
     for provider in [LlmBackendType::Ollama, LlmBackendType::OpenCodeGo] {
@@ -554,7 +533,6 @@ fn chat_completions_provider_order_is_for_openrouter_only() {
     }
 }
 
-// CASE chat-completions-call-settings-passed: the call settings go on the wire: the response length, the samplers and the custom keys.
 #[test]
 fn chat_completions_complete_sends_the_call_settings() {
     let endpoint = ChatCompletionsMock::start();
@@ -614,7 +592,6 @@ fn session_id_sent(provider: LlmBackendType, settings: &CallSettings) -> Option<
         .map(str::to_string)
 }
 
-// CASE chat-completions-openrouter-game-session: an OpenRouter call sends a session id that is the same for every call of one Game and differs between Games
 #[test]
 fn chat_completions_openrouter_sends_one_session_id_for_each_game() {
     let first = session_id_sent(LlmBackendType::OpenRouter, &settings_of_game(Some(1)));
@@ -636,7 +613,6 @@ fn chat_completions_openrouter_sends_one_session_id_for_each_game() {
     );
 }
 
-// CASE chat-completions-no-game-session-elsewhere: an Ollama call and an OpenCode Go call send no session id in the body
 #[test]
 fn chat_completions_other_providers_send_no_session_id() {
     for provider in [LlmBackendType::Ollama, LlmBackendType::OpenCodeGo] {
@@ -648,7 +624,6 @@ fn chat_completions_other_providers_send_no_session_id() {
     }
 }
 
-// CASE chat-completions-no-game-no-session: an OpenRouter call with no Game sends no session id
 #[test]
 fn chat_completions_openrouter_call_without_a_game_sends_no_session_id() {
     assert_eq!(
@@ -666,7 +641,6 @@ fn story_prompt() -> Vec<PromptPart> {
     ]
 }
 
-// CASE chat-completions-sends-each-part-as-a-message: each part of the list is one message with its role, in order.
 #[test]
 fn chat_completions_complete_sends_each_part_as_one_message() {
     let endpoint = ChatCompletionsMock::start();
@@ -704,7 +678,6 @@ fn chat_completions_complete_sends_each_part_as_one_message() {
     assert_eq!(sent, expected);
 }
 
-// CASE chat-completions-single-user-message-marks-roles: with single user message on, a list with a narration part sends one user message with a `[SYSTEM]` header and an `[ASSISTANT]` header, and the input as plain text.
 #[test]
 fn chat_completions_single_user_message_marks_the_roles_of_a_list() {
     let endpoint = ChatCompletionsMock::start();
@@ -727,7 +700,6 @@ fn chat_completions_single_user_message_marks_the_roles_of_a_list() {
     );
 }
 
-// CASE chat-completions-single-user-message-skips-empty-parts: with single user message on, a part with an empty text adds no header and no blank line to the one user message.
 #[test]
 fn chat_completions_single_user_message_skips_the_empty_parts_of_a_list() {
     let endpoint = ChatCompletionsMock::start();
@@ -755,7 +727,6 @@ fn chat_completions_single_user_message_skips_the_empty_parts_of_a_list() {
     assert_eq!(messages[0]["content"], "an input\n\na second input");
 }
 
-// CASE chat-completions-gemma4-closes-on-the-last-message: the thinking-channel close of a Gemma 4 model on Ollama goes on the last message of a list.
 #[test]
 fn chat_completions_gemma4_close_goes_on_the_last_message() {
     let endpoint = ChatCompletionsMock::start();
@@ -778,7 +749,6 @@ fn chat_completions_gemma4_close_goes_on_the_last_message() {
     );
 }
 
-// CASE chat-completions-returns-the-payload-sent: a good call returns the payload it sent, with the merged message of single user message and the Gemma 4 close, as the model got them.
 #[test]
 fn chat_completions_complete_returns_the_payload_it_sent() {
     let endpoint = ChatCompletionsMock::start();
@@ -798,7 +768,6 @@ fn chat_completions_complete_returns_the_payload_it_sent() {
     );
 }
 
-// CASE chat-completions-failure-returns-the-payload-sent [failure]: a call that the endpoint refuses returns the failure with the payload it sent.
 #[test]
 fn chat_completions_a_refused_call_returns_the_payload_it_sent() {
     let endpoint = ChatCompletionsMock::failing("500 Internal Server Error", r#"{"error":"down"}"#);
@@ -826,7 +795,6 @@ fn chat_completions_a_refused_call_returns_the_payload_it_sent() {
     );
 }
 
-// CASE chat-completions-long-failure-body-cut-at-a-character [failure]: a refused call with a long body returns its first 500 bytes, cut before a character that the limit would split.
 #[test]
 fn chat_completions_a_long_refusal_is_cut_before_a_split_character() {
     let head = "a".repeat(499);

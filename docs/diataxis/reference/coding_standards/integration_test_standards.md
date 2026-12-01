@@ -4,9 +4,10 @@ title: Integration Test Standards
 ---
 
 Integration tests live under `tests/`, split into binaries by fixture weight.
-`tests/STRATEGY.md` holds the tiers and the placement rule. Each pattern below
-names an exemplar: read the exemplar for the current API shape. This doc keeps
-only the rules that an exemplar cannot state.
+`tests/STRATEGY.md` holds the tiers, the rules for where a test goes and the
+UI placement rule. Each pattern below names an exemplar: read the exemplar for
+the current API shape. This doc keeps only the rules that an exemplar cannot
+state, and the rules of the browser tiers.
 
 ## Pattern 1 — SQLite `:memory:` app through `TestAppBuilder`
 
@@ -96,6 +97,70 @@ One source string does not violate the rule, and the case states an empty set. T
 
 **Exemplars.** `structure_tests.rs`, `free_fn_tests.rs`.
 
+## Browser tests
+
+`tests/STRATEGY.md` places a UI test at tier 1, 2 or 3. These sections hold
+worked examples of its questions and the rules of the two browser tiers.
+
+### Worked examples of the placement questions
+
+| Question asked | Answer | Tier | Example |
+|---|---|---|---|
+| Is the outcome a domain outcome? | yes | 1 | A GET of `/screen?parts=games` asserts that the stored posture renders selected and that the auto-save routes are present (games.md 20.8). |
+| Would a fake server change the behaviour? | no | 2 | The palette is a document-level `input` listener on the shipped shell. This test needs only the shell, `assets/index.html` (browser_slash_menu.md 31.1). |
+| Would a fake server change the behaviour? | no | 2 | `showEditForm` and `cancelEdit` are client JS acting on the canned entry's structural elements (browser_story_log.md 30.2). |
+| Would a fake server change the behaviour? | yes | 3 | The select's `change` must reach the server, and a reload must show the persisted tense (browser_worlds.md 29.2). |
+| Would a fake server change the behaviour? | yes | 3 | The chain's result is real stored preset state (browser_prompt_presets.md 28.1). |
+
+### Layout-only checks
+
+A check that asserts only computed style, size or position goes in
+`tests/browser/stub/layout.rs`. It has no spec scenario. It builds its markup
+with client-side JS. **Check:** review-only.
+
+### The upkeep of the stub tier
+
+The stub server renders some fragments through the real Askama templates. It
+serves the rest from `tests/test_utils/stub_fixtures/`. A canned fragment can
+drift from its template, and regenerating it is the upkeep of this tier. The
+fixture keeps the structural elements that the shipped client JS addresses.
+So a change to only one side fails the stub-tier test on a missing element.
+
+A stub-tier test asserts the behaviour of the client. A test that asserts the
+content of a canned fragment belongs a tier higher. **Check:** review-only.
+
+### Readiness gates
+
+In a tier-3 test, interact through the htmx-settle helpers in
+`tests/test_utils/htmx_settle.rs`, or their wrappers in
+`tests/test_utils/browser.rs`. **Check:** `guardrails`.
+`check_browser_interactions_use_htmx_settle` fails a raw interaction call in a
+`tests/browser/` file outside `stub/`. A line that ends in
+`// settle-guard-exempt: <why>` is exempt.
+
+At every tier, wait on an htmx-settle helper or a DOM condition. The page
+asks `GET /changes` every second, so `networkidle` never settles.
+**Check:** review-only.
+
+### Convergence check
+
+Every stub check and every tier-3 check ends with the convergence check
+(`assert_screen_converged`, `tests/test_utils/convergence.rs`).
+`StubRunner::run` and `with_test_page` run it after the check, before the page
+closes. The check waits until the page is quiet. Then it compares each visible
+part with a fresh `GET /screen?parts=<name>`, and it fails with the part, the route
+and a short diff. It also checks that each part of a closed tab is empty, and
+that each part element has the attributes of the shell. The focus fallback
+and the lock of the entry in edit are the exceptions to the attribute check.
+
+The comparison drops what a load keeps or skips by design: the attributes that
+`data-keep` names, the htmx classes, and the story-log
+entry in edit (`data-editing`).
+
+`StubRunner::run_without_convergence` is only for a check that leaves the page
+unable to match a fresh render on purpose, for example with a stopped server.
+That check gives the reason. **Check:** review-only.
+
 ## Cross-cutting rules
 
 ### 1 — `SettingsTestGuard`
@@ -142,8 +207,8 @@ capture. `tests/test_utils/wait.rs` holds the list.
 - A router-only HTTP assertion → `default_app()` / `.build()` (Pattern 4).
 
 `build_service_with_storage()` returns the `AppState` and the exact
-`Arc<Storage>` that the Jobs hold, so a test can assert through the read seams
-and still read storage directly.
+`Arc<Storage>` that the Jobs hold, so a test can assert through the reads of the
+application and still seed storage directly.
 
 ### 7 — The scripted model
 
@@ -176,9 +241,9 @@ of their provider is not set: `OPENROUTER_API_KEY` or `OPENCODE_GO_API_KEY`.
 
 A test of a renderer that puts user data into HTML keeps its escaping
 assertion. Do not delete an XSS assertion with no replacement. Do not move it
-out of the scenario or the case that sees it.
+out of the scenario or the unit test that sees it.
 
 ## Document References
 
-- `tests/STRATEGY.md` — the tiers, the placement rule, and the one rule for unit tests.
+- `tests/STRATEGY.md` — the tiers, the unit-test rules, and the placement rule.
 - `tests/AGENTS.md` — the structure index of the integration test tree.

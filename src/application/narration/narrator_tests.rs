@@ -1,5 +1,4 @@
-// The prompt itself is the `PromptAssembler` contract (`prompting/assembler_tests.rs`).
-// These cases pin only what the Narrator decides.
+// The prompt itself is tested in `prompting/`.
 
 use std::sync::Arc;
 
@@ -231,7 +230,6 @@ fn prompt_of(model: &ScriptedModel) -> ModelCall {
         .expect("the narrator makes one call")
 }
 
-// CASE narrator-posture-macros: the narrator hands the resolved perspective and tense of its values to the prompt.
 #[test]
 fn test_the_narrator_hands_over_the_resolved_posture() {
     let fixture = Fixture::new();
@@ -247,7 +245,6 @@ fn test_the_narrator_hands_over_the_resolved_posture() {
     );
 }
 
-// CASE narrator-global-rules: the narrator hands the World's global rules to the prompt.
 #[test]
 fn test_the_narrator_hands_over_the_world_global_rules() {
     let mut fixture = Fixture::new();
@@ -262,7 +259,6 @@ fn test_the_narrator_hands_over_the_world_global_rules() {
     );
 }
 
-// CASE narrator-hands-over-the-scene: the room, the Characters and the Persona of the values reach the prompt.
 #[test]
 fn test_the_narrator_hands_over_the_room_the_characters_and_the_persona() {
     let mut fixture = Fixture::new();
@@ -288,7 +284,6 @@ fn test_the_narrator_hands_over_the_room_the_characters_and_the_persona() {
     }
 }
 
-// CASE narrator-context-overflow: a prompt that cannot fit the window fails the narration, and no call is sent.
 #[test]
 fn test_a_prompt_that_cannot_fit_the_window_fails_the_narration() {
     let fixture = Fixture::new();
@@ -319,13 +314,11 @@ fn cleaned(answer: &str) -> String {
         .text
 }
 
-// CASE narrator-cleanup-lead-channel: a leading channel close is stripped from the answer.
 #[test]
 fn test_a_leading_channel_close_is_stripped() {
     assert_eq!(cleaned("<channel|>The gates..."), "The gates...");
 }
 
-// CASE narrator-cleanup-thought: a thought block is stripped from the answer.
 #[test]
 fn test_a_thought_block_is_stripped() {
     assert_eq!(
@@ -334,7 +327,6 @@ fn test_a_thought_block_is_stripped() {
     );
 }
 
-// CASE narrator-cleanup-channel-thought: a channel-thought block is stripped from the answer.
 #[test]
 fn test_a_channel_thought_block_is_stripped() {
     assert_eq!(
@@ -343,7 +335,6 @@ fn test_a_channel_thought_block_is_stripped() {
     );
 }
 
-// CASE narrator-cleanup-turn-markers: orphan turn markers are stripped from the answer.
 #[test]
 fn test_orphan_turn_markers_are_stripped() {
     assert_eq!(
@@ -352,7 +343,6 @@ fn test_orphan_turn_markers_are_stripped() {
     );
 }
 
-// CASE narrator-cleanup-combined: every artifact in one answer is stripped.
 #[test]
 fn test_every_artifact_in_one_answer_is_stripped() {
     assert_eq!(
@@ -361,14 +351,12 @@ fn test_every_artifact_in_one_answer_is_stripped() {
     );
 }
 
-// CASE narrator-cleanup-clean: a clean answer passes through.
 #[test]
 fn test_a_clean_answer_passes_through() {
     let answer = "The heavy iron gates offered no resistance.";
     assert_eq!(cleaned(answer), answer);
 }
 
-// CASE narrator-cleanup-multiple-blocks: two thought blocks are both stripped.
 #[test]
 fn test_two_thought_blocks_are_both_stripped() {
     assert_eq!(
@@ -377,7 +365,6 @@ fn test_two_thought_blocks_are_both_stripped() {
     );
 }
 
-// CASE narrator-cleanup-lines: leading whitespace is trimmed on every line.
 #[test]
 fn test_leading_whitespace_is_trimmed_on_every_line() {
     assert_eq!(
@@ -386,7 +373,6 @@ fn test_leading_whitespace_is_trimmed_on_every_line() {
     );
 }
 
-// CASE narrator-empty-answer: an empty or whitespace-only answer fails, so no empty Narration is saved.
 #[test]
 fn test_an_empty_or_whitespace_only_answer_fails() {
     let fixture = Fixture::new();
@@ -406,7 +392,6 @@ fn test_an_empty_or_whitespace_only_answer_fails() {
     }
 }
 
-// CASE narrator-transport-failure: a failed call fails the narration.
 #[test]
 fn test_a_failed_call_fails_the_narration() {
     let fixture = Fixture::new();
@@ -427,7 +412,6 @@ fn recording_narrator(
     Narrator::new(PromptAssembler, Arc::clone(&recorder), recorder)
 }
 
-// CASE narrator-call-record: a good call is recorded with its agent name and prompts.
 #[test]
 fn test_a_good_call_is_recorded_with_its_prompts() {
     let storage = Arc::new(crate::adapters::driven::storage::Storage::new_in_memory());
@@ -449,7 +433,6 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     assert!(!sent_user_text(call).is_empty());
 }
 
-// CASE narrator-impersonate-uses-its-own-recorder: an Impersonate calls the recorder of its own slot, and every other kind calls the narration recorder.
 #[test]
 fn test_an_impersonate_calls_its_own_recorder() {
     let narration_model = Arc::new(ScriptedModel::new().narration("You look around."));
@@ -501,8 +484,7 @@ fn event_record() -> EventRecord {
     }
 }
 
-// CASE narrator-kind-role: the call carries the role of its Generation, so an event
-// Narration feeds the Trigger's health and every other kind feeds the narrator's.
+// An event Narration feeds the Trigger's health, and every other kind feeds the narrator's.
 #[test]
 fn test_a_call_carries_the_role_of_its_generation() {
     let rows = [
@@ -539,13 +521,11 @@ fn test_a_call_carries_the_role_of_its_generation() {
     }
 }
 
-// CASE narrator-user-message-by-kind: each Generation makes its own user message and flags from the values it is given, with no storage.
 #[test]
 fn test_each_generation_makes_its_user_message_and_flags() {
     let fixture = Fixture::new();
     let history = fixture.history.clone();
     let rows = [
-        // A Narration answers the request's own Input, and a guide renders after it.
         (
             Generation::Narration {
                 guide: Some("Add tension.".to_string()),
@@ -555,7 +535,6 @@ fn test_each_generation_makes_its_user_message_and_flags() {
             Some("Add tension."),
             true,
         ),
-        // An Impersonate takes the Player's direction, and drops the player layer.
         (
             Generation::Impersonate {
                 direction: Some("Ask about the gate.".to_string()),
@@ -567,7 +546,6 @@ fn test_each_generation_makes_its_user_message_and_flags() {
         ),
         // The Retry of a typed Input repeats the Input the tail ends with.
         (Generation::InputRetry, None, TYPED_INPUT, None, true),
-        // An event continues the narration that fired it.
         (
             Generation::Event(event_record()),
             None,
@@ -600,7 +578,6 @@ fn test_each_generation_makes_its_user_message_and_flags() {
     }
 }
 
-// CASE narrator-user-message-previous-input: a Continue answers the Input that ends the window.
 #[test]
 fn test_a_continue_answers_the_input_that_ends_the_window() {
     let fixture = Fixture::new();
@@ -630,7 +607,6 @@ fn test_a_continue_answers_the_input_that_ends_the_window() {
     );
 }
 
-// CASE narrator-user-message-after-narration-empty: a Continue after a Narration has an empty user message, so no player-input layer renders.
 #[test]
 fn test_a_continue_after_a_narration_has_an_empty_user_message() {
     let fixture = Fixture::new();
@@ -643,7 +619,6 @@ fn test_a_continue_after_a_narration_has_an_empty_user_message() {
     );
 }
 
-// CASE narrator-guide-after-narration: a Guided Generation with no Input after a Narration renders the guide and no player-input layer.
 #[test]
 fn test_a_guide_after_a_narration_renders_the_guide_and_no_player_input_layer() {
     let fixture = Fixture::new();
@@ -659,7 +634,6 @@ fn test_a_guide_after_a_narration_renders_the_guide_and_no_player_input_layer() 
     assert!(user.contains("Add tension."), "the guide renders: {user}");
 }
 
-// CASE narrator-impersonate-no-direction-empty-message: an Impersonate with no direction has an empty user message, so no player-input layer renders.
 #[test]
 fn test_an_impersonate_with_no_direction_has_an_empty_user_message() {
     let fixture = Fixture::new();
@@ -672,7 +646,6 @@ fn test_an_impersonate_with_no_direction_has_an_empty_user_message() {
     );
 }
 
-// CASE narrator-call-record-failure: a call that fails after the send is recorded with its failure text and the messages it sent.
 #[test]
 fn test_a_failed_call_is_recorded_with_its_failure_text() {
     let storage = Arc::new(crate::adapters::driven::storage::Storage::new_in_memory());
@@ -705,7 +678,6 @@ fn test_a_failed_call_is_recorded_with_its_failure_text() {
     assert_eq!(payload["messages"], serde_json::json!(sent));
 }
 
-// CASE narrator-sends-the-preset-parameters: the samplers of the preset and the Game reach the model call, for a Narration and for an Impersonate, and the response length comes from the budget.
 #[test]
 fn test_the_preset_samplers_and_the_game_reach_the_model_call() {
     let tuned = PromptPreset {
@@ -749,7 +721,6 @@ fn test_the_preset_samplers_and_the_game_reach_the_model_call() {
     }
 }
 
-// CASE narrator-sends-no-sampler-when-the-preset-sets-none: a preset with no parameters sends no sampler and no custom key.
 #[test]
 fn test_a_preset_without_parameters_sends_no_sampler() {
     let fixture = Fixture::new();
@@ -792,7 +763,6 @@ fn sent_with_memory(case: NarrationCase, preset: &PromptPreset, budget: TokenBud
     prompt_of(&model)
 }
 
-// CASE narrator-story-memory-every-kind: a Narration, an Impersonate, the Retry of a typed Input and an event Narration all show the memory entries.
 #[test]
 fn test_every_generation_shows_the_story_memory() {
     let fixture = Fixture::new();

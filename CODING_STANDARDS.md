@@ -27,7 +27,7 @@ During code reviews, avoid vague architectural critiques and focus on actionable
 
 ## Testing
 
-Read `tests/AGENTS.md` and `tests/STRATEGY.md` when writing or reviewing tests. The unit-test rule is "The one rule" in `tests/STRATEGY.md`. The integration-test patterns live in `docs/diataxis/reference/coding_standards/integration_test_standards.md`.
+Read `tests/AGENTS.md` and `tests/STRATEGY.md` when writing or reviewing tests. The unit-test rules are "Where a test goes" in `tests/STRATEGY.md`. The integration-test patterns live in `docs/diataxis/reference/coding_standards/integration_test_standards.md`.
 
 Tautological tests are considered harmful.
 

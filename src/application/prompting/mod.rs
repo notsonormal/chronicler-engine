@@ -13,3 +13,5 @@ pub use types::CharacterContext;
 
 #[cfg(test)]
 mod assembler_tests;
+#[cfg(test)]
+mod token_budget_tests;

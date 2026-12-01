@@ -112,7 +112,6 @@ fn game_without_messages(storage: &Storage, name: &str) -> GameId {
         .expect("the create unit should succeed")
 }
 
-// CASE story-tail-last-message: `tail` answers the last Message with all its Swipes and the count
 #[test]
 fn tail_answers_the_last_message_with_all_its_swipes_and_the_count() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -131,7 +130,6 @@ fn tail_answers_the_last_message_with_all_its_swipes_and_the_count() {
     assert_eq!(tail.last.swipes.len(), 1, "all its Swipes are read");
 }
 
-// CASE story-tail-none: a Game with no Message answers no tail
 #[test]
 fn tail_answers_none_for_a_game_with_no_message() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -145,7 +143,6 @@ fn tail_answers_none_for_a_game_with_no_message() {
     assert!(tail.is_none(), "no Message is no story");
 }
 
-// CASE story-tail-state-before-last: the state before the last Message comes with the Swipe it belongs to
 #[test]
 fn tail_answers_the_state_before_the_last_message_with_its_swipe() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -176,7 +173,6 @@ fn tail_answers_the_state_before_the_last_message_with_its_swipe() {
     );
 }
 
-// CASE story-swipe-state: the state a unit wrote reads back
 #[test]
 fn the_state_a_unit_wrote_reads_back() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -200,7 +196,6 @@ fn the_state_a_unit_wrote_reads_back() {
     assert_eq!(state.movement.current_room_id, "room2");
 }
 
-// CASE story-swipe-state-none: a Swipe the story does not hold answers no state
 #[test]
 fn a_swipe_the_story_does_not_hold_answers_none() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -220,7 +215,6 @@ fn a_swipe_the_story_does_not_hold_answers_none() {
     assert!(state.is_none(), "a missing Swipe has no state");
 }
 
-// CASE story-swipe-state-other-game [failure]: a read of another Game's Swipe is refused
 #[test]
 fn a_state_read_of_another_game_is_refused() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -241,7 +235,6 @@ fn a_state_read_of_another_game_is_refused() {
     );
 }
 
-// CASE story-has-text: a story whose Message holds text answers that it has some
 #[test]
 fn a_story_with_text_answers_that_it_has_some() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -255,7 +248,6 @@ fn a_story_with_text_answers_that_it_has_some() {
     assert!(has_text, "the Message holds text");
 }
 
-// CASE story-has-text-none: a story whose Messages hold no text answers that it has none
 #[test]
 fn a_story_of_empty_text_answers_that_it_has_none() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -269,7 +261,6 @@ fn a_story_of_empty_text_answers_that_it_has_none() {
     assert!(!has_text, "no Message of the story holds text");
 }
 
-// CASE story-write-other-game-message [failure]: a write to another Game's Message is refused
 #[test]
 fn a_write_to_another_game_message_is_refused() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -289,7 +280,6 @@ fn a_write_to_another_game_message_is_refused() {
     );
 }
 
-// CASE story-window-newest-entries: the window read takes the newest entries, oldest first
 #[test]
 fn the_window_read_takes_the_newest_entries_oldest_first() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -324,7 +314,6 @@ fn the_window_read_takes_the_newest_entries_oldest_first() {
     );
 }
 
-// CASE story-window-retrigger-allowed: the window read carries whether the end of the story allows a Retrigger
 #[test]
 fn the_window_read_carries_whether_the_end_of_the_story_allows_a_retrigger() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -366,7 +355,6 @@ fn the_window_read_carries_whether_the_end_of_the_story_allows_a_retrigger() {
     );
 }
 
-// CASE story-entries-window: the entries read takes the newest Messages before a Message
 #[test]
 fn the_entries_read_takes_the_newest_messages_before_a_message() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -383,7 +371,6 @@ fn the_entries_read_takes_the_newest_messages_before_a_message() {
     assert_eq!(entries[0].text, "second text", "the newest before the cut");
 }
 
-// CASE story-entries-entry-fields: an entry carries the active Swipe's text, event header and count
 #[test]
 fn an_entry_carries_the_active_swipe_and_its_headers() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -428,7 +415,6 @@ fn an_entry_carries_the_active_swipe_and_its_headers() {
     );
 }
 
-// CASE story-entries-kind: an inserted Message kind reads back through the entries read
 #[test]
 fn an_inserted_message_kind_reads_back_through_the_entries_read() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -466,7 +452,6 @@ fn an_inserted_message_kind_reads_back_through_the_entries_read() {
     );
 }
 
-// CASE story-delete-message: a deleted Message leaves the story with its Swipes
 #[test]
 fn a_deleted_message_leaves_the_story() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -486,7 +471,6 @@ fn a_deleted_message_leaves_the_story() {
     assert_eq!(tail.last.text(), "second text");
 }
 
-// CASE story-set-swipe-text: an edited text lands
 #[test]
 fn an_edited_text_lands() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -509,7 +493,6 @@ fn an_edited_text_lands() {
     assert_eq!(entries[0].text, "edited text");
 }
 
-// CASE story-write-injection [failure]: a unit whose later record write fails leaves no row
 #[test]
 fn the_failed_state_update_rolls_the_whole_unit_back() {
     let (storage, handle) =
@@ -560,7 +543,6 @@ fn the_failed_state_update_rolls_the_whole_unit_back() {
     );
 }
 
-// CASE story-game-failure-set: the failure line lands on the Game and reads back
 #[test]
 fn the_failure_line_lands_on_the_game_and_reads_back() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -583,7 +565,6 @@ fn the_failure_line_lands_on_the_game_and_reads_back() {
     assert_eq!(stored.failure, Some(failure), "the line reads back");
 }
 
-// CASE story-game-failure-clear: a cleared failure line reads back as none
 #[test]
 fn a_cleared_failure_line_reads_back_as_none() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -609,7 +590,6 @@ fn a_cleared_failure_line_reads_back_as_none() {
     assert_eq!(cleared.failure, None, "the cleared line reads back as none");
 }
 
-// CASE story-dock-roundtrip: the dock record lands whole and reads back
 #[test]
 fn the_dock_record_lands_whole_and_reads_back() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -631,7 +611,6 @@ fn the_dock_record_lands_whole_and_reads_back() {
     assert_eq!(stored, record);
 }
 
-// CASE story-dock-options-failure: the dock record carries its Options failure
 #[test]
 fn the_dock_record_carries_its_options_failure() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -656,7 +635,6 @@ fn the_dock_record_carries_its_options_failure() {
     assert_eq!(stored.failure, record.failure);
 }
 
-// CASE story-dock-clear: a cleared dock record keeps its row with no offered set and no Options failure
 #[test]
 fn a_cleared_dock_record_keeps_its_row() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -689,7 +667,6 @@ fn a_cleared_dock_record_keeps_its_row() {
     );
 }
 
-// CASE options-failure-keeps-set: the Options-failure-only write replaces the Options failure and keeps the offered set
 #[test]
 fn the_options_failure_only_write_keeps_the_offered_set() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -728,7 +705,6 @@ fn the_options_failure_only_write_keeps_the_offered_set() {
     );
 }
 
-// CASE options-failure-keeps-set-no-row: the Options-failure-only write on a Game with no dock row leaves an empty offered set
 #[test]
 fn the_options_failure_only_write_with_no_dock_row_leaves_no_offered_set() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -751,7 +727,6 @@ fn the_options_failure_only_write_with_no_dock_row_leaves_no_offered_set() {
     assert_eq!(stored.failure, Some(failure));
 }
 
-// CASE story-active-swipe: the active Swipe of a Message of the Game reads back, and another Game's Message answers none
 #[test]
 fn the_active_swipe_of_a_message_reads_back() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -796,7 +771,6 @@ fn the_active_swipe_of_a_message_reads_back() {
     );
 }
 
-// CASE story-messages: the whole story reads back oldest first, each Message with all its Swipes
 #[test]
 fn the_whole_story_reads_back_with_all_swipes() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -836,7 +810,6 @@ fn the_whole_story_reads_back_with_all_swipes() {
     );
 }
 
-// CASE story-swipe-stored-inputs: the inputs a Swipe was made from read back with it
 #[test]
 fn the_stored_inputs_of_a_swipe_read_back() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -874,7 +847,6 @@ fn the_stored_inputs_of_a_swipe_read_back() {
     );
 }
 
-// CASE story-tail-active-swipe-out-of-bounds: an active index past the Swipes reads as the first Swipe
 #[test]
 fn an_active_swipe_index_past_the_swipes_reads_as_the_first() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -898,7 +870,6 @@ fn an_active_swipe_index_past_the_swipes_reads_as_the_first() {
     assert_eq!(tail.last.active_swipe_index, 0);
 }
 
-// CASE message-without-swipe [failure]: a Message row with no Swipe row gives a load error
 #[test]
 fn a_message_with_no_swipe_is_a_load_error() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -920,7 +891,6 @@ fn a_message_with_no_swipe_is_a_load_error() {
     );
 }
 
-// CASE db-error-context [failure]: a read that SQLite refuses gives `Database` with the context of its method
 #[test]
 fn a_failed_read_names_its_method_in_the_database_error() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
@@ -981,7 +951,6 @@ const SWIPE_STATE_WITH_THE_OLD_KEYS: &str = r#"{
     }
 }"#;
 
-// CASE story-swipe-state-old-keys: a Swipe state stored with the old keys still loads
 #[test]
 fn a_swipe_state_stored_with_the_old_keys_still_loads() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
@@ -1017,7 +986,6 @@ fn a_swipe_state_stored_with_the_old_keys_still_loads() {
     assert_eq!(record.header_name, "The gate opens");
 }
 
-// CASE story-swipe-state-old-story-memory-key: a Swipe state stored with the removed `story_memory` key still loads, and the key is ignored
 #[test]
 fn a_swipe_state_stored_with_the_removed_story_memory_key_still_loads() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
@@ -1051,7 +1019,6 @@ fn a_swipe_state_stored_with_the_removed_story_memory_key_still_loads() {
     assert_eq!(state.scene.characters_present.len(), 1);
 }
 
-// CASE story-swipe-state-old-keys-written: a Swipe state is written with the old keys
 #[test]
 fn a_swipe_state_is_written_with_the_old_keys() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
@@ -1082,7 +1049,6 @@ fn a_swipe_state_is_written_with_the_old_keys() {
     assert_eq!(stored, expected, "the stored keys do not change");
 }
 
-// CASE dock-record-old-column: a dock record stored in the `notice` column still loads
 #[test]
 fn a_dock_stored_in_the_notice_column_still_loads() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
@@ -1142,7 +1108,6 @@ fn read_memory_entries(storage: &Storage, game: GameId, before: Option<u64>) -> 
         .to_vec()
 }
 
-// CASE story-memory-entries-with-swipe: the entries written in the unit of a Swipe read back in order with every field
 #[test]
 fn the_memory_entries_written_with_a_swipe_read_back_in_order_with_every_field() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -1178,7 +1143,6 @@ fn the_memory_entries_written_with_a_swipe_read_back_in_order_with_every_field()
     );
 }
 
-// CASE story-memory-entries-same-swipe-order: the entries of one Swipe keep the order they were written in
 #[test]
 fn the_memory_entries_of_one_swipe_keep_their_written_order() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -1193,7 +1157,6 @@ fn the_memory_entries_of_one_swipe_keep_their_written_order() {
     assert_eq!(read_memory_entries(&storage, game_id, None), entries);
 }
 
-// CASE story-memory-entries-active-swipes: the read leaves out the entries of an inactive Swipe and of a Message at or after `before`
 #[test]
 fn the_memory_entries_read_takes_only_active_swipes_before_the_place() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -1260,7 +1223,6 @@ fn the_memory_entries_read_takes_only_active_swipes_before_the_place() {
     );
 }
 
-// CASE story-memory-entries-other-games: the read holds only the entries of the Game it names
 #[test]
 fn the_memory_entries_read_holds_only_the_entries_of_its_game() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -1288,7 +1250,6 @@ fn the_memory_entries_read_holds_only_the_entries_of_its_game() {
     );
 }
 
-// CASE story-memory-entries-delete: a delete of the Message removes the entries of its Swipes
 #[test]
 fn a_delete_of_the_message_removes_its_memory_entries() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -1324,7 +1285,6 @@ fn a_delete_of_the_message_removes_its_memory_entries() {
     );
 }
 
-// CASE story-memory-entries-other-game-message [failure]: a write of entries to another Game's Message is refused
 #[test]
 fn a_memory_entry_write_to_another_game_message_is_refused() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -1342,7 +1302,6 @@ fn a_memory_entry_write_to_another_game_message_is_refused() {
     assert!(read_memory_entries(&storage, game_id, None).is_empty());
 }
 
-// CASE story-memory-entries-injection [failure]: a unit whose entry write fails leaves no Swipe and no entry
 #[test]
 fn the_failed_memory_entry_write_rolls_the_whole_unit_back() {
     let (storage, handle) =

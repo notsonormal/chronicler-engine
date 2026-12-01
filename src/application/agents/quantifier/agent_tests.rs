@@ -111,7 +111,6 @@ fn settings() -> AgentSettings {
     AgentSettings::default()
 }
 
-// CASE quantifier-result-output: the Agent returns a Quantifier result of the Characters present and the destination.
 #[test]
 fn test_the_agent_returns_a_quantifier_result() {
     let turn = Turn::new();
@@ -132,7 +131,6 @@ fn test_the_agent_returns_a_quantifier_result() {
     );
 }
 
-// CASE quantifier-character-ids: a parsed room report names the Characters present.
 #[test]
 fn test_parsed_report_names_the_characters_present() {
     let turn = Turn::new();
@@ -147,7 +145,6 @@ fn test_parsed_report_names_the_characters_present() {
     assert_eq!(result.present, vec![CHARACTER_ID.to_string()]);
 }
 
-// CASE quantifier-old-field: an answer that names the Characters present in the field `npcs_in_room` still parses.
 #[test]
 fn test_an_answer_with_the_old_field_name_still_parses() {
     let turn = Turn::new();
@@ -163,7 +160,6 @@ fn test_an_answer_with_the_old_field_name_still_parses() {
     assert_eq!(result.destination.as_deref(), Some("room2"));
 }
 
-// CASE quantifier-empty-report: an empty report replaces the Characters present.
 #[test]
 fn test_an_empty_report_replaces_the_scenes_characters() {
     let turn = Turn::new();
@@ -179,7 +175,6 @@ fn test_an_empty_report_replaces_the_scenes_characters() {
     );
 }
 
-// CASE quantifier-unknown-id: an id the World does not know is dropped.
 #[test]
 fn test_an_unknown_character_id_is_dropped() {
     let turn = Turn::new();
@@ -195,7 +190,6 @@ fn test_an_unknown_character_id_is_dropped() {
     assert_eq!(result.present, vec![CHARACTER_ID.to_string()]);
 }
 
-// CASE quantifier-movement: a parsed report names the room the player enters.
 #[test]
 fn test_parsed_report_names_the_room_the_player_enters() {
     let turn = Turn::new();
@@ -210,7 +204,6 @@ fn test_parsed_report_names_the_room_the_player_enters() {
     assert_eq!(result.destination.as_deref(), Some("room2"));
 }
 
-// CASE quantifier-low-confidence: an unparseable answer falls back to the Characters present.
 #[test]
 fn test_an_unparseable_answer_keeps_the_scenes_characters() {
     let turn = Turn::new();
@@ -228,7 +221,6 @@ fn test_an_unparseable_answer_keeps_the_scenes_characters() {
     assert_eq!(result.destination, None);
 }
 
-// CASE quantifier-retry: a low-confidence first answer is read again, and the second answer wins.
 #[test]
 fn test_a_low_confidence_answer_is_read_again() {
     let turn = Turn::new();
@@ -255,7 +247,6 @@ fn test_a_low_confidence_answer_is_read_again() {
     );
 }
 
-// CASE quantifier-transport-failure: both attempts fail and the fallback keeps the Characters present.
 #[test]
 fn test_a_transport_failure_keeps_the_scenes_characters() {
     let turn = Turn::new();
@@ -272,7 +263,6 @@ fn test_a_transport_failure_keeps_the_scenes_characters() {
     assert_eq!(result.present, vec![CHARACTER_ID.to_string()]);
 }
 
-// CASE quantifier-no-text: a hook input without saved text fails.
 #[test]
 fn test_a_hook_input_without_text_fails() {
     let turn = Turn::new();
@@ -283,7 +273,6 @@ fn test_a_hook_input_without_text_fails() {
     assert!(result.is_err(), "the Quantifier needs the saved text");
 }
 
-// CASE quantifier-no-room: a hook input without a room fails.
 #[test]
 fn test_a_hook_input_without_a_room_fails() {
     let turn = Turn::new();
@@ -294,7 +283,6 @@ fn test_a_hook_input_without_a_room_fails() {
     assert!(result.is_err(), "the Quantifier needs the room it reads");
 }
 
-// CASE quantifier-preset: the settings' preset text reaches the prompt.
 #[test]
 fn test_the_settings_preset_reaches_the_prompt() {
     let turn = Turn::new();
@@ -319,7 +307,6 @@ fn test_the_settings_preset_reaches_the_prompt() {
     );
 }
 
-// CASE quantifier-call-record: a good call is recorded with its agent name and prompts.
 #[test]
 fn test_a_good_call_is_recorded_with_its_prompts() {
     let storage = Arc::new(crate::adapters::driven::storage::Storage::new_in_memory());
@@ -345,7 +332,6 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     assert!(!sent_system_text(call).is_empty());
 }
 
-// CASE quantifier-call-record-failure: a failed call is recorded with its failure text.
 #[test]
 fn test_a_failed_call_is_recorded_with_its_failure_text() {
     let storage = Arc::new(crate::adapters::driven::storage::Storage::new_in_memory());
@@ -377,7 +363,6 @@ fn test_a_failed_call_is_recorded_with_its_failure_text() {
     );
 }
 
-// CASE quantifier-call-record-refused [failure]: a low-confidence answer is recorded as a failed call that names why the reader refused it.
 #[test]
 fn test_a_low_confidence_answer_is_recorded_with_the_readers_error() {
     let storage = Arc::new(crate::adapters::driven::storage::Storage::new_in_memory());
@@ -424,7 +409,6 @@ fn order_of(block: &str, names: &[&str]) -> Vec<usize> {
         .collect()
 }
 
-// CASE quantifier-cards-in-id-order: both card lists render in Character id order, whatever order the World map and the scene hold them in.
 #[test]
 fn test_both_card_lists_render_in_character_id_order() {
     let cards = vec![
@@ -461,7 +445,6 @@ fn test_both_card_lists_render_in_character_id_order() {
     }
 }
 
-// CASE quantifier-card-text-renders-placeholders: a card's text reaches the prompt with its placeholders rendered.
 #[test]
 fn test_a_cards_text_renders_its_placeholders() {
     let mut card = TestCharacter::named(CHARACTER_ID, "Test Character");
@@ -489,7 +472,6 @@ fn test_a_cards_text_renders_its_placeholders() {
     );
 }
 
-// CASE quantifier-latest-message-block: the newest Message renders in `<LatestMessage>` with no name prefix, and the closing sentence names that block.
 #[test]
 fn test_the_newest_message_renders_in_the_latest_message_block() {
     let turn = Turn::new().with_no_history();
@@ -518,7 +500,6 @@ fn test_the_newest_message_renders_in_the_latest_message_block() {
     );
 }
 
-// CASE quantifier-sends-the-preset-parameters: the call settings of the Agent reach the model call as they are.
 #[test]
 fn test_the_call_settings_reach_the_model_call() {
     let turn = Turn::new();

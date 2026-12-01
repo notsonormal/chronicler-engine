@@ -87,7 +87,7 @@ A list sends the header of each row, and the full item opens in the dialog. The 
 
 ### The convergence check
 
-Every browser check ends with a comparison of each visible part with a fresh render of the same part. One shared check finds a stale part in any part, so no part needs a protection of its own. `tests/STRATEGY.md` states the mechanism.
+Every browser check ends with a comparison of each visible part with a fresh render of the same part. One shared check finds a stale part in any part, so no part needs a protection of its own. `docs/diataxis/reference/coding_standards/integration_test_standards.md` states the mechanism.
 
 ## Document References
 

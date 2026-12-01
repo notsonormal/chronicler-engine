@@ -72,8 +72,7 @@ const ALL_WRITES: [TxWrite; 14] = [
     TxWrite::InsertMemoryEntries,
 ];
 
-/// A write, the kinds its commit must raise, and the position of the write in
-/// `ALL_WRITES`.
+/// `slot` is the position of the write in `ALL_WRITES`.
 struct WriteCase {
     slot: usize,
     raises: &'static [ChangeKind],
@@ -99,8 +98,7 @@ fn write_case(write: TxWrite) -> WriteCase {
     WriteCase { slot, raises }
 }
 
-/// Commits one unit of `write` alone, on a Game that holds one Message with one Swipe.
-/// The create unit serves a new Game, and it raises no Game kind.
+/// The create unit serves a new Game, so `InsertGame` raises no Game kind.
 fn commit_alone(storage: &Storage, game: GameId, message: u64, write: TxWrite) {
     let at = SwipeAt { message, swipe: 0 };
     let unit = |body: &dyn Fn(&mut Tx<'_>) -> Result<(), chronicler_engine::error::EngineError>| {
@@ -151,7 +149,6 @@ fn moved_kinds(before: &ChangeVersions, after: &ChangeVersions) -> Vec<ChangeKin
         .collect()
 }
 
-// CASE storage-changes-tx-each-write: each kind of write, committed alone, raises exactly the kinds of its row
 #[test]
 fn each_kind_of_write_raises_exactly_its_kinds() {
     let slots: Vec<usize> = ALL_WRITES
@@ -191,7 +188,6 @@ fn each_kind_of_write_raises_exactly_its_kinds() {
     }
 }
 
-// CASE storage-changes-tx-commit: a committed unit raises each kind of its writes once, for its Game
 #[test]
 fn a_committed_unit_raises_each_kind_of_its_writes_once() {
     let storage = empty_sqlite_storage();
@@ -231,7 +227,6 @@ fn a_committed_unit_raises_each_kind_of_its_writes_once() {
     );
 }
 
-// CASE storage-changes-tx-after-commit: a unit raises its kinds when it has committed, not while it runs
 #[test]
 fn a_unit_raises_nothing_before_its_commit() {
     let storage = empty_sqlite_storage();
@@ -253,7 +248,6 @@ fn a_unit_raises_nothing_before_its_commit() {
     );
 }
 
-// CASE storage-changes-tx-rollback [failure]: a unit whose later write fails raises nothing, also for its earlier writes
 #[test]
 fn a_unit_whose_later_write_fails_raises_nothing() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -274,7 +268,6 @@ fn a_unit_whose_later_write_fails_raises_nothing() {
     );
 }
 
-// CASE storage-changes-tx-game-scope: a unit raises the per-Game numbers of its own Game only
 #[test]
 fn a_unit_raises_the_numbers_of_its_own_game_only() {
     let storage = empty_sqlite_storage();
@@ -291,7 +284,6 @@ fn a_unit_raises_the_numbers_of_its_own_game_only() {
     );
 }
 
-// CASE storage-changes-tx-dock: a dock write raises options and no other per-Game number
 #[test]
 fn a_dock_write_raises_options_only() {
     let storage = empty_sqlite_storage();
@@ -310,7 +302,6 @@ fn a_dock_write_raises_options_only() {
     );
 }
 
-// CASE storage-changes-tx-failure-line: a write of the failure line raises the busy state and no other per-Game number
 #[test]
 fn a_write_of_the_failure_line_raises_the_busy_state_only() {
     let storage = empty_sqlite_storage();
@@ -330,7 +321,6 @@ fn a_write_of_the_failure_line_raises_the_busy_state_only() {
     assert_eq!((after.story, after.options), (before.story, before.options));
 }
 
-// CASE storage-changes-call: a successful write call raises the kind of that call
 #[test]
 fn a_successful_write_call_raises_its_kind() {
     let storage = empty_sqlite_storage();
@@ -359,7 +349,6 @@ fn a_successful_write_call_raises_its_kind() {
     );
 }
 
-// CASE storage-changes-call-failure [failure]: a failed storage call raises nothing
 #[test]
 fn a_failed_write_call_raises_nothing() {
     let storage = empty_sqlite_storage().with_failure(
@@ -375,7 +364,6 @@ fn a_failed_write_call_raises_nothing() {
     assert_eq!(versions_of(&storage, game), before);
 }
 
-// CASE storage-changes-read: a read raises nothing
 #[test]
 fn a_read_raises_nothing() {
     let storage = empty_sqlite_storage();
@@ -390,7 +378,6 @@ fn a_read_raises_nothing() {
     assert_eq!(versions_of(&storage, game), before);
 }
 
-// CASE storage-changes-no-game: a snapshot with no Game holds no per-Game numbers, and a Game with no raise reads as zeros
 #[test]
 fn a_snapshot_names_its_game_and_a_new_game_reads_as_zeros() {
     let storage = empty_sqlite_storage();
@@ -408,7 +395,6 @@ fn a_snapshot_names_its_game_and_a_new_game_reads_as_zeros() {
     );
 }
 
-// CASE storage-changes-server-id: one storage keeps its server id through its raises, and two storages hold two ids
 #[test]
 fn the_server_id_is_stable_for_one_storage_and_differs_between_two() {
     let storage = empty_sqlite_storage();

@@ -2,7 +2,7 @@
 
 ## Test Strategy
 
-Read [`STRATEGY.md`](STRATEGY.md) before placing a test or writing a spec scenario. It holds the tier of every `tests/` directory, the tier-1 **domain outcome** rule, the UI placement rule, and the SCENARIO-tag rules.
+Read [`STRATEGY.md`](STRATEGY.md) before placing a test or writing a spec scenario. It holds the tier of every `tests/` directory and the rules for where a test goes. It also holds what a tier-1 test reads, the UI placement rule, and the SCENARIO-tag rules.
 
 ## Failure handling
 
@@ -165,8 +165,6 @@ Recurring HTTP/spec-test seams — the exemplar file is the documentation. Keep 
       - `sweep_tests.rs` — Tests for the tree sweep: one parse per file, failures grouped by rule, a parse failure reported once.
       - `test_hygiene.rs` — Test hygiene guardrail: no bare sleep in a test without a comment that gives its reason.
       - `test_hygiene_tests.rs` — Tests for the `test_hygiene.rs` guardrails.
-      - `unit_test_allowlist.rs` — The legacy unit-test list and its allowlist guardrail: a unit test lives in a seam contract, a `domain/model/` file, or a listed legacy file.
-      - `unit_test_allowlist_tests.rs` — Detection tests for the legacy and seam-contract allowlist guardrail: a unit test lives in a listed seam contract, a `domain/model/` file, or a listed legacy file.
       - `walker_rows.rs` — The four design-rule walker row tables: one table per kind, and each row's reason on the comments above it.
       - `walker_tests.rs` — Detection tests for the four design-rule walkers: one table-driven test per kind, each case running its walker over synthetic files.
       - `walkers.rs` — Table-driven design-rule walkers: the four kinds, their row types, and the checks that run one row table.

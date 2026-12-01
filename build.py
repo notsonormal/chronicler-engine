@@ -318,15 +318,6 @@ REGISTRY: dict[str, StepSpec] = {
             help="Enforce spec-scenario coverage and SCENARIO-tag rules.",
         ),
         StepSpec(
-            "seam-cases",
-            "Running seam-case guardrail...",
-            "python scripts/validate_seam_cases.py",
-            help=(
-                "Enforce the seam-contract rule: every test in a declaring file"
-                " carries its CASE tag, and every tag carries a description."
-            ),
-        ),
-        StepSpec(
             "docstrings",
             "Running Python docstring guardrail...",
             "python scripts/check_python_docstrings.py",
@@ -1033,7 +1024,6 @@ _GATE_CHECKS = (
     "clippy",
     "test-structure",
     "spec-coverage",
-    "seam-cases",
     "docstrings",
     "py-tests",
     "pi-tests",

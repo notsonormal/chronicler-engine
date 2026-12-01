@@ -70,10 +70,10 @@ A row with no reason or no `rule:` field fails the generator. It fails `build.py
 |------|------|--------|--------|
 | 1 | banned name | Rule 1: every read and write names its Game. The active-Game pointer lives in `ActiveGame`, so a `static` item or an `Atomic*` type in the storage adapter would be a second hidden Game id. | `tests/infrastructure/guardrails/walker_rows.rs:13` |
 | 6 | banned name | Rule 6: the guard never spans a model call. `gate.rs` holds the guard for one check and its writes. A narrator or an Agent named in it would call under it. | `tests/infrastructure/guardrails/walker_rows.rs:20` |
-| 3 | call site | Rule 3: only `GameWriter` writes game records, and `gate.rs` is the one place that opens a unit with a `TxToken`. The storage seam contract gets its token from `test_support`, because its crate cannot call a crate-only constructor. | `tests/infrastructure/guardrails/walker_rows.rs:44` |
+| 3 | call site | Rule 3: only `GameWriter` writes game records, and `gate.rs` is the one place that opens a unit with a `TxToken`. The storage tests get their token from `test_support`, because their crate cannot call a crate-only constructor. | `tests/infrastructure/guardrails/walker_rows.rs:44` |
 | 13 | call site | Rule 13: only `job.rs` calls the narrator, the Agent runner hooks and the story memory writer. So no second route to a model call grows beside the Job. The row sees files, and `job.rs` holds only Job code. A method call is matched through the receiver's name (`narrator`, `agent_runner`, `story_memory_writer`). `JobDeps` keeps those names. | `tests/infrastructure/guardrails/walker_rows.rs:55` |
 | 7 | type check | Rule 7: between steps, pass ids. A record that a step loads can go stale in another step's hands, so `job.rs` holds no record field and takes no record parameter. | `tests/infrastructure/guardrails/walker_rows.rs:76` |
-| 18 | call count | Rule 18: each writer takes the guard once, so a check and its writes are one critical section. A second lock, a weak-ordering atomic in the write path, or a background Agent save that checks "this Swipe is still active" outside `hold` earns a `loom` seam contract. | `tests/infrastructure/guardrails/walker_rows.rs:89` |
+| 18 | call count | Rule 18: each writer takes the guard once, so a check and its writes are one critical section. A second lock, a weak-ordering atomic in the write path, or a background Agent save that checks "this Swipe is still active" outside `hold` earns a `loom` model test. | `tests/infrastructure/guardrails/walker_rows.rs:89` |
 
 | Rule | Description | Source |
 |------|-------------|--------|
@@ -110,7 +110,6 @@ A row with no reason or no `rule:` field fails the generator. It fails `build.py
 | file length | Enforces a maximum of 2000 non-blank lines per file. | `tests/infrastructure/guardrails/structure.rs:257` |
 | long comment runs | Warns when five or more countable comment lines appear consecutively, and on each | `tests/infrastructure/guardrails/style.rs:72` |
 | sleep has reason | Rejects a `sleep(..)` call in a test that has no `//` comment on the line above it. | `tests/infrastructure/guardrails/test_hygiene.rs:10` |
-| unit test allowlist | Fails a unit test outside the one rule, and a list entry that names no file. | `tests/infrastructure/guardrails/unit_test_allowlist.rs:181` |
 | banned name rows | Runs the banned-name table: each row's scope must not name a banned name. | `tests/infrastructure/guardrails/walkers.rs:157` |
 | call site rows | Runs the call-site table: only what a row allows may call its callees. | `tests/infrastructure/guardrails/walkers.rs:381` |
 | type check rows | Runs the type-check table: no listed field or parameter holds a banned type. | `tests/infrastructure/guardrails/walkers.rs:413` |

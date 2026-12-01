@@ -48,7 +48,6 @@ fn insert_message_at(storage: &Storage, game_id: GameId, stamp: &str) {
         .expect("the unit should succeed");
 }
 
-// CASE storage-tx-rollback [failure]: a unit whose second record write fails leaves no row
 #[test]
 fn tx_rollback_leaves_no_row_when_the_second_write_fails() {
     let (storage, handle) =
@@ -78,7 +77,6 @@ fn tx_rollback_leaves_no_row_when_the_second_write_fails() {
     );
 }
 
-// CASE storage-tx-new-game: the create unit writes the Game row and hands its id to the unit
 #[test]
 fn transaction_new_game_writes_the_game_row() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
@@ -97,7 +95,6 @@ fn transaction_new_game_writes_the_game_row() {
     assert_eq!(stored.name, "First");
 }
 
-// CASE storage-tx-new-game-rollback [failure]: a failed write after the insert rolls the create unit back
 #[test]
 fn transaction_new_game_rolls_back_when_a_later_write_fails() {
     let (storage, handle) =
@@ -123,7 +120,6 @@ fn transaction_new_game_rolls_back_when_a_later_write_fails() {
     );
 }
 
-// CASE storage-tx-new-game-failure [failure]: a refused Game-row write leaves no row
 #[test]
 fn transaction_new_game_refuses_when_the_game_row_write_fails() {
     let (storage, handle) =
@@ -146,7 +142,6 @@ fn transaction_new_game_refuses_when_the_game_row_write_fails() {
     );
 }
 
-// CASE storage-tx-delete-game: the unit deletes the Game row and the records the schema cascades
 #[test]
 fn tx_delete_game_removes_the_game_and_its_records() {
     let storage = sqlite();
@@ -167,7 +162,6 @@ fn tx_delete_game_removes_the_game_and_its_records() {
     );
 }
 
-// CASE storage-tx-config-posture: a Posture change writes the perspective and the tense, and leaves the mode and the presets as they were
 #[test]
 fn tx_config_posture_leaves_the_mode_and_the_presets() {
     let storage = sqlite();
@@ -205,7 +199,6 @@ fn tx_config_posture_leaves_the_mode_and_the_presets() {
     );
 }
 
-// CASE storage-tx-config-presets: a Presets change writes the four preset slots, and leaves the mode and the posture as they were
 #[test]
 fn tx_config_presets_leaves_the_mode_and_the_posture() {
     let storage = sqlite();
@@ -236,7 +229,6 @@ fn tx_config_presets_leaves_the_mode_and_the_posture() {
     assert_eq!(after.narrative_tense, before.narrative_tense);
 }
 
-// CASE storage-tx-config-mode: a Mode change writes the mode, three presets and the perspective, and leaves the tense and the options preset as they were
 #[test]
 fn tx_config_mode_leaves_the_tense_and_the_options_preset() {
     let storage = sqlite();
@@ -268,7 +260,6 @@ fn tx_config_mode_leaves_the_tense_and_the_options_preset() {
     );
 }
 
-// CASE storage-newest-game-message: a Game's newest Message answers before its `updated_at`
 #[test]
 fn newest_game_of_world_uses_the_newest_message() {
     let storage = sqlite();
@@ -283,7 +274,6 @@ fn newest_game_of_world_uses_the_newest_message() {
     );
 }
 
-// CASE storage-newest-game-updated-at: `updated_at` answers when a Game has no Message, and a newer Game with no Message beats one with an old Message; the higher id alone does not win
 #[test]
 fn newest_game_of_world_falls_back_to_updated_at() {
     let storage = sqlite();
@@ -315,7 +305,6 @@ fn newest_game_of_world_falls_back_to_updated_at() {
     );
 }
 
-// CASE storage-newest-game-tie: two Games share the newest key, and the higher id answers
 #[test]
 fn newest_game_of_world_breaks_a_tie_on_the_higher_id() {
     let storage = sqlite();
@@ -331,7 +320,6 @@ fn newest_game_of_world_breaks_a_tie_on_the_higher_id() {
     );
 }
 
-// CASE storage-newest-game-unknown-world: a World with no Game answers None, and another World's Game does not answer
 #[test]
 fn newest_game_of_world_ignores_other_worlds() {
     let storage = sqlite();

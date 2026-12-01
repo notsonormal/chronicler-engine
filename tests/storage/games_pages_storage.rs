@@ -27,7 +27,6 @@ fn names_of(games: &[chronicler_engine::domain::model::game::Game]) -> Vec<&str>
     games.iter().map(|game| game.name.as_str()).collect()
 }
 
-// CASE saved-games-page-excludes-active: the page and the count leave out the active Game
 #[test]
 fn the_page_and_the_count_leave_out_the_active_game() {
     let storage = empty_sqlite_storage();
@@ -43,7 +42,6 @@ fn the_page_and_the_count_leave_out_the_active_game() {
     assert_eq!(storage.count_saved_games(None).expect("count"), 3);
 }
 
-// CASE saved-games-page-order: the newest updated_at lists first, and equal updated_at lists the greater id first
 #[test]
 fn the_page_lists_the_newest_first_and_breaks_a_tie_by_the_greater_id() {
     let storage = empty_sqlite_storage();
@@ -60,7 +58,6 @@ fn the_page_lists_the_newest_first_and_breaks_a_tie_by_the_greater_id() {
     assert_eq!(names_of(&page), ["New", "TieHigh", "TieLow", "Old"]);
 }
 
-// CASE saved-games-page-window: the limit and the offset cut the ordered list
 #[test]
 fn the_limit_and_the_offset_cut_the_ordered_list() {
     let storage = empty_sqlite_storage();
@@ -84,7 +81,6 @@ fn the_limit_and_the_offset_cut_the_ordered_list() {
     assert!(past_the_end.is_empty());
 }
 
-// CASE saved-games-page-failure [failure]: a failed page read and a failed count return the error
 #[test]
 fn a_failed_page_read_and_a_failed_count_return_the_error() {
     let storage = empty_sqlite_storage()

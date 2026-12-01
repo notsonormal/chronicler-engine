@@ -87,7 +87,6 @@ impl Scene {
     }
 }
 
-// CASE options-set: a parsed answer is the offered set.
 #[test]
 fn test_a_parsed_answer_is_the_offered_set() {
     let scene = Scene::new();
@@ -103,7 +102,6 @@ fn test_a_parsed_answer_is_the_offered_set() {
     );
 }
 
-// CASE options-retry: an answer with no parseable option is read again, and the second answer wins.
 #[test]
 fn test_an_answer_with_no_option_is_read_again() {
     let scene = Scene::new();
@@ -120,7 +118,6 @@ fn test_an_answer_with_no_option_is_read_again() {
     assert_eq!(offered.0, vec!["Search the desk"]);
 }
 
-// CASE options-transport-failure: both attempts fail and the call fails.
 #[test]
 fn test_a_transport_failure_fails_the_call() {
     let scene = Scene::new();
@@ -136,7 +133,6 @@ fn test_a_transport_failure_fails_the_call() {
     assert!(result.is_err(), "a failed call has no offered set");
 }
 
-// CASE options-no-room: a hook input without a room fails.
 #[test]
 fn test_a_hook_input_without_a_room_fails() {
     let scene = Scene::new();
@@ -148,7 +144,6 @@ fn test_a_hook_input_without_a_room_fails() {
     assert!(result.is_err(), "the options Agent needs the room it reads");
 }
 
-// CASE options-preset: the settings' preset text reaches the prompt.
 #[test]
 fn test_the_settings_preset_reaches_the_prompt() {
     let scene = Scene::new();
@@ -173,7 +168,6 @@ fn test_the_settings_preset_reaches_the_prompt() {
     );
 }
 
-// CASE options-fallback-prompt: without a preset the fallback prompt renders its macros.
 #[test]
 fn test_without_a_preset_the_fallback_prompt_renders_its_macros() {
     let scene = Scene::new();
@@ -197,7 +191,6 @@ fn test_without_a_preset_the_fallback_prompt_renders_its_macros() {
     );
 }
 
-// CASE options-call-record: a good call is recorded with its agent name and prompts.
 #[test]
 fn test_a_good_call_is_recorded_with_its_prompts() {
     let storage = Arc::new(Storage::new_in_memory());
@@ -220,7 +213,6 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     assert!(sent_user_text(call).contains("<CurrentRoom>"));
 }
 
-// CASE options-call-record-failure: a failed call is recorded with its failure text.
 #[test]
 fn test_a_failed_call_is_recorded_with_its_failure_text() {
     let storage = Arc::new(Storage::new_in_memory());
@@ -250,7 +242,6 @@ fn test_a_failed_call_is_recorded_with_its_failure_text() {
     );
 }
 
-// CASE options-call-record-refused [failure]: an answer with no option is recorded as a failed call that names why the reader refused it.
 #[test]
 fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
     let storage = Arc::new(Storage::new_in_memory());
@@ -288,7 +279,6 @@ fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
     );
 }
 
-// CASE options-cards-in-id-order: the card list renders in Character id order, whatever order the scene holds it in.
 #[test]
 fn test_the_card_list_renders_in_character_id_order() {
     let cards = vec![
@@ -324,7 +314,6 @@ fn test_the_card_list_renders_in_character_id_order() {
     );
 }
 
-// CASE options-card-text-renders-placeholders: a card's text reaches the prompt with its placeholders rendered.
 #[test]
 fn test_a_cards_text_renders_its_placeholders() {
     let mut card = TestCharacter::named("character_1", "Test Character");
@@ -352,7 +341,6 @@ fn test_a_cards_text_renders_its_placeholders() {
     );
 }
 
-// CASE options-card-count-from-the-preset: a card's `{{option_count}}` renders the count of the preset.
 #[test]
 fn test_a_cards_option_count_renders_the_preset_count() {
     let mut card = TestCharacter::named("character_1", "Test Character");
@@ -381,7 +369,6 @@ fn test_a_cards_option_count_renders_the_preset_count() {
     );
 }
 
-// CASE options-closing-line-names-no-count: the closing line asks for options and names no count.
 #[test]
 fn test_the_closing_line_names_no_count() {
     let scene = Scene::new();
@@ -405,7 +392,6 @@ fn test_the_closing_line_names_no_count() {
     );
 }
 
-// CASE options-sends-the-preset-parameters: the call settings of the Agent reach the model call as they are.
 #[test]
 fn test_the_call_settings_reach_the_model_call() {
     let scene = Scene::new();
@@ -433,7 +419,6 @@ fn test_the_call_settings_reach_the_model_call() {
     assert_eq!(sent.settings, call);
 }
 
-// CASE options-count-from-the-preset: the preset's count renders into `{{option_count}}`, and the parser keeps at most that many Options.
 #[test]
 fn test_the_option_count_of_the_settings_sets_the_text_and_the_cap() {
     let scene = Scene::new();
@@ -461,7 +446,6 @@ fn test_the_option_count_of_the_settings_sets_the_text_and_the_cap() {
     assert_eq!(offered.0, ["One", "Two"]);
 }
 
-// CASE options-count-default: with no count in the settings the text and the cap use the default of 3.
 #[test]
 fn test_without_an_option_count_the_default_of_three_applies() {
     let scene = Scene::new();

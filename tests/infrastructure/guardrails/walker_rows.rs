@@ -31,7 +31,7 @@ pub const GENERATION_CALLEES: &[&str] = &[
     "StoryMemoryWriter::run",
 ];
 
-// `narrator_tests.rs` is the `Narrator` seam contract, which calls its own entry point.
+// `narrator_tests.rs` tests the `Narrator` through its own entry point.
 pub const GENERATION_CALLERS: &[&str] = &[
     "application/pipeline/job.rs",
     "application/narration/narrator_tests.rs",
@@ -39,8 +39,8 @@ pub const GENERATION_CALLERS: &[&str] = &[
 
 pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
     // Rule 3: only `GameWriter` writes game records, and `gate.rs` is the one place
-    // that opens a unit with a `TxToken`. The storage seam contract gets its token
-    // from `test_support`, because its crate cannot call a crate-only constructor.
+    // that opens a unit with a `TxToken`. The storage tests get their token from
+    // `test_support`, because their crate cannot call a crate-only constructor.
     CallSiteRow {
         rule: 3,
         scope: "",
@@ -85,7 +85,7 @@ pub const CALL_COUNT_ROWS: &[CallCountRow] = &[
     // Rule 18: each writer takes the guard once, so a check and its writes are one
     // critical section. A second lock, a weak-ordering atomic in the write path, or a
     // background Agent save that checks "this Swipe is still active" outside `hold`
-    // earns a `loom` seam contract.
+    // earns a `loom` model test.
     CallCountRow {
         rule: 18,
         scope: "application/generation/gate.rs",

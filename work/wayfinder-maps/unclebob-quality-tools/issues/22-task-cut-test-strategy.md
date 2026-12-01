@@ -1,7 +1,7 @@
 # Task: cut the test strategy to the obvious rules, and give each pure prompting module its own tests
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question

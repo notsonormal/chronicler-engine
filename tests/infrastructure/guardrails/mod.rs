@@ -11,7 +11,6 @@ pub mod structure;
 pub mod style;
 pub mod sweep;
 pub mod test_hygiene;
-pub mod unit_test_allowlist;
 pub mod walker_rows;
 pub mod walkers;
 
@@ -30,7 +29,6 @@ pub use structure::*;
 pub use style::*;
 pub use sweep::*;
 pub use test_hygiene::*;
-pub use unit_test_allowlist::*;
 pub use walker_rows::*;
 pub use walkers::*;
 
@@ -62,9 +60,6 @@ mod style_tests;
 mod sweep_tests;
 
 #[cfg(test)]
-mod unit_test_allowlist_tests;
-
-#[cfg(test)]
 mod walker_tests;
 
 /// A `src/` or `tests/` file, with the path relative to that tree.
@@ -89,7 +84,6 @@ impl ParsedFile {
     }
 }
 
-/// Panics when the snippet of a detection test does not parse.
 pub fn parsed(path: &str, content: &str) -> ParsedFile {
     ParsedFile::parse(path, content)
         .unwrap_or_else(|error| panic!("the snippet for `{path}` does not parse: {error}"))
@@ -358,13 +352,6 @@ fn guardrails_sweep_src() {
                     .collect()
             }),
         },
-        SweepRule {
-            name: "legacy unit-test allowlist",
-            scope: None,
-            check: SweepCheck::Texts(|files| {
-                check_unit_test_allowlist(files, LEGACY_UNIT_TEST_FILES, SEAM_CONTRACT_FILES)
-            }),
-        },
     ];
     assert_sweep("src/", &sweep(src_snapshot(), &rules));
 }
@@ -489,8 +476,6 @@ fn dashboard_scripts() -> Vec<(String, String)> {
     scripts_of_assets(|name| name.starts_with("dashboard-") && name.ends_with(".js"))
 }
 
-/// Every script of `assets/` that this repo wrote: all but the vendored minified
-/// libraries.
 fn first_party_scripts() -> Vec<(String, String)> {
     scripts_of_assets(|name| name.ends_with(".js") && !name.ends_with(".min.js"))
 }
@@ -569,7 +554,6 @@ fn guardrails_no_source_aborts_a_request_or_times_one_out() {
     );
 }
 
-/// The files of the HTTP adapter that render markup: its unit tests are left out.
 fn http_adapter_template_files_of(files: &[SourceFile]) -> Vec<(String, String)> {
     files
         .iter()
@@ -583,8 +567,6 @@ fn http_adapter_template_files() -> Vec<(String, String)> {
     http_adapter_template_files_of(&src_snapshot())
 }
 
-/// The template sources of a snapshot of `src/`: the markup files of the HTTP
-/// adapter and the shell.
 fn template_sources_of(files: &[SourceFile]) -> Vec<(String, String)> {
     let mut sources = http_adapter_template_files_of(files);
     sources.push((

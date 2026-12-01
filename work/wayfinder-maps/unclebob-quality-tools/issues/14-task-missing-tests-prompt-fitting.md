@@ -2,7 +2,7 @@
 
 Type: task (AFK)
 Status: claimed
-Blocked by: 22
+Blocked by: —
 
 ## Question
 

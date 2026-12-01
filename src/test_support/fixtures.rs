@@ -33,10 +33,6 @@ use crate::domain::model::prompt_part::PromptRole;
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::ports::llm_provider::LlmProvider;
 
-/// A connection with every optional field unset and its name equal to its id.
-/// A test sets the fields it cares about with struct-update syntax:
-/// `LlmConnection { model: "m".into(), ..test_connection("c", LlmBackendType::Mock) }`.
-/// A new connection field needs no edit in a test that does not use it.
 pub fn test_connection(id: &str, provider: LlmBackendType) -> LlmConnection {
     LlmConnection::new(id, id, provider)
 }
@@ -478,9 +474,7 @@ pub fn test_new_game(
     }
 }
 
-/// A Game row a test only needs to write into. The row lands whole and off any
-/// unit, as `seed_default_game_row` does for the shared SQLite fixture: the
-/// create unit's clauses are the seam contract's, and a seeded Game holds no
+/// Written whole and off any unit, as `seed_default_game_row` does: a seeded Game holds no
 /// opening Narration.
 pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::NewGame) -> GameId {
     storage
@@ -550,7 +544,7 @@ pub fn empty_sqlite_storage() -> Storage {
 }
 
 /// The token a storage test's unit needs: `TxToken`'s constructor is crate-only,
-/// and the storage seam contract is a test crate.
+/// and the storage tests are a test crate.
 pub fn tx_token() -> TxToken {
     TxToken::new()
 }
@@ -563,9 +557,8 @@ pub fn dummy_message(text: &str) -> Message {
     )
 }
 
-/// A story entry of a one-Swipe Message with no headers, for a test to override
-/// the fields it asserts on. The kind follows the type; no generation writes a
-/// System Message, so that type takes the Narration kind.
+/// The kind follows the type; no generation writes a System Message, so that type takes the
+/// Narration kind.
 pub fn default_story_row(message_type: MessageType) -> StoryRow {
     let kind = match message_type {
         MessageType::Input => MessageKind::TypedInput,
@@ -647,8 +640,6 @@ pub fn prompt_block(prompt: &str, open: &str, close: &str) -> String {
     rest[..end.expect("the assert checked it") + close.len()].to_string()
 }
 
-/// Seeding a Game always points the app at it, so a missing pointer is a broken
-/// fixture.
 pub fn active_game_of(state: &crate::adapters::driving::http::AppState) -> GameId {
     state
         .game_catalogue

@@ -340,7 +340,6 @@ Interactive fiction/text adventure engine in Rust. HTTP server with HTMX dashboa
   - `validate_data.py` — Validate JSON data files against schemas and check cross-file references.
   - `validate_docs.py` — Validate markdown docs + DOC anchors under docs/.
   - `validate_feature_spec.py` — Validate that every scenario in a feature spec has a covering integration test and every annotated test references a declared scenario.
-  - `validate_seam_cases.py` — Validate the seam contracts: every test in a declaring file carries one `CASE` tag.
   - `validate_work_records.py` — Validate the links of the work records under `work/`, and the `work/` paths that docs and skills cite.
   - `verify_coverage.py` — The staleness warning of the verify skills, and the command that records the hashes.
   - `work_records.py` — Shared link code of the work records: find relative links and rewrite them through a table of moves.

@@ -435,7 +435,6 @@ class StepCommandTests(unittest.TestCase):
         "clippy": "cargo clippy --all-targets --all-features -- -D warnings",
         "test-structure": "python scripts/check_test_structure.py",
         "spec-coverage": "python scripts/validate_feature_spec.py",
-        "seam-cases": "python scripts/validate_seam_cases.py",
         "docstrings": "python scripts/check_python_docstrings.py",
         "py-tests": "python -m unittest discover scripts/tests -v",
         "pi-tests": "node --test '.pi/extensions/**/*.test.ts'",

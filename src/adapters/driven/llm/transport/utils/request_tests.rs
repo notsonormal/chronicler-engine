@@ -39,7 +39,6 @@ fn request<'a>(
     }
 }
 
-// CASE transport-empty-system-prompt-omits-system-message: an empty system prompt sends the user message alone
 #[test]
 fn transport_empty_system_prompt_omits_the_system_message() {
     let call = plain_call();
@@ -64,7 +63,6 @@ fn transport_empty_system_prompt_omits_the_system_message() {
     assert_eq!(body["stream"], false);
 }
 
-// CASE transport-system-prompt-sent-before-user: a non-empty system prompt sends the system message, then the user message
 #[test]
 fn transport_system_prompt_goes_before_the_user_message() {
     let call = plain_call();
@@ -89,7 +87,6 @@ fn transport_system_prompt_goes_before_the_user_message() {
     assert_eq!(messages[1]["content"], "user question");
 }
 
-// CASE transport-max-tokens-integer: the token limit goes on the wire and into the recorded request as a JSON integer
 #[test]
 fn transport_sends_max_tokens_as_an_integer() {
     let call = CallSettings {
@@ -114,7 +111,6 @@ fn transport_sends_max_tokens_as_an_integer() {
     assert_eq!(recorded_request["max_tokens"], 512);
 }
 
-// CASE transport-reasoning-effort-sent: a reasoning effort goes on the wire and into the recorded request as the flat `reasoning_effort` field
 #[test]
 fn transport_sends_the_reasoning_effort() {
     let call = plain_call();
@@ -145,7 +141,6 @@ fn transport_sends_the_reasoning_effort() {
     );
 }
 
-// CASE transport-no-reasoning-effort-omits-field: no reasoning effort sends neither a `reasoning_effort` nor a `reasoning` field
 #[test]
 fn transport_without_a_reasoning_effort_sends_no_reasoning_field() {
     let call = plain_call();
@@ -171,7 +166,6 @@ fn transport_without_a_reasoning_effort_sends_no_reasoning_field() {
     );
 }
 
-// CASE transport-user-agent-names-the-engine: every request names the engine and its version in the `User-Agent` header
 #[test]
 fn transport_user_agent_names_the_engine_and_its_version() {
     let call = plain_call();
@@ -196,7 +190,6 @@ fn transport_user_agent_names_the_engine_and_its_version() {
     );
 }
 
-// CASE transport-samplers-sent: a temperature and a top_p go on the wire and into the recorded request
 #[test]
 fn transport_sends_the_temperature_and_the_top_p() {
     let call = CallSettings {
@@ -224,7 +217,6 @@ fn transport_sends_the_temperature_and_the_top_p() {
     assert_eq!(recorded["top_p"], 0.9);
 }
 
-// CASE transport-unset-samplers-omitted: a request with no sampler and no custom parameter sends no `temperature`, no `top_p` and no other key than the engine keys
 #[test]
 fn transport_without_samplers_sends_only_the_engine_keys() {
     let call = plain_call();
@@ -253,7 +245,6 @@ fn transport_without_samplers_sends_only_the_engine_keys() {
     assert_eq!(keys, engine_keys);
 }
 
-// CASE transport-custom-parameters-sent: the keys of the custom object go on the wire as they are
 #[test]
 fn transport_sends_the_custom_parameters() {
     let call = CallSettings {
@@ -281,7 +272,6 @@ fn transport_sends_the_custom_parameters() {
     assert_eq!(body["stop"], json!(["END"]));
 }
 
-// CASE transport-engine-keys-win-over-custom: a custom key that the engine also writes does not change the engine value
 #[test]
 fn transport_engine_keys_win_over_the_custom_parameters() {
     let call = CallSettings {
@@ -320,7 +310,6 @@ fn transport_engine_keys_win_over_the_custom_parameters() {
     assert_eq!(body["reasoning_effort"], "high");
 }
 
-// CASE transport-session-id-sent: a session id goes on the wire and into the recorded request, and no session id sends no field
 #[test]
 fn transport_sends_the_session_id_only_when_it_has_one() {
     let call = plain_call();
