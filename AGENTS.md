@@ -321,8 +321,12 @@ Interactive fiction/text adventure engine in Rust. HTTP server with HTMX dashboa
   - `generate_tests_structure_index.py` — Generate tests/AGENTS.md structure index from module summaries.
   - `healthcheck.py` — Chronicler Engine healthcheck dispatcher.
   - `install_git_hooks.py` — Install git hooks from scripts/git-hooks/ to .git/hooks/, and link the worktrees folder.
-  - `live_use.py` — What live processes use: their working directories and the files they hold open.
+  - `live_use.py` — What live processes use: their working directories, the files they hold open, and their executables.
   - `move_issue.py` — Move a one-off issue to another status folder, and rewrite the links and cited paths to it.
+  - `mutation.py` — Mutation testing with cargo-mutants: ``python build.py mutants start|status|stop``.
+  - `mutation_config.py` — The mutation config: the standing exclusions and the accepted survivors of ``.config/mutation.toml``.
+  - `mutation_runs.py` — The records of the mutation runs: where they live, how long they stay, and what status prints.
+  - `mutation_worktree.py` — The ``mutants`` worktree of the mutation runs, and the lock that lets one run use it at a time.
   - `parse_coverage.py` — Parse coverage report from cargo-llvm-cov JSON output.
   - `precommit_regenerate.py` — Regenerate the four generated index files for the git pre-commit hook.
   - `prepare_review_bundle.py` — Assemble a review bundle (stat, per-area patches, untracked/deleted lists) under tmp/.
@@ -370,7 +374,7 @@ When responding to user feedback or an analysis, explicitly say whether you agre
 
 Linked worktrees go in `/workspace/worktrees/chronicler-engine/<name>/`.
 
-Every build action goes through `build.py`. Each run writes `logs/build_*.log` and appends a row to `logs/build_history.txt`. Run `build.py` in the foreground, with the `timeout` parameter of the bash tool set to 1200. A piped `tail` of stdout loses the result when the run times out. Other agents can build at the same time, so the newest log can be theirs. Send the output to a file of your own, and read your log from the `Full build log:` line that the run writes first:
+Every build action goes through `build.py`. Each run writes `logs/build_*.log` and appends a row to `logs/build_history.txt`, except `mutants`, which writes neither. Run `build.py` in the foreground, with the `timeout` parameter of the bash tool set to 1200. A piped `tail` of stdout loses the result when the run times out. Other agents can build at the same time, so the newest log can be theirs. Send the output to a file of your own, and read your log from the `Full build log:` line that the run writes first:
 
 ```bash
 python build.py clippy > tmp/build-<tag>.out 2>&1
@@ -387,6 +391,7 @@ tail -n 10 "$(sed -n 's/^Full build log: //p' tmp/build-<tag>.out | head -1)"
 | `python build.py browser` | The browser (Playwright) binary only | about 4 min |
 | `python build.py` | The full gate. It rewrites tracked files (fmt and the generated docs) | about 6 min |
 | `python build.py run` | The dev server | see `ENVIRONMENT.md` |
+| `python build.py mutants start` | Mutation testing of the changed functions (`--all` only when the owner asks), detached. `mutants status` lists the survivors, `mutants stop` ends the run. Never a gate | About 30–60 s per mutant, after a 3 min baseline. A full run takes about a day |
 
 
 `python build.py --help` lists every subcommand and flag. Read `ENVIRONMENT.md` when a build is slow, waits for the build slot, or runs out of memory. It also says where the dev server keeps its DB and data.

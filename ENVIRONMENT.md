@@ -20,6 +20,13 @@ run builds. Numbers are single runs from 2026-10-02 on a shared host, so treat g
   `Target directory:` line. A build that must not share a checkout's files runs in its own
   worktree.
 - **Databases:** `db/`, git-ignored (see *Dev server* below).
+- **Mutation runs** (`python build.py mutants`, `scripts/mutation.py`): the code under test is the
+  linked worktree `mutants` beside the other linked worktrees, with its own target dir in the
+  shared root. The run lock `mutants.lock` sits beside the worktree, so only one run uses it at
+  a time. The results go to `<root>/runs/<run id>/`. The root is `$CHRONICLER_MUTANTS_ROOT`,
+  else `$XDG_STATE_HOME/chronicler-mutants`, else `~/.local/state/chronicler-mutants`. The newest
+  10 changed-form runs and the newest 3 full runs are kept. Each run folder holds `run.log`,
+  `run.json` (the commit and each copied file with its hash) and cargo-mutants' `mutants.out/`.
 
 ## Why the build works this way
 
@@ -57,6 +64,10 @@ Each script's docstring has its details. These are the reasons and measurements 
   A missing `-L` directory is not an error. Removing the sibling's target dir therefore leaves
   the seeded profile working. Measured 2026-10-03. The evidence is in
   `old-docs/archived-plans/target-seed-absolute-paths-plan.md`.
+- **Mutation runs** (`scripts/mutation.py`): a run tests one mutant at a time. Each cargo build
+  and test call takes the build slot, so a run never overlaps another build. A slot wait counts
+  against the per-mutant timeout, so the timeout is 1800 s. Both timeouts of the 22 h full run of
+  2026-11 were slot waits under a 600 s timeout. The first run in a new `mutants` worktree seeds its target dir.
 - **Per-test cost:** nextest runs each test in its own process, so an in-process cache never carries
   across tests. Each Harper text-check test builds its own dictionary, which `Cargo.toml` speeds up.
 - **Coverage** (`cargo-llvm-cov`, `python build.py --coverage`): it overrides `RUSTC_WRAPPER`, so

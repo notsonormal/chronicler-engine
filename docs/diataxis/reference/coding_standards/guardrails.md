@@ -7,6 +7,8 @@ title: Architecture Guardrails
 
 The Chronicler Engine enforces coding standards through five complementary layers. Clippy lints work at compile time. Declarative `arch-lint` rules work at test time. Custom `syn`-based convention walkers also work at test time. A duplicate-code gate in `build.py` fails on a new production clone. A coverage exclusion policy (`cargo-llvm-cov` with `--ignore-filename-regex`) keeps the wiring/lifecycle code from being unit-tested separately from its integration tests.
 
+Mutation testing is not one of the five layers. It is a check that never fails a build (see [Mutation Testing](#mutation-testing-never-a-gate)).
+
 ## 1. Clippy (Compile-Time)
 
 Clippy lints are denied at the crate root in `src/lib.rs` via `#![deny(...)]`. Tests are exempt via `#![cfg_attr(test, allow(...))]`. Lint thresholds live in `clippy.toml`.
@@ -139,8 +141,32 @@ jscpd then leaves the marked lines out of its report. A broken mark in a changed
 
 `--all` widens the printed list and does not change the rule. When the step finds no base to compare the branch with, it skips the rule and passes.
 
+## Mutation Testing (Never a Gate)
+
+`python build.py mutants` runs cargo-mutants (`scripts/mutation.py`). It changes the production code one small step at a time, and runs the tests against each change, which is a mutant. A mutant that no test catches is a survivor. The command is never part of the full gate or of any other build step, and a survivor never fails a build.
+
+- `mutants start` tests the functions that the uncommitted and untracked changes touch, in `src/` only. For committed work on a branch, `--base <ref>` counts from the merge-base with that ref. It tests every mutant of each function that a changed line touches, not only the mutants on the changed lines. A change that touches no production function gets no run.
+- `mutants start --all` tests all production code of a commit (`--commit <sha>`, default `HEAD`). A full run takes about a day. Run it only when the owner asks.
+- `mutants status` prints the progress. Once the run ends, it lists each survivor with its file and line, function and mutation.
+- `mutants stop` ends the run.
+
+`start` returns at once, and only one run is live at a time. The build environment doc (see Document References) says where a run keeps its worktree and its results.
+
+**When a run ends.** `mutants status` names the end state of the run.
+
+- Only a run that ends `finished` gives a full survivor list.
+- For any other end state (`stopped`, `baseline failed`, `failed`, `died`), read `run.log`, fix the cause and start the run again. `baseline failed` means that the tree fails its tests without a mutant.
+- Run each listed timeout again with `python build.py mutants start --file <its file>`, or with `python build.py mutants start --all --file <its file>` after a full run. Handle its result the same way.
+- The effort is not done while a survivor or a timeout has neither a test that catches it nor an `[[accepted]]` entry.
+
+**The config.** `.config/mutation.toml` holds the standing exclusions and the accepted survivors. Each entry carries a reason, and the command refuses an entry without one.
+
+- An `[[exclude]]` entry keeps cargo-mutants from making mutants of a file (`file`, a glob), a function (`function`, its exact name) or a set of functions (`function_pattern`, a regex). `.config/mutation.toml` lists the standing ones.
+- An `[[accepted]]` entry names one survivor by its file, function and mutation, without a line. The run still tests it, and `status` leaves it out of the survivor list. Accept a survivor when no test can tell it apart (an equivalent mutant), or when a test of it costs more than it protects. Say which in the reason.
+
 ## Document References
 
 - [`../../explanation/architecture.md`](../../explanation/architecture.md) — [§Architectural commitments](../../explanation/architecture.md#architectural-commitments) lists the guarantees the static guardrails enforce.
+- [`../../../../ENVIRONMENT.md`](../../../../ENVIRONMENT.md) — where a mutation run keeps its worktree and its results, and why its timeout is long.
 - [`../game_flow.md#trigger-evaluation`](../game_flow.md#trigger-evaluation) — the order in which the game rules apply a Quantifier result, which the game-rules tests observe.
 - `work/_closed/turn-state-model/assets/sketch-25-new-design.md` §6.2 — the design rule numbers the four table-driven walkers enforce.

@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from live_use import LiveUse, is_inside  # noqa: E402
+from live_use import LiveProcess, LiveUse, is_inside, live_processes  # noqa: E402
 
 
 class LiveUseTests(unittest.TestCase):
@@ -39,6 +39,30 @@ class LiveUseTests(unittest.TestCase):
         self.assertEqual(live.cwds_within(self.root / "x"), [self.root / "x" / "y"])
         self.assertTrue(live.holds_a_cwd_within(self.root / "x"))
         self.assertFalse(live.holds_a_cwd_within(self.root / "z"))
+
+    def test_live_processes_reads_the_parent_cwd_and_executable(self):
+        proc = self.fake_proc()
+        (proc / "123" / "stat").write_text("123 (a (odd) name) S 45 123 123 0\n")
+        (proc / "123" / "exe").symlink_to("/work/dir/target/debug/server (deleted)")
+        (proc / "124").mkdir()
+        (proc / "124" / "stat").write_text("124 (sh) S 1 124 124 0\n")
+        found = sorted(live_processes(proc), key=lambda process: process.pid)
+        self.assertEqual(
+            found,
+            [
+                LiveProcess(123, 45, Path("/work/dir"), Path("/work/dir/target/debug/server")),
+                LiveProcess(124, 1, None, None),
+            ],
+        )
+
+    def test_a_process_lies_within_a_folder_by_its_cwd_or_its_executable(self):
+        by_cwd = LiveProcess(1, 0, self.root / "wt" / "src", Path("/usr/bin/sh"))
+        by_exe = LiveProcess(2, 0, Path("/"), self.root / "target" / "debug" / "server")
+        neither = LiveProcess(3, 0, None, None)
+        self.assertTrue(by_cwd.lies_within(self.root / "wt"))
+        self.assertTrue(by_exe.lies_within(self.root / "target"))
+        self.assertFalse(by_exe.lies_within(self.root / "wt"))
+        self.assertFalse(neither.lies_within(self.root))
 
     def test_is_inside_includes_the_folder_itself(self):
         self.assertTrue(is_inside(self.root / "x", self.root / "x"))

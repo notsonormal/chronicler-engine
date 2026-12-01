@@ -1,0 +1,63 @@
+# The mutation config of `python build.py mutants` (scripts/mutation.py, format in
+# scripts/mutation_config.py). Every entry needs a reason; the command refuses the file without one.
+#
+# [[exclude]]: no mutant is made here. A file glob, one function by its exact cargo-mutants name,
+# or a function_pattern regex over the whole function name.
+# [[accepted]]: one mutant that survives on purpose. The run still tests it; `mutants status`
+# leaves it out of the survivor list. Name its file, function and mutation, never a line.
+
+[[exclude]]
+file = "**/*_tests.rs"
+reason = "Unit-test files are test code, not production code."
+
+[[exclude]]
+file = "src/test_support/**"
+reason = "Test fixtures and fakes, not production code."
+
+[[exclude]]
+file = "src/adapters/driven/llm/providers/mock.rs"
+reason = "The mock LLM provider only feeds tests and offline play; a mutant only changes its canned text."
+
+[[exclude]]
+file = "src/adapters/driven/utils/mock.rs"
+reason = "Helpers of the mock LLM provider."
+
+[[exclude]]
+function_pattern = '<impl (std::fmt::|fmt::)?Debug for .+>::fmt'
+reason = "Debug output only reaches logs and assertion messages."
+
+[[exclude]]
+function = "ChangeCounters::log"
+reason = "Log-only: it writes one tracing::debug! line."
+
+[[exclude]]
+function = "AutoplayRun::log_cycles"
+reason = "Log-only: it writes one tracing::info! line per ended cycle."
+
+[[exclude]]
+function = "Job::record_on_span"
+reason = "Log-only: it records fields on the tracing span."
+
+[[exclude]]
+function = "LlmCallRecorder::provider_label"
+reason = "Log-only: its callers are tracing lines and a Debug impl."
+
+[[exclude]]
+function = "JobWriter::job_id"
+reason = "Log-only: its callers are tracing span fields and warn! lines; the gate checks its own private id."
+
+[[exclude]]
+function = "next_request_id"
+reason = "Log-only: the id only correlates the [LLM][req:N] log lines."
+
+[[exclude]]
+function = "warn_games_with_unknown_world"
+reason = "Log-only: it writes migration warn! lines."
+
+[[exclude]]
+function = "games_with_unknown_world"
+reason = "Log-only: its one caller writes a warn! line per Game it returns."
+
+[[exclude]]
+function_pattern = '<impl (BeforeNarration|AfterNarration|EndOfJob)Agent for \w+>::name'
+reason = "Log-only: an Agent's name is only read by warn! lines."

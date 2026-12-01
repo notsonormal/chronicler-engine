@@ -20,6 +20,9 @@ Test failure mode:
   after the step name. The last one on the command line wins. ``--coverage``
   refuses ``--fail-fast``, because the coverage report needs every test.
 
+``python build.py mutants start|status|stop`` runs mutation testing detached, in its own
+worktree (``scripts/mutation.py``). It is never a gate step, and it writes no build log.
+
 ``python build.py run [-- <server flags>]`` builds the binary and then replaces
 this process with it, so the dev server links in the ``build.py`` environment
 (lld linker, chosen target dir) and switching between a build step and the
@@ -592,6 +595,18 @@ def parse_args(argv=None):
                 default=None,
                 help="Base ref the changes are measured against (default: main)",
             )
+
+    mutants_parser = sub.add_parser(
+        "mutants",
+        add_help=False,
+        help=(
+            "Mutation testing, never a gate: `mutants start [--all]` runs detached in its own"
+            " worktree, `mutants status` lists the survivors, `mutants stop` ends the run"
+            " (`mutants --help`)."
+        ),
+    )
+    # Listed for --help only: main() hands `mutants ...` to scripts/mutation.py first.
+    mutants_parser.add_argument("mutants_args", nargs=argparse.REMAINDER)
 
     args = parser.parse_args(argv)
     _reject_gate_flags_with_step(parser, args)
@@ -1441,12 +1456,19 @@ def _print_epilogue(results, log_path, browser_skipped: bool) -> None:
 
 
 def main(argv=None) -> tuple[int, list[str] | None]:
+    raw_argv = sys.argv[1:] if argv is None else argv
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    if raw_argv[:1] == ["mutants"]:
+        # Dispatched before the build parser, so `mutants --help` reaches the mutation parser.
+        # Imported here: the mutation scripts need Linux (fcntl, /proc), every other step does not.
+        import mutation
+
+        return mutation.main(raw_argv[1:], linker_env=_lld_linker_env()), None
     args = parse_args(argv)
 
     run_start = time.time()
     history_args = " ".join(sys.argv[1:] if argv is None else argv).strip() or "(full gate)"
 
-    os.chdir(os.path.dirname(os.path.abspath(__file__)) or os.getcwd())
     # Taken at the start: an edit made during the run is not covered.
     tree = build_history.tree_identity(Path.cwd())
 
