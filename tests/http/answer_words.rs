@@ -863,3 +863,23 @@ async fn test_a_form_post_with_no_content_type_answers_415_with_the_words_of_its
     }
     assert_eq!(story_of(&state).len(), before, "the answers wrote nothing");
 }
+
+// [docs/specs/screen.md] SCENARIO: 45.25
+#[tokio::test]
+async fn test_a_long_rejection_reaches_the_second_line_whole() {
+    let (app, _state, _storage, _second) = two_game_app();
+    let letters = "x".repeat(2000);
+
+    let response = post_form(&app, &format!("/history/{letters}"), "text=Changed.").await;
+    assert_eq!(
+        response.status(),
+        StatusCode::BAD_REQUEST,
+        "POST /history/{{id}} with an id that is no number"
+    );
+    let lines = error_lines_of("/history/:id", &response_body(response).await);
+    assert_eq!(lines[0], "The edit was not saved.");
+    assert!(
+        lines.len() == 2 && lines[1].contains(&letters),
+        "the second line holds the whole text of the rejection: {lines:?}"
+    );
+}

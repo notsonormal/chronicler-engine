@@ -99,6 +99,46 @@ async fn test_degraded_role_raises_header_banner_and_clears_on_recovery() {
     );
 }
 
+// [docs/specs/failure_display.md] SCENARIO: 38.20
+#[tokio::test]
+async fn test_failure_banner_marks_only_the_failed_role_as_degraded() {
+    let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
+    let app = build_router(state);
+
+    storage
+        .save_llm_message(&llm_message(
+            "quantifier",
+            "mock",
+            Some("Characters present kept"),
+            -10,
+        ))
+        .unwrap();
+    storage
+        .save_llm_message(&llm_message("narrator", "mock", None, -20))
+        .unwrap();
+
+    let body = fetch_part(&app, "failure-banner").await;
+    let degraded_open = r#"<div class="error-role degraded">"#;
+    assert_eq!(
+        body.matches(degraded_open).count(),
+        1,
+        "exactly one role row is marked degraded: {body}"
+    );
+    assert_eq!(
+        body.matches(r#"<div class="error-role">"#).count(),
+        4,
+        "the other four role rows carry no degraded mark: {body}"
+    );
+    let from_degraded = &body[body.find(degraded_open).unwrap()..];
+    let degraded_row = &from_degraded[..from_degraded
+        .find(r#"<div class="error-role">"#)
+        .unwrap_or(from_degraded.len())];
+    assert!(
+        degraded_row.contains("Quantifier") && degraded_row.contains("Characters present kept"),
+        "the degraded row is the Quantifier row: {degraded_row}"
+    );
+}
+
 // [docs/specs/failure_display.md] SCENARIO: 38.8
 #[tokio::test]
 async fn test_degraded_trigger_role_raises_the_banner() {

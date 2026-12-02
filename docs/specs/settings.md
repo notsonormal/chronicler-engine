@@ -263,6 +263,18 @@ And the body is a dialog fragment titled with the connection's name, with a form
 And each form has a Cancel control, a Test control for the typed values, and its own error slot
 ```
 
+#### Scenario 20.59: The connection forms list the providers and mark the stored one
+
+```gherkin
+Given a saved Connection whose provider is Ollama
+When the client GET /fragment/connections/new
+Then the provider select lists OpenRouter, OpenCode Go and Ollama, in that order
+And only the OpenRouter option is selected
+When the client GET /fragment/connections/{id}/edit for the saved Connection
+Then the provider select lists the same three options
+And only the Ollama option is selected
+```
+
 #### Scenario 20.24: The connection Edit form answers 404 for an unknown connection and opens no dialog
 
 ```gherkin
@@ -282,6 +294,16 @@ Given a fresh app state with a Connection named "Alpha"
 When the client edits that Connection with the same name "Alpha" and a changed model
 Then the response is a 200 with an empty body
 And a following GET /screen?parts=settings contains a Connection row named "Alpha" and the changed model
+```
+
+#### Scenario 20.60: Editing a Connection keeps its ceiling
+
+```gherkin
+Given a saved Connection whose ceiling is 8000 tokens
+When the client edits that Connection with a changed model
+Then the response is a 200 with an empty body
+And the stored Connection has the changed model
+And the stored Connection still has the ceiling of 8000 tokens
 ```
 
 #### Scenario 20.18: A failed connection edit answers non-2xx and carries the failure

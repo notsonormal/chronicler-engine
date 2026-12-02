@@ -780,3 +780,126 @@ async fn test_world_row_shows_a_shortened_description_http() {
         "the row does not show the end of a long description: {html}"
     );
 }
+
+/// A World form with the fields these tests vary: the rules text and the room
+/// image. `image` `None` leaves the field out of the form.
+fn world_form_with(key: &str, rules: &str, image: Option<&str>) -> String {
+    let mut pairs = vec![
+        ("key", key.to_string()),
+        ("name", "Form World".to_string()),
+        (
+            "description",
+            "A world for the form field tests.".to_string(),
+        ),
+        ("global_rules", rules.to_string()),
+        (
+            "map_json",
+            serde_json::to_string(&TestMap::single_room("start")).expect("map serializes"),
+        ),
+        ("scenarios_json", "[]".to_string()),
+    ];
+    if let Some(image) = image {
+        pairs.push(("default_room_image", image.to_string()));
+    }
+    serde_urlencoded::to_string(pairs).expect("world form body serializes")
+}
+
+/// The World with `key` as the application reads it back.
+fn world_read(
+    state: &chronicler_engine::adapters::driving::http::AppState,
+    key: &str,
+) -> WorldCard {
+    let (_world_id, card, _map) = state
+        .world_catalogue
+        .get_world(key)
+        .expect("get_world should succeed")
+        .expect("the world should exist");
+    card
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.21
+#[tokio::test]
+async fn test_world_rules_field_saves_one_rule_per_non_blank_line_http() {
+    let (app, state) = posture_world_app();
+    let rules = "a\n\n  b  \n";
+
+    let updated = post_form(
+        &app,
+        "/worlds/posture_world",
+        &world_form_with("posture_world", rules, None),
+    )
+    .await;
+    assert!(updated.status().is_success(), "the update should succeed");
+    assert_eq!(
+        world_read(&state, "posture_world").global_rules,
+        vec!["a".to_string(), "b".to_string()],
+        "an update keeps the trimmed non-blank lines, in order"
+    );
+
+    let created = post_form(
+        &app,
+        "/worlds",
+        &world_form_with("created_world", rules, None),
+    )
+    .await;
+    assert!(created.status().is_success(), "the create should succeed");
+    assert_eq!(
+        world_read(&state, "created_world").global_rules,
+        vec!["a".to_string(), "b".to_string()],
+        "a create keeps the trimmed non-blank lines, in order"
+    );
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.22
+#[tokio::test]
+async fn test_world_default_room_image_field_saves_a_path_and_drops_an_empty_value_http() {
+    let (app, state) = posture_world_app();
+
+    let with_path = post_form(
+        &app,
+        "/worlds/posture_world",
+        &world_form_with("posture_world", "", Some("/x.png")),
+    )
+    .await;
+    assert!(with_path.status().is_success());
+    assert_eq!(
+        world_read(&state, "posture_world").default_room_image,
+        Some("/x.png".to_string()),
+        "an update stores the path"
+    );
+
+    let with_empty = post_form(
+        &app,
+        "/worlds/posture_world",
+        &world_form_with("posture_world", "", Some("")),
+    )
+    .await;
+    assert!(with_empty.status().is_success());
+    assert_eq!(
+        world_read(&state, "posture_world").default_room_image,
+        None,
+        "an update with an empty value stores no image"
+    );
+
+    let created_with_path = post_form(
+        &app,
+        "/worlds",
+        &world_form_with("with_image", "", Some("/x.png")),
+    )
+    .await;
+    assert!(created_with_path.status().is_success());
+    assert_eq!(
+        world_read(&state, "with_image").default_room_image,
+        Some("/x.png".to_string()),
+        "a create stores the path"
+    );
+
+    let created_with_empty =
+        post_form(&app, "/worlds", &world_form_with("no_image", "", Some(""))).await;
+    assert!(created_with_empty.status().is_success());
+    assert_eq!(
+        world_read(&state, "no_image").default_room_image,
+        None,
+        "a create with an empty value stores no image"
+    );
+}

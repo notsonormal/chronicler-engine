@@ -1747,3 +1747,100 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
         "the Options call reads the Options slot"
     );
 }
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.45
+#[tokio::test]
+async fn test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only() {
+    use chronicler_engine::domain::model::settings::NarratorMode;
+
+    let _guard = SettingsTestGuard::new();
+    let app_state = TestAppBuilder::default_test().build_service();
+    let app = build_router(app_state.clone());
+
+    let cases: [(&str, &str, &[NarratorMode]); 4] = [
+        (
+            "Novel Only",
+            "&allowed_mode_novel=true",
+            &[NarratorMode::Novel],
+        ),
+        (
+            "IF Only",
+            "&allowed_mode_if=true",
+            &[NarratorMode::InteractiveFiction],
+        ),
+        (
+            "Both Flags",
+            "&allowed_mode_novel=true&allowed_mode_if=true",
+            &[NarratorMode::Novel, NarratorMode::InteractiveFiction],
+        ),
+        (
+            "No Flag",
+            "",
+            &[NarratorMode::Novel, NarratorMode::InteractiveFiction],
+        ),
+    ];
+    for (name, flags, expected) in cases {
+        let created = post_form(
+            &app,
+            "/prompt-presets",
+            &format!(
+                "name={}&instructions=Modes.&preset_type=system{flags}",
+                name.replace(' ', "+")
+            ),
+        )
+        .await;
+        assert_answers_nothing(created).await;
+        let id = preset_id_by_name(&app_state.prompt_preset_service, name);
+        let stored = app_state
+            .prompt_preset_service
+            .get_preset(&id)
+            .unwrap()
+            .expect("the created preset is stored");
+        let mut modes = stored.allowed_modes.clone();
+        modes.sort_by_key(|mode| mode.as_str());
+        let mut wanted = expected.to_vec();
+        wanted.sort_by_key(|mode| mode.as_str());
+        assert_eq!(modes, wanted, "{name}: the stored modes follow the flags");
+    }
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.46
+#[tokio::test]
+async fn test_each_list_of_the_panel_shows_the_presets_of_its_own_type() {
+    let _guard = SettingsTestGuard::new();
+    let app = TestAppBuilder::default_app();
+
+    for (preset_type, name) in [
+        ("system", "ListedSystemPreset"),
+        ("quantifier", "ListedQuantifierPreset"),
+        ("impersonate", "ListedImpersonatePreset"),
+        ("options", "ListedOptionsPreset"),
+    ] {
+        let created = post_form(
+            &app,
+            "/prompt-presets",
+            &format!("name={name}&instructions=Listed.&preset_type={preset_type}"),
+        )
+        .await;
+        assert_answers_nothing(created).await;
+    }
+
+    let panel = fetch_part(&app, "prompt-presets").await;
+    let names = [
+        ("System Prompts", "ListedSystemPreset"),
+        ("Quantifier Prompts", "ListedQuantifierPreset"),
+        ("Impersonate Prompts", "ListedImpersonatePreset"),
+        ("Options Prompts", "ListedOptionsPreset"),
+    ];
+    for (heading, own) in names {
+        let section = panel_section_html_slice(&panel, heading)
+            .unwrap_or_else(|| panic!("the panel holds the {heading} section: {panel}"));
+        for (_, listed) in names {
+            assert_eq!(
+                section.contains(listed),
+                listed == own,
+                "the {heading} section lists {own} only, not {listed}: {section}"
+            );
+        }
+    }
+}

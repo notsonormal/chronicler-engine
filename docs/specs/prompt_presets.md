@@ -537,3 +537,30 @@ Then the Narrator call carries a response length of 700 tokens, a temperature of
 And the Quantifier call carries a response length of 600 tokens, a temperature of 0.5 and the Game's id
 And the Options call carries a response length of 500 tokens
 ```
+
+### Create with one mode, and the four lists of the panel
+
+#### Scenario 21.45: A create that checks one mode saves the preset for that mode only
+
+```gherkin
+Given a fresh app state
+When the client POST /prompt-presets with preset_type="system" and allowed_mode_novel=true only
+Then the stored preset allows Novel and not Interactive Fiction
+When the client POST /prompt-presets with preset_type="system" and allowed_mode_if=true only
+Then the stored preset allows Interactive Fiction and not Novel
+When the client POST /prompt-presets with preset_type="system" and both flags true
+Then the stored preset allows both modes
+When the client POST /prompt-presets with preset_type="system" and no flag
+Then the stored preset allows both modes
+```
+
+#### Scenario 21.46: Each list of the panel shows the presets of its own type
+
+```gherkin
+Given a created System, Quantifier, Impersonate and Options preset, each with its own name
+When the client GET /screen?parts=prompt-presets
+Then the "System Prompts" section shows the name of the System preset
+And the "Quantifier Prompts" section shows the name of the Quantifier preset
+And the "Impersonate Prompts" section shows the name of the Impersonate preset
+And the "Options Prompts" section shows the name of the Options preset
+```

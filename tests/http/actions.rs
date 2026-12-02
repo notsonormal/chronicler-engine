@@ -924,6 +924,41 @@ async fn test_slash_command_bypasses_text_check_http() {
     );
 }
 
+// [docs/specs/actions.md] SCENARIO: 1.19
+#[tokio::test]
+async fn test_text_check_preview_lists_each_issue_with_its_kind_http() {
+    let settings = AppSettings {
+        text_check: TextCheckSettings {
+            mode: TextCheckMode::Spell,
+            enable_auto_check: true,
+            ignored_words: vec![],
+        },
+        ..Default::default()
+    };
+    let (app, _state) = app_with_model_and_settings(Arc::new(ScriptedModel::new()), settings);
+
+    let resp = post_action_check(&app, "look at the casle").await;
+    assert!(resp.status().is_success());
+    let body = response_body(resp).await;
+    assert!(
+        body.contains("text-check-preview"),
+        "plain input surfaces the text-check preview: {body}"
+    );
+    let issues = body
+        .split(r#"<div class="preview-issues">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</div>").next())
+        .unwrap_or_else(|| panic!("the preview holds the issue list: {body}"));
+    let issues = issues.trim();
+    assert!(
+        issues.starts_with(r#"<span class="issue-tag spell">"#)
+            && issues.ends_with("</span>")
+            && issues.matches("<span").count() == 1
+            && issues.contains("casle"),
+        "the preview lists the one spelling issue as a tag of the kind spell, with its message: {issues}"
+    );
+}
+
 // [docs/specs/actions.md] SCENARIO: 1.14
 #[tokio::test]
 async fn test_moving_narration_shows_the_room_it_arrives_in_http() {

@@ -756,3 +756,127 @@ async fn test_form_connection_test_hands_the_typed_provider_order_to_the_provide
         "a form test must not save the typed connection"
     );
 }
+
+/// The `<option>` tags of the provider select in a rendered connection form.
+fn provider_options_of(form: &str) -> Vec<String> {
+    let start = form
+        .find(r#"<select name="conn_provider""#)
+        .expect("the form holds the provider select");
+    let select = &form[start..];
+    let select = &select[..select.find("</select>").expect("the select closes")];
+    select
+        .split("<option")
+        .skip(1)
+        .map(|option| format!("<option{}", option.trim_end()))
+        .collect()
+}
+
+// [docs/specs/settings.md] SCENARIO: 20.59
+#[tokio::test]
+async fn test_connection_forms_list_the_providers_and_mark_the_stored_one() {
+    let _guard = SettingsTestGuard::new();
+    let mut connection = mock_connection("provider-conn", "llama3");
+    connection.provider = LlmBackendType::Ollama;
+    let settings = AppSettings {
+        connections: vec![connection],
+        narration_connection_id: "provider-conn".into(),
+        quantifier_connection_id: "provider-conn".into(),
+        ..AppSettings::default()
+    };
+    let (state, _storage) = TestAppBuilder::default_test()
+        .settings(settings)
+        .build_service_with_storage();
+    let app = build_router(state);
+
+    let add_form = fetch_body(&app, "/fragment/connections/new").await;
+    let added = provider_options_of(&add_form);
+    assert_eq!(
+        added.len(),
+        3,
+        "the add form lists three providers: {added:?}"
+    );
+    for (option, (value, label)) in added.iter().zip([
+        ("openrouter", "OpenRouter"),
+        ("opencode-go", "OpenCode Go"),
+        ("ollama", "Ollama"),
+    ]) {
+        assert!(
+            option.contains(&format!(r#"value="{value}""#)) && option.contains(label),
+            "the provider {value} is listed with its label in the offered order: {option}"
+        );
+    }
+    let added_selected: Vec<&String> = added
+        .iter()
+        .filter(|option| option.contains("selected"))
+        .collect();
+    assert_eq!(
+        added_selected.len(),
+        1,
+        "exactly one provider is selected in the add form: {added:?}"
+    );
+    assert!(
+        added_selected[0].contains(r#"value="openrouter""#),
+        "a new Connection starts on OpenRouter: {added:?}"
+    );
+
+    let edit_form = fetch_body(&app, "/fragment/connections/provider-conn/edit").await;
+    let edited = provider_options_of(&edit_form);
+    assert_eq!(
+        edited.len(),
+        3,
+        "the edit form lists three providers: {edited:?}"
+    );
+    let selected: Vec<&String> = edited
+        .iter()
+        .filter(|option| option.contains("selected"))
+        .collect();
+    assert_eq!(
+        selected.len(),
+        1,
+        "exactly one provider is selected: {edited:?}"
+    );
+    assert!(
+        selected[0].contains(r#"value="ollama""#),
+        "the selected provider is the stored one: {edited:?}"
+    );
+}
+
+// [docs/specs/settings.md] SCENARIO: 20.60
+#[tokio::test]
+async fn test_editing_a_connection_keeps_its_ceiling() {
+    let _guard = SettingsTestGuard::new();
+    let mut connection = mock_connection("ceiling-conn", "mock-model");
+    connection.max_tokens_ceiling = Some(8000);
+    let settings = AppSettings {
+        connections: vec![connection],
+        narration_connection_id: "ceiling-conn".into(),
+        quantifier_connection_id: "ceiling-conn".into(),
+        ..AppSettings::default()
+    };
+    let (state, _storage) = TestAppBuilder::default_test()
+        .settings(settings)
+        .build_service_with_storage();
+    let app = build_router(state.clone());
+
+    let response = post_form(
+        &app,
+        "/connections/ceiling-conn/edit",
+        "conn_name=Capped&conn_provider=mock&conn_model=changed-model&conn_api_key=&conn_base_url=",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let stored = state
+        .settings_service
+        .get_settings()
+        .expect("settings read should succeed");
+    let edited = stored
+        .find_connection("ceiling-conn")
+        .expect("the edited connection must still be stored");
+    assert_eq!(edited.model, "changed-model", "the edit saved");
+    assert_eq!(
+        edited.max_tokens_ceiling,
+        Some(8000),
+        "the form cannot set the ceiling, so the edit must keep it"
+    );
+}

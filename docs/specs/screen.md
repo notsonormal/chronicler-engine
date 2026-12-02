@@ -344,3 +344,13 @@ And the first line of each body is the sentence of its route
 And the second line holds the text of the rejection, which names Content-Type
 And the story log still holds every Message
 ```
+
+#### Scenario 45.25: The second line holds the whole text of a long rejection
+
+```gherkin
+Given an engine with an active Game
+When the client POST /history/{id} with an id that is 2000 letters and no number
+Then the response is a 400
+And the first line of the body is the sentence of its route
+And the second line holds the text of the rejection, which names the 2000 letters whole
+```

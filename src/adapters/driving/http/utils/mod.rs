@@ -13,6 +13,9 @@ pub mod view_mappers;
 pub mod view_models;
 
 #[cfg(test)]
+mod fragment_tests;
+
+#[cfg(test)]
 mod handler_helpers_tests;
 
 #[cfg(test)]

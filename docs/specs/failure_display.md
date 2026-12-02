@@ -38,6 +38,16 @@ When the client GET /screen?parts=settings
 Then the Connections sub-tab's warning marker stays empty
 ```
 
+#### Scenario 38.20: The failure banner marks only a failed role as degraded
+
+```gherkin
+Given an active Game whose newest Quantifier attempt carries an error message
+And whose newest Narrator attempt succeeded
+When the client GET /screen?parts=failure-banner
+Then the Details disclosure marks the Quantifier row as degraded
+And it marks no other row as degraded
+```
+
 #### Scenario 38.6: The header carries the game name only, and the Settings panel renders its own role health
 
 ```gherkin

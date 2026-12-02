@@ -254,3 +254,31 @@ When the client POST /worlds/{key}/delete
 Then the response status is "500 Internal Server Error"
 And the body carries the error fragment naming the storage failure
 ```
+
+### The rules and the room image of the World form
+
+#### Scenario 25.21: The rules field saves one rule for each non-blank line, trimmed
+
+```gherkin
+Given a seeded World with no rules
+When the client POST /worlds/{key} with a rules field of "a", a blank line, "  b  " and a trailing newline
+Then the response is a 200 with an empty body
+And the stored World holds the rules "a" and "b", in that order
+When the client POST /worlds with a new key and the same rules field
+Then the response is a 200 with an empty body
+And the new stored World holds the rules "a" and "b", in that order
+```
+
+#### Scenario 25.22: The default room image field saves a path and drops an empty value
+
+```gherkin
+Given a seeded World with no default room image
+When the client POST /worlds/{key} with a default room image field of "/x.png"
+Then the stored World holds the default room image "/x.png"
+When the client POST /worlds/{key} with an empty default room image field
+Then the stored World holds no default room image
+When the client POST /worlds with a new key and a default room image field of "/x.png"
+Then the new stored World holds the default room image "/x.png"
+When the client POST /worlds with another new key and an empty default room image field
+Then that stored World holds no default room image
+```

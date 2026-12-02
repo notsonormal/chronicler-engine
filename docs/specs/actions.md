@@ -386,6 +386,15 @@ Engine commands are the slash commands the dispatch layer itself handles —
 `/guide`, `/impersonate` and `/options`. An unknown slash command stays free
 text and is checked like ordinary player input.
 
+#### Scenario 1.19: The text-check preview lists each issue with its kind
+
+```gherkin
+Given a Game whose text check mode is Spell with auto-check enabled
+When the client POST /action/check with command="look at the casle"
+Then the response contains a text-check preview
+And the preview lists the spelling issue as an issue tag of the kind "spell", with its message
+```
+
 ### Confirm
 
 #### Scenario 1.13: Confirming a preview dispatches the command and answers nothing
