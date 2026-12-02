@@ -172,8 +172,10 @@ def render_status(
         lines.append(f"  Base: {record.base[:12]} (merge-base); copied files: {len(record.copied)}, deleted: {len(record.deleted)}")
     if record.files:
         lines.append(f"  Files: {', '.join(record.files)}")
-    if record.functions:
+    if record.functions and record.form == FORM_CHANGED:
         lines.append(f"  Changed functions: {len(record.functions)} (listed in {run_dir / RUN_FILE})")
+    elif record.functions:
+        lines.append(f"  Functions: {', '.join(record.functions)}")
     lines += [f"  Results: {run_dir}", f"  Log: {run_dir / LOG_FILE}"]
     tested = tested_mutants(outcomes_doc or {})
     # cargo-mutants counts its total_mutants as it goes; the listed count is the run's total.

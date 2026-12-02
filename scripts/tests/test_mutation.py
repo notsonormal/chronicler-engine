@@ -147,6 +147,15 @@ class ChangedFunctionTests(unittest.TestCase):
         self.assertEqual(self.selected(touched), [self.FILE_MUTANTS[4]])
 
 
+class FunctionArgsTests(unittest.TestCase):
+    def test_a_named_function_selects_its_mutants_in_every_file_and_no_other(self):
+        args = mutation.function_args(["LayerRenderer<'a>::cut_of"])
+        patterns = [re.compile(args[i + 1]) for i, arg in enumerate(args) if arg == "--re"]
+        names = ChangedFunctionTests.FILE_MUTANTS
+        selected = [name for name in names if any(pattern.search(name) for pattern in patterns)]
+        self.assertEqual(selected, names[:3] + names[5:])
+
+
 class CommandTests(unittest.TestCase):
     def test_a_test_run_is_in_place_serial_and_slot_safe(self):
         cmd = mutation.cargo_mutants_command(CONFIG, ["--file", "src/a.rs", "--re", "^x$"], Path("/r"))
@@ -212,6 +221,11 @@ class ParseArgsTests(unittest.TestCase):
         for argv in (["start", "--all", "--base", "x"], ["start", "--commit", "abc"]):
             with self.subTest(argv=argv), self.assertRaises(SystemExit), mock.patch("sys.stderr"):
                 mutation.parse_args(argv)
+
+    def test_function_needs_all(self):
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            mutation.parse_args(["start", "--function", "f"])
+        self.assertEqual(mutation.parse_args(["start", "--all", "--function", "f"]).function, ["f"])
 
 
 if __name__ == "__main__":

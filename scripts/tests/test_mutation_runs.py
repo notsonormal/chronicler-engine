@@ -143,37 +143,9 @@ class StatusTests(unittest.TestCase):
         self.assertIn("  Files: src/a.rs", lines)
         self.assertFalse(any(line.startswith("  Base") for line in lines))
 
-
-class StatusTests(unittest.TestCase):
-    def render(self, state: str, outcomes: dict | None = OUTCOMES, **changes) -> list[str]:
-        return mutation_runs.render_status(record(**changes), state, outcomes, CONFIG, Path("/r/run"))
-
-    def test_a_running_run_shows_progress_and_no_survivor_list(self):
-        lines = self.render("running")
-        self.assertIn("  Progress: 4 of 4 mutants tested (caught 1, missed 2, unviable 0, timeout 1)", lines)
-        self.assertFalse(any(line.startswith("Survivors") for line in lines))
-
-    def test_an_ended_run_lists_the_survivors_that_are_not_accepted(self):
-        lines = self.render("finished")
-        start = lines.index("Survivors: 1 (1 accepted, not listed)")
-        self.assertEqual(lines[start + 1], "  src/a.rs:9  drop_it: replace drop_it -> bool with false")
-        self.assertIn("  src/b.rs:4  slow: replace slow with ()", lines)
-        self.assertFalse(any("keep" in line for line in lines))
-
-    def test_the_total_is_the_listed_count_not_the_count_cargo_mutants_has_reached(self):
-        partial = {"total_mutants": 1, "outcomes": OUTCOMES["outcomes"][:2]}
-        lines = self.render("running", outcomes=partial, mutants=22)
-        self.assertIn("  Progress: 1 of 22 mutants tested (caught 0, missed 1, unviable 0, timeout 0)", lines)
-
-    def test_a_run_before_its_first_outcome_counts_from_the_record(self):
-        lines = self.render("running", outcomes=None)
-        self.assertIn("  Progress: 0 of 4 mutants tested (caught 0, missed 0, unviable 0, timeout 0)", lines)
-
-    def test_the_full_form_names_its_files_and_no_base(self):
-        lines = self.render("finished", form=mutation_runs.FORM_ALL, base=None, files=["src/a.rs"])
-        self.assertIn("  Form: all production code, commit aaaaaaaaaaaa", lines)
-        self.assertIn("  Files: src/a.rs", lines)
-        self.assertFalse(any(line.startswith("  Base") for line in lines))
+    def test_a_full_run_of_named_functions_names_them(self):
+        lines = self.render("finished", form=mutation_runs.FORM_ALL, base=None, functions=["A::f", "g"])
+        self.assertIn("  Functions: A::f, g", lines)
 
     def test_a_timeout_of_a_full_run_is_run_again_in_the_full_form(self):
         lines = self.render("finished", form=mutation_runs.FORM_ALL, base=None)

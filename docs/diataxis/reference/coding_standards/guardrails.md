@@ -146,6 +146,7 @@ jscpd then leaves the marked lines out of its report. A broken mark in a changed
 
 - `mutants start` tests the functions that the uncommitted and untracked changes touch, in `src/` only. For committed work on a branch, `--base <ref>` counts from the merge-base with that ref. It tests every mutant of each function that a changed line touches, not only the mutants on the changed lines. A change that touches no production function gets no run.
 - `mutants start --all` tests all production code of a commit (`--commit <sha>`, default `HEAD`). A full run takes about a day. Run it only when the owner asks.
+- `mutants start --all --file <file> --function <name>` tests only the named functions of a commit. It proves a test written for a survivor, because a change that adds only tests changes no function.
 - `mutants status` prints the progress. Once the run ends, it lists each survivor with its file and line, function and mutation.
 - `mutants stop` ends the run.
 

@@ -172,6 +172,11 @@ def file_args(globs: list[str]) -> list[str]:
     return [arg for glob in globs for arg in ("--file", glob)]
 
 
+def function_args(functions: list[str]) -> list[str]:
+    """One ``--re`` per function, which keeps its mutants in every selected file."""
+    return [arg for name in functions for arg in ("--re", mutant_name_regex(re.escape(name)))]
+
+
 def changed_function_args(touched: list[Mutant]) -> list[str]:
     """The selection of every mutant of each function that a mutant in ``touched`` lies in.
 
@@ -223,9 +228,12 @@ class Selection:
 def select_mutants(
     config: MutationConfig, worktree: Path, record: RunRecord, in_diff: Path | None
 ) -> Selection:
-    """The full form takes every mutant; the changed form every mutant of each touched function."""
+    """The full form takes every mutant of the named functions, or of all functions when it names
+    none; the changed form takes every mutant of each touched function."""
     args = file_args(record.files)
-    if in_diff is not None:
+    if in_diff is None:
+        args += function_args(record.functions)
+    else:
         touched = list_mutants(worktree, cargo_mutants_command(config, [*args, "--in-diff", str(in_diff)], None))
         record.functions = sorted({_function_label(mutant) for mutant in touched})
         if not touched:
@@ -367,6 +375,7 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
             target=str(target_dir.prepare_target_dir(worktree)),
             started=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             files=list(args.file),
+            functions=list(args.function),
         )
         run_dir.mkdir(parents=True)
         in_diff = None
@@ -527,6 +536,7 @@ def build_parser() -> argparse.ArgumentParser:
     start_parser.add_argument("--commit", default="HEAD", help="With --all: the commit to test (default HEAD).")
     start_parser.add_argument("--base", default=DEFAULT_BASE, help="Changed form: the ref whose merge-base the changes count from (default HEAD: the uncommitted changes).")
     start_parser.add_argument("--file", action="append", default=[], metavar="GLOB", help="Only the mutants of files matching GLOB (repeatable).")
+    start_parser.add_argument("--function", action="append", default=[], metavar="NAME", help="With --all: only the mutants of the function NAME, as cargo-mutants names it, for example TokenBudget::response_tokens (repeatable).")
     start_parser.add_argument("--list", action="store_true", help="Print the mutants and start nothing.")
     status_parser = sub.add_parser("status", help="Progress of the newest run, and its survivors once it ends.")
     status_parser.add_argument("--run", default=None, help="A run id from the results folder (default the newest).")
@@ -542,6 +552,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             parser.error("--base only applies to the changed form; --all tests a whole commit")
         if not args.all and args.commit != "HEAD":
             parser.error("--commit needs --all; the changed form tests the caller's HEAD and working tree")
+        if not args.all and args.function:
+            parser.error("--function needs --all; the changed form picks the changed functions itself")
     return args
 
 
