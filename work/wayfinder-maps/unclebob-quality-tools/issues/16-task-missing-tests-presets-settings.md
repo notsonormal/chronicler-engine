@@ -1,7 +1,7 @@
 # Task: write the missing tests for presets, setting defaults and seeding
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,7 +21,7 @@ Owner decision in [ticket 06](./06-grilling-mutation-testing-value.md), round 3 
 
 ## Work (2026-12-02)
 
-Status stays claimed until the owner and coordinator accept the proof. Line numbers are at `45504342`, the base of this branch. All 15 rows still exist at HEAD, so no row is dropped. The three `equivalent` rows of `world_defaults.rs` and the one of `settings_defaults.rs` are not missing-test rows and have no test.
+Line numbers are at `45504342`, the base of this branch. All 15 rows still exist at HEAD, so no row is dropped. The three `equivalent` rows of `world_defaults.rs` and the one of `settings_defaults.rs` are not missing-test rows and have no test.
 
 Each test sits beside the module whose decision it checks, at its public interface, with no visibility widened and no production code changed. A decision that a player sees through HTTP has a tier-1 test as well.
 

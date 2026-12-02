@@ -1,7 +1,7 @@
 # Task: write the missing tests for the HTTP forms, picker lists and headers
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,7 +21,7 @@ Owner decision in [ticket 06](./06-grilling-mutation-testing-value.md), round 3 
 
 ## Work (2026-12-02)
 
-Status stays `claimed` until the owner reads the proof. The code is at commit `5d97af0d` on branch `missing-tests-http` (working commit, not landed). No production code changed. Rows were found at `0c0a83d1`; every mutated line still exists at `45504342`, so no row is dropped. Line numbers of the asset are the same at HEAD, except that `update_world_handler` and `from_presets` lines moved by a few lines.
+The code is at commit `5d97af0d` on branch `missing-tests-http` (working commit, not landed). No production code changed. Rows were found at `0c0a83d1`; every mutated line still exists at `45504342`, so no row is dropped. Line numbers of the asset are the same at HEAD, except that `update_world_handler` and `from_presets` lines moved by a few lines.
 
 Each behaviour that a player sees through HTTP has a tier-1 test with a new scenario in `docs/specs/`. The two decisions of a module that no route shows have a unit test beside the module:
 
@@ -41,8 +41,8 @@ Each behaviour that a player sees through HTTP has a tier-1 test with a new scen
 | headers.rs:77 `is_failed` → `false` | same | No row is degraded, so the count of one fails. |
 | answer_words.rs:13:44 `*`→`+` | `tests/http/answer_words.rs` `test_a_long_rejection_reaches_the_second_line_whole` (scenario 45.25) | The read limit is 1088 bytes. The 2000-letter rejection of `/history/{id}` reads as empty, so the second line is missing. |
 | fragment.rs:19 `render_failure_response` → empty responses | F `test_a_template_that_fails_to_render_answers_500_with_the_template_error` | The answer is an empty 200, so the status check fails. |
-| prompt_presets handler:173 `\|\|`→`&&` in `save_preset_handler` | `tests/http/prompt_presets.rs` `test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only` (scenario 21.45) | A post with one flag stores both modes. The test runs the four flag cases. |
-| prompt_presets templates:83 `impersonate_cards` → `vec![]` | `tests/http/prompt_presets.rs` `test_each_list_of_the_panel_shows_the_presets_of_its_own_type` (scenario 21.46) | The Impersonate section lacks its preset name. |
+| prompt_presets handler:173 `\|\|`→`&&` in `save_preset_handler` | `tests/http/prompt_presets.rs` `test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only` (scenario 21.46) | A post with one flag stores both modes. The test runs the four flag cases. |
+| prompt_presets templates:83 `impersonate_cards` → `vec![]` | `tests/http/prompt_presets.rs` `test_each_list_of_the_panel_shows_the_presets_of_its_own_type` (scenario 21.47) | The Impersonate section lacks its preset name. |
 | settings handler:273 delete field `max_tokens_ceiling` | `tests/http/settings_connection_form.rs` `test_editing_a_connection_keeps_its_ceiling` (scenario 20.60) | The stored ceiling is `None`, not `Some(8000)`. |
 | worlds.rs:59 `global_rules_list` → `vec![]`, `vec![String::new()]`, `vec!["xyzzy"]` | `tests/http/worlds.rs` `test_world_rules_field_saves_one_rule_per_non_blank_line_http` (scenario 25.21) | The stored rules are not `["a", "b"]`, on update and on create. |
 | worlds.rs:61 delete `!` in `global_rules_list` | same | It keeps only the blank lines, so the rules are not `["a", "b"]`. The asset names a property test. An example with a blank line and a padded line kills it too, so I wrote no property test. |
@@ -56,7 +56,7 @@ Two points of the tests that differ from the asset text:
 - The add form of a Connection starts with OpenRouter selected. The asset says "the stored one is selected". Scenario 20.59 says it as it is.
 - The rejection of a path that is no number answers 400, not 422. The 422 of scenario 45.23 is for a form field. Scenario 45.25 says 400.
 
-Scenario numbers 20.59, 20.60, 21.45 and 21.46 are the next free numbers in this branch. Another branch that adds scenarios to `settings.md` or `prompt_presets.md` can use the same numbers. Renumber at merge.
+Scenario numbers: ticket 16 took 21.45 first, so the two `prompt_presets.md` scenarios of this ticket are 21.46 and 21.47 after the merge (2026-12-02).
 
 Checks: `python build.py --no-browser` passed (log `logs/build_20261202_031049_2596310.log`: 1777 tests passed, 239 guardrail tests passed).
 

@@ -540,7 +540,7 @@ And the Options call carries a response length of 500 tokens
 
 ### Create with one mode, and the four lists of the panel
 
-#### Scenario 21.45: A create that checks one mode saves the preset for that mode only
+#### Scenario 21.46: A create that checks one mode saves the preset for that mode only
 
 ```gherkin
 Given a fresh app state
@@ -554,7 +554,7 @@ When the client POST /prompt-presets with preset_type="system" and no flag
 Then the stored preset allows both modes
 ```
 
-#### Scenario 21.46: Each list of the panel shows the presets of its own type
+#### Scenario 21.47: Each list of the panel shows the presets of its own type
 
 ```gherkin
 Given a created System, Quantifier, Impersonate and Options preset, each with its own name

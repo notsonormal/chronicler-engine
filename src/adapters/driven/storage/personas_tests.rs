@@ -122,33 +122,6 @@ fn test_seed_persona_failure() {
     assert!(result.is_err());
 }
 
-#[test]
-fn test_a_stored_persona_sheet_reads_back_whole() {
-    let storage = Storage::new_in_memory();
-    let sheet = CharacterSheet {
-        name: "Ada".to_string(),
-        description: "tall".to_string(),
-        personality: "dry".to_string(),
-        scenario: "lost".to_string(),
-        example_dialogue: "Hm.".to_string(),
-        summary: Some("a wanderer".to_string()),
-        profile_image: Some("/profile/ada.png".to_string()),
-        headshot_image: Some("/headshot/ada.png".to_string()),
-    };
-    let card = PersonaCard {
-        key: "ada".to_string(),
-        sheet: sheet.clone(),
-        inventory: Vec::new(),
-    };
-    storage.seed_persona("ada", &card).unwrap();
-
-    let got = storage.get_persona("ada").unwrap().unwrap();
-    let listed = storage.list_personas().unwrap();
-
-    assert_eq!(got.sheet, sheet);
-    assert_eq!(listed[0].sheet, sheet);
-}
-
 fn test_persona_card(_id: &str, name: &str) -> PersonaCard {
     PersonaCard {
         key: format!("{}_key", name.to_lowercase()),

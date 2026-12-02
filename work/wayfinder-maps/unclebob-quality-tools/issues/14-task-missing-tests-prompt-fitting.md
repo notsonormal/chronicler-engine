@@ -27,7 +27,7 @@ Ticket 22's report (2026-11-30): in `assembler_tests.rs`, `test_a_prompt_that_ca
 
 ## Work (2026-11-29, moved 2026-12-01)
 
-Status stays claimed until the proof run with the mutation command of [ticket 19](./19-task-build-mutation-command.md) is read. The column "What kills it" names the assertion that each mutant fails. It comes from reading the code, not from a hand-run break. Line numbers are at `bc057a3c`. Ticket 22 changed none of the seven production files, so they are the same as at `5527e684`.
+The column "What kills it" names the assertion that each mutant fails. It comes from reading the code, not from a hand-run break. Line numbers are at `bc057a3c`. Ticket 22 changed none of the seven production files, so they are the same as at `5527e684`.
 
 Each test sits beside the module whose decision it checks, at that module's interface (rule 2 of `tests/STRATEGY.md`), with no visibility widened:
 

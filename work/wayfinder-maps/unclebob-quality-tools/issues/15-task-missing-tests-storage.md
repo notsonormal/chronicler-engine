@@ -1,7 +1,7 @@
 # Task: write the missing tests for Swipe state, Character and World storage
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -28,7 +28,7 @@ Rows were found at commit `0c0a83d1`. At HEAD (`45504342`) every row's line is s
 | `stories.rs` `active_swipe_index` with `Ok(0)` | `tests/storage/story_storage.rs` `tail_answers_the_state_of_the_active_swipe_of_the_message_before_the_last` | The first Message gets a Swipe 1 with another Room and becomes the active Swipe. A second Message follows. The tail must carry `SwipeAt { swipe: 1 }` and the Room of Swipe 1. `Ok(0)` gives Swipe 0. |
 | `models/character.rs` `from_row` `+`→`*` at 28, 29, 32 | `characters_tests.rs` `prop_a_stored_character_sheet_reads_back_whole` (property) | Eight words, each with its own tag in front, make a sheet. The sheet is seeded as a Character. `get_character` and `list_characters` must give the same sheet. A column read from the wrong place gives another text. |
 | `models/character.rs` `to_sheet` `delete !` at 46, 47 | the same property, and `characters_tests.rs` `test_a_stored_empty_summary_or_image_reads_as_none` | The property stores non-empty summary and image, so the mutant reads them as none. The example sets the three columns to `''` with SQL and reads none; `seed_character` itself stores empty text as NULL, so the example needs the SQL update. The row at line 48 (`headshot_image`) is killed by the same two tests. |
-| Persona side of the sheet round trip | `personas_tests.rs` `test_a_stored_persona_sheet_reads_back_whole` | An example round trip of a Persona sheet. The asset says only the Character round trip kills the `from_row` mutants (the Persona column index is the same under `+` and `*`). This test pins the Persona read. It kills no mutant of its own. |
+| Persona side of the sheet round trip | none | The test an agent wrote here caught no mutant, so the coordinator deleted it before landing (2026-12-02): a unit test earns its place only by catching a mutant no other test catches. |
 | `worlds.rs` `is_unique_violation` `true` (guard at `:207` and the function at `:229`) | `tests/storage/world_storage.rs` `test_create_world_failing_for_another_reason_is_a_database_error_not_a_duplicate` | A `RAISE(ABORT)` trigger on `worlds` makes the insert fail without a UNIQUE violation. The test expects `EngineError::Database` with context `Failed to write the world row`. The mutant answers `WorldAlreadyExists`. |
 | `plumbing.rs` `backfill_game_world_key` (step 12) | `plumbing_tests.rs` `test_v12_adds_the_world_key_to_an_old_games_table_and_backfills_it_from_the_world_name` | A hand-built `games` table without `world_key`, migrated to version 11. A game with a known world name and a game with an unknown one. After step 12 the first has the world's key and the second has `redmist_estate`. `Ok(())` leaves the column missing. `delete !` skips the `ALTER`. |
 | `plumbing.rs` `drop_world_starting_room` (step 14) | `plumbing_tests.rs` `test_v14_drops_the_starting_room_column_of_an_old_worlds_table_and_keeps_the_rows` | A `worlds` table that has `starting_room_id`, migrated from 13 to 14. The column must be gone and the row kept. |

@@ -1748,7 +1748,7 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.45
+// [docs/specs/prompt_presets.md] SCENARIO: 21.46
 #[tokio::test]
 async fn test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only() {
     use chronicler_engine::domain::model::settings::NarratorMode;
@@ -1804,7 +1804,7 @@ async fn test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only()
     }
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.46
+// [docs/specs/prompt_presets.md] SCENARIO: 21.47
 #[tokio::test]
 async fn test_each_list_of_the_panel_shows_the_presets_of_its_own_type() {
     let _guard = SettingsTestGuard::new();

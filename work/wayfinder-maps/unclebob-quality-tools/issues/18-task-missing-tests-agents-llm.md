@@ -1,7 +1,7 @@
 # Task: write the missing tests for the Agents, the Narrator, the LLM transport and the failure texts
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
