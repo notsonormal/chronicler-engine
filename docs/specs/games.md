@@ -234,6 +234,25 @@ And the active game's Options preset is the chosen one
 And a GET /screen?parts=games renders the Options select with that Options preset selected
 ```
 
+#### Scenario 20.61: The System, Quantifier and Impersonate pickers list the presets that allow the Game's mode and keep the selected one
+
+```gherkin
+Given an active Game in Novel mode
+And, for each of the System, Quantifier and Impersonate types, a preset that allows only Novel, a preset that allows only Interactive Fiction, and a preset that allows both modes
+When the Game selects the preset that allows both modes and the client GET /screen?parts=games
+Then the picker of that type lists the preset that allows only Novel and the preset that allows both modes
+And it does not list the preset that allows only Interactive Fiction
+And only the preset that allows both modes is selected
+And no option reads "(missing)"
+When the Game selects the preset that allows only Interactive Fiction and the client GET /screen?parts=games
+Then the picker of that type lists that preset, selected
+And it lists the preset that allows only Novel and the preset that allows both modes, not selected
+When the Game selects a preset id that no stored preset has and the client GET /screen?parts=games
+Then the first option of the picker reads "(missing) {id}" and is selected
+And the picker lists the preset that allows only Novel and the preset that allows both modes after it, not selected
+And it does not list the preset that allows only Interactive Fiction
+```
+
 #### Scenario 20.9: The games fragment lists only the games other than the active one
 
 ```gherkin

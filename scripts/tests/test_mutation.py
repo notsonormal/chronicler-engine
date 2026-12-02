@@ -14,6 +14,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import mutation  # noqa: E402
+import mutation_runs  # noqa: E402
 import mutation_worktree  # noqa: E402
 from mutation_config import Mutant, parse_config  # noqa: E402
 
@@ -116,17 +117,18 @@ def listed(name: str, function: str | None) -> Mutant:
     return Mutant.from_cargo_mutants(entry)
 
 
+FILE_MUTANTS = [
+    "src/assembler.rs:10:9: replace LayerRenderer<'a>::cut_of -> ReservedCut with Default::default()",
+    "src/assembler.rs:12:53: replace && with || in LayerRenderer<'a>::cut_of",
+    "src/assembler.rs:17:56: replace / with % in LayerRenderer<'a>::cut_of",
+    "src/assembler.rs:30:9: replace LayerRenderer<'a>::cut_of_all -> usize with 0",
+    "src/assembler.rs:31:12: replace + with - in LayerRenderer<'a>::cut_with_reserve",
+    "src/other.rs:17:56: replace / with % in LayerRenderer<'a>::cut_of",
+]
+
+
 class ChangedFunctionTests(unittest.TestCase):
     """A diff that touches line 12 of ``LayerRenderer<'a>::cut_of`` in assembler.rs."""
-
-    FILE_MUTANTS = [
-        "src/assembler.rs:10:9: replace LayerRenderer<'a>::cut_of -> ReservedCut with Default::default()",
-        "src/assembler.rs:12:53: replace && with || in LayerRenderer<'a>::cut_of",
-        "src/assembler.rs:17:56: replace / with % in LayerRenderer<'a>::cut_of",
-        "src/assembler.rs:30:9: replace LayerRenderer<'a>::cut_of_all -> usize with 0",
-        "src/assembler.rs:31:12: replace + with - in LayerRenderer<'a>::cut_with_reserve",
-        "src/other.rs:17:56: replace / with % in LayerRenderer<'a>::cut_of",
-    ]
 
     def selected(self, touched: list[dict]) -> list[str]:
         args = mutation.changed_function_args(touched)
@@ -134,26 +136,63 @@ class ChangedFunctionTests(unittest.TestCase):
         files = [args[i + 1] for i, arg in enumerate(args) if arg == "--file"]
         return [
             name
-            for name in self.FILE_MUTANTS
+            for name in FILE_MUTANTS
             if name.split(":")[0] in files and any(pattern.search(name) for pattern in patterns)
         ]
 
     def test_a_changed_line_selects_every_mutant_of_its_function_and_no_other(self):
-        touched = [listed(self.FILE_MUTANTS[1], "LayerRenderer<'a>::cut_of")]
-        self.assertEqual(self.selected(touched), self.FILE_MUTANTS[:3])
+        touched = [listed(FILE_MUTANTS[1], "LayerRenderer<'a>::cut_of")]
+        self.assertEqual(self.selected(touched), FILE_MUTANTS[:3])
 
     def test_a_mutant_outside_any_function_is_kept_by_its_name(self):
         touched = [listed("src/assembler.rs:31:12: replace + with - in LayerRenderer<'a>::cut_with_reserve", None)]
-        self.assertEqual(self.selected(touched), [self.FILE_MUTANTS[4]])
+        self.assertEqual(self.selected(touched), [FILE_MUTANTS[4]])
 
 
 class FunctionArgsTests(unittest.TestCase):
     def test_a_named_function_selects_its_mutants_in_every_file_and_no_other(self):
         args = mutation.function_args(["LayerRenderer<'a>::cut_of"])
         patterns = [re.compile(args[i + 1]) for i, arg in enumerate(args) if arg == "--re"]
-        names = ChangedFunctionTests.FILE_MUTANTS
+        names = FILE_MUTANTS
         selected = [name for name in names if any(pattern.search(name) for pattern in patterns)]
         self.assertEqual(selected, names[:3] + names[5:])
+
+
+def run_record(**changes) -> mutation_runs.RunRecord:
+    fields = dict(
+        run_id="20261129-120000-all", form=mutation_runs.FORM_ALL, commit="a" * 40, caller="/c",
+        worktree="/w", target="/t", started="2026-11-29T12:00:00+0000",
+    )
+    return mutation_runs.RunRecord(**{**fields, **changes})
+
+
+class RunRecordFieldTests(unittest.TestCase):
+    def test_a_full_run_selects_by_its_filter_and_leaves_the_changed_functions_empty(self):
+        record = run_record(function_filter=["Keep::it"])
+        with mock.patch.object(mutation, "list_mutants", return_value=[]) as lister:
+            selection = mutation.select_mutants(CONFIG, Path("/w"), record, None)
+        self.assertEqual(selection.args, mutation.function_args(["Keep::it"]))
+        self.assertEqual(lister.call_count, 1)
+        self.assertEqual(record.functions, [])
+
+    def test_a_changed_run_records_the_touched_functions_and_no_filter(self):
+        record = run_record(form=mutation_runs.FORM_CHANGED)
+        touched = [listed("src/a.rs:3:5: replace keep -> bool with true", "keep")]
+        with mock.patch.object(mutation, "list_mutants", return_value=touched):
+            mutation.select_mutants(CONFIG, Path("/w"), record, Path("/diff"))
+        self.assertEqual((record.functions, record.function_filter), (["src/a.rs: keep"], []))
+
+    def test_the_list_names_the_filter_of_a_full_run_not_changed_functions(self):
+        lines: list[str] = []
+        mutation._print_list(lines.append, run_record(function_filter=["Keep::it", "drop"]), [])
+        self.assertIn("Function filter: Keep::it, drop", lines)
+        self.assertFalse(any("Changed functions" in line for line in lines))
+
+    def test_the_list_counts_the_changed_functions_of_a_changed_run(self):
+        lines: list[str] = []
+        mutation._print_list(lines.append, run_record(functions=["src/a.rs: keep"]), [])
+        self.assertIn("Changed functions: 1", lines)
+        self.assertFalse(any("Function filter" in line for line in lines))
 
 
 class CommandTests(unittest.TestCase):

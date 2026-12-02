@@ -13,7 +13,7 @@ use chronicler_engine::application::prompt_preset_service::PromptPresetService;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::generation_parameters::GenerationParameters;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
+use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, NarratorMode};
 use chronicler_engine::test_support::TestPromptPreset;
 use chronicler_engine::test_support::empty_sqlite_storage;
 use chronicler_engine::test_support::{assert_answers_nothing, body_text};
@@ -658,8 +658,6 @@ async fn test_delete_default_preset_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.37
 #[tokio::test]
 async fn test_delete_refuses_a_preset_referenced_as_a_mode_default() {
-    use chronicler_engine::domain::model::settings::NarratorMode;
-
     let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     storage
@@ -705,8 +703,6 @@ async fn test_delete_refuses_a_preset_referenced_as_a_mode_default() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.37
 #[tokio::test]
 async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonate_slot() {
-    use chronicler_engine::domain::model::settings::NarratorMode;
-
     for preset_type in [PresetType::Quantifier, PresetType::Impersonate] {
         let _guard = SettingsTestGuard::new();
         let storage = Arc::new(empty_sqlite_storage());
@@ -1012,7 +1008,6 @@ async fn test_activate_missing_preset_returns_error() {
 #[tokio::test]
 async fn test_activate_refuses_preset_not_allowed_for_mode() {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-    use chronicler_engine::domain::model::settings::NarratorMode;
 
     let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
@@ -1048,7 +1043,6 @@ async fn test_activate_refuses_preset_not_allowed_for_mode() {
 #[tokio::test]
 async fn test_activate_if_only_preset_via_if_mode_populates_if_bundle() {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-    use chronicler_engine::domain::model::settings::NarratorMode;
 
     let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
@@ -1113,7 +1107,6 @@ async fn test_activate_if_only_preset_via_if_mode_populates_if_bundle() {
 #[tokio::test]
 async fn test_panel_gates_activation_buttons_by_allowed_modes() {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-    use chronicler_engine::domain::model::settings::NarratorMode;
 
     let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
@@ -1156,7 +1149,6 @@ async fn test_allowed_modes_duplicate_edit_save_chain_http() {
     let app = build_router(app_state.clone());
 
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-    use chronicler_engine::domain::model::settings::NarratorMode;
     storage
         .save_preset(&PromptPreset {
             id: "chain-source".to_string(),
@@ -1239,8 +1231,6 @@ async fn test_allowed_modes_duplicate_edit_save_chain_http() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.45
 #[tokio::test]
 async fn test_edit_form_checks_only_the_modes_the_preset_allows() {
-    use chronicler_engine::domain::model::settings::NarratorMode;
-
     let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     storage
@@ -1751,8 +1741,6 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.46
 #[tokio::test]
 async fn test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only() {
-    use chronicler_engine::domain::model::settings::NarratorMode;
-
     let _guard = SettingsTestGuard::new();
     let app_state = TestAppBuilder::default_test().build_service();
     let app = build_router(app_state.clone());

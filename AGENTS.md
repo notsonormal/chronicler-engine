@@ -390,7 +390,7 @@ tail -n 10 "$(sed -n 's/^Full build log: //p' tmp/build-<tag>.out | head -1)"
 | `python build.py browser` | The browser (Playwright) binary only | about 4 min |
 | `python build.py` | The full gate. It rewrites tracked files (fmt and the generated docs) | about 6 min |
 | `python build.py run` | The dev server | see `ENVIRONMENT.md` |
-| `python build.py mutants start` | Mutation testing of the changed functions (a full `--all` run only when the owner asks), detached. `mutants status` lists the survivors, `mutants stop` ends the run. Never a gate | About 30–60 s per mutant, after a 3 min baseline. A full run takes about a day |
+| `python build.py mutants start` | Mutation testing of the changed functions, detached. `--all` limited by `--file` or `--function` proves a test. An unlimited `--all` run (all production code) only when the owner asks. `mutants status` lists the survivors, `mutants stop` ends the run. Never a gate | About 30–60 s per mutant, after a 3 min baseline. A full run takes about a day |
 
 
 `python build.py --help` lists every subcommand and flag. Read `ENVIRONMENT.md` when a build is slow, waits for the build slot, or runs out of memory. It also says where the dev server keeps its DB and data.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -54,6 +55,10 @@ def record(**changes) -> mutation_runs.RunRecord:
     return mutation_runs.RunRecord(**fields)
 
 
+def full_record(run_id: str, **changes) -> mutation_runs.RunRecord:
+    return record(run_id=run_id, form=mutation_runs.FORM_ALL, base=None, **changes)
+
+
 OUTCOMES = {
     "total_mutants": 4,
     "outcomes": [
@@ -77,15 +82,62 @@ class RunRecordTests(unittest.TestCase):
         saved.save(self.root)
         self.assertEqual(mutation_runs.RunRecord.load(self.root), saved)
 
-    def test_each_form_keeps_its_own_newest_runs(self):
-        full = [f"202611{day:02}-000000-all" for day in range(1, 6)]
-        changed = [f"202611{day:02}-120000-changed" for day in range(1, 13)]
-        removed = mutation_runs.runs_to_remove(sorted(full + changed))
-        self.assertEqual(removed, sorted(full[:2] + changed[:2]))
+    def test_a_record_with_no_function_filter_loads_with_none(self):
+        # A record of the changed form, written before the filter had its own field.
+        saved = record(functions=["src/a.rs: keep"])
+        saved.save(self.root)
+        data = json.loads((self.root / mutation_runs.RUN_FILE).read_text())
+        del data["function_filter"]
+        (self.root / mutation_runs.RUN_FILE).write_text(json.dumps(data))
+        loaded = mutation_runs.RunRecord.load(self.root)
+        self.assertEqual((loaded.functions, loaded.function_filter), (["src/a.rs: keep"], []))
+
+    def test_an_old_full_run_record_reads_its_functions_as_the_filter(self):
+        record(form=mutation_runs.FORM_ALL, base=None, function_filter=["A::f"]).save(self.root)
+        data = json.loads((self.root / mutation_runs.RUN_FILE).read_text())
+        del data["function_filter"]
+        data["functions"] = ["A::f"]
+        (self.root / mutation_runs.RUN_FILE).write_text(json.dumps(data))
+        loaded = mutation_runs.RunRecord.load(self.root)
+        self.assertEqual((loaded.functions, loaded.function_filter), ([], ["A::f"]))
+
+    def test_each_retention_group_keeps_its_own_newest_runs(self):
+        full = [full_record(f"202611{day:02}-000000-all") for day in range(1, 6)]
+        short = [record(run_id=f"202611{day:02}-120000-changed") for day in range(1, 13)]
+        removed = mutation_runs.runs_to_remove(full + short)
+        self.assertEqual(removed, sorted([r.run_id for r in full[:2]] + [r.run_id for r in short[:2]]))
 
     def test_ten_short_runs_do_not_push_out_a_full_run(self):
-        ids = ["20261101-000000-all"] + [f"202611{day:02}-000000-changed" for day in range(2, 14)]
-        self.assertNotIn("20261101-000000-all", mutation_runs.runs_to_remove(ids))
+        full = full_record("20261101-000000-all")
+        short = [record(run_id=f"202611{day:02}-000000-changed") for day in range(2, 12)]
+        self.assertEqual(mutation_runs.runs_to_remove([full, *short]), [])
+
+    def test_a_scoped_full_run_counts_with_the_short_runs_and_not_with_the_full_ones(self):
+        scoped = [
+            full_record(f"202611{day:02}-000000-all", files=["src/a.rs"] if day % 2 else [], function_filter=[] if day % 2 else ["f"])
+            for day in range(1, 5)
+        ]
+        full = [full_record(f"202612{day:02}-000000-all") for day in range(1, 4)]
+        short = [record(run_id=f"202611{day:02}-120000-changed") for day in range(10, 17)]
+        removed = mutation_runs.runs_to_remove([*scoped, *full, *short])
+        # 4 scoped + 7 changed = 11 short runs: the oldest one goes. The 3 unscoped full runs stay.
+        self.assertEqual(removed, ["20261101-000000-all"])
+
+    def test_an_unscoped_full_run_is_pushed_out_after_three_newer_ones(self):
+        full = [full_record(f"202611{day:02}-000000-all") for day in range(1, 5)]
+        self.assertEqual(mutation_runs.runs_to_remove(full), ["20261101-000000-all"])
+
+    def test_the_store_removes_the_old_runs_by_their_records(self):
+        store = mutation_runs.RunStore(self.root)
+        for day in range(1, 5):
+            run_id = f"202611{day:02}-000000-all"
+            (store.runs / run_id).mkdir(parents=True)
+            full_record(run_id).save(store.runs / run_id)
+        short_id = "20261101-120000-changed"
+        (store.runs / short_id).mkdir(parents=True)
+        record(run_id=short_id).save(store.runs / short_id)
+        store.remove_old_runs()
+        self.assertEqual(store.run_ids(), ["20261101-120000-changed", "20261102-000000-all", "20261103-000000-all", "20261104-000000-all"])
 
     def test_run_ids_are_the_run_folders_oldest_first(self):
         for run_id in ("20261129-120000-all", "20261128-120000-changed"):
@@ -143,9 +195,15 @@ class StatusTests(unittest.TestCase):
         self.assertIn("  Files: src/a.rs", lines)
         self.assertFalse(any(line.startswith("  Base") for line in lines))
 
-    def test_a_full_run_of_named_functions_names_them(self):
-        lines = self.render("finished", form=mutation_runs.FORM_ALL, base=None, functions=["A::f", "g"])
-        self.assertIn("  Functions: A::f, g", lines)
+    def test_a_full_run_of_named_functions_names_them_as_its_filter(self):
+        lines = self.render("finished", form=mutation_runs.FORM_ALL, base=None, function_filter=["A::f", "g"])
+        self.assertIn("  Function filter: A::f, g", lines)
+        self.assertFalse(any(line.startswith("  Changed functions") for line in lines))
+
+    def test_a_changed_run_counts_its_changed_functions_and_has_no_filter(self):
+        lines = self.render("finished", functions=["src/a.rs: keep", "src/a.rs: add"])
+        self.assertIn("  Changed functions: 2 (listed in /r/run/run.json)", lines)
+        self.assertFalse(any("Function filter" in line for line in lines))
 
     def test_a_timeout_of_a_full_run_is_run_again_in_the_full_form(self):
         lines = self.render("finished", form=mutation_runs.FORM_ALL, base=None)

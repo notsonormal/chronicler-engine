@@ -274,11 +274,15 @@ And the new stored World holds the rules "a" and "b", in that order
 ```gherkin
 Given a seeded World with no default room image
 When the client POST /worlds/{key} with a default room image field of "/x.png"
-Then the stored World holds the default room image "/x.png"
+Then the response is a 200 with an empty body
+And the stored World holds the default room image "/x.png"
 When the client POST /worlds/{key} with an empty default room image field
-Then the stored World holds no default room image
+Then the response is a 200 with an empty body
+And the stored World holds no default room image
 When the client POST /worlds with a new key and a default room image field of "/x.png"
-Then the new stored World holds the default room image "/x.png"
+Then the response is a 200 with an empty body
+And the new stored World holds the default room image "/x.png"
 When the client POST /worlds with another new key and an empty default room image field
-Then that stored World holds no default room image
+Then the response is a 200 with an empty body
+And that stored World holds no default room image
 ```

@@ -232,7 +232,7 @@ def select_mutants(
     none; the changed form takes every mutant of each touched function."""
     args = file_args(record.files)
     if in_diff is None:
-        args += function_args(record.functions)
+        args += function_args(record.function_filter)
     else:
         touched = list_mutants(worktree, cargo_mutants_command(config, [*args, "--in-diff", str(in_diff)], None))
         record.functions = sorted({_function_label(mutant) for mutant in touched})
@@ -308,6 +308,8 @@ def _function_label(mutant: Mutant) -> str:
 
 
 def _print_list(echo, record: RunRecord, mutants: list[Mutant]) -> None:
+    if record.function_filter:
+        echo(f"Function filter: {', '.join(record.function_filter)}")
     if record.functions:
         echo(f"Changed functions: {len(record.functions)}")
         for label in record.functions:
@@ -375,7 +377,7 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
             target=str(target_dir.prepare_target_dir(worktree)),
             started=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             files=list(args.file),
-            functions=list(args.function),
+            function_filter=list(args.function),
         )
         run_dir.mkdir(parents=True)
         in_diff = None

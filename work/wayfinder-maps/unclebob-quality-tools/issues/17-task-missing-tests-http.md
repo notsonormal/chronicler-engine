@@ -23,19 +23,18 @@ Owner decision in [ticket 06](./06-grilling-mutation-testing-value.md), round 3 
 
 The code is at commit `5d97af0d` on branch `missing-tests-http` (working commit, not landed). No production code changed. Rows were found at `0c0a83d1`; every mutated line still exists at `45504342`, so no row is dropped. Line numbers of the asset are the same at HEAD, except that `update_world_handler` and `from_presets` lines moved by a few lines.
 
-Each behaviour that a player sees through HTTP has a tier-1 test with a new scenario in `docs/specs/`. The two decisions of a module that no route shows have a unit test beside the module:
+Each behaviour that a player sees through HTTP has a tier-1 test with a new scenario in `docs/specs/`. The one decision of a module that no route shows has a unit test beside the module:
 
-- `V`: `src/adapters/driving/http/view_models_tests.rs` (property test of the preset picker).
 - `F`: `src/adapters/driving/http/utils/fragment_tests.rs` (new file, registered in `utils/mod.rs`).
 
 | Asset row (mutant) | Test | What kills it |
 |---|---|---|
 | view_models.rs:52 `providers` → `vec![]` | `tests/http/settings_connection_form.rs` `test_connection_forms_list_the_providers_and_mark_the_stored_one` (scenario 20.59) | The select has no options, so `added.len() == 3` fails. |
 | view_models.rs:57 `==`→`!=` in `providers` | same | The add form selects two providers, not only OpenRouter, and the edit form does not select Ollama. |
-| view_models.rs:95:44 `\|\|`→`&&` in `presets` | V `prop_a_preset_picker_lists_the_presets_that_allow_the_mode_and_the_selected_one` | A preset that allows the mode but is not selected drops out, so the exact list of (value, label) pairs differs. |
-| view_models.rs:95:52 `==`→`!=` in `presets` | V, same property | A selected preset that the mode disallows drops out and shows as `(missing) id` at the front, so the list differs. |
-| view_models.rs:115:12 delete `!` in `from_presets` | V, same property | Adds a `(missing)` duplicate when the selected preset is present, and omits the entry when it is gone. |
-| view_models.rs:115:44 `==`→`!=` in `from_presets` | V, same property | Same: the `(missing)` entry depends on the `any` test. |
+| view_models.rs:95:44 `\|\|`→`&&` in `presets` | `tests/http/games_fragment.rs` `test_the_preset_pickers_list_the_presets_of_the_mode_and_keep_the_selected_one_http` (scenario 20.61) | A preset that allows the mode but is not selected drops out of the picker, so the Novel-only preset is not listed. |
+| view_models.rs:95:52 `==`→`!=` in `presets` | same | A preset that the mode disallows is listed, and a selected one that the mode disallows drops out and shows as `(missing) id`. |
+| view_models.rs:115:12 delete `!` in `from_presets` | same | Adds a `(missing)` entry when the selected preset is present, and omits it when the selected id names no preset. |
+| view_models.rs:115:44 `==`→`!=` in `from_presets` | same | Same: the `(missing)` entry depends on the `any` test. |
 | view_models.rs:190 `from_check_result` → `vec![]` | `tests/http/actions.rs` `test_text_check_preview_lists_each_issue_with_its_kind_http` (scenario 1.19) | The preview has no `issue-tag spell` span, so the check on the issue list fails. It uses the real Harper checker, as scenario 1.12 does. |
 | headers.rs:77 `is_failed` → `true` | `tests/http/failure_display.rs` `test_failure_banner_marks_only_the_failed_role_as_degraded` (scenario 38.20) | All five rows read as degraded, so the count of one fails. |
 | headers.rs:77 `is_failed` → `false` | same | No row is degraded, so the count of one fails. |
@@ -60,9 +59,16 @@ Scenario numbers: ticket 16 took 21.45 first, so the two `prompt_presets.md` sce
 
 Checks: `python build.py --no-browser` passed (log `logs/build_20261202_031049_2596310.log`: 1777 tests passed, 239 guardrail tests passed).
 
+## Review follow-up (2026-12-02)
+
+- The property test of the preset picker is gone. It copied the production filter, so it checked the code against itself. The picker feeds the System, Quantifier and Impersonate selects of the Game posture form, which the player sees, so scenario 20.61 in `docs/specs/games.md` now states it, and `tests/http/games_fragment.rs` `test_the_preset_pickers_list_the_presets_of_the_mode_and_keep_the_selected_one_http` covers it.
+- Scenarios 25.21, 25.22 and 20.60 say "200 with an empty body", and their tests now check it with `assert_answers_nothing`. Scenario 25.22 now says it too.
+- `fragment_tests.rs` lost `test_a_template_that_renders_answers_200_with_its_html`: no mutant depends on it alone.
+
 ## Proof (2026-12-02)
 
 The tests change no production function, so I used the full form limited to the functions of the rows.
 
 - Run `20261202-040637-all` (commit `5d97af0d`): 44 tested, 31 caught, 0 missed, 13 unviable, 0 timeouts. Survivors: none. Every row above is in its list.
 - Run `20261202-043250-all` (commit `5d97af0d`): the whole of `utils/answer_words.rs`, because the row at line 13 is a `const` that has no function name. 34 tested, 26 caught, 0 missed, 8 unviable, 0 timeouts. Survivors: none, so no mutant outside the rows survived. Both mutants of line 13:44 are caught.
+- Run `20261202-051247-all` (commit `432ad5c4`, after the review follow-up): the full form limited to `SelectOptionView::presets`, `SelectOptionView::from_presets` and `Narrator::narrate` in `view_models.rs` and `narrator.rs`. 11 tested, 8 caught, 0 missed, 3 unviable, 0 timeouts. Survivors: none. The four `view_models.rs` rows of the picker (95:44, 95:52, 115:12, 115:44) and `narrate`'s `delete field max_tokens` (152:21) are caught.

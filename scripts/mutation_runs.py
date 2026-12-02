@@ -4,7 +4,8 @@ Each run has one folder under ``<root>/runs/``, named ``<start time>-<form>``. I
 record (``run.json``, written by ``start``), the end record (``end.json``, written by the runner
 when the run ends) and cargo-mutants' own ``mutants.out/``. The root is
 ``$CHRONICLER_MUTANTS_ROOT``, else ``$XDG_STATE_HOME/chronicler-mutants``, else
-``~/.local/state/chronicler-mutants``. The newest runs of each form are kept, the rest removed.
+``~/.local/state/chronicler-mutants``. The newest runs of each retention group are kept, the rest
+removed.
 """
 
 from __future__ import annotations
@@ -21,8 +22,11 @@ from mutation_config import MutationConfig, Mutant
 ROOT_ENV = "CHRONICLER_MUTANTS_ROOT"
 FORM_CHANGED = "changed"
 FORM_ALL = "all"
-# A full run takes about a day; ten short runs must not push it out.
-KEEP_RUNS = {FORM_CHANGED: 10, FORM_ALL: 3}
+# A run of all production code takes about a day; ten short runs must not push it out. A full-form
+# run limited by ``--file`` or ``--function`` is as short as a changed run, so it counts with them.
+GROUP_SHORT = "short"
+GROUP_UNSCOPED_FULL = "unscoped full"
+KEEP_RUNS = {GROUP_SHORT: 10, GROUP_UNSCOPED_FULL: 3}
 
 RUN_FILE = "run.json"
 END_FILE = "end.json"
@@ -49,6 +53,9 @@ class RunRecord:
     copied: dict[str, str] = field(default_factory=dict)
     deleted: list[str] = field(default_factory=list)
     files: list[str] = field(default_factory=list)
+    # The caller's ``--function`` names (full form).
+    function_filter: list[str] = field(default_factory=list)
+    # The functions that the changed lines touch (changed form).
     functions: list[str] = field(default_factory=list)
     mutants: int = 0
     runner_pid: int | None = None
@@ -56,9 +63,18 @@ class RunRecord:
     def save(self, run_dir: Path) -> None:
         write_json(run_dir / RUN_FILE, dataclasses.asdict(self))
 
+    @property
+    def retention_group(self) -> str:
+        scoped = bool(self.files or self.function_filter)
+        return GROUP_UNSCOPED_FULL if self.form == FORM_ALL and not scoped else GROUP_SHORT
+
     @classmethod
     def load(cls, run_dir: Path) -> RunRecord:
-        return cls(**json.loads((run_dir / RUN_FILE).read_text()))
+        data = json.loads((run_dir / RUN_FILE).read_text())
+        if "function_filter" not in data and data.get("form") == FORM_ALL:
+            # Before the filter had its own field, a full run kept its names in ``functions``.
+            data["function_filter"] = data.pop("functions", [])
+        return cls(**data)
 
 
 def write_json(path: Path, data: dict) -> None:
@@ -82,16 +98,12 @@ def results_root() -> Path:
     return Path(state) / "chronicler-mutants"
 
 
-def run_form(run_id: str) -> str:
-    return run_id.rsplit("-", 1)[-1]
-
-
-def runs_to_remove(ids: list[str]) -> list[str]:
-    """``ids`` oldest first. Each form keeps its own newest ``KEEP_RUNS``."""
+def runs_to_remove(records: list[RunRecord]) -> list[str]:
+    """Each retention group keeps its newest ``KEEP_RUNS`` runs; the ids come back sorted."""
     removed = []
-    for form, keep in KEEP_RUNS.items():
-        of_form = [run_id for run_id in ids if run_form(run_id) == form]
-        removed += of_form[:-keep] if len(of_form) > keep else []
+    for group, keep in KEEP_RUNS.items():
+        of_group = sorted(r.run_id for r in records if r.retention_group == group)
+        removed += of_group[:-keep] if len(of_group) > keep else []
     return sorted(removed)
 
 
@@ -113,7 +125,13 @@ class RunStore:
         return sorted(p.name for p in self.runs.iterdir() if (p / RUN_FILE).is_file())
 
     def remove_old_runs(self) -> None:
-        for run_id in runs_to_remove(self.run_ids()):
+        records = []
+        for run_id in self.run_ids():
+            try:
+                records.append(RunRecord.load(self.run_dir(run_id)))
+            except (OSError, ValueError, TypeError):
+                continue
+        for run_id in runs_to_remove(records):
             shutil.rmtree(self.run_dir(run_id), ignore_errors=True)
 
 
@@ -172,10 +190,10 @@ def render_status(
         lines.append(f"  Base: {record.base[:12]} (merge-base); copied files: {len(record.copied)}, deleted: {len(record.deleted)}")
     if record.files:
         lines.append(f"  Files: {', '.join(record.files)}")
-    if record.functions and record.form == FORM_CHANGED:
+    if record.function_filter:
+        lines.append(f"  Function filter: {', '.join(record.function_filter)}")
+    if record.functions:
         lines.append(f"  Changed functions: {len(record.functions)} (listed in {run_dir / RUN_FILE})")
-    elif record.functions:
-        lines.append(f"  Functions: {', '.join(record.functions)}")
     lines += [f"  Results: {run_dir}", f"  Log: {run_dir / LOG_FILE}"]
     tested = tested_mutants(outcomes_doc or {})
     # cargo-mutants counts its total_mutants as it goes; the listed count is the run's total.

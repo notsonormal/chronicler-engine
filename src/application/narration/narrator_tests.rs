@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::narration::{NarrationValues, Narrated, Narrator};
-use crate::application::prompting::token_budget::{TokenBudget, MAX_CONTEXT_TOKENS};
+use crate::application::prompting::token_budget::{
+    estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
+};
 use crate::application::prompting::{CharacterContext, PromptAssembler};
 use crate::domain::model::agent::Role;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
@@ -646,11 +648,20 @@ fn test_the_response_length_is_clamped_to_the_room_the_prompt_leaves() {
 
     narrate_with(&model, &case, &preset(), small_window).expect("a narration is a result");
 
-    let sent = prompt_of(&model).settings.max_tokens;
-    let room_after_the_input_budget = 2048 - 512 - 256;
+    let call = prompt_of(&model);
+    let tokens_of = |part: &PromptPart| estimate_tokens(&part.text) + MESSAGE_OVERHEAD_TOKENS;
+    let system_tokens = tokens_of(&call.parts[0]);
+    let tokens_after_system: usize = call.parts[1..].iter().map(tokens_of).sum();
+    let room_the_prompt_leaves = small_window
+        .response_tokens(system_tokens, tokens_after_system)
+        .expect("the prompt fits the window");
     assert!(
-        (1..=room_after_the_input_budget).contains(&sent),
-        "the call asks for {sent} tokens, which is more than the window leaves after the input budget and the safety margin ({room_after_the_input_budget})"
+        room_the_prompt_leaves < small_window.max_tokens,
+        "the window must clamp the asked length, or the test shows nothing: {room_the_prompt_leaves}"
+    );
+    assert_eq!(
+        call.settings.max_tokens, room_the_prompt_leaves,
+        "the call sends the clamped length, not the asked one"
     );
 }
 

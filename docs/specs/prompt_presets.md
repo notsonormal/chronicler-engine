@@ -418,7 +418,7 @@ And storage reports the copy's allowed_modes as ["novel", "interactive_fiction"]
 #### Scenario 21.45: The edit form checks only the modes the preset allows
 
 ```gherkin
-Given a fresh app state with a system preset whose allowed_modes is ["novel"]
+Given a fresh app state with a system preset that allows only the Novel mode
 When the client GET /fragment/prompt-presets/{id}/edit
 Then the edit form renders the allowed_mode_novel checkbox checked
 And it renders the allowed_mode_if checkbox unchecked

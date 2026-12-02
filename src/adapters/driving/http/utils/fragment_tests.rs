@@ -21,12 +21,6 @@ struct BrokenTemplate {
     value: Unwritable,
 }
 
-#[derive(Template)]
-#[template(source = "<p>{{ value }}</p>", ext = "html")]
-struct WorkingTemplate {
-    value: &'static str,
-}
-
 #[tokio::test]
 async fn test_a_template_that_fails_to_render_answers_500_with_the_template_error() {
     let response = render_response(&BrokenTemplate { value: Unwritable });
@@ -37,12 +31,4 @@ async fn test_a_template_that_fails_to_render_answers_500_with_the_template_erro
         body.starts_with(r#"<div class="error-message">"#) && body.contains("Template error: "),
         "the body is the error fragment that names the template error: {body}"
     );
-}
-
-#[tokio::test]
-async fn test_a_template_that_renders_answers_200_with_its_html() {
-    let response = render_response(&WorkingTemplate { value: "fine" });
-
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(body_text(response).await, "<p>fine</p>");
 }

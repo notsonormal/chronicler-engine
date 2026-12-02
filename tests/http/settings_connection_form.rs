@@ -17,7 +17,9 @@ use chronicler_engine::TestAppBuilder;
 use crate::SettingsTestGuard;
 use crate::support::app_wiring::long_story_app;
 use crate::support::http_fixtures::mock_connection;
-use crate::support::http_requests::{fetch_body, post_action, post_form, wait_settled, fetch_part};
+use crate::support::http_requests::{
+    assert_answers_nothing, fetch_body, post_action, post_form, wait_settled, fetch_part,
+};
 
 /// One Mock connection serving both roles, so the production graph can resolve
 /// its eager boot check.
@@ -864,7 +866,7 @@ async fn test_editing_a_connection_keeps_its_ceiling() {
         "conn_name=Capped&conn_provider=mock&conn_model=changed-model&conn_api_key=&conn_base_url=",
     )
     .await;
-    assert_eq!(response.status(), StatusCode::OK);
+    assert_answers_nothing(response).await;
 
     let stored = state
         .settings_service

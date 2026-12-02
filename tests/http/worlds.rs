@@ -11,7 +11,7 @@ use chronicler_engine::test_support::{TestAppBuilder, TestMap, empty_sqlite_stor
 
 use crate::support::http_fixtures::world_form_body;
 use crate::support::http_requests::{
-    fetch_body, post_form, post_form_with_hx, response_body, fetch_part,
+    assert_answers_nothing, fetch_body, post_form, post_form_with_hx, response_body, fetch_part,
 };
 use crate::support::http_assertions::assert_option_selected;
 
@@ -829,7 +829,7 @@ async fn test_world_rules_field_saves_one_rule_per_non_blank_line_http() {
         &world_form_with("posture_world", rules, None),
     )
     .await;
-    assert!(updated.status().is_success(), "the update should succeed");
+    assert_answers_nothing(updated).await;
     assert_eq!(
         world_read(&state, "posture_world").global_rules,
         vec!["a".to_string(), "b".to_string()],
@@ -842,7 +842,7 @@ async fn test_world_rules_field_saves_one_rule_per_non_blank_line_http() {
         &world_form_with("created_world", rules, None),
     )
     .await;
-    assert!(created.status().is_success(), "the create should succeed");
+    assert_answers_nothing(created).await;
     assert_eq!(
         world_read(&state, "created_world").global_rules,
         vec!["a".to_string(), "b".to_string()],
@@ -861,7 +861,7 @@ async fn test_world_default_room_image_field_saves_a_path_and_drops_an_empty_val
         &world_form_with("posture_world", "", Some("/x.png")),
     )
     .await;
-    assert!(with_path.status().is_success());
+    assert_answers_nothing(with_path).await;
     assert_eq!(
         world_read(&state, "posture_world").default_room_image,
         Some("/x.png".to_string()),
@@ -874,7 +874,7 @@ async fn test_world_default_room_image_field_saves_a_path_and_drops_an_empty_val
         &world_form_with("posture_world", "", Some("")),
     )
     .await;
-    assert!(with_empty.status().is_success());
+    assert_answers_nothing(with_empty).await;
     assert_eq!(
         world_read(&state, "posture_world").default_room_image,
         None,
@@ -887,7 +887,7 @@ async fn test_world_default_room_image_field_saves_a_path_and_drops_an_empty_val
         &world_form_with("with_image", "", Some("/x.png")),
     )
     .await;
-    assert!(created_with_path.status().is_success());
+    assert_answers_nothing(created_with_path).await;
     assert_eq!(
         world_read(&state, "with_image").default_room_image,
         Some("/x.png".to_string()),
@@ -896,7 +896,7 @@ async fn test_world_default_room_image_field_saves_a_path_and_drops_an_empty_val
 
     let created_with_empty =
         post_form(&app, "/worlds", &world_form_with("no_image", "", Some(""))).await;
-    assert!(created_with_empty.status().is_success());
+    assert_answers_nothing(created_with_empty).await;
     assert_eq!(
         world_read(&state, "no_image").default_room_image,
         None,

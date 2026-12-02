@@ -145,8 +145,9 @@ jscpd then leaves the marked lines out of its report. A broken mark in a changed
 `python build.py mutants` runs cargo-mutants (`scripts/mutation.py`). It changes the production code one small step at a time, and runs the tests against each change, which is a mutant. A mutant that no test catches is a survivor. The command is never part of the full gate or of any other build step, and a survivor never fails a build.
 
 - `mutants start` tests the functions that the uncommitted and untracked changes touch, in `src/` only. For committed work on a branch, `--base <ref>` counts from the merge-base with that ref. It tests every mutant of each function that a changed line touches, not only the mutants on the changed lines. A change that touches no production function gets no run.
-- `mutants start --all` tests all production code of a commit (`--commit <sha>`, default `HEAD`). A full run takes about a day. Run it only when the owner asks.
-- `mutants start --all --file <file> --function <name>` tests only the named functions of a commit. It proves a test written for a survivor, because a change that adds only tests changes no function.
+- `mutants start --all` with no `--file` and no `--function` tests all production code of a commit (`--commit <sha>`, default `HEAD`). This unlimited run takes about a day. Run it only when the owner asks.
+- `mutants start --all --file <glob>` and `mutants start --all --function <name>` limit the full form. Each flag is optional and repeatable. `--function` alone selects the named functions in every file, and `--file` alone selects every function of the matching files. Both together select the named functions of the matching files. A run limited this way is short. It proves a test written for a survivor, because a change that adds only tests changes no function. The owner need not ask for it.
+- `mutants` keeps the newest 10 short runs (changed runs and limited full runs together) and the newest 3 unlimited full runs.
 - `mutants status` prints the progress. Once the run ends, it lists each survivor with its file and line, function and mutation.
 - `mutants stop` ends the run.
 

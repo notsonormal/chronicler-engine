@@ -3,9 +3,11 @@
 use axum::{body::Body, http::Request, http::StatusCode};
 use tower::util::ServiceExt;
 
-use chronicler_engine::test_support::active_game_of;
+use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
-use chronicler_engine::test_support::TestAppBuilder;
+use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
+use chronicler_engine::domain::model::settings::NarratorMode;
+use chronicler_engine::test_support::{active_game_of, set_game_config_row, TestAppBuilder};
 
 use crate::support::http_assertions::assert_option_selected;
 use crate::support::http_requests::{fetch_body, response_body, fetch_part};
@@ -292,4 +294,163 @@ async fn test_new_game_form_has_no_form_when_no_world_exists() {
         "the body says that no World is available: {html}"
     );
     assert!(!html.contains("<form"), "the body has no form: {html}");
+}
+
+fn picker_preset(
+    preset_type: PresetType,
+    id: &str,
+    allowed_modes: Vec<NarratorMode>,
+) -> PromptPreset {
+    PromptPreset {
+        id: id.to_string(),
+        name: format!("Name of {id}"),
+        instructions: Some("Instructions.".to_string()),
+        allowed_modes,
+        preset_type,
+        ..PromptPreset::default()
+    }
+}
+
+/// The options of the select with this id: (value, label, selected), in order.
+fn options_of_select(html: &str, select_id: &str) -> Vec<(String, String, bool)> {
+    let start = html
+        .find(&format!(r#"id="{select_id}""#))
+        .unwrap_or_else(|| panic!("the select {select_id} must render: {html}"));
+    let select = &html[start..];
+    let select = &select[..select.find("</select>").expect("the select closes")];
+    select
+        .split("<option value=\"")
+        .skip(1)
+        .map(|option| {
+            let (value, rest) = option.split_once('"').expect("the option has a value");
+            let (attributes, rest) = rest.split_once('>').expect("the option tag closes");
+            let label = rest.split_once("</option>").expect("the option closes").0;
+            (
+                value.to_string(),
+                label.to_string(),
+                attributes.contains("selected"),
+            )
+        })
+        .collect()
+}
+
+fn select_in_stored_game(
+    state: &chronicler_engine::adapters::driving::http::AppState,
+    storage: &Storage,
+    preset_type: PresetType,
+    id: &str,
+) {
+    let mut game = storage
+        .get_game(active_game_of(state).0)
+        .expect("the Game row reads back")
+        .expect("the Game exists");
+    game.set_active_preset_id(preset_type, id.to_string());
+    set_game_config_row(storage, &game);
+}
+
+/// Whether the option is listed, and if so whether it is selected.
+fn listed_selected(options: &[(String, String, bool)], id: &str) -> Option<bool> {
+    options
+        .iter()
+        .find(|(value, _, _)| value == id)
+        .map(|(_, _, selected)| *selected)
+}
+
+// [docs/specs/games.md] SCENARIO: 20.61
+#[tokio::test]
+async fn test_the_preset_pickers_list_the_presets_of_the_mode_and_keep_the_selected_one_http() {
+    let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
+    let app = build_router(state.clone());
+    let pickers = [
+        (PresetType::System, "game-system-preset"),
+        (PresetType::Quantifier, "game-quantifier-preset"),
+        (PresetType::Impersonate, "game-impersonate-preset"),
+    ];
+    for (preset_type, select_id) in pickers {
+        let id = |kind: &str| format!("{select_id}_{kind}");
+        let (novel_only, if_only, both_modes) = (id("novel_only"), id("if_only"), id("both_modes"));
+        for (preset_id, modes) in [
+            (&novel_only, vec![NarratorMode::Novel]),
+            (&if_only, vec![NarratorMode::InteractiveFiction]),
+            (
+                &both_modes,
+                vec![NarratorMode::Novel, NarratorMode::InteractiveFiction],
+            ),
+        ] {
+            state
+                .prompt_preset_service
+                .save_preset(&picker_preset(preset_type, preset_id, modes))
+                .expect("save the preset");
+        }
+
+        select_in_stored_game(&state, &storage, preset_type, &both_modes);
+        let options = options_of_select(&fetch_part(&app, "games").await, select_id);
+        assert_eq!(
+            listed_selected(&options, &novel_only),
+            Some(false),
+            "{select_id} lists the Novel-only preset: {options:?}"
+        );
+        assert_eq!(
+            listed_selected(&options, &both_modes),
+            Some(true),
+            "{select_id} selects the preset of both modes: {options:?}"
+        );
+        assert_eq!(
+            listed_selected(&options, &if_only),
+            None,
+            "{select_id} hides the Interactive-Fiction-only preset: {options:?}"
+        );
+        assert_eq!(
+            options.iter().filter(|(_, _, selected)| *selected).count(),
+            1,
+            "{select_id} selects one option: {options:?}"
+        );
+        assert!(
+            options
+                .iter()
+                .all(|(_, label, _)| !label.contains("(missing)")),
+            "{select_id} shows no missing entry for a stored selection: {options:?}"
+        );
+
+        select_in_stored_game(&state, &storage, preset_type, &if_only);
+        let options = options_of_select(&fetch_part(&app, "games").await, select_id);
+        assert_eq!(
+            listed_selected(&options, &if_only),
+            Some(true),
+            "{select_id} keeps a selected preset that the mode does not allow: {options:?}"
+        );
+        assert_eq!(
+            listed_selected(&options, &novel_only),
+            Some(false),
+            "{select_id} lists the Novel-only preset unselected: {options:?}"
+        );
+        assert_eq!(
+            listed_selected(&options, &both_modes),
+            Some(false),
+            "{select_id} lists the preset of both modes unselected: {options:?}"
+        );
+
+        select_in_stored_game(&state, &storage, preset_type, "gone");
+        let options = options_of_select(&fetch_part(&app, "games").await, select_id);
+        assert_eq!(
+            options.first(),
+            Some(&("gone".to_string(), "(missing) gone".to_string(), true)),
+            "{select_id} puts the missing selection first, selected: {options:?}"
+        );
+        assert_eq!(
+            listed_selected(&options, &novel_only),
+            Some(false),
+            "{select_id} lists the Novel-only preset after it: {options:?}"
+        );
+        assert_eq!(
+            listed_selected(&options, &both_modes),
+            Some(false),
+            "{select_id} lists the preset of both modes after it: {options:?}"
+        );
+        assert_eq!(
+            listed_selected(&options, &if_only),
+            None,
+            "{select_id} hides the Interactive-Fiction-only preset: {options:?}"
+        );
+    }
 }

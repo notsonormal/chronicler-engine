@@ -251,16 +251,6 @@ fn kept_of_failed_answer(body: &str) -> String {
 }
 
 #[test]
-fn test_a_failed_answer_of_600_bytes_keeps_its_first_500_and_a_cut_mark() {
-    let body = "a".repeat(600);
-
-    assert_eq!(
-        kept_of_failed_answer(&body),
-        format!("{}...", "a".repeat(500))
-    );
-}
-
-#[test]
 fn test_a_failed_answer_of_exactly_500_bytes_stays_whole() {
     let body = "b".repeat(500);
 
