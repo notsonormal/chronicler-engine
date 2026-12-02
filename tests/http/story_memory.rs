@@ -443,7 +443,7 @@ async fn test_a_later_cut_gives_the_writer_the_last_entry_and_only_the_uncovered
 
 // [docs/specs/story_memory.md] SCENARIO: 46.11
 #[tokio::test]
-async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling() {
+async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_names_the_game() {
     const CEILING: u32 = 700;
     const { assert!(CEILING < MEMORY_WRITER_ANSWER_TOKENS) };
     let model = Arc::new(
@@ -468,6 +468,11 @@ async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling() {
     assert_eq!(
         capped.settings.max_tokens, CEILING,
         "the writer call asks for the ceiling, not the answer size of a writer call"
+    );
+    assert_eq!(
+        capped.settings.game,
+        Some(story.game),
+        "the writer call names the Game, so the provider keeps one session for it"
     );
 }
 

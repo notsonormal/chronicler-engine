@@ -83,3 +83,22 @@ fn apply_suggestions_skips_out_of_bounds_spans() {
     ];
     assert_eq!(apply_suggestions("hello", &lints), "world");
 }
+
+#[test]
+fn apply_suggestions_applies_an_empty_span_lint_as_an_insertion() {
+    let lints = [lint_with(
+        Span::new(3, 3),
+        Suggestion::ReplaceWith(vec!['X']),
+    )];
+    assert_eq!(apply_suggestions("hello", &lints), "helXlo");
+}
+
+#[test]
+fn apply_suggestions_skips_an_inverted_span_and_applies_the_rest() {
+    let inverted = Span { start: 4, end: 2 };
+    let lints = [
+        lint_with(inverted, Suggestion::ReplaceWith(vec!['X'])),
+        lint_with(Span::new(0, 1), Suggestion::ReplaceWith(vec!['J'])),
+    ];
+    assert_eq!(apply_suggestions("hello", &lints), "Jello");
+}

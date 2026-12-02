@@ -608,6 +608,53 @@ fn test_a_continue_answers_the_input_that_ends_the_window() {
 }
 
 #[test]
+fn test_a_continue_whose_input_left_the_history_still_sends_that_input() {
+    let fixture = Fixture::new();
+    let mut ends_in_input = fixture.history.clone();
+    ends_in_input.push(StoryRow {
+        id: 2,
+        text: "I wait.".to_string(),
+        message_type: MessageType::Input,
+        ..default_story_row(MessageType::Input)
+    });
+    let no_history_space = TokenBudget {
+        max_history_tokens: 0,
+        ..TokenBudget::fallback()
+    };
+    let case = fixture.narration(&ends_in_input, "");
+    let model = Arc::new(ScriptedModel::new().narration("Narration."));
+
+    narrate_with(&model, &case, &preset(), no_history_space).expect("a narration is a result");
+
+    let user = prompt_of(&model).user_prompt();
+    assert!(
+        user.contains("<PlayerInput>\nI wait.\n</PlayerInput>"),
+        "the history keeps no entry, so the Input that ends the window goes in as the Player Input: {user}"
+    );
+}
+
+#[test]
+fn test_the_response_length_is_clamped_to_the_room_the_prompt_leaves() {
+    let fixture = Fixture::new();
+    let small_window = TokenBudget {
+        max_context_tokens: 2048,
+        max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
+        max_tokens: 2000,
+    };
+    let case = fixture.narration(&fixture.history, TYPED_INPUT);
+    let model = Arc::new(ScriptedModel::new().narration("Narration."));
+
+    narrate_with(&model, &case, &preset(), small_window).expect("a narration is a result");
+
+    let sent = prompt_of(&model).settings.max_tokens;
+    let room_after_the_input_budget = 2048 - 512 - 256;
+    assert!(
+        (1..=room_after_the_input_budget).contains(&sent),
+        "the call asks for {sent} tokens, which is more than the window leaves after the input budget and the safety margin ({room_after_the_input_budget})"
+    );
+}
+
+#[test]
 fn test_a_continue_after_a_narration_has_an_empty_user_message() {
     let fixture = Fixture::new();
     let after_narration = fixture.narration(&fixture.history, "");

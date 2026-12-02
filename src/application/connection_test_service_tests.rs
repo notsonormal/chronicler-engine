@@ -153,3 +153,58 @@ fn test_provider_failure_propagates_and_records_nothing() {
         "a failed connection test must not write a forensic row"
     );
 }
+
+struct RecordingProvider {
+    seen: Arc<std::sync::Mutex<Vec<CallSettings>>>,
+}
+
+impl LlmProvider for RecordingProvider {
+    fn model(&self) -> &str {
+        "recording-model"
+    }
+
+    fn name(&self) -> &str {
+        "Recording"
+    }
+
+    fn complete(
+        &self,
+        agent_name: &str,
+        _prompt: &[PromptPart],
+        settings: &CallSettings,
+    ) -> Result<LlmCallResult, LlmCallFailure> {
+        self.seen
+            .lock()
+            .expect("the recording lock")
+            .push(settings.clone());
+        Ok(LlmCallResult {
+            text: "ok".to_string(),
+            stopped_at_limit: false,
+            raw_request_json: String::new(),
+            raw_response_json: String::new(),
+            backend_name: self.name().to_string(),
+            model_name: self.model().to_string(),
+            agent_name: agent_name.to_string(),
+        })
+    }
+}
+
+#[test]
+fn test_the_probe_asks_the_provider_for_eight_tokens() {
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let provider_seen = Arc::clone(&seen);
+    let (service, _storage) = make_service(Arc::new(move |_config: &LlmConnection| {
+        Arc::new(RecordingProvider {
+            seen: Arc::clone(&provider_seen),
+        }) as Arc<dyn LlmProvider>
+    }));
+
+    run_saved(&service).expect("the probe passes");
+
+    let seen = seen.lock().expect("the recording lock");
+    assert_eq!(seen.len(), 1, "one probe call");
+    assert_eq!(
+        seen[0].max_tokens, 8,
+        "a short answer is all the probe needs"
+    );
+}

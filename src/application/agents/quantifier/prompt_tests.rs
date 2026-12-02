@@ -193,3 +193,44 @@ fn test_quantifier_prompt_builder_all_rooms() {
     assert!(system.contains("Entrance"));
     assert!(system.contains("Library"));
 }
+
+fn system_prompt_with(override_text: Option<&str>) -> String {
+    let room = make_room();
+    let all_characters = vec![make_character("carla", "Carla")];
+    let context = QuantifierPromptContext {
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &[],
+            recent_history: &[],
+            persona: &TestPersona::standard(),
+        },
+        all_known_characters: &all_characters,
+        all_rooms: &[],
+        latest_message: "I look around.",
+        quantifier_prompt_override: override_text.map(str::to_string),
+    };
+    QuantifierPromptBuilder::new(&context).build().0
+}
+
+#[test]
+fn test_the_override_text_and_the_character_list_are_one_blank_line_apart() {
+    let system = system_prompt_with(Some("Report who is present."));
+
+    assert_eq!(
+        system,
+        "Report who is present.\n\n\
+         <available_character_ids>\n  <Character id=\"carla\" name=\"Carla\"/>\n</available_character_ids>\n\n\
+         <available_rooms>\n</available_rooms>\n"
+    );
+}
+
+#[test]
+fn test_a_prompt_without_an_override_starts_with_the_character_list() {
+    let system = system_prompt_with(None);
+
+    assert_eq!(
+        system,
+        "<available_character_ids>\n  <Character id=\"carla\" name=\"Carla\"/>\n</available_character_ids>\n\n\
+         <available_rooms>\n</available_rooms>\n"
+    );
+}

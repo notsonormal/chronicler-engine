@@ -87,6 +87,12 @@ fn test_llm_error_string_maps_user_facing_messages() {
             "LLM Error: the model spent its whole token budget before writing an answer",
         ),
         (
+            EngineError::Llm(LlmFailure::AnswerTooLong {
+                raw_response: "{}".to_string(),
+            }),
+            "LLM Error: the answer is longer than its size limit (finish_reason: length)",
+        ),
+        (
             EngineError::Llm(LlmFailure::Http {
                 status: 503,
                 body: "unavailable".to_string(),
@@ -271,5 +277,16 @@ fn test_engine_error_display_not_found_variants() {
     assert!(
         err.to_string().contains("Message not found: 7"),
         "got: {err}"
+    );
+}
+
+#[test]
+fn test_answer_too_long_display_names_the_size_limit() {
+    let err = LlmFailure::AnswerTooLong {
+        raw_response: "{}".to_string(),
+    };
+    assert_eq!(
+        err.to_string(),
+        "LLM answer is longer than its size limit (finish_reason: length)"
     );
 }

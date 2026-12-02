@@ -75,6 +75,7 @@ Given a Game whose story is longer than the history space of its Connection
 And a Narration Connection whose ceiling is 700 tokens, under the answer size of a writer call
 When the client sends POST /action with command="look"
 Then the story memory writer call carries a response length of 700 tokens
+And the call names the Game
 ```
 
 #### Scenario 46.13: One cut writes at most one history space of the Messages that left
