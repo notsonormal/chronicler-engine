@@ -728,6 +728,44 @@ fn the_options_failure_only_write_with_no_dock_row_leaves_no_offered_set() {
 }
 
 #[test]
+fn tail_answers_the_state_of_the_active_swipe_of_the_message_before_the_last() {
+    let storage = chronicler_engine::test_support::empty_sqlite_storage();
+    let (game_id, first_id) = game_with_message(&storage, "Story", "first text", "room1");
+    let second_swipe = SwipeAt {
+        message: first_id,
+        swipe: 1,
+    };
+    storage
+        .transaction(game_id, tx_token(), |tx| {
+            tx.insert_swipe(
+                second_swipe,
+                &narration_swipe("first text, swiped", state_in("room_swiped")),
+            )?;
+            tx.set_active_swipe(second_swipe)
+        })
+        .expect("the swipe unit should succeed");
+    add_message(&storage, game_id, "second text", "room2");
+
+    let tail = storage
+        .stories()
+        .tail(game_id)
+        .expect("the story read should succeed")
+        .expect("the story holds a Message");
+    let (at, state) = tail
+        .state_before_last
+        .expect("the Message before the last carries its state");
+
+    assert_eq!(
+        at, second_swipe,
+        "the state comes with the active Swipe, not Swipe 0"
+    );
+    assert_eq!(
+        state.movement.current_room_id, "room_swiped",
+        "the state before the last Message is the state of its active Swipe"
+    );
+}
+
+#[test]
 fn the_active_swipe_of_a_message_reads_back() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
     let (game_id, message_id) = game_with_message(&storage, "Story", "text", "room1");

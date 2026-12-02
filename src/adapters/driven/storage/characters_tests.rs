@@ -1,3 +1,6 @@
+use proptest::prelude::*;
+
+use crate::adapters::driven::storage::db::DbPool;
 use crate::domain::model::character::{CharacterSheet, CharacterCard};
 use crate::domain::model::map::MapDef;
 use crate::domain::model::world::WorldCard;
@@ -111,6 +114,76 @@ fn test_seed_character_failure() {
     let card = test_character_card("fail_char", "Fail Character");
     let result = storage.seed_character(1, &card);
     assert!(result.is_err());
+}
+
+/// A sheet of eight fields from eight words, each with its own tag in front, so a column
+/// read from the wrong place gives another text.
+fn distinct_sheet(words: &[String]) -> CharacterSheet {
+    CharacterSheet {
+        name: format!("name {}", words[0]),
+        description: format!("description {}", words[1]),
+        personality: format!("personality {}", words[2]),
+        scenario: format!("scenario {}", words[3]),
+        example_dialogue: format!("example {}", words[4]),
+        summary: Some(format!("summary {}", words[5])),
+        profile_image: Some(format!("/profile/{}.png", words[6])),
+        headshot_image: Some(format!("/headshot/{}.png", words[7])),
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(24))]
+
+    #[test]
+    fn prop_a_stored_character_sheet_reads_back_whole(
+        words in prop::collection::vec("[a-z]{1,12}", 8),
+    ) {
+        let (storage, world_id) = storage_with_world();
+        let sheet = distinct_sheet(&words);
+        let card = CharacterCard {
+            sheet: sheet.clone(),
+            ..test_character_card("sheet_char", "unused")
+        };
+        storage.seed_character(world_id, &card).unwrap();
+
+        let got = storage.get_character(world_id, "sheet_char").unwrap().unwrap();
+        let listed = storage.list_characters(world_id).unwrap();
+
+        prop_assert_eq!(&got.sheet, &sheet);
+        prop_assert_eq!(&listed[0].sheet, &sheet);
+    }
+}
+
+#[test]
+fn test_a_stored_empty_summary_or_image_reads_as_none() {
+    let pool = DbPool::new(":memory:").unwrap();
+    let storage = Storage::new_sqlite(pool.clone());
+    let (world_card, map) = test_world_data();
+    let world_id = storage.seed_world(&world_card, &map).unwrap();
+    let card = CharacterCard {
+        sheet: distinct_sheet(&["a", "b", "c", "d", "e", "f", "g", "h"].map(String::from)),
+        ..test_character_card("empty_char", "unused")
+    };
+    storage.seed_character(world_id, &card).unwrap();
+    pool.conn()
+        .execute(
+            "UPDATE characters SET summary = '', profile_image = '', headshot_image = ''",
+            [],
+        )
+        .unwrap();
+
+    let got = storage
+        .get_character(world_id, "empty_char")
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(got.sheet.summary, None);
+    assert_eq!(got.sheet.profile_image, None);
+    assert_eq!(got.sheet.headshot_image, None);
+    assert_eq!(
+        got.sheet.description, "description b",
+        "the rest of the sheet is kept"
+    );
 }
 
 /// A `Storage` holding one World, the parent row a Character's foreign key needs.

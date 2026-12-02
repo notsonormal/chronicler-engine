@@ -892,3 +892,83 @@ fn test_v35_runs_over_a_database_that_already_has_the_table() {
         .unwrap();
     assert_eq!(version, 35);
 }
+
+#[test]
+fn test_v12_adds_the_world_key_to_an_old_games_table_and_backfills_it_from_the_world_name() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute(
+        "CREATE TABLE games (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            world_name TEXT NOT NULL DEFAULT 'default',
+            name TEXT NOT NULL DEFAULT 'Unnamed',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )",
+        [],
+    )
+    .unwrap();
+    migrate_up_to(&conn, 11).unwrap();
+    assert!(
+        !columns_of(&conn, "games").contains(&"world_key".to_string()),
+        "the old games table has no world_key before step 12"
+    );
+    conn.execute(
+        "INSERT INTO worlds (key, name, created_at, updated_at) \
+         VALUES ('old_world', 'Old World', 't', 't')",
+        [],
+    )
+    .unwrap();
+    for (name, world_name) in [("known", "Old World"), ("unknown", "Lost World")] {
+        conn.execute(
+            "INSERT INTO games (world_name, name, created_at, updated_at) VALUES (?1, ?2, 't', 't')",
+            [world_name, name],
+        )
+        .unwrap();
+    }
+
+    migrate_up_to(&conn, 12).unwrap();
+
+    let world_key_of = |game: &str| -> String {
+        conn.query_row("SELECT world_key FROM games WHERE name = ?1", [game], |r| {
+            r.get(0)
+        })
+        .unwrap()
+    };
+    assert_eq!(
+        world_key_of("known"),
+        "old_world",
+        "the key of the named world"
+    );
+    assert_eq!(
+        world_key_of("unknown"),
+        "redmist_estate",
+        "a world name that matches no world takes the default key"
+    );
+}
+
+#[test]
+fn test_v14_drops_the_starting_room_column_of_an_old_worlds_table_and_keeps_the_rows() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, 13).unwrap();
+    conn.execute(
+        "ALTER TABLE worlds ADD COLUMN starting_room_id TEXT NOT NULL DEFAULT 'start'",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO worlds (key, name, created_at, updated_at) VALUES ('w', 'World', 't', 't')",
+        [],
+    )
+    .unwrap();
+
+    migrate_up_to(&conn, 14).unwrap();
+
+    assert!(
+        !columns_of(&conn, "worlds").contains(&"starting_room_id".to_string()),
+        "step 14 drops the starting room column"
+    );
+    let name: String = conn
+        .query_row("SELECT name FROM worlds WHERE key = 'w'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(name, "World", "the world rows survive the drop");
+}

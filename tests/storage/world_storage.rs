@@ -398,6 +398,35 @@ fn test_create_world_duplicate_key_refused() {
 }
 
 #[test]
+fn test_create_world_failing_for_another_reason_is_a_database_error_not_a_duplicate() {
+    let pool = DbPool::new(":memory:").expect("in-memory db should open");
+    let storage = Storage::new_sqlite(pool.clone());
+    pool.conn()
+        .execute(
+            "CREATE TRIGGER refuse_worlds BEFORE INSERT ON worlds \
+             BEGIN SELECT RAISE(ABORT, 'insert refused'); END",
+            [],
+        )
+        .expect("the trigger should be created");
+
+    let result = storage.create_world(
+        &make_test_world("fresh", "Fresh"),
+        &make_test_map("fresh_map", "Fresh Map"),
+    );
+
+    assert!(
+        matches!(
+            &result,
+            Err(EngineError::Database {
+                context: "Failed to write the world row",
+                ..
+            })
+        ),
+        "a failure that is not a duplicate key stays a database error, got: {result:?}"
+    );
+}
+
+#[test]
 fn test_create_world_after_delete_does_not_reuse_id() {
     let storage = Storage::new_in_memory();
 
