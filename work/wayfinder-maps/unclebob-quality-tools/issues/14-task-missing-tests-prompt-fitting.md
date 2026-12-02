@@ -78,7 +78,7 @@ Counts: 25 rows are covered and 1 row is dropped. 13 tests are new:
 Defects in production code: none fixed. `sanitize_for_prompt` and `scan_filtered_block` guard their reads (`i + 1 < len`, `k + 1 < len`), so the lone-`{` panic exists only under the mutants. Two findings needed a design choice:
 
 - The oversized user half above, decided as it is.
-- Open: the overflow guard measures the prompt once, before it drops anything. So the rounding of the Messages it drops stays counted, and it can drop one Message more than a fresh measure would need. The property pins this measure as it is.
+- Moved to [ticket 23](./23-grilling-overflow-guard-drops-one-too-many.md): the overflow guard measures the prompt once, before it drops anything. So the rounding of the Messages it drops stays counted, and it can drop one Message more than a fresh measure would need. The property pins this measure as it is.
 
 ## Proof (2026-12-02)
 
