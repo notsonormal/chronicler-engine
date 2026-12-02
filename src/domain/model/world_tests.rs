@@ -138,3 +138,30 @@ fn test_world_manifest_with_the_old_scenario_key_still_loads() {
         vec!["carla"]
     );
 }
+
+#[test]
+fn a_manifest_without_its_posture_keys_reads_the_novel_defaults() {
+    use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+
+    let manifest: WorldManifest = serde_json::from_str(
+        r#"{"id": "test", "name": "Test World", "description": "d", "global_rules": []}"#,
+    )
+    .unwrap();
+
+    assert_eq!(manifest.narrator_mode, NarratorMode::Novel);
+    assert_eq!(manifest.narrative_perspective, NarrativePerspective::Third);
+    assert_eq!(manifest.narrative_tense, NarrativeTense::Past);
+    assert!(
+        !manifest.options_always_on,
+        "a World that omits the key does not show Options after every Narration"
+    );
+}
+
+#[test]
+fn a_world_card_without_options_always_on_reads_it_as_off() {
+    let card: WorldCard =
+        serde_json::from_str(r#"{"name": "Test World", "description": "d", "global_rules": []}"#)
+            .unwrap();
+
+    assert!(!card.options_always_on);
+}

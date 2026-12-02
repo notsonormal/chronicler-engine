@@ -234,6 +234,57 @@ fn test_ensure_presets_skips_existing_preset_with_content() {
     assert_eq!(found.role, Some("Original role".to_string()));
 }
 #[test]
+fn test_ensure_presets_keeps_an_existing_preset_that_has_only_one_text_field() {
+    use crate::domain::model::prompt_preset::PromptPreset;
+
+    type Set = fn(&mut PromptPreset);
+    let rows: [(&str, Set); 4] = [
+        ("role", |p| p.role = Some("Author role".to_string())),
+        ("instructions", |p| {
+            p.instructions = Some("Author instructions".to_string())
+        }),
+        ("writing_style", |p| {
+            p.writing_style = Some("Author style".to_string())
+        }),
+        ("output_format", |p| {
+            p.output_format = Some("Author format".to_string())
+        }),
+    ];
+
+    for (field, set_field) in rows {
+        let storage = Storage::new_in_memory();
+        let temp_data = tempfile::TempDir::new().unwrap();
+        let system_dir = temp_data.path().join("prompt_presets").join("system");
+        std::fs::create_dir_all(&system_dir).unwrap();
+        let seed_file = serde_json::json!({
+            "id": "authored",
+            "name": "Seed Name",
+            "role": "Seed role",
+            "instructions": "Seed instructions",
+            "writing_style": "Seed style",
+            "output_format": "Seed format",
+            "is_default": true
+        });
+        std::fs::write(system_dir.join("authored.json"), seed_file.to_string()).unwrap();
+        let mut existing = PromptPreset {
+            id: "authored".to_string(),
+            name: "Author Name".to_string(),
+            preset_type: PresetType::System,
+            ..PromptPreset::default()
+        };
+        set_field(&mut existing);
+        storage.save_preset(&existing).unwrap();
+
+        ensure_presets(&storage, temp_data.path()).unwrap();
+
+        let kept = storage.get_preset("authored").unwrap().unwrap();
+        assert_eq!(
+            kept, existing,
+            "a preset whose only text is `{field}` is the author's, and boot seeding keeps it whole"
+        );
+    }
+}
+#[test]
 fn test_ensure_presets_updates_empty_preset() {
     let db_pool = crate::adapters::driven::storage::db::DbPool::new(":memory:").unwrap();
     let temp_data = tempfile::TempDir::new().unwrap();

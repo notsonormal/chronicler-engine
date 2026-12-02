@@ -310,3 +310,20 @@ fn serde_missing_parameters_and_option_count_default_to_unset() {
     assert_eq!(preset.parameters, Default::default());
     assert_eq!(preset.option_count, None);
 }
+
+#[test]
+fn a_preset_allows_only_the_modes_it_lists() {
+    use crate::domain::model::settings::NarratorMode;
+
+    let preset_for = |allowed_modes| PromptPreset {
+        allowed_modes,
+        ..PromptPreset::default()
+    };
+    let novel_only = preset_for(vec![NarratorMode::Novel]);
+    let interactive_fiction_only = preset_for(vec![NarratorMode::InteractiveFiction]);
+
+    assert!(novel_only.allows_novel());
+    assert!(!novel_only.allows_interactive_fiction());
+    assert!(!interactive_fiction_only.allows_novel());
+    assert!(interactive_fiction_only.allows_interactive_fiction());
+}

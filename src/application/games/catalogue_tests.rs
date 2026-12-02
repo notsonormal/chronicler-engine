@@ -362,6 +362,32 @@ fn test_reset_replaces_current_game() {
 }
 
 #[test]
+fn test_reset_names_the_fresh_game_after_the_sibling_games_of_its_world() {
+    let (catalogue, storage, world_key, persona_key) = seeded_catalogue();
+    let first = catalogue.create_game(&world_key, &persona_key).unwrap();
+    let sibling = catalogue.create_game(&world_key, &persona_key).unwrap();
+    let sibling_name = storage.get_game(sibling).unwrap().unwrap().name;
+    catalogue.switch_game(first).unwrap();
+
+    catalogue
+        .reset(GameId(first))
+        .expect("reset should succeed");
+
+    let fresh = catalogue
+        .active_game_id()
+        .expect("reset leaves an active Game");
+    let fresh_name = storage.get_game(fresh.0).unwrap().unwrap().name;
+    assert_ne!(
+        fresh_name, sibling_name,
+        "the fresh Game must not take the name of a sibling Game of its World"
+    );
+    assert!(
+        sibling_name.ends_with("_2") && fresh_name.ends_with("_3"),
+        "the fresh Game takes the next number after its siblings: {sibling_name}, {fresh_name}"
+    );
+}
+
+#[test]
 fn test_reset_propagates_persist_failure() {
     let data = TestDataBuilder::default_test().build();
     let raw_storage = crate::test_support::empty_sqlite_storage();

@@ -973,3 +973,61 @@ fn max_tokens_for_without_a_ceiling_sends_the_preset_value_or_the_default() {
     assert_eq!(connection.max_tokens_for(Some(9000)), 9000);
     assert_eq!(connection.max_tokens_for(None), DEFAULT_MAX_TOKENS);
 }
+
+#[test]
+fn a_stored_text_check_without_the_auto_check_flag_reads_it_as_on() {
+    let stored: TextCheckSettings = serde_json::from_str(r#"{"mode":"Spell"}"#)
+        .expect("a text check row without the flag must parse");
+
+    assert!(stored.enable_auto_check);
+    assert!(stored.effective_enable_auto_check());
+}
+
+#[test]
+fn a_new_install_text_check_has_auto_check_on() {
+    let fresh = TextCheckSettings::default();
+
+    assert!(fresh.enable_auto_check);
+}
+
+#[test]
+fn a_stored_bundle_without_its_slots_reads_the_default_preset_ids() {
+    use crate::domain::model::settings::ModePresetBundle;
+
+    let stored: ModePresetBundle = serde_json::from_str(r#"{"mode":"novel"}"#)
+        .expect("a bundle row with only its mode must parse");
+
+    assert_eq!(stored.mode, NarratorMode::Novel);
+    assert_eq!(stored.system_prompt_preset_id, "system_default");
+    assert_eq!(stored.quantifier_prompt_preset_id, "quantifier_default");
+    assert_eq!(stored.impersonate_prompt_preset_id, "impersonate_default");
+}
+
+#[test]
+fn the_registry_refuses_to_lose_a_preset_that_any_one_slot_names() {
+    use crate::domain::model::settings::ModePresetBundle;
+
+    let bundle = |slot: PresetType| {
+        let mut bundle = ModePresetBundle {
+            mode: NarratorMode::Novel,
+            system_prompt_preset_id: "sys".into(),
+            quantifier_prompt_preset_id: "quant".into(),
+            impersonate_prompt_preset_id: "imp".into(),
+        };
+        *bundle.slot_mut(slot).expect("a mode slot") = "named".into();
+        bundle
+    };
+
+    for slot in [
+        PresetType::System,
+        PresetType::Quantifier,
+        PresetType::Impersonate,
+    ] {
+        let registry = ModePresetRegistry(vec![bundle(slot)]);
+        assert!(
+            registry.references("named"),
+            "a preset named only by the {slot:?} slot is a mode default"
+        );
+        assert!(!registry.references("unnamed"));
+    }
+}

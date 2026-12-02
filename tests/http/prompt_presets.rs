@@ -702,6 +702,66 @@ async fn test_delete_refuses_a_preset_referenced_as_a_mode_default() {
     );
 }
 
+// [docs/specs/prompt_presets.md] SCENARIO: 21.37
+#[tokio::test]
+async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonate_slot() {
+    use chronicler_engine::domain::model::settings::NarratorMode;
+
+    for preset_type in [PresetType::Quantifier, PresetType::Impersonate] {
+        let _guard = SettingsTestGuard::new();
+        let storage = Arc::new(empty_sqlite_storage());
+        storage
+            .save_preset(&PromptPreset {
+                id: "slot_ref".to_string(),
+                name: "Slot Ref".to_string(),
+                instructions: Some("Slot.".to_string()),
+                is_default: false,
+                preset_type,
+                ..Default::default()
+            })
+            .expect("seed a preset");
+        let app_state = TestAppBuilder::default_test()
+            .storage(Arc::clone(&storage))
+            .build_service();
+        app_state
+            .settings_service
+            .update_settings(|settings| {
+                let mut bundle = settings
+                    .mode_preset_registry
+                    .bundle_for(NarratorMode::Novel);
+                *bundle.slot_mut(preset_type).expect("a mode slot") = "slot_ref".to_string();
+                settings.mode_preset_registry.set_bundle(bundle);
+                Ok(())
+            })
+            .expect("update_settings should succeed");
+        let app = build_router(app_state.clone());
+
+        let response = app
+            .oneshot(empty_post_request("/prompt-presets/slot_ref/delete"))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "{preset_type:?}"
+        );
+        let body = body_text(response).await;
+        assert!(
+            body.contains("Preset is a mode default; change the default before deleting"),
+            "a {preset_type:?} slot must protect its preset: {body}"
+        );
+        assert!(
+            app_state
+                .prompt_preset_service
+                .get_preset("slot_ref")
+                .unwrap()
+                .is_some(),
+            "the {preset_type:?} preset must not be deleted"
+        );
+    }
+}
+
 // [docs/specs/prompt_presets.md] SCENARIO: 21.38
 #[tokio::test]
 async fn test_delete_refuses_the_active_options_default() {
@@ -1173,6 +1233,49 @@ async fn test_allowed_modes_duplicate_edit_save_chain_http() {
                 .contains(&NarratorMode::InteractiveFiction),
         "both flags must persist: {:?}",
         stored.allowed_modes
+    );
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.45
+#[tokio::test]
+async fn test_edit_form_checks_only_the_modes_the_preset_allows() {
+    use chronicler_engine::domain::model::settings::NarratorMode;
+
+    let _guard = SettingsTestGuard::new();
+    let storage = Arc::new(empty_sqlite_storage());
+    storage
+        .save_preset(&PromptPreset {
+            id: "novel-only".to_string(),
+            name: "Novel Only".to_string(),
+            instructions: Some("Novel.".to_string()),
+            allowed_modes: vec![NarratorMode::Novel],
+            is_default: false,
+            preset_type: PresetType::System,
+            ..Default::default()
+        })
+        .unwrap();
+    let app = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build();
+
+    let response = app
+        .oneshot(get_request("/fragment/prompt-presets/novel-only/edit"))
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let form = body_text(response).await;
+    assert!(
+        form.contains(r#"name="allowed_mode_novel" value="true" checked"#),
+        "the allowed Novel mode must render checked: {form}"
+    );
+    assert!(
+        form.contains(r#"name="allowed_mode_if" value="true""#),
+        "the Interactive Fiction checkbox must render: {form}"
+    );
+    assert!(
+        !form.contains(r#"name="allowed_mode_if" value="true" checked"#),
+        "a mode the preset does not allow must render unchecked: {form}"
     );
 }
 

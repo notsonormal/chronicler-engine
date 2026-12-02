@@ -312,3 +312,93 @@ fn test_seed_settings_dangling_optional_slot_fails() {
         "error should name the missing id, got: {err}"
     );
 }
+
+fn write_world_with_characters(data_dir: &std::path::Path) -> std::path::PathBuf {
+    let world_dir = data_dir.join("worlds").join("cast_world");
+    std::fs::create_dir_all(&world_dir).unwrap();
+    std::fs::write(
+        world_dir.join("world.json"),
+        r#"{
+            "id": "cast_world",
+            "name": "Cast World",
+            "description": "A world with a cast",
+            "global_rules": [],
+            "map_file": "map.json"
+        }"#,
+    )
+    .unwrap();
+    std::fs::write(
+        world_dir.join("map.json"),
+        r#"{"overworld": {"id": "m", "name": "M", "regions": [
+            {"id": "r", "name": "R", "rooms": [
+                {"id": "start", "name": "Start", "description": "d", "exits": {}}
+            ]}
+        ]}}"#,
+    )
+    .unwrap();
+    let characters_dir = data_dir.join("characters").join("cast_world");
+    std::fs::create_dir_all(&characters_dir).unwrap();
+    characters_dir
+}
+
+fn write_character(characters_dir: &std::path::Path, id: &str) {
+    std::fs::write(
+        characters_dir.join(format!("{id}.json")),
+        format!(
+            r#"{{"id": "{id}", "name": "{id}", "description": "d", "personality": "p",
+                "scenario": "s", "example_dialogue": "e"}}"#
+        ),
+    )
+    .unwrap();
+}
+
+fn cast_of(storage: &Storage) -> Vec<String> {
+    let world = storage
+        .get_world("cast_world")
+        .unwrap()
+        .expect("seeded World");
+    let mut ids: Vec<String> = storage
+        .list_characters(world.world_id)
+        .unwrap()
+        .into_iter()
+        .map(|character| character.id)
+        .collect();
+    ids.sort();
+    ids
+}
+
+#[test]
+fn test_seed_game_data_seeds_the_character_files_next_to_a_world() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    let characters_dir = write_world_with_characters(temp_data.path());
+    write_character(&characters_dir, "ada");
+    write_character(&characters_dir, "bram");
+    std::fs::write(characters_dir.join("notes.txt"), "not a Character").unwrap();
+
+    seed_game_data(&storage, temp_data.path()).expect("seeding should succeed");
+
+    assert_eq!(
+        cast_of(&storage),
+        vec!["ada".to_string(), "bram".to_string()]
+    );
+}
+
+#[test]
+fn test_seed_game_data_seeds_a_new_character_file_once_on_a_later_boot() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    let characters_dir = write_world_with_characters(temp_data.path());
+    write_character(&characters_dir, "ada");
+    seed_game_data(&storage, temp_data.path()).expect("first seeding should succeed");
+
+    write_character(&characters_dir, "bram");
+    seed_game_data(&storage, temp_data.path()).expect("second seeding should succeed");
+    seed_game_data(&storage, temp_data.path()).expect("third seeding should succeed");
+
+    assert_eq!(
+        cast_of(&storage),
+        vec!["ada".to_string(), "bram".to_string()],
+        "the later file is seeded, and no boot adds a Character twice"
+    );
+}

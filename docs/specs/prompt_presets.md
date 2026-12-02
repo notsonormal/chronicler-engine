@@ -290,8 +290,15 @@ And the response body is `<div class="error-message">Cannot delete default prese
 
 #### Scenario 21.37: Delete a preset referenced as a mode default answers 400
 
+A bundle names a preset in its system, Quantifier or Impersonate slot. Each slot protects its preset.
+
 ```gherkin
 Given a fresh app state with a non-default system preset referenced as the Interactive Fiction bundle's system default
+When the client POST /prompt-presets/{id}/delete
+Then the response is a 400
+And the response body contains "Preset is a mode default; change the default before deleting"
+And the preset is not deleted
+Given the same app state with a non-default Quantifier or Impersonate preset referenced only by the Novel bundle's slot of its kind
 When the client POST /prompt-presets/{id}/delete
 Then the response is a 400
 And the response body contains "Preset is a mode default; change the default before deleting"
@@ -406,6 +413,15 @@ Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets has the copy's card with a "Set Active (Interactive Fiction)" button
 And it contains a "Set Active (Novel)" button
 And storage reports the copy's allowed_modes as ["novel", "interactive_fiction"]
+```
+
+#### Scenario 21.45: The edit form checks only the modes the preset allows
+
+```gherkin
+Given a fresh app state with a system preset whose allowed_modes is ["novel"]
+When the client GET /fragment/prompt-presets/{id}/edit
+Then the edit form renders the allowed_mode_novel checkbox checked
+And it renders the allowed_mode_if checkbox unchecked
 ```
 
 ### Duplicate names
