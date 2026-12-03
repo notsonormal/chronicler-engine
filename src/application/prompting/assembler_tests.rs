@@ -1052,36 +1052,6 @@ fn test_a_long_history_of_short_entries_fits_with_the_cost_of_each_message() {
     assert!(history_parts(&prompt).len() < history.len());
 }
 
-/// The chars that the `<StoryMemory>` block adds to the first user part beyond its own
-/// text: the separator before it, and the newline that the part trims from its end.
-const STORY_MEMORY_JOIN_CHARS: usize = 3;
-
-/// The chars that the `<StoryMemory>` block with the opening alone adds to the first
-/// user part: what the overflow guard keeps for it.
-fn opening_block_chars(history: &[StoryRow]) -> usize {
-    let block = format!(
-        "<StoryMemory>\n<Opening>\n{}\n</Opening>\n</StoryMemory>",
-        history[0].text.trim()
-    );
-    block.chars().count() + STORY_MEMORY_JOIN_CHARS
-}
-
-/// The chars that the overflow guard counts for the parts after the system part, with no
-/// `<StoryMemory>` block: each part's text and overhead, and one token for its rounding.
-fn guard_chars_after_system(prompt: &AssembledPrompt) -> usize {
-    let counted: usize = prompt
-        .parts
-        .iter()
-        .skip(1)
-        .map(|part| part.text.chars().count() + (MESSAGE_OVERHEAD_TOKENS + 1) * CHARS_PER_TOKEN)
-        .sum();
-    let first_user = &prompt.parts[1].text;
-    let story_memory = first_user.find("<StoryMemory>").map_or(0, |start| {
-        first_user[start..].chars().count() + STORY_MEMORY_JOIN_CHARS
-    });
-    counted - story_memory
-}
-
 fn short_narrations(lengths: &[usize]) -> Vec<StoryRow> {
     lengths
         .iter()
@@ -1133,10 +1103,59 @@ proptest! {
 }
 
 proptest! {
+    // Each case renders the largest prompts of the suite, many times.
+    #![proptest_config(ProptestConfig::with_cases(32))]
     #[test]
-    fn prop_the_overflow_guard_drops_the_fewest_messages_that_fit(
-        lengths in prop::collection::vec(1usize..=12, 300..900),
+    fn prop_the_overflow_guard_drops_the_fewest_messages_that_fit_the_input_limit(
+        message_chars in 1usize..=12,
+        message_count in 300usize..900,
         input_chars in 18_000usize..27_000,
+    ) {
+        let fixture = Fixture::new();
+        let history = short_narrations(&vec![message_chars; message_count]);
+        let input = "x".repeat(input_chars);
+        let entries = innkeeper_scene();
+        let budget = TokenBudget {
+            max_context_tokens: 8192,
+            max_history_tokens: u32::MAX,
+            max_tokens: 500,
+        };
+        let context = fixture.context(&history, &input).with_memory_entries(&entries);
+        let reserved = PromptAssembler.reserve_cut(&context, &preset(), &fixture.global_rules, budget);
+        let prompt = PromptAssembler
+            .assemble(&context, &preset(), &fixture.global_rules, budget, &reserved)
+            .expect("the prompt fits its window");
+
+        prop_assert!(
+            prompt_tokens(&prompt) <= budget.input_limit(),
+            "the prompt fits the input limit: {} of {}",
+            prompt_tokens(&prompt),
+            budget.input_limit()
+        );
+
+        let kept_from = reserved.cut().kept_from();
+        let space_kept_from =
+            HistoryCut::of(reserved.entry_tokens(), reserved.cut().history_space()).kept_from();
+        if kept_from > space_kept_from {
+            // The Messages are all alike, so the history from the newest dropped Message
+            // on is the history of a guard that dropped one Message fewer.
+            let one_more_kept = &history[kept_from - 1..];
+            let context = fixture.context(one_more_kept, &input).with_memory_entries(&entries);
+            let again = PromptAssembler.reserve_cut(&context, &preset(), &fixture.global_rules, budget);
+            prop_assert!(
+                again.cut().kept_from() > 0,
+                "keeping the newest dropped Message would pass the limit"
+            );
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+    #[test]
+    fn prop_the_overflow_guard_fits_the_input_limit_for_messages_of_mixed_lengths(
+        lengths in prop::collection::vec(1usize..=200, 100..600),
+        input_chars in 12_000usize..27_000,
     ) {
         let fixture = Fixture::new();
         let history = short_narrations(&lengths);
@@ -1152,30 +1171,13 @@ proptest! {
         let prompt = PromptAssembler
             .assemble(&context, &preset(), &fixture.global_rules, budget, &reserved)
             .expect("the prompt fits its window");
-        let kept_from = reserved.cut().kept_from();
-        prop_assume!(history.len() - kept_from >= 2, "the history tags stay on kept Messages");
 
-        let space_kept_from =
-            HistoryCut::of(reserved.entry_tokens(), reserved.cut().history_space()).kept_from();
-        let guard_dropped = kept_from - space_kept_from;
-        let system_tokens = estimate_tokens(&prompt.parts[0].text) + MESSAGE_OVERHEAD_TOKENS;
-        let allowed = (budget.input_limit() - system_tokens) * CHARS_PER_TOKEN
-            - opening_block_chars(&history);
-        let measured = guard_chars_after_system(&prompt) + guard_dropped * CHARS_PER_TOKEN;
-
-        prop_assert!(prompt_tokens(&prompt) <= budget.input_limit());
-        prop_assert!(measured <= allowed, "the guard leaves the prompt under the limit: {} of {}", measured, allowed);
-        if guard_dropped > 0 {
-            let newest_dropped = history[kept_from - 1].text.chars().count()
-                + MESSAGE_OVERHEAD_TOKENS * CHARS_PER_TOKEN;
-            prop_assert!(
-                allowed < measured + newest_dropped,
-                "keeping the newest dropped Message would pass the limit: {} + {} of {}",
-                measured,
-                newest_dropped,
-                allowed
-            );
-        }
+        prop_assert!(
+            prompt_tokens(&prompt) <= budget.input_limit(),
+            "the prompt fits the input limit: {} of {}",
+            prompt_tokens(&prompt),
+            budget.input_limit()
+        );
     }
 }
 
@@ -1444,7 +1446,6 @@ fn test_a_system_injection_in_the_players_text_is_filtered() {
 
 const MEMORY_HEAD: &str = "Past scenes, oldest first. Each entry records what happened then. A state that an entry describes (a place, a mood, an object, a plan) may have changed since.";
 const INNKEEPER_PROMISE: &str = "The innkeeper promised a room for three nights.";
-/// The error of the room that `unreserved_history_space` measures from a prompt, in tokens.
 const ROOM_MEASURE_TOLERANCE_TOKENS: usize = 24;
 const LONGEST_SCENE_TOKENS: usize = 60;
 
@@ -1502,9 +1503,8 @@ fn kept_history_tokens(prompt: &AssembledPrompt) -> usize {
         .sum()
 }
 
-/// The history space of a window before the story memory reserves any of it, read from
-/// the prompt of an empty history. The reading is close to the cut's own, by the
-/// tolerance above.
+/// Read from the prompt of an empty history, so it matches the cut's own space only
+/// within `ROOM_MEASURE_TOLERANCE_TOKENS`.
 fn unreserved_history_space(fixture: &Fixture, budget: TokenBudget) -> usize {
     let prompt = assemble_under(fixture, &fixture.context(&[], ""), &preset(), budget)
         .expect("the prompt fits its window");

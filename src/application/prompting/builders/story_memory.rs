@@ -20,7 +20,7 @@ const MEMORY_ENTRIES_HEAD: &str = "Past scenes, oldest first. Each entry records
 /// The tokens that a history cut keeps for the `<StoryMemory>` block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemorySpace {
-    /// No block renders.
+    /// No `<StoryMemory>` block renders, not even the opening.
     NoBlock,
     /// The block renders, in at most these tokens.
     Block(NonZeroUsize),
@@ -64,11 +64,6 @@ pub(crate) fn render_story_memory_layer(
         .map(|dropped| story_memory_block(&opening, &rendered[dropped..]))
         .find(|block| layer_tokens(block) <= space.get())
         .unwrap_or_else(|| story_memory_block(&opening, &[]))
-}
-
-/// The `<StoryMemory>` block with the opening alone: the smallest block that renders.
-pub(crate) fn opening_block(history: &[StoryRow]) -> String {
-    story_memory_block(&opening_text(history), &[])
 }
 
 fn opening_text(history: &[StoryRow]) -> String {

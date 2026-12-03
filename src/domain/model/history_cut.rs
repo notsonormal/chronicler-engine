@@ -9,7 +9,6 @@ use crate::domain::model::state::message_types::StoryRow;
 /// The share of the history space that the kept history fills after a cut, in percent.
 const KEPT_AFTER_CUT_PERCENT: usize = 75;
 
-/// The Messages of one cut that left together.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryBlock {
     pub dropped: Range<usize>,
@@ -18,6 +17,7 @@ pub struct HistoryBlock {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryCut {
     history_space: usize,
+    message_count: usize,
     kept_from: usize,
     blocks: Vec<HistoryBlock>,
 }
@@ -27,6 +27,7 @@ impl HistoryCut {
         let keep_after_cut = history_space * KEPT_AFTER_CUT_PERCENT / 100;
         let mut cut = Self {
             history_space,
+            message_count: entry_tokens.len(),
             kept_from: 0,
             blocks: Vec::new(),
         };
@@ -49,27 +50,35 @@ impl HistoryCut {
         cut
     }
 
-    /// Drops the fewest oldest kept Messages whose sizes reach `excess`, as one block.
-    /// `entry_sizes` and `excess` share one unit.
-    pub fn drop_to_free(&mut self, entry_sizes: &[usize], excess: usize) {
+    /// Drops the fewest oldest kept Messages for which `fits` accepts the candidate
+    /// `kept_from`, as one block, or all Messages when none does. `fits` runs once on the
+    /// cut as it is, and when that fails, about log2(Messages) times more, never on the
+    /// cut with no Message kept. It needs: once a `kept_from` fits, every later one fits too.
+    pub fn drop_until_fits(&mut self, mut fits: impl FnMut(usize) -> bool) {
         let block_start = self.kept_from;
-        let mut freed = 0;
-        while freed < excess && self.kept_from < entry_sizes.len() {
-            freed += entry_sizes[self.kept_from];
-            self.kept_from += 1;
+        if block_start >= self.message_count || fits(block_start) {
+            return;
         }
-        if self.kept_from > block_start {
-            self.blocks.push(HistoryBlock {
-                dropped: block_start..self.kept_from,
-            });
+        let mut not_fitting_below = block_start + 1;
+        let mut fitting_from = self.message_count;
+        while not_fitting_below < fitting_from {
+            let candidate = not_fitting_below + (fitting_from - not_fitting_below) / 2;
+            if fits(candidate) {
+                fitting_from = candidate;
+            } else {
+                not_fitting_below = candidate + 1;
+            }
         }
+        self.kept_from = fitting_from;
+        self.blocks.push(HistoryBlock {
+            dropped: block_start..fitting_from,
+        });
     }
 
     pub fn kept_from(&self) -> usize {
         self.kept_from
     }
 
-    /// The space the cut was made for, in tokens.
     pub fn history_space(&self) -> usize {
         self.history_space
     }
@@ -104,7 +113,7 @@ impl<'a> LeavingMessages<'a> {
     /// The writer calls of one cut, oldest first: the dropped Messages no entry covers,
     /// up to one history space, so no call passes the window. A call holds at most
     /// `call_limit` tokens and at least one Message, so the story memory moves on.
-    /// `entry_tokens` are the sizes of `history` that the cut was made from.
+    /// `entry_tokens` must be the sizes of `history` that the cut was made from.
     pub fn writer_calls(
         history: &'a [StoryRow],
         entry_tokens: &[usize],

@@ -161,53 +161,105 @@ proptest! {
 }
 
 #[test]
-fn test_drop_to_free_records_one_block() {
+fn test_drop_until_fits_finds_the_smallest_fitting_drop() {
+    for fitting_from in 0..=8 {
+        let mut cut = HistoryCut::of(&[10; 8], 1000);
+
+        cut.drop_until_fits(|kept_from| kept_from >= fitting_from);
+
+        assert_eq!(cut.kept_from(), fitting_from);
+    }
+}
+
+#[test]
+fn test_drop_until_fits_searches_from_the_earlier_cut() {
+    let mut cut = HistoryCut::of(&[20; 6], 100);
+    assert_eq!(cut.kept_from(), 3);
+    let mut offered = Vec::new();
+
+    cut.drop_until_fits(|kept_from| {
+        offered.push(kept_from);
+        kept_from >= 4
+    });
+
+    assert_eq!(cut.kept_from(), 4);
+    assert_eq!(offered.first(), Some(&3), "the cut as it is comes first");
+    assert_eq!(
+        offered.iter().filter(|&&kept_from| kept_from == 3).count(),
+        1
+    );
+    assert!(offered.iter().all(|&kept_from| (3..6).contains(&kept_from)));
+}
+
+#[test]
+fn test_drop_until_fits_records_one_block_after_an_earlier_cut() {
     let mut cut = HistoryCut::of(&[20; 6], 100);
 
-    cut.drop_to_free(&[20; 6], 40);
+    cut.drop_until_fits(|kept_from| kept_from >= 5);
 
-    assert_eq!(cut.kept_from(), 5);
     assert_eq!(cut.blocks().last(), Some(&HistoryBlock { dropped: 3..5 }));
     assert_blocks_cover_the_dropped_front(&cut);
 }
 
 #[test]
-fn test_drop_to_free_without_a_cut_before_it_starts_at_the_first_message() {
-    let mut cut = HistoryCut::of(&[10, 10, 10], 100);
+fn test_drop_until_fits_of_a_cut_that_fits_checks_once_and_records_no_block() {
+    let mut cut = HistoryCut::of(&[10; 6], 1000);
+    let mut checks = 0;
 
-    cut.drop_to_free(&[10, 10, 10], 5);
+    cut.drop_until_fits(|_| {
+        checks += 1;
+        true
+    });
 
-    assert_eq!(cut.kept_from(), 1);
-    assert_blocks_cover_the_dropped_front(&cut);
+    assert_eq!(cut.kept_from(), 0);
+    assert!(cut.blocks().is_empty());
+    assert_eq!(checks, 1);
 }
 
 #[test]
-fn test_drop_to_free_drops_the_fewest_messages_that_reach_the_excess() {
-    let mut cut = HistoryCut::of(&[10, 10, 10], 100);
+fn test_drop_until_fits_of_a_cut_that_never_fits_drops_all_without_offering_the_empty_cut() {
+    let mut cut = HistoryCut::of(&[10; 3], 1000);
+    let mut offered = Vec::new();
 
-    cut.drop_to_free(&[10, 10, 10], 11);
-
-    assert_eq!(cut.kept_from(), 2);
-    assert_blocks_cover_the_dropped_front(&cut);
-}
-
-#[test]
-fn test_drop_to_free_past_the_kept_messages_drops_all_and_no_more() {
-    let mut cut = HistoryCut::of(&[10, 10, 10], 100);
-
-    cut.drop_to_free(&[10, 10, 10], 500);
+    cut.drop_until_fits(|kept_from| {
+        offered.push(kept_from);
+        false
+    });
 
     assert_eq!(cut.kept_from(), 3);
-    assert_blocks_cover_the_dropped_front(&cut);
+    assert!(
+        !offered.contains(&3),
+        "the cut with no Message kept is not offered"
+    );
+    assert_eq!(cut.blocks(), &[HistoryBlock { dropped: 0..3 }]);
 }
 
 #[test]
-fn test_drop_to_free_of_nothing_records_no_block() {
-    let mut cut = HistoryCut::of(&[10, 10, 10], 100);
+fn test_drop_until_fits_of_a_cut_that_dropped_every_message_checks_nothing() {
+    let mut cut = HistoryCut::of(&[20; 1], 10);
+    assert_eq!(cut.kept_from(), 1);
+    let blocks_before = cut.blocks().to_vec();
 
-    cut.drop_to_free(&[10, 10, 10], 0);
+    cut.drop_until_fits(|_| panic!("the cut with no Message kept is not offered"));
 
-    assert!(cut.blocks().is_empty());
+    assert_eq!(cut.blocks(), blocks_before);
+}
+
+#[test]
+fn test_drop_until_fits_halves_the_candidates() {
+    let mut cut = HistoryCut::of(&[1; 1000], 100_000);
+    let mut calls = 0;
+
+    cut.drop_until_fits(|kept_from| {
+        calls += 1;
+        kept_from >= 700
+    });
+
+    assert_eq!(cut.kept_from(), 700);
+    assert!(
+        calls <= 11,
+        "about log2(1000) calls, not one for each Message: {calls}"
+    );
 }
 
 fn story(count: u64) -> Vec<StoryRow> {

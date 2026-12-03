@@ -1,6 +1,8 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
 //! Multi-stage prompt assembler: orchestrates layer rendering + context fitting.
 
+use std::num::NonZeroUsize;
+
 use crate::error::EngineError;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::history_cut::HistoryCut;
@@ -13,15 +15,13 @@ use crate::domain::model::state::message_types::{StoryRow, MessageType};
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::world::WorldCard;
 use crate::application::prompting::token_budget::{
-    estimate_tokens, TokenBudget, CHARS_PER_TOKEN, MESSAGE_OVERHEAD_TOKENS,
+    estimate_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
 };
 use crate::application::prompting::builders::sections::{
     build_post_history_prompt, build_system_prompt, render_known_character_entry,
     render_present_relationships, sanitize_for_prompt, LAYER_SEPARATOR,
 };
-use crate::application::prompting::builders::story_memory::{
-    opening_block, render_story_memory_layer, MemorySpace,
-};
+use crate::application::prompting::builders::story_memory::{render_story_memory_layer, MemorySpace};
 use crate::application::prompting::types::CharacterContext;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -56,10 +56,8 @@ pub struct PromptContext<'a> {
 #[derive(Default)]
 pub struct PromptAssembler;
 
-/// The reserved cut of one narration: the cut, the tokens of each history entry that
-/// the cut was made from, and the space the cut keeps for the `<StoryMemory>` block.
-/// It must come from the same inputs as the call that renders with it, and before the
-/// story memory writer adds entries.
+/// The reserved cut of one narration. It must come from the same inputs as the call
+/// that renders with it, and before the story memory writer adds entries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReservedCut {
     cut: HistoryCut,
@@ -224,7 +222,12 @@ impl<'a> LayerRenderer<'a> {
         let system = self.render_system_layer();
         let system_tokens = Self::part_tokens(&system);
         let entries = self.render_history_entries();
-        let parts = self.render_prompt(&system, &entries, &reserved.cut, reserved.memory_space);
+        let parts = self.render_prompt(
+            &system,
+            &entries,
+            reserved.cut.kept_from(),
+            reserved.memory_space,
+        );
 
         let tokens_after_system = Self::tokens_after_system(&parts);
         let max_tokens = budget.response_tokens(system_tokens, tokens_after_system)?;
@@ -284,21 +287,20 @@ impl<'a> LayerRenderer<'a> {
         let space = budget.history_space(system_tokens, self.fixed_tokens() + reserve.tokens());
         let mut cut = HistoryCut::of(&entry_tokens, space);
 
-        // The overflow guard: a part outside the space (a long Player Input) can
-        // still pass the input limit. It drops more whole Messages, once. It counts
-        // characters, because a token cost rounds each entry up and the sum of those
-        // would drop too few.
-        let allowed_chars = budget.input_limit().saturating_sub(system_tokens) * CHARS_PER_TOKEN;
-        let opening_chars = match reserve {
-            MemorySpace::NoBlock => 0,
-            MemorySpace::Block(_) => {
-                opening_block(self.history).chars().count() + LAYER_SEPARATOR.len()
-            }
+        // The overflow guard: a part outside the space (a long Player Input) can still
+        // pass the input limit, so it drops the fewest more Messages that fit, counted
+        // in tokens. The cut with every Message dropped is never counted: its truncation
+        // marker can outweigh one short Message, and the search needs each Message to add.
+        let guard_memory_space = match reserve {
+            MemorySpace::NoBlock => MemorySpace::NoBlock,
+            // One token is less than any entry: the block renders with the opening alone.
+            MemorySpace::Block(_) => MemorySpace::Block(NonZeroUsize::MIN),
         };
-        let guard_chars = allowed_chars.saturating_sub(opening_chars);
-        let excess_chars = self.excess_chars(system, entries, &cut, guard_chars);
-        let entry_chars: Vec<usize> = entries.iter().map(|e| Self::part_chars(&e.text)).collect();
-        cut.drop_to_free(&entry_chars, excess_chars);
+        let allowed_tokens = budget.input_limit().saturating_sub(system_tokens);
+        cut.drop_until_fits(|kept_from| {
+            let parts = self.render_prompt(system, entries, kept_from, guard_memory_space);
+            Self::tokens_after_system(&parts) <= allowed_tokens
+        });
         // Counted in the whole tokens of each part, as the input limit counts them,
         // so the rounding of a part cannot push the list over the limit.
         let room_tokens = budget.input_limit().saturating_sub(
@@ -306,7 +308,7 @@ impl<'a> LayerRenderer<'a> {
                 + Self::tokens_after_system(&self.render_prompt(
                     system,
                     entries,
-                    &cut,
+                    cut.kept_from(),
                     MemorySpace::NoBlock,
                 )),
         );
@@ -317,26 +319,8 @@ impl<'a> LayerRenderer<'a> {
         }
     }
 
-    /// The characters by which the prompt, with no `<StoryMemory>` block, passes `allowed_chars`.
-    fn excess_chars(
-        &self,
-        system: &str,
-        entries: &[PromptPart],
-        cut: &HistoryCut,
-        allowed_chars: usize,
-    ) -> usize {
-        let parts = self.render_prompt(system, entries, cut, MemorySpace::NoBlock);
-        // The input limit counts each part in whole tokens, so each part can round up by one.
-        let rounding_chars = parts.len().saturating_sub(1) * CHARS_PER_TOKEN;
-        (Self::chars_after_system(&parts) + rounding_chars).saturating_sub(allowed_chars)
-    }
-
     fn part_tokens(text: &str) -> usize {
         estimate_tokens(text) + MESSAGE_OVERHEAD_TOKENS
-    }
-
-    fn part_chars(text: &str) -> usize {
-        text.chars().count() + MESSAGE_OVERHEAD_TOKENS * CHARS_PER_TOKEN
     }
 
     fn tokens_after_system(parts: &[PromptPart]) -> usize {
@@ -344,14 +328,6 @@ impl<'a> LayerRenderer<'a> {
             .iter()
             .skip(1)
             .map(|part| Self::part_tokens(&part.text))
-            .sum()
-    }
-
-    fn chars_after_system(parts: &[PromptPart]) -> usize {
-        parts
-            .iter()
-            .skip(1)
-            .map(|part| Self::part_chars(&part.text))
             .sum()
     }
 
@@ -370,10 +346,10 @@ impl<'a> LayerRenderer<'a> {
         &self,
         system: &str,
         entries: &[PromptPart],
-        cut: &HistoryCut,
+        kept_from: usize,
         memory_space: MemorySpace,
     ) -> Vec<PromptPart> {
-        let kept = entries.get(cut.kept_from()..).unwrap_or_default();
+        let kept = entries.get(kept_from..).unwrap_or_default();
         let mut before = self.before_layers();
         before.push(render_story_memory_layer(
             self.history,
@@ -417,9 +393,6 @@ impl<'a> LayerRenderer<'a> {
         ]
     }
 
-    /// A new Input changes the Player Input and the Guide, so they stay out of the
-    /// history space. The Player Input is left out when the last history entry is
-    /// that Input already.
     fn after_layers(&self, last_kept: Option<&PromptPart>) -> Vec<String> {
         let input_in_history = last_kept.is_some_and(|entry| {
             entry.role == PromptRole::User && entry.text.trim() == self.user_message.trim()
