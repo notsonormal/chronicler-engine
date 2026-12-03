@@ -35,3 +35,8 @@ The dated log of the chief-of-staff sessions that work through the map [Uncle Bo
 - The owner's question "isn't it FIFO?" showed that the coordinator's report spoke of "finding the drop count" without first saying what a drop is (the history cut, before the story memory writer summarises). Lead with the domain picture before the cost figures.
 - The spec review found the one cost regression the coordinator had missed: the search ran on every call, not only when the guard was needed. A first `fits` call on the cut as it is fixed it (0.7–1.0 ms when nothing drops).
 - Retro: comment pass `5e927af6` left a doc comment opening with an orphan "It" and deleted a caller rule; added as evidence to retro bucket [126](../wayfinder-maps/retro-issue-bucket/issues/126-comment-rewrite-drops-a-reason-unlisted.md).
+
+## 2026-12-03
+
+- Cleanup: the worktrees of tickets 14-18 and `mutants-function` were refused by `remove_worktrees.py` ("commits not on any remote"), because their WIP commits landed under new hashes. The coordinator checked that each added test name is on `long-term-memory-2` (or was renamed or dropped on purpose by a later commit) before a forced removal.
+- Ticket 20, phase 1: the kill-matrix run is a hand run in its own locked worktree `mutants-matrix`, so the `build.py mutants` lock stays free for review-time runs. Started at `2c629fe0`, 2,360 mutants, about 40-55 h estimated.
