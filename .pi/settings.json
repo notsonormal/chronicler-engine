@@ -2,6 +2,12 @@
   "packages": [
     "extensions/pi-plan-mode",
     "../../pi-emote",
-    "npm:@agnishc/edb-todo"
+    "npm:@agnishc/edb-todo",
+    {
+      "source": "git:github.com/notsonormal/agent-extensions@v0.1.0",
+      "extensions": [
+        "pi/extensions/annotate-session/index.ts"
+      ]
+    }
   ]
 }

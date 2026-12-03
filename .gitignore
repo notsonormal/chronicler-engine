@@ -251,6 +251,8 @@ vectors.db
 # Impeccable's 21 MB native engine. The launcher scripts/impeccable downloads it on its first run.
 .pi/skills/impeccable/scripts/bin/
 .pi/tasks/
+# Git packages that pi clones from .pi/settings.json (pi install -l git:...).
+.pi/git/
 # Extension build artifacts + dependencies.
 .pi/extensions/**/*.js
 .pi/extensions/**/*.d.ts
