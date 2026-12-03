@@ -36,3 +36,9 @@ Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the 
 - **known** The pass deleted "Only the answers that end normally: a cut-off answer has its own case." above `measured_answers()` in `src/application/agents/memory/agent_tests.rs`. Its DELETED REASONS said "`measured_answers()` does not filter, so the comment is false". But the comment described the data file `measured_answers.json`, which holds only answers that ended normally. The spec review caught the loss, and the coordinator put back a corrected comment above the `include_str!` line.
 - **known** The standards review asked for one more deleted reason back: "The create unit serves a new Game, and it raises no Game kind." above `commit_alone` in `tests/storage/changes.rs`.
 - **inferred** A new mode: the pass judged a comment false against the code beside it, when the comment was about data. Option B (quote the symbol and the reason for each deletion) would have put the wrong claim in front of the coordinator before the review.
+
+## More evidence (2026-12-02, unclebob ticket 24, comment pass `5e927af6`)
+
+- **known** The pass deleted the first sentence of the `ReservedCut` doc in `src/application/prompting/assembler.rs` ("it only listed the three fields"). The next sentence began "It must come from the same inputs…", so the kept comment opened with an "It" that named nothing. The standards review caught it, and the subject went back.
+- **known** It deleted "`entry_tokens` are the sizes of `history` that the cut was made from." on `writer_calls` in `src/domain/model/history_cut.rs`, as "the `debug_assert_eq!` message states the same thing". The line states a rule for the caller. The standards review asked for it back, and it was restored.
+- **inferred** A new mode: a deletion inside a multi-sentence comment that leaves the rest unable to stand alone. A check that each kept comment still reads alone after a partial deletion would have caught it.
