@@ -1,0 +1,31 @@
+{
+ "first": 524,
+ "last": 543,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 3668,
+ "completion_tokens": 306,
+ "answer": "{\"from\": 524, \"to\": 543, \"events\": [\"Carla introduced herself as Julian's bodyguard and asked to borrow his phone, explaining she would disable location sharing, third-party location access, and cloud sync, then returned it in under two minutes.\", \"Lisette met Julian and Carla at the mansion steps and led them through the gallery hall to the east parlor, where the household was assembled and Gabriella Redmist greeted Julian with both hands extended.\", \"Julian thanked Louise Marchand for the pastries and told the staff to report problems plainly, then asked Lisette to tour the house and show him the third-floor study after tea.\", \"Gabriella told Julian she wanted a word before the evening and pointed him to her rooms in the guest wing, then advised him to see his grandfather's third-floor study before deciding anything.\", \"On the stairs Carla said she had guarded Bernard for six years but rarely entered the study, and in the dust-sheeted room Julian found a weighted letter from Bernard revealing the third drawer and a brass key under the blotter.\"], \"key_facts\": [\"Bernard's letter states he chose Julian, that the inheritance is a debt rather than a gift, that Jezebel keeps the house's ledgers honestly if she still lives, and that no one else should be trusted to know what he wanted.\", \"A note in shakier ink below Bernard's signature points to the third drawer and a brass key hidden under the blotter.\"]}",
+ "entries": [
+  {
+   "from": 524,
+   "to": 543,
+   "events": [
+    "Carla introduced herself as Julian's bodyguard and asked to borrow his phone, explaining she would disable location sharing, third-party location access, and cloud sync, then returned it in under two minutes.",
+    "Lisette met Julian and Carla at the mansion steps and led them through the gallery hall to the east parlor, where the household was assembled and Gabriella Redmist greeted Julian with both hands extended.",
+    "Julian thanked Louise Marchand for the pastries and told the staff to report problems plainly, then asked Lisette to tour the house and show him the third-floor study after tea.",
+    "Gabriella told Julian she wanted a word before the evening and pointed him to her rooms in the guest wing, then advised him to see his grandfather's third-floor study before deciding anything.",
+    "On the stairs Carla said she had guarded Bernard for six years but rarely entered the study, and in the dust-sheeted room Julian found a weighted letter from Bernard revealing the third drawer and a brass key under the blotter."
+   ],
+   "key_facts": [
+    "Bernard's letter states he chose Julian, that the inheritance is a debt rather than a gift, that Jezebel keeps the house's ledgers honestly if she still lives, and that no one else should be trusted to know what he wanted.",
+    "A note in shakier ink below Bernard's signature points to the third drawer and a brass key hidden under the blotter."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  524,
+  543
+ ]
+}

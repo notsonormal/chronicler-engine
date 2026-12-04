@@ -1,0 +1,31 @@
+{
+ "first": 545,
+ "last": 554,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2035,
+ "completion_tokens": 342,
+ "answer": "{\"from\": 545, \"to\": 554, \"events\": [\"Carla checked the dead man's desk for traps and found a small brass key under the blotter, then told Julian to open the third drawer slowly.\", \"Julian unlocked the third drawer, which held a thick envelope, a leather-bound book with a rubber band, and an old loaded revolver that he cleared and set on the blotter.\", \"Julian opened the envelope and found a bank draft plus an inventory of properties, shares, trusts and numbered accounts at a harbour-front bank, with one line underlined twice: the third trust cannot be closed by Bernard and Julian should ask Jezebel to her face.\", \"Julian read Bernard's diary, which recorded that J wanted out of the trust and was refused, that G. asked about money and smiled in a way Bernard disliked, and that if the third trust is opened before probate the money goes where he cannot follow, with someone asking the bank about it and a warning to watch the harbour.\", \"Carla identified the bank as Euclid & Sons on the harbour front and proposed finding Jezebel first, and Julian decided to go to Jezebel's office in the house without showing the letter or diary until he learned what she already knew.\"], \"key_facts\": [\"Bernard's diary warns that opening the third trust before his estate clears probate sends the money somewhere he cannot follow, that someone has been asking the bank about it, and to watch the harbour.\", \"Julian carries the bank draft, the diary, and the revolver, and plans to ask Jezebel about the third trust to her face before Gabriella's evening word.\"]}",
+ "entries": [
+  {
+   "from": 545,
+   "to": 554,
+   "events": [
+    "Carla checked the dead man's desk for traps and found a small brass key under the blotter, then told Julian to open the third drawer slowly.",
+    "Julian unlocked the third drawer, which held a thick envelope, a leather-bound book with a rubber band, and an old loaded revolver that he cleared and set on the blotter.",
+    "Julian opened the envelope and found a bank draft plus an inventory of properties, shares, trusts and numbered accounts at a harbour-front bank, with one line underlined twice: the third trust cannot be closed by Bernard and Julian should ask Jezebel to her face.",
+    "Julian read Bernard's diary, which recorded that J wanted out of the trust and was refused, that G. asked about money and smiled in a way Bernard disliked, and that if the third trust is opened before probate the money goes where he cannot follow, with someone asking the bank about it and a warning to watch the harbour.",
+    "Carla identified the bank as Euclid & Sons on the harbour front and proposed finding Jezebel first, and Julian decided to go to Jezebel's office in the house without showing the letter or diary until he learned what she already knew."
+   ],
+   "key_facts": [
+    "Bernard's diary warns that opening the third trust before his estate clears probate sends the money somewhere he cannot follow, that someone has been asking the bank about it, and to watch the harbour.",
+    "Julian carries the bank draft, the diary, and the revolver, and plans to ask Jezebel about the third trust to her face before Gabriella's evening word."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  545,
+  554
+ ]
+}

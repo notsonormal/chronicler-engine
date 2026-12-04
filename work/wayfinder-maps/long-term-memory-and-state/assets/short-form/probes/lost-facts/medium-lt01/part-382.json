@@ -1,0 +1,31 @@
+{
+ "first": 382,
+ "last": 400,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4175,
+ "completion_tokens": 296,
+ "answer": "{\"from\": 382, \"to\": 400, \"events\": [\"Julian told Louise to cook something with a temper for tomorrow and to bring any returned food to him directly, and she agreed to tell him plainly.\", \"Julian took the pantry key from its nail and met Lisette, who fetched bolt-cutters and led him to the painted-shut hatch in the linen store.\", \"Julian insisted on climbing the attic stair first, and at the top they found crates stacked along the wall and an iron-banded chest with a fist-sized padlock.\", \"They opened a crate stencilled HOSPITAL SUPPLY, ISLAPORT and found wax-sealed bottles of a physicians' supply compound dated eighteen years past, with a ledger sheet in Bernard's hand.\", \"Lisette counted fourteen stamped crates and five plain unlabelled crates of smaller bottles marked 'One quarter grain. Hourly as tolerated,' and Julian compared the pantry key to the chest's padlock.\"], \"key_facts\": [\"The attic holds fourteen crates of hospital-stamped physicians' supply and five crates of unlabelled smaller bottles dosed 'One quarter grain. Hourly as tolerated,' all roughly eighteen years old, plus a locked iron-banded chest.\", \"Julian promised Louise he will judge her cooking honestly and that she should report any returned food to him, and she plans to cook him something with a temper tomorrow.\"]}",
+ "entries": [
+  {
+   "from": 382,
+   "to": 400,
+   "events": [
+    "Julian told Louise to cook something with a temper for tomorrow and to bring any returned food to him directly, and she agreed to tell him plainly.",
+    "Julian took the pantry key from its nail and met Lisette, who fetched bolt-cutters and led him to the painted-shut hatch in the linen store.",
+    "Julian insisted on climbing the attic stair first, and at the top they found crates stacked along the wall and an iron-banded chest with a fist-sized padlock.",
+    "They opened a crate stencilled HOSPITAL SUPPLY, ISLAPORT and found wax-sealed bottles of a physicians' supply compound dated eighteen years past, with a ledger sheet in Bernard's hand.",
+    "Lisette counted fourteen stamped crates and five plain unlabelled crates of smaller bottles marked 'One quarter grain. Hourly as tolerated,' and Julian compared the pantry key to the chest's padlock."
+   ],
+   "key_facts": [
+    "The attic holds fourteen crates of hospital-stamped physicians' supply and five crates of unlabelled smaller bottles dosed 'One quarter grain. Hourly as tolerated,' all roughly eighteen years old, plus a locked iron-banded chest.",
+    "Julian promised Louise he will judge her cooking honestly and that she should report any returned food to him, and she plans to cook him something with a temper tomorrow."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  382,
+  400
+ ]
+}

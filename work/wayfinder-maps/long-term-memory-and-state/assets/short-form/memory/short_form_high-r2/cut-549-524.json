@@ -1,0 +1,31 @@
+{
+ "first": 524,
+ "last": 537,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2138,
+ "completion_tokens": 270,
+ "answer": "{\"from\": 524, \"to\": 537, \"events\": [\"Carla introduced herself to Julian as his bodyguard and asked to borrow his phone for a threat assessment, promising nothing would be deleted or leave her hands.\", \"Julian kept the phone in his own hand and unlocked only what Carla needed, and they found a login entry from three days ago that he did not make.\", \"Carla concluded someone knew Julian's travel timeline and may have been reaching for the master key, and told him to lock the phone but preserve the history.\", \"Carla explained the master key is Bernard's single credential opening every estate lock, passed to Julian through a procedure run by Jezebel with the lawyer as witness.\", \"Carla and Julian headed to Jezebel's east-wing office to ask straight about reviewing the procedure, with Julian planning to frame it as new-heir nerves and to let Carla flag any step that did not match her memory.\"], \"key_facts\": [\"A login to Julian's phone occurred three days ago, after his train booking and before he had told anyone but his mother he was coming.\", \"The master key is a single passcode Bernard held that opens every estate lock, and its handoff to Julian is run by Jezebel with the lawyer witnessing while a new code is set in the room.\"]}",
+ "entries": [
+  {
+   "from": 524,
+   "to": 537,
+   "events": [
+    "Carla introduced herself to Julian as his bodyguard and asked to borrow his phone for a threat assessment, promising nothing would be deleted or leave her hands.",
+    "Julian kept the phone in his own hand and unlocked only what Carla needed, and they found a login entry from three days ago that he did not make.",
+    "Carla concluded someone knew Julian's travel timeline and may have been reaching for the master key, and told him to lock the phone but preserve the history.",
+    "Carla explained the master key is Bernard's single credential opening every estate lock, passed to Julian through a procedure run by Jezebel with the lawyer as witness.",
+    "Carla and Julian headed to Jezebel's east-wing office to ask straight about reviewing the procedure, with Julian planning to frame it as new-heir nerves and to let Carla flag any step that did not match her memory."
+   ],
+   "key_facts": [
+    "A login to Julian's phone occurred three days ago, after his train booking and before he had told anyone but his mother he was coming.",
+    "The master key is a single passcode Bernard held that opens every estate lock, and its handoff to Julian is run by Jezebel with the lawyer witnessing while a new code is set in the room."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  524,
+  537
+ ]
+}

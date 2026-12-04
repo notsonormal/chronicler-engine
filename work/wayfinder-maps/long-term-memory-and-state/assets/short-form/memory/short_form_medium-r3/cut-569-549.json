@@ -1,0 +1,31 @@
+{
+ "first": 549,
+ "last": 568,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4188,
+ "completion_tokens": 332,
+ "answer": "{\"from\": 549, \"to\": 568, \"events\": [\"Julian insisted on checking Bernard's study drawer, and Jezebel agreed to accompany him with Carla waiting at the door, warning that any scandal should go to Campion before the police.\", \"Jezebel unlocked the bottom drawer of the study desk and found it completely empty, with no false bottom or hidden papers.\", \"In the library, Jezebel lifted the cushion of Bernard's reading chair and found a small brass key tagged with the name Hollis, which she identified as Marguerite Hollis, the widow of Bernard's brother Edmund, living on Marchand Street.\", \"Jezebel's ledger showed Bernard had sent Marguerite quarterly payments for twelve years, the last noted 'For the boy's schooling,' revealing she had a son now near eighteen, and she gave Julian the name of the paying bank, Marchand Mutual.\", \"Julian and Carla rode the carriage to Marchand Street, where Carla advised offering a widow the gap of silence but giving a son the plain truth, and a tall young man with a pruning knife answered the blue door asking if he could help.\"], \"key_facts\": [\"The brass key tagged Hollis was found under the cushion of Bernard's reading chair, and Bernard's ledger records twelve years of quarterly payments to Marguerite Hollis, the last marked 'For the boy's schooling.'\", \"Marguerite Hollis is Edmund's widow, a former nurse living at a green-gated house on Marchand Street with a son near eighteen, and Jezebel was to ring Marchand Mutual to learn whether the last payment cleared.\"]}",
+ "entries": [
+  {
+   "from": 549,
+   "to": 568,
+   "events": [
+    "Julian insisted on checking Bernard's study drawer, and Jezebel agreed to accompany him with Carla waiting at the door, warning that any scandal should go to Campion before the police.",
+    "Jezebel unlocked the bottom drawer of the study desk and found it completely empty, with no false bottom or hidden papers.",
+    "In the library, Jezebel lifted the cushion of Bernard's reading chair and found a small brass key tagged with the name Hollis, which she identified as Marguerite Hollis, the widow of Bernard's brother Edmund, living on Marchand Street.",
+    "Jezebel's ledger showed Bernard had sent Marguerite quarterly payments for twelve years, the last noted 'For the boy's schooling,' revealing she had a son now near eighteen, and she gave Julian the name of the paying bank, Marchand Mutual.",
+    "Julian and Carla rode the carriage to Marchand Street, where Carla advised offering a widow the gap of silence but giving a son the plain truth, and a tall young man with a pruning knife answered the blue door asking if he could help."
+   ],
+   "key_facts": [
+    "The brass key tagged Hollis was found under the cushion of Bernard's reading chair, and Bernard's ledger records twelve years of quarterly payments to Marguerite Hollis, the last marked 'For the boy's schooling.'",
+    "Marguerite Hollis is Edmund's widow, a former nurse living at a green-gated house on Marchand Street with a son near eighteen, and Jezebel was to ring Marchand Mutual to learn whether the last payment cleared."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  549,
+  568
+ ]
+}

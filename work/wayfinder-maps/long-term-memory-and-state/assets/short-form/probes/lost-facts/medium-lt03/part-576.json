@@ -1,0 +1,31 @@
+{
+ "first": 576,
+ "last": 591,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 3814,
+ "completion_tokens": 366,
+ "answer": "{\"from\": 576, \"to\": 591, \"events\": [\"Julian and Jezebel questioned Voss at Euclid & Sons, and Voss revealed that two unsigned letters about the Harborlight had come on Greyfriar stock posted in Islaport, postmarked a week after Mr. Bernard died.\", \"Voss reported that the instruction to transfer the trustees' correspondence to a private address was filed under 'Redmist Estate, c/o secretary' by a crisp-voiced woman, which Jezebel recognized as Gabriella's manner.\", \"Julian and Jezebel signed a counter-instruction in the bank ledger keeping the trustees' correspondence with the bank until probate was settled, and Voss agreed to send word to Jezebel if another grey sheet arrived.\", \"Voss directed Julian to give to the Harborlight through the trustees' office on Cutter's Row on Tuesday and Thursday mornings, and Carla drove the party back to the estate as rain began.\", \"Julian resolved to enter the guest wing by the front way and give Gabriella her word, with Carla walking him to the wing's door and waiting in the hall while Jezebel prepared sealed, notarized notes on Bernard's guest-wing clause and the probate date for his room.\"], \"key_facts\": [\"The unsigned Harborlight letters came on Greyfriar stock posted in Islaport, postmarked a week after Mr. Bernard died, and the transfer instruction was filed under 'Redmist Estate, c/o secretary' in a crisp female voice.\", \"Julian and Jezebel signed a dated counter-instruction in the bank ledger barring any transfer of the trustees' correspondence to a private address until probate is settled, and Voss will send an unnamed note to Jezebel if another grey sheet arrives.\"]}",
+ "entries": [
+  {
+   "from": 576,
+   "to": 591,
+   "events": [
+    "Julian and Jezebel questioned Voss at Euclid & Sons, and Voss revealed that two unsigned letters about the Harborlight had come on Greyfriar stock posted in Islaport, postmarked a week after Mr. Bernard died.",
+    "Voss reported that the instruction to transfer the trustees' correspondence to a private address was filed under 'Redmist Estate, c/o secretary' by a crisp-voiced woman, which Jezebel recognized as Gabriella's manner.",
+    "Julian and Jezebel signed a counter-instruction in the bank ledger keeping the trustees' correspondence with the bank until probate was settled, and Voss agreed to send word to Jezebel if another grey sheet arrived.",
+    "Voss directed Julian to give to the Harborlight through the trustees' office on Cutter's Row on Tuesday and Thursday mornings, and Carla drove the party back to the estate as rain began.",
+    "Julian resolved to enter the guest wing by the front way and give Gabriella her word, with Carla walking him to the wing's door and waiting in the hall while Jezebel prepared sealed, notarized notes on Bernard's guest-wing clause and the probate date for his room."
+   ],
+   "key_facts": [
+    "The unsigned Harborlight letters came on Greyfriar stock posted in Islaport, postmarked a week after Mr. Bernard died, and the transfer instruction was filed under 'Redmist Estate, c/o secretary' in a crisp female voice.",
+    "Julian and Jezebel signed a dated counter-instruction in the bank ledger barring any transfer of the trustees' correspondence to a private address until probate is settled, and Voss will send an unnamed note to Jezebel if another grey sheet arrives."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  576,
+  591
+ ]
+}

@@ -59,6 +59,8 @@ A candidate is a JSON file with these fields:
 | `max_tokens` | The cap on the writer answer. The default is 2048. |
 | `list_head` | `append_cut` only. The line at the head of the scene entries in the memory block. |
 | `list_space` | `append_cut` only, optional. The space of the list in tokens. The oldest entries leave the memory block until the list fits. No space means every entry shows. |
+| `form` | `append_cut` only, optional. `scenes` (the default): scene entries. `short`: one short summary for each writer call (see below). |
+| `part_tokens` | `append_cut` only, optional. The size of one writer call, in tokens of Messages. The Messages of a cut go to the fewest calls of about this size, split evenly at Message boundaries. No size means one call for each cut. |
 
 The tool keeps each written memory in `memory/<name>-r<run>/`. The questions of one run that share a dropped range share one memory. A new run writes a new memory, so the spread includes the noise of the writer.
 
@@ -68,9 +70,14 @@ Added for [Decide the form of the scene entries](../issues/16-scene-entries.md).
 
 - **The writer prompt.** `writer_user` can use `{entries}`, `{first}`, `{last}`, `{cast}` (the Persona name, then the names of the World cast, read from `data/` through the `setup.json` of the pack), `{persona}`, and `{previous_entry}` (the last scene entry written before, as one rendered line, or a note that these are the first Messages).
 - **The answer.** One JSON object `{"entries": [...]}`. Each scene entry has `from`, `to`, `time`, `place`, `took_part`, `others` and `what_happened`. A Markdown code fence around the object is allowed.
-- **The rules of the engine** (`docs/specs/story_memory.md`). An answer with the finish reason `length` is a failed call. An answer that the tool cannot read is also a failed call. A failed call adds nothing, and its Messages go to the next call. One call holds at most one history space of Messages (`HISTORY_SPACE`, 16,000 tokens, the trial size, counted at 4.2 characters per token).
+- **The rules of the engine** (`docs/specs/story_memory.md`). An answer with the finish reason `length` is a failed try. An answer that the tool cannot read is also a failed try. A failed try is tried once more with the same prompt, and the call fails when both tries fail. The retry was added for [Measure a short form of the story memory](../issues/18-short-form-memory-test.md); the runs of ticket 16 had no failed try. A failed call adds nothing. Its Messages and the rest of its cut go to the next cut. One cut holds at most one history space of Messages (`HISTORY_SPACE`, 16,000 tokens, the trial size, counted at 4.2 characters per token).
+- **The split.** With `part_tokens`, one cut makes several calls, one after the other. The engine splits greedily at 4,000 tokens or one Message. The tool splits evenly, so a cut just over the size gives two halves, not a full call and one Message.
 - **The memory block.** The opening Narration (the first Message of the stored story) word for word in `<Opening>`, then `<SceneEntries>` with `list_head` and every scene entry, oldest first.
-- **The stored record.** `memory/<name>-r<run>/cut-<id>.json` for each cut: the range, the answer, the finish reason, the failure, the token usage and the parsed scene entries.
+- **The stored record.** `memory/<name>-r<run>/cut-<id>.json` for each cut, or `cut-<id>-<first Message>.json` for each call when the candidate has `part_tokens`: the range, the answer, the finish reason, the failure, the failed tries, the token usage and the parsed scene entries.
+
+### The short form
+
+Added for [Measure a short form of the story memory](../issues/18-short-form-memory-test.md). A candidate with `"form": "short"` asks each writer call for one JSON object `{"from", "to", "events", "key_facts"}`: the event progression and the key facts, as lists of strings. The tool sets `from` and `to` to the range of the call, as the engine sets the range, and keeps the model's range in `named_range`. The memory block holds `<Opening>` and then `<Summaries>` with `list_head` and every summary, oldest first, under "Event progression:" and "Key facts:". `scenes` prints the form checks of the short summaries (the bullet counts, the named range, the sizes), and `--markdown` writes them as a readable file.
 
 Two more commands work on the scene entries:
 

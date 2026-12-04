@@ -1,0 +1,31 @@
+{
+ "first": 366,
+ "last": 374,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2254,
+ "completion_tokens": 340,
+ "answer": "{\"from\": 366, \"to\": 374, \"events\": [\"Julian asked who handled Bernard's will and whether a solicitor would require proof of his identity before opening a private strongbox.\", \"Jezebel named the solicitor Ambrose Pell, who has held the Redmist account thirty years and will demand Julian appear in person with papers, and said she would write to him.\", \"Jezebel revealed that Bernard told her four months back he had got something wrong and could only stop paying for it, and that Gabriella's spending had risen since his death.\", \"Jezebel showed that the will gives Gabriella only a year in the guest wing, a modest allowance and use of the horses, while Gabriella sold a six-figure necklace through the Harbor Row jeweler Corvin two months ago, bought a carriage, then bought more jewels three weeks later.\", \"Jezebel advised Julian to approach Corvin as a customer with Bernard's watch fob for polishing, said she would send her letter to Pell before supper, and agreed to give Julian the house ring with the key tonight if he explained its purpose and returned it within the week.\"], \"key_facts\": [\"Ambrose Pell, Bernard's solicitor of thirty years, will only open the strongbox question with Julian present in person with a birth record, his mother's name, and a magistrate's seal arranged through Pell's office with a clerk's fee.\", \"Gabriella sold a six-figure necklace through the jeweler Corvin on Harbor Row, bought a carriage off the estate's account, and bought more jewels three weeks later, and Corvin records everything in a ledger he trusts.\"]}",
+ "entries": [
+  {
+   "from": 366,
+   "to": 374,
+   "events": [
+    "Julian asked who handled Bernard's will and whether a solicitor would require proof of his identity before opening a private strongbox.",
+    "Jezebel named the solicitor Ambrose Pell, who has held the Redmist account thirty years and will demand Julian appear in person with papers, and said she would write to him.",
+    "Jezebel revealed that Bernard told her four months back he had got something wrong and could only stop paying for it, and that Gabriella's spending had risen since his death.",
+    "Jezebel showed that the will gives Gabriella only a year in the guest wing, a modest allowance and use of the horses, while Gabriella sold a six-figure necklace through the Harbor Row jeweler Corvin two months ago, bought a carriage, then bought more jewels three weeks later.",
+    "Jezebel advised Julian to approach Corvin as a customer with Bernard's watch fob for polishing, said she would send her letter to Pell before supper, and agreed to give Julian the house ring with the key tonight if he explained its purpose and returned it within the week."
+   ],
+   "key_facts": [
+    "Ambrose Pell, Bernard's solicitor of thirty years, will only open the strongbox question with Julian present in person with a birth record, his mother's name, and a magistrate's seal arranged through Pell's office with a clerk's fee.",
+    "Gabriella sold a six-figure necklace through the jeweler Corvin on Harbor Row, bought a carriage off the estate's account, and bought more jewels three weeks later, and Corvin records everything in a ledger he trusts."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  366,
+  374
+ ]
+}

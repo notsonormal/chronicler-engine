@@ -1,0 +1,32 @@
+{
+ "first": 583,
+ "last": 589,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 1913,
+ "completion_tokens": 420,
+ "answer": "{\"from\": 583, \"to\": 589, \"events\": [\"Voss gave Julian a Harborlight leaflet saying trustees take gifts at the office on Cutter's Row on Tuesday and Thursday mornings, and promised to send a boy with a note to Miss Coleman's door if another grey sheet arrived.\", \"Jezebel opened her ledger and wrote a counter-instruction keeping the estate's trustees' correspondence with the bank until probate was settled, and Julian read it twice and signed it alongside her, dated that day.\", \"Voss agreed to know Julian's unnamed boy's note from any other, and Jezebel said she would lodge a copy with the foundation's solicitor that afternoon.\", \"Carla, waiting in the running car, noted the sky turning and asked whether they would take the guest wing that night or try the clinic first, and Julian chose the guest wing but asked Jezebel for a sealed, dated copy of the counter-instruction and a plain statement of Bernard's own words on the trust and probate.\", \"Jezebel cited Bernard's clause that the guest wing was Gabriella's to occupy but not to alter, Carla described the service passage off the kitchen corridor that came out at a pantry with a door onto Gabriella's sitting room, and Julian ordered Lisette waiting at that passage before he knocked and Jezebel's sealed note delivered to his door within the hour.\", \"Carla said Gabriella's girl Mira had quit a month after the funeral without notice and that no servant remained with an ear to bend, and Jezebel went to draft the two notes by the fire in the east parlor while Carla headed down the kitchen corridor.\"], \"key_facts\": [\"Julian and Jezebel signed a dated counter-instruction keeping the estate's trustees' correspondence with the bank until probate is settled, with a copy to be lodged with the foundation's solicitor.\", \"The guest wing is Gabriella's to occupy but not to alter, and its service passage off the kitchen corridor leads through a pantry to her sitting room, past staff eyes.\"]}",
+ "entries": [
+  {
+   "from": 583,
+   "to": 589,
+   "events": [
+    "Voss gave Julian a Harborlight leaflet saying trustees take gifts at the office on Cutter's Row on Tuesday and Thursday mornings, and promised to send a boy with a note to Miss Coleman's door if another grey sheet arrived.",
+    "Jezebel opened her ledger and wrote a counter-instruction keeping the estate's trustees' correspondence with the bank until probate was settled, and Julian read it twice and signed it alongside her, dated that day.",
+    "Voss agreed to know Julian's unnamed boy's note from any other, and Jezebel said she would lodge a copy with the foundation's solicitor that afternoon.",
+    "Carla, waiting in the running car, noted the sky turning and asked whether they would take the guest wing that night or try the clinic first, and Julian chose the guest wing but asked Jezebel for a sealed, dated copy of the counter-instruction and a plain statement of Bernard's own words on the trust and probate.",
+    "Jezebel cited Bernard's clause that the guest wing was Gabriella's to occupy but not to alter, Carla described the service passage off the kitchen corridor that came out at a pantry with a door onto Gabriella's sitting room, and Julian ordered Lisette waiting at that passage before he knocked and Jezebel's sealed note delivered to his door within the hour.",
+    "Carla said Gabriella's girl Mira had quit a month after the funeral without notice and that no servant remained with an ear to bend, and Jezebel went to draft the two notes by the fire in the east parlor while Carla headed down the kitchen corridor."
+   ],
+   "key_facts": [
+    "Julian and Jezebel signed a dated counter-instruction keeping the estate's trustees' correspondence with the bank until probate is settled, with a copy to be lodged with the foundation's solicitor.",
+    "The guest wing is Gabriella's to occupy but not to alter, and its service passage off the kitchen corridor leads through a pantry to her sitting room, past staff eyes."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  583,
+  589
+ ]
+}

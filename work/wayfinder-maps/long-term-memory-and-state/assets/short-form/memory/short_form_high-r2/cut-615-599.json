@@ -1,0 +1,31 @@
+{
+ "first": 599,
+ "last": 606,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 1688,
+ "completion_tokens": 335,
+ "answer": "{\"from\": 599, \"to\": 606, \"events\": [\"Julian asked Campion to read the six-line codicil aloud and to say whether he had known of the trust before tonight.\", \"Campion read the codicil, which said the trust from the winter of the Draught belonged to no name on the estate's books and was 'only Bernard tidying,' and admitted he had known of it only since three o'clock that afternoon.\", \"Campion explained that the Draught meant the winter of 1905 when the Islaport harbor froze, and hinted that Bernard's 'banker' pointed to Marchand Mutual or Islaport Trust.\", \"Campion set the handoff for Friday at ten in the morning, requiring only Julian and the keys of Campion and Jezebel, and promised the codicil would stay on his desk.\", \"Julian decided Tomas should hear the codicil from paper before the one o'clock Trust meeting, and Carla agreed to bring him to the bench opposite the door at half past twelve, while Halvorsen would see Julian at eight in the morning on King Street.\"], \"key_facts\": [\"The codicil concerns a trust established in the winter of the Draught, 1905, with beneficiaries known only to Bernard and his banker, and Campion keeps it on his desk until the Friday ten o'clock handoff.\", \"Halvorsen will meet Julian at eight in the morning at his King Street office, and Tomas is to be shown the codicil at half past twelve by the bench opposite the Trust before the one o'clock meeting.\"]}",
+ "entries": [
+  {
+   "from": 599,
+   "to": 606,
+   "events": [
+    "Julian asked Campion to read the six-line codicil aloud and to say whether he had known of the trust before tonight.",
+    "Campion read the codicil, which said the trust from the winter of the Draught belonged to no name on the estate's books and was 'only Bernard tidying,' and admitted he had known of it only since three o'clock that afternoon.",
+    "Campion explained that the Draught meant the winter of 1905 when the Islaport harbor froze, and hinted that Bernard's 'banker' pointed to Marchand Mutual or Islaport Trust.",
+    "Campion set the handoff for Friday at ten in the morning, requiring only Julian and the keys of Campion and Jezebel, and promised the codicil would stay on his desk.",
+    "Julian decided Tomas should hear the codicil from paper before the one o'clock Trust meeting, and Carla agreed to bring him to the bench opposite the door at half past twelve, while Halvorsen would see Julian at eight in the morning on King Street."
+   ],
+   "key_facts": [
+    "The codicil concerns a trust established in the winter of the Draught, 1905, with beneficiaries known only to Bernard and his banker, and Campion keeps it on his desk until the Friday ten o'clock handoff.",
+    "Halvorsen will meet Julian at eight in the morning at his King Street office, and Tomas is to be shown the codicil at half past twelve by the bench opposite the Trust before the one o'clock meeting."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  599,
+  606
+ ]
+}

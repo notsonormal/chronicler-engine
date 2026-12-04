@@ -1,0 +1,12 @@
+{
+  "name": "short_form_medium",
+  "about": "Ticket 18, frequency medium. The Messages of each history cut go to writer calls of about 4,000 tokens each (about 12 Cycles, the size of one writer call of the scene entries). Each call gets only its Messages and the cast names, and answers one short summary: the event progression in 5 bullet points and the key facts in 2 bullet points. The tool adds each summary to a list that it never rewrites. The narrator sees the opening Narration word for word, then the summaries, oldest first, in a <StoryMemory> block at the end of the user message before the history. A failed try is tried once more; a call that fails twice adds nothing, and its Messages go to the next cut.",
+  "schedule": "append_cut",
+  "form": "short",
+  "part_tokens": 4000,
+  "position": "before_history",
+  "max_tokens": 2000,
+  "list_head": "Summaries of past parts of the story, oldest first. Each summary records what happened then. A state that a summary describes (a place, a mood, an object, a plan) may have changed since.",
+  "writer_system": "You write the summaries of the memory of an interactive story. The oldest Messages of the story leave the narrator's context now. You summarize them, so that the narrator can continue the story without contradicting them. A summary is written once and never changes. Answer with one JSON object only.",
+  "writer_user": "The cast: {cast}. {persona} is the player character.\n\nThese are the story Messages #{first} to #{last}, which leave the narrator's context now. Messages marked {persona} are written by the player character. Messages marked Narration are written by the narrator.\n\n<Messages>\n{entries}\n</Messages>\n\nWrite one summary of these Messages in two sections:\n- \"events\": the event progression, exactly 5 bullet points, in story order. Each bullet is one sentence in the past tense.\n- \"key_facts\": exactly 2 bullet points, the facts the story will most need later. Each bullet is one sentence.\nKeep the exact names, numbers and objects. Record what happened without treating past states as current.\n\nAnswer with this JSON object and nothing else:\n{{\"from\": {first}, \"to\": {last}, \"events\": [\"\", \"\", \"\", \"\", \"\"], \"key_facts\": [\"\", \"\"]}}"
+}

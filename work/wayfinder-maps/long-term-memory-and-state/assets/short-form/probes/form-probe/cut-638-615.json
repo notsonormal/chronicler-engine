@@ -1,0 +1,31 @@
+{
+ "first": 615,
+ "last": 637,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4266,
+ "completion_tokens": 397,
+ "answer": "{\"from\": 615, \"to\": 637, \"events\": [\"Julian told Louise his schedule \u2014 Halvorsen's office on King Street at eight and the Islaport Trust at one \u2014 and she wrote it in her book, promising a pot on from six and hot food on his return if he rang down before seven.\", \"That night Carla brought word that Tomas had come to the house himself with the key, and in the library Tomas gave Julian a folded paper in his own hand recording what his father had told him about the winter of the Draught and Bernard's dawn list with a young doctor.\", \"Julian asked for the father's ledger instead, and Tomas said it lay in his mother's chest, unread by him for twelve years, and left to ask her for it that night.\", \"Julian asked Carla whether he had any right to the book, and she answered that he had a right to ask but not to take, so he resolved to go to Marchand Street in the morning to hear the widow's refusal to his face rather than send for the book.\", \"At half past five Julian came down in the dark suit, and he and Carla took the carriage to Marchand Street, where he stood short of the green gate beneath the one lit window and called up that he had come to ask his question and hear the no to his face.\"], \"key_facts\": [\"Tomas's father's ledger, kept in his widow's chest on Marchand Street and never shown to Tomas, is the paper Julian wants alongside Bernard's journals for the one o'clock meeting at the Islaport Trust, where the strongbox will be opened with Tomas's key whether or not the ledger comes.\", \"Julian and Carla left the house at half six on the morning of the Halvorsen appointment to ask the widow for the ledger in person, and Julian waited at the green gate rather than knock at that hour.\"]}",
+ "entries": [
+  {
+   "from": 615,
+   "to": 637,
+   "events": [
+    "Julian told Louise his schedule \u2014 Halvorsen's office on King Street at eight and the Islaport Trust at one \u2014 and she wrote it in her book, promising a pot on from six and hot food on his return if he rang down before seven.",
+    "That night Carla brought word that Tomas had come to the house himself with the key, and in the library Tomas gave Julian a folded paper in his own hand recording what his father had told him about the winter of the Draught and Bernard's dawn list with a young doctor.",
+    "Julian asked for the father's ledger instead, and Tomas said it lay in his mother's chest, unread by him for twelve years, and left to ask her for it that night.",
+    "Julian asked Carla whether he had any right to the book, and she answered that he had a right to ask but not to take, so he resolved to go to Marchand Street in the morning to hear the widow's refusal to his face rather than send for the book.",
+    "At half past five Julian came down in the dark suit, and he and Carla took the carriage to Marchand Street, where he stood short of the green gate beneath the one lit window and called up that he had come to ask his question and hear the no to his face."
+   ],
+   "key_facts": [
+    "Tomas's father's ledger, kept in his widow's chest on Marchand Street and never shown to Tomas, is the paper Julian wants alongside Bernard's journals for the one o'clock meeting at the Islaport Trust, where the strongbox will be opened with Tomas's key whether or not the ledger comes.",
+    "Julian and Carla left the house at half six on the morning of the Halvorsen appointment to ask the widow for the ledger in person, and Julian waited at the green gate rather than knock at that hour."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  615,
+  637
+ ]
+}

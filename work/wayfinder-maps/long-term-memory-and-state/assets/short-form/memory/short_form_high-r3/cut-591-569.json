@@ -1,0 +1,31 @@
+{
+ "first": 569,
+ "last": 580,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2271,
+ "completion_tokens": 265,
+ "answer": "{\"from\": 569, \"to\": 580, \"events\": [\"Julian told the maid and gatekeeper at the gate that he was going to Marchand Street and asked them to say plainly if they would send word to friends there.\", \"The maid admitted half the staff is from the east side and would know of the visit by nightfall, so Julian told them to spread the truth straight and to wait until the carriage was out of sight.\", \"Carla told Julian the gatekeeper has a cousin on the east side, and in the carriage she said Jezebel would handle the bank while Julian called on the widow.\", \"The driver stopped short of the house on Marchand Street, and Tomas Hollis answered the door and let Julian in after he gave his name and mentioned Bernard's key.\", \"Tomas announced Julian to Marguerite Hollis, who received him in her parlor and said she had begun to think Bernard's will was a rumor.\"], \"key_facts\": [\"Julian carries a key Bernard left with Marguerite Hollis's name on it, and he told Tomas the key stays with him whether or not she wants him past the hall.\", \"Jezebel is to approach Marchand Mutual as the estate's accountant, while Julian and Carla keep clear of the bank.\"]}",
+ "entries": [
+  {
+   "from": 569,
+   "to": 580,
+   "events": [
+    "Julian told the maid and gatekeeper at the gate that he was going to Marchand Street and asked them to say plainly if they would send word to friends there.",
+    "The maid admitted half the staff is from the east side and would know of the visit by nightfall, so Julian told them to spread the truth straight and to wait until the carriage was out of sight.",
+    "Carla told Julian the gatekeeper has a cousin on the east side, and in the carriage she said Jezebel would handle the bank while Julian called on the widow.",
+    "The driver stopped short of the house on Marchand Street, and Tomas Hollis answered the door and let Julian in after he gave his name and mentioned Bernard's key.",
+    "Tomas announced Julian to Marguerite Hollis, who received him in her parlor and said she had begun to think Bernard's will was a rumor."
+   ],
+   "key_facts": [
+    "Julian carries a key Bernard left with Marguerite Hollis's name on it, and he told Tomas the key stays with him whether or not she wants him past the hall.",
+    "Jezebel is to approach Marchand Mutual as the estate's accountant, while Julian and Carla keep clear of the bank."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  569,
+  580
+ ]
+}

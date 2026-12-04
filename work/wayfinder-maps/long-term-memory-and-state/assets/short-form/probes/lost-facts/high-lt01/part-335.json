@@ -1,0 +1,31 @@
+{
+ "first": 335,
+ "last": 345,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2175,
+ "completion_tokens": 270,
+ "answer": "{\"from\": 335, \"to\": 345, \"events\": [\"Carla advised Julian to neither refuse nor agree to Gabriella outright, to say he would think about it, and never to meet her alone until more was known about that night.\", \"At the front doors Gabriella greeted Julian, remarking he was taller than expected and naming herself his grandfather's wife, then led him and Carla into the entry hall.\", \"Julian asked Gabriella for guidance on the household, and she named Lisette as the one to keep close and warned that Jezebel would have him signing things before tea.\", \"Julian said he would hear both Gabriella and Jezebel out before deciding, and asked where to find Lisette; Gabriella directed him up the service stairs.\", \"Jezebel met Julian in the corridor and told him the inheritance was complicated by debts Bernard borrowed against the estate, then directed him to Lisette's door on the second landing and warned that she startles easily.\"], \"key_facts\": [\"Bernard borrowed against the estate years ago and never cleared the debt, so a fair slice of the fortune is promised to other people.\", \"Carla's cover is hired muscle with a suspicious streak, and Julian is not to tell Gabriella that Carla found him or that she suspects anything is wrong.\"]}",
+ "entries": [
+  {
+   "from": 335,
+   "to": 345,
+   "events": [
+    "Carla advised Julian to neither refuse nor agree to Gabriella outright, to say he would think about it, and never to meet her alone until more was known about that night.",
+    "At the front doors Gabriella greeted Julian, remarking he was taller than expected and naming herself his grandfather's wife, then led him and Carla into the entry hall.",
+    "Julian asked Gabriella for guidance on the household, and she named Lisette as the one to keep close and warned that Jezebel would have him signing things before tea.",
+    "Julian said he would hear both Gabriella and Jezebel out before deciding, and asked where to find Lisette; Gabriella directed him up the service stairs.",
+    "Jezebel met Julian in the corridor and told him the inheritance was complicated by debts Bernard borrowed against the estate, then directed him to Lisette's door on the second landing and warned that she startles easily."
+   ],
+   "key_facts": [
+    "Bernard borrowed against the estate years ago and never cleared the debt, so a fair slice of the fortune is promised to other people.",
+    "Carla's cover is hired muscle with a suspicious streak, and Julian is not to tell Gabriella that Carla found him or that she suspects anything is wrong."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  335,
+  345
+ ]
+}

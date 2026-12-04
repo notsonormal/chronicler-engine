@@ -1,0 +1,31 @@
+{
+ "first": 595,
+ "last": 600,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 1532,
+ "completion_tokens": 283,
+ "answer": "{\"from\": 595, \"to\": 600, \"events\": [\"Gabriella denied writing to any bank and suggested the letters were meant to move trust money or frame her, then pushed the folder across to Julian.\", \"Julian asked who emptied Gabriella's wastepaper basket and who had run of Bernard's study, and Gabriella named Lisette for both while noting Louise's wax-sealing skill and monthly letters.\", \"Julian said he would not condemn Louise over a wax seal but would not dismiss it, and told Gabriella he would not sign anything until probate was done and a lawyer read the terms against Bernard's clause.\", \"Gabriella accepted his answer, set the folder on the writing desk under a fishing-boat paperweight, and asked for one written line confirming the wing stays hers pending review.\", \"Julian wrote a dated line stating the guest wing remains Gabriella Redmist's to occupy pending review of estate terms, showed it to her, and asked that a copy be kept in the room.\"], \"key_facts\": [\"Julian has not signed Gabriella's folder and will not until probate is complete and a lawyer has read it against Bernard's own clause.\", \"Lisette empties Gabriella's wastepaper basket and formerly kept Bernard's study papers, while Louise knows how to melt and seal wax and receives monthly letters from her mother.\"]}",
+ "entries": [
+  {
+   "from": 595,
+   "to": 600,
+   "events": [
+    "Gabriella denied writing to any bank and suggested the letters were meant to move trust money or frame her, then pushed the folder across to Julian.",
+    "Julian asked who emptied Gabriella's wastepaper basket and who had run of Bernard's study, and Gabriella named Lisette for both while noting Louise's wax-sealing skill and monthly letters.",
+    "Julian said he would not condemn Louise over a wax seal but would not dismiss it, and told Gabriella he would not sign anything until probate was done and a lawyer read the terms against Bernard's clause.",
+    "Gabriella accepted his answer, set the folder on the writing desk under a fishing-boat paperweight, and asked for one written line confirming the wing stays hers pending review.",
+    "Julian wrote a dated line stating the guest wing remains Gabriella Redmist's to occupy pending review of estate terms, showed it to her, and asked that a copy be kept in the room."
+   ],
+   "key_facts": [
+    "Julian has not signed Gabriella's folder and will not until probate is complete and a lawyer has read it against Bernard's own clause.",
+    "Lisette empties Gabriella's wastepaper basket and formerly kept Bernard's study papers, while Louise knows how to melt and seal wax and receives monthly letters from her mother."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  595,
+  600
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "first": 346,
+ "last": 356,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2404,
+ "completion_tokens": 320,
+ "answer": "{\"from\": 346, \"to\": 356, \"events\": [\"Julian climbed the service stairs to the second landing, knocked on the plain latch, and introduced himself to Lisette as Bernard's grandson and the new occupant of the rooms.\", \"Lisette opened the door from her narrow service room, set down her duster, and led Julian into the master suite, where she reported the new mattress, the slow east-bath boiler, and the loose garden-side window latch.\", \"Asked what a decade of watching had shown her, Lisette named the recurring wet patch in the west corridor ceiling and a key on the house ring that fits no door she has found in ten years.\", \"Lisette explained the house ring hangs in the pantry by the back stairs, that the attic stair above the linen store was boarded over before her time, and that a painted-shut hatch sits in the linen store ceiling.\", \"Lisette told how Mrs. Doyle boxed her ear at sixteen for asking about the boarded stair, and Julian agreed the telling would be hers to choose and asked whether the key should be fetched tonight or after the finances were heard.\"], \"key_facts\": [\"Lisette has identified two unresolved matters: a wet patch in the west corridor ceiling above the linen store that keeps returning, and a key on the pantry house ring that fits no known door.\", \"Julian and Lisette agreed to investigate the painted-shut hatch in the linen store ceiling in daylight with the pantry key in Julian's pocket, with Lisette deciding who hears of whatever they find.\"]}",
+ "entries": [
+  {
+   "from": 346,
+   "to": 356,
+   "events": [
+    "Julian climbed the service stairs to the second landing, knocked on the plain latch, and introduced himself to Lisette as Bernard's grandson and the new occupant of the rooms.",
+    "Lisette opened the door from her narrow service room, set down her duster, and led Julian into the master suite, where she reported the new mattress, the slow east-bath boiler, and the loose garden-side window latch.",
+    "Asked what a decade of watching had shown her, Lisette named the recurring wet patch in the west corridor ceiling and a key on the house ring that fits no door she has found in ten years.",
+    "Lisette explained the house ring hangs in the pantry by the back stairs, that the attic stair above the linen store was boarded over before her time, and that a painted-shut hatch sits in the linen store ceiling.",
+    "Lisette told how Mrs. Doyle boxed her ear at sixteen for asking about the boarded stair, and Julian agreed the telling would be hers to choose and asked whether the key should be fetched tonight or after the finances were heard."
+   ],
+   "key_facts": [
+    "Lisette has identified two unresolved matters: a wet patch in the west corridor ceiling above the linen store that keeps returning, and a key on the pantry house ring that fits no known door.",
+    "Julian and Lisette agreed to investigate the painted-shut hatch in the linen store ceiling in daylight with the pantry key in Julian's pocket, with Lisette deciding who hears of whatever they find."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  346,
+  356
+ ]
+}

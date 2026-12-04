@@ -1,0 +1,31 @@
+{
+ "first": 357,
+ "last": 365,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2152,
+ "completion_tokens": 377,
+ "answer": "{\"from\": 357, \"to\": 365, \"events\": [\"Lisette told Julian the pantry key should be collected after the kitchen turns down for the evening, or tomorrow morning if Jezebel keeps him late, and hinted the boarded attic stair and money troubles were connected.\", \"Lisette revealed that the year the attic stair was boarded, Bernard had tradesmen paid from his own pocket working in the locked west study, and that Mrs. Doyle came out of an argument with him white as a sheet after he said the house had already paid enough for his mistakes.\", \"Julian promised to keep her confidence, said he would get the key and find her after the kitchen turned down, and went down to the main hall where Jezebel waited at a desk with the leather folder open.\", \"Jezebel told Julian the estate owed seven hundred and forty thousand, that Bernard drew the second loan as a lump with no project attached and stopped paying eight weeks before he died, and that the foundations were ring-fenced but the estate's liquidity was not.\", \"Julian asked why Bernard would stop paying a loan he could carry and where the lump's trail would be kept, and Jezebel said the gold came out of Islaport Central and that Bernard's private strongbox there remained sealed unless a will clause could be found.\"], \"key_facts\": [\"Bernard's second loan was drawn down as a lump sum in gold and draft from Islaport Central, with the gold untraceable and no household accounts matching it, and he stopped paying eight weeks before he died, leaving the estate two payments behind on seven hundred and forty thousand.\", \"Bernard kept a second, smaller private strongbox in his own name at the same bank, still sealed, which the bank would only open with a solicitor, a will clause, and probably a sworn statement.\"]}",
+ "entries": [
+  {
+   "from": 357,
+   "to": 365,
+   "events": [
+    "Lisette told Julian the pantry key should be collected after the kitchen turns down for the evening, or tomorrow morning if Jezebel keeps him late, and hinted the boarded attic stair and money troubles were connected.",
+    "Lisette revealed that the year the attic stair was boarded, Bernard had tradesmen paid from his own pocket working in the locked west study, and that Mrs. Doyle came out of an argument with him white as a sheet after he said the house had already paid enough for his mistakes.",
+    "Julian promised to keep her confidence, said he would get the key and find her after the kitchen turned down, and went down to the main hall where Jezebel waited at a desk with the leather folder open.",
+    "Jezebel told Julian the estate owed seven hundred and forty thousand, that Bernard drew the second loan as a lump with no project attached and stopped paying eight weeks before he died, and that the foundations were ring-fenced but the estate's liquidity was not.",
+    "Julian asked why Bernard would stop paying a loan he could carry and where the lump's trail would be kept, and Jezebel said the gold came out of Islaport Central and that Bernard's private strongbox there remained sealed unless a will clause could be found."
+   ],
+   "key_facts": [
+    "Bernard's second loan was drawn down as a lump sum in gold and draft from Islaport Central, with the gold untraceable and no household accounts matching it, and he stopped paying eight weeks before he died, leaving the estate two payments behind on seven hundred and forty thousand.",
+    "Bernard kept a second, smaller private strongbox in his own name at the same bank, still sealed, which the bank would only open with a solicitor, a will clause, and probably a sworn statement."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  357,
+  365
+ ]
+}

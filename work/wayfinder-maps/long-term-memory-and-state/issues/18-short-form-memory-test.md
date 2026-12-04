@@ -49,3 +49,19 @@ An asset, `assets/short-form.md`, and an Answer section. The Answer says whether
 - A form that combines or shortens old summaries.
 - The "low" frequency. Ticket 16 measured that one writer call over a whole cut at the default size cut off its answer. A short form over a whole cut is the 600-word summary case, which is already measured at 67 %.
 - A setting in the dashboard.
+
+## Answer
+
+Measured 2026-12-04. The measurement is in [the short form, measured](../assets/short-form.md). The owner can read [the short summaries of story A](../assets/short-form/summaries-r1.md) beside [the scene entries of story A](../assets/scene-entries/entries-r1.md).
+
+- **Within noise: no, at either frequency (known).** On the 35 kept questions over 3 runs, high scores 78 % (74 to 80 %) and medium 66 % (66 to 66 %). The scene entries score 92 % (89 to 97 %). High is 14 points under, medium 26, and the noise is about 10. High scores like the base (77 %), medium like the one 600-word summary (67 %).
+- **The size (known).** One summary is about 340 tokens at both frequencies. The list costs about 65 tokens for each Cycle at high and 36 at medium, against 105 for the scene entries. At 10 % of the trial history space (1,600 tokens) high holds about 25 Cycles, medium about 44 and the scene entries about 15 (inferred from those rates).
+- **What the short form loses (inferred from the misses and a word search of the summaries).** Small details of a scene: exact values (how long Marguerite nursed Bernard, the colour of a gown, a dish), places (the west parlor), times of day (since three o'clock) and reasons (why Tomas refused a morning meeting). Every loss is in the writer, not the narrator. High keeps some details that medium drops, so a higher frequency recovers part of the loss at the same size for each summary.
+- **A loss built into the form (known).** The form has no story time, so no summary says which day it is. "How many days remain until the handoff?" fails in every run of both frequencies, and the scene entries answer it in every run.
+- **What it keeps (known).** The plot facts, and who learned what as well as the scene entries do in this small set (3 of 4 in 5 of 6 runs). It keeps the small acts that the 600-word summary lost, such as who took Campion's call.
+- **The form holds (known).** 51 of 51 writer calls answered on the first try and could be read. Every answer had 2 key facts, and 44 of 51 had exactly 5 events. The bullets are long, 27 to 48 words on average.
+- **Failed calls (known).** 0 of 51 by the engine rule, with the retry of a failed try in the tool. 31 question calls were refused by the provider's rate limit and asked again. They are not writer calls.
+- **The cost (known).** The writer side of a run costs about 23,400 tokens at medium (6 calls) and 26,200 at high (11 calls), against about 30,000 for the scene entries (5 calls).
+- **The seven lost facts (known).** High holds 7 of 7. Medium holds 6 and one in part: the drawer was opened, but not that the desk was oak. Neither form gives the day of a fact.
+- **The trade for the owner.** At the same space, the short form at high holds about 1.6 times the Cycles of the scene entries, and loses the details of each scene and the story day. This test shows every item, so it cannot say which matters more once the oldest items leave the prompt.
+- **No follow-up ticket** for a story memory type that the owner can choose, because neither frequency is within noise.

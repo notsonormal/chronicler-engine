@@ -1,0 +1,31 @@
+{
+ "first": 591,
+ "last": 598,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 1624,
+ "completion_tokens": 344,
+ "answer": "{\"from\": 591, \"to\": 598, \"events\": [\"Julian read the gatekeeper's note twice, then handed it to Carla to judge whether it was as good as he hoped.\", \"Carla confirmed the last payment cleared three weeks ago, after the funeral and before the will was read, and named the lawyer Halvorsen.\", \"Julian read the rest of the note aloud: the draught account was never formally closed, and Halvorsen would take the Trust but would want the will in hand and a client he could name without flinching.\", \"Carla said they could watch the open account for a week to learn who was signing the draughts now, and Lisette met them at the doors with Campion's card asking Julian to call back before the evening.\", \"Lisette led Julian and Carla to a study off the south corridor with a fire already lit, and Julian sat at the desk, asked Carla to stay, and dialed Campion, who raised the master-key handoff and a six-line codicil naming a trust Bernard had established off the estate's books.\"], \"key_facts\": [\"The draught account was never formally closed and has not been collected since the last payment cleared three weeks ago, after the funeral and before the will was read; the note advises keeping it open because a closed account leaves a trail and an open one leaves a door.\", \"Campion told Julian that the master-key handoff cannot wait past the week and that Bernard's last-month codicil, six lines long, names no one and grants nothing but speaks of a trust he established some years before off the estate's books.\"]}",
+ "entries": [
+  {
+   "from": 591,
+   "to": 598,
+   "events": [
+    "Julian read the gatekeeper's note twice, then handed it to Carla to judge whether it was as good as he hoped.",
+    "Carla confirmed the last payment cleared three weeks ago, after the funeral and before the will was read, and named the lawyer Halvorsen.",
+    "Julian read the rest of the note aloud: the draught account was never formally closed, and Halvorsen would take the Trust but would want the will in hand and a client he could name without flinching.",
+    "Carla said they could watch the open account for a week to learn who was signing the draughts now, and Lisette met them at the doors with Campion's card asking Julian to call back before the evening.",
+    "Lisette led Julian and Carla to a study off the south corridor with a fire already lit, and Julian sat at the desk, asked Carla to stay, and dialed Campion, who raised the master-key handoff and a six-line codicil naming a trust Bernard had established off the estate's books."
+   ],
+   "key_facts": [
+    "The draught account was never formally closed and has not been collected since the last payment cleared three weeks ago, after the funeral and before the will was read; the note advises keeping it open because a closed account leaves a trail and an open one leaves a door.",
+    "Campion told Julian that the master-key handoff cannot wait past the week and that Bernard's last-month codicil, six lines long, names no one and grants nothing but speaks of a trust he established some years before off the estate's books."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  591,
+  598
+ ]
+}

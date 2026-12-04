@@ -1,0 +1,31 @@
+{
+ "first": 544,
+ "last": 560,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 3324,
+ "completion_tokens": 410,
+ "answer": "{\"from\": 544, \"to\": 560, \"events\": [\"Julian read Bernard's letter, which said the ledgers were the only thing to trust and that Jezebel was honest if still alive, and noted a shaky postscript in a different hand.\", \"Carla checked the desk for traps, found nothing rigged, and Julian used the brass key from under the blotter to open the third drawer, which held an envelope, a leather-bound book, and a loaded revolver.\", \"Julian cleared and set aside the revolver, then opened the envelope, finding an inventory of properties, shares, trusts, and numbered accounts plus a bank draft, with a line underlined twice: the third trust cannot be closed by Bernard and Julian must ask Jezebel to her face.\", \"Julian read Bernard's diary, which recorded that J wanted out of the trust and was refused, that G. asked about money and smiled in a way Bernard disliked, and that the third trust would send money beyond reach if opened before probate, with someone asking the bank about it and a final warning to watch the harbour.\", \"Julian and Carla went to Jezebel's ground-floor office, where she was on the telephone refusing to discuss a draft before probate; Julian knocked, introduced himself, and told her plainly about the letter, the diary's warning on the third trust, and asked what the trust is and what happens if someone reaches it early.\"], \"key_facts\": [\"Bernard's papers warn that opening the third trust before his estate clears probate sends the money where he cannot follow it, that someone has been asking the bank about it, and that Jezebel should be asked about it to her face.\", \"Bernard's diary records that J wanted out of the trust and was refused, and that Gabriella asked him for money and smiled in a way he did not like; the diary and a bank draft are now in Julian's possession, and the revolver sits on the study blotter.\"]}",
+ "entries": [
+  {
+   "from": 544,
+   "to": 560,
+   "events": [
+    "Julian read Bernard's letter, which said the ledgers were the only thing to trust and that Jezebel was honest if still alive, and noted a shaky postscript in a different hand.",
+    "Carla checked the desk for traps, found nothing rigged, and Julian used the brass key from under the blotter to open the third drawer, which held an envelope, a leather-bound book, and a loaded revolver.",
+    "Julian cleared and set aside the revolver, then opened the envelope, finding an inventory of properties, shares, trusts, and numbered accounts plus a bank draft, with a line underlined twice: the third trust cannot be closed by Bernard and Julian must ask Jezebel to her face.",
+    "Julian read Bernard's diary, which recorded that J wanted out of the trust and was refused, that G. asked about money and smiled in a way Bernard disliked, and that the third trust would send money beyond reach if opened before probate, with someone asking the bank about it and a final warning to watch the harbour.",
+    "Julian and Carla went to Jezebel's ground-floor office, where she was on the telephone refusing to discuss a draft before probate; Julian knocked, introduced himself, and told her plainly about the letter, the diary's warning on the third trust, and asked what the trust is and what happens if someone reaches it early."
+   ],
+   "key_facts": [
+    "Bernard's papers warn that opening the third trust before his estate clears probate sends the money where he cannot follow it, that someone has been asking the bank about it, and that Jezebel should be asked about it to her face.",
+    "Bernard's diary records that J wanted out of the trust and was refused, and that Gabriella asked him for money and smiled in a way he did not like; the diary and a bank draft are now in Julian's possession, and the revolver sits on the study blotter."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  544,
+  560
+ ]
+}

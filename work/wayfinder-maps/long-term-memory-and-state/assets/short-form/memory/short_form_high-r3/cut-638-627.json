@@ -1,0 +1,31 @@
+{
+ "first": 627,
+ "last": 637,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2155,
+ "completion_tokens": 351,
+ "answer": "{\"from\": 627, \"to\": 637, \"events\": [\"Julian told Tomas that Bernard's ledger and his father's book were the records they needed, and asked whether his father's book still existed and whether his mother had it.\", \"Tomas said the book had been in his mother's keeping since his father died, kept in the chest in her room with the letters and death notices, and that she had never let him read it in twelve years; he promised to ask her that night.\", \"Julian told Tomas to ask her as the son kept from his father's hand for twelve years, and said the strongbox would still go to the Trust at one o'clock tomorrow with or without the book; Tomas left through the side gate.\", \"Julian asked Carla whether he had any right to want the ledger if the widow refused it, and Carla said he had a right to ask but not to have, warning that a Redmist who took a book from a woman's room would be talked about by breakfast.\", \"Julian agreed not to take the book and decided to go to Marchand Street the next morning before Halvorsen to hear her refusal to his face; Carla set the carriage for half six, and at the green gate Julian called up to the lit window that he had come to ask and to hear a no without twisting anyone's arm.\"], \"key_facts\": [\"Tomas's father's ledger is kept in the chest in his mother's room on Marchand Street, and she has never let Tomas read it in twelve years.\", \"The strongbox is to go to the Trust at one o'clock tomorrow, with Tomas's key, whether or not the ledger is given over.\"]}",
+ "entries": [
+  {
+   "from": 627,
+   "to": 637,
+   "events": [
+    "Julian told Tomas that Bernard's ledger and his father's book were the records they needed, and asked whether his father's book still existed and whether his mother had it.",
+    "Tomas said the book had been in his mother's keeping since his father died, kept in the chest in her room with the letters and death notices, and that she had never let him read it in twelve years; he promised to ask her that night.",
+    "Julian told Tomas to ask her as the son kept from his father's hand for twelve years, and said the strongbox would still go to the Trust at one o'clock tomorrow with or without the book; Tomas left through the side gate.",
+    "Julian asked Carla whether he had any right to want the ledger if the widow refused it, and Carla said he had a right to ask but not to have, warning that a Redmist who took a book from a woman's room would be talked about by breakfast.",
+    "Julian agreed not to take the book and decided to go to Marchand Street the next morning before Halvorsen to hear her refusal to his face; Carla set the carriage for half six, and at the green gate Julian called up to the lit window that he had come to ask and to hear a no without twisting anyone's arm."
+   ],
+   "key_facts": [
+    "Tomas's father's ledger is kept in the chest in his mother's room on Marchand Street, and she has never let Tomas read it in twelve years.",
+    "The strongbox is to go to the Trust at one o'clock tomorrow, with Tomas's key, whether or not the ledger is given over."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  627,
+  637
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "first": 538,
+ "last": 548,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2180,
+ "completion_tokens": 340,
+ "answer": "{\"from\": 538, \"to\": 548, \"events\": [\"Gabriella intercepted Julian and Carla in the marble hallway, dressed in lavender silk and offering to show Julian the house, and warned him about a draft in the east wing.\", \"Julian declined the tour, saying he had business with Jezebel first, and afterward Carla noted there was no draft in the east wing and that the warning was meant to steer him away from something.\", \"Julian and Carla agreed not to investigate the east wing yet and went to Jezebel's office, where Julian asked to understand the inheritance and to see the master key handoff procedure end to end.\", \"Jezebel explained the handoff \u2014 the vault room off the old dispensary, Campion and herself as witnesses, and a sealed slip destroyed once the new code is set \u2014 and recalled that four years ago a retired locksmith had the slip in hand with the door propped open.\", \"Julian revealed that someone had signed in to his account three days ago from near Islaport before he had told anyone he was coming, and Jezebel named Bernard's late brother Edmund, the solicitor Campion, and the nurse Marguerite, then pointed him to Bernard's private desk log in the study's bottom drawer.\"], \"key_facts\": [\"Four years ago a retired locksmith serviced the vault mechanism with the door propped open and had the sealed code slip in hand, and Jezebel signed off on the visit.\", \"Bernard kept a private log in the bottom drawer of the old desk in the study, which Jezebel has never opened and which may hold what he told his nurse Marguerite.\"]}",
+ "entries": [
+  {
+   "from": 538,
+   "to": 548,
+   "events": [
+    "Gabriella intercepted Julian and Carla in the marble hallway, dressed in lavender silk and offering to show Julian the house, and warned him about a draft in the east wing.",
+    "Julian declined the tour, saying he had business with Jezebel first, and afterward Carla noted there was no draft in the east wing and that the warning was meant to steer him away from something.",
+    "Julian and Carla agreed not to investigate the east wing yet and went to Jezebel's office, where Julian asked to understand the inheritance and to see the master key handoff procedure end to end.",
+    "Jezebel explained the handoff \u2014 the vault room off the old dispensary, Campion and herself as witnesses, and a sealed slip destroyed once the new code is set \u2014 and recalled that four years ago a retired locksmith had the slip in hand with the door propped open.",
+    "Julian revealed that someone had signed in to his account three days ago from near Islaport before he had told anyone he was coming, and Jezebel named Bernard's late brother Edmund, the solicitor Campion, and the nurse Marguerite, then pointed him to Bernard's private desk log in the study's bottom drawer."
+   ],
+   "key_facts": [
+    "Four years ago a retired locksmith serviced the vault mechanism with the door propped open and had the sealed code slip in hand, and Jezebel signed off on the visit.",
+    "Bernard kept a private log in the bottom drawer of the old desk in the study, which Jezebel has never opened and which may hold what he told his nurse Marguerite."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  538,
+  548
+ ]
+}

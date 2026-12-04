@@ -13,7 +13,10 @@ A candidate is a JSON file: a writer prompt, a schedule (``once``: one call over
 dropped entries; ``each_cut``: one call at each history cut, which gets the previous memory
 and the entries of that cut; ``append_cut``: one call at each history cut, whose scene
 entries are added to a list that is never rewritten, with the opening at its head) and a
-position (``before_history`` or ``after_history``).
+position (``before_history`` or ``after_history``). An ``append_cut`` candidate has a form:
+``scenes`` (scene entries, the default) or ``short`` (one summary of 5 event bullets and 2 key
+facts for each writer call), and can split the Messages of a cut into calls of about
+``part_tokens`` tokens each.
 
     python work/wayfinder-maps/long-term-memory-and-state/assets/memory_test.py run none --runs 3
     python work/wayfinder-maps/long-term-memory-and-state/assets/memory_test.py run \\
@@ -29,6 +32,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
+import math
 import os
 import re
 import statistics
@@ -310,6 +314,11 @@ def load_candidate(path):
             raise SystemExit(f"candidate {path} has no `{field}`")
     if candidate["schedule"] not in SCHEDULES:
         raise SystemExit("schedule must be one of " + ", ".join(f"`{s}`" for s in SCHEDULES))
+    if candidate.get("form", "scenes") not in FORMS:
+        raise SystemExit("form must be one of " + ", ".join(f"`{f}`" for f in FORMS))
+    part_tokens = candidate.get("part_tokens")
+    if part_tokens is not None and (not isinstance(part_tokens, int) or part_tokens <= 0):
+        raise SystemExit("part_tokens must be a positive whole number")
     return candidate
 
 
@@ -364,19 +373,83 @@ def render_scene(entry):
     )
 
 
-def render_scene_memory(opening, entries, head, space=None):
-    """The opening word for word, then the scene entries, oldest first.
+def parse_short_answer(text):
+    """The one short summary of a writer answer, as a list of one, or None when unreadable.
 
-    With a space (in tokens), the oldest entries leave until the list fits it.
+    The answer is one JSON object `{"from", "to", "events", "key_facts"}`, the two lists of
+    strings. A Markdown code fence around it is allowed. A list of another length than 5 and
+    2 is read, and counted by the form checks.
     """
-    blocks = [render_scene(e) for e in entries]
+    body = text.strip()
+    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", body, re.S)
+    if fence:
+        body = fence.group(1)
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    if not isinstance(data.get("from"), int) or not isinstance(data.get("to"), int):
+        return None
+    for field in ("events", "key_facts"):
+        items = data.get(field)
+        if not isinstance(items, list) or not items or not all(isinstance(i, str) for i in items):
+            return None
+    return [{"from": data["from"], "to": data["to"], "events": data["events"],
+             "key_facts": data["key_facts"]}]
+
+
+def render_short(entry):
+    events = "\n".join(f"- {item.strip()}" for item in entry["events"])
+    facts = "\n".join(f"- {item.strip()}" for item in entry["key_facts"])
+    return f"[#{entry['from']}-#{entry['to']}]\nEvent progression:\n{events}\nKey facts:\n{facts}"
+
+
+FORMS = {
+    "scenes": {"parse": parse_scene_answer, "render": render_scene, "tag": "SceneEntries"},
+    "short": {"parse": parse_short_answer, "render": render_short, "tag": "Summaries"},
+}
+
+
+def render_scene_memory(opening, entries, head, space=None, form="scenes"):
+    """The opening word for word, then the items of the list, oldest first.
+
+    With a space (in tokens), the oldest items leave until the list fits it.
+    """
+    render, tag = FORMS[form]["render"], FORMS[form]["tag"]
+    blocks = [render(e) for e in entries]
     if space:
         while blocks and tokens_of("\n\n".join(blocks)) > space:
             blocks.pop(0)
     text = f"<Opening>\n{opening.strip()}\n</Opening>"
     if blocks:
-        text += f"\n\n<SceneEntries>\n{head}\n\n" + "\n\n".join(blocks) + "\n</SceneEntries>"
+        text += f"\n\n<{tag}>\n{head}\n\n" + "\n\n".join(blocks) + f"\n</{tag}>"
     return text
+
+
+def split_parts(entries, part_tokens):
+    """The Messages of one cut in calls of about `part_tokens` tokens each, of even size.
+
+    The count is the fewest calls of at most `part_tokens` on average. A part ends at the
+    Message boundary nearest its share, so a cut just over the size gives two halves, not a
+    full call and a sliver of one Message (the engine's greedy split gives the sliver).
+    """
+    if not part_tokens:
+        return [entries]
+    sizes = [tokens_of(e["text"]) for e in entries]
+    total = sum(sizes)
+    count = max(1, math.ceil(total / part_tokens))
+    parts, current, done = [], [], 0
+    for entry, size in zip(entries, sizes):
+        current.append(entry)
+        done += size
+        if len(parts) < count - 1 and done >= total * (len(parts) + 1) / count - size / 2:
+            parts.append(current)
+            current = []
+    if current:
+        parts.append(current)
+    return parts
 
 
 class Memories:
@@ -431,36 +504,56 @@ class Memories:
     # ------------------------------------------------ the `append_cut` schedule
 
     def scene_call(self, part, previous_entry):
-        """One writer call over the Messages of one cut. Returns its stored record."""
+        """One writer call over the Messages of one part. Returns its stored record.
+
+        Under the engine rule, a try that fails (cut off, or not readable) is tried once more
+        with the same prompt, and the call fails only when both tries fail. A short summary
+        gets the range of its call as `from` and `to`, as the engine sets the range; the
+        range the model named is kept in `named_range`.
+        """
         c = self.candidate
+        form = FORMS[c.get("form", "scenes")]
         persona, cast = self.pack.cast()
         user = c["writer_user"].format(
             persona=persona,
             cast=", ".join([persona] + cast),
-            previous_entry=render_scene(previous_entry) if previous_entry else "(none: these are the first Messages of the story)",
+            previous_entry=form["render"](previous_entry) if previous_entry else "(none: these are the first Messages of the story)",
             entries=self.pack.transcript(part),
             first=part[0]["id"],
             last=part[-1]["id"],
         )
         messages = [{"role": "system", "content": c["writer_system"]}, {"role": "user", "content": user}]
-        answer = self.model.call_full(messages, c.get("max_tokens", 2048))
-        entries = parse_scene_answer(answer["content"])
-        if answer["finish_reason"] == "length":
-            failed = "cut off at the response length"
-        elif entries is None:
-            failed = "the tool cannot read the answer"
-        else:
-            failed = None
-        return {
+        tries = []
+        for _ in range(2):
+            answer = self.model.call_full(messages, c.get("max_tokens", 2048))
+            entries = form["parse"](answer["content"])
+            if answer["finish_reason"] == "length":
+                failed = "cut off at the response length"
+            elif entries is None:
+                failed = "the tool cannot read the answer"
+            else:
+                failed = None
+            tries.append({"failed": failed, "finish_reason": answer["finish_reason"],
+                          "prompt_tokens": answer["prompt"],
+                          "completion_tokens": answer["completion"], "answer": answer["content"]})
+            if not failed:
+                break
+        record = {
             "first": part[0]["id"],
             "last": part[-1]["id"],
             "failed": failed,
             "finish_reason": answer["finish_reason"],
-            "prompt_tokens": answer["prompt"],
-            "completion_tokens": answer["completion"],
+            "prompt_tokens": sum(t["prompt_tokens"] for t in tries),
+            "completion_tokens": sum(t["completion_tokens"] for t in tries),
             "answer": answer["content"],
             "entries": entries if not failed else [],
+            "failed_tries": [t for t in tries if t["failed"]],
         }
+        if c.get("form") == "short" and not failed:
+            summary = entries[0]
+            record["named_range"] = [summary["from"], summary["to"]]
+            summary["from"], summary["to"] = record["first"], record["last"]
+        return record
 
     def stored_json(self, key, make):
         path = self.folder / f"{key}.json"
@@ -478,26 +571,35 @@ class Memories:
 
         A failed call (cut off, or not readable) adds nothing, and its Messages go to the
         next call. One call holds at most one history space of Messages.
+
+        With `part_tokens`, the Messages of one cut go to several calls, one after the other.
+        A failed call stops the cut: the entries of the earlier calls stay, and the Messages of
+        the failed call go to the next cut (the engine rule of Scenario 46.15).
         """
         records, entries = [], []
         start = self.pack.story[0]["id"]
+        part_tokens = self.candidate.get("part_tokens")
         for oldest in self.pack.cuts(entry_id):
-            part, size = [], 0
+            pending, size = [], 0
             for e in self.pack.story:
                 if start <= e["id"] < oldest:
                     size += tokens_of(e["text"])
-                    if part and size > HISTORY_SPACE:
+                    if pending and size > HISTORY_SPACE:
                         break
-                    part.append(e)
-            if not part:
+                    pending.append(e)
+            if not pending:
                 continue
-            previous = entries[-1] if entries else None
-            record = self.stored_json(
-                f"cut-{oldest}", lambda part=part, previous=previous: self.scene_call(part, previous)
-            )
-            record["cut"] = oldest
-            records.append(record)
-            if not record["failed"]:
+            for part in split_parts(pending, part_tokens):
+                previous = entries[-1] if entries else None
+                # The records of ticket 16 have one call per cut and keep their old key.
+                key = f"cut-{oldest}-{part[0]['id']}" if part_tokens else f"cut-{oldest}"
+                record = self.stored_json(
+                    key, lambda part=part, previous=previous: self.scene_call(part, previous)
+                )
+                record["cut"] = oldest
+                records.append(record)
+                if record["failed"]:
+                    break
                 entries.extend(record["entries"])
                 start = record["last"] + 1
         return records
@@ -506,7 +608,8 @@ class Memories:
         entries = [e for r in self.scene_records(entry_id) for e in r["entries"]]
         head = self.candidate.get("list_head", "")
         return render_scene_memory(
-            self.pack.story[0]["text"], entries, head, self.candidate.get("list_space")
+            self.pack.story[0]["text"], entries, head, self.candidate.get("list_space"),
+            self.candidate.get("form", "scenes"),
         )
 
 
@@ -759,10 +862,19 @@ def scenes_report(args):
     """The form checks, the sizes and the cost of the scene entries of stored runs."""
     pack = Pack(args.pack)
     for folder in args.folders:
-        paths = sorted(Path(folder).glob("cut-*.json"), key=lambda p: int(p.stem.split("-")[1]))
-        records = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
-        for path, record in zip(paths, records):
+        loaded = []
+        for path in Path(folder).glob("cut-*.json"):
+            record = json.loads(path.read_text(encoding="utf-8"))
             record["cut"] = int(path.stem.split("-")[1])
+            loaded.append((record["cut"], record["first"], path, record))
+        loaded.sort(key=lambda item: item[:2])
+        paths = [item[2] for item in loaded]
+        records = [item[3] for item in loaded]
+        if any("events" in e for r in records for e in r["entries"]):
+            short_report(pack, folder, paths, records)
+            if args.markdown and folder == args.folders[0]:
+                write_summaries_markdown(pack, records, Path(args.markdown))
+            continue
         checks = scene_checks(pack, records)
         print(f"## {folder}\n")
         print("| Cut | Messages | Message tokens | Failed | Entries | Gaps | Overlaps | Out of range | Names not in cast | Prompt tokens | Answer tokens | Entry tokens (each) | List tokens after the cut |")
@@ -784,6 +896,68 @@ def scenes_report(args):
         print(f"\nOpening tokens: {tokens_of(pack.story[0]['text'])}\n")
         if args.markdown and folder == args.folders[0]:
             write_entries_markdown(pack, records, Path(args.markdown))
+
+
+def short_report(pack, folder, paths, records):
+    """The form checks, the sizes and the cost of the short summaries of one run."""
+    print(f"## {folder}\n")
+    print("| Call | Cut | Messages | Message tokens | Failed | Failed tries | Named range | Events | Key facts | Words per bullet | Prompt tokens | Answer tokens | Summary tokens | List tokens after the call |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    listed = []
+    for path, record in zip(paths, records):
+        listed += record["entries"]
+        part = [e for e in pack.story if record["first"] <= e["id"] <= record["last"]]
+        tries = len(record.get("failed_tries", []))
+        if record["failed"]:
+            events = facts = words = named = size = "-"
+        else:
+            summary = record["entries"][0]
+            events, facts = len(summary["events"]), len(summary["key_facts"])
+            counts = [len(b.split()) for b in summary["events"] + summary["key_facts"]]
+            words = f"{statistics.mean(counts):.0f} ({min(counts)}-{max(counts)})"
+            low, high = record["named_range"]
+            named = "same" if (low, high) == (record["first"], record["last"]) else f"#{low}-#{high}"
+            size = tokens_of(render_short(summary))
+        list_tokens = tokens_of("\n\n".join(render_short(e) for e in listed))
+        print(
+            f"| {path.stem} | #{record['cut']} | #{record['first']}-#{record['last']} ({len(part)}) | "
+            f"{sum(tokens_of(e['text']) for e in part)} | {record['failed'] or 'no'} | {tries} | "
+            f"{named} | {events} | {facts} | {words} | {record['prompt_tokens']} | "
+            f"{record['completion_tokens']} | {size} | {list_tokens} |"
+        )
+    print(f"\nOpening tokens: {tokens_of(pack.story[0]['text'])}\n")
+
+
+def write_summaries_markdown(pack, records, path):
+    """A readable file of the short summaries of one run, for the owner."""
+    folder = pack.folder.absolute()
+    shown = folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder
+    lines = [
+        "# The short summaries of story A",
+        "",
+        f"Story: `{shown}`, Messages #{pack.story[0]['id']} to #{pack.story[-1]['id']}.",
+        "The narrator sees the opening and then these summaries, oldest first, before the history.",
+        "",
+        "## The opening, word for word",
+        "",
+        "> " + pack.story[0]["text"].strip().replace("\n", "\n> "),
+        "",
+    ]
+    cut = None
+    for record in records:
+        if record["cut"] != cut:
+            cut = record["cut"]
+            lines += [f"## History cut at #{cut}", ""]
+        lines += [f"### Messages #{record['first']} to #{record['last']}", ""]
+        if record["failed"]:
+            lines += [f"The writer call failed: {record['failed']}. Its Messages go to the next cut.", ""]
+            continue
+        summary = record["entries"][0]
+        lines += ["Event progression:", ""] + [f"- {b.strip()}" for b in summary["events"]]
+        lines += ["", "Key facts:", ""] + [f"- {b.strip()}" for b in summary["key_facts"]] + [""]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+    print(f"wrote {path}")
 
 
 def write_entries_markdown(pack, records, path):

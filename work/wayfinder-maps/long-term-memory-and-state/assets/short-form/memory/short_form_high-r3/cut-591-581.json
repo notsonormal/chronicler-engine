@@ -1,0 +1,32 @@
+{
+ "first": 581,
+ "last": 590,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2134,
+ "completion_tokens": 287,
+ "answer": "{\"from\": 581, \"to\": 590, \"events\": [\"Julian told Marguerite about Bernard's twelve years of quarterly payments and set the key tagged with her name on the table, asking what it opened.\", \"Marguerite identified the key as belonging to Edmund's strongbox, held first by Marchand Mutual and later by the Islaport Trust, and said its contents belonged to Tomas.\", \"Julian proposed going to the Trust with Tomas, offering to pay for a lawyer, and Tomas agreed to meet him there at one o'clock with the key.\", \"Tomas warned Julian on the doorstep that Marguerite would spend the night arguing against hoping, and Julian told him to send word to the estate if he changed his mind.\", \"In the carriage Julian gave Carla his read on Tomas, and back at the estate the gatekeeper handed him a folded note from Jezebel and reported that the staff knew about Marchand.\", \"Carla said Jezebel would know a lawyer versed in the Trust's rulebook.\"], \"key_facts\": [\"Tomas holds the key to Edmund's strongbox and will meet Julian at the Islaport Trust at one o'clock in the afternoon, with Julian to bring a lawyer's name and the will's paper.\", \"The strongbox sits behind a deputy manager at the Islaport Trust who requires a court order unless the paper names Julian or Tomas.\"]}",
+ "entries": [
+  {
+   "from": 581,
+   "to": 590,
+   "events": [
+    "Julian told Marguerite about Bernard's twelve years of quarterly payments and set the key tagged with her name on the table, asking what it opened.",
+    "Marguerite identified the key as belonging to Edmund's strongbox, held first by Marchand Mutual and later by the Islaport Trust, and said its contents belonged to Tomas.",
+    "Julian proposed going to the Trust with Tomas, offering to pay for a lawyer, and Tomas agreed to meet him there at one o'clock with the key.",
+    "Tomas warned Julian on the doorstep that Marguerite would spend the night arguing against hoping, and Julian told him to send word to the estate if he changed his mind.",
+    "In the carriage Julian gave Carla his read on Tomas, and back at the estate the gatekeeper handed him a folded note from Jezebel and reported that the staff knew about Marchand.",
+    "Carla said Jezebel would know a lawyer versed in the Trust's rulebook."
+   ],
+   "key_facts": [
+    "Tomas holds the key to Edmund's strongbox and will meet Julian at the Islaport Trust at one o'clock in the afternoon, with Julian to bring a lawyer's name and the will's paper.",
+    "The strongbox sits behind a deputy manager at the Islaport Trust who requires a court order unless the paper names Julian or Tomas."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  581,
+  590
+ ]
+}

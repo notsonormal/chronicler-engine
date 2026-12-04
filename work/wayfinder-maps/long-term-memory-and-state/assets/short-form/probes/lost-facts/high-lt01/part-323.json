@@ -1,0 +1,31 @@
+{
+ "first": 323,
+ "last": 334,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2153,
+ "completion_tokens": 283,
+ "answer": "{\"from\": 323, \"to\": 334, \"events\": [\"Carla introduced herself as Julian's bodyguard and asked to borrow his phone, and Julian demanded a reason before handing it over.\", \"Carla explained she wanted to check and lock down the phone, and Julian agreed on the condition that he watch every tap and have every change explained.\", \"While working on the phone, Carla revealed that Bernard was found face-down with a cut on his brow that didn't match the official story of a fall, and that Gabriella loudly backed the constables' version.\", \"Carla said only Gabriella and the housekeeper were on the premises that night, that Lisette called it in, and that the housekeeper claimed Lisette found the body first, contradicting the report that Gabriella discovered it.\", \"Julian had Carla revoke the finance app's permissions, took his phone back, and asked how to keep Gabriella at arm's length without turning the house into a warzone.\"], \"key_facts\": [\"Bernard was found face-down with a cut on his brow that didn't match the official fall story, and Gabriella loudly steered the constables' version of events.\", \"Lisette reportedly found the body first and called it in, contradicting the report that Gabriella discovered it, and Carla advised getting Lisette comfortable rather than interrogating her.\"]}",
+ "entries": [
+  {
+   "from": 323,
+   "to": 334,
+   "events": [
+    "Carla introduced herself as Julian's bodyguard and asked to borrow his phone, and Julian demanded a reason before handing it over.",
+    "Carla explained she wanted to check and lock down the phone, and Julian agreed on the condition that he watch every tap and have every change explained.",
+    "While working on the phone, Carla revealed that Bernard was found face-down with a cut on his brow that didn't match the official story of a fall, and that Gabriella loudly backed the constables' version.",
+    "Carla said only Gabriella and the housekeeper were on the premises that night, that Lisette called it in, and that the housekeeper claimed Lisette found the body first, contradicting the report that Gabriella discovered it.",
+    "Julian had Carla revoke the finance app's permissions, took his phone back, and asked how to keep Gabriella at arm's length without turning the house into a warzone."
+   ],
+   "key_facts": [
+    "Bernard was found face-down with a cut on his brow that didn't match the official fall story, and Gabriella loudly steered the constables' version of events.",
+    "Lisette reportedly found the body first and called it in, contradicting the report that Gabriella discovered it, and Carla advised getting Lisette comfortable rather than interrogating her."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  323,
+  334
+ ]
+}

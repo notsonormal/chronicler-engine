@@ -1,0 +1,31 @@
+{
+ "first": 590,
+ "last": 594,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2646,
+ "completion_tokens": 410,
+ "answer": "{\"from\": 590, \"to\": 594, \"events\": [\"Julian resolved to approach Gabriella by the front way, read any document before signing, and accept her refusal rather than buy her signature, while Carla agreed to walk him to the guest wing and wait in the hall and Jezebel promised her sealed, dated, signed notes in his room within half an hour.\", \"Julian told Carla to wait in the hall and to hear any trouble from him through the door rather than enter, and Carla stopped outside the guest wing's open outer door with a quarter-hour limit.\", \"Julian knocked three times on the door frame, stepped just inside the threshold, and told Gabriella he had spent the afternoon with Bernard's papers and preferred plain talk.\", \"Gabriella admitted she sent him to the study hoping he would find Bernard's reasons there, and Julian told her Bernard's papers said the house and money were a debt, that he should trust honest ledgers and their keepers, and that he would not read out the second secret.\", \"Gabriella showed him a life estate folder giving her the wing for life with upkeep, and after Julian explained Bernard's clause already let her occupy the wing, she admitted the folder was both what she wanted and a cage her solicitor drew; a floorboard creaked off the pantry, Julian said it was probably Lisette posted there at his request, and he asked whether she had written the unsigned bank letters about the children's ward trust.\"], \"key_facts\": [\"Gabriella's folder holds a life estate drawn by her solicitor: the guest wing for her life plus a modest provision for its upkeep, which she asked Julian to sign after he read it.\", \"Julian told Gabriella that Bernard's papers said the guest wing is hers to occupy but not to alter, and that the house and money are a debt rather than a gift; he also asked whether she wrote the unsigned bank letters about the trust keeping two beds lit in a children's ward.\"]}",
+ "entries": [
+  {
+   "from": 590,
+   "to": 594,
+   "events": [
+    "Julian resolved to approach Gabriella by the front way, read any document before signing, and accept her refusal rather than buy her signature, while Carla agreed to walk him to the guest wing and wait in the hall and Jezebel promised her sealed, dated, signed notes in his room within half an hour.",
+    "Julian told Carla to wait in the hall and to hear any trouble from him through the door rather than enter, and Carla stopped outside the guest wing's open outer door with a quarter-hour limit.",
+    "Julian knocked three times on the door frame, stepped just inside the threshold, and told Gabriella he had spent the afternoon with Bernard's papers and preferred plain talk.",
+    "Gabriella admitted she sent him to the study hoping he would find Bernard's reasons there, and Julian told her Bernard's papers said the house and money were a debt, that he should trust honest ledgers and their keepers, and that he would not read out the second secret.",
+    "Gabriella showed him a life estate folder giving her the wing for life with upkeep, and after Julian explained Bernard's clause already let her occupy the wing, she admitted the folder was both what she wanted and a cage her solicitor drew; a floorboard creaked off the pantry, Julian said it was probably Lisette posted there at his request, and he asked whether she had written the unsigned bank letters about the children's ward trust."
+   ],
+   "key_facts": [
+    "Gabriella's folder holds a life estate drawn by her solicitor: the guest wing for her life plus a modest provision for its upkeep, which she asked Julian to sign after he read it.",
+    "Julian told Gabriella that Bernard's papers said the guest wing is hers to occupy but not to alter, and that the house and money are a debt rather than a gift; he also asked whether she wrote the unsigned bank letters about the trust keeping two beds lit in a children's ward."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  590,
+  594
+ ]
+}

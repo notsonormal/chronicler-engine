@@ -1,0 +1,31 @@
+{
+ "first": 591,
+ "last": 602,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2328,
+ "completion_tokens": 318,
+ "answer": "{\"from\": 591, \"to\": 602, \"events\": [\"Julian read the gatekeeper's note and handed it to Carla, who confirmed the last payment cleared three weeks ago after the funeral and named the lawyer Halvorsen.\", \"Julian read the note's remainder aloud, learning the draught account was never formally closed and that Halvorsen would take the Trust but wanted the will and a presentable client.\", \"Carla proposed watching the open account for a week to learn who now signs the draughts, and Lisette brought word that solicitor Campion had rung and wanted a call back before six.\", \"Lisette led Julian and Carla to a study off the south corridor with a fire lit, and Julian rang Campion while Carla stayed to listen.\", \"Campion reported the master-key handoff must happen within the week and that Bernard's six-line codicil mentioned a trust established in the winter of the year of the Draught, which he dated to 1905 in Islaport.\"], \"key_facts\": [\"Bernard's codicil names a trust established in the winter of the year of the Draught (1905) whose beneficiaries are known only to him and his banker, and Campion knew nothing of it until reading the codicil that afternoon.\", \"Halvorsen is to take the Trust at one o'clock tomorrow on the Hollis strongbox, and Bernard kept accounts at Marchand Mutual until it closed and then at Islaport Trust, leaving the oldest account open.\"]}",
+ "entries": [
+  {
+   "from": 591,
+   "to": 602,
+   "events": [
+    "Julian read the gatekeeper's note and handed it to Carla, who confirmed the last payment cleared three weeks ago after the funeral and named the lawyer Halvorsen.",
+    "Julian read the note's remainder aloud, learning the draught account was never formally closed and that Halvorsen would take the Trust but wanted the will and a presentable client.",
+    "Carla proposed watching the open account for a week to learn who now signs the draughts, and Lisette brought word that solicitor Campion had rung and wanted a call back before six.",
+    "Lisette led Julian and Carla to a study off the south corridor with a fire lit, and Julian rang Campion while Carla stayed to listen.",
+    "Campion reported the master-key handoff must happen within the week and that Bernard's six-line codicil mentioned a trust established in the winter of the year of the Draught, which he dated to 1905 in Islaport."
+   ],
+   "key_facts": [
+    "Bernard's codicil names a trust established in the winter of the year of the Draught (1905) whose beneficiaries are known only to him and his banker, and Campion knew nothing of it until reading the codicil that afternoon.",
+    "Halvorsen is to take the Trust at one o'clock tomorrow on the Hollis strongbox, and Bernard kept accounts at Marchand Mutual until it closed and then at Islaport Trust, leaving the oldest account open."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  591,
+  602
+ ]
+}

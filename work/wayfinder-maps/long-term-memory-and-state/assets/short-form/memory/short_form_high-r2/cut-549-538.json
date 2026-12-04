@@ -1,0 +1,31 @@
+{
+ "first": 538,
+ "last": 548,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2180,
+ "completion_tokens": 268,
+ "answer": "{\"from\": 538, \"to\": 548, \"events\": [\"Gabriella intercepted Julian and Carla in the marble hallway and offered to show Julian the house, warning him about a draft in the east wing.\", \"Julian declined the tour, saying he had business with Jezebel first, and Gabriella retreated upstairs to the west parlor.\", \"Carla noted there was no draft in the east wing and suspected Gabriella was warning Julian off from something.\", \"In Jezebel's office, Julian asked about the inheritance accounts and the master key handoff procedure, and Jezebel explained the vault room, sealed slip, and Campion's role.\", \"Julian revealed someone had signed into his account three days earlier, and Jezebel named Bernard's brother Edmund, Campion, and the nurse Marguerite, then pointed to Bernard's private desk log in the study's bottom drawer.\"], \"key_facts\": [\"The master key handoff takes place in the vault room off the old dispensary, witnessed by Campion and Jezebel, with the new code set from a sealed slip that is then destroyed.\", \"Four years ago a retired locksmith handled the sealed slip with the door propped open, and Bernard kept a private log in the bottom drawer of his study desk that Jezebel has never opened.\"]}",
+ "entries": [
+  {
+   "from": 538,
+   "to": 548,
+   "events": [
+    "Gabriella intercepted Julian and Carla in the marble hallway and offered to show Julian the house, warning him about a draft in the east wing.",
+    "Julian declined the tour, saying he had business with Jezebel first, and Gabriella retreated upstairs to the west parlor.",
+    "Carla noted there was no draft in the east wing and suspected Gabriella was warning Julian off from something.",
+    "In Jezebel's office, Julian asked about the inheritance accounts and the master key handoff procedure, and Jezebel explained the vault room, sealed slip, and Campion's role.",
+    "Julian revealed someone had signed into his account three days earlier, and Jezebel named Bernard's brother Edmund, Campion, and the nurse Marguerite, then pointed to Bernard's private desk log in the study's bottom drawer."
+   ],
+   "key_facts": [
+    "The master key handoff takes place in the vault room off the old dispensary, witnessed by Campion and Jezebel, with the new code set from a sealed slip that is then destroyed.",
+    "Four years ago a retired locksmith handled the sealed slip with the door propped open, and Bernard kept a private log in the bottom drawer of his study desk that Jezebel has never opened."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  538,
+  548
+ ]
+}

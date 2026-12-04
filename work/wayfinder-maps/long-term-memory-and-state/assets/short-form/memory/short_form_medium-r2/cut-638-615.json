@@ -1,0 +1,31 @@
+{
+ "first": 615,
+ "last": 637,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4266,
+ "completion_tokens": 415,
+ "answer": "{\"from\": 615, \"to\": 637, \"events\": [\"Julian told Louise his hours would be irregular and asked how the kitchen would plan around them, and she promised a pot from six in the morning till ten at night, cold plates between, and hot food on his return if he rang down before seven.\", \"Julian told Louise his schedule \u2014 Halvorsen's office on King Street at eight and the Islaport Trust at one \u2014 and explained that his grandfather had left him a city and a house full of servants, and she wrote it all in her book.\", \"That night Tomas came to the library himself with the key and a folded paper in his own hand recording what his father had told him about the winter of the Draught, when Bernard and a young doctor went through a list of the needy by dawn and his father kept the only honest ledger of his life.\", \"Julian asked whether the father's ledger still existed, and Tomas said it was in his mother's chest and she had never let him read it, so Julian sent him to ask her that night as a son rather than as a man wanting paper for a banker.\", \"Carla advised Julian he had a right to ask for the book but not to take it from a widow's room, so he resolved to go to Marchand Street at half six the next morning to hear her answer to his face, and at the green gate he called up to the lit window that he had come to ask and to hear the no plainly.\"], \"key_facts\": [\"Tomas's father's ledger of the Draught winter is kept in his mother's chest on Marchand Street and has never been read by Tomas, and the strongbox still goes to the Islaport Trust at one o'clock with or without it.\", \"Julian is due at Halvorsen's office on King Street at eight o'clock and at the Islaport Trust at one o'clock, and Louise will keep hot food waiting if he rings down before seven.\"]}",
+ "entries": [
+  {
+   "from": 615,
+   "to": 637,
+   "events": [
+    "Julian told Louise his hours would be irregular and asked how the kitchen would plan around them, and she promised a pot from six in the morning till ten at night, cold plates between, and hot food on his return if he rang down before seven.",
+    "Julian told Louise his schedule \u2014 Halvorsen's office on King Street at eight and the Islaport Trust at one \u2014 and explained that his grandfather had left him a city and a house full of servants, and she wrote it all in her book.",
+    "That night Tomas came to the library himself with the key and a folded paper in his own hand recording what his father had told him about the winter of the Draught, when Bernard and a young doctor went through a list of the needy by dawn and his father kept the only honest ledger of his life.",
+    "Julian asked whether the father's ledger still existed, and Tomas said it was in his mother's chest and she had never let him read it, so Julian sent him to ask her that night as a son rather than as a man wanting paper for a banker.",
+    "Carla advised Julian he had a right to ask for the book but not to take it from a widow's room, so he resolved to go to Marchand Street at half six the next morning to hear her answer to his face, and at the green gate he called up to the lit window that he had come to ask and to hear the no plainly."
+   ],
+   "key_facts": [
+    "Tomas's father's ledger of the Draught winter is kept in his mother's chest on Marchand Street and has never been read by Tomas, and the strongbox still goes to the Islaport Trust at one o'clock with or without it.",
+    "Julian is due at Halvorsen's office on King Street at eight o'clock and at the Islaport Trust at one o'clock, and Louise will keep hot food waiting if he rings down before seven."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  615,
+  637
+ ]
+}

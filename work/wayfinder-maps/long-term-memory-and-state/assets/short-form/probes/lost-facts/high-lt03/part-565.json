@@ -1,0 +1,31 @@
+{
+ "first": 565,
+ "last": 572,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2075,
+ "completion_tokens": 303,
+ "answer": "{\"from\": 565, \"to\": 572, \"events\": [\"Jezebel warned Julian that Gabriella would likely offer him a notarized life estate in the guest wing rather than power of attorney, and told him not to sign anything that night.\", \"A call came in from the bank's secretary about an unsigned postal instruction to redirect the Harborlight trustees' correspondence to a private address, which Jezebel refused to honor.\", \"Julian asked Jezebel to record the estate's request for the name the instruction was filed under and to keep their meeting secret from Gabriella until he had spoken with her.\", \"Carla noted the bank closed at five and suggested leading with Voss's clinic on Cutter's Row rather than the letters, and Julian proposed using the bank draft for goodwill until Carla advised tea and thanks instead of money.\", \"Jezebel joined Julian and Carla in the car, with Carla driving, and Julian asked for an early sign if Voss clammed up or the letters proved to come from the guest wing.\"], \"key_facts\": [\"Gabriella is expected to press Julian to sign a notarized life estate in the guest wing, which would tie up the wing and its income until her death without beating the will.\", \"An unsigned instruction sent by post to the bank sought to redirect the Harborlight trustees' correspondence to a private address, and Voss, the honest clerk who runs the Cutter's Row clinic, may know the handwriting.\"]}",
+ "entries": [
+  {
+   "from": 565,
+   "to": 572,
+   "events": [
+    "Jezebel warned Julian that Gabriella would likely offer him a notarized life estate in the guest wing rather than power of attorney, and told him not to sign anything that night.",
+    "A call came in from the bank's secretary about an unsigned postal instruction to redirect the Harborlight trustees' correspondence to a private address, which Jezebel refused to honor.",
+    "Julian asked Jezebel to record the estate's request for the name the instruction was filed under and to keep their meeting secret from Gabriella until he had spoken with her.",
+    "Carla noted the bank closed at five and suggested leading with Voss's clinic on Cutter's Row rather than the letters, and Julian proposed using the bank draft for goodwill until Carla advised tea and thanks instead of money.",
+    "Jezebel joined Julian and Carla in the car, with Carla driving, and Julian asked for an early sign if Voss clammed up or the letters proved to come from the guest wing."
+   ],
+   "key_facts": [
+    "Gabriella is expected to press Julian to sign a notarized life estate in the guest wing, which would tie up the wing and its income until her death without beating the will.",
+    "An unsigned instruction sent by post to the bank sought to redirect the Harborlight trustees' correspondence to a private address, and Voss, the honest clerk who runs the Cutter's Row clinic, may know the handwriting."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  565,
+  572
+ ]
+}

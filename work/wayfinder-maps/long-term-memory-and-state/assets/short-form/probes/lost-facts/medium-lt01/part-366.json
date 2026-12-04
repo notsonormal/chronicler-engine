@@ -1,0 +1,31 @@
+{
+ "first": 366,
+ "last": 381,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4137,
+ "completion_tokens": 381,
+ "answer": "{\"from\": 366, \"to\": 381, \"events\": [\"Julian asked who handled Bernard's will and whether a solicitor would require proof of his identity, and Jezebel named Ambrose Pell, who has held the Redmist account thirty years and will want Julian in person with papers and possibly a magistrate's seal.\", \"Jezebel said Bernard told her four months back that he had got something wrong and could only stop paying for it, and she reported that Gabriella's spending had risen since Bernard's death and that the accounts had a leak wearing Gabriella's name.\", \"Jezebel revealed the will gives Gabriella only a year in the guest wing, a modest allowance and use of the horses, but that Gabriella sold a necklace through a Harbor Row jeweler named Corvin for six figures, bought a carriage, and bought more jewels three weeks later.\", \"Jezebel advised Julian to approach Corvin as a customer wanting Bernard's watch fob polished, and she agreed to write to Pell before supper and to hand Julian the house ring's private key on condition he return it by Sunday.\", \"Julian told Jezebel he wanted the key for the painted-shut hatch in the linen store ceiling and that Lisette would accompany him in daylight, then ate supper in the small dining room with Louise, who said Gabriella had long sent food back to the kitchen.\"], \"key_facts\": [\"Julian holds Bernard's private iron key, taken from the pantry ring with Jezebel's permission and due back on its hook by Sunday, for the painted-shut hatch in the linen store ceiling that Lisette has watched for a decade.\", \"Ambrose Pell, Bernard's solicitor of thirty years, must see Julian in person with his birth record and possibly a magistrate's seal arranged through Pell's office before the estate or any strongbox can be opened.\"]}",
+ "entries": [
+  {
+   "from": 366,
+   "to": 381,
+   "events": [
+    "Julian asked who handled Bernard's will and whether a solicitor would require proof of his identity, and Jezebel named Ambrose Pell, who has held the Redmist account thirty years and will want Julian in person with papers and possibly a magistrate's seal.",
+    "Jezebel said Bernard told her four months back that he had got something wrong and could only stop paying for it, and she reported that Gabriella's spending had risen since Bernard's death and that the accounts had a leak wearing Gabriella's name.",
+    "Jezebel revealed the will gives Gabriella only a year in the guest wing, a modest allowance and use of the horses, but that Gabriella sold a necklace through a Harbor Row jeweler named Corvin for six figures, bought a carriage, and bought more jewels three weeks later.",
+    "Jezebel advised Julian to approach Corvin as a customer wanting Bernard's watch fob polished, and she agreed to write to Pell before supper and to hand Julian the house ring's private key on condition he return it by Sunday.",
+    "Julian told Jezebel he wanted the key for the painted-shut hatch in the linen store ceiling and that Lisette would accompany him in daylight, then ate supper in the small dining room with Louise, who said Gabriella had long sent food back to the kitchen."
+   ],
+   "key_facts": [
+    "Julian holds Bernard's private iron key, taken from the pantry ring with Jezebel's permission and due back on its hook by Sunday, for the painted-shut hatch in the linen store ceiling that Lisette has watched for a decade.",
+    "Ambrose Pell, Bernard's solicitor of thirty years, must see Julian in person with his birth record and possibly a magistrate's seal arranged through Pell's office before the estate or any strongbox can be opened."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  366,
+  381
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "first": 573,
+ "last": 582,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2288,
+ "completion_tokens": 351,
+ "answer": "{\"from\": 573, \"to\": 582, \"events\": [\"Carla drove Julian and Jezebel from the estate to Euclid & Sons on the harbour front, briefing Julian on the shop's counter, shelf, and the old shotgun leaning in the corner.\", \"Inside the shop, Julian introduced himself to Voss, the forty-one-year counter man, and asked first about the Harborlight clinic's children's ward beds before raising the matter of letters.\", \"Voss explained that dissolving the trust would darken two beds in the children's ward and put the nurse on the dole queue, then revealed that two unsigned letters had come by post on Greyfriar stock posted in Islaport, with the postmark dated a week after Mr. Bernard died.\", \"Voss reported that the phone instruction to transfer the trustees' correspondence to a private address was filed under 'Redmist Estate, c/o secretary,' and Jezebel observed that the crisp, impatient voice described was exactly how Lisette speaks to tradesmen.\", \"Julian asked Voss to pass word to Jezebel if more such letters or calls came, then kept his bank draft folded and asked how to give to the Harborlight properly rather than insulting Voss with an offer.\"], \"key_facts\": [\"The unsigned letters to the bank were on Greyfriar stock, posted in Islaport, and postmarked a week after Mr. Bernard died, meaning the writer had access to the house, paper, and postage after his death.\", \"The instruction to transfer the trustees' correspondence to a private address was filed under 'Redmist Estate, c/o secretary' by a crisp, impatient female voice that Jezebel believes is Lisette's.\"]}",
+ "entries": [
+  {
+   "from": 573,
+   "to": 582,
+   "events": [
+    "Carla drove Julian and Jezebel from the estate to Euclid & Sons on the harbour front, briefing Julian on the shop's counter, shelf, and the old shotgun leaning in the corner.",
+    "Inside the shop, Julian introduced himself to Voss, the forty-one-year counter man, and asked first about the Harborlight clinic's children's ward beds before raising the matter of letters.",
+    "Voss explained that dissolving the trust would darken two beds in the children's ward and put the nurse on the dole queue, then revealed that two unsigned letters had come by post on Greyfriar stock posted in Islaport, with the postmark dated a week after Mr. Bernard died.",
+    "Voss reported that the phone instruction to transfer the trustees' correspondence to a private address was filed under 'Redmist Estate, c/o secretary,' and Jezebel observed that the crisp, impatient voice described was exactly how Lisette speaks to tradesmen.",
+    "Julian asked Voss to pass word to Jezebel if more such letters or calls came, then kept his bank draft folded and asked how to give to the Harborlight properly rather than insulting Voss with an offer."
+   ],
+   "key_facts": [
+    "The unsigned letters to the bank were on Greyfriar stock, posted in Islaport, and postmarked a week after Mr. Bernard died, meaning the writer had access to the house, paper, and postage after his death.",
+    "The instruction to transfer the trustees' correspondence to a private address was filed under 'Redmist Estate, c/o secretary' by a crisp, impatient female voice that Jezebel believes is Lisette's."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  573,
+  582
+ ]
+}

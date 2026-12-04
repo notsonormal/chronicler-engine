@@ -1,0 +1,31 @@
+{
+ "first": 549,
+ "last": 557,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2179,
+ "completion_tokens": 319,
+ "answer": "{\"from\": 549, \"to\": 557, \"events\": [\"Julian insisted on checking Bernard's study bottom drawer, and Jezebel agreed to accompany him with Carla waiting at the door, warning that if the log was gone they would go to Campion rather than the police.\", \"Jezebel unlocked the bottom drawer in the study and found it completely empty, with no paper or scrap left behind.\", \"Julian searched the drawer for a false bottom and asked where else Bernard kept private things, and Jezebel named the desk and the reading chair in the library.\", \"Under the green cushion of the library reading chair Jezebel found a small brass key with a tag stamped *Hollis*, which she identified as the name of Bernard's brother Edmund's widow, Marguerite Hollis, who lives on Marchand Street and received quarterly money from Bernard without ever writing back.\", \"Julian decided to visit Marchand Street that day with Jezebel and/or Carla as witness, and asked what they knew of Marguerite and whether there was a record of the money Bernard sent her.\"], \"key_facts\": [\"A small brass key tagged *Hollis* was found hidden under the cushion of Bernard's library reading chair, and the bottom drawer of his study desk was found empty and locked before Jezebel opened it.\", \"Marguerite Hollis is the widow of Bernard's brother Edmund, a former hospital nurse in her sixties who lives on Marchand Street behind a green garden gate, keeps to herself, and received quiet quarterly payments from Bernard that she never acknowledged.\"]}",
+ "entries": [
+  {
+   "from": 549,
+   "to": 557,
+   "events": [
+    "Julian insisted on checking Bernard's study bottom drawer, and Jezebel agreed to accompany him with Carla waiting at the door, warning that if the log was gone they would go to Campion rather than the police.",
+    "Jezebel unlocked the bottom drawer in the study and found it completely empty, with no paper or scrap left behind.",
+    "Julian searched the drawer for a false bottom and asked where else Bernard kept private things, and Jezebel named the desk and the reading chair in the library.",
+    "Under the green cushion of the library reading chair Jezebel found a small brass key with a tag stamped *Hollis*, which she identified as the name of Bernard's brother Edmund's widow, Marguerite Hollis, who lives on Marchand Street and received quarterly money from Bernard without ever writing back.",
+    "Julian decided to visit Marchand Street that day with Jezebel and/or Carla as witness, and asked what they knew of Marguerite and whether there was a record of the money Bernard sent her."
+   ],
+   "key_facts": [
+    "A small brass key tagged *Hollis* was found hidden under the cushion of Bernard's library reading chair, and the bottom drawer of his study desk was found empty and locked before Jezebel opened it.",
+    "Marguerite Hollis is the widow of Bernard's brother Edmund, a former hospital nurse in her sixties who lives on Marchand Street behind a green garden gate, keeps to herself, and received quiet quarterly payments from Bernard that she never acknowledged."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  549,
+  557
+ ]
+}

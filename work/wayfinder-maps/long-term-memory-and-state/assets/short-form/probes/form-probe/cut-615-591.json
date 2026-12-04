@@ -1,0 +1,31 @@
+{
+ "first": 591,
+ "last": 602,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2328,
+ "completion_tokens": 333,
+ "answer": "{\"from\": 591, \"to\": 602, \"events\": [\"Julian read the gatekeeper's note and handed it to Carla, who confirmed the last payment cleared three weeks ago after the funeral and named the lawyer Halvorsen.\", \"Julian read the rest of the note aloud, which advised keeping the draught account open because a closed account leaves a trail and an open one leaves a door.\", \"Lisette met them at the front doors with Campion's card and led them to a study off the south corridor, where a fire was already lit and a telephone sat on the desk.\", \"Julian rang Campion, who reported that the master-key handoff could not wait past the week and that Bernard had added a six-line codicil naming a trust established off the estate's books.\", \"Campion read the codicil aloud, said he had known nothing of the trust until that afternoon, and explained that the Draught meant the winter of 1905 when Islaport's harbor froze, adding that Bernard kept accounts at Marchand Mutual and then Islaport Trust.\"], \"key_facts\": [\"Bernard's six-line codicil, in his own hand, states that the trust established in the winter of the year of the Draught belongs to no name on the estate's books, its beneficiaries are known only to Bernard and his banker, and no inquiry into it is to be treated as suspicious.\", \"Campion said the master-key handoff cannot wait past the week, and that Halvorsen is taking the Trust at one o'clock tomorrow on the Hollis strongbox.\"]}",
+ "entries": [
+  {
+   "from": 591,
+   "to": 602,
+   "events": [
+    "Julian read the gatekeeper's note and handed it to Carla, who confirmed the last payment cleared three weeks ago after the funeral and named the lawyer Halvorsen.",
+    "Julian read the rest of the note aloud, which advised keeping the draught account open because a closed account leaves a trail and an open one leaves a door.",
+    "Lisette met them at the front doors with Campion's card and led them to a study off the south corridor, where a fire was already lit and a telephone sat on the desk.",
+    "Julian rang Campion, who reported that the master-key handoff could not wait past the week and that Bernard had added a six-line codicil naming a trust established off the estate's books.",
+    "Campion read the codicil aloud, said he had known nothing of the trust until that afternoon, and explained that the Draught meant the winter of 1905 when Islaport's harbor froze, adding that Bernard kept accounts at Marchand Mutual and then Islaport Trust."
+   ],
+   "key_facts": [
+    "Bernard's six-line codicil, in his own hand, states that the trust established in the winter of the year of the Draught belongs to no name on the estate's books, its beneficiaries are known only to Bernard and his banker, and no inquiry into it is to be treated as suspicious.",
+    "Campion said the master-key handoff cannot wait past the week, and that Halvorsen is taking the Trust at one o'clock tomorrow on the Hollis strongbox."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  591,
+  602
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "first": 558,
+ "last": 568,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2265,
+ "completion_tokens": 351,
+ "answer": "{\"from\": 558, \"to\": 568, \"events\": [\"Jezebel showed Julian the ledger of Bernard's quarterly payments, including a note 'For the boy's schooling' beside the last payment, revealing Hollis had a son.\", \"Julian decided to tell Marguerite Hollis that her son's name was in Bernard's hand, and asked Jezebel to find who held the paying account and whether the payments had stopped.\", \"Jezebel wrote down Marchand Mutual bank and said she would ring them quietly before noon, while Carla proposed taking the carriage to Marchand Street and insisted the key's story be kept to 'Bernard left it to me.'\", \"Julian agreed to the carriage and the settled key story, and Jezebel warned him that Marguerite had been a nurse and would read his face quickly.\", \"In the carriage Carla advised Julian to knock, state who he was and why he had come in one breath, and leave a gap for the widow, but to put his cards down plain for an eighteen-year-old son; at the green-gated house a tall young man with a pruning knife answered the door and asked, 'Can I help you?'\"], \"key_facts\": [\"Bernard paid quarterly draughts for twelve years through Marchand Mutual bank near Marguerite Hollis's house, the last noted 'For the boy's schooling,' and Jezebel was to ring the bank to learn if the final payment had cleared.\", \"Julian carries Bernard's key and the slip of paper with the bank's name, and he and Carla arrived at the green-gated house on Marchand Street where Marguerite's grown son, about eighteen, answered the door holding a pruning knife.\"]}",
+ "entries": [
+  {
+   "from": 558,
+   "to": 568,
+   "events": [
+    "Jezebel showed Julian the ledger of Bernard's quarterly payments, including a note 'For the boy's schooling' beside the last payment, revealing Hollis had a son.",
+    "Julian decided to tell Marguerite Hollis that her son's name was in Bernard's hand, and asked Jezebel to find who held the paying account and whether the payments had stopped.",
+    "Jezebel wrote down Marchand Mutual bank and said she would ring them quietly before noon, while Carla proposed taking the carriage to Marchand Street and insisted the key's story be kept to 'Bernard left it to me.'",
+    "Julian agreed to the carriage and the settled key story, and Jezebel warned him that Marguerite had been a nurse and would read his face quickly.",
+    "In the carriage Carla advised Julian to knock, state who he was and why he had come in one breath, and leave a gap for the widow, but to put his cards down plain for an eighteen-year-old son; at the green-gated house a tall young man with a pruning knife answered the door and asked, 'Can I help you?'"
+   ],
+   "key_facts": [
+    "Bernard paid quarterly draughts for twelve years through Marchand Mutual bank near Marguerite Hollis's house, the last noted 'For the boy's schooling,' and Jezebel was to ring the bank to learn if the final payment had cleared.",
+    "Julian carries Bernard's key and the slip of paper with the bank's name, and he and Carla arrived at the green-gated house on Marchand Street where Marguerite's grown son, about eighteen, answered the door holding a pruning knife."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  558,
+  568
+ ]
+}

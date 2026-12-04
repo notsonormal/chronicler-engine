@@ -1,0 +1,31 @@
+{
+ "first": 603,
+ "last": 614,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2371,
+ "completion_tokens": 317,
+ "answer": "{\"from\": 603, \"to\": 614, \"events\": [\"Campion set the handoff for Friday at ten in the morning, requiring only Julian himself, with the vault opened by his key and Jezebel's, and promised the codicil would not leave his desk.\", \"Julian decided Tomas should hear of the codicil from the paper itself before the Trust meeting, and Carla agreed to bring it to him at half past twelve by the bench opposite the Trust door.\", \"Carla planned to walk Tomas out through the garden's side gate by the kitchen onto the lane, and warned she would not spend the evening persuading him if his mother had talked him out of it.\", \"Carla advised Julian on Halvorsen: old money and older manners, tea he would not want, silences left on purpose, and the whole truth about Marchand told plainly.\", \"Lisette warned Julian that the east corridor clock runs nine minutes fast and that the study's west window lets in fog that sounds like knocking, then went to lay out dark, sober clothes for the morning.\"], \"key_facts\": [\"Julian is to meet Halvorsen at eight in the morning at his office on King Street, leaving the house by half seven, and Carla will send word to the estate once she knows whether Tomas will come.\", \"Carla carries Bernard's codicil to Tomas at half past twelve by the bench opposite the Trust, and the codicil is to stay quiet until Halvorsen hears it from Julian.\"]}",
+ "entries": [
+  {
+   "from": 603,
+   "to": 614,
+   "events": [
+    "Campion set the handoff for Friday at ten in the morning, requiring only Julian himself, with the vault opened by his key and Jezebel's, and promised the codicil would not leave his desk.",
+    "Julian decided Tomas should hear of the codicil from the paper itself before the Trust meeting, and Carla agreed to bring it to him at half past twelve by the bench opposite the Trust door.",
+    "Carla planned to walk Tomas out through the garden's side gate by the kitchen onto the lane, and warned she would not spend the evening persuading him if his mother had talked him out of it.",
+    "Carla advised Julian on Halvorsen: old money and older manners, tea he would not want, silences left on purpose, and the whole truth about Marchand told plainly.",
+    "Lisette warned Julian that the east corridor clock runs nine minutes fast and that the study's west window lets in fog that sounds like knocking, then went to lay out dark, sober clothes for the morning."
+   ],
+   "key_facts": [
+    "Julian is to meet Halvorsen at eight in the morning at his office on King Street, leaving the house by half seven, and Carla will send word to the estate once she knows whether Tomas will come.",
+    "Carla carries Bernard's codicil to Tomas at half past twelve by the bench opposite the Trust, and the codicil is to stay quiet until Halvorsen hears it from Julian."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  603,
+  614
+ ]
+}

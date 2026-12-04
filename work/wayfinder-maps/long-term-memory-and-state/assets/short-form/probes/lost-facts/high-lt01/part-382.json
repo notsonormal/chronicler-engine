@@ -1,0 +1,31 @@
+{
+ "first": 382,
+ "last": 391,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2237,
+ "completion_tokens": 296,
+ "answer": "{\"from\": 382, \"to\": 391, \"events\": [\"Julian told Louise that food going back to the kitchen had started before the funeral and stayed the same, and asked whether anyone had ever told her it wasn't her fault.\", \"Louise admitted the chicken was the safe choice, said nobody in the kitchen tells you it isn't your fault, and promised to cook something with a temper tomorrow, saving the gherkins for it.\", \"Julian asked Louise to come and tell him whenever food goes back, and she agreed to tell him plainly, promising something in him before the attic in the morning.\", \"Julian took the iron key from its nail, knocked at Lisette's door, and she chose to go tonight, fetching bolt-cutters while he told her about the debts, the stopped loan, and the unaccounted lump of gold.\", \"In the linen store Lisette cut the painted seam of the ceiling hatch and passed down the boards, opening the narrow stair, and said she would go first.\"], \"key_facts\": [\"Louise promised to cook Julian something with a temper tomorrow and to tell him plainly whenever food is sent back, and Julian promised to tell her plainly what is wrong with a dish.\", \"Lisette said the lump of gold was the second loan and what the tradesmen were paid with, and she and Julian are about to climb the narrow attic stair with the lamp, she going first.\"]}",
+ "entries": [
+  {
+   "from": 382,
+   "to": 391,
+   "events": [
+    "Julian told Louise that food going back to the kitchen had started before the funeral and stayed the same, and asked whether anyone had ever told her it wasn't her fault.",
+    "Louise admitted the chicken was the safe choice, said nobody in the kitchen tells you it isn't your fault, and promised to cook something with a temper tomorrow, saving the gherkins for it.",
+    "Julian asked Louise to come and tell him whenever food goes back, and she agreed to tell him plainly, promising something in him before the attic in the morning.",
+    "Julian took the iron key from its nail, knocked at Lisette's door, and she chose to go tonight, fetching bolt-cutters while he told her about the debts, the stopped loan, and the unaccounted lump of gold.",
+    "In the linen store Lisette cut the painted seam of the ceiling hatch and passed down the boards, opening the narrow stair, and said she would go first."
+   ],
+   "key_facts": [
+    "Louise promised to cook Julian something with a temper tomorrow and to tell him plainly whenever food is sent back, and Julian promised to tell her plainly what is wrong with a dish.",
+    "Lisette said the lump of gold was the second loan and what the tradesmen were paid with, and she and Julian are about to climb the narrow attic stair with the lamp, she going first."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  382,
+  391
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "first": 535,
+ "last": 544,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 1951,
+ "completion_tokens": 326,
+ "answer": "{\"from\": 535, \"to\": 544, \"events\": [\"After Julian addressed the staff, Gabriella told him she wanted a word before evening and urged him to see his grandfather's third-floor study before deciding anything.\", \"Julian asked Lisette to start with the third-floor study and whether anything in the house was off-limits, and she said nothing was formally off-limits but the study had been closed since the funeral with Bernard's papers as he left them.\", \"Julian took the north stair with Carla and asked whether she had ever been in the study, and she said that in six years at Bernard's shoulder she had been up there only a handful of times and that he went alone most nights, sometimes with Jezebel.\", \"At the study door Carla pulled off the dust sheets, revealing an oak desk with scattered papers on the floor and one weighted sheet left squarely apart under a brass paperknife.\", \"Julian read the letter, which named him Bernard's chosen heir, told him to trust the house's ledgers and Jezebel's honesty, warned him not to trust anyone claiming to know Bernard's wishes, and noted in a shakier hand that a brass key lay under the blotter for the third drawer.\"], \"key_facts\": [\"Bernard's letter states that the house's ledgers are the only thing to trust, that Jezebel keeps them honestly if she still lives, and that no one else was told what he wanted.\", \"A brass key is hidden under the desk blotter and opens the third drawer, which Julian has not yet opened.\"]}",
+ "entries": [
+  {
+   "from": 535,
+   "to": 544,
+   "events": [
+    "After Julian addressed the staff, Gabriella told him she wanted a word before evening and urged him to see his grandfather's third-floor study before deciding anything.",
+    "Julian asked Lisette to start with the third-floor study and whether anything in the house was off-limits, and she said nothing was formally off-limits but the study had been closed since the funeral with Bernard's papers as he left them.",
+    "Julian took the north stair with Carla and asked whether she had ever been in the study, and she said that in six years at Bernard's shoulder she had been up there only a handful of times and that he went alone most nights, sometimes with Jezebel.",
+    "At the study door Carla pulled off the dust sheets, revealing an oak desk with scattered papers on the floor and one weighted sheet left squarely apart under a brass paperknife.",
+    "Julian read the letter, which named him Bernard's chosen heir, told him to trust the house's ledgers and Jezebel's honesty, warned him not to trust anyone claiming to know Bernard's wishes, and noted in a shakier hand that a brass key lay under the blotter for the third drawer."
+   ],
+   "key_facts": [
+    "Bernard's letter states that the house's ledgers are the only thing to trust, that Jezebel keeps them honestly if she still lives, and that no one else was told what he wanted.",
+    "A brass key is hidden under the desk blotter and opens the third drawer, which Julian has not yet opened."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  535,
+  544
+ ]
+}

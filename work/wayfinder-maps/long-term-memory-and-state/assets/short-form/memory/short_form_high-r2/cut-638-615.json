@@ -1,0 +1,31 @@
+{
+ "first": 615,
+ "last": 626,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2367,
+ "completion_tokens": 348,
+ "answer": "{\"from\": 615, \"to\": 626, \"events\": [\"Julian told Louise he wanted honest, light food before his eight o'clock lawyer's appointment and asked how the kitchen would plan around his irregular hours.\", \"Louise proposed a lighter fish-and-greens broth for the lawyer's night, said a pot would run from six in the morning till ten at night with cold plates between, and asked Julian to tell her where he would be.\", \"Julian told Louise he would be at Halvorsen's office on King Street at eight and at the Islaport Trust at one, and explained that his grandfather had left him a city and a house full of servants.\", \"Louise wrote the appointments in her book and said a pot would be on at six, and Julian went up to the master quarters, where a dark wool suit had been laid out and a lamp was lit in the dressing room.\", \"Carla knocked to report that Tomas had come to the house himself with the key, and in the library Tomas handed Julian a folded paper in his own hand about the winter of the Draught, then told how his father had kept the accounts of Bernard's relief list in a book.\"], \"key_facts\": [\"Julian's appointments are eight o'clock at Halvorsen's office on King Street and one o'clock at the Islaport Trust, and Louise will keep hot food waiting if he has not rung down by seven.\", \"Tomas brought the key himself and gave Julian a written account, in Tomas's hand and corroborated by his mother, of how his father kept the only honest ledger of Bernard's relief work during the winter of the Draught.\"]}",
+ "entries": [
+  {
+   "from": 615,
+   "to": 626,
+   "events": [
+    "Julian told Louise he wanted honest, light food before his eight o'clock lawyer's appointment and asked how the kitchen would plan around his irregular hours.",
+    "Louise proposed a lighter fish-and-greens broth for the lawyer's night, said a pot would run from six in the morning till ten at night with cold plates between, and asked Julian to tell her where he would be.",
+    "Julian told Louise he would be at Halvorsen's office on King Street at eight and at the Islaport Trust at one, and explained that his grandfather had left him a city and a house full of servants.",
+    "Louise wrote the appointments in her book and said a pot would be on at six, and Julian went up to the master quarters, where a dark wool suit had been laid out and a lamp was lit in the dressing room.",
+    "Carla knocked to report that Tomas had come to the house himself with the key, and in the library Tomas handed Julian a folded paper in his own hand about the winter of the Draught, then told how his father had kept the accounts of Bernard's relief list in a book."
+   ],
+   "key_facts": [
+    "Julian's appointments are eight o'clock at Halvorsen's office on King Street and one o'clock at the Islaport Trust, and Louise will keep hot food waiting if he has not rung down by seven.",
+    "Tomas brought the key himself and gave Julian a written account, in Tomas's hand and corroborated by his mother, of how his father kept the only honest ledger of Bernard's relief work during the winter of the Draught."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  615,
+  626
+ ]
+}

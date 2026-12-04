@@ -1,0 +1,33 @@
+{
+ "first": 615,
+ "last": 626,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2367,
+ "completion_tokens": 442,
+ "answer": "{\"from\": 615, \"to\": 626, \"events\": [\"Julian told Louise he wanted honest, not-too-heavy food before his eight o'clock lawyer's appointment and asked how the kitchen would plan around his irregular hours.\", \"Louise proposed a lighter fish-and-greens broth for the lawyer's meeting, said she kept a pot going from six in the morning till ten at night with cold plates between, and asked Julian to tell her where he would be.\", \"Julian told Louise he would be at Halvorsen's office on King Street at eight and at the Islaport Trust at one, and explained that his grandfather had left him a city and a house full of long-serving people.\", \"Louise wrote the times in her book, said a pot would be on at six, and told him her mother had kept a pot for late men without writing it down because it was a kitchen, not a favor.\", \"After Julian went up to the aired master quarters and sat at the writing table with paper and ink, Carla knocked to report that Tomas had come to the house himself with the key and was waiting in the library.\", \"Julian had Carla walk ahead of him to the library, where Tomas said he had slept on the strongbox for twelve years and handed over a folded paper in his own hand about the winter of the Draught.\", \"Julian read the paper and asked Tomas to tell him aloud what his father had said about the Draught, and Tomas described the frozen harbor, Bernard arriving with a young doctor and a list, and his father keeping the only honest ledger of his life.\"], \"key_facts\": [\"Julian's schedule is eight o'clock at Halvorsen's office on King Street and one o'clock at the Islaport Trust, with Louise to have hot food waiting if he has not rung down by seven.\", \"Tomas brought the key to the house himself and gave Julian a folded, signed paper recounting his father's account of the winter of the Draught, when Bernard, a young doctor, and Tomas's father worked through a list by dawn and his father kept the ledger.\"]}",
+ "entries": [
+  {
+   "from": 615,
+   "to": 626,
+   "events": [
+    "Julian told Louise he wanted honest, not-too-heavy food before his eight o'clock lawyer's appointment and asked how the kitchen would plan around his irregular hours.",
+    "Louise proposed a lighter fish-and-greens broth for the lawyer's meeting, said she kept a pot going from six in the morning till ten at night with cold plates between, and asked Julian to tell her where he would be.",
+    "Julian told Louise he would be at Halvorsen's office on King Street at eight and at the Islaport Trust at one, and explained that his grandfather had left him a city and a house full of long-serving people.",
+    "Louise wrote the times in her book, said a pot would be on at six, and told him her mother had kept a pot for late men without writing it down because it was a kitchen, not a favor.",
+    "After Julian went up to the aired master quarters and sat at the writing table with paper and ink, Carla knocked to report that Tomas had come to the house himself with the key and was waiting in the library.",
+    "Julian had Carla walk ahead of him to the library, where Tomas said he had slept on the strongbox for twelve years and handed over a folded paper in his own hand about the winter of the Draught.",
+    "Julian read the paper and asked Tomas to tell him aloud what his father had said about the Draught, and Tomas described the frozen harbor, Bernard arriving with a young doctor and a list, and his father keeping the only honest ledger of his life."
+   ],
+   "key_facts": [
+    "Julian's schedule is eight o'clock at Halvorsen's office on King Street and one o'clock at the Islaport Trust, with Louise to have hot food waiting if he has not rung down by seven.",
+    "Tomas brought the key to the house himself and gave Julian a folded, signed paper recounting his father's account of the winter of the Draught, when Bernard, a young doctor, and Tomas's father worked through a list by dawn and his father kept the ledger."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  615,
+  626
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "first": 538,
+ "last": 548,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2180,
+ "completion_tokens": 343,
+ "answer": "{\"from\": 538, \"to\": 548, \"events\": [\"Gabriella intercepted Julian and Carla in the marble hallway, dressed in lavender silk and offering to show Julian the house, and warned him about a draft in the east wing.\", \"Julian declined the tour, saying he had business with Jezebel first, and after Gabriella retreated upstairs Carla noted there was no draft in the east wing and that it was a warning to keep him away from something.\", \"Julian and Carla agreed to see Jezebel first and to keep the login secret, and Julian knocked at Jezebel's office in the east wing.\", \"Jezebel explained the master key handoff procedure \u2014 the vault room off the old dispensary, with Campion and herself as witnesses and a sealed slip destroyed once the new code is set \u2014 and asked who had told Julian about it.\", \"Julian revealed that someone had signed in to his account three days ago from near Islaport, and Jezebel recalled a retired locksmith who had handled the slip four years ago, then named Bernard's brother Edmund (dead twelve years), Campion, and the nurse Marguerite, and pointed Julian to Bernard's private desk log in the study's bottom drawer.\"], \"key_facts\": [\"The master key handoff takes place in the vault room off the old dispensary, witnessed by Campion and Jezebel, with a sealed slip destroyed once the new code is set.\", \"Someone signed in to Julian's account three days ago from near Islaport before he had told anyone he was coming, and a retired locksmith once had the sealed slip in hand four years ago with the door propped open.\"]}",
+ "entries": [
+  {
+   "from": 538,
+   "to": 548,
+   "events": [
+    "Gabriella intercepted Julian and Carla in the marble hallway, dressed in lavender silk and offering to show Julian the house, and warned him about a draft in the east wing.",
+    "Julian declined the tour, saying he had business with Jezebel first, and after Gabriella retreated upstairs Carla noted there was no draft in the east wing and that it was a warning to keep him away from something.",
+    "Julian and Carla agreed to see Jezebel first and to keep the login secret, and Julian knocked at Jezebel's office in the east wing.",
+    "Jezebel explained the master key handoff procedure \u2014 the vault room off the old dispensary, with Campion and herself as witnesses and a sealed slip destroyed once the new code is set \u2014 and asked who had told Julian about it.",
+    "Julian revealed that someone had signed in to his account three days ago from near Islaport, and Jezebel recalled a retired locksmith who had handled the slip four years ago, then named Bernard's brother Edmund (dead twelve years), Campion, and the nurse Marguerite, and pointed Julian to Bernard's private desk log in the study's bottom drawer."
+   ],
+   "key_facts": [
+    "The master key handoff takes place in the vault room off the old dispensary, witnessed by Campion and Jezebel, with a sealed slip destroyed once the new code is set.",
+    "Someone signed in to Julian's account three days ago from near Islaport before he had told anyone he was coming, and a retired locksmith once had the sealed slip in hand four years ago with the door propped open."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  538,
+  548
+ ]
+}

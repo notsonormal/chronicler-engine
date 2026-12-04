@@ -1,0 +1,31 @@
+{
+ "first": 558,
+ "last": 568,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2265,
+ "completion_tokens": 288,
+ "answer": "{\"from\": 558, \"to\": 568, \"events\": [\"Jezebel showed Julian a ledger recording twelve years of quarterly payments from Bernard, the last annotated 'For the boy's schooling,' revealing Hollis had a son.\", \"Julian resolved to tell Marguerite Hollis that her son's name was in Bernard's hand, and asked Jezebel to find which bank held the payments and whether they had stopped.\", \"Jezebel named Marchand Mutual bank near Hollis's house and said she would ring them quietly before noon, while Carla insisted the key's story be kept to 'Bernard left it to me.'\", \"Julian and Carla took the carriage to Marchand Street, where Carla advised offering the widow a chair and leaving her a gap, but giving the son the plain truth early.\", \"At the green-gated house, a tall, thin young man with a pruning knife and dirt to the wrist opened the blue door and asked if he could help them.\"], \"key_facts\": [\"Bernard paid quarterly draughts for twelve years through Marchand Mutual bank, the last marked 'For the boy's schooling,' and Jezebel was to check whether the final payment had cleared.\", \"Julian carries Bernard's key and the bank slip, and the agreed line is that Bernard left the key to him, with nothing said of a drawer or a name read off a tag.\"]}",
+ "entries": [
+  {
+   "from": 558,
+   "to": 568,
+   "events": [
+    "Jezebel showed Julian a ledger recording twelve years of quarterly payments from Bernard, the last annotated 'For the boy's schooling,' revealing Hollis had a son.",
+    "Julian resolved to tell Marguerite Hollis that her son's name was in Bernard's hand, and asked Jezebel to find which bank held the payments and whether they had stopped.",
+    "Jezebel named Marchand Mutual bank near Hollis's house and said she would ring them quietly before noon, while Carla insisted the key's story be kept to 'Bernard left it to me.'",
+    "Julian and Carla took the carriage to Marchand Street, where Carla advised offering the widow a chair and leaving her a gap, but giving the son the plain truth early.",
+    "At the green-gated house, a tall, thin young man with a pruning knife and dirt to the wrist opened the blue door and asked if he could help them."
+   ],
+   "key_facts": [
+    "Bernard paid quarterly draughts for twelve years through Marchand Mutual bank, the last marked 'For the boy's schooling,' and Jezebel was to check whether the final payment had cleared.",
+    "Julian carries Bernard's key and the bank slip, and the agreed line is that Bernard left the key to him, with nothing said of a drawer or a name read off a tag."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  558,
+  568
+ ]
+}

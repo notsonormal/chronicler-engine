@@ -1,0 +1,32 @@
+{
+ "first": 607,
+ "last": 614,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 1643,
+ "completion_tokens": 353,
+ "answer": "{\"from\": 607, \"to\": 614, \"events\": [\"Julian settled the plan with Carla: she would take the codicil to Tomas that night, and he would be at Halvorsen's by eight, with word sent to the estate once the boy's answer was known.\", \"Julian told Carla to have Tomas walked out through the garden side gate by the kitchen rather than the front drive, and to tell the boy the truth about why Julian was not delivering the codicil himself.\", \"Carla agreed to bring back whatever answer the boy gave without spending the evening persuading him, and warned Julian to eat before leaving at half seven for his eight o'clock meeting.\", \"Julian asked Carla what to expect of Halvorsen as a man; she advised telling the whole story of Marchand, not filling silences, and noted that if Halvorsen liked him he would start talking about next week.\", \"Julian sent for Louise to discuss supper and for Lisette to lay out dark, sober clothes for the morning, and Lisette warned him that the east corridor clock runs nine minutes fast and that a knocking sound on foggy nights is the wind through the study's west window.\", \"Louise arrived in the corridor below with her notebook open as Lisette went to see about the clothes.\"] , \"key_facts\": [\"Carla is taking the codicil to Tomas that night via the garden side gate, and Julian is due at Halvorsen's at eight o'clock, leaving by half seven.\", \"The east corridor clock runs nine minutes fast, and the study's west window does not shut true, so fog makes a knocking sound that is only the wind.\"]}",
+ "entries": [
+  {
+   "from": 607,
+   "to": 614,
+   "events": [
+    "Julian settled the plan with Carla: she would take the codicil to Tomas that night, and he would be at Halvorsen's by eight, with word sent to the estate once the boy's answer was known.",
+    "Julian told Carla to have Tomas walked out through the garden side gate by the kitchen rather than the front drive, and to tell the boy the truth about why Julian was not delivering the codicil himself.",
+    "Carla agreed to bring back whatever answer the boy gave without spending the evening persuading him, and warned Julian to eat before leaving at half seven for his eight o'clock meeting.",
+    "Julian asked Carla what to expect of Halvorsen as a man; she advised telling the whole story of Marchand, not filling silences, and noted that if Halvorsen liked him he would start talking about next week.",
+    "Julian sent for Louise to discuss supper and for Lisette to lay out dark, sober clothes for the morning, and Lisette warned him that the east corridor clock runs nine minutes fast and that a knocking sound on foggy nights is the wind through the study's west window.",
+    "Louise arrived in the corridor below with her notebook open as Lisette went to see about the clothes."
+   ],
+   "key_facts": [
+    "Carla is taking the codicil to Tomas that night via the garden side gate, and Julian is due at Halvorsen's at eight o'clock, leaving by half seven.",
+    "The east corridor clock runs nine minutes fast, and the study's west window does not shut true, so fog makes a knocking sound that is only the wind."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  607,
+  614
+ ]
+}

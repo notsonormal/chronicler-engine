@@ -1,0 +1,31 @@
+{
+ "first": 555,
+ "last": 564,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2212,
+ "completion_tokens": 316,
+ "answer": "{\"from\": 555, \"to\": 564, \"events\": [\"Carla told Julian that Jezebel argues with Bernard but hides things only as armor, and warned that how he asks will decide what she says plainly.\", \"Julian knocked on Jezebel's office door and announced himself, and she ended her telephone call and let him and Carla in.\", \"Julian told Jezebel about Bernard's letter naming her as keeper of honest ledgers and about the diary entry on the third trust, then asked her what the third trust was.\", \"Jezebel explained that the third trust is the Harborlight Fund, which funds the Cutter's Row clinic and children's ward beds and reverts to Bernard's estate on his death, and that someone is pushing the bank's board to dissolve it before probate finishes.\", \"Jezebel told Julian to ask the clerk Mr. Voss at the harbour in person for the name left at Euclid & Sons, and warned that Gabriella wants Julian's signature because her allowance stops when probate clears.\"], \"key_facts\": [\"The third trust is the Harborlight Fund, which pays for the free clinic on Cutter's Row and beds in the children's ward, and its principal reverts to Bernard's estate on his death, but someone is trying to get the bank's board to dissolve it before probate finishes.\", \"Gabriella's allowance from Bernard stops the moment the estate clears probate, and Jezebel says what Gabriella wants from Julian is his signature, not his company.\"]}",
+ "entries": [
+  {
+   "from": 555,
+   "to": 564,
+   "events": [
+    "Carla told Julian that Jezebel argues with Bernard but hides things only as armor, and warned that how he asks will decide what she says plainly.",
+    "Julian knocked on Jezebel's office door and announced himself, and she ended her telephone call and let him and Carla in.",
+    "Julian told Jezebel about Bernard's letter naming her as keeper of honest ledgers and about the diary entry on the third trust, then asked her what the third trust was.",
+    "Jezebel explained that the third trust is the Harborlight Fund, which funds the Cutter's Row clinic and children's ward beds and reverts to Bernard's estate on his death, and that someone is pushing the bank's board to dissolve it before probate finishes.",
+    "Jezebel told Julian to ask the clerk Mr. Voss at the harbour in person for the name left at Euclid & Sons, and warned that Gabriella wants Julian's signature because her allowance stops when probate clears."
+   ],
+   "key_facts": [
+    "The third trust is the Harborlight Fund, which pays for the free clinic on Cutter's Row and beds in the children's ward, and its principal reverts to Bernard's estate on his death, but someone is trying to get the bank's board to dissolve it before probate finishes.",
+    "Gabriella's allowance from Bernard stops the moment the estate clears probate, and Jezebel says what Gabriella wants from Julian is his signature, not his company."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  555,
+  564
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "first": 607,
+ "last": 614,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 1643,
+ "completion_tokens": 318,
+ "answer": "{\"from\": 607, \"to\": 614, \"events\": [\"Julian settled the plan: Carla would take the codicil to Tomas that night while Julian went to Halvorsen's at eight, and he told her to walk the boy out through the garden side gate rather than the front drive.\", \"Carla agreed to deliver the answer whatever it was and warned Julian to eat before Halvorsen, since eight o'clock meant leaving by half seven.\", \"Julian asked Carla what to expect of Halvorsen as a man, and she advised him to tell the whole story of Marchand, not fill silences, and watch for Halvorsen discussing next week if he approved.\", \"Julian told Carla to eat before her cold walk with the codicil, then met Lisette, who reported that Louise would come up with her notebook and kitchen list to discuss supper.\", \"Julian asked Lisette to lay out dark, sober clothes for the morning and to tell him anything a new master should know, and she warned him that the east corridor clock runs nine minutes fast and that a knocking sound on foggy nights is the wind through the study's west window.\"], \"key_facts\": [\"Carla is to deliver the codicil to Tomas that night via the garden side gate by the kitchen, and will report back whether the boy is coming.\", \"Julian is to meet Halvorsen at eight o'clock, leaving by half seven, and Lisette will prepare dark, sober clothes for the morning.\"]}",
+ "entries": [
+  {
+   "from": 607,
+   "to": 614,
+   "events": [
+    "Julian settled the plan: Carla would take the codicil to Tomas that night while Julian went to Halvorsen's at eight, and he told her to walk the boy out through the garden side gate rather than the front drive.",
+    "Carla agreed to deliver the answer whatever it was and warned Julian to eat before Halvorsen, since eight o'clock meant leaving by half seven.",
+    "Julian asked Carla what to expect of Halvorsen as a man, and she advised him to tell the whole story of Marchand, not fill silences, and watch for Halvorsen discussing next week if he approved.",
+    "Julian told Carla to eat before her cold walk with the codicil, then met Lisette, who reported that Louise would come up with her notebook and kitchen list to discuss supper.",
+    "Julian asked Lisette to lay out dark, sober clothes for the morning and to tell him anything a new master should know, and she warned him that the east corridor clock runs nine minutes fast and that a knocking sound on foggy nights is the wind through the study's west window."
+   ],
+   "key_facts": [
+    "Carla is to deliver the codicil to Tomas that night via the garden side gate by the kitchen, and will report back whether the boy is coming.",
+    "Julian is to meet Halvorsen at eight o'clock, leaving by half seven, and Lisette will prepare dark, sober clothes for the morning."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  607,
+  614
+ ]
+}

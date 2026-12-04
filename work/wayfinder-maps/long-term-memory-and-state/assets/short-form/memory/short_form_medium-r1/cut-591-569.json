@@ -1,0 +1,32 @@
+{
+ "first": 569,
+ "last": 590,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4149,
+ "completion_tokens": 308,
+ "answer": "{\"from\": 569, \"to\": 590, \"events\": [\"Julian told the maid and gatekeeper at the gate that he was going to Marchand Street to call on a widow of the family name, and asked them to tell it straight rather than let gossip beat him to the door.\", \"The carriage stopped short of the Hollis house on Marchand Street, and Julian knocked alone while Carla waited at the gate.\", \"Tomas Hollis answered, recognized the Redmist name, and after consulting his mother Marguerite Hollis brought Julian into her parlor.\", \"Marguerite explained that the key opens Edmund's strongbox, now held at the Islaport Trust, and that its contents belong to Tomas, not her.\", \"Tomas took the key and agreed to meet Julian at the Islaport Trust at one o'clock the next afternoon, and back at the estate the gatekeeper handed Julian a folded note from Jezebel.\", \"Julian told Carla he would watch the deputy manager more than the box, to keep anyone from talking Tomas out of holding the key.\"], \"key_facts\": [\"The key from Bernard's cushion opens Edmund Hollis's strongbox, held at the Islaport Trust, and Tomas Hollis now carries it; Julian and Tomas are to meet there at one o'clock in the afternoon.\", \"Jezebel has sent Julian a folded note, and the estate staff have been told straight that Julian went to Marchand Street to call on the Hollis widow.\"]}",
+ "entries": [
+  {
+   "from": 569,
+   "to": 590,
+   "events": [
+    "Julian told the maid and gatekeeper at the gate that he was going to Marchand Street to call on a widow of the family name, and asked them to tell it straight rather than let gossip beat him to the door.",
+    "The carriage stopped short of the Hollis house on Marchand Street, and Julian knocked alone while Carla waited at the gate.",
+    "Tomas Hollis answered, recognized the Redmist name, and after consulting his mother Marguerite Hollis brought Julian into her parlor.",
+    "Marguerite explained that the key opens Edmund's strongbox, now held at the Islaport Trust, and that its contents belong to Tomas, not her.",
+    "Tomas took the key and agreed to meet Julian at the Islaport Trust at one o'clock the next afternoon, and back at the estate the gatekeeper handed Julian a folded note from Jezebel.",
+    "Julian told Carla he would watch the deputy manager more than the box, to keep anyone from talking Tomas out of holding the key."
+   ],
+   "key_facts": [
+    "The key from Bernard's cushion opens Edmund Hollis's strongbox, held at the Islaport Trust, and Tomas Hollis now carries it; Julian and Tomas are to meet there at one o'clock in the afternoon.",
+    "Jezebel has sent Julian a folded note, and the estate staff have been told straight that Julian went to Marchand Street to call on the Hollis widow."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  569,
+  590
+ ]
+}

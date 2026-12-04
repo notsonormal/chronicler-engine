@@ -1,0 +1,32 @@
+{
+ "first": 524,
+ "last": 548,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4062,
+ "completion_tokens": 402,
+ "answer": "{\"from\": 524, \"to\": 548, \"events\": [\"Carla introduced herself as Julian's bodyguard and asked to borrow his phone for a threat assessment, and Julian agreed to hold it himself while she looked.\", \"Reviewing the login history, they found an entry from three days ago, after Julian booked his train, that he did not make, and Carla told him to lock the phone but keep the history.\", \"Carla explained the master key \u2014 Bernard's single credential opening every estate lock \u2014 and the handoff procedure run by Jezebel with lawyer Campion as witness, and they headed to the gatehouse and then the east wing.\", \"Gabriella intercepted them in the marble hallway offering a house tour and warning of a draft in the east wing, which Carla dismissed as a warning off, and Julian declined the tour.\", \"In Jezebel's office Julian asked to see the master-key handoff end to end, and after he revealed the three-days-ago login, Jezebel recalled a locksmith who once held the slip four years ago and named Bernard's nurse Marguerite and his private desk log in the study.\", \"Julian told Jezebel he was the worried kind of heir and pressed her on who else had handled the sealed slip, and she asked what he feared in the vault room before he disclosed the login.\"], \"key_facts\": [\"An unknown party signed in to Julian's account three days ago, after he booked his train but before he told anyone in Islaport he was coming, and Carla wants the timestamp copied before the account is touched.\", \"The master key is Bernard's single passcode opening every estate lock, and the handoff sets a new code in the vault room off the old dispensary with Jezebel and lawyer Campion witnessing from a sealed slip destroyed afterward; a locksmith once held the slip four years ago, and Bernard's private desk log in the study's bottom drawer may name who he trusted.\"]}",
+ "entries": [
+  {
+   "from": 524,
+   "to": 548,
+   "events": [
+    "Carla introduced herself as Julian's bodyguard and asked to borrow his phone for a threat assessment, and Julian agreed to hold it himself while she looked.",
+    "Reviewing the login history, they found an entry from three days ago, after Julian booked his train, that he did not make, and Carla told him to lock the phone but keep the history.",
+    "Carla explained the master key \u2014 Bernard's single credential opening every estate lock \u2014 and the handoff procedure run by Jezebel with lawyer Campion as witness, and they headed to the gatehouse and then the east wing.",
+    "Gabriella intercepted them in the marble hallway offering a house tour and warning of a draft in the east wing, which Carla dismissed as a warning off, and Julian declined the tour.",
+    "In Jezebel's office Julian asked to see the master-key handoff end to end, and after he revealed the three-days-ago login, Jezebel recalled a locksmith who once held the slip four years ago and named Bernard's nurse Marguerite and his private desk log in the study.",
+    "Julian told Jezebel he was the worried kind of heir and pressed her on who else had handled the sealed slip, and she asked what he feared in the vault room before he disclosed the login."
+   ],
+   "key_facts": [
+    "An unknown party signed in to Julian's account three days ago, after he booked his train but before he told anyone in Islaport he was coming, and Carla wants the timestamp copied before the account is touched.",
+    "The master key is Bernard's single passcode opening every estate lock, and the handoff sets a new code in the vault room off the old dispensary with Jezebel and lawyer Campion witnessing from a sealed slip destroyed afterward; a locksmith once held the slip four years ago, and Bernard's private desk log in the study's bottom drawer may name who he trusted."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  524,
+  548
+ ]
+}

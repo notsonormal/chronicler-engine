@@ -1,0 +1,31 @@
+{
+ "first": 569,
+ "last": 590,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4149,
+ "completion_tokens": 278,
+ "answer": "{\"from\": 569, \"to\": 590, \"events\": [\"Julian told the maid and gatekeeper he was going to Marchand Street and asked them to tell the truth about it rather than let gossip run ahead of him.\", \"The carriage stopped short of the Hollis house on Marchand Street, and Julian introduced himself to Tomas Hollis, who let him in to see his mother.\", \"Marguerite Hollis identified the tagged key as belonging to Edmund's strongbox, now held at the Islaport Trust, and said whatever was inside belonged to Tomas.\", \"Tomas took the key and agreed to meet Julian at the Islaport Trust at one o'clock the next afternoon, warning that his mother would spend the night arguing against hope.\", \"Back at the estate, the gatekeeper handed Julian a folded note from Jezebel and reported that the staff had been told about Marchand straight, as Julian asked.\"], \"key_facts\": [\"Edmund's strongbox is held at the Islaport Trust, which requires a court order or paper naming the holder, and Tomas Hollis holds the key and will meet Julian there at one o'clock.\", \"Jezebel has been asked to find a lawyer who knows the Trust's rulebook and to ring the bank about the quarterly payments, and a note from her awaited Julian on his return.\"]}",
+ "entries": [
+  {
+   "from": 569,
+   "to": 590,
+   "events": [
+    "Julian told the maid and gatekeeper he was going to Marchand Street and asked them to tell the truth about it rather than let gossip run ahead of him.",
+    "The carriage stopped short of the Hollis house on Marchand Street, and Julian introduced himself to Tomas Hollis, who let him in to see his mother.",
+    "Marguerite Hollis identified the tagged key as belonging to Edmund's strongbox, now held at the Islaport Trust, and said whatever was inside belonged to Tomas.",
+    "Tomas took the key and agreed to meet Julian at the Islaport Trust at one o'clock the next afternoon, warning that his mother would spend the night arguing against hope.",
+    "Back at the estate, the gatekeeper handed Julian a folded note from Jezebel and reported that the staff had been told about Marchand straight, as Julian asked."
+   ],
+   "key_facts": [
+    "Edmund's strongbox is held at the Islaport Trust, which requires a court order or paper naming the holder, and Tomas Hollis holds the key and will meet Julian there at one o'clock.",
+    "Jezebel has been asked to find a lawyer who knows the Trust's rulebook and to ring the bank about the quarterly payments, and a note from her awaited Julian on his return."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  569,
+  590
+ ]
+}

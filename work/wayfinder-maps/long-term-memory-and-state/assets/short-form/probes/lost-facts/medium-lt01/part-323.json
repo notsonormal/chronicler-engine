@@ -1,0 +1,31 @@
+{
+ "first": 323,
+ "last": 345,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4072,
+ "completion_tokens": 313,
+ "answer": "{\"from\": 323, \"to\": 345, \"events\": [\"Carla introduced herself as Julian's bodyguard and asked to borrow his phone, and after he demanded a reason she explained she wanted to check and lock it down while he watched every tap.\", \"Carla disabled the location toggle on the weather app and revoked the account permissions of a preinstalled finance app, with Julian approving each change.\", \"Carla revealed that Bernard was found face-down with a cut on his brow that didn't match the fall story, that the constables wrote it up as a fall by noon, and that Gabriella loudly backed their version.\", \"Carla noted the discrepancy that the constables recorded Gabriella as discovering the body while the housekeeper said Lisette found him first, and advised Julian not to interrogate Lisette but to get her comfortable.\", \"At the front doors Gabriella greeted Julian, and after he asked to meet the staff she pointed him toward Lisette and warned him about Jezebel, who then appeared and told Julian the estate carries debts Bernard never cleared before directing him up the service stair to Lisette's door.\"], \"key_facts\": [\"Bernard was found face-down in his study with a cut on his brow, the constables ruled it a fall, and the record says Gabriella found the body while the housekeeper says Lisette did.\", \"Jezebel told Julian that Bernard borrowed against the estate years ago and never cleared it, so a fair slice of the fortune is promised to other people.\"]}",
+ "entries": [
+  {
+   "from": 323,
+   "to": 345,
+   "events": [
+    "Carla introduced herself as Julian's bodyguard and asked to borrow his phone, and after he demanded a reason she explained she wanted to check and lock it down while he watched every tap.",
+    "Carla disabled the location toggle on the weather app and revoked the account permissions of a preinstalled finance app, with Julian approving each change.",
+    "Carla revealed that Bernard was found face-down with a cut on his brow that didn't match the fall story, that the constables wrote it up as a fall by noon, and that Gabriella loudly backed their version.",
+    "Carla noted the discrepancy that the constables recorded Gabriella as discovering the body while the housekeeper said Lisette found him first, and advised Julian not to interrogate Lisette but to get her comfortable.",
+    "At the front doors Gabriella greeted Julian, and after he asked to meet the staff she pointed him toward Lisette and warned him about Jezebel, who then appeared and told Julian the estate carries debts Bernard never cleared before directing him up the service stair to Lisette's door."
+   ],
+   "key_facts": [
+    "Bernard was found face-down in his study with a cut on his brow, the constables ruled it a fall, and the record says Gabriella found the body while the housekeeper says Lisette did.",
+    "Jezebel told Julian that Bernard borrowed against the estate years ago and never cleared it, so a fair slice of the fortune is promised to other people."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  323,
+  345
+ ]
+}

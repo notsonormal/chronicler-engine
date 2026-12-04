@@ -1,0 +1,31 @@
+{
+ "first": 591,
+ "last": 598,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 1624,
+ "completion_tokens": 335,
+ "answer": "{\"from\": 591, \"to\": 598, \"events\": [\"Julian read the gatekeeper's sealed note twice, then handed it to Carla to judge whether it was as good as he hoped.\", \"Carla noted the draught cleared three weeks after the funeral and before the will was read, and named the lawyer Halvorsen, who had beaten the Trust's rulebook before.\", \"Julian read the rest aloud: the account was never formally closed and should stay open, and Halvorsen would take the Trust but want the will in hand and a client he could name without flinching.\", \"Carla proposed watching the open account for a week to learn who signs the draughts now, and said she would arrange Halvorsen for before one o'clock tomorrow; Lisette then brought word that Mr. Campion had rung.\", \"Lisette led Julian and Carla to a study off the south corridor with a fire lit, and Julian rang Campion, who raised the master-key handoff within the week and a six-line codicil naming a trust Bernard had established off the estate's books.\"], \"key_facts\": [\"The draught account was cleared three weeks after Bernard's funeral and before the will was read, was never formally closed, and has not been collected since; Carla wants it watched to learn who signs the draughts now.\", \"Campion told Julian the master-key handoff cannot wait past the week and that Bernard's last-month codicil, six lines long, names no one and grants nothing but speaks of a trust established years before off the estate's books.\"]}",
+ "entries": [
+  {
+   "from": 591,
+   "to": 598,
+   "events": [
+    "Julian read the gatekeeper's sealed note twice, then handed it to Carla to judge whether it was as good as he hoped.",
+    "Carla noted the draught cleared three weeks after the funeral and before the will was read, and named the lawyer Halvorsen, who had beaten the Trust's rulebook before.",
+    "Julian read the rest aloud: the account was never formally closed and should stay open, and Halvorsen would take the Trust but want the will in hand and a client he could name without flinching.",
+    "Carla proposed watching the open account for a week to learn who signs the draughts now, and said she would arrange Halvorsen for before one o'clock tomorrow; Lisette then brought word that Mr. Campion had rung.",
+    "Lisette led Julian and Carla to a study off the south corridor with a fire lit, and Julian rang Campion, who raised the master-key handoff within the week and a six-line codicil naming a trust Bernard had established off the estate's books."
+   ],
+   "key_facts": [
+    "The draught account was cleared three weeks after Bernard's funeral and before the will was read, was never formally closed, and has not been collected since; Carla wants it watched to learn who signs the draughts now.",
+    "Campion told Julian the master-key handoff cannot wait past the week and that Bernard's last-month codicil, six lines long, names no one and grants nothing but speaks of a trust established years before off the estate's books."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  591,
+  598
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "first": 346,
+ "last": 365,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 4300,
+ "completion_tokens": 432,
+ "answer": "{\"from\": 346, \"to\": 365, \"events\": [\"Julian knocked on the second-landing service door and introduced himself to Lisette, who showed him the master suite and warned him about the cold east bath water and the loose garden-side window latch.\", \"Lisette told Julian the west corridor's wet patch keeps returning and that a key on the house ring fits no door she has found in ten years, and Julian agreed they would investigate the linen-store hatch in daylight with the pantry key in his pocket.\", \"Lisette revealed that the attic stair was boarded over in Bernard's time, when he had tradesmen paid from his own pocket in the west study and argued with Mrs. Doyle, who came out white as a sheet after he said the house had already paid enough for his mistakes.\", \"Julian promised Lisette the telling of whatever they found would be hers to choose, and she said the key should go into his pocket after the kitchen turned down for the evening, or tomorrow morning if Jezebel kept him late.\", \"In the hall Jezebel showed Julian the leather folder: debts of seven hundred and forty thousand, two payments behind, with the second loan drawn down in a lump and payments stopped eight weeks before Bernard died, and she raised the matter of Bernard's sealed private strongbox at Islaport Central bank.\", \"Jezebel said the gold from the lump withdrawal could not be traced and that nothing in the household accounts matched it, and she asked whether Julian could remember a will clause that might let the strongbox be opened.\"], \"key_facts\": [\"Lisette and Julian plan to open the painted-shut hatch above the linen store in daylight, with the pantry key taken from the house ring after the kitchen turns down, and Lisette alone decides who hears what they find.\", \"Bernard's second loan was drawn as untraceable gold and draft from Islaport Central, his payments stopped eight weeks before he died, and a second sealed strongbox in his own name at the same bank can only be opened with a solicitor, a will clause, and likely a sworn statement.\"]}",
+ "entries": [
+  {
+   "from": 346,
+   "to": 365,
+   "events": [
+    "Julian knocked on the second-landing service door and introduced himself to Lisette, who showed him the master suite and warned him about the cold east bath water and the loose garden-side window latch.",
+    "Lisette told Julian the west corridor's wet patch keeps returning and that a key on the house ring fits no door she has found in ten years, and Julian agreed they would investigate the linen-store hatch in daylight with the pantry key in his pocket.",
+    "Lisette revealed that the attic stair was boarded over in Bernard's time, when he had tradesmen paid from his own pocket in the west study and argued with Mrs. Doyle, who came out white as a sheet after he said the house had already paid enough for his mistakes.",
+    "Julian promised Lisette the telling of whatever they found would be hers to choose, and she said the key should go into his pocket after the kitchen turned down for the evening, or tomorrow morning if Jezebel kept him late.",
+    "In the hall Jezebel showed Julian the leather folder: debts of seven hundred and forty thousand, two payments behind, with the second loan drawn down in a lump and payments stopped eight weeks before Bernard died, and she raised the matter of Bernard's sealed private strongbox at Islaport Central bank.",
+    "Jezebel said the gold from the lump withdrawal could not be traced and that nothing in the household accounts matched it, and she asked whether Julian could remember a will clause that might let the strongbox be opened."
+   ],
+   "key_facts": [
+    "Lisette and Julian plan to open the painted-shut hatch above the linen store in daylight, with the pantry key taken from the house ring after the kitchen turns down, and Lisette alone decides who hears what they find.",
+    "Bernard's second loan was drawn as untraceable gold and draft from Islaport Central, his payments stopped eight weeks before he died, and a second sealed strongbox in his own name at the same bank can only be opened with a solicitor, a will clause, and likely a sworn statement."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  346,
+  365
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "first": 615,
+ "last": 626,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2367,
+ "completion_tokens": 415,
+ "answer": "{\"from\": 615, \"to\": 626, \"events\": [\"Julian told Louise he wanted something hot and honest before his eight o'clock at Halvorsen's office, and asked her to make what she would make if nobody were watching and to explain how the kitchen plans around irregular hours.\", \"Louise proposed her mother's fish stew with mussels and cream, but for the lawyer's appointment a lighter fish, greens and bone-strained broth, and said she keeps a pot from six in the morning till ten at night with cold plates under cloth, asking him to ring down before seven and to tell her where he goes.\", \"Julian gave Louise his schedule \u2014 Halvorsen's office on King Street at eight and the Islaport Trust at one \u2014 and told her his grandfather left him a city he had never walked and a house full of people who had served it longer than he would live there.\", \"Julian went up to the aired master quarters, where a dark wool suit and spare shirt had been laid out for the morning, and sat at the writing table with pen and paper before Carla knocked to say Tomas had come to the house himself with the key and was waiting in the library.\", \"In the library Tomas handed Julian a folded paper in his own hand recording what his father had told him about the winter of the Draught, and said his father had kept the accounts of it in a book, the only honest ledger he ever kept.\"], \"key_facts\": [\"Louise keeps a pot going in the kitchen from six in the morning till ten at night, with cold plates laid under cloth for whoever comes in between, and will have hot food waiting if Julian rings down before seven.\", \"Tomas brought the key and a written account, corroborated by his mother, of how Bernard came with a young doctor from the hospital and a list during the winter of the Draught, and of his father's ledger of who was short of coal, who had children, and which boats were worth saving.\"]}",
+ "entries": [
+  {
+   "from": 615,
+   "to": 626,
+   "events": [
+    "Julian told Louise he wanted something hot and honest before his eight o'clock at Halvorsen's office, and asked her to make what she would make if nobody were watching and to explain how the kitchen plans around irregular hours.",
+    "Louise proposed her mother's fish stew with mussels and cream, but for the lawyer's appointment a lighter fish, greens and bone-strained broth, and said she keeps a pot from six in the morning till ten at night with cold plates under cloth, asking him to ring down before seven and to tell her where he goes.",
+    "Julian gave Louise his schedule \u2014 Halvorsen's office on King Street at eight and the Islaport Trust at one \u2014 and told her his grandfather left him a city he had never walked and a house full of people who had served it longer than he would live there.",
+    "Julian went up to the aired master quarters, where a dark wool suit and spare shirt had been laid out for the morning, and sat at the writing table with pen and paper before Carla knocked to say Tomas had come to the house himself with the key and was waiting in the library.",
+    "In the library Tomas handed Julian a folded paper in his own hand recording what his father had told him about the winter of the Draught, and said his father had kept the accounts of it in a book, the only honest ledger he ever kept."
+   ],
+   "key_facts": [
+    "Louise keeps a pot going in the kitchen from six in the morning till ten at night, with cold plates laid under cloth for whoever comes in between, and will have hot food waiting if Julian rings down before seven.",
+    "Tomas brought the key and a written account, corroborated by his mother, of how Bernard came with a young doctor from the hospital and a list during the winter of the Draught, and of his father's ledger of who was short of coal, who had children, and which boats were worth saving."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  615,
+  626
+ ]
+}

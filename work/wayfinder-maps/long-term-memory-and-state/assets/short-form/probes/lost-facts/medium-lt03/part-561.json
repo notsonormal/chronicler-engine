@@ -1,0 +1,31 @@
+{
+ "first": 561,
+ "last": 575,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 3499,
+ "completion_tokens": 327,
+ "answer": "{\"from\": 561, \"to\": 575, \"events\": [\"Jezebel explained that the third trust, the Harborlight Fund, pays for the free clinic on Cutter's Row and the children's ward, and that its principal reverts to Bernard's estate on his death, with someone angling to dissolve the board before probate.\", \"Jezebel warned that Gabriella will likely present Julian with a notarized life estate in the guest wing and a modest provision for her upkeep, and told him not to sign anything that night.\", \"A call from the bank's secretary revealed an unsigned instruction by post to transfer the Harborlight trustees' correspondence to a private address, and Jezebel agreed to keep the conversation private from Gabriella.\", \"Carla advised against bribing the clerk Voss and suggested tea and a thank-you instead, and Jezebel joined the trip to the harbour, with Carla driving.\", \"The three arrived at Euclid & Sons on the harbour front, where Carla noted a shotgun leaning in the corner behind the counter, and Jezebel advised leading with the clinic before mentioning letters.\"], \"key_facts\": [\"Gabriella is expected to press Julian to sign a notarized life estate in the guest wing with a provision for her upkeep, which would not beat the will but would entangle the estate in years of probate.\", \"An unsigned instruction sent by post to the bank sought to redirect the Harborlight Fund's trustees' correspondence to a private address, and the clerk Mr. Voss at Euclid & Sons may know the handwriting or the name filed.\"]}",
+ "entries": [
+  {
+   "from": 561,
+   "to": 575,
+   "events": [
+    "Jezebel explained that the third trust, the Harborlight Fund, pays for the free clinic on Cutter's Row and the children's ward, and that its principal reverts to Bernard's estate on his death, with someone angling to dissolve the board before probate.",
+    "Jezebel warned that Gabriella will likely present Julian with a notarized life estate in the guest wing and a modest provision for her upkeep, and told him not to sign anything that night.",
+    "A call from the bank's secretary revealed an unsigned instruction by post to transfer the Harborlight trustees' correspondence to a private address, and Jezebel agreed to keep the conversation private from Gabriella.",
+    "Carla advised against bribing the clerk Voss and suggested tea and a thank-you instead, and Jezebel joined the trip to the harbour, with Carla driving.",
+    "The three arrived at Euclid & Sons on the harbour front, where Carla noted a shotgun leaning in the corner behind the counter, and Jezebel advised leading with the clinic before mentioning letters."
+   ],
+   "key_facts": [
+    "Gabriella is expected to press Julian to sign a notarized life estate in the guest wing with a provision for her upkeep, which would not beat the will but would entangle the estate in years of probate.",
+    "An unsigned instruction sent by post to the bank sought to redirect the Harborlight Fund's trustees' correspondence to a private address, and the clerk Mr. Voss at Euclid & Sons may know the handwriting or the name filed."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  561,
+  575
+ ]
+}

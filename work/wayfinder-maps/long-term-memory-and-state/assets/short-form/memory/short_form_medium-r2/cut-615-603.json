@@ -1,0 +1,31 @@
+{
+ "first": 603,
+ "last": 614,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2371,
+ "completion_tokens": 335,
+ "answer": "{\"from\": 603, \"to\": 614, \"events\": [\"Julian concluded the 1905 codicil concerned whatever Bernard opened a door for that winter, and Campion set the vault handoff for Friday at ten in the morning, requiring only Julian himself and the keys of Campion and Jezebel.\", \"Julian decided Tomas should hear of the codicil from the paper itself rather than from his mouth, and Carla agreed to bring the note to Tomas at half past twelve by the bench opposite the Trust before the one o'clock meeting.\", \"Carla reported that Halvorsen would see Julian at eight in the morning at his King Street office for one hour, and advised him to eat beforehand and to walk Tomas out through the kitchen side gate rather than the front drive.\", \"Carla described Halvorsen as old money who measures people, advised Julian to tell the whole story of Marchand, not to fill silences, and to expect talk of next week if he was liked.\", \"Julian asked Lisette for a sober dark change of clothes for the morning, and she warned him that the east corridor clock runs nine minutes fast and that a knocking sound on foggy nights is the wind through the study's west window.\"], \"key_facts\": [\"The codicil handoff is Friday at ten in the morning, and Halvorsen's meeting is at eight the next morning at his King Street office, giving Julian one hour.\", \"The east corridor clock runs nine minutes fast, and the study's west window does not shut true, so fog makes a knocking sound that is only the wind.\"]}",
+ "entries": [
+  {
+   "from": 603,
+   "to": 614,
+   "events": [
+    "Julian concluded the 1905 codicil concerned whatever Bernard opened a door for that winter, and Campion set the vault handoff for Friday at ten in the morning, requiring only Julian himself and the keys of Campion and Jezebel.",
+    "Julian decided Tomas should hear of the codicil from the paper itself rather than from his mouth, and Carla agreed to bring the note to Tomas at half past twelve by the bench opposite the Trust before the one o'clock meeting.",
+    "Carla reported that Halvorsen would see Julian at eight in the morning at his King Street office for one hour, and advised him to eat beforehand and to walk Tomas out through the kitchen side gate rather than the front drive.",
+    "Carla described Halvorsen as old money who measures people, advised Julian to tell the whole story of Marchand, not to fill silences, and to expect talk of next week if he was liked.",
+    "Julian asked Lisette for a sober dark change of clothes for the morning, and she warned him that the east corridor clock runs nine minutes fast and that a knocking sound on foggy nights is the wind through the study's west window."
+   ],
+   "key_facts": [
+    "The codicil handoff is Friday at ten in the morning, and Halvorsen's meeting is at eight the next morning at his King Street office, giving Julian one hour.",
+    "The east corridor clock runs nine minutes fast, and the study's west window does not shut true, so fog makes a knocking sound that is only the wind."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  603,
+  614
+ ]
+}

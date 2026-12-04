@@ -1,0 +1,31 @@
+{
+ "first": 592,
+ "last": 600,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 3466,
+ "completion_tokens": 360,
+ "answer": "{\"from\": 592, \"to\": 600, \"events\": [\"Julian told Carla to wait in the hall for a quarter of an hour and not to enter the guest wing, then knocked at Gabriella's open door and stepped just inside the threshold.\", \"Gabriella invited him in, poured him a drink he did not take, and said she had sent him to the study so he would learn Bernard's intent from the old man's own desk rather than from others.\", \"Julian told her the papers showed the estate to be a debt and that he should trust honest ledgers and ledger-keepers, then asked what was in the folder on her side table.\", \"Gabriella showed him a life estate drawn by her solicitor for the wing and a modest upkeep, admitted it was a comfortable cage she had chosen, and denied writing the unsigned bank letters about the children's ward trust.\", \"Julian named Lisette as one who avoided the passage, Gabriella noted Lisette emptied her basket and had kept Bernard's study, and Gabriella also raised Louise as one who knew wax and seals; Julian refused to sign before probate and a lawyer's review, and began writing Gabriella a one-line note that the wing remains hers pending review.\"], \"key_facts\": [\"Gabriella's folder holds a life estate giving her the guest wing for life plus a modest upkeep provision, which Julian has agreed to have a lawyer read against Bernard's clause before signing anything.\", \"The unsigned letters to Bernard's bank about the trust funding two beds in a children's ward were not written by Gabriella, and suspicion has fallen on Lisette (who kept the study and empties Gabriella's basket) and on Louise (who knows wax and seals).\"]}",
+ "entries": [
+  {
+   "from": 592,
+   "to": 600,
+   "events": [
+    "Julian told Carla to wait in the hall for a quarter of an hour and not to enter the guest wing, then knocked at Gabriella's open door and stepped just inside the threshold.",
+    "Gabriella invited him in, poured him a drink he did not take, and said she had sent him to the study so he would learn Bernard's intent from the old man's own desk rather than from others.",
+    "Julian told her the papers showed the estate to be a debt and that he should trust honest ledgers and ledger-keepers, then asked what was in the folder on her side table.",
+    "Gabriella showed him a life estate drawn by her solicitor for the wing and a modest upkeep, admitted it was a comfortable cage she had chosen, and denied writing the unsigned bank letters about the children's ward trust.",
+    "Julian named Lisette as one who avoided the passage, Gabriella noted Lisette emptied her basket and had kept Bernard's study, and Gabriella also raised Louise as one who knew wax and seals; Julian refused to sign before probate and a lawyer's review, and began writing Gabriella a one-line note that the wing remains hers pending review."
+   ],
+   "key_facts": [
+    "Gabriella's folder holds a life estate giving her the guest wing for life plus a modest upkeep provision, which Julian has agreed to have a lawyer read against Bernard's clause before signing anything.",
+    "The unsigned letters to Bernard's bank about the trust funding two beds in a children's ward were not written by Gabriella, and suspicion has fallen on Lisette (who kept the study and empties Gabriella's basket) and on Louise (who knows wax and seals)."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  592,
+  600
+ ]
+}

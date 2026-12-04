@@ -1,0 +1,31 @@
+{
+ "first": 375,
+ "last": 381,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2139,
+ "completion_tokens": 299,
+ "answer": "{\"from\": 375, \"to\": 381, \"events\": [\"Julian told Jezebel about the painted-shut hatch in the linen store ceiling and Bernard's private key, and said Lisette would come up with him in daylight and have a say in who hears what they find.\", \"Jezebel led Julian down the back stairs to the pantry, where Bernard's private key hung apart on its own nail, and put it in his palm, telling him to return it by Sunday.\", \"Julian promised to return the key by Sunday and to let Lisette tell her own story, then asked where he was expected to eat supper and whether Gabriella would be at the table.\", \"Jezebel advised Julian to eat in the small room off the kitchen that night and take the great table the next night, and Louise served him chicken with the skin taken off in the small dining room.\", \"Julian told Louise he liked plain roast, good bread and something sharp, and asked what it had been like cooking in a house with no one at the top; Louise said Gabriella sends food back and that it started long before the funeral.\"], \"key_facts\": [\"Julian holds Bernard's private key, which fits nothing in the house anyone has found in ten years, and must return it to the pantry ring by Sunday.\", \"Louise told Julian that Gabriella has long sent food back to the kitchen, a habit that began before Bernard's funeral.\"]}",
+ "entries": [
+  {
+   "from": 375,
+   "to": 381,
+   "events": [
+    "Julian told Jezebel about the painted-shut hatch in the linen store ceiling and Bernard's private key, and said Lisette would come up with him in daylight and have a say in who hears what they find.",
+    "Jezebel led Julian down the back stairs to the pantry, where Bernard's private key hung apart on its own nail, and put it in his palm, telling him to return it by Sunday.",
+    "Julian promised to return the key by Sunday and to let Lisette tell her own story, then asked where he was expected to eat supper and whether Gabriella would be at the table.",
+    "Jezebel advised Julian to eat in the small room off the kitchen that night and take the great table the next night, and Louise served him chicken with the skin taken off in the small dining room.",
+    "Julian told Louise he liked plain roast, good bread and something sharp, and asked what it had been like cooking in a house with no one at the top; Louise said Gabriella sends food back and that it started long before the funeral."
+   ],
+   "key_facts": [
+    "Julian holds Bernard's private key, which fits nothing in the house anyone has found in ten years, and must return it to the pantry ring by Sunday.",
+    "Louise told Julian that Gabriella has long sent food back to the kitchen, a habit that began before Bernard's funeral."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  375,
+  381
+ ]
+}

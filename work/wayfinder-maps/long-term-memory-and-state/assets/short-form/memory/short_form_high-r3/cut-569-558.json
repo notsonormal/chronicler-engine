@@ -1,0 +1,31 @@
+{
+ "first": 558,
+ "last": 568,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2265,
+ "completion_tokens": 289,
+ "answer": "{\"from\": 558, \"to\": 568, \"events\": [\"Jezebel showed Julian a ledger recording twelve years of quarterly payments from Bernard, the last annotated 'For the boy's schooling,' revealing Hollis had a son.\", \"Julian resolved to tell Marguerite Hollis that her son's name was in Bernard's hand, and asked Jezebel to find which bank held the payments and whether they had stopped.\", \"Jezebel named Marchand Mutual bank near Hollis's house and said she would ring them quietly before noon, while Carla proposed taking the carriage to Marchand Street.\", \"Carla advised Julian to knock, state who he was and why he had come in one breath, and leave a gap for the widow, but to lay the facts plain before the son.\", \"At the green-gated house on Marchand Street, a tall, thin young man with dirt to the wrist and a pruning knife in his hand opened the blue door and asked if he could help.\"], \"key_facts\": [\"Bernard paid quarterly draughts for twelve years through Marchand Mutual bank, the last marked 'For the boy's schooling,' to support Hollis's son, now about eighteen.\", \"Julian carries Bernard's key and the slip of paper naming Marchand Mutual, and Jezebel was to ring the bank to learn whether the last payment had cleared or the draughts had stopped.\"]}",
+ "entries": [
+  {
+   "from": 558,
+   "to": 568,
+   "events": [
+    "Jezebel showed Julian a ledger recording twelve years of quarterly payments from Bernard, the last annotated 'For the boy's schooling,' revealing Hollis had a son.",
+    "Julian resolved to tell Marguerite Hollis that her son's name was in Bernard's hand, and asked Jezebel to find which bank held the payments and whether they had stopped.",
+    "Jezebel named Marchand Mutual bank near Hollis's house and said she would ring them quietly before noon, while Carla proposed taking the carriage to Marchand Street.",
+    "Carla advised Julian to knock, state who he was and why he had come in one breath, and leave a gap for the widow, but to lay the facts plain before the son.",
+    "At the green-gated house on Marchand Street, a tall, thin young man with dirt to the wrist and a pruning knife in his hand opened the blue door and asked if he could help."
+   ],
+   "key_facts": [
+    "Bernard paid quarterly draughts for twelve years through Marchand Mutual bank, the last marked 'For the boy's schooling,' to support Hollis's son, now about eighteen.",
+    "Julian carries Bernard's key and the slip of paper naming Marchand Mutual, and Jezebel was to ring the bank to learn whether the last payment had cleared or the draughts had stopped."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  558,
+  568
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "first": 392,
+ "last": 400,
+ "failed": null,
+ "finish_reason": "stop",
+ "prompt_tokens": 2194,
+ "completion_tokens": 323,
+ "answer": "{\"from\": 392, \"to\": 400, \"events\": [\"Julian insisted on climbing the boarded-over attic stair ahead of Lisette, took the lamp, and avoided the soft third step past the turn.\", \"At the top they found the west-wing attic full of crates, a workbench, and an iron-banded chest with a fist-sized padlock, all under thirty years of undisturbed dust.\", \"Lisette chose to open the crates first, and the first one, stencilled HOSPITAL SUPPLY, ISLAPORT, held straw-bedded bottles of a physicians' supply compound dated eighteen years past.\", \"A sealed paper packet in the straw contained a ledger sheet in Bernard's hand listing quantities and dates, and Lisette identified fourteen crates of the hospital supply plus five plain unlabelled crates of smaller bottles marked in pencil 'One quarter grain. Hourly as tolerated.'\", \"Julian concluded the hospital crates were cover for the unlabelled stockpile, and crouched at the chest to compare the pantry key against the padlock before forcing anything.\"], \"key_facts\": [\"The attic holds fourteen crates of physicians' supply stamped HOSPITAL SUPPLY, ISLAPORT and dated eighteen years past, plus five plain crates of unlabelled smaller bottles marked 'One quarter grain. Hourly as tolerated.'\", \"Bernard's signed ledger sheet records the quantities and dates, and the iron-banded chest with its fist-sized padlock remains unopened at the far end of the attic.\"]}",
+ "entries": [
+  {
+   "from": 392,
+   "to": 400,
+   "events": [
+    "Julian insisted on climbing the boarded-over attic stair ahead of Lisette, took the lamp, and avoided the soft third step past the turn.",
+    "At the top they found the west-wing attic full of crates, a workbench, and an iron-banded chest with a fist-sized padlock, all under thirty years of undisturbed dust.",
+    "Lisette chose to open the crates first, and the first one, stencilled HOSPITAL SUPPLY, ISLAPORT, held straw-bedded bottles of a physicians' supply compound dated eighteen years past.",
+    "A sealed paper packet in the straw contained a ledger sheet in Bernard's hand listing quantities and dates, and Lisette identified fourteen crates of the hospital supply plus five plain unlabelled crates of smaller bottles marked in pencil 'One quarter grain. Hourly as tolerated.'",
+    "Julian concluded the hospital crates were cover for the unlabelled stockpile, and crouched at the chest to compare the pantry key against the padlock before forcing anything."
+   ],
+   "key_facts": [
+    "The attic holds fourteen crates of physicians' supply stamped HOSPITAL SUPPLY, ISLAPORT and dated eighteen years past, plus five plain crates of unlabelled smaller bottles marked 'One quarter grain. Hourly as tolerated.'",
+    "Bernard's signed ledger sheet records the quantities and dates, and the iron-banded chest with its fist-sized padlock remains unopened at the far end of the attic."
+   ]
+  }
+ ],
+ "failed_tries": [],
+ "named_range": [
+  392,
+  400
+ ]
+}
