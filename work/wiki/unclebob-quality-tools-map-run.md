@@ -40,3 +40,9 @@ The dated log of the chief-of-staff sessions that work through the map [Uncle Bo
 
 - Cleanup: the worktrees of tickets 14-18 and `mutants-function` were refused by `remove_worktrees.py` ("commits not on any remote"), because their WIP commits landed under new hashes. The coordinator checked that each added test name is on `long-term-memory-2` (or was renamed or dropped on purpose by a later commit) before a forced removal.
 - Ticket 20, phase 1: the kill-matrix run is a hand run in its own locked worktree `mutants-matrix`, so the `build.py mutants` lock stays free for review-time runs. Started at `2c629fe0`, 2,360 mutants, about 40-55 h estimated.
+
+## 2026-12-04
+
+- Ticket 20 resolved. The kill-matrix run took about 36 h. A proved-minimal cover of 226 tests sits beside only 86 delete verdicts after reading: a set-cover answer from mutation data alone overstates redundancy about 18-fold here, because most tests guard what mutants cannot express. Graduated grilling 25 and tasks 26 and 27.
+- The `delegate` tool was gone this session (`0aebe1a9` moved sub-agents to pi-inline-subagents); the `subagent` tool with `background: true` took its place.
+- Ticket 25 settled in the chat: spec tests are the main layer; unit and storage tests stay only for what they miss, plus named complex pure functions in `tests/STRATEGY.md`. Ticket 28 (scenario validity) was ruled out of scope: the owner cannot judge "matters" from tests, and "has a spec sentence" is circular because spec items and HTTP tests were written together. Its test-quality checks moved to ticket 29. Lesson: before graduating a HITL ticket, say what the owner will be asked to judge and check that he can judge it.
