@@ -1,7 +1,7 @@
 # Decide the memory view of the dashboard
 
 Type: prototype (HITL)
-Status: open
+Status: claimed
 Blocked by: 17, 20
 
 ## Question

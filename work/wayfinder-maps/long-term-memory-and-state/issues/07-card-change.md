@@ -1,7 +1,7 @@
 # Decide what a card change of one Game holds and who writes it
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 01, 10
 
 ## Question

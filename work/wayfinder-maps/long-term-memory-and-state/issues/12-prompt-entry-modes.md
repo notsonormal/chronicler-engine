@@ -1,7 +1,7 @@
 # Decide how a Character or a lore entry enters the prompt
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 10
 
 ## Question

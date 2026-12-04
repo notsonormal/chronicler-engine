@@ -1,7 +1,7 @@
 # Write the story memory after the response, while the player reads
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
