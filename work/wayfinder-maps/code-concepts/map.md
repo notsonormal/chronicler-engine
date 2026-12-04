@@ -1,7 +1,7 @@
 # Map: the concepts the code follows
 
 Labels: wayfinder:map
-Status: open
+Status: closed
 
 ## Destination
 
@@ -9,6 +9,7 @@ A catalogue in the repo, with a pointer from `AGENTS.md`, that names the concept
 
 ## Notes
 
+- **Closed** (owner, 2026-12-03). The map [reframe](../reframe/map.md) takes over this destination. The owner chose another form than a catalogue: each concept is stated in the reference doc where its mechanism is defined, and the code is made to match. The research assets stay here as evidence for that map. The items of "Not yet specified" below moved to that map and are not worked here.
 - **Waits for** the map [conceptual integrity across writers with no memory](../conceptual-integrity/map.md) (owner, 2026-10-22). That map writes a framework note and tests it on this catalogue in [Prototype: worked case, the concept catalogue](../conceptual-integrity/issues/07-prototype-worked-case-catalogue.md). This map resumes when that ticket is resolved. Its research assets are evidence for that map, and that map does not change them.
 - **Questions first.** The owner is still looking for the questions, not for answers. A research ticket records what it sees and the questions it raises. It does not rule on a concept or label a conflict "drift" or "exception". The limits of the catalogue come later, from what the research drags out.
 - **Execution allowed at the end.** The map ends when the catalogue is in the repo and `AGENTS.md` points to it (owner, charting session). Before that, tickets produce research assets and decisions.
