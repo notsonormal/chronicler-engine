@@ -376,6 +376,16 @@ So the reference runs on the build's base commit (`b71e2940`, or the commit of `
 
 ## 9. Open questions for the owner
 
+**Answered by the owner on 2026-12-04.** These answers replace the recommendations below where they differ.
+- **Q1: (a).** Send and the other story controls are greyed out until the write ahead ends. The gate does not change.
+- **Q2: a new indicator, not (a) or (b).** While the step is `WritingStoryMemory`, three places say so:
+  1. Send, which is disabled, shows "Writing memory…" with its spinner, in place of "Generating…" (`send_control_answer`, `action_controls.rs`, reads `Busy::step`).
+  2. The status display shows "Writing the story memory..." (`step_label`, `endpoints.rs:80`), as today.
+  3. A line at the end of the story log, under the newest entry (the new Narration during a write ahead, the Player Input during the backup), says "Writing the story memory…" until the write ends. It is a new element of the story part, rendered from the busy step, and it leaves when the step changes or the Game is idle.
+  The indicator covers the backup writer too, because both run under the same step. Each place gets a scenario, and the story line gets a browser check, because it is a new visible element (`docs/diataxis/reference/frontend/dashboard.md`, `docs/diataxis/explanation/dashboard_design.md`).
+
+### The questions as asked
+
 Both change what the player sees. Phases 1 to 3 do not depend on them. Phase 4 builds 46.18 with the recommended answers.
 
 **Q1: the story controls wait while the write ahead runs.** The ticket says that only Send is disabled. In the code, a busy Game refuses every story request:
