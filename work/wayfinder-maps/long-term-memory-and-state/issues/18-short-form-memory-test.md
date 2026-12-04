@@ -1,7 +1,7 @@
 # Measure a short form of the story memory
 
 Type: prototype (AFK)
-Status: claimed
+Status: resolved
 Blocked by: none
 
 ## Question
