@@ -1,0 +1,474 @@
+<!doctype html>
+<!--
+  PROTOTYPE - throwaway. Ticket 19, "Decide the memory view of the dashboard".
+  Four variants of where the memory view lives and how a memory entry shows read, edit, keep and
+  "left the prompt", switchable by ?variant=A|B|C|D and the floating bar (arrow keys too).
+  Static: the dashboard's real stylesheet, real entries from the ticket 17 check trial (data.js),
+  state in memory only. Nothing here is served by the engine. See NOTES.md.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PROTOTYPE - memory view</title>
+    <link rel="stylesheet" href="../../../../../assets/styles.css" />
+    <link rel="stylesheet" href="../../../../../assets/worlds.css" />
+    <link rel="stylesheet" href="../../../../../assets/games.css" />
+    <style>
+      /* Prototype-only classes, all prefixed mv-, on the dashboard's own tokens. */
+      .mv-panel { flex: 1; overflow-y: auto; padding: var(--spacing-md) 24px 80px; min-height: 0; }
+      .mv-toolbar { display: flex; align-items: center; gap: var(--spacing-md); flex-wrap: wrap; margin-bottom: var(--spacing-md); }
+      .mv-toolbar h2 { font-size: 16px; font-weight: 600; }
+      .mv-meter { color: var(--color-text-muted); font-size: var(--font-size-small); }
+      .mv-meter strong { color: var(--color-text-primary); font-weight: 600; }
+      .mv-legend { display: flex; gap: var(--spacing-md); font-size: var(--font-size-xs); color: var(--color-text-muted); margin-left: auto; }
+      .mv-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+      .mv-legend .l-in::before { background: var(--color-log-input); border: 1px solid var(--color-border); }
+      .mv-legend .l-kept::before { background: var(--color-tint-ok-edge); border: 1px solid var(--color-accent-ok); }
+      .mv-legend .l-edit::before { background: var(--color-tint-orange-edge); border: 1px solid var(--color-accent-orange); }
+      .mv-legend .l-left::before { background: repeating-linear-gradient(45deg, #2a2a2a 0 3px, transparent 3px 6px); border: 1px dashed var(--color-text-placeholder); }
+      .mv-bar { display: flex; height: 8px; width: 240px; border-radius: 4px; overflow: hidden; background: var(--color-bg-primary); border: 1px solid var(--color-border); }
+      .mv-bar i { display: block; height: 100%; }
+      .mv-bar .b-open { background: var(--color-accent-blue-cyan); }
+      .mv-bar .b-in { background: #5c6670; }
+      .mv-bar .b-kept { background: var(--color-accent-ok); }
+
+      .mv-badge { display: inline-block; font-size: var(--font-size-xs); padding: 1px 6px; border-radius: 3px; border: 1px solid; white-space: nowrap; }
+      .mv-badge.kept { color: var(--color-accent-ok); border-color: var(--color-tint-ok-edge); background: var(--color-tint-ok); }
+      .mv-badge.edited { color: var(--color-accent-orange); border-color: var(--color-tint-orange-edge); background: var(--color-tint-orange); }
+      .mv-badge.left { color: var(--color-text-muted); border-style: dashed; border-color: var(--color-text-placeholder); }
+      .mv-badge.always { color: var(--color-accent-blue-cyan); border-color: color-mix(in srgb, var(--color-accent-blue-cyan) 30%, transparent); }
+      .mv-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+      .mv-muted { color: var(--color-text-muted); }
+      .mv-others { color: var(--color-text-placeholder); }
+      .mv-btn { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: 1px solid var(--color-button-border); border-radius: 4px; color: var(--color-text-muted); font: inherit; font-size: var(--font-size-xs); padding: 3px 8px; cursor: pointer; white-space: nowrap; }
+      .mv-btn:hover { color: var(--color-text-primary); border-color: var(--color-text-muted); }
+      .mv-btn.on { color: var(--color-accent-ok); border-color: var(--color-accent-ok); background: var(--color-tint-ok); }
+
+      /* Variant A: list rows in a Memory tab. */
+      .mv-list { display: flex; flex-direction: column; gap: 6px; }
+      .mv-row { display: grid; grid-template-columns: 112px 230px 190px 1fr 56px auto; gap: var(--spacing-md); align-items: start; padding: 10px 14px; background: var(--color-log-narration); border: 1px solid var(--color-border); border-left: 3px solid transparent; border-radius: 6px; font-size: 13px; }
+      .mv-row.kept { border-left-color: var(--color-accent-ok); }
+      .mv-row.edited .mv-what { color: var(--color-text-primary); }
+      .mv-row.left { background: transparent; border-style: dashed; opacity: 0.62; }
+      .mv-row.opening { border-left-color: var(--color-accent-blue-cyan); }
+      .mv-row .mv-what { color: var(--color-text-muted); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .mv-row .mv-tok { color: var(--color-text-placeholder); font-size: var(--font-size-xs); text-align: right; padding-top: 2px; }
+      .mv-row .mv-acts { display: flex; gap: 6px; }
+      .mv-row .mv-place { color: var(--color-text-primary); }
+      .mv-row .mv-time { color: var(--color-text-muted); font-size: var(--font-size-xs); display: block; margin-bottom: 2px; }
+      .mv-row .mv-badges { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+      .mv-divider { display: flex; align-items: center; gap: var(--spacing-sm); color: var(--color-text-muted); font-size: var(--font-size-small); margin: 8px 0; }
+      .mv-divider::before, .mv-divider::after { content: ""; flex: 1; border-top: 1px dashed var(--color-text-placeholder); }
+
+      /* Variant B: a memory rail between the story log and the visual sidebar. */
+      .mv-rail { flex: 0 0 380px; display: flex; flex-direction: column; background: var(--color-bg-tertiary); border: 1px solid var(--color-border); border-left: none; min-width: 0; }
+      .mv-rail-head { padding: 10px 14px; border-bottom: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 6px; }
+      .mv-rail-head .mv-bar { width: 100%; }
+      .mv-rail-list { overflow-y: auto; flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+      .mv-item { padding: 8px 10px; border-radius: 6px; border: 1px solid transparent; border-left: 3px solid transparent; cursor: pointer; font-size: 12.5px; }
+      .mv-item:hover { background: var(--color-bg-secondary); }
+      .mv-item.sel { background: var(--color-log-narration); border-color: var(--color-border); }
+      .mv-item.kept { border-left-color: var(--color-accent-ok); }
+      .mv-item.left { opacity: 0.6; }
+      .mv-item .l1 { display: flex; gap: 8px; align-items: baseline; }
+      .mv-item .l2 { color: var(--color-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+      .mv-item .l3 { color: var(--color-text-muted); font-size: var(--font-size-xs); margin-top: 2px; }
+      .mv-item .full { margin-top: 8px; line-height: 1.5; color: var(--color-text-primary); font-size: 13px; }
+      .mv-item .acts { display: flex; gap: 6px; margin-top: 8px; }
+      .mv-inline-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; cursor: default; }
+      .mv-inline-edit label { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+      .mv-inline-edit input, .mv-inline-edit textarea { background: var(--color-bg-primary); border: 1px solid var(--color-accent-ok); border-radius: 4px; color: var(--color-text-primary); padding: 6px; font: inherit; font-size: 13px; }
+      .mv-inline-edit textarea { min-height: 150px; resize: vertical; line-height: 1.45; }
+
+      /* Variant C: the space map. */
+      .mv-map { margin-bottom: 20px; }
+      .mv-map-scale { display: flex; justify-content: space-between; font-size: var(--font-size-xs); color: var(--color-text-muted); margin-bottom: 4px; }
+      .mv-map-track { display: flex; align-items: stretch; height: 44px; gap: 0; }
+      .mv-map-space { display: flex; flex: 0 0 auto; border: 1px solid var(--color-text-muted); border-radius: 4px; overflow: hidden; background: var(--color-bg-primary); }
+      .mv-map-out { display: flex; flex: 0 0 auto; margin-left: 10px; border: 1px dashed var(--color-text-placeholder); border-radius: 4px; overflow: hidden; }
+      .mv-seg { border-right: 1px solid var(--color-bg-primary); background: #46505a; cursor: pointer; position: relative; }
+      .mv-seg:hover { filter: brightness(1.3); }
+      .mv-seg.open { background: var(--color-accent-blue-cyan); opacity: 0.7; }
+      .mv-seg.kept { background: var(--color-accent-ok); }
+      .mv-seg.edited { box-shadow: inset 0 -5px 0 var(--color-accent-orange); }
+      .mv-seg.left { background: repeating-linear-gradient(45deg, #333 0 3px, #1a1a1a 3px 6px); }
+      .mv-seg.sel { outline: 2px solid var(--color-text-primary); outline-offset: -2px; z-index: 1; }
+      .mv-seg.free { background: transparent; cursor: default; }
+      .mv-map-labels { display: flex; font-size: var(--font-size-xs); color: var(--color-text-muted); margin-top: 4px; }
+      .mv-cols { display: grid; grid-template-columns: 420px 1fr; gap: 20px; align-items: start; }
+      .mv-timeline { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+      .mv-timeline h3 { font-size: var(--font-size-small); color: var(--color-accent-green-bright); font-weight: 600; margin: 10px 0 4px; }
+      .mv-tl { display: grid; grid-template-columns: 14px 98px 1fr; gap: 6px; padding: 4px 6px; border-radius: 4px; cursor: pointer; align-items: baseline; }
+      .mv-tl:hover { background: var(--color-bg-secondary); }
+      .mv-tl.sel { background: var(--color-log-input); }
+      .mv-tl .dot { width: 9px; height: 9px; border-radius: 50%; background: #5c6670; display: inline-block; }
+      .mv-tl.kept .dot { background: var(--color-accent-ok); }
+      .mv-tl.left .dot { background: transparent; border: 1px dashed var(--color-text-muted); }
+      .mv-tl.left { color: var(--color-text-muted); }
+      .mv-tl .pl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mv-detail { background: var(--color-log-narration); border: 1px solid var(--color-border); border-radius: 8px; padding: 16px 20px; }
+      .mv-detail h3 { font-size: 15px; margin-bottom: 4px; }
+      .mv-detail .meta { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; font-size: 13px; margin: 12px 0; }
+      .mv-detail .meta dt { color: var(--color-text-muted); }
+      .mv-detail .text { line-height: 1.55; font-size: 14px; }
+      .mv-impact { margin-top: 14px; padding: 10px 12px; border-radius: 6px; background: var(--color-tint-cyan); border: 1px solid var(--color-tint-cyan-strong); font-size: 13px; line-height: 1.45; }
+      .mv-versions { margin-top: 14px; font-size: 13px; }
+      .mv-versions h4 { font-size: var(--font-size-small); color: var(--color-text-muted); font-weight: 600; margin-bottom: 6px; }
+      .mv-version { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; border-radius: 4px; border: 1px solid var(--color-border); margin-bottom: 4px; }
+      .mv-version.cur { border-color: var(--color-accent-orange); }
+
+      /* Variant D: chips on the Message that wrote the entries. */
+      .mv-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px; border-radius: 12px; border: 1px solid var(--color-tint-ok-edge); background: var(--color-tint-ok); color: var(--color-accent-ok); font: inherit; font-size: var(--font-size-small); cursor: pointer; }
+      .mv-header-mem { margin-left: auto; margin-right: var(--spacing-md); }
+      .mv-cut-list { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto; margin: 10px 0; }
+      .mv-cut-entry { padding: 8px 10px; border: 1px solid var(--color-border); border-left: 3px solid transparent; border-radius: 6px; font-size: 13px; }
+      .mv-cut-entry.kept { border-left-color: var(--color-accent-ok); }
+      .mv-cut-entry.left { border-style: dashed; opacity: 0.65; }
+      .mv-cut-entry .h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+      .mv-cut-entry .t { color: var(--color-text-muted); margin-top: 4px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      .mv-cut-entry .a { display: flex; gap: 6px; margin-top: 6px; }
+      .mv-cuts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: var(--font-size-small); }
+      .mv-cuts button.on { color: var(--color-text-primary); border-color: var(--color-text-primary); }
+      #edit-dialog [data-dialog-form] .form-actions { display: flex; gap: var(--spacing-sm); margin-top: var(--spacing-sm); }
+      #edit-dialog textarea { line-height: 1.45; resize: vertical; }
+      #edit-dialog.mv-wide { width: min(90vw, 720px); }
+      .mv-note { font-size: var(--font-size-small); color: var(--color-text-muted); line-height: 1.45; margin: 6px 0 10px; }
+
+      /* The prototype switcher: deliberately unlike the dashboard. */
+      .proto-switcher { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); z-index: 3000; display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #fafafa; color: #111; border-radius: 999px; box-shadow: 0 4px 18px rgba(0,0,0,0.55); font: 600 13px/1.2 var(--font-family), Arial, sans-serif; white-space: nowrap; }
+      .proto-switcher button { white-space: nowrap; border: none; background: #e4e4e4; color: #111; border-radius: 999px; padding: 6px 10px; font: inherit; cursor: pointer; }
+      .proto-switcher button.on { background: #111; color: #fafafa; }
+      .proto-switcher .lbl { min-width: 270px; text-align: center; }
+      .proto-switcher .sep { width: 1px; height: 18px; background: #bbb; }
+      .proto-switcher small { font-weight: 500; color: #555; }
+    </style>
+  </head>
+  <body>
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5" /><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" /></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+      <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></symbol>
+    </svg>
+    <div id="app" style="display: contents"></div>
+    <dialog id="edit-dialog" aria-labelledby="edit-dialog-title"><div id="edit-dialog-body"></div></dialog>
+    <div class="proto-switcher" id="proto-switcher"></div>
+    <script src="data.js"></script>
+    <script>
+      const M = window.MEMORY;
+      const ROOT = "../../../../../";
+      const VARIANTS = [
+        { id: "A", name: "Memory tab" },
+        { id: "B", name: "Memory rail beside the story" },
+        { id: "C", name: "Space map" },
+        { id: "D", name: "On the Message that wrote them" },
+      ];
+      const params = new URLSearchParams(location.search);
+      const S = {
+        variant: VARIANTS.some((v) => v.id === params.get("variant")) ? params.get("variant") : "A",
+        keepRule: params.get("keep") === "outside" ? "outside" : "inside",
+        demo: params.get("demo") === "1",
+        kept: new Set(),
+        edits: {},
+        sel: params.get("sel") ? Number(params.get("sel")) : null,
+        open: params.get("open"),
+        inlineEdit: null,
+        cut: null,
+      };
+      function applyDemo() {
+        S.kept = new Set(S.demo ? [1329] : []);
+        S.edits = S.demo
+          ? { 1423: { took_part: ["Julian", "Louise"], at: "today, 10:12" } }
+          : {};
+      }
+      applyDemo();
+
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+      const fmt = (n) => n.toLocaleString("en-US");
+      const range = (e) => (e.from === e.to ? `#${e.from}` : `#${e.from}–#${e.to}`);
+      function cur(e) {
+        const ed = S.edits[e.from];
+        if (!ed) return e;
+        const v = { ...e, ...ed };
+        const len = (x) => (x.time + x.place + x.took_part.join() + x.others.join() + x.what).length;
+        v.tokens = Math.round((e.tokens * len(v)) / len(e));
+        return v;
+      }
+      const people = (e) =>
+        esc(e.took_part.join(", ")) + (e.others.length ? ` <span class="mv-others">· ${esc(e.others.join(", "))}</span>` : "");
+
+      // The prompt rule of ticket 17, plus the keep rule the owner has to choose.
+      function compute() {
+        const budget = M.space - M.opening.tokens;
+        const inPrompt = new Set();
+        let used = 0, keptTok = 0;
+        const es = M.entries.map(cur);
+        for (const e of es) if (S.kept.has(e.from)) { keptTok += e.tokens; inPrompt.add(e.from); }
+        if (S.keepRule === "inside") used = keptTok;
+        let stopped = false;
+        for (let i = es.length - 1; i >= 0; i--) {
+          const e = es[i];
+          if (S.kept.has(e.from)) continue;
+          if (!stopped && used + e.tokens <= budget) { used += e.tokens; inPrompt.add(e.from); }
+          else stopped = true;
+        }
+        const total = M.opening.tokens + used + (S.keepRule === "outside" ? keptTok : 0);
+        return { inPrompt, used, budget, keptTok, total, shown: inPrompt.size, all: es.length };
+      }
+      function stateOf(e, P) {
+        return { kept: S.kept.has(e.from), left: !P.inPrompt.has(e.from), edited: !!S.edits[e.from] };
+      }
+      function badges(st) {
+        return (st.kept ? `<span class="mv-badge kept">Kept</span>` : "") +
+          (st.edited ? `<span class="mv-badge edited">Edited</span>` : "") +
+          (st.left ? `<span class="mv-badge left">Left the prompt</span>` : "");
+      }
+      function meter(P) {
+        const outside = S.keepRule === "outside" && P.keptTok;
+        const extra = outside ? ` + ${fmt(P.keptTok)} kept tokens beyond the space` : "";
+        return `<span class="mv-meter"><strong>${P.shown} of ${P.all}</strong> entries in the prompt · about ${fmt(outside ? P.total - P.keptTok : P.total)} of ${fmt(M.space)} tokens${extra}</span>`;
+      }
+      function bar(P) {
+        const w = (t) => `${(100 * t) / Math.max(M.space, P.total)}%`;
+        const inTok = P.used - (S.keepRule === "inside" ? P.keptTok : 0);
+        return `<div class="mv-bar" title="Opening, entries, kept entries"><i class="b-open" style="width:${w(M.opening.tokens)}"></i><i class="b-in" style="width:${w(inTok)}"></i><i class="b-kept" style="width:${w(P.keptTok)}"></i></div>`;
+      }
+      const legend = `<div class="mv-legend"><span class="l-in">In the prompt</span><span class="l-kept">Kept</span><span class="l-edit">Edited</span><span class="l-left">Left the prompt, stored</span></div>`;
+
+      function header(extra = "") {
+        return `<div class="header-bar"><div class="header"><span class="game-title">Chronicler Engine</span><span class="game-name">Redmist Estate (trial-1)</span>${extra}</div></div>`;
+      }
+      function tabs(active, withMemory) {
+        const names = [["game", "Game"], ...(withMemory ? [["memory", "Memory"]] : []), ["settings", "Settings"], ["prompt-presets", "Prompt Presets"], ["worlds", "Worlds"], ["games", "Games"], ["llm-messages", "LLM Messages"]];
+        return `<div class="tab-bar" role="tablist">${names.map(([id, n]) => `<button class="tab${id === active ? " active" : ""}" role="tab">${n}</button>`).join("")}</div>`;
+      }
+      function textHtml(t) {
+        return t.split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/&quot;([^&]+?)&quot;/g, "<q>$1</q>")}</p>`).join("");
+      }
+      function storyLog(chips) {
+        return M.log.map((m, i) => {
+          const last = i === M.log.length - 1;
+          const head = m.room
+            ? `<span class="location-header">${esc(m.room)}</span><span class="location-timestamp">- ${m.time}</span>`
+            : `<span class="timestamp">${m.time}</span>`;
+          const chip = chips ? chips(m) : "";
+          const swipe = last ? `<div class="swipe-controls"><button class="action-btn swipe-btn" disabled>${icon("chevron-left")}</button><span class="swipe-counter">1 / 1</span><button class="action-btn swipe-btn">${icon("refresh-cw")}</button></div>` : "";
+          return `<div class="log-entry ${m.kind}${m.room ? " location" : ""}" id="entry-${m.id}"><div class="message-header"><div class="message-info">${head}</div><div class="message-actions"><button class="action-btn edit-btn">${icon("pencil")}</button>${last ? `<button class="action-btn delete-btn">${icon("trash")}</button>` : ""}</div></div><span class="text">${textHtml(m.text)}</span>${chip}${swipe}</div>`;
+        }).join("");
+      }
+      function actionArea() {
+        return `<div id="options-dock"></div><div class="action-area"><form id="command-form" onsubmit="return false"><input id="command-input" type="text" placeholder="Enter an action..." /></form><div id="send-control"><button type="button" id="submit-btn">${icon("send")} Send</button></div><form id="autoplay-form" onsubmit="return false"><input id="autoplay-cycles" type="number" value="10" /></form><div id="autoplay-controls"><button type="button" id="autoplay-btn">${icon("play")} Autoplay</button></div><div class="status" id="status-display"><span class="status ready" data-status="idle">Ready</span></div></div>`;
+      }
+      function sidebar() {
+        return `<div class="visual-sidebar"><div class="location-header-bar"><div class="image-container location-image"><img src="${ROOT}data/images/Redmist%20Estate.png" alt="Front Gates" /></div></div><div class="character-portrait-divider"></div><div class="character-portraits"></div></div>`;
+      }
+      const keepBtn = (e, st) => `<button class="mv-btn${st.kept ? " on" : ""}" onclick="toggleKeep(${e.from})" title="${st.kept ? "Stop keeping" : "Keep in the prompt"}">${icon("pin")} ${st.kept ? "Kept" : "Keep"}</button>`;
+      const editBtn = (e, inline) => `<button class="mv-btn" onclick="${inline ? "startInline" : "openEdit"}(${e.from})">${icon("pencil")} Edit</button>`;
+
+      // ---------- Variant A: a Memory tab with one row per entry, edit in the dialog ----------
+      function variantA() {
+        const P = compute();
+        const es = M.entries.map(cur);
+        const firstIn = es.findIndex((e) => P.inPrompt.has(e.from) && !S.kept.has(e.from));
+        const leftCount = es.filter((e) => !P.inPrompt.has(e.from)).length;
+        const rows = [];
+        rows.push(`<div class="mv-row opening"><div class="mv-mono">#${M.opening.id}</div><div><span class="mv-time">Start of the story</span><span class="mv-place">Opening Narration</span><div class="mv-badges"><span class="mv-badge always">Always in the prompt</span></div></div><div class="mv-muted">word for word</div><div class="mv-what">${esc(M.opening.text)}</div><div class="mv-tok">${M.opening.tokens}</div><div class="mv-acts"></div></div>`);
+        es.forEach((e, i) => {
+          if (i === firstIn && leftCount) rows.push(`<div class="mv-divider">▲ ${leftCount} ${leftCount === 1 ? "entry" : "entries"} left the prompt and ${leftCount === 1 ? "stays" : "stay"} stored${S.kept.size ? ", kept entries stay in it" : ""} · ▼ in the prompt</div>`);
+          const st = stateOf(e, P);
+          rows.push(`<div class="mv-row${st.kept ? " kept" : ""}${st.left ? " left" : ""}${st.edited ? " edited" : ""}"><div class="mv-mono">${range(e)}<div class="mv-muted" style="font-family:var(--font-family);font-size:11px;margin-top:4px">written with #${e.written_with}</div></div><div><span class="mv-time">${esc(e.time)}</span><span class="mv-place">${esc(e.place)}</span><div class="mv-badges">${badges(st)}</div></div><div>${people(e)}</div><div class="mv-what">${esc(e.what)}</div><div class="mv-tok">${e.tokens}</div><div class="mv-acts">${keepBtn(e, st)}${editBtn(e)}</div></div>`);
+        });
+        return header() + tabs("memory", true) +
+          `<main class="main-content"><div class="tab-content active"><div class="mv-panel"><div class="mv-toolbar"><h2>Story memory</h2>${meter(P)}${bar(P)}${legend}</div><div class="mv-list">${rows.join("")}</div></div></div></main>`;
+      }
+
+      // ---------- Variant B: a memory rail in the Game tab, newest first, inline edit ----------
+      function variantB() {
+        const P = compute();
+        const es = M.entries.map(cur).slice().reverse();
+        const sel = S.sel ?? es[0].from;
+        let leftShown = false;
+        const items = es.map((e) => {
+          const st = stateOf(e, P);
+          let div = "";
+          if (st.left && !leftShown) { leftShown = true; div = `<div class="mv-divider">Left the prompt · stored, not sent</div>`; }
+          const isSel = e.from === sel || S.inlineEdit === e.from;
+          let body = "";
+          if (S.inlineEdit === e.from) {
+            body = `<div class="mv-inline-edit" onclick="event.stopPropagation()"><label>Took part</label><input id="ie-took" value="${esc(e.took_part.join(", "))}"/><label>What happened</label><textarea id="ie-what">${esc(e.what)}</textarea><div class="acts"><button class="btn-primary" style="padding:4px 14px;font-size:12px" onclick="saveInline(${e.from})">Save</button><button class="btn-cyan" onclick="cancelInline()">Cancel</button></div><div class="mv-muted" style="font-size:11px">The writer's text stays stored. Your edit becomes the version the prompt shows.</div></div>`;
+          } else if (isSel) {
+            body = `<div class="full">${esc(e.what)}</div><div class="acts">${keepBtn(e, st)}${editBtn(e, true)}<span class="mv-muted" style="font-size:11px;margin-left:auto">${e.tokens} tokens · written with #${e.written_with}</span></div>`;
+          }
+          return div + `<div class="mv-item${isSel ? " sel" : ""}${st.kept ? " kept" : ""}${st.left ? " left" : ""}" id="mv-item-${e.from}" onclick="selectEntry(${e.from})"><div class="l1"><span class="mv-mono">${range(e)}</span><span class="mv-muted" style="font-size:11px">${esc(e.time)}</span><span style="margin-left:auto;display:flex;gap:4px">${badges({ ...st, left: false })}</span></div><div class="l2">${esc(e.place)}</div><div class="l3">${people(e)}</div>${body}</div>`;
+        }).join("");
+        const opening = `<div class="mv-item"><div class="l1"><span class="mv-mono">#${M.opening.id}</span><span class="mv-muted" style="font-size:11px">Opening</span><span style="margin-left:auto"><span class="mv-badge always">Always in the prompt</span></span></div><div class="l2">Opening Narration, word for word</div></div>`;
+        return header() + tabs("game", false) +
+          `<main class="main-content"><div class="tab-content active"><div class="main-container"><div class="story-log" id="story-log">${storyLog()}</div><aside class="mv-rail"><div class="mv-rail-head"><div style="display:flex;align-items:baseline;gap:8px"><strong>Memory</strong>${meter(P)}</div>${bar(P)}</div><div class="mv-rail-list" id="rail-list">${items}${opening}</div></aside>${sidebar()}</div>${actionArea()}</div></main>`;
+      }
+
+      // ---------- Variant C: a space map of the prompt block, a timeline, and one entry in detail ----------
+      function simulateKeep(from) {
+        const before = compute();
+        const had = S.kept.has(from);
+        had ? S.kept.delete(from) : S.kept.add(from);
+        const after = compute();
+        had ? S.kept.add(from) : S.kept.delete(from);
+        const out = M.entries.filter((e) => before.inPrompt.has(e.from) && !after.inPrompt.has(e.from)).map(range);
+        const back = M.entries.filter((e) => !before.inPrompt.has(e.from) && after.inPrompt.has(e.from)).map(range);
+        return { had, out, back };
+      }
+      function variantC() {
+        const P = compute();
+        const es = M.entries.map(cur);
+        const sel = S.sel ?? 1337;
+        const e = es.find((x) => x.from === sel) || es[0];
+        const st = stateOf(e, P);
+        const scale = (t) => (t / (M.space + 900)) * 100;
+        const inSegs = [`<div class="mv-seg open" style="width:${scale(M.opening.tokens)}vw" title="Opening #${M.opening.id}"></div>`];
+        const outSegs = [], extraSegs = [];
+        for (const x of es) {
+          const s = stateOf(x, P);
+          const seg = `<div class="mv-seg${s.kept ? " kept" : ""}${s.edited ? " edited" : ""}${s.left ? " left" : ""}${x.from === e.from ? " sel" : ""}" style="width:${scale(x.tokens)}vw" title="${range(x)} ${esc(x.place)}" onclick="selectEntry(${x.from})"></div>`;
+          (S.keepRule === "outside" && s.kept ? extraSegs : s.left ? outSegs : inSegs).push(seg);
+        }
+        const free = Math.max(0, M.space - P.total + (S.keepRule === "outside" ? P.keptTok : 0));
+        inSegs.push(`<div class="mv-seg free" style="width:${scale(free)}vw"></div>`);
+        const groups = [];
+        for (const x of es) {
+          if (!groups.length || groups[groups.length - 1].time !== x.time) groups.push({ time: x.time, list: [] });
+          groups[groups.length - 1].list.push(x);
+        }
+        const tl = groups.map((g) => `<h3>${esc(g.time)}</h3>` + g.list.map((x) => {
+          const s = stateOf(x, P);
+          return `<div class="mv-tl${s.kept ? " kept" : ""}${s.left ? " left" : ""}${x.from === e.from ? " sel" : ""}" onclick="selectEntry(${x.from})"><span class="dot"></span><span class="mv-mono">${range(x)}</span><span class="pl">${esc(x.place)}${s.edited ? ' <span class="mv-badge edited">Edited</span>' : ""}</span></div>`;
+        }).join("")).join("");
+        const sim = simulateKeep(e.from);
+        let impact;
+        if (sim.had) impact = sim.back.length ? `If you stop keeping it, ${sim.back.join(", ")} comes back into the prompt${st.left ? "" : ""}.` : `If you stop keeping it, it leaves the prompt at once: it is older than every entry that fits.`;
+        else if (st.left) impact = `Keeping it brings it back into the prompt. ${sim.out.length ? `To make room, ${sim.out.join(", ")} leaves the prompt.` : S.keepRule === "outside" ? "It goes beyond the space, so nothing else leaves, and the prompt grows by its size." : "There is room for it."}`;
+        else impact = sim.out.length ? `Keeping it holds it in the prompt at later cuts. Now: ${sim.out.join(", ")} leaves the prompt.` : S.keepRule === "outside" ? `It is in the prompt now. Keeping it moves it beyond the space: the others get its room, and the prompt grows by its size.` : `It is in the prompt now. Keeping it holds it there when later cuts push older entries out; each kept entry leaves less room for the others.`;
+        const orig = M.entries.find((x) => x.from === e.from);
+        const versions = `<div class="mv-versions"><h4>Versions</h4><div class="mv-version${st.edited ? "" : " cur"}"><span>${st.edited ? "" : "▸ "}Writer</span><span class="mv-muted">written with #${e.written_with}, Swipe 1</span><span class="mv-muted" style="margin-left:auto">Took part: ${esc(orig.took_part.join(", "))}</span></div>${st.edited ? `<div class="mv-version cur"><span>▸ Your edit</span><span class="mv-muted">${esc(S.edits[e.from].at)}</span><span class="mv-muted" style="margin-left:auto">Took part: ${esc(e.took_part.join(", "))}</span><button class="mv-btn" onclick="revert(${e.from})">Use the writer's text</button></div>` : ""}</div>`;
+        const detail = `<div class="mv-detail"><div style="display:flex;gap:8px;align-items:center"><span class="mv-mono">${range(e)}</span>${badges(st)}<span style="margin-left:auto;display:flex;gap:6px">${keepBtn(e, st)}${editBtn(e)}</span></div><h3 style="margin-top:8px">${esc(e.place)}</h3><dl class="meta"><dt>Story time</dt><dd>${esc(e.time)}</dd><dt>Took part</dt><dd>${esc(e.took_part.join(", "))}</dd><dt>Others</dt><dd>${esc(e.others.join(", ") || "none")}</dd><dt>Size</dt><dd>about ${e.tokens} tokens</dd></dl><div class="text">${esc(e.what)}</div><div class="mv-impact">${impact}</div>${versions}</div>`;
+        return header() + tabs("memory", true) +
+          `<main class="main-content"><div class="tab-content active"><div class="mv-panel"><div class="mv-toolbar"><h2>Story memory</h2>${meter(P)}${legend}</div><div class="mv-map"><div class="mv-map-scale"><span>Prompt space: Opening, then entries oldest to newest</span><span>${extraSegs.length ? "Kept beyond the space: sent · " : ""}Dashed: stored, not sent</span></div><div class="mv-map-track"><div class="mv-map-space">${inSegs.join("")}</div>${extraSegs.length ? `<div class="mv-map-out" style="border:1px solid var(--color-accent-ok)" title="Kept, beyond the space: sent">${extraSegs.join("")}</div>` : ""}<div class="mv-map-out">${outSegs.join("") || '<div class="mv-seg free" style="width:3vw"></div>'}</div></div><div class="mv-map-labels"><span>0</span><span style="margin-left:auto;margin-right:auto">about ${fmt(M.space)} tokens: half the history space</span></div></div><div class="mv-cols"><div class="mv-timeline">${tl}</div>${detail}</div></div></div></main>`;
+      }
+
+      // ---------- Variant D: chips on the Message whose Swipe holds the entries ----------
+      const CUTS = [...new Set(M.entries.map((e) => e.written_with))];
+      function variantD() {
+        const P = compute();
+        const chips = (m) => {
+          if (!CUTS.includes(m.id)) return "";
+          const list = M.entries.filter((e) => e.written_with === m.id);
+          const left = list.filter((e) => !P.inPrompt.has(e.from)).length;
+          return `<div><button class="mv-chip" onclick="openCut(${m.id})">${icon("book")} ${list.length} memory entries written here${left ? ` · ${left} left the prompt` : ""}</button></div>`;
+        };
+        const hdr = `<button class="mv-btn mv-header-mem" onclick="openCut(${CUTS[CUTS.length - 1]})">${icon("book")} Memory: ${P.shown} of ${P.all} in the prompt</button>`;
+        return header(hdr) + tabs("game", false) +
+          `<main class="main-content"><div class="tab-content active"><div class="main-container"><div class="story-log" id="story-log">${storyLog(chips)}</div>${sidebar()}</div>${actionArea()}</div></main>`;
+      }
+      function cutDialog(id) {
+        const P = compute();
+        const list = M.entries.map(cur).filter((e) => e.written_with === id);
+        const inWindow = M.log.some((m) => m.id === id);
+        const nav = CUTS.map((c) => `<button class="mv-btn${c === id ? " on" : ""}" onclick="openCut(${c})">#${c} (${M.entries.filter((e) => e.written_with === c).length})</button>`).join("");
+        const items = list.map((e) => {
+          const st = stateOf(e, P);
+          return `<div class="mv-cut-entry${st.kept ? " kept" : ""}${st.left ? " left" : ""}"><div class="h"><span class="mv-mono">${range(e)}</span><span class="mv-muted">${esc(e.time)}</span><strong style="font-weight:600">${esc(e.place)}</strong>${badges(st)}</div><div class="mv-muted" style="font-size:12px;margin-top:2px">${people(e)}</div><div class="t">${esc(e.what)}</div><div class="a">${keepBtn(e, st)}${editBtn(e)}</div></div>`;
+        }).join("");
+        return `<div data-dialog-form><h2 id="edit-dialog-title">Memory written with #${id}</h2><p class="mv-note">These entries are saved with Swipe 1 of #${id}. A Retry or a swipe switch of #${id} shows the entries of the other Swipe. A keep or an edit stays with the Swipe it was made on.${inWindow ? "" : ` #${id} is older than the story log shows, so only this list reaches it.`}</p><div class="mv-cuts"><span class="mv-muted">Written with:</span>${nav}</div><div class="mv-cut-list">${items}</div><div class="mv-note">${meter(P)}</div><div class="form-actions"><button class="btn-cyan" onclick="closeDialog()">Close</button></div></div>`;
+      }
+
+      // ---------- The edit dialog (A, C, D) ----------
+      function editDialog(from) {
+        const orig = M.entries.find((e) => e.from === from);
+        const e = cur(orig);
+        const edited = !!S.edits[from];
+        return `<div data-dialog-form><h2 id="edit-dialog-title">Edit memory entry ${range(e)}</h2><p class="mv-note">Messages ${range(e)}, written with #${e.written_with}. The writer's text stays stored; your edit becomes a new version, and the prompt shows it.${edited ? " This entry already has your edit." : ""}</p><div class="form-group"><label>Story time</label><input id="ed-time" value="${esc(e.time)}"/></div><div class="form-group"><label>Place</label><input id="ed-place" value="${esc(e.place)}"/></div><div class="form-group"><label>Took part</label><input id="ed-took" value="${esc(e.took_part.join(", "))}"/></div><div class="form-group"><label>Others named</label><input id="ed-others" value="${esc(e.others.join(", "))}"/></div><div class="form-group"><label>What happened</label><textarea id="ed-what" rows="8">${esc(e.what)}</textarea></div><div class="form-actions"><button class="btn-primary" onclick="saveEdit(${from})">Save</button><button class="btn-cyan" onclick="closeDialog()">Cancel</button>${edited ? `<button class="btn-cyan" onclick="revert(${from});closeDialog()">Use the writer's text</button>` : ""}</div></div>`;
+      }
+      const dlg = document.getElementById("edit-dialog");
+      function showDialog(html, wide) {
+        document.getElementById("edit-dialog-body").innerHTML = html;
+        dlg.classList.toggle("mv-wide", !!wide);
+        if (!dlg.open) dlg.showModal();
+      }
+      function closeDialog() { if (dlg.open) dlg.close(); S.open = null; S.cut = null; syncUrl(); }
+      function openEdit(from) { S.open = String(from); showDialog(editDialog(from)); syncUrl(); }
+      function openCut(id) { S.cut = id; S.open = "cut" + id; showDialog(cutDialog(id), true); syncUrl(); }
+      function splitList(v) { return v.split(",").map((s) => s.trim()).filter(Boolean); }
+      function saveEdit(from) {
+        S.edits[from] = { time: val("ed-time"), place: val("ed-place"), took_part: splitList(val("ed-took")), others: splitList(val("ed-others")), what: val("ed-what"), at: "just now" };
+        closeDialog(); render();
+      }
+      const val = (id) => document.getElementById(id).value;
+      function revert(from) { delete S.edits[from]; render(); }
+      function toggleKeep(from) {
+        S.kept.has(from) ? S.kept.delete(from) : S.kept.add(from);
+        render();
+        if (S.cut) showDialog(cutDialog(S.cut), true);
+        event && event.stopPropagation();
+      }
+      function selectEntry(from) { if (S.inlineEdit) return; S.sel = from; syncUrl(); render(); }
+      function startInline(from) { event.stopPropagation(); S.inlineEdit = from; render(); }
+      function cancelInline() { S.inlineEdit = null; render(); }
+      function saveInline(from) {
+        S.edits[from] = { ...(S.edits[from] || {}), took_part: splitList(val("ie-took")), what: val("ie-what"), at: "just now" };
+        S.inlineEdit = null; render();
+      }
+
+      // ---------- Switcher, URL and render ----------
+      function syncUrl() {
+        const p = new URLSearchParams();
+        p.set("variant", S.variant);
+        if (S.keepRule !== "inside") p.set("keep", S.keepRule);
+        if (S.demo) p.set("demo", "1");
+        if (S.sel != null) p.set("sel", S.sel);
+        if (S.open) p.set("open", S.open);
+        history.replaceState(null, "", "?" + p.toString());
+      }
+      function go(delta) {
+        const i = VARIANTS.findIndex((v) => v.id === S.variant);
+        S.variant = VARIANTS[(i + delta + VARIANTS.length) % VARIANTS.length].id;
+        S.sel = null; S.inlineEdit = null; closeDialog(); render();
+      }
+      function switcher() {
+        const v = VARIANTS.find((x) => x.id === S.variant);
+        document.getElementById("proto-switcher").innerHTML =
+          `<button onclick="go(-1)" aria-label="Previous variant">◀</button><span class="lbl">${v.id} — ${v.name}</span><button onclick="go(1)" aria-label="Next variant">▶</button><span class="sep"></span><small>Keep:</small><button class="${S.keepRule === "inside" ? "on" : ""}" onclick="S.keepRule='inside';render()">counts in the space</button><button class="${S.keepRule === "outside" ? "on" : ""}" onclick="S.keepRule='outside';render()">extra space</button><span class="sep"></span><button class="${S.demo ? "on" : ""}" onclick="S.demo=!S.demo;applyDemo();render()" title="Keep #1329–#1336 and edit #1423">Demo keep + edit</button>`;
+      }
+      function render() {
+        const app = document.getElementById("app");
+        app.innerHTML = { A: variantA, B: variantB, C: variantC, D: variantD }[S.variant]();
+        switcher();
+        syncUrl();
+        const log = document.getElementById("story-log");
+        if (log) {
+          const anchor = S.variant === "D" ? document.getElementById("entry-1510") : null;
+          log.scrollTop = anchor ? anchor.offsetTop - log.offsetTop - 12 : log.scrollHeight;
+        }
+        const item = document.querySelector(".mv-item.sel");
+        const rail = document.getElementById("rail-list");
+        if (item && rail) rail.scrollTop = item.offsetTop - rail.offsetTop - 60;
+      }
+      document.addEventListener("keydown", (ev) => {
+        if (ev.target.closest("input, textarea, [contenteditable]") || dlg.open) return;
+        if (ev.key === "ArrowLeft") go(-1);
+        if (ev.key === "ArrowRight") go(1);
+      });
+      dlg.addEventListener("close", () => { S.open = null; S.cut = null; syncUrl(); });
+
+      render();
+      if (S.open && S.open.startsWith("cut")) openCut(Number(S.open.slice(3)));
+      else if (S.open && S.variant === "B") { S.inlineEdit = Number(S.open); S.sel = Number(S.open); render(); }
+      else if (S.open) openEdit(Number(S.open));
+    </script>
+  </body>
+</html>
