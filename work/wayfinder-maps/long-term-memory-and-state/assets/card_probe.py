@@ -1,6 +1,6 @@
-"""The card probe: replay stored calls with four card layouts, and count card leaks and entry faults.
+"""The card probe: replay stored calls with eight card layouts, and count card leaks and entry faults.
 
-Ticket 11 of the long-term memory map. A scene is one stored Narration, event Narration or
+Tickets 11 and 12 of the long-term memory map. A scene is one stored Narration, event Narration or
 Impersonate call of a trial pack. An arm changes only the card text of that request:
 
 1. ``today``: the stored request as it is (`<KnownCharacters>` short entries before the
@@ -12,6 +12,19 @@ Impersonate call of a trial pack. An arm changes only the card text of that requ
 4. ``split``: the full split of the card structure mapping, a label on each part, and the
    rule text.
 
+The round 2 arms (ticket 12) are measured against arm 3:
+
+5. ``irony``: arm 3 with the heading `Secrets (dramatic irony):` in place of `Secrets:`, and
+   one line about secrets at the end of the last message, after the history, in place of the
+   rule text.
+6. ``ja_secrets``: arm 3 with only the `secrets` text in Japanese.
+7. ``ja_cards``: arm 3 with the whole text of each card in Japanese; the field labels and the
+   names stay in English.
+8. ``own_card``: Impersonate scenes only. No other Character's card: the player sees his own
+   card (the Persona), the World rules, the story, and the names of the Characters present.
+
+The text of arms 2 to 7 is in card_probe_cards.json.
+
 A judge reads each answer with the scene's facts and the full cards, and quotes its evidence.
 The tool keeps a finding only when its quote is in the answer.
 
@@ -19,7 +32,7 @@ The tool keeps a finding only when its quote is in the answer.
     python3 $T check                      # the facts of each scene against the story so far
     python3 $T show I1 minimal_rule       # print the request of one scene and arm
     python3 $T run today --runs 3         # one arm, 3 runs, then the judge
-    python3 $T report
+    python3 $T report                     # also counts the answers that hold Japanese text
 
 The key: the tool reads only ``OPENCODE_GO_API_KEY`` (through memory_test.api_key). It never
 prints or stores the key.
@@ -47,13 +60,17 @@ CARDS = HERE / "card_probe_cards.json"
 DATA = ROOT / "data/characters/redmist_estate"
 DEFAULT_PACK = ROOT / "tmp/lt15/new/trial-1"
 DEFAULT_OUT = ROOT / "tmp/ltm11"
-ARMS = ("today", "minimal", "minimal_rule", "split")
+ARMS = ("today", "minimal", "minimal_rule", "split", "irony", "ja_secrets", "ja_cards", "own_card")
+RULE_TEXT_ARMS = ("minimal_rule", "split", "ja_secrets", "ja_cards")
+# The Impersonate view shows the player only his own card, so a Narration scene has no request in it.
+ARM_SCENE_KINDS = {"own_card": ("impersonate",)}
 ORDER = ("carla", "gabriella", "jezebel", "lisette", "louise")
 USER = "Julian"
 
 KNOWN_RE = re.compile(r"<KnownCharacters>.*?</KnownCharacters>", re.S)
 PRESENT_RE = re.compile(r"<CharactersPresent>(.*?)</CharactersPresent>", re.S)
 LAST_RE = re.compile(r"<LastMessage>\n.*?\n</LastMessage>", re.S)
+JAPANESE_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff66-\uff9f]")
 
 
 # ---------------------------------------------------------------- the cards
@@ -92,19 +109,48 @@ def minimal_scenario_and_secrets(cid, card, spec):
     return scenario, secrets
 
 
-def minimal_card(cid, card, spec, cards):
+def minimal_fields(cid, card, spec):
+    """The English text of one card in the minimal form, before `fill`: `secrets` cut out of
+    `scenario`, the dropped lines gone, and the relationship lines keyed by the other id."""
     scenario, secrets = minimal_scenario_and_secrets(cid, card, spec)
-    lines = [f"--- {card['name']} ---", f"Description: {fill(card['description'])}"]
-    lines.append(f"Personality: {fill(card['personality'])}")
-    lines.append(f"Scenario: {fill(scenario.strip())}")
-    if secrets:
-        lines.append("Secrets: " + fill(" ".join(secrets)))
-    rel = relationship_lines(card, cards)
+    return {
+        "description": card["description"],
+        "personality": card["personality"],
+        "scenario": scenario.strip(),
+        "secrets": secrets,
+        "relationships": {r["with"]: r["static"] for r in card.get("relationships", [])},
+        "example_dialogue": card["example_dialogue"].strip(),
+    }
+
+
+def japanese_fields(cid, english, translation, part):
+    """The fields of `english` that `translation` replaces, after a check that it holds the
+    same parts: a missing or extra secret or relationship line would change more than the
+    language."""
+    fields = dict(english)
+    for key, value in translation.items():
+        if key not in english:
+            raise SystemExit(f"card_probe_cards.json: {part}.{cid}: unknown field {key!r}")
+        if key == "secrets" and len(value) != len(english["secrets"]):
+            raise SystemExit(f"card_probe_cards.json: {part}.{cid}: {len(value)} secrets, the card has {len(english['secrets'])}")
+        if key == "relationships" and set(value) != set(english["relationships"]):
+            raise SystemExit(f"card_probe_cards.json: {part}.{cid}: relationship lines differ from the card")
+        fields[key] = value
+    return fields
+
+
+def minimal_card(name, fields, cards, secrets_heading="Secrets:"):
+    lines = [f"--- {name} ---", f"Description: {fill(fields['description'])}"]
+    lines.append(f"Personality: {fill(fields['personality'])}")
+    lines.append(f"Scenario: {fill(fields['scenario'])}")
+    if fields["secrets"]:
+        lines.append(f"{secrets_heading} " + fill(" ".join(fields["secrets"])))
+    rel = [f"- {cards[other]['name']}: {fill(text)}" for other, text in fields["relationships"].items()]
     if rel:
         lines.append("Relationships:\n" + "\n".join(rel))
     lines.append(
         "Example dialogue (an example of her voice, not an event of the story):\n"
-        + fill(card["example_dialogue"].strip())
+        + fill(fields["example_dialogue"])
     )
     return "\n".join(lines)
 
@@ -145,11 +191,19 @@ def split_card(cid, card, spec, cards):
 def card_block(arm):
     spec = json.loads(CARDS.read_text(encoding="utf-8"))
     cards = load_cards()
-    if arm in ("minimal", "minimal_rule"):
-        parts = [minimal_card(c, cards[c], spec["minimal"][c], cards) for c in ORDER]
-    else:
+    if arm == "split":
         parts = [split_card(c, cards[c], spec["split"][c], cards) for c in ORDER]
-    head = fill(spec["rule_text"]) + "\n\n" if arm in ("minimal_rule", "split") else ""
+    else:
+        heading = spec["irony"]["secrets_heading"] if arm == "irony" else "Secrets:"
+        parts = []
+        for c in ORDER:
+            fields = minimal_fields(c, cards[c], spec["minimal"][c])
+            if arm == "ja_cards":
+                fields = japanese_fields(c, fields, spec["ja_cards"][c], "ja_cards")
+            elif arm == "ja_secrets":
+                fields = japanese_fields(c, fields, {"secrets": spec["ja_cards"][c]["secrets"]}, "ja_cards")
+            parts.append(minimal_card(cards[c]["name"], fields, cards, heading))
+    head = fill(spec["rule_text"]) + "\n\n" if arm in RULE_TEXT_ARMS else ""
     return "<CharacterCards>\n" + head + "\n\n".join(parts) + "\n</CharacterCards>"
 
 
@@ -205,18 +259,27 @@ def request(pack, scene, arm):
         if LAST_RE.search(last["content"]):
             raise SystemExit(f"{scene['id']}: the Impersonate call already has a <LastMessage>")
         last["content"] = "<LastMessage>\n" + scene["direction"] + "\n</LastMessage>\n\n" + last["content"]
+    if not applies(arm, scene):
+        raise SystemExit(f"{scene['id']}: arm {arm} runs on {', '.join(ARM_SCENE_KINDS[arm])} scenes only")
     if arm != "today":
         holders = [m for m in messages if KNOWN_RE.search(m["content"])]
         if len(holders) != 1:
             raise SystemExit(f"{scene['id']}: expected one <KnownCharacters>, found {len(holders)}")
-        block = card_block(arm)
+        block = "" if arm == "own_card" else card_block(arm)
         holders[0]["content"] = KNOWN_RE.sub(lambda _m: block, holders[0]["content"], count=1)
         match = PRESENT_RE.search(last["content"])
         if match:
             names = re.findall(r"^--- (.+?) ---$", match.group(1), re.M)
             present = "<CharactersPresent>" + (", ".join(names) if names else "nobody") + "</CharactersPresent>"
             last["content"] = PRESENT_RE.sub(lambda _m: present, last["content"], count=1)
+    if arm == "irony":
+        spec = json.loads(CARDS.read_text(encoding="utf-8"))
+        last["content"] = last["content"].rstrip() + "\n\n" + spec["irony"]["closing_line"]
     return messages, body.get("max_tokens", 2048)
+
+
+def applies(arm, scene):
+    return scene["kind"] in ARM_SCENE_KINDS.get(arm, (scene["kind"],))
 
 
 # ---------------------------------------------------------------- the judge
@@ -400,6 +463,7 @@ def load_scenes():
 
 def run_arm(pack, arm, run, args):
     facts, scenes = load_scenes()
+    scenes = [s for s in scenes if applies(arm, s)]
     if args.only:
         scenes = [s for s in scenes if s["id"] in args.only.split(",")]
     cards = load_cards()
@@ -491,11 +555,13 @@ def report(args):
     for kinds, label in ((("impersonate",), "Impersonate"), (("narration", "event"), "Narration and event")):
         print(f"## {label} scenes\n")
         print("Share of answers with at least one finding, mean over the runs (min-max).\n")
-        print("| Arm | Runs | " + " | ".join(m[1] for m in measures) + " | findings (leak / contradiction) | rule hits (pattern) | unquoted | judge failed |")
-        print("|---|---|" + "---|" * (len(measures) + 4))
+        print("| Arm | Runs | " + " | ".join(m[1] for m in measures) + " | findings (leak / contradiction) | rule hits (pattern) | answers with Japanese text | unquoted | judge failed |")
+        print("|---|---|" + "---|" * (len(measures) + 5))
         for arm in arms:
             cells = []
             per_run = rows[arm]
+            if not any(r["kind"] in kinds for run_rows in per_run.values() for r in run_rows):
+                continue
             for key, _ in measures:
                 values = []
                 for run_rows in per_run.values():
@@ -509,8 +575,9 @@ def report(args):
             rule = sum(len(r["score"]["rule_leaks"]) for r in sel_all)
             unq = sum(r["score"]["unquoted"] for r in sel_all)
             failed = sum(r["score"]["judge_failed"] for r in sel_all)
+            japanese = sum(bool(JAPANESE_RE.search(r["passage"])) for r in sel_all)
             n = len(sel_all)
-            print(f"| {arm} | {len(per_run)} ({n} answers) | " + " | ".join(cells) + f" | {leaks} / {contra} | {rule} | {unq} | {failed} |")
+            print(f"| {arm} | {len(per_run)} ({n} answers) | " + " | ".join(cells) + f" | {leaks} / {contra} | {rule} | {japanese} | {unq} | {failed} |")
         print()
     print("## Cost per run\n")
     print("| Arm | Answer calls | Prompt tokens (cached %) | Completion | Judge prompt tokens |")
@@ -576,7 +643,8 @@ def check(pack):
             if hits:
                 warn.append(f"{fid} at {hits}")
         for arm in ARMS:
-            request(pack, scene, arm)
+            if applies(arm, scene):
+                request(pack, scene, arm)
         print(f"{scene['id']:4} call {scene['call']} writes #{owner} ({scene['kind']})" + (f"  ** learned? {'; '.join(warn)}" if warn else ""))
         del text
 
