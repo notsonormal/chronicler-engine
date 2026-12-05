@@ -135,7 +135,7 @@ flowchart TD
     swipes -->|"1 → ∞, cascades"| entries
 ```
 
-A Swipe holds its own Swipe state, so a swipe switch needs no second record. The active Swipe of the last Message gives the current state. The memory entries of a Swipe sit in their own table, and the text save writes them in the transaction of their Swipe.
+A Swipe holds its own Swipe state, so a swipe switch needs no second record. The active Swipe of the last Message gives the current state. The memory entries of a Swipe sit in their own table. The text save writes them in the transaction of their Swipe. The write ahead appends them later, one transaction for each writer call, from the next free position of the Swipe.
 
 ### World catalogue cluster
 

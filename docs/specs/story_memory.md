@@ -20,7 +20,9 @@ Each writer call gets the Messages that leave, the cast names, and the last memo
 
 The engine sets the last Message of each scene, so the entries of one call cover its Messages with no gap. A writer call that fails is tried once more with the same prompt. A call that fails twice adds nothing.
 
-After a Job saves its text, it writes ahead. It plans the history cut of the next narrator call, with a stand-in of 300 tokens for a Player Input that is not known yet. It writes the memory entries of the Messages that this cut would drop and that no entry covers, and saves the entries of each writer call at once. The Game stays busy until the write ahead ends. The writer before the narrator call then writes only what is still uncovered. A Job that ends with a failure line writes nothing ahead.
+After a Job saves its text, it writes ahead. It plans the history cut of the next narrator call, with a stand-in of 300 tokens for a Player Input that is not known yet. It writes the memory entries of the Messages that this cut would drop and that no entry covers. It saves the entries of each writer call at once. The Game stays busy until the write ahead ends.
+
+The writer before the narrator call then writes only what is still uncovered. A Job that ends with a failure line writes nothing ahead.
 
 A scenario sees the memory entries of the active Swipes through the next Action. "The next Action shows X" means that the narrator's `<MemoryEntries>` of that Action holds X. A scenario that names the writer's previous entry means the entry in the `<PreviousEntry>` of the writer's prompt.
 
@@ -229,7 +231,7 @@ And the event Narration call's prompt holds that memory entry in a <StoryMemory>
 
 ### The write ahead
 
-#### Scenario 46.17: A Narration before a cut writes the memory entries after it is saved, and the next Action makes no writer call before its narrator call
+#### Scenario 46.17: A Narration before a cut writes the memory entries after its save, and the next Action narrates with no writer call
 
 ```gherkin
 Given a Game whose story fits the history space of its Connection
@@ -281,7 +283,7 @@ And the client sends POST /action with an Input within the reserve
 Then the narrator's prompt holds the memory entry
 ```
 
-#### Scenario 46.21: A Retry does not show the memory entries written ahead by the Job of the retried Narration, and its own Job writes ahead again
+#### Scenario 46.21: A Retry hides the memory entries that the Job of the retried Narration wrote ahead, and its own Job writes ahead again
 
 ```gherkin
 Given the Game of Scenario 46.17, whose last Job wrote a memory entry ahead

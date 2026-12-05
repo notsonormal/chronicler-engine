@@ -19,7 +19,9 @@ Each Connection slot therefore has its own recorder, and each recorder resolves 
 
 The after-narration and end-of-Job hooks separate what a generation's own result lands in (the Quantifier result that the game rules apply) from what outlives the generation (the offered set that the Options dock shows).
 
-The before-narration hook exists for the story memory. The story memory writer must answer before the narrator call, because that call shows its memory entries. The Narrator holds no storage, so it can neither read the earlier memory entries nor save the new ones. So the Job calls the writer and carries its entries to the text save. The writer has its own Role, so the role health shows a failed writer call as a story memory failure.
+The before-narration hook exists for the story memory. The narrator call shows the memory entries of the Messages that left its history, so they must exist before the call. Most of them come from the write ahead of the Job before, while the player reads. So a turn with a cut waits no longer than other turns. A plan cannot know the next Input, so the writer before the narrator call stays as the backup and writes what the plan missed.
+
+The Narrator holds no storage, so it can neither read the earlier memory entries nor save the new ones. So the Job calls the writer and saves its entries. The writer has its own Role, so the role health shows a failed writer call as a story memory failure.
 
 The story memory writer reads the Messages that leave, the cast names and only the last memory entry written before. So its prompt does not grow with the story. A cut of many Messages goes to several writer calls of at most `MEMORY_WRITER_CALL_TOKENS` each, one after the other. Each call stays far inside any context window. Each later call reads the last entry of the call before it, so the scenes stay one story.
 

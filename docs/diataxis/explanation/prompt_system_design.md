@@ -31,6 +31,8 @@ The story memory stands before the history, after Layer 3 in the first `user` me
 
 The cut comes before the writer calls, and the narrator call renders with it. So the cut cannot measure the list that the narrator call shows, because the writer adds entries after the cut. The cut reserves a share of the history space instead, and the list drops its oldest entries to fit the share. A call keeps no room when no memory entry comes before its place and its history fits its space. So a short story keeps its whole history.
 
+A call shows a memory entry only once the first Message of the entry has left its history. The write ahead writes entries one turn before their cut, and the plan of that cut can be wrong. An entry shown early would change the block before the history one turn early, and that turn would lose the cached history. It would also repeat Messages that the history still holds. So a written-ahead entry waits until its cut, and the block still changes only at a cut.
+
 ## The history as chat messages
 
 The engine follows Marinara Engine here. Each history entry is one chat message with a role. A Narration is the assistant's own turn, and an Input is the user's turn. The model then reads the story as a conversation that it already took part in.

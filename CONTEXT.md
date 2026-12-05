@@ -57,7 +57,7 @@ The first Message of the story and the memory entries of the Messages that left 
 _Avoid_: Recap, summary, long-term memory
 
 **Memory entry**:
-One written record in the story memory, covering a range of the Messages that left the history space and what happened in them. It is written once, and it belongs to the Swipe whose Job wrote it.
+One written record in the story memory of what happened in a range of Messages that leave the history space. It is written once, and it belongs to the Swipe whose Job wrote it.
 _Avoid_: Scene entry, Summary, recap, chapter
 
 **Swipe**:
@@ -143,6 +143,10 @@ _Avoid_: Turn
 **Step**:
 One named part of a Job that the player sees while the Job runs. The Steps are writing the story memory, narrating, quantifying, generating an event, and making Options.
 _Avoid_: Phase, stage, hook
+
+**Write ahead**:
+The last part of a Job, which writes the memory entries of the next planned history cut while the player reads. The writer before the narrator call writes only what it missed.
+_Avoid_: Background writer, write after the response, pre-write
 
 **Budget**:
 The number of Cycles that an Autoplay run plays, which the player sets at its start.
