@@ -15,7 +15,7 @@ Epistemic labels: **known** = read from a pack, `summary.json` or the call recor
 
 - **known** Both sides played 100 of 100 Cycles, stop reason `budget`, 0 restarts, 0 failed calls, no Game failure.
 - **known** Each side cut its history 6 times. The reference made 12 writer calls before the narrator call, and no write ahead. The check made 10 write-ahead calls, after 6 Narration Jobs, and no writer call before the narrator call.
-- **known** The cut turns of the check waited as long as its other turns. Narration: 5.07 s median (4 turns), against 4.23 s for the other turns. Impersonate: 4.16 s median (2 turns), against 4.19 s. In the reference the cut turns waited 21.12 s (Impersonate, 5 turns) and 22.40 s (Narration, 1 turn).
+- **known** The cut turns of the check waited within about a second of its other turns. Narration: 5.07 s median (4 turns), against 4.23 s for the other turns. Impersonate: 4.16 s median (2 turns), against 4.19 s. In the reference the cut turns waited 21.12 s (Impersonate, 5 turns) and 22.40 s (Narration, 1 turn).
 - **known** The write ahead held the Game for 11.00 to 20.06 s after each of the 6 Narrations, 16.23 s median. During that time the story controls wait (Q1 of the plan).
 - **known** No extra small write-ahead call came, of the kind that the phase 3 finding expects (section 4).
 - **known** The cached share of the Narrator-role calls stayed level: 85.5 % in the reference, 85.3 % in the check.

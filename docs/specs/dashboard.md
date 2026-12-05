@@ -72,10 +72,10 @@ Then the stop answers "reset"
 And the Game is idle
 And the status display answers with no failure line
 When the Job's model answer arrives after the stop
-Then the story log holds exactly the records of that row
+Then the Game holds exactly the records of that row
 
 Examples:
-| Kind of Job | Model call | Status while held | Records in the story log after the stop |
+| Kind of Job | Model call | Status while held | Records of the Game after the stop |
 | Narration | the narrator call | Generating narration... | the Input of the Job, and no Narration |
 | Narration | the analysis call | Quantifying... | the Input of the Job and the Narration, with no room on the Narration and no event Narration |
 | Narration | the Options call | Generating options... | the Input of the Job, the Narration, and the room the Narration arrived in |

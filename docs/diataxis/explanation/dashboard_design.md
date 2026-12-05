@@ -66,9 +66,9 @@ The cost is that the busy state of a request is CSS only. Assistive technology g
 
 ### The write of the story memory shows beside the story
 
-The write ahead runs after the Narration is on screen, and the Game stays busy until it ends. The player reads the Narration and finds Send greyed out with no Narration to wait for. So the step shows in three places. Send shows it where the player presses, and a line under the newest entry shows it where the player reads. The status display shows it as it shows every step. The line follows the busy state like every other control, so it needs no script and no record of its own.
+The write ahead runs after the new text is on screen, and the Game stays busy until it ends. The player reads the new text and finds Send greyed out with no text to wait for. So the step shows in three places. Send shows it where the player presses, and a line under the newest entry shows it where the player reads. The status display shows it as it shows every step. The line follows the busy state like every other control, so it needs no record of its own.
 
-The cost is a story log that holds one element that is not a Message. The scripts of the log count only `.log-entry`, and the follow to the bottom watches the line as a case of its own.
+The cost is a second kind of element in the story log, beside the Message entries. The scripts of the log count only `.log-entry`, and the follow to the bottom watches the line as a case of its own.
 
 ### A draft lives outside the screen
 

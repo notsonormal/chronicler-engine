@@ -145,8 +145,12 @@ One named part of a Job that the player sees while the Job runs. The Steps are w
 _Avoid_: Phase, stage, hook
 
 **Write ahead**:
-The last part of a Job, which writes the memory entries of the next planned history cut while the player reads. The writer before the narrator call writes only what it missed.
+The last part of a Job, which writes the memory entries of the next planned history cut before the next Job.
 _Avoid_: Background writer, write after the response, pre-write
+
+**Stand-in**:
+The Player Input of 300 tokens that the write ahead plans with. It takes the place of an Input that is not known yet.
+_Avoid_: Reserve, placeholder Input
 
 **Budget**:
 The number of Cycles that an Autoplay run plays, which the player sets at its start.

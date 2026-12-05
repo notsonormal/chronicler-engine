@@ -504,7 +504,7 @@ TheOptionsAreSaved(j) ==
   /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
 
 \* `Job::write_ahead`, the last part of `Job::run` before `end`: the reads of the story,
-\* the Game and the settings, the plan of each next call and the choice of the longest
+\* the Game and the settings, the plan of each next call and the choice of the largest
 \* drop, all outside every hold. `calls` is the branch where that drop takes Messages
 \* that no memory entry covers and the Narration Connection gives call settings: the
 \* action then also covers the hold of `JobWriter::step(Step::WritingStoryMemory)` before

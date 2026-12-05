@@ -15,7 +15,7 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry and Retrigger st
 
 - A Job runs on the Game that its request named, and every write of the Job names that Game.
 - A Job runs at most two generations: the Narration, and the event Narration of a fired Trigger. Then it runs at most one Options run.
-- Last, a Job that saved a text and had no failure runs the **write ahead**. It plans the history cut of each narrator call that the next Job may make, with a stand-in for an Input not typed yet. It writes the memory entries of the Messages that the longest planned cut drops and no memory entry covers. The write ahead keeps the Game busy, so the story controls wait until it ends.
+- Last, a Job that saved a text with no failure line runs the **write ahead**. It plans the history cut of each next narrator call. After a Narration, the next calls are a Narration of a new Input, with the stand-in for that Input, and an Impersonate. After an Input that awaits its Narration, the next call is a Continue. It takes the planned cut that drops the most Messages, and writes the memory entries of the Messages it drops that no memory entry covers. The write ahead keeps the Game busy, so the story controls wait until it ends.
 - A part that fails ends the Job. A failed state writer is the exception: the Job keeps that part of the previous state and continues. Every transaction that landed before the failure stays.
 - A failed Job saves a **failure line**, and the line stays until the player acts. When the save of the failure line itself fails, the server logs a warning. Then the Game reads Idle with no failure line. This is a known limit: the screen reads the failure line only from the database.
 
@@ -45,14 +45,14 @@ flowchart TD
     Update -->|Trigger found| Event[event generation: the same parts]
     Update -->|No Trigger| Options[Options run]
     Event --> Options
-    Options -->|text saved, no failure| WriteAhead[write ahead: the story memory writer calls for the next cut]
+    Options -->|text saved, no failure line| WriteAhead[write ahead: the story memory writer calls for the next cut]
     Options -->|otherwise| End([Job ends])
     WriteAhead --> End
 ```
 
 Each part loads by id the records it uses and returns its result. The narration part makes the story memory writer calls, when they run, and the narrator call from one load. The write ahead loads the same records once and plans every next call from that load. Between parts only ids, texts and part results move.
 
-The writer calls of the narration part are the backup of the write ahead. They write only the Messages that the write ahead of the Job before left uncovered. That happens after a typed Input longer than the stand-in, a failed write-ahead call, or a Connection change between the Jobs.
+The writer calls of the narration part are the backup of the write ahead. They write the Messages that leave the history and that no memory entry covers, whatever left them uncovered.
 
 ## The State of a Game
 

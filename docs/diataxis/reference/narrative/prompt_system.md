@@ -70,13 +70,13 @@ The cut knows the blocks it dropped. The marker `(History truncated to fit conte
 
 The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry. `<Opening>` holds the first Message of the story, word for word.
 
-`<MemoryEntries>` holds the memory entries whose first Message left the history, oldest first. An entry written ahead whose Messages the history still holds waits until its cut. A call whose history fits its space has no block, even when entries were written ahead. Every kind of generation shows it.
+`<MemoryEntries>` holds the memory entries whose first Message left the history, oldest first. A call whose history fits its space has no block, even when entries were written ahead. Every kind of generation shows it.
 
 A call shows the memory entries of the active Swipes of the Messages before its place. For a Retry, that is the Messages before the last Message.
 
 Once the history passes its space, the history space keeps room for the block. The room is half of the history space that the cut measures with no reserve. The room holds the whole block: the tags, `<Opening>` and the entries. When the entries pass the room, the oldest entries leave the prompt and stay stored. The cut does not measure the entries.
 
-The Job makes the cut once for each narration, before the writer calls, and the narrator call renders with it. The write ahead plans the cut of each next call with the same code. A planned narration of a new Input gets a stand-in Input of `NEXT_INPUT_RESERVE_TOKENS` as its last history entry.
+The Job makes the cut once for each narration, before the writer calls, and the narrator call renders with it. The write ahead plans the cut of each next call with the same code. A planned narration of a new Input gets a stand-in Input of `STAND_IN_INPUT_TOKENS` as its last history entry.
 
 The history keeps its priority over the block. The block gets the room that the rest of the prompt leaves under the input limit, up to its space. A long Player Input can shrink that room down to 0. The block then drops its oldest entries to fit the smaller room. The `<Opening>` stays whole, and the overflow guard counts it.
 

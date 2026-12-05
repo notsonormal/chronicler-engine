@@ -41,7 +41,7 @@ result has one landing:
 - **End of the Job**: runs once per Job, at the two gated Options sites (after a
   Narration and on demand). `AgentRunner::end_of_job` runs the Agent. The hook holds
   at most one Agent. The Options agent runs here and answers with an `OfferedSet`.
-- **Write ahead**: runs last, in a Job that saved a text and had no failure. The
+- **Write ahead**: runs last, in a Job that saved a text with no failure line. The
   story memory writer runs here for the cut that the next narrator call is planned
   to make. It writes the Messages that the cut drops and no memory entry covers. The
   Job saves the entries of each call at once, in the Swipe of the last text it saved.
