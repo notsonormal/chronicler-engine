@@ -62,7 +62,7 @@ Each run tests a snapshot commit of the caller's working tree as it was at `star
 - `mutants status` prints the progress. Once the run ends, it lists each survivor with its file and line, function and mutation.
 - `mutants stop` ends the run.
 
-`start` returns at once, and only one run is live at a time. The build environment doc (see Document References) says where a run keeps its worktree and its results.
+`start` returns at once, and only one run is live at a time. `mutants start --list` prints the mutants and starts nothing, and it works while a run is live. It lists in its own worktree (`mutants-listing`), so it never touches the run, its lock or its folders. It does not compile, and it does not take the build slot. Two `--list` calls at the same moment are not allowed: the second one is refused. The build environment doc (see Document References) says where a run keeps its worktree and its results.
 
 **When a run ends.** `mutants status` names the end state of the run.
 

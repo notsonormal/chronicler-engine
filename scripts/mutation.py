@@ -19,7 +19,13 @@ the tree as it was at ``start``. An explicit ``--commit <sha>`` tests that commi
 progress and, once it ends, the survivors minus the accepted ones. ``stop`` ends it cleanly. One
 run at a time: ``start`` refuses while one is live.
 
-The run works in the ``mutants`` worktree (``scripts/mutation_worktree.py``), checked out at the
+``start --list`` prints the mutants and starts nothing, so it works while a run is live. It never
+takes the run lock and never touches the run's worktree or the run folders. It lists in a separate
+listing worktree at the same commit, under its own short lock: a second ``--list`` at the same
+moment is refused. cargo-mutants only parses the source to list, so ``--list`` does not compile
+and does not take the build slot.
+
+A run works in the ``mutants`` worktree (``scripts/mutation_worktree.py``), checked out at the
 run's commit. The run record names that commit, and the caller's HEAD when it is a snapshot.
 Every cargo build and test call takes the machine-wide build slot (``scripts/build_slot.py``)
 through a ``cargo`` shim, so a run never overlaps another build. A slot wait counts against the
@@ -60,6 +66,7 @@ from mutation_runs import (  # noqa: E402
     OUTCOMES,
     RunRecord,
     RunStore,
+    commit_label,
     end_state,
     read_json,
     render_status,
@@ -71,6 +78,7 @@ from mutation_worktree import (  # noqa: E402
     MutationError,
     checkout_root,
     git,
+    listing_worktree_path,
     live_run_dir,
     name_lock_holder,
     prepare_worktree,
@@ -214,21 +222,22 @@ def list_mutants(worktree: Path, cmd: list[str]) -> list[Mutant]:
 class Selection:
     args: list[str]
     mutants: list[Mutant]
+    touched_functions: list[str]
 
 
 def select_mutants(
-    config: MutationConfig, worktree: Path, record: RunRecord, in_diff: Path | None
+    config: MutationConfig, worktree: Path, files: list[str], function_filter: list[str], in_diff: Path | None
 ) -> Selection:
-    args = file_args(record.files)
+    args = file_args(files)
     if in_diff is None:
-        args += function_args(record.function_filter)
-    else:
-        touched = list_mutants(worktree, cargo_mutants_command(config, [*args, "--in-diff", str(in_diff)], None))
-        record.touched_functions = sorted({_function_label(mutant) for mutant in touched})
-        if not touched:
-            return Selection([], [])
-        args = changed_function_args(touched)
-    return Selection(args, list_mutants(worktree, cargo_mutants_command(config, args, None)))
+        args += function_args(function_filter)
+        return Selection(args, list_mutants(worktree, cargo_mutants_command(config, args, None)), [])
+    touched = list_mutants(worktree, cargo_mutants_command(config, [*args, "--in-diff", str(in_diff)], None))
+    touched_functions = sorted({_function_label(mutant) for mutant in touched})
+    if not touched:
+        return Selection([], [], touched_functions)
+    args = changed_function_args(touched)
+    return Selection(args, list_mutants(worktree, cargo_mutants_command(config, args, None)), touched_functions)
 
 
 def _shim_launcher(run_dir: Path) -> Path:
@@ -295,13 +304,13 @@ def _function_label(mutant: Mutant) -> str:
     return f"{mutant.file}: {mutant.function or '(outside any function) ' + mutant.name}"
 
 
-def _print_list(echo, record: RunRecord, mutants: list[Mutant]) -> None:
-    echo(record.commit_label(8))
-    if record.function_filter:
-        echo(f"Function filter: {', '.join(record.function_filter)}")
-    if record.touched_functions:
-        echo(f"Changed functions: {len(record.touched_functions)}")
-        for label in record.touched_functions:
+def _print_list(echo, commit_label: str, function_filter: list[str], touched_functions: list[str], mutants: list[Mutant]) -> None:
+    echo(commit_label)
+    if function_filter:
+        echo(f"Function filter: {', '.join(function_filter)}")
+    if touched_functions:
+        echo(f"Changed functions: {len(touched_functions)}")
+        for label in touched_functions:
             echo(f"  {label}")
     for mutant in mutants:
         echo(f"  {mutant.name}")
@@ -323,10 +332,19 @@ def _spawn_runner(run_dir: Path, store: RunStore, record: RunRecord, lock_fd: in
     return runner.pid
 
 
-def start(args, caller: Path, linker_env: dict, echo=print) -> int:
-    config = load_config(SCRIPT_CHECKOUT)
+@dataclass(frozen=True)
+class Scope:
+    """What the caller asked to test: the commit, and for the changed form the changes since the base."""
+
+    form: str
+    commit: str
+    snapshot_parent: str | None
+    changes: CallerChanges | None
+
+
+def resolve_scope(args, caller: Path, config: MutationConfig, echo) -> Scope | None:
+    """``None`` when there is nothing to test; the reason is echoed."""
     form = FORM_ALL if args.all else FORM_CHANGED
-    changes = None
     snapshot_parent = None
     if args.commit is None:
         snap = snapshot_commit(caller)
@@ -334,29 +352,75 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
         snapshot_parent = snap.parent if snap.commit != snap.parent else None
     else:
         commit = git(caller, "rev-parse", "--verify", f"{args.commit}^{{commit}}").strip()
+    changes = None
     if form == FORM_CHANGED:
         changes = read_caller_changes(caller, args.base, commit)
         if not production_files(changes.since_base, config):
             echo(f"No run: no production file under src/ changed since {args.base} ({changes.merge_base[:8]}).")
-            return 0
+            return None
+    return Scope(form=form, commit=commit, snapshot_parent=snapshot_parent, changes=changes)
 
+
+def start(args, caller: Path, linker_env: dict, echo=print) -> int:
+    config = load_config(SCRIPT_CHECKOUT)
+    scope = resolve_scope(args, caller, config, echo)
+    if scope is None:
+        return 0
+    if args.list:
+        return list_selection(args, scope, caller, config, echo)
+    return start_run(args, scope, caller, config, linker_env, echo)
+
+
+def list_selection(args, scope: Scope, caller: Path, config: MutationConfig, echo) -> int:
+    """Lists in the listing worktree, so a live run keeps the run lock, the run worktree and the run folders."""
+    worktree = listing_worktree_path(caller)
+    lock_fd = take_run_lock(worktree)
+    if lock_fd is None:
+        echo("Another `mutants start --list` is running; try again in a moment. Nothing listed.")
+        return 1
+    try:
+        prepare_worktree(caller, worktree, scope.commit, "mutation list", echo)
+        try:
+            with tempfile.TemporaryDirectory(prefix="mutation-list-") as scratch:
+                in_diff = _write_diff(Path(scratch), scope)
+                selection = select_mutants(config, worktree, args.file, args.function, in_diff)
+        finally:
+            with contextlib.suppress(Exception):
+                release_worktree(worktree, scope.commit, echo)
+    finally:
+        os.close(lock_fd)
+    _print_list(echo, commit_label(scope.commit, scope.snapshot_parent, 8), args.function, selection.touched_functions, selection.mutants)
+    if not selection.mutants:
+        echo("No run: the changes make no mutant.")
+    return 0
+
+
+def _write_diff(folder: Path, scope: Scope) -> Path | None:
+    if scope.changes is None:
+        return None
+    in_diff = folder / DIFF_FILE
+    in_diff.write_text(scope.changes.diff)
+    return in_diff
+
+
+def start_run(args, scope: Scope, caller: Path, config: MutationConfig, linker_env: dict, echo) -> int:
     worktree = worktree_path(caller)
     lock_fd = take_run_lock(worktree)
     if lock_fd is None:
         echo("A mutation run is live; `python build.py mutants status` shows it. Not started.")
         return 1
     store = RunStore(results_root())
-    run_id = _new_run_id(form)
+    run_id = _new_run_id(scope.form)
     run_dir = store.run_dir(run_id)
     name_lock_holder(lock_fd, run_dir)
     runner_started = False
     try:
-        prepare_worktree(caller, worktree, commit, f"mutation run {run_id}", echo)
+        prepare_worktree(caller, worktree, scope.commit, f"mutation run {run_id}", echo)
         record = RunRecord(
             run_id=run_id,
-            form=form,
-            commit=commit,
-            snapshot_parent=snapshot_parent,
+            form=scope.form,
+            commit=scope.commit,
+            snapshot_parent=scope.snapshot_parent,
             caller=str(caller),
             worktree=str(worktree),
             target=str(target_dir.prepare_target_dir(worktree)),
@@ -365,16 +429,14 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
             function_filter=list(args.function),
         )
         run_dir.mkdir(parents=True)
-        in_diff = None
-        if changes is not None:
-            record.base = changes.merge_base
-            in_diff = run_dir / DIFF_FILE
-            in_diff.write_text(changes.diff)
-        selection = select_mutants(config, worktree, record, in_diff)
-        if args.list or not selection.mutants:
-            _print_list(echo, record, selection.mutants)
-            if not selection.mutants:
-                echo("No run: the changes make no mutant.")
+        in_diff = _write_diff(run_dir, scope)
+        if scope.changes is not None:
+            record.base = scope.changes.merge_base
+        selection = select_mutants(config, worktree, record.files, record.function_filter, in_diff)
+        record.touched_functions = selection.touched_functions
+        if not selection.mutants:
+            _print_list(echo, record.commit_label(8), record.function_filter, record.touched_functions, [])
+            echo("No run: the changes make no mutant.")
             return 0
         record.mutants = len(selection.mutants)
         record.save(run_dir)
@@ -386,10 +448,10 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
     finally:
         if not runner_started:
             with contextlib.suppress(Exception):
-                release_worktree(worktree, commit, echo)
+                release_worktree(worktree, scope.commit, echo)
             shutil.rmtree(run_dir, ignore_errors=True)
         os.close(lock_fd)
-    echo(f"Started mutation run {run_id}: {record.mutants} mutants, {form} form, {record.commit_label(8)}.")
+    echo(f"Started mutation run {run_id}: {record.mutants} mutants, {scope.form} form, {record.commit_label(8)}.")
     echo(f"  Results: {run_dir}")
     echo(f"  Log:     {run_dir / LOG_FILE}")
     echo("  Progress: python build.py mutants status    Stop: python build.py mutants stop")
@@ -518,7 +580,7 @@ def build_parser() -> argparse.ArgumentParser:
     start_parser.add_argument("--base", default=DEFAULT_BASE, help="Changed form: the ref whose merge-base the changes count from (default HEAD: the uncommitted changes).")
     start_parser.add_argument("--file", action="append", default=[], metavar="GLOB", help="Only the mutants of files matching GLOB (repeatable).")
     start_parser.add_argument("--function", action="append", default=[], metavar="NAME", help="With --all: only the mutants of the function NAME, as cargo-mutants names it, for example TokenBudget::response_tokens (repeatable).")
-    start_parser.add_argument("--list", action="store_true", help="Print the mutants and start nothing.")
+    start_parser.add_argument("--list", action="store_true", help="Print the mutants and start nothing. Works while a run is live.")
     status_parser = sub.add_parser("status", help="Progress of the newest run, and its survivors once it ends.")
     status_parser.add_argument("--run", default=None, help="A run id from the results folder (default the newest).")
     sub.add_parser("stop", help="End the live run cleanly.")
