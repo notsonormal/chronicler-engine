@@ -278,34 +278,34 @@ def run_record(**changes) -> mutation_runs.RunRecord:
 
 class RunRecordFieldTests(unittest.TestCase):
     def test_a_full_run_selects_by_its_filter_and_leaves_the_changed_functions_empty(self):
-        record = run_record(function_filter=["Keep::it"])
         with mock.patch.object(mutation, "list_mutants", return_value=[]) as lister:
-            selection = mutation.select_mutants(CONFIG, Path("/w"), record, None)
+            selection = mutation.select_mutants(CONFIG, Path("/w"), [], ["Keep::it"], None)
         self.assertEqual(selection.args, mutation.function_args(["Keep::it"]))
         self.assertEqual(lister.call_count, 1)
-        self.assertEqual(record.touched_functions, [])
+        self.assertEqual(selection.touched_functions, [])
 
-    def test_a_changed_run_records_the_touched_functions_and_no_filter(self):
-        record = run_record(form=mutation_runs.FORM_CHANGED)
+    def test_a_changed_run_selects_the_touched_functions_and_no_filter(self):
         touched = [listed("src/a.rs:3:5: replace keep -> bool with true", "keep")]
         with mock.patch.object(mutation, "list_mutants", return_value=touched):
-            mutation.select_mutants(CONFIG, Path("/w"), record, Path("/diff"))
-        self.assertEqual((record.touched_functions, record.function_filter), (["src/a.rs: keep"], []))
+            selection = mutation.select_mutants(CONFIG, Path("/w"), [], [], Path("/diff"))
+        self.assertEqual(selection.touched_functions, ["src/a.rs: keep"])
+        self.assertEqual(selection.args, mutation.changed_function_args(touched))
 
     def test_the_list_names_the_filter_of_a_full_run_not_changed_functions(self):
         lines: list[str] = []
-        mutation._print_list(lines.append, run_record(function_filter=["Keep::it", "drop"]), [])
+        mutation._print_list(lines.append, "commit aaaaaaaa", ["Keep::it", "drop"], [], [])
         self.assertIn("Function filter: Keep::it, drop", lines)
         self.assertFalse(any("Changed functions" in line for line in lines))
 
     def test_the_list_starts_with_the_commit_label(self):
         lines: list[str] = []
-        mutation._print_list(lines.append, run_record(snapshot_parent="c" * 40), [])
+        record = run_record(snapshot_parent="c" * 40)
+        mutation._print_list(lines.append, record.commit_label(8), [], [], [])
         self.assertEqual(lines[0], "commit aaaaaaaa (snapshot of the working tree on cccccccc)")
 
     def test_the_list_counts_the_changed_functions_of_a_changed_run(self):
         lines: list[str] = []
-        mutation._print_list(lines.append, run_record(touched_functions=["src/a.rs: keep"]), [])
+        mutation._print_list(lines.append, "commit aaaaaaaa", [], ["src/a.rs: keep"], [])
         self.assertIn("Changed functions: 1", lines)
         self.assertFalse(any("Function filter" in line for line in lines))
 
@@ -362,6 +362,88 @@ class StartRefusalTests(GitRepoTestCase):
         self.assertIn("A mutation run is live", echoed[0])
         self.assertFalse(root_b.exists())
         self.assertEqual(mutation_worktree.live_run_dir(worktree), self.repo.parent / "root-a" / "runs" / "first")
+
+
+class StartListTests(GitRepoTestCase):
+    """``--list`` must work while a run is live, and must leave the run's lock, worktree and folders alone."""
+
+    MUTANT = "src/edited.rs:1:25: replace edited -> u32 with 0"
+
+    def setUp(self):
+        super().setUp()
+        self.write("src/edited.rs", "fn edited() -> u32 { 2 }\n")
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name) / "root"
+        env = mock.patch.dict(os.environ, {"CHRONICLER_MUTANTS_ROOT": str(self.root)})
+        env.start()
+        self.addCleanup(env.stop)
+        self.addCleanup(shutil.rmtree, mutation.worktree_path(self.repo).parent, ignore_errors=True)
+        self.run_worktree = mutation.worktree_path(self.repo)
+        self.listed_in: list[tuple[Path, str]] = []
+
+    def hold_run_lock(self) -> None:
+        fd = mutation_worktree.take_run_lock(self.run_worktree)
+        self.addCleanup(os.close, fd)
+        mutation_worktree.name_lock_holder(fd, self.root / "runs" / "live")
+
+    def list_while(self, argv: list[str]) -> tuple[int, list[str]]:
+        def fake_list(worktree: Path, _cmd: list[str]) -> list[Mutant]:
+            head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=worktree, capture_output=True, text=True).stdout.strip()
+            self.listed_in.append((worktree, head))
+            return [listed(self.MUTANT, "edited")]
+
+        echoed: list[str] = []
+        with mock.patch.object(mutation, "list_mutants", fake_list):
+            rc = mutation.start(mutation.parse_args(argv), self.repo, {}, echo=echoed.append)
+        return rc, echoed
+
+    def test_a_list_succeeds_while_a_run_holds_the_run_lock(self):
+        self.hold_run_lock()
+        rc, echoed = self.list_while(["start", "--list"])
+        self.assertEqual(rc, 0)
+        self.assertIn(f"  {self.MUTANT}", echoed)
+        self.assertEqual(echoed[-1], "1 mutants")
+
+    def test_a_list_leaves_the_run_lock_and_the_run_worktree_untouched(self):
+        self.hold_run_lock()
+        rc, _echoed = self.list_while(["start", "--list"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(mutation_worktree.live_run_dir(self.run_worktree), self.root / "runs" / "live")
+        self.assertFalse(self.run_worktree.exists())
+        self.assertNotIn(self.run_worktree, [worktree for worktree, _head in self.listed_in])
+
+    def test_a_list_leaves_no_run_folder(self):
+        self.list_while(["start", "--list"])
+        self.assertFalse(self.root.exists())
+
+    def test_a_list_reads_the_snapshot_commit_in_the_listing_worktree(self):
+        self.list_while(["start", "--list"])
+        listing = mutation_worktree.listing_worktree_path(self.repo)
+        self.assertEqual({worktree for worktree, _head in self.listed_in}, {listing})
+        snapshot_tree = self.git("show", f"{self.listed_in[0][1]}:src/edited.rs")
+        self.assertEqual(snapshot_tree, "fn edited() -> u32 { 2 }\n")
+        self.assertNotEqual(listing, self.run_worktree)
+
+    def test_a_list_releases_its_lock_and_its_worktree_lock_when_it_ends(self):
+        self.list_while(["start", "--list"])
+        listing = mutation_worktree.listing_worktree_path(self.repo)
+        self.assertFalse(mutation_worktree.run_is_live(listing))
+        self.assertNotIn("locked", self.git("worktree", "list", "--porcelain").split(str(listing))[1])
+
+    def test_a_second_list_at_the_same_moment_is_refused_and_lists_nothing(self):
+        fd = mutation_worktree.take_run_lock(mutation_worktree.listing_worktree_path(self.repo))
+        self.addCleanup(os.close, fd)
+        rc, echoed = self.list_while(["start", "--list"])
+        self.assertEqual(rc, 1)
+        self.assertIn("Another `mutants start --list` is running", echoed[0])
+        self.assertEqual(self.listed_in, [])
+
+    def test_a_start_without_list_is_still_refused_while_a_run_is_live(self):
+        self.hold_run_lock()
+        rc, echoed = self.list_while(["start"])
+        self.assertEqual((rc, self.listed_in), (1, []))
+        self.assertIn("A mutation run is live", echoed[0])
 
 
 class StartCommitTests(GitRepoTestCase):

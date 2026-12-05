@@ -76,10 +76,14 @@ class RunRecord:
         return cls(**{key: value for key, value in data.items() if key in known})
 
     def commit_label(self, width: int) -> str:
-        text = f"commit {self.commit[:width]}"
-        if self.snapshot_parent:
-            text += f" (snapshot of the working tree on {self.snapshot_parent[:width]})"
-        return text
+        return commit_label(self.commit, self.snapshot_parent, width)
+
+
+def commit_label(commit: str, snapshot_parent: str | None, width: int) -> str:
+    text = f"commit {commit[:width]}"
+    if snapshot_parent:
+        text += f" (snapshot of the working tree on {snapshot_parent[:width]})"
+    return text
 
 
 def write_json(path: Path, data: dict) -> None:

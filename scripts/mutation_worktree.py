@@ -9,6 +9,10 @@ break a test server's shutdown and leave game servers behind.
 
 The run lock is a file beside the worktree, so every caller of the worktree takes the same lock,
 whatever its results folder. The lock file names the run folder of the run that holds it.
+
+``start --list`` works while a run is live, because it uses a second worktree, ``mutants-listing``,
+in the same folder. It has its own lock, ``mutants-listing.lock``, which a listing holds only while it
+runs. A listing never takes the run lock and never touches the ``mutants`` worktree.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ import live_use
 import target_dir
 
 WORKTREE_NAME = "mutants"
+LISTING_WORKTREE_NAME = "mutants-listing"
 LEFTOVER_GRACE_SECS = 10
 # The shared compile cache daemon may have started from the worktree; other builds still use it.
 _SPARED_EXECUTABLES = {"sccache"}
@@ -50,12 +55,16 @@ def worktree_path(caller: Path) -> Path:
     return install_git_hooks.worktrees_home(caller) / WORKTREE_NAME
 
 
+def listing_worktree_path(caller: Path) -> Path:
+    return install_git_hooks.worktrees_home(caller) / LISTING_WORKTREE_NAME
+
+
 def run_lock_path(worktree: Path) -> Path:
     return worktree.parent / f"{worktree.name}.lock"
 
 
 def take_run_lock(worktree: Path) -> int | None:
-    """The runner inherits the returned fd."""
+    """The lock of ``worktree``, beside it: the run lock, or the lock of a listing worktree. The runner inherits the returned fd."""
     path = run_lock_path(worktree)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
