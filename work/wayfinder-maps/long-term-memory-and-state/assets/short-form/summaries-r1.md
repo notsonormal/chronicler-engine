@@ -1,6 +1,6 @@
 # The short summaries of story A, run 1
 
-Story: `tmp/lt15/new/trial-1`, Messages #524 to #724.
+Story: `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`, Messages #524 to #724.
 The narrator sees the opening and then the summaries of one frequency, oldest first, before the history. This file holds run 1 of both frequencies, to compare with [the scene entries of story A](../scene-entries/entries-r1.md). The other runs are in [`memory/`](memory/).
 
 ## The opening, word for word

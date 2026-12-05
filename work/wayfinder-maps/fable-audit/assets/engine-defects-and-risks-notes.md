@@ -14,7 +14,7 @@ These notes are for a person or an agent that continues the work. `engine-defect
 Folder: `/tmp/fable-probe` (outside the repository, so the server found no `.env`). It held a copy of `target/debug/chronicler_engine` and links to `assets/` and `data/`. The binary is from 20:55 on 2026-11-09. The last commit that changed `src/` is from 21:02 (`8eb0b057`), so the binary is probably that tree. I did not build it again.
 
 ```bash
-# fake model endpoint: local-only/evidence/fake_llm.py, port 39111. The file `mode` picks the answer.
+# fake model endpoint: ~/.local/share/chronicler-evidence/fable-audit/evidence/fake_llm.py, port 39111. The file `mode` picks the answer.
 OPENROUTER_API_KEY=sk-FAKE-AUDIT-KEY-0001 ./chronicler_engine --port 39100 --host 127.0.0.1
 
 # Finding 1: the key of the environment goes to the address of the form
@@ -40,9 +40,9 @@ A mistake of mine to avoid: `pkill -f <pattern>` killed its own shell, as retro 
 The owner asked for a second pass with no stops for questions. The questions are in section 8 of the report.
 
 1. **The rest of the source.** The World storage and handlers, the Game catalogue and handlers, the boot seed, the prompt preset service, the text check adapter, the failure kinds, and the four largest dashboard scripts (`dashboard-screen.js`, `dashboard-action-area.js`, `dashboard-story-log.js`, `dashboard-errors.js`).
-2. **A long story on the probe.** `local-only/evidence/fake_llm2.py` answers with 150 words and two Characters present. `local-only/evidence/scaling_drive.py` ran ten Autoplay runs of 100 Cycles on one Game and read the cost after each run.
+2. **A long story on the probe.** `~/.local/share/chronicler-evidence/fable-audit/evidence/fake_llm2.py` answers with 150 words and two Characters present. `~/.local/share/chronicler-evidence/fable-audit/evidence/scaling_drive.py` ran ten Autoplay runs of 100 Cycles on one Game and read the cost after each run.
 3. **A browser session.** Headless Chrome on port 9222 already ran in the container. I opened a new tab on the probe (`PUT /json/new`) and closed it at the end. A tab on `127.0.0.1:3001` was there before, and I did not touch it. For the phone width I put the page in a 390 px wide `iframe`, because the tools cannot resize the window.
-4. **Three stored trials.** `tmp/ltm09/redmist_julian/trial-1`, `tmp/lt15/new/trial-1` and `tmp/lt15/reference/trial-1`. Each has `story.json` (the Swipe state of each entry) and `calls.jsonl` (the raw request and answer of each call). `local-only/evidence/trial_story_stats.py` reads both.
+4. **Three stored trials.** `tmp/ltm09/redmist_julian/trial-1`, `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1` and `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/reference/trial-1`. Each has `story.json` (the Swipe state of each entry) and `calls.jsonl` (the raw request and answer of each call). `~/.local/share/chronicler-evidence/fable-audit/evidence/trial_story_stats.py` reads both.
 5. **The owner's records.** A scout (`known-or-new`, session `843c3347-5cb2-4305-b3c4-ba398a34efe4`) searched `.scratch/` and `docs/` for an earlier record of each finding. I checked its quotes for the decided and the known rows. The table is in section 5 of the report.
 6. **The advisory database.** `cargo audit` is not installed, so I read the RustSec pages for the crates in `Cargo.lock`.
 

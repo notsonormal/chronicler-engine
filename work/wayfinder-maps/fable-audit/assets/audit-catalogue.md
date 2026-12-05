@@ -25,13 +25,13 @@ This document lists the audits that I judge to be of high value for this reposit
 | `development-environment.md` | Rules, skills, guardrails, a mutation run, the flow of work | D1 to D3 |
 | `audit-catalogue.md` | This document | — |
 | `leads/` | The tables of the delegates. A row there is a place to look, not a finding | — |
-| `local-only/evidence/` | The scripts, logs, screenshots and counts. Git ignores this folder | — |
+| `~/.local/share/chronicler-evidence/fable-audit/evidence/` | The scripts, logs, screenshots and counts. This folder is outside the checkout, on this machine only | — |
 
 **Status on 2026-11-10.** Done: A2, A3, A5, B1 to B6, C2 to C7, D1 to D3. Not done: A1 (real play) and A4 (a second model) need you or credit. C1 (the value of each mechanism) needs credit.
 
 A new audit gets its own report file with a name that says what it covers. It does not go into an existing report.
 
-Note: these documents were in `tmp/fable-audit/` until 2026-11-10. They moved here by decision D5 of `../decisions.md`, because `build.py` deletes each entry under `tmp/` that is older than 30 days. The folder `local-only/` is not in git.
+Note: these documents were in `tmp/fable-audit/` until 2026-11-10. They moved here by decision D5 of `../decisions.md`, because `build.py` deletes each entry under `tmp/` that is older than 30 days. The raw evidence was in `assets/local-only/` until 2026-12-05, and is now in `~/.local/share/chronicler-evidence/fable-audit/` (`docs/agents/issue-tracker.md`).
 
 ## 2. Overview
 
@@ -67,7 +67,7 @@ These audits ask the same question as the finished audit, in places that it did 
 ### A1. Real play
 
 - **Why here.** Every story that I measured is an Autoplay run with one model. Findings 11, 12 and 14 of the finished audit can be weaker when a person plays. Every probe call went to a fake endpoint, so no real failure shape was tested: a wrong key, no credit, a rate limit, a reasoning model that uses the whole `max_tokens`.
-- **Method.** One session of 30 to 50 Actions with typed Inputs on a real Connection. Then the counts of `local-only/evidence/trial_story_stats.py` on that story.
+- **Method.** One session of 30 to 50 Actions with typed Inputs on a real Connection. Then the counts of `~/.local/share/chronicler-evidence/fable-audit/evidence/trial_story_stats.py` on that story.
 - **Proof.** The same counts as for the three trials, side by side.
 - **Needs.** Model credit, and a person who plays. Section 7, questions 1 and 2.
 

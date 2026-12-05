@@ -29,7 +29,7 @@ Source: `/retro` 2026-11-02, the session of layout-trials ticket 11 (`work/wayfi
 Source: `/retro` of the coordinator session of [Try the history in the ME format](../../layout-trials/issues/15-history-in-me-format.md).
 
 - **known** The tree held 5 changed and 14 untracked files of `work/wayfinder-maps/character-art-from-code/` from another session. `prepare_review_bundle.py --uncommitted` put them in `tooling.patch` (1174 lines, of which 400 were this ticket's).
-- **known** The coordinator wrote `tooling-lt15.patch` with `awk` and told both reviewers to ignore the other files. The comment pass used `comment_finder.py --files` with a hand-built list (`tmp/lt15/code-files.txt`).
+- **known** The coordinator wrote `tooling-lt15.patch` with `awk` and told both reviewers to ignore the other files. The comment pass used `comment_finder.py --files` with a hand-built list (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/code-files.txt`).
 - **Won't do check.** D2 lists "a review bundle holds other efforts' files (32)", with the reason "many efforts share one checkout". Option A does not fight the shared checkout. It lets a session review its own files in it. Two hand-built bundles in one day are the new evidence.
 
 ## Recurrence (2026-11-13, long-term-memory-and-state session `01a1cc56`)
@@ -39,8 +39,8 @@ Source: `/retro` of the coordinator session of [Try the history in the ME format
 ## More evidence (2026-11-28)
 
 Source: `/retro` 2026-11-28, chief-of-staff session of the unclebob-quality-tools map.
-- **known** The checkout held uncommitted work of four other efforts. Two bundles (`tmp/review/81f7462d-uncommitted`, `tmp/review/cos-final`) took the whole tree, so each reviewer brief carried a hand-made file list (`tmp/cos-scope.txt`, 39 paths) and an `awk` recipe. A `--files` option would remove this.
+- **known** The checkout held uncommitted work of four other efforts. Two bundles (`~/.local/share/chronicler-evidence/retro-issue-bucket/review/81f7462d-uncommitted`, `~/.local/share/chronicler-evidence/retro-issue-bucket/review/cos-final`) took the whole tree, so each reviewer brief carried a hand-made file list (`tmp/cos-scope.txt`, 39 paths) and an `awk` recipe. A `--files` option would remove this.
 
 ## Further evidence (2026-11-29, one-off issues 07, 12, 13 and 14)
 
-- **known** The bundle `tmp/review/i07-14` held the files of two other sessions: `build.py`, `scripts/build_history.py` and its test, `fable-audit/issues/08-…`, and `comparison-research/issues/14-browser-tests-wait-on-events.md`. Both reviewer briefs named the first four paths to ignore. The fifth was missed, and the Spec reviewer (`ae0efcf2`) reported it as scope creep. Option A would have kept it out.
+- **known** The bundle `~/.local/share/chronicler-evidence/retro-issue-bucket/review/i07-14` held the files of two other sessions: `build.py`, `scripts/build_history.py` and its test, `fable-audit/issues/08-…`, and `comparison-research/issues/14-browser-tests-wait-on-events.md`. Both reviewer briefs named the first four paths to ignore. The fifth was missed, and the Spec reviewer (`ae0efcf2`) reported it as scope creep. Option A would have kept it out.

@@ -3,7 +3,7 @@ import collections
 import json
 import re
 
-D = "/workspace/chronicler-engine/.scratch/weekly-retro-2026-11-04/assets/local-only/data"
+D = "/home/node/.local/share/chronicler-evidence/weekly-retro-2026-11-04/data"
 rows = json.load(open(f"{D}/sessions.json"))
 users = [json.loads(l) for l in open(f"{D}/user_messages.jsonl")]
 errors = [json.loads(l) for l in open(f"{D}/tool_errors.jsonl")]

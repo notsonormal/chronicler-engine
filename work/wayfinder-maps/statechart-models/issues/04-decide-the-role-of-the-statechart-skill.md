@@ -38,7 +38,7 @@ Decide with the yield of [Prototype: one TLA+ model of the gate, built from the 
 
 ### 2026-11-05: how the creator of the skill uses it
 
-The owner pointed at the practice of Lauren Tan (@poteto), the author of pstack, for her game tibo.dog. Its repo is private (the GitHub API answers 404), so the facts come from her posts, the pstack repo (commit `2776ddd2`, 2026-11-05) and one public chart. Local copies: `assets/local-only/poteto-tibo-dog-verify-skills.jpg` (her `.cursor/skills/` folder, many `verify-*` skills) and `assets/local-only/poteto-tla-autopick.jpg` (the chart).
+The owner pointed at the practice of Lauren Tan (@poteto), the author of pstack, for her game tibo.dog. Its repo is private (the GitHub API answers 404), so the facts come from her posts, the pstack repo (commit `2776ddd2`, 2026-11-05) and one public chart. Local copies: `~/.local/share/chronicler-evidence/statechart-models/poteto-tibo-dog-verify-skills.jpg` (her `.cursor/skills/` folder, many `verify-*` skills) and `~/.local/share/chronicler-evidence/statechart-models/poteto-tla-autopick.jpg` (the chart).
 
 - **She pairs the skill with two more pstack skills (known).** "best combined with /create-formal-verification-skill" (her post, 2026-10-29). `create-formal-verification-skill` writes a project-local verify skill for one area. `maintain-formal-verification-skill` brings it back in line after code changes. This repo vendored `statechart` only. Apart from `scripts/test/`, the vendored copy is the same as pstack `main` on 2026-11-05.
 - **Her method is not ours (known, from the two SKILL.md files).** The TLA+ model is "true to the code": each part points to code that a reviewer can open. It stays in the repo in a project-local skill, with a coverage record (files and functions) and a sync commit. Each property must fail once on a broken variant of the code. The maintain skill diffs the covered code from the sync commit and sorts each failure as drift or a bug.
@@ -95,7 +95,7 @@ The owner pointed at the practice of Lauren Tan (@poteto), the author of pstack,
 - **Gaps.** Report only, by kind (code bug, spec gap, test gap, doc error), in `assets/trial-log.md`. The trial lands no test and edits no spec, doc or product code.
 - **Provenance.** The two pstack skills are copied by hand from `cursor/plugins` commit `2776ddd2` (2026-11-05), with no `skills-lock.json` entry, as the six other pstack copies.
 - **The end.** Grilling ticket 09 reads the gaps of the first run, decides each gap, and decides whether `verify-gate` stays. With no data about the upkeep (owner, Q15).
-- **`tmp/`.** Done on 2026-11-05: the three TLA+ models from the code are in [`assets/00-code-models/`](../assets/00-code-models/). `tmp/statechart/` and `tmp/tla-ts-run/` are deleted. The weekly retro map keeps its own copy of both in its `assets/local-only/tmp-evidence/`.
+- **`tmp/`.** Done on 2026-11-05: the three TLA+ models from the code are in [`assets/00-code-models/`](../assets/00-code-models/). `tmp/statechart/` and `tmp/tla-ts-run/` are deleted. The weekly retro map keeps its own copy of both in its `~/.local/share/chronicler-evidence/weekly-retro-2026-11-04/tmp-evidence/`.
 - **Rejected.** Drop the skill (A). An ad-hoc aid with nothing kept (B). A spec-only audit for each trigger (C). Rule ids in doc sentences (D), and a validator that pairs invariants with scenario ids (E). A test generator only (F). Trace validation with TLC in the build (G).
 
 **The fog of the map:**

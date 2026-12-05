@@ -39,7 +39,7 @@ What held (section 5): the busy gate on every story route, the escape of story t
 - A World made from these two examples is accepted with 200. It has no Room and no Scenario.
 - A new Game on that World is accepted with 200. Its opening Narration is empty text. Its starting Room is the literal `start` (`scenario_defaults.rs`, `default_starting_room()`), and no such Room exists.
 - From then on `GET /screen` answers 500: `Failed to render visual-sidebar: Room not found: start`. The screen load fails as a whole when one part fails, so every part is empty: the header, the story log, Games, Worlds and Settings.
-- The page shows one line, "GET /screen answered 500. The screen was not updated.", and nothing else. The player cannot switch to another Game and cannot delete the World, because both controls are parts of the screen that did not load. Evidence: `local-only/evidence/shot-11-blank-dashboard-world-without-rooms.png`.
+- The page shows one line, "GET /screen answered 500. The screen was not updated.", and nothing else. The player cannot switch to another Game and cannot delete the World, because both controls are parts of the screen that did not load. Evidence: `~/.local/share/chronicler-evidence/fable-audit/evidence/shot-11-blank-dashboard-world-without-rooms.png`.
 - Two ways out exist, and the page offers neither. A restart of the server works, because the boot picks a Game of the World that the command line names. A hand-made `POST /games/5/switch` also works.
 
 **A second way to the same state (ran it, 2026-11-10 04:55).** An edit of a World's map that removes or renames a Room has the same result for every Game that stands in that Room.
@@ -312,4 +312,4 @@ A scout sorted 17 of the behaviours in this report by what a test asserts. I rea
 - `restart.sh` starts the engine copy on `127.0.0.1:39100`. `PROBE_ARGS` passes the World and the Persona.
 - `p.py` has the helpers: `post()` with the Game header, `wait()`, `script()`, a read-only `sql()`, and `st()`, which prints the Room, the present ids, `times_met` and the fired flags of each Swipe.
 - The lab World `trigger_lab` and the broken Worlds are in the probe's own copy of `data/` and in its database. They are not in the repository.
-- `/tmp` does not survive a container rebuild. Copies of the three scripts are in `local-only/evidence/probe/`.
+- `/tmp` does not survive a container rebuild. Copies of the three scripts are in `~/.local/share/chronicler-evidence/fable-audit/evidence/probe/`.

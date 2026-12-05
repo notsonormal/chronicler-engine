@@ -41,7 +41,7 @@ Done when the full `python build.py` passes and the check trial below passes.
 Run one 100-Cycle trial of `scripts/trial_setups/redmist_julian.json` (`history_tokens: 16000`) on the built change. The setup file is the only place that sets the size. Pass when:
 
 - the pack shows the history size 16,000;
-- the cuts fall as in the `lt15` trial (`tmp/lt15/new/trial-1`): about 5 cuts, the first at about Cycle 40 (corrected on resolution: this line said 7, and the reference has 5);
+- the cuts fall as in the `lt15` trial (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`): about 5 cuts, the first at about Cycle 40 (corrected on resolution: this line said 7, and the reference has 5);
 - the cached share of the Narrator-role calls is near the 86 % of that trial (a report, not a gate).
 
 This trial is also the first reference trial of this map at 16K on the new build.
@@ -68,7 +68,7 @@ Resolved on 2026-11-03. The build is done on the branch `long-term-memory` (not 
 
 **Review (known).** `/simple-after-plan`: the comment pass deleted 8 comments; the doc review gave 4 fixes; `/code-review` gave 9 fixes (the most important: `trial.py` left 16,000 in the probe DB for a later setup with no field). The full `python build.py` passes (`logs/build_20261103_220637.log`). The retro added evidence to retro issues 95 and 96.
 
-**The check trial (known).** Pack `tmp/ltm09/redmist_julian/trial-1`, against `tmp/lt15/new/trial-1`.
+**The check trial (known).** Pack `tmp/ltm09/redmist_julian/trial-1`, against `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`.
 
 | Figure | Reference | New |
 |---|---|---|

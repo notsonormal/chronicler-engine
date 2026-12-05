@@ -14,7 +14,7 @@ This ticket is the outside check of the map (map, Notes).
 
 1. **Agreement test (AFK part).**
    - Write the decided rules as one short brief.
-   - Draw a random sample of 60 comment blocks from [comment-audit.tsv](../assets/comment-audit.tsv), stratified by category. Re-extract with `tmp/comment-audit-Nov/extract.py` if the code has moved.
+   - Draw a random sample of 60 comment blocks from [comment-audit.tsv](../assets/comment-audit.tsv), stratified by category. Re-extract with `~/.local/share/chronicler-evidence/comment-audit/comment-audit-Nov/extract.py` if the code has moved.
    - Give the brief and the sample to two fresh agents that have not seen this map. Each labels every block keep, rewrite or delete.
    - The rules pass when the agents agree on at least 90 % of the blocks. Each disagreement shows a rule to sharpen.
 2. **Owner review (HITL part).**

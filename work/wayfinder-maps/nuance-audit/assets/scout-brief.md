@@ -16,7 +16,7 @@ Your work: for each job in your list, find every form the code uses, and count t
 
 ## Rules
 
-1. **Read only the copy.** The copy is `tmp/nuance-audit/snapshot-2/`. It has `src/`, `tests/`, `scripts/`, `assets/`, `styles/`, `data/`, `docs/`, `.agents/skills/` and the root files. Every path and line number that you report is a path and a line of the copy, written without the prefix (for example `src/lib.rs:7`).
+1. **Read only the copy.** The copy is `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/snapshot-2/`. It has `src/`, `tests/`, `scripts/`, `assets/`, `styles/`, `data/`, `docs/`, `.agents/skills/` and the root files. Every path and line number that you report is a path and a line of the copy, written without the prefix (for example `src/lib.rs:7`).
 2. **Search with `rg` inside the copy.** Do not run `grep -r` or `rg` from the repository root: the root has a build folder of 10 GB. Do not build, compile or run tests.
 3. **A form counts only with evidence.** Each form needs one cited place (path, line, and the exact text of that line) and a count (the number of uses, the number of files, and the search that gave the count). Say whether the count excludes unit tests (`*_tests.rs`) and `src/test_support/`.
 4. **One form is not a finding.** When a job has one form, write the job in the section "One form" with one line. This is a useful result.

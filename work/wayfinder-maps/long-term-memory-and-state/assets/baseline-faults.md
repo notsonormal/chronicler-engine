@@ -2,8 +2,8 @@
 
 Source: [Count the memory faults of the newest trial](../issues/03-baseline-faults.md), 2026-11-03.
 
-- **Story A** is `tmp/lt15/new/trial-1`: the newest story, on the build of [Try the history in the ME format](../../layout-trials/issues/15-history-in-me-format.md) (`1989d3fe`). It has 100 Cycles and 201 entries (#524 to #724).
-- **Story B** is `tmp/lt15/reference/trial-1`: the reference story of the same ticket, on `8a015b71`, before the ME format. It has 202 entries (#524 to #725).
+- **Story A** is `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`: the newest story, on the build of [Try the history in the ME format](../../layout-trials/issues/15-history-in-me-format.md) (`1989d3fe`). It has 100 Cycles and 201 entries (#524 to #724).
+- **Story B** is `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/reference/trial-1`: the reference story of the same ticket, on `8a015b71`, before the ME format. It has 202 entries (#524 to #725).
 - The work files are in `tmp/ltm03/`: `judge-A1.md`, `judge-A2.md`, `judge-B1.md`, `checked.md` and `facts-A.md`. `tmp/` is not in git.
 
 **Method.** Three `reviewer` judges used the prompt below. Two ran on A in separate sessions, and one ran on B. Each judge read the whole story with a neutral name. A fourth `reviewer` checked every finding against the story and the data, merged the two runs on A, and dropped the false findings. The coordinator spot-checked two confirmed findings (A-2.1 and A-3.5) in the story text and the World file. An `implementer` with no view of the verdicts made the fact list from the dropped entries of A.

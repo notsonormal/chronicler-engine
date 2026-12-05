@@ -10,7 +10,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 CALLS = HERE.parent / "scene-entries-build" / "writer-calls.jsonl"
-TRIAL = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/workspace/chronicler-engine/tmp/ltm17/redmist_julian/trial-1")
+TRIAL = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/home/node/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/redmist_julian/trial-1")
 ROOT = HERE.parents[4]
 
 # The Message each cut's entries are saved with, from the "Scene entries written here" lines of pack.md.

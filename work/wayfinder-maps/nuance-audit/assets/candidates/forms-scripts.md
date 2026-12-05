@@ -1,6 +1,6 @@
 # Forms report: scripts, build and lints
 
-Scope: the copy at `tmp/nuance-audit/snapshot-2/`. Every path and line below belongs to that copy, written without the prefix. Group: "scripts, build and lints".
+Scope: the copy at `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/snapshot-2/`. Every path and line below belongs to that copy, written without the prefix. Group: "scripts, build and lints".
 Count basis: every count gives the `rg` command that produced it. Unless a job says otherwise, the count covers every `scripts/*.py`, `build.py`, `src/` and `tests/` file, with no test exclusion, because the jobs here are about tooling, not about production code. Where a job excludes `*_tests.rs` or `src/test_support/`, the job says so.
 Neutral evidence only. No form is judged, and no fix is proposed.
 

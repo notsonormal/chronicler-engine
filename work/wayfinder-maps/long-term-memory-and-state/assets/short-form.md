@@ -14,7 +14,7 @@ Source: [Measure a short form of the story memory](../issues/18-short-form-memor
 
 ## What I ran
 
-From the repo root. The tool reads the key itself. `tmp/lt15/new/trial-1` is story A.
+From the repo root. The tool reads the key itself. `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1` is story A.
 
 ```bash
 T=work/wayfinder-maps/long-term-memory-and-state/assets/memory_test.py

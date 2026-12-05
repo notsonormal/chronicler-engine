@@ -154,7 +154,7 @@ python build.py test-pattern "test_create_game_with_world_key" --test-target htt
 python3 ../../ambition-audit/02-delete-half/count_lines.py . > /tmp/l.json && python3 ../../ambition-audit/02-delete-half/summ.py /tmp/l.json
 ```
 
-On a clean checkout of `d0c84fc1`: `git apply tmp/ambition-audit/02-delete-half/cumulative.patch`, then the same commands.
+On a clean checkout of `d0c84fc1`: `git apply ~/.local/share/chronicler-evidence/issues/40/ambition-audit/02-delete-half/cumulative.patch`, then the same commands.
 
 ## Review corrections applied
 

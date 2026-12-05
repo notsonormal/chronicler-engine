@@ -95,7 +95,7 @@ A candidate is one JSON file: `name`, `schedule` (`once` or `each_cut`), `positi
 
 ## 5. Contradictions and gaps
 
-1. **The cut figures come from two packs.** The ticket says "5 or 6 cuts ... the first at about Cycle 41" and cites `tmp/ltm09/redmist_julian/trial-1`. (`issues/05` Context; `issues/09` Answer) The test's cut points come from story A (`tmp/lt15/new/trial-1`), which has **5** cuts, the first at #611, dropping 25, 20, 22, 24 and 23 entries. (`MT` "The result"; `BF` "The fact list") So a candidate writes 5 memories.
+1. **The cut figures come from two packs.** The ticket says "5 or 6 cuts ... the first at about Cycle 41" and cites `tmp/ltm09/redmist_julian/trial-1`. (`issues/05` Context; `issues/09` Answer) The test's cut points come from story A (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`), which has **5** cuts, the first at #611, dropping 25, 20, 22, 24 and 23 entries. (`MT` "The result"; `BF` "The fact list") So a candidate writes 5 memories.
 2. **C2 and C3 do not run in the tool as it stands.** The ticket says the test "changes only a `<StoryMemory>` block". True of the request, not of the tool: such memories "need a new schedule in `Memories.for_call`". (`MT` "How to add a candidate")
 3. **The draft's record for held entries cannot be scored by the test**, which keeps only questions the history cannot answer. (`MT` step 5) The map may intend this, but a test-led choice cannot see the draft's main new part.
 4. **The map's check is insensitive to what the test scores.** Each checked count is 5 or less with kind 1 at 0, so one judge run per side "cannot show a change of any one kind on its own". (`BF` "Summary") **inferred**: a candidate can win the test and move no number.

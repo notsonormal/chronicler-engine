@@ -9,7 +9,7 @@ A decided set of changes to the comment rules: the `## Code comments` section of
 
 ## Notes
 
-- **Origin (owner, 2026-11-21).** The November comment audit: [report](assets/REPORT.md), with one labelled row per comment block in [comment-audit.tsv](assets/comment-audit.tsv). The full working files are in `tmp/comment-audit-Nov/`, which git ignores.
+- **Origin (owner, 2026-11-21).** The November comment audit: [report](assets/REPORT.md), with one labelled row per comment block in [comment-audit.tsv](assets/comment-audit.tsv). The full working files are in `~/.local/share/chronicler-evidence/comment-audit/comment-audit-Nov/`, outside the checkout.
 - **What the audit found (known).** 3,454 comment blocks. 2 are Stale, 2 are Excuse and 173 are Tautology. 840 are labelled Decision Record, but a sample shows that about 550–600 of those are real. The rest are machine-read tags (`SCENARIO`, `CASE`), module summaries, test-intent notes and behaviour docs.
 - **Main finding (inferred).** The rules cause most of the tautologies. The enum-variant doc guardrail (`check_enum_variant_docs`) and the module-summary rule each force a comment where the code already says enough.
 - **Plan only, with one exception (owner, charting).** Every ticket decides, except [Fix the four bad comments](issues/01-task-fix-the-four-bad-comments.md). That ticket does the work, because the fixes need no decision.

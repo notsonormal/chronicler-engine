@@ -11,7 +11,7 @@ Each change that the owner accepted in the audit of 2026-11-10 is in place and `
 
 - **Origin.** A whole-product audit at commit `b0c8fe41`: five reports, a list of 32 questions, and a grilling session of five rounds on those questions (owner, 2026-11-10).
 - **The decisions** are in [decisions.md](decisions.md), D1 to D31. A ticket names the decisions that it puts in place.
-- **The reports** are in `assets/`. Start with [the questions](assets/questions-for-the-owner.md). The raw evidence is in `assets/local-only/evidence/`, which git ignores.
+- **The reports** are in `assets/`. Start with [the questions](assets/questions-for-the-owner.md). The raw evidence is in `~/.local/share/chronicler-evidence/fable-audit/evidence/`, outside the checkout.
 - **How a finding was proved.** A report marks each finding "ran it" (on a probe server with a scripted model), "read it" (in the source), "measured" (in stored trials) or "scout only". Trust them in that order.
 - **Autoplay only.** Every story finding comes from Autoplay, where the model writes the Inputs of the Persona. No person played a session for the audit (D16).
 - **Shared ground with the invariant audit.** [That map](../invariant-audit/map.md) owns its 53 findings. The owner let four of them go ahead here (D7 e). Ticket 02 names them and their tickets there.

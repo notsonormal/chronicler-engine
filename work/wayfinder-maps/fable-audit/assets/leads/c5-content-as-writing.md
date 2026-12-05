@@ -1,6 +1,6 @@
 # C5 — The shipped content as prompt material and as fiction material
 
-Scope: `data/worlds/redmist_estate/{world,map}.json`, the five cards in `data/characters/redmist_estate/`, `data/personas/julian.json`, the presets in `data/prompt_presets/`. Evidence: three 100-Cycle runs. L = `tmp/ltm09/redmist_julian/trial-1`, N = `tmp/lt15/new/trial-1`, R = `tmp/lt15/reference/trial-1`. All three use `system_default`, `impersonate_default`, `quantifier_default`, deepseek-v4.1-flash, third person past. Entry numbers are indexes into `story.json` (0 = the opening). Counts come from scripts over `story.json` (known, unless marked).
+Scope: `data/worlds/redmist_estate/{world,map}.json`, the five cards in `data/characters/redmist_estate/`, `data/personas/julian.json`, the presets in `data/prompt_presets/`. Evidence: three 100-Cycle runs. L = `tmp/ltm09/redmist_julian/trial-1`, N = `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`, R = `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/reference/trial-1`. All three use `system_default`, `impersonate_default`, `quantifier_default`, deepseek-v4.1-flash, third person past. Entry numbers are indexes into `story.json` (0 = the opening). Counts come from scripts over `story.json` (known, unless marked).
 
 Labels: **known** = checked in the files or the runs. **inferred** = reasoned from the evidence, not tested. **guessed** = no evidence.
 

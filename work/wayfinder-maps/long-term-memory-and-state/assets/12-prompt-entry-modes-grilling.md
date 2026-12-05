@@ -48,7 +48,7 @@ Each fact has a label: **known** (read in the code, the data or a stored file), 
 
 ### 1.4 The stored stories (three 100-Cycle trials of `redmist_julian`)
 
-Counts are entries of about 200, from `tmp/lt15/judge/story-X.md`, `story-Y.md` and `tmp/ltm09/redmist_julian/trial-1/story.json` (the reference trial).
+Counts are entries of about 200, from `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/story-X.md`, `story-Y.md` and `tmp/ltm09/redmist_julian/trial-1/story.json` (the reference trial).
 
 | Story | Entries with the Character present (Carla, Gabriella, Jezebel, Lisette, Louise) | Entry at which she is first present (of about 200) |
 |---|---|---|

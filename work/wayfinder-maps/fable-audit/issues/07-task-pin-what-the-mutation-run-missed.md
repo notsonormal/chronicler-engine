@@ -55,7 +55,7 @@ A mutant is one small change to the code, such as `<` to `<=`, or a function bod
 
 ## What already exists
 
-- The lists of the run: `assets/local-only/evidence/mutants/<part>/mutants.out/missed.txt` (git-ignored, on the machine of the audit). The command to repeat it: `assets/local-only/evidence/mutants/run_shards.sh`.
+- The lists of the run: `~/.local/share/chronicler-evidence/fable-audit/evidence/mutants/<part>/mutants.out/missed.txt` (on the machine of the audit only). The command to repeat it: `~/.local/share/chronicler-evidence/fable-audit/evidence/mutants/run_shards.sh`.
 - `work/wayfinder-maps/unclebob-quality-tools/assets/03-mutation-engines.md`: the method and its rules.
 
 ## Comments

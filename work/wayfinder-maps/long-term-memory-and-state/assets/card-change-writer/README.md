@@ -8,7 +8,7 @@ Labels: **known** (measured or read), **inferred** (follows from known facts), *
 
 [`card_changes.py`](../card_changes.py) sits beside the memory test tool and uses its model client, its pack reader and its scene entry reader. It reads the minimal cards of ticket 10 from [`card_probe_cards.json`](../card_probe_cards.json) and the Persona card from `data/personas/`.
 
-At each history cut of story A (`tmp/lt15/new/trial-1`, cuts at #549, #569, #591, #615 and #638), a writer reads:
+At each history cut of story A (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`, cuts at #549, #569, #591, #615 and #638), a writer reads:
 
 - the Messages that leave the history, at most one history space of them (16,000 tokens);
 - the current cards of the five Characters and the Persona, with only the fields that can change: the role sentence at the head of `description`, `scenario`, `secrets` and the relationship lines;
@@ -31,11 +31,11 @@ The runner applies the changes of an answer in order to a copy of the current ca
 
 ## The commands of the paid runs
 
-Run from the root of a checkout that holds `tmp/lt15/new/trial-1`, or give its path with `--pack`. The tool reads `OPENCODE_GO_API_KEY` from the environment, or else from `.env` at the root of the checkout that holds the script. It never prints or stores the key. It sends `deepseek-v4.1-flash` on OpenCode Go, temperature 0 and `reasoning_effort: none`, as the memory test does.
+Run from the root of a checkout that holds `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`, or give its path with `--pack`. The tool reads `OPENCODE_GO_API_KEY` from the environment, or else from `.env` at the root of the checkout that holds the script. It never prints or stores the key. It sends `deepseek-v4.1-flash` on OpenCode Go, temperature 0 and `reasoning_effort: none`, as the memory test does.
 
 ```bash
 T=work/wayfinder-maps/long-term-memory-and-state/assets
-P=tmp/lt15/new/trial-1
+P=~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1
 python3 $T/card_changes.py run $T/candidates/card_changes_separate.json --runs 3 --pack $P
 python3 $T/card_changes.py run $T/candidates/card_changes_joint.json --runs 3 --pack $P
 python3 $T/card_changes.py report tmp/ltm24/card_changes_separate-r{1,2,3} tmp/ltm24/card_changes_joint-r{1,2,3} --pack $P

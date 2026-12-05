@@ -16,7 +16,7 @@
    },
     "bash": {
       "*": "allow",
-      "git reset --hard": "deny",
+      "git reset --hard *": "deny",
       "timeout": {
         "action": "deny",
         "reason": "Do not use the timeout command. Set the timeout parameter of the bash tool instead"
@@ -24,27 +24,7 @@
       "timeout *": {
         "action": "deny",
         "reason": "Do not use the timeout command. Set the timeout parameter of the bash tool instead"
-      },
-      "grep * . *": {
-        "action": "deny",
-        "reason": "Repo-root grep walks target/ (~10 GB) and hangs. Use rg (skips target/ via .gitignore) or grep a subdirectory such as src/ or tests/"
-      },
-      "grep * ./ *": {
-        "action": "deny",
-        "reason": "Repo-root grep walks target/ (~10 GB) and hangs. Use rg (skips target/ via .gitignore) or grep a subdirectory such as src/ or tests/"
-      },
-      "grep * /workspace/chronicler-engine *": {
-        "action": "deny",
-        "reason": "Repo-root grep walks target/ (~10 GB) and hangs. Use rg (skips target/ via .gitignore) or grep a subdirectory such as src/ or tests/"
-      },
-      "grep * /workspace/chronicler-engine/ *": {
-        "action": "deny",
-        "reason": "Repo-root grep walks target/ (~10 GB) and hangs. Use rg (skips target/ via .gitignore) or grep a subdirectory such as src/ or tests/"
-      },
-      "find / *": {
-        "action": "deny",
-        "reason": "find / walks target/ (~10 GB) and hangs. Use rg (skips target/ via .gitignore) or find a subdirectory such as src/ or tests/"
-      }    
+      }
     }
   }
 }

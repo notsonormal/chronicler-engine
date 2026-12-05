@@ -41,7 +41,8 @@ A one-off issue has no `Status:` line. Its folder is its status. `triage-labels.
 
 - A map's `Status:` line is under its `Labels:` line, or under its title when it has no `Labels:` line.
 - Assets that a map or a ticket links are in `work/wayfinder-maps/<map>/assets/`. Assets that a one-off issue links are in `work/issues/assets/`.
-- A map keeps a file that stays on this machine in its `assets/local-only/` folder, for example raw data or large trial output. Git ignores that folder, and `rg` skips it, so cite each file in it by its path.
+- Evidence is a file that stays on this machine, for example raw data or large trial output. A map keeps its evidence in `~/.local/share/chronicler-evidence/<map>/`, and a one-off issue in `~/.local/share/chronicler-evidence/issues/<NN>/`. A wiki page that needs evidence names the map or one-off issue that keeps it. Cite each file by its full path. Large files inside the checkout make each search that does not read `.gitignore` slow.
+- Evidence expires 30 days after its owner closes. The full gate then removes it, from the main checkout only. `python scripts/evidence.py` lists each evidence folder with its owner and the date it expires. A folder with no owner stays until someone gives it an owner or deletes it.
 - Comments go at the bottom, under a `## Comments` heading. A ticket's resolution goes under `## Answer`, and a map's under `## Decisions so far`.
 - The gate step `validate-work-records` checks that each link of a live record resolves. It also checks that each backticked `work/` path in `AGENTS.md`, `docs/` and `.agents/skills/` exists. Assets and `work/_closed/` are history and are not checked.
 

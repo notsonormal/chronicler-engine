@@ -84,7 +84,7 @@ I found no decision to keep the target dirs inside the checkout. I searched `wor
 
 ## Permission rules
 
-Counts come from `assets/local-only/data/tool_errors.jsonl` (the extract of 2026-10-28 to 2026-11-04). The tooling findings report 42 and 23 for two of them. I do not know the cause of the gap (guessed: a different window).
+Counts come from `~/.local/share/chronicler-evidence/weekly-retro-2026-11-04/data/tool_errors.jsonl` (the extract of 2026-10-28 to 2026-11-04). The tooling findings report 42 and 23 for two of them. I do not know the cause of the gap (guessed: a different window).
 
 | Rule (exact glob) | Denials | After the move | Reason |
 |---|---|---|---|

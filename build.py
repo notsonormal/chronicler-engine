@@ -115,6 +115,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
 import build_history  # noqa: E402
 import build_report  # noqa: E402
 import build_slot  # noqa: E402
+import evidence  # noqa: E402
 import live_use  # noqa: E402
 import target_dir  # noqa: E402
 import target_seed  # noqa: E402
@@ -1158,6 +1159,7 @@ def _gate_tail():
     project_root_tmp = Path(__file__).resolve().parent.parent / "tmp"
     engine_tmp = Path("tmp")
     clean_tmp_dirs([project_root_tmp, engine_tmp], max_age_days=30)
+    evidence.clean_expired_evidence(lambda line: log_status(f"  {line}"))
 
 
 def _step_extra_args(spec: StepSpec, args) -> list[str] | None:

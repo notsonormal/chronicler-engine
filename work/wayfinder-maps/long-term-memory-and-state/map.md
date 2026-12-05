@@ -74,7 +74,7 @@ Long play keeps the facts that left the history, the time that passed, and what 
 - **Skills.** `/research` for a research ticket, `/grilling` and `/domain-modeling` for a grilling ticket, `/prototype` for a prototype ticket, `/chronicler-ui-investigator` for a probe server, `/impeccable` for the dashboard, and `/simple-after-plan` for a build ticket. Read `docs/diataxis/reference/narrative/prompt_system.md`, `docs/diataxis/explanation/prompt_system_design.md` and `docs/diataxis/reference/narrative/agent_system.md` first.
 - **Sources. Start from these; do not redo them.**
   - From Prompt flexibility: [how other tools keep long-term memory](../prompt-flexibility/assets/long-term-memory.md), [how other tools keep long-term state](../prompt-flexibility/assets/long-term-state.md), and [prompt caching](../prompt-flexibility/assets/prompt-caching.md).
-  - From Layout trials: [the inconsistencies of two trial stories](../layout-trials/assets/story-inconsistencies.md), [the judge prompt of the pilot](../layout-trials/assets/judge-prompt-pilot.md), and the judge prompt and verdicts of ticket 15 (`tmp/lt15/judge/`).
+  - From Layout trials: [the inconsistencies of two trial stories](../layout-trials/assets/story-inconsistencies.md), [the judge prompt of the pilot](../layout-trials/assets/judge-prompt-pilot.md), and the judge prompt and verdicts of ticket 15 (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/`).
 
 ## Decisions so far
 
@@ -139,7 +139,7 @@ Long play keeps the facts that left the history, the time that passed, and what 
 - **The other fault kinds of the judge pilot** (owner, charting: the scope is the three memory faults).
   - A fact that the model contradicted while it was in the prompt (section 2): the attention of the model. Layout trials accepts it ("The model is good enough").
   - Our data (section 3). Section 4, the short entry of an absent Character, moved into scope on 2026-11-03 ([Decide the structure of a Character card and who knows each part](issues/10-card-structure.md)).
-  - The wrong Room or the wrong Characters present in a State line. Known size: 14 to 20 runs in one story (`tmp/lt15/judge/`). It is a fault of the Quantifier, not of memory.
+  - The wrong Room or the wrong Characters present in a State line. Known size: 14 to 20 runs in one story (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/`). It is a fault of the Quantifier, not of memory.
 - The authoring of the World, the cards and the presets. Exception (owner, 2026-11-03): a build ticket may move existing card and World text into new fields, add keys, and remove names from always-on text. It writes no new card prose.
 - **A separate story clock** (owner, 2026-11-22). [Decide how the story keeps its time](issues/06-story-clock.md) is closed with no grilling: the owner does not think it is important. A memory entry and a world fact still hold a story time.
 - **Authoring cards and lore entries in the dashboard** (owner, 2026-11-03). Authors edit the data files, as today.

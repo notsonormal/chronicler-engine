@@ -1,9 +1,9 @@
 # Check trial of ticket 17: the scene entries on 100 Cycles
 
 Build: the uncommitted tree of branch `long-term-memory-2` (DB migrated to v35, table `scene_entries` present).
-Setup: `tmp/ltm17/redmist_julian.json` (`history_tokens` 16000, 100 Cycles, "Go check" Connection for every role).
-Pack: `tmp/ltm17/redmist_julian/trial-1/` (`pack.md`, `calls/`, `calls.jsonl`, `story.json`).
-Reference: `tmp/ltm09/redmist_julian/trial-1`. Side by side: `tmp/ltm17/compare.md`.
+Setup: `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/redmist_julian.json` (`history_tokens` 16000, 100 Cycles, "Go check" Connection for every role).
+Pack: `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/redmist_julian/trial-1/` (`pack.md`, `calls/`, `calls.jsonl`, `story.json`).
+Reference: `tmp/ltm09/redmist_julian/trial-1`. Side by side: `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/compare.md`.
 Run: 100 of 100 Cycles, stop reason `budget`, 0 restarts, 1181 s, 3,420,787 tokens, no stuck Job.
 
 Epistemic labels: **known** = read from the pack, the DB or the call records. **Inferred** = a reading of known facts.
@@ -71,9 +71,9 @@ Other numbers: all calls 79.8 % cached (reference 80.1 %); wall time 1181 s agai
 - **Repeated `others` key:** the one failure cause, and the error text hides it (b).
 - **Entry length:** 13 of 36 entries are over 150 words (c, d).
 - **Server:** no restart, no stuck Job, no ERROR line, 2 WARN lines (the two writer failures). The Game ended with no failure (`game_failure: null`). The one `event-narration` call and the 99 Narration calls are all fine (0 failed calls apart from the writer).
-- **My own side effect:** `python scripts/trial.py compare` writes `compare.md` next to its first pack, so it **overwrote `tmp/ltm09/redmist_julian/compare.md`** (scratch, git-ignored). The new compare is also at `tmp/ltm17/compare.md`. The old ltm09 compare file is gone.
+- **My own side effect:** `python scripts/trial.py compare` writes `compare.md` next to its first pack, so it **overwrote `tmp/ltm09/redmist_julian/compare.md`** (scratch, git-ignored). The new compare is also at `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/compare.md`. The old ltm09 compare file is gone.
 - `scripts/trial.py` printed `Hosts: ?` in the pack summary. I did not look into it.
-- Before the run I copied the probe DB to `tmp/ltm17/chronicler_3001.pre-v35.db` (a backup from before the migration).
+- Before the run I copied the probe DB to `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/chronicler_3001.pre-v35.db` (a backup from before the migration).
 
 ## Evidence: scene entries from the pack
 

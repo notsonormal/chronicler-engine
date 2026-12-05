@@ -14,7 +14,7 @@ Make the memory test: a tool that scores a memory candidate on stored trial stor
 - **Inputs.**
   - The fact list of [Count the memory faults of the newest trial](03-baseline-faults.md).
   - The benchmark methods of [Find what is known about long-term memory for LLMs, and what is still open](02-llm-memory-research.md), point 2.
-- **The stored stories (known).** `tmp/lt15/new/trial-1` is the newest. Older ones are `tmp/lt15/reference/trial-1`, `tmp/lt01/redmist_julian/trial-1` and `tmp/lt03/redmist_julian/trial-1`. Each pack holds `story.json`, `calls.jsonl` and the stored request of each call under `calls/`. `scripts/trial.py` reads them (`export`, `compare`).
+- **The stored stories (known).** `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1` is the newest. Older ones are `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/reference/trial-1`, `tmp/lt01/redmist_julian/trial-1` and `tmp/lt03/redmist_julian/trial-1`. Each pack holds `story.json`, `calls.jsonl` and the stored request of each call under `calls/`. `scripts/trial.py` reads them (`export`, `compare`).
 - **The model.** `deepseek-v4.1-flash` on OpenCode Go, the model of every trial (map Notes).
 - **The key (known constraint).** An agent may not read `.env` files, or read or print a key. The probe server loads `.env` itself, and no engine route sends a free prompt to a Connection. Ask the owner how the test reaches the model before you build that part. Offer these options:
   - (a) the owner exports the key into the shell that runs the test;

@@ -11,10 +11,10 @@ How many of the three memory faults does the newest trial story have? Which fact
 ## Context
 
 - The three memory faults (map Notes) are sections 1, 5 and 6 of [the inconsistencies of two trial stories](../../layout-trials/assets/story-inconsistencies.md): a fact that had left the history, no story clock, and who knows what.
-- **The newest story (known).** `tmp/lt15/new/trial-1` is the trial of the build of [Try the history in the ME format](../../layout-trials/issues/15-history-in-me-format.md). It has 100 Cycles and 201 entries. Five history cuts dropped 114 entries by the end. Its copy for a judge is `tmp/lt15/judge/story-Y.md`, and that copy keeps the "history holds" line of each entry.
-- **A first count exists (known).** The judges of ticket 15 used a prompt with 11 fault kinds (`tmp/lt15/judge/prompt.md`). For the three memory faults they counted:
-  - story Y (the newest story): 1, 4 and 6 (`tmp/lt15/judge/judge-Y.md`);
-  - story X (`tmp/lt15/reference/trial-1`, the code before the ME format): 3, 2 and 3 (`judge-X.md`).
+- **The newest story (known).** `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1` is the trial of the build of [Try the history in the ME format](../../layout-trials/issues/15-history-in-me-format.md). It has 100 Cycles and 201 entries. Five history cuts dropped 114 entries by the end. Its copy for a judge is `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/story-Y.md`, and that copy keeps the "history holds" line of each entry.
+- **A first count exists (known).** The judges of ticket 15 used a prompt with 11 fault kinds (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/prompt.md`). For the three memory faults they counted:
+  - story Y (the newest story): 1, 4 and 6 (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/judge-Y.md`);
+  - story X (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/reference/trial-1`, the code before the ME format): 3, 2 and 3 (`judge-X.md`).
 
   A prompt with 11 kinds can miss cases of one kind (guessed).
 - **The judge method.** [Decide how to read an output trial](../../layout-trials/issues/05-read-an-output-trial.md): a `reviewer` subagent reads the whole story alone, with neutral names. The coordinator checks the findings against the story and the data before the owner reads them.

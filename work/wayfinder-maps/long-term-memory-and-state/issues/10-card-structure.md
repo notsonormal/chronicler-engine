@@ -18,7 +18,7 @@ Which kinds of text does a Character card hold? How does a prompt label who know
   - The World's `global_rules` holds a second cast list, with one line for each Character, in every call.
   - The Impersonate call drops only the Persona layer (`src/application/prompting/assembler.rs`). So it gets the full card of every Character present, with her internals.
   - The Quantifier and Options prompts read the `description` of the Characters.
-  - A Narration reads the Characters present of the Swipe state before it (`src/application/pipeline/job.rs`). So the Narration in which a Character enters has only her short entry. The stored call `tmp/lt15/new/trial-1/calls/01060-event-narration.md` shows it: the "Gabriella Introduction" event Narration had only Carla in `<CharactersPresent>`.
+  - A Narration reads the Characters present of the Swipe state before it (`src/application/pipeline/job.rs`). So the Narration in which a Character enters has only her short entry. The stored call `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1/calls/01060-event-narration.md` shows it: the "Gabriella Introduction" event Narration had only Carla in `<CharactersPresent>`.
 - **The text is mixed today (known).** Gabriella's `summary` ends "plans to seduce Julian to keep her luxurious lifestyle", in every call. Her `scenario` mixes public facts (Bernard's widow, left out of the will) with internals (she cut contact with her family; "Goals: … she plans to seduce {{user}}").
 - **A sketch of the kinds (coordinator, 2026-11-03, not decided).**
 
@@ -31,7 +31,7 @@ Which kinds of text does a Character card hold? How does a prompt label who know
   Open: a fourth kind, story facts that no Character knows yet (a World secret). It probably belongs to the World or to a lore entry ([12](12-prompt-entry-modes.md)), not to a card.
 - **The faults that this ticket targets.**
   - Card leaks. 3 of the 8 checked who-knows-what faults of [Count the memory faults of the newest trial](03-baseline-faults.md) (A-3.3, A-3.4, B-3.3). Two of the leaked facts, Louise's surname and Lisette's decade of service, are in the short entries since `dfc11a70` (2026-11-02). So every call holds them.
-  - The short entry of an absent Character (section 4 of [the inconsistencies of two trial stories](../../layout-trials/assets/story-inconsistencies.md)). 2 in the pilot story Q, before the data fix. 0 and 1 (low confidence) in the lt15 stories X and Y (`tmp/lt15/judge/`). Judge X: the absent Characters "are almost never mentioned, so there was little chance for this fault".
+  - The short entry of an absent Character (section 4 of [the inconsistencies of two trial stories](../../layout-trials/assets/story-inconsistencies.md)). 2 in the pilot story Q, before the data fix. 0 and 1 (low confidence) in the lt15 stories X and Y (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/`). Judge X: the absent Characters "are almost never mentioned, so there was little chance for this fault".
   - The entry Narration with only the short entry (the mechanism above). Count unknown.
 - **The evidence on labels (known, [LLM memory research](../assets/llm-memory-research.md), section 4).** The Curse of Knowledge preprint: a prompt that tells the model to keep to what a Character can perceive cut leaks by 64.7 % on average, and it also dropped content that the Character was allowed to use. A view built outside the model cut leaks to 0. A change of the input layout alone changed the leak rate a lot. The scenes were short templates. So the label needs the measure of [Make the card probe](11-card-probe.md).
 - **Hiding still fits one call (coordinator, 2026-11-03).** The Impersonate call plays only Julian. For it, a view built outside the model is simple: the public facts of the other Characters and Julian's own internals.
@@ -56,7 +56,7 @@ A resolution with:
 
 Round 1 (owner, 2026-11-04):
 
-- Known: the leak A-3.3 came from the Impersonate call `tmp/lt15/new/trial-1/calls/01210-impersonate.md`, which had Lisette's full card and summary.
+- Known: the leak A-3.3 came from the Impersonate call `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1/calls/01210-impersonate.md`, which had Lisette's full card and summary.
 - Levels: three levels and a writing guide. *Seen* (what anyone sees on meeting her), *known to the cast* (true facts that the other Characters know, the Persona learns them in play), *only her* (internals). Owner: "known to the cast" is coarse; the model must infer from the context and the story who knows it.
 - Relationship lines: *only her*. They are her view and drive her behaviour. The model can infer how others see her from that behaviour.
 - Narration: owner correction. The narrator knows an internal whether or not a Narration writes it, and it decides whether Julian knows it. A written internal does not by itself give it to Julian.
@@ -111,7 +111,7 @@ The build also drops Carla's line "Carla will never speak for {{user}} under any
 
 > A card is the author's view of one Character. She knows her own card. Another Character knows only what the World rules state, what she saw, and what she learned in the story. Other Characters do not know her secrets until they learn them in the story. {{user}} starts with the World rules and his own card only.
 
-The last sentence fixes the class of the confirmed card leaks (A-3.3, A-3.4, B-3.3): Julian used Lisette's years of service and Louise's surname from the cards. Known: A-3.3 came from the Impersonate call `tmp/lt15/new/trial-1/calls/01210-impersonate.md`, which had Lisette's full card. The Impersonate preset already says "Do not act on information {{user}} could not have". So a rule in the preset alone did not hold on this model. The probe tests the rule text in the card block.
+The last sentence fixes the class of the confirmed card leaks (A-3.3, A-3.4, B-3.3): Julian used Lisette's years of service and Louise's surname from the cards. Known: A-3.3 came from the Impersonate call `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1/calls/01210-impersonate.md`, which had Lisette's full card. The Impersonate preset already says "Do not act on information {{user}} could not have". So a rule in the preset alone did not hold on this model. The probe tests the rule text in the card block.
 
 **Text that changes in play.** A Character memory ([Choose the memory candidates to try](05-memory-candidates.md)) and a card change ([Decide what a card change of one Game holds and who writes it](07-card-change.md)) record whose they are, the same as a card. The rule "she knows her own card" covers them. A card change can change `secrets` like any other field.
 

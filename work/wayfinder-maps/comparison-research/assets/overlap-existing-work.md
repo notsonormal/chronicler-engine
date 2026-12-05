@@ -294,7 +294,7 @@ Ideas: W-28, W-29, W-78 to W-81, W-83, W-84, V-50, V-89.
 
 - [Write the build plan for the engine changes](../../prompt-flexibility/issues/09-build-plan.md) — resolved — **Same idea** (W-28): the design is written before the engine tickets are cut.
 - [Write the build plan of the response](../../../_closed/rust-rebuild-build/issues/27-write-the-build-plan-of-the-response.md) — closed — **Same idea** (W-78, W-80): the plan is checked by a reviewer subagent before the work starts (`:37`).
-- [Build the scene entries](../../long-term-memory-and-state/issues/17-build-scene-entries.md) — resolved — **Same idea** (W-79): "Write a short plan under `tmp/ltm17/plan.md`... If a decision above does not fit the code, stop and report it before you build" (`:31`).
+- [Build the scene entries](../../long-term-memory-and-state/issues/17-build-scene-entries.md) — resolved — **Same idea** (W-79): "Write a short plan under `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/plan.md`... If a decision above does not fit the code, stop and report it before you build" (`:31`).
 - [State machines next map](../../state-machines-next/map.md) — open — **Same idea** (W-84): "Plan, don't do. The tickets make decisions. The work goes to `work/issues/pending/`" (`map.md:14`).
 - [Decide the direction of the Game tab](../../dashboard-design/issues/03-choose-the-direction.md) — open — **Same idea** (W-81): options are scored before one is chosen and built.
 - **No match found** for V-50 ("ask who it is for"). Search terms: "who it is for", "the reader", "audience".

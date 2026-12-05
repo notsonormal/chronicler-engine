@@ -9,7 +9,7 @@ The main points:
 - **The method finds sites.** 144 of the 202 blocks (71%) point at one of the 23 sites. Only 9 blocks repeat the code, which is the kind that `chronicler-comment-fixer` removes today.
 - **Three sites hold most of the comment text.** The suppression of `.expect()` (S01), old stored data (S05) and JSON columns (S21) have 85 of the 144 blocks. S01 and S05 have 84 of the 207 plain comment lines. A decision on these two removes about 40% of the plain comments.
 - **Every reading is inferred, and half of them have no second reader behind them.** A second agent classified 30 blocks with no sight of my work. It agreed on the class for 26. For the blocks of my sites, it saw more than one possible action for 10 of 20. So 5 sites have support from a second reader, and 7 sampled sites do not (section 7).
-- **The pilot changed nothing.** It wrote files under `tmp/nuance-audit/` only. No code, comment, rule or skill changed.
+- **The pilot changed nothing.** It wrote files under `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/` only. No code, comment, rule or skill changed.
 
 Words I use in this report:
 
@@ -268,7 +268,7 @@ I do not recommend extending the comment method to all 667 doc blocks now. The p
 
 ## 9. Files
 
-All under `tmp/nuance-audit/`, which git ignores.
+All under `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/`, outside the checkout.
 
 | File | Content |
 |---|---|

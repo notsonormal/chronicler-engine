@@ -16,7 +16,7 @@ The audit found three gaps ([report](../assets/REPORT.md), "Gaps in the comment-
 2. **The change-word list catches the wrong things.**
    - It flags "no longer", which here usually describes runtime state ("a Message that is no longer the last one"): about 20 false hits.
    - It misses `old`, `legacy`, `ticket`, `TODO`, `previously`, `temporary` and `eventually`, which found the real problems.
-3. **No stale-reference check.** The audit found both Stale comments and the dead exemption entries by checking that each backticked path or identifier in a comment still exists (`tmp/comment-audit-Nov/ref-check.tsv` shows the method). Decide where this check lives:
+3. **No stale-reference check.** The audit found both Stale comments and the dead exemption entries by checking that each backticked path or identifier in a comment still exists (`~/.local/share/chronicler-evidence/comment-audit/comment-audit-Nov/ref-check.tsv` shows the method). Decide where this check lives:
    - a finder flag
    - a guardrail that runs every build, like the existing `STALE_WORK_PATH` check in `scripts/validate_work_records.py`
    - both

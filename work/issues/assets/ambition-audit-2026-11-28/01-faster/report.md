@@ -235,9 +235,9 @@ Per turn (inferred): 4–8 commits × 2.4 ms is about 15 ms, and 4 screen loads 
    ```bash
    cd tmp/ambition-wt/faster; git apply ../../ambition-audit/01-faster/B2-B3-stream-and-client-probe.patch
    python build.py run -- --port 3105 --host 127.0.0.1   # once, to build and link .env; then stop it
-   tmp/ambition-audit/01-faster/b1/server.sh probe CHRONICLER_PROBE_STREAM=1 CHRONICLER_PROBE_REUSE=1
-   python3 tmp/ambition-audit/01-faster/b1/turn_timeline.py http://127.0.0.1:3105 "I look around." /tmp/t.json
-   python3 tmp/ambition-audit/01-faster/b1/calls.py   # first content vs total, client build time
+   ~/.local/share/chronicler-evidence/issues/40/ambition-audit/01-faster/b1/server.sh probe CHRONICLER_PROBE_STREAM=1 CHRONICLER_PROBE_REUSE=1
+   python3 ~/.local/share/chronicler-evidence/issues/40/ambition-audit/01-faster/b1/turn_timeline.py http://127.0.0.1:3105 "I look around." /tmp/t.json
+   python3 ~/.local/share/chronicler-evidence/issues/40/ambition-audit/01-faster/b1/calls.py   # first content vs total, client build time
    ```
 
 ## Files

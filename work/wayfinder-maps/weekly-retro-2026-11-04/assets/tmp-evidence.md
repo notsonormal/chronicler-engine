@@ -2,7 +2,7 @@
 
 On 2026-11-04, the plan review of this map found that the gate deletes cited evidence. `build.py` `run_gate` runs `_gate_tail` after each green full gate and each green `--no-browser` gate. `_gate_tail` deletes each file under `tmp/` that is older than 30 days. The open maps cite the folders below. The first deletes can come with the first green gate on or after 2026-11-05.
 
-So each cited folder was copied with `cp -a`, which keeps the file dates, to `local-only/tmp-evidence/<folder>/`. The copy is git-ignored, and it stays on this machine only. Check on 2026-11-04: 8,811 files in the sources and in the copy, and the byte size of each copy is equal to its source.
+So each cited folder was copied with `cp -a`, which keeps the file dates, to `~/.local/share/chronicler-evidence/weekly-retro-2026-11-04/tmp-evidence/<folder>/`. The copy stays on this machine only. It was in `assets/local-only/` until 2026-12-05, when it moved out of the checkout. Check on 2026-11-04: 8,811 files in the sources and in the copy, and the byte size of each copy is equal to its source.
 
 The copy is a snapshot. A file that a map writes under `tmp/` after 2026-11-04 is not in it. [Decide the changes to the build tooling, the trial harness and the target dirs](../issues/04-grilling-tooling-trial-harness-target-dirs.md) decides the final home of the evidence and the change of the citations.
 
@@ -26,7 +26,7 @@ A folder is listed when an open map (not `_closed`, not this map) names it as a 
 | `tmp/lt05/` | layout-trials | 2026-11-02 | 448K | yes |
 | `tmp/lt10/` | layout-trials, retro-issue-bucket | 2026-11-01 | 44M | yes |
 | `tmp/lt11/` | layout-trials, retro-issue-bucket | 2026-11-02 | 2.3M | yes |
-| `tmp/lt15/` | layout-trials, long-term-memory-and-state, retro-issue-bucket | 2026-11-02 | 79M | yes |
+| `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/` | layout-trials, long-term-memory-and-state, retro-issue-bucket | 2026-11-02 | 79M | yes |
 | `tmp/ltm03/` | long-term-memory-and-state | 2026-11-03 | 464K | yes |
 | `tmp/ltm04/` | long-term-memory-and-state | 2026-11-03 | 272K | yes |
 | `tmp/ltm09/` | long-term-memory-and-state | 2026-11-03 | 29M | yes |

@@ -171,7 +171,7 @@ The dominant cost is per-check browser round trips: 61 checks take 1553 s of che
 | doc generators (2) | 0.1 s each | 0.4 s | rewrite tracked files |
 
 Measured per module when the slot is free (my run in the worktree, `python3 -m unittest discover
-scripts/tests -p <module>.py`, output in `tmp/ambition-audit/01-faster/pymod-timing.txt`):
+scripts/tests -p <module>.py`, output in `~/.local/share/chronicler-evidence/issues/40/ambition-audit/01-faster/pymod-timing.txt`):
 
 | module | tests | s |
 |---|---|---|

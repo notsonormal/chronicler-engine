@@ -16,7 +16,7 @@ Ticket: [Write the story memory after the response, while the player reads](../.
 
 ## 0. What the player gets (known and inferred)
 
-The ticket 17 check pack (`/workspace/chronicler-engine/tmp/ltm17/redmist_julian/trial-1`, read only) gives the turns with a cut. The wait is from the end of the previous Job's last call to the end of the narrator call (method in section 8). The engine saves the Narration milliseconds after the call ends, and the page shows it within its 1 s poll (`assets/dashboard-screen.js:3`).
+The ticket 17 check pack (`/home/node/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/redmist_julian/trial-1`, read only) gives the turns with a cut. The wait is from the end of the previous Job's last call to the end of the narrator call (method in section 8). The engine saves the Narration milliseconds after the call ends, and the page shows it within its 1 s poll (`assets/dashboard-screen.js:3`).
 
 | Story call | Kind of Job | Writer calls before it | Writer time | Wait |
 |---|---|---|---|---|

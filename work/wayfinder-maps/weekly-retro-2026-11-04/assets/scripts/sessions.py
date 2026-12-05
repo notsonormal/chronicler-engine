@@ -7,7 +7,7 @@ import re
 import sys
 
 ROOT = os.path.expanduser("~/.pi/agent/sessions/--workspace-chronicler-engine--/")
-OUT = "/workspace/chronicler-engine/.scratch/weekly-retro-2026-11-04/assets/local-only/data"
+OUT = "/home/node/.local/share/chronicler-evidence/weekly-retro-2026-11-04/data"
 SINCE = sys.argv[1] if len(sys.argv) > 1 else "2026-10-28"
 os.makedirs(OUT, exist_ok=True)
 

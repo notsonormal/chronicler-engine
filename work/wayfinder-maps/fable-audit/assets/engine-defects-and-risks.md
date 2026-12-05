@@ -242,7 +242,7 @@ A second fault: every added Room has the description "A place you have never see
 
 ## 3. Findings of pass 2
 
-Pass 2 read three stored trials of 100 Cycles each. All three use the World `redmist_estate`, the Persona `julian` and the model `deepseek-v4.1-flash`, in Autoplay. So the numbers describe a story where the model also plays the Persona. I did not measure a story with typed Inputs. The script is `local-only/evidence/trial_story_stats.py`, and its output for each trial is in `local-only/evidence/`.
+Pass 2 read three stored trials of 100 Cycles each. All three use the World `redmist_estate`, the Persona `julian` and the model `deepseek-v4.1-flash`, in Autoplay. So the numbers describe a story where the model also plays the Persona. I did not measure a story with typed Inputs. The script is `~/.local/share/chronicler-evidence/fable-audit/evidence/trial_story_stats.py`, and its output for each trial is in `~/.local/share/chronicler-evidence/fable-audit/evidence/`.
 
 ### 11. The recorded state leaves the story, and then moves it
 
@@ -317,7 +317,7 @@ The probe, in Chrome, with a Game of 2,001 Messages and the log at its bottom:
 | The Input shows | 50 | 81 px |
 | The Narration shows, status **Ready** | 50 | 267 px |
 
-The player sees their own Input at the lower edge and no Narration (`local-only/evidence/shot-03-no-follow-after-50.png`). In a new Game with 1 to 9 entries the distance stayed 0 px after each Action. During an Autoplay run on the long Game, the log was 6,063 px behind when I looked and 9,481 px behind five seconds later.
+The player sees their own Input at the lower edge and no Narration (`~/.local/share/chronicler-evidence/fable-audit/evidence/shot-03-no-follow-after-50.png`). In a new Game with 1 to 9 entries the distance stayed 0 px after each Action. During an Autoplay run on the long Game, the log was 6,063 px behind when I looked and 9,481 px behind five seconds later.
 
 So from the 26th Cycle of every Game, the player must scroll by hand after each Action. The spec scenario 30.20 ("A load that appends an entry follows the log's bottom") describes the wanted behaviour. Its test runs with fewer than 50 entries.
 
@@ -414,12 +414,12 @@ This part matters as much as the findings. I looked for faults here and did not 
 - **The gate.** One registry, the Job id check on every write, `Drop` for the release, and the model call outside every lock. I found no path where a stopped Job writes, and no lock held during a model call.
 - **Transactions.** A record write is possible only inside a hold, through the `TxToken`. The Message and its first Swipe go in one unit on every path that I read.
 - **The prompt layout.** The stable blocks are first, the changing blocks are after the history, and the history cut removes blocks, not single Messages. The trials show the result: 60 % to 80 % of the input tokens were cached.
-- **The size of the story.** The narrator reads the whole story for each call (`STORY_LIMIT`). I played 1,000 Cycles on the probe with a fake model. A Cycle took 392 ms at 200 Messages and 483 ms at 2,000 Messages, in a debug build. The screen load stayed at 25 to 29 ms, the memory at 36 to 48 MB, and the database grew to 21 MB (`local-only/evidence/scaling-2000-messages.jsonl`). A real model call takes seconds, so this cost does not matter.
+- **The size of the story.** The narrator reads the whole story for each call (`STORY_LIMIT`). I played 1,000 Cycles on the probe with a fake model. A Cycle took 392 ms at 200 Messages and 483 ms at 2,000 Messages, in a debug build. The screen load stayed at 25 to 29 ms, the memory at 36 to 48 MB, and the database grew to 21 MB (`~/.local/share/chronicler-evidence/fable-audit/evidence/scaling-2000-messages.jsonl`). A real model call takes seconds, so this cost does not matter.
 - **The token estimate.** The engine estimates 4 characters for each token. Against the real counts of 1,204 calls in the three trials, the estimate is between 2 % too low and 19 % too high. Its median is 2 % too high for a Quantifier call and 6 % to 9 % too high for a narrator call. So the budget is on the safe side for English and this model. Another language or another model can differ (finding llm-06 of the earlier audit).
-- **The failure of a model call.** **Ran it** with an HTTP 500: the Input stays in the story with a Retry control, the status shows a failure line with Details, and a banner names the Role (`local-only/evidence/shot-05-narrator-failed.png`).
+- **The failure of a model call.** **Ran it** with an HTTP 500: the Input stays in the story with a Retry control, the status shows a failure line with Details, and a banner names the Role (`~/.local/share/chronicler-evidence/fable-audit/evidence/shot-05-narrator-failed.png`).
 - **The API key in logs.** The log says "present" or "absent" and never the key.
 - **The tests.** Line coverage was 95.2 % on 2026-10-31 (`target/crap01/llvm-cov/coverage.json`). I read four tests that I picked at random. Each one asserts a result that a player or a caller can see. In 999 recorded build runs, one test both passed and failed on the same tree: the browser test `run_story_log_edit_failure_checks`, on two trees. So the suite has little flakiness, and that test is the one to watch. The file with the lowest coverage is `response.rs` (69 %), the parser of the model answer, where finding 4 and one of the two panics of llm-07 are.
-- **The phone width.** At 390 px the page has no sideways scroll, and every control is reachable (`local-only/evidence/shot-04-phone-390.png`). The story log gets half of the height.
+- **The phone width.** At 390 px the page has no sideways scroll, and every control is reachable (`~/.local/share/chronicler-evidence/fable-audit/evidence/shot-04-phone-390.png`). The story log gets half of the height.
 
 ## 7. What I did not cover
 
@@ -461,13 +461,13 @@ I did not stop for any of these. The last column says what the report assumes.
 
 ## 10. Files
 
-- `local-only/evidence/fake_llm.py`, `local-only/evidence/fake_llm2.py`: the fake model endpoints of the two passes.
-- `local-only/evidence/connection-test-answer.html`: the answer of the connection test of finding 1.
-- `local-only/evidence/markdown-story-entry.html`, `local-only/evidence/truncated-story-entry.html`: the story log entries of findings 5 and 4.
-- `local-only/evidence/ctrl-c-server-log.txt`: the server log of finding 2.
-- `local-only/evidence/trial_db_stats.py`: the counts of findings 3 and 9 from the dev databases.
-- `local-only/evidence/trial_story_stats.py` and the three `local-only/evidence/trial-*-story-stats.txt` files: the counts of findings 9, 11, 12 and 14, and the token estimate.
-- `local-only/evidence/scaling_drive.py`, `local-only/evidence/scaling-2000-messages.jsonl`: the run of 1,000 Cycles.
-- `local-only/evidence/shot-01` to `shot-05`: the screenshots. `shot-03` is finding 13.
+- `~/.local/share/chronicler-evidence/fable-audit/evidence/fake_llm.py`, `~/.local/share/chronicler-evidence/fable-audit/evidence/fake_llm2.py`: the fake model endpoints of the two passes.
+- `~/.local/share/chronicler-evidence/fable-audit/evidence/connection-test-answer.html`: the answer of the connection test of finding 1.
+- `~/.local/share/chronicler-evidence/fable-audit/evidence/markdown-story-entry.html`, `~/.local/share/chronicler-evidence/fable-audit/evidence/truncated-story-entry.html`: the story log entries of findings 5 and 4.
+- `~/.local/share/chronicler-evidence/fable-audit/evidence/ctrl-c-server-log.txt`: the server log of finding 2.
+- `~/.local/share/chronicler-evidence/fable-audit/evidence/trial_db_stats.py`: the counts of findings 3 and 9 from the dev databases.
+- `~/.local/share/chronicler-evidence/fable-audit/evidence/trial_story_stats.py` and the three `~/.local/share/chronicler-evidence/fable-audit/evidence/trial-*-story-stats.txt` files: the counts of findings 9, 11, 12 and 14, and the token estimate.
+- `~/.local/share/chronicler-evidence/fable-audit/evidence/scaling_drive.py`, `~/.local/share/chronicler-evidence/fable-audit/evidence/scaling-2000-messages.jsonl`: the run of 1,000 Cycles.
+- `~/.local/share/chronicler-evidence/fable-audit/evidence/shot-01` to `shot-05`: the screenshots. `shot-03` is finding 13.
 - `engine-defects-and-risks-notes.md`: the working notes, with the commands of the probes.
 - `audit-catalogue.md`: the other audits that are worth doing.

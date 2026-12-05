@@ -38,7 +38,7 @@ Build the history of a Narrator-role call in the Marinara Engine (ME) format, th
   - The outputs that hold a label line (`Narrator:`, `Julian:`, `System:` at a line start), and the length of the Inputs.
   - An ad hoc judge reads each whole story with the same prompt and neutral names ([Decide how to read an output trial](05-read-an-output-trial.md)). Its question: does the story get worse, by the fault types of [the inconsistencies of two trial stories](../assets/story-inconsistencies.md)? The coordinator checks a sample of the findings before the owner reads them.
 - **Expected:** the label lines go to about zero, the judge finds no new kind of fault, and the cached share does not drop by more than a few points. If the trials show harm, the owner decides to fix the build or to revert it. `layout-trials` is not merged to `main`, so a revert is cheap.
-- **How:** the worktree steps of [Try the changing blocks after the history](03-changing-blocks-after-history.md): seed the target dir, copy the main probe DB, and start the server from a scratch folder under `tmp/` of the main checkout. Use copies of `scripts/trial_setups/redmist_julian.json` under `tmp/lt15/`. Restart the main probe server first, so it loads the fixed World. After each trial, check that the pack shows the history and the call kinds (map Notes, "Failure modes").
+- **How:** the worktree steps of [Try the changing blocks after the history](03-changing-blocks-after-history.md): seed the target dir, copy the main probe DB, and start the server from a scratch folder under `tmp/` of the main checkout. Use copies of `scripts/trial_setups/redmist_julian.json` under `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/`. Restart the main probe server first, so it loads the fixed World. After each trial, check that the pack shows the history and the call kinds (map Notes, "Failure modes").
 
 ## Plan review (2026-11-02)
 
@@ -105,7 +105,7 @@ Resolved on 2026-11-02. **Owner verdict: keep.** The build is committed on `layo
 - **known** D6 (a): `LlmProvider::complete` and `LlmCallRecorder::complete` take `&[PromptPart]` (`PromptPart { role: PromptRole, text }`, `src/domain/model/prompt_part.rs`). The docs call it a "prompt part". `single_user_message` writes `[SYSTEM]` and `[ASSISTANT]` headers.
 - **known** D4/D7/D8: the transport returns the payload it sent, on success and on failure, and `raw_request_json` holds it. New rows leave `system_prompt` and `user_prompt` empty. The LLM record dialog shows the parts of the payload, and falls back to the two columns for an old row. Spec 33.1 now shows the Raw Request JSON of a failed call. Spec 33.6 is new.
 - **known** The budget counts `MESSAGE_OVERHEAD_TOKENS = 4` for each part (an estimate).
-- **known** `scripts/trial.py` reads a new row from `raw_request_json` and finds the history by its tags. It stops with an error on a merged `single_user_message` pack. It reads `tmp/lt03`, `tmp/lt15/reference` and `tmp/lt15/probe` with the same results as before.
+- **known** `scripts/trial.py` reads a new row from `raw_request_json` and finds the history by its tags. It stops with an error on a merged `single_user_message` pack. It reads `tmp/lt03`, `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/reference` and `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/probe` with the same results as before.
 - **known** The sanitize filter covers only the `<PlayerInput>` layer. In a Narration call the current Input is a history entry, which the filter never covered (option (a), no code change).
 
 ### `/simple-after-plan`
@@ -117,7 +117,7 @@ Resolved on 2026-11-02. **Owner verdict: keep.** The build is committed on `layo
 
 ### The trials
 
-Reference: `8a015b71` in the worktree `/workspace/chronicler-engine-lt15`, port 3015, pack `tmp/lt15/reference/trial-1`. New: the build on port 3001, pack `tmp/lt15/new/trial-1`. Same setup copy, same Connection, both after the data fixes of ticket 12.
+Reference: `8a015b71` in the worktree `/workspace/chronicler-engine-lt15`, port 3015, pack `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/reference/trial-1`. New: the build on port 3001, pack `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`. Same setup copy, same Connection, both after the data fixes of ticket 12.
 
 | Item | Reference | New |
 |---|---|---|
@@ -142,7 +142,7 @@ Reference: `8a015b71` in the worktree `/workspace/chronicler-engine-lt15`, port 
 
 ### The judge
 
-Two `reviewer` judges, one per story, with neutral names and one prompt (`tmp/lt15/judge/prompt.md`, key `tmp/lt15/judge/key.txt`: X = reference, Y = new). Verdicts: `tmp/lt15/judge/judge-X.md`, `tmp/lt15/judge/judge-Y.md`.
+Two `reviewer` judges, one per story, with neutral names and one prompt (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/prompt.md`, key `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/key.txt`: X = reference, Y = new). Verdicts: `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/judge-X.md`, `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/judge/judge-Y.md`.
 
 | Fault type | Reference (X) | New (Y) |
 |---|---|---|

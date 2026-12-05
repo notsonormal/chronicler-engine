@@ -1,6 +1,6 @@
 # Forms of test jobs (group "tests")
 
-Copy searched: `tmp/nuance-audit/snapshot-2/`. All paths and lines are copy paths. All searches ran with `rg` inside the copy.
+Copy searched: `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/snapshot-2/`. All paths and lines are copy paths. All searches ran with `rg` inside the copy.
 "Unit" means `src/**/*_tests.rs` (92 files, 1105 test fns: `rg -c '^\s*#\[(tokio::)?test' src -g '*_tests.rs'`).
 Tier 1 is `tests/http/` (471 test fns). Tier 2 is `tests/browser/stub/` (30 `#[tokio::test]` runners, 206 `check_*` fns). Tier 3 is `tests/browser/*.rs` (14 test fns in 6 files). Storage tier is `tests/storage/` (134 test fns).
 Rule docs read in full: `tests/STRATEGY.md`, `tests/AGENTS.md`, `CODING_STANDARDS.md` (Testing is 3 lines), `docs/diataxis/reference/coding_standards/integration_test_standards.md`.

@@ -14,12 +14,12 @@
 ## 1. Size
 
 Counted with `scripts/../count_lines.py` (a small python file written for this audit, at
-`/workspace/chronicler-engine/tmp/ambition-audit/02-delete-half/count_lines.py`). It classifies each
+`/home/node/.local/share/chronicler-evidence/issues/40/ambition-audit/02-delete-half/count_lines.py`). It classifies each
 Rust line as code, plain comment (`//`, `/* */`), doc comment (`///`, `//!`), or blank. Block
 comments are tracked. Command:
 
 ```
-python3 /workspace/chronicler-engine/tmp/ambition-audit/02-delete-half/count_lines.py .
+python3 /home/node/.local/share/chronicler-evidence/issues/40/ambition-audit/02-delete-half/count_lines.py .
 ```
 
 | Tree | Files | Code | Comment | Doc | Blank | All lines |

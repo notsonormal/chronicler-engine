@@ -1,7 +1,7 @@
 # Forms of jobs in the application and domain area (snapshot-2)
 
 Scope: `src/application/`, `src/domain/`, and where a job crosses into `src/bootstrap/` or `src/adapters/`.
-Every path and line is a path and line of `tmp/nuance-audit/snapshot-2/`.
+Every path and line is a path and line of `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/snapshot-2/`.
 
 Counting convention (known): every count excludes `*_tests.rs` and `src/test_support/`. The shell function used for all searches was:
 

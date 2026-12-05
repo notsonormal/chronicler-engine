@@ -1,6 +1,6 @@
 # Ambition audit, 2026-11-28/29
 
-> **The copy in `work/` (2026-11-29).** This folder is a copy of `tmp/ambition-audit/`, which git ignores. It holds this summary, the shared rules, and for each track its inventory or catalogue, its report, its review and its patches. The raw logs, the Kani logs, the scratch scripts and the timing data stay in `tmp/ambition-audit/` on the machine of the audit. So a link to one of them in these files does not resolve here. Every `file:line` cites `d0c84fc1` unless the text says otherwise. The work records that carry each finding are in the table *Where each finding went* at the end of this file.
+> **The copy in `work/` (2026-11-29).** This folder is a copy of `~/.local/share/chronicler-evidence/issues/40/ambition-audit/`, outside the checkout. It holds this summary, the shared rules, and for each track its inventory or catalogue, its report, its review and its patches. The raw logs, the Kani logs, the scratch scripts and the timing data stay in `~/.local/share/chronicler-evidence/issues/40/ambition-audit/` on the machine of the audit. So a link to one of them in these files does not resolve here. Every `file:line` cites `d0c84fc1` unless the text says otherwise. The work records that carry each finding are in the table *Where each finding went* at the end of this file.
 
 This audit gave four absurd targets to coding agents on purpose. None of the targets was reached. The value is in what blocks each target, and in the bugs found on the way. Every result below was rerun by an independent reviewer, and each track's report carries the reviewer's corrections.
 
@@ -155,7 +155,7 @@ So keep the independent rerun step if you use this method again.
 
 ## Where things are
 
-- **Reports:** `tmp/ambition-audit/<track>/`, 16 MB in total. `RULES.md` holds the agent rules.
+- **Reports:** `~/.local/share/chronicler-evidence/issues/40/ambition-audit/<track>/`, 16 MB in total. `RULES.md` holds the agent rules.
 - **Worktrees:** `tmp/ambition-wt/{faster,delete-half,properties,invariants}`, all detached at `d0c84fc1`. Each holds its uncommitted changes and is locked with the reason "ambition audit 2026-11-28 (do not remove)". Together they use 16 GB, mostly cargo target folders (`invariants/target-kani` is 1.4 GB).
 - **Clean-up when you are done:** run `git worktree unlock <path>` and `git worktree remove --force <path>` for each worktree. The patches in the report folders keep every change. I left one orphaned track 01 browser test process running for 2 h 45 min; I stopped it on 2026-11-29.
 - **Main checkout:** no audit agent changed it. Kani 0.68.0 is installed in `~/.cargo/bin`, with its files in `~/.kani` (485 MB) and the toolchain `nightly-2026-08-21` in `/usr/local/rustup`.

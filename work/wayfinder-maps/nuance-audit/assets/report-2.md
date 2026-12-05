@@ -1,7 +1,7 @@
 # Nuance audit of the whole repository: report
 
 Date: 2026-11-22. Source: `snapshot-2/`, a copy of the repository at git HEAD dad238e1.
-This audit changed no code, doc, rule or skill. Every file it wrote is under `tmp/nuance-audit/`.
+This audit changed no code, doc, rule or skill. Every file it wrote is under `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/`.
 
 ## 1. Result
 

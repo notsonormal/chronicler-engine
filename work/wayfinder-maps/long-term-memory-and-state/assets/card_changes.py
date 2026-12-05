@@ -47,7 +47,7 @@ import card_probe  # noqa: E402  (the minimal cards of ticket 10)
 import memory_test  # noqa: E402  (the model client, the pack and the scene entry reader)
 from memory_test import ROOT, tokens_of  # noqa: E402
 
-DEFAULT_PACK = ROOT / "tmp/lt15/new/trial-1"
+DEFAULT_PACK = ROOT / "~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1"
 DEFAULT_OUT = ROOT / "tmp/ltm24"
 DEFAULT_SCENES = HERE / "scene-entries/memory/scene_entries-r1"
 KINDS = ("separate", "joint")

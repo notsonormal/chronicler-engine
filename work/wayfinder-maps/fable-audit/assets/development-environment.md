@@ -166,7 +166,7 @@ A scout listed the 41 skill folders. I checked the rows that this report uses.
 - **The first group is the useful one.** A missed mutant that replaces a whole function is evidence that the function is not needed. This agrees with two points of the other reports: `currently_meeting` has no reader, and the Quantifier parser has more steps than its inputs need.
 - **The run answers D2 in part.** Your wiki states the risk that tests which the same agent wrote pass by design. On these twelve files the unit tests catch 88 % of small changes, and on the plan rules they catch all of them. I have no reference figure to judge 88 % against, and no figure for the other files of this repository. The owner's earlier run found 10 survivors on `parser.rs` and `gate.rs` (`work/wayfinder-maps/unclebob-quality-tools/map.md:28`).
 - **Cost.** About 35 seconds for each mutant on this machine with the build slot. The whole of `src/` would take days. A run on the files of one change is affordable. `work/wayfinder-maps/unclebob-quality-tools/` already has this plan.
-- **To repeat it:** `work/wayfinder-maps/fable-audit/assets/local-only/evidence/mutants/run_shards.sh`. The lists are in `local-only/evidence/mutants/<part>/mutants.out/`.
+- **To repeat it:** `~/.local/share/chronicler-evidence/fable-audit/evidence/mutants/run_shards.sh`. The lists are in `~/.local/share/chronicler-evidence/fable-audit/evidence/mutants/<part>/mutants.out/`.
 
 ## 6. Rows that could go to the retro bucket
 

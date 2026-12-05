@@ -99,7 +99,7 @@ The oldest file, the maps and the size are in [the manifest](tmp-evidence.md). A
 | `tmp/lt05/` | 2026-11-02 | none |
 | `tmp/lt10/` | 2026-11-01 | bucket 103 |
 | `tmp/lt11/` | 2026-11-02 | bucket 103 |
-| `tmp/lt15/` | 2026-11-02 | LTM 05, 06, 12; bucket 100, 103; LTM check trial |
+| `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/` | 2026-11-02 | LTM 05, 06, 12; bucket 100, 103; LTM check trial |
 | `tmp/ltm03/` | 2026-11-03 | LTM check trial (baseline stories; not yet a ticket) |
 | `tmp/ltm04/` | 2026-11-03 | none by name |
 | `tmp/ltm09/` | 2026-11-03 | LTM 05; LTM check trial (the reference trial) |
@@ -147,7 +147,7 @@ The 10 tests sum to 285.4 s, 46 % of the test time. Each test is one runner that
 
 ### Questions for grilling 04 (round 1: 3 questions, and one batch confirm)
 
-**Q1. R1: where does evidence that a map must keep live?** The gate deletes each file under `tmp/` that is older than 30 days. The first deletes can come on 2026-11-05. A protective copy of 33 cited folders (617 MB) is in `assets/local-only/tmp-evidence/`. Open tickets need these folders: the long-term-memory check trial (`tmp/ltm09`, `tmp/lt15`, `tmp/ltm03`), bucket 86, 87, 96, 100, 103, character-art 07, and Unclebob 04 to 07.
+**Q1. R1: where does evidence that a map must keep live?** The gate deletes each file under `tmp/` that is older than 30 days. The first deletes can come on 2026-11-05. A protective copy of 33 cited folders (617 MB) is in `~/.local/share/chronicler-evidence/weekly-retro-2026-11-04/tmp-evidence/`. Open tickets need these folders: the long-term-memory check trial (`tmp/ltm09`, `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15`, `tmp/ltm03`), bucket 86, 87, 96, 100, 103, character-art 07, and Unclebob 04 to 07.
 - A. Keep the protective copy as the one home. Change the citations to it. The gate does not change.
 - B. The gate stops cleaning under `tmp/`, except one named scratch folder.
 - C. Each map keeps its evidence in its own `assets/local-only/`. `trial.py` writes its packs there. The citations change. The protective copy goes after a search finds no `tmp/<folder>` citation.

@@ -159,7 +159,7 @@ Done when: the user can answer the ten questions with no need to open `sites.md`
 ## 8. Files
 
 ```
-tmp/nuance-audit/
+~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/
   PLAN.md               this file
   inventory.tsv         phase 0
   classification.md     phase 1

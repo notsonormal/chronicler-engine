@@ -57,7 +57,7 @@ Labels: **known** (read in a source or stored row), **inferred**, **guessed**. W
 
 - **known** Peak is 01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday. Cache write has no price.
 - **correction** The earlier notes give $0.15 as "the price" of this endpoint. That is the off-peak price. A trial at peak hours costs twice as much.
-- **known** OpenCode Go reports `usage.cost` as 0. The real figures are `usage.opencode.list_cost` and `usage.opencode.allowance`. The Go docs say `allowance` is what the request counts against the plan limit. In `tmp/lt15/new/trial-1/calls.jsonl` the sums give allowance = 0.6 × list cost, for the Narrator role ($0.0482 of $0.0804) and for the Quantifier. Why, I don't know.
+- **known** OpenCode Go reports `usage.cost` as 0. The real figures are `usage.opencode.list_cost` and `usage.opencode.allowance`. The Go docs say `allowance` is what the request counts against the plan limit. In `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1/calls.jsonl` the sums give allowance = 0.6 × list cost, for the Narrator role ($0.0482 of $0.0804) and for the Quantifier. Why, I don't know.
 
 ### 4.2 Assumptions
 
@@ -70,7 +70,7 @@ Labels: **known** (read in a source or stored row), **inferred**, **guessed**. W
 | Output | 34,087 tokens over 200 calls (measured) | known |
 | Cut rule | at the space, drop to 75 % (`HistoryCut`) | known |
 
-- **inferred** I fitted the fixed prompt from `tmp/lt15/new/trial-1/calls.jsonl`: prompt tokens of 199 Narrator-role calls against history characters. A fit by Message count gives 2,318 and 1,126. The error is about 10 %.
+- **inferred** I fitted the fixed prompt from `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1/calls.jsonl`: prompt tokens of 199 Narrator-role calls against history characters. A fit by Message count gives 2,318 and 1,126. The error is about 10 %.
 - **known** In that file a fit gives 175 tokens per Message, not 206. I use 206 as ordered. With 175 the input falls by 3 % at 16K, 9 % at 32K and 14 % at 64K and above.
 - **known** The Quantifier does not use the history space (window of 4). Its list cost in the same file is $0.0356 for 200 calls. I add it as a constant.
 - **inferred** The model fits the stored trial. At 16K it gives 7 cuts, the first in Cycle 39 (stored: 7 cuts, first in Cycle 40). It gives 2.65M input tokens (stored: 2.53M). At 86 % hit it gives $0.0802 (stored list cost: $0.0804).
@@ -112,4 +112,4 @@ Narrator-role calls. List cost at off-peak prices, output included ($0.020).
 | Benchmark Atlas, V4-Flash (AA-LCR, aggregator) | https://atlas.kevinhu.io/models/deepseek-v4-flash |
 | r/LocalLLaMA, Fiction.LiveBench chart (secondary) | https://www.reddit.com/r/LocalLLaMA/comments/1kcghky/chart_of_medium_to_longcontext_fictonlivebench/ |
 | r/SillyTavernAI, V3.2-exp (search snippet only) | https://www.reddit.com/r/SillyTavernAI/comments/1nu7ybk/deepseek_v32exp_context_comprehension_on/ |
-| Local: `tmp/lt15/new/trial-1/calls.jsonl`, issue 20 | read 2026-11-03 |
+| Local: `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1/calls.jsonl`, issue 20 | read 2026-11-03 |

@@ -34,7 +34,7 @@ Both trials are 100 Cycles of `redmist_julian` at 16,000 history tokens. Each nu
 
 ## The sizes in the memory test (known)
 
-The [memory test](memory-test.md) rewrites the memory at the 5 cuts of a stored story (`tmp/lt15/new/trial-1`, local only). It ran 3 times for each wording, at temperature 0. The words are the memory after each cut.
+The [memory test](memory-test.md) rewrites the memory at the 5 cuts of a stored story (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`, local only). It ran 3 times for each wording, at temperature 0. The words are the memory after each cut.
 
 | Wording (candidate file) | Run | Words after each cut | Questions answered |
 |---|---|---|---|
@@ -83,4 +83,4 @@ This agrees with the memory test, where the base loses points on small facts and
 | [`story-memory-size/trial-2/`](story-memory-size/trial-2/) | The 5 writer calls of trial 2 and the summary of the trial. |
 | [`story-memory-size/memory-test/`](story-memory-size/memory-test/) | The memory text after each cut for 9 runs, the answers of each run (`runs/`), and the report. |
 
-The full packs of the two trials are local only (`tmp/ltm14/redmist_julian/trial-1` and `tmp/ltm14/run2/trial-1`, 30 MB each).
+The full packs of the two trials are local only (`~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm14/redmist_julian/trial-1` and `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm14/run2/trial-1`, 30 MB each).

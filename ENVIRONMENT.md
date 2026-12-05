@@ -18,6 +18,8 @@ run builds. Numbers are single runs from 2026-10-02 on a shared host, so treat g
   `~/.cache/chronicler-targets/`. The log names it on its `Target directory:` line.
 - **Mutation runs:** the docstring of `scripts/mutation_worktree.py` says where the worktree and
   its lock live, and the docstring of `scripts/mutation_runs.py` says where the results live.
+- **Evidence of the work records:** `~/.local/share/chronicler-evidence/`, one folder per map or
+  one-off issue. The docstring of `scripts/evidence.py` says when the gate removes a folder.
 
 ## Why the build works this way
 

@@ -18,7 +18,7 @@ experiments that prove or disprove a finding.
 
 - Base commit: `d0c84fc1` (branch `long-term-memory-2`).
 - Main checkout: `/workspace/chronicler-engine`. **Do not edit anything there**, except your own
-  files under `/workspace/chronicler-engine/tmp/ambition-audit/<track>/`. Other agents work in the
+  files under `/home/node/.local/share/chronicler-evidence/issues/40/ambition-audit/<track>/`. Other agents work in the
   main checkout; its files can change under you.
 - One locked worktree per track, all at the base commit, detached HEAD:
   - `/workspace/chronicler-engine/tmp/ambition-wt/faster`
@@ -27,14 +27,14 @@ experiments that prove or disprove a finding.
   - `/workspace/chronicler-engine/tmp/ambition-wt/invariants`
   Read the code from your track's worktree, not from the main checkout. Experiments change only
   your track's worktree.
-- Reports go to `/workspace/chronicler-engine/tmp/ambition-audit/<track>/`.
+- Reports go to `/home/node/.local/share/chronicler-evidence/issues/40/ambition-audit/<track>/`.
 
 ## Git rules
 
 - Never commit, push, rebase, reset, stash, checkout another branch, or change any branch.
 - Never run `git worktree remove`, `git worktree unlock`, `git worktree prune`, or `git clean`.
 - Leave experiment changes uncommitted in your worktree. Save each experiment as a patch:
-  `git -C <worktree> diff > /workspace/chronicler-engine/tmp/ambition-audit/<track>/<name>.patch`
+  `git -C <worktree> diff > /home/node/.local/share/chronicler-evidence/issues/40/ambition-audit/<track>/<name>.patch`
   (add `git add -N` for new files first so the diff shows them).
 - To undo an experiment, use `git -C <worktree> checkout -- <paths>` on your own worktree only, or
   `git apply -R <patch>`.
@@ -45,8 +45,8 @@ experiments that prove or disprove a finding.
   bash tool timeout set to 1200. Send the output to a file of your own and read the log it names:
   ```bash
   cd /workspace/chronicler-engine/tmp/ambition-wt/<track>
-  python build.py clippy > /workspace/chronicler-engine/tmp/ambition-audit/<track>/build-<tag>.out 2>&1
-  tail -n 15 "$(sed -n 's/^Full build log: //p' /workspace/chronicler-engine/tmp/ambition-audit/<track>/build-<tag>.out | head -1)"
+  python build.py clippy > /home/node/.local/share/chronicler-evidence/issues/40/ambition-audit/<track>/build-<tag>.out 2>&1
+  tail -n 15 "$(sed -n 's/^Full build log: //p' /home/node/.local/share/chronicler-evidence/issues/40/ambition-audit/<track>/build-<tag>.out | head -1)"
   ```
 - One build slot serves the whole machine (4 cores, 13 GB RAM). Other agents build too. A wait for
   the slot is normal. Prefer narrow commands (`test-pattern ... --test-target <name>`, `clippy`,

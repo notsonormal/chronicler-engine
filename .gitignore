@@ -217,8 +217,6 @@ tmp
 
 # The server's databases (`--db`, default `db/`): Games, API keys and edited presets.
 /db/
-# A tracker map keeps files here that stay on this machine (docs/agents/issue-tracker.md)
-work/**/assets/local-only/
 /.sisyphus
 /node_modules
 

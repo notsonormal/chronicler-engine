@@ -58,7 +58,7 @@ from memory_test import ROOT, Model, trial  # noqa: E402
 SCENES = HERE / "card_probe_scenes.json"
 CARDS = HERE / "card_probe_cards.json"
 DATA = ROOT / "data/characters/redmist_estate"
-DEFAULT_PACK = ROOT / "tmp/lt15/new/trial-1"
+DEFAULT_PACK = ROOT / "~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1"
 DEFAULT_OUT = ROOT / "tmp/ltm11"
 ARMS = ("today", "minimal", "minimal_rule", "split", "irony", "ja_secrets", "ja_cards", "own_card")
 RULE_TEXT_ARMS = ("minimal_rule", "split", "ja_secrets", "ja_cards")

@@ -22,7 +22,7 @@ This file reports evidence only. It ranks nothing and recommends nothing. Each c
 - [the 2026-10-04 friction sweep](../../../_closed/agent-workflow-friction/map.md) and its synthesis
 - the one-off issues in `work/issues/pending/`
 
-**The search form.** Each group names one regular expression, run over the 2,112 turns. The count has two parts: the turns that match, and the sessions that hold them. A broad word gives a broad count. Where the expression is broad, the section says so. Scripts and their output are in `tmp/cr10/`, which is not tracked.
+**The search form.** Each group names one regular expression, run over the 2,112 turns. The count has two parts: the turns that match, and the sessions that hold them. A broad word gives a broad count. Where the expression is broad, the section says so. Scripts and their output are in `~/.local/share/chronicler-evidence/comparison-research/cr10/`, which is not tracked.
 
 **Three limits.** Known: the extraction cannot tell a turn the owner typed from a turn the owner pasted. Known: a delegate session that opens without a brief is counted as an owner session. Inferred: a session that mentions a word has not always met the problem that the word names.
 

@@ -6,7 +6,7 @@ Audit of 2026-11-10 at commit `b0c8fe41`. This report covers group C of the cata
 
 - **This report asks a different question from the other three.** They ask "does the engine do what it means to do?". This one asks "is that the right thing, and can a stranger use it?".
 - **The evidence for the story is the seven stored 100-Cycle trials** under `tmp/` (`pf20`, `lt01`, `lt03`, `lt10`, `lt15/reference`, `lt15/new`, `ltm09`). All use one setup: the World `redmist_estate`, the Persona `julian`, the default presets and `deepseek-v4.1-flash`. A finding may not hold for another model.
-- **Labels.** "Measured" means a script counted it over the stored stories, and the script is in `local-only/evidence/` or the count is one that I ran again. "Read it" means I read the cited file. "Reviewer" means a second model (Opus, with no knowledge of my findings) judged it, and I checked the counts that this report uses. "Researcher" means a model read primary sources of other products.
+- **Labels.** "Measured" means a script counted it over the stored stories, and the script is in `~/.local/share/chronicler-evidence/fable-audit/evidence/` or the count is one that I ran again. "Read it" means I read the cited file. "Reviewer" means a second model (Opus, with no knowledge of my findings) judged it, and I checked the counts that this report uses. "Researcher" means a model read primary sources of other products.
 - **Your records already hold much of this ground.** `work/wayfinder-maps/layout-trials/assets/story-inconsistencies.md` has the era drift, the wrong Room and the drift of single Characters. `work/wayfinder-maps/prompt-flexibility/assets/` has the card format and the memory research. I report what those records do not have.
 
 ## 1. Summary
@@ -75,7 +75,7 @@ The opening lands in every story. The Trigger direction is followed. The relatio
 **The question:** when a change makes the story worse, does a number move?
 
 - **Read it.** `scripts/trial.py` records cost, speed, cache share, failed calls and word counts. It records no fact about the story. Story quality goes to an ad hoc judge, by your decision in `work/wayfinder-maps/layout-trials/issues/05-read-an-output-trial.md`.
-- **Measured.** I wrote `local-only/evidence/trial_truth_counts.py`. It counts facts that a script can decide from `story.json` alone: the Rooms used and added, a Narration that names a place off the estate while a map Room is recorded, a Narration with no authored Character, invented titled names, modern and period words, repeated phrases, and Inputs that write another Character's reaction. The table for the seven trials is `local-only/evidence/trial-truth-counts.txt`.
+- **Measured.** I wrote `~/.local/share/chronicler-evidence/fable-audit/evidence/trial_truth_counts.py`. It counts facts that a script can decide from `story.json` alone: the Rooms used and added, a Narration that names a place off the estate while a map Room is recorded, a Narration with no authored Character, invented titled names, modern and period words, repeated phrases, and Inputs that write another Character's reaction. The table for the seven trials is `~/.local/share/chronicler-evidence/fable-audit/evidence/trial-truth-counts.txt`.
 
 **The result that matters.** `lt01` and `lt10` sent the same prompts. Ticket 10 of layout-trials changed only a session header (inferred from the ticket; I did not compare the request bodies). Their story counts still differ widely:
 

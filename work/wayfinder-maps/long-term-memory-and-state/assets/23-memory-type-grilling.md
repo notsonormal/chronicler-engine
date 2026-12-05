@@ -4,7 +4,7 @@ Source: [Decide the story memory type a person chooses](../issues/23-memory-type
 
 Labels: **known** (read in the code, the data or a stored record at `b2c37c3f`), **inferred** (follows from known facts), **guessed** (no evidence).
 
-In this file, **the short form** is the form of [ticket 18](../issues/18-short-form-memory-test.md): one summary for each writer call, with 5 events and 2 key facts. **High** is one summary for about 2,000 tokens of Messages, **medium** one for about 4,000. **Story A** is `tmp/lt15/new/trial-1`, the story that ticket 18 measured.
+In this file, **the short form** is the form of [ticket 18](../issues/18-short-form-memory-test.md): one summary for each writer call, with 5 events and 2 key facts. **High** is one summary for about 2,000 tokens of Messages, **medium** one for about 4,000. **Story A** is `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`, the story that ticket 18 measured.
 
 ## What is already fixed
 

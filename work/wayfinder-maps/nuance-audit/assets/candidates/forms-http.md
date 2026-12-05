@@ -1,6 +1,6 @@
 # Nuance sites: HTTP, assets and styles
 
-Area searched: `src/adapters/driving/http/`, `assets/`, `styles/` of `tmp/nuance-audit/snapshot-2/`.
+Area searched: `src/adapters/driving/http/`, `assets/`, `styles/` of `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/snapshot-2/`.
 All paths, lines and counts are of the copy. Counts exclude `*_tests.rs` and `src/test_support/` unless a line says otherwise. Every search was run from the copy root.
 
 ## A new route: register it in `game_bound_routes` or in `build_router`

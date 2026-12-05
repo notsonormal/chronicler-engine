@@ -1,6 +1,6 @@
 # Forms report: storage and data
 
-Scope: snapshot at `tmp/nuance-audit/snapshot-2/` (paths below are relative to it). Group: "storage and data".
+Scope: snapshot at `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/snapshot-2/` (paths below are relative to it). Group: "storage and data".
 Count basis: unless stated, counts come from `rg` with `-g '!*_tests.rs' -g '!test_support*'` over `src/adapters/driven/storage` (written `$S`). Both test files and `src/test_support/` are excluded. Neutral evidence only; no form is judged.
 
 ## Rule search (applies to every job)

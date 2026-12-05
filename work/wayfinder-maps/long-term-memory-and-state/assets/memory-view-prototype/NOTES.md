@@ -23,7 +23,7 @@ The page needs no server. It links `assets/styles.css`, `worlds.css` and `games.
 ## The data (known, except where marked)
 
 - **The entries.** The 36 entries of the 10 good writer calls of the ticket 17 check trial, word for word, from [`writer-calls.jsonl`](../scene-entries-build/writer-calls.jsonl). The two failed tries (2832, 2833) are left out, as the engine left them out.
-- **Written with.** The Message whose Swipe holds each entry: `#1423`, `#1445`, `#1465`, `#1485` and `#1510`, from the "Scene entries written here" lines of the trial pack (`tmp/ltm17/redmist_julian/trial-1/pack.md`, read only).
+- **Written with.** The Message whose Swipe holds each entry: `#1423`, `#1445`, `#1465`, `#1485` and `#1510`, from the "Scene entries written here" lines of the trial pack (`~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/redmist_julian/trial-1/pack.md`, read only).
 - **The split.** 34 of 36 entries in the prompt. The last narrator call of the trial (call 3058) holds 34 entries in its `<SceneEntries>` block, starting at `#1340`. So `#1329–#1336` and `#1337–#1339` left the prompt.
 - **The sizes (inferred).** The token count of each entry is its prompt text in characters divided by 4, scaled so that the 36 entries sum to the pack's "~8039 tokens" after the last cut. The space (about 7,869 tokens, Opening included) is set between the sizes of 34 and 35 newest entries, so that the trial's split comes out. The real space of that call is not recorded in the pack.
 - **The story log.** The newest 50 Messages (`#1480` to `#1529`), the story window that the dashboard shows (`STORY_WINDOW_SIZE`). Room headers come from the Swipe states.

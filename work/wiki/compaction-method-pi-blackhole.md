@@ -1,11 +1,6 @@
 # The compaction method: pi-blackhole kept after a three-way trial
 
-On 2026-12-03 the owner asked whether pi-blackhole is still worth using for compaction, now that harness compaction (for example Claude Code's) has improved. Two studies answered it that day. Both are in `tmp/compact-report-nov/`:
-
-- `tmp/compact-report-nov/report.md`: a scan of 60 days of sessions (2026-10-04 to 2026-12-03).
-- `tmp/compact-report-nov/trial/REPORT.md` and `tmp/compact-report-nov/trial/analysis.md`: an offline trial that compared three compaction methods.
-
-`tmp/` is git-ignored, and `build.py` deletes files under it that are older than 30 days. So the main numbers are written out below.
+On 2026-12-03 the owner asked whether pi-blackhole is still worth using for compaction, now that harness compaction (for example Claude Code's) has improved. Two studies answered it that day: a scan of 60 days of sessions (2026-10-04 to 2026-12-03), and an offline trial that compared three compaction methods. Their files were deleted on 2026-12-05, so the main numbers are written out below.
 
 All claims are about pi 1.5.0, pi-blackhole 0.5.17 (0.5.20 was the newest release on 2026-12-03) and pi-vcc 0.12.1.
 
@@ -59,4 +54,4 @@ On 2026-12-03, the recommendation was to keep pi-blackhole. A live two-week A/B 
 - A harness with smarter native compaction.
 - Signs of lost context after compaction.
 
-The trial can be run again with the scripts in `tmp/compact-report-nov/trial/`, in this order: `build.mts`, `pidefault.py`, `answer.py`, `grade.py`, `analyze.py`. They live under `tmp/`, so they are deleted with it.
+The trial scripts were deleted with the study files on 2026-12-05. They ran in this order: `build.mts`, `pidefault.py`, `answer.py`, `grade.py`, `analyze.py`.

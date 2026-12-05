@@ -10,7 +10,7 @@ Find the nuance sites of the whole repository, not only the ones that a comment 
 
 The audit is breadth first: it searches everything once and gives a list of sites with light evidence for each. It does not test whether an agent in fact diverges at a site. That is the depth step, and it comes after the user has seen the list (section 8).
 
-The audit changes no code, doc, rule or skill. It writes files under `tmp/nuance-audit/` only.
+The audit changes no code, doc, rule or skill. It writes files under `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/` only.
 
 ## 2. Scope
 
@@ -138,7 +138,7 @@ This is not a repeat probe. It tests whether a second reader can find the forms,
 ## 6. Files
 
 ```
-tmp/nuance-audit/
+~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/
   PLAN.md, report.md, sites.md, ...   the pilot, unchanged
   PLAN-2.md                           this file
   snapshot-2/                         phase 0

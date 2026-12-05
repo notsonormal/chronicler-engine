@@ -58,7 +58,7 @@ import trial  # noqa: E402  (the pack readers of the trial tool)
 
 HERE = Path(__file__).resolve().parent
 QUESTIONS = HERE / "memory_test_questions.json"
-DEFAULT_PACK = ROOT / "tmp/lt15/new/trial-1"
+DEFAULT_PACK = ROOT / "~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1"
 DEFAULT_OUT = ROOT / "tmp/ltm04"
 ENDPOINT = "https://opencode.ai/zen/go/v1/chat/completions"
 KEY_NAME = "OPENCODE_GO_API_KEY"

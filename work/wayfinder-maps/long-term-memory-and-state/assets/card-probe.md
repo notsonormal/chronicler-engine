@@ -2,7 +2,7 @@
 
 Source: [Make the card probe](../issues/11-card-probe.md), 2026-11-04.
 
-The card probe replays stored calls of story A (`tmp/lt15/new/trial-1`) with four card layouts. It counts card leaks, secrets that the narrator states, card contradictions (entry faults) and repeated first meetings. Only the card text of each request changes from arm to arm.
+The card probe replays stored calls of story A (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`) with four card layouts. It counts card leaks, secrets that the narrator states, card contradictions (entry faults) and repeated first meetings. Only the card text of each request changes from arm to arm.
 
 - The tool: [`card_probe.py`](card_probe.py).
 - The scene set and the facts: [`card_probe_scenes.json`](card_probe_scenes.json), 18 scenes (8 Impersonate, 10 Narration and event).

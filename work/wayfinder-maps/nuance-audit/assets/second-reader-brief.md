@@ -5,7 +5,7 @@ how the repository tells an agent to do it.
 
 ## What you may read
 
-- Only the folder `/workspace/chronicler-engine/tmp/nuance-audit/snapshot-2/`. It is a
+- Only the folder `/home/node/.local/share/chronicler-evidence/nuance-audit/nuance-audit/snapshot-2/`. It is a
   copy of the repository. Treat it as the repository root.
 - Do not read any other file under `/workspace/chronicler-engine/tmp/`. Other files there
   hold the answers of a first reader, and your value is that you have not seen them.
@@ -70,7 +70,7 @@ one way only, say `ONE`. A `ONE` verdict is as useful as a `MANY` verdict.
 
 ## Output
 
-Write `/workspace/chronicler-engine/tmp/nuance-audit/second-reader-answers.md`. One section
+Write `/home/node/.local/share/chronicler-evidence/nuance-audit/nuance-audit/second-reader-answers.md`. One section
 per task:
 
 ```

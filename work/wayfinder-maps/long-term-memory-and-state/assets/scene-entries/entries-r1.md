@@ -1,6 +1,6 @@
 # The scene entries of story A
 
-Story: `tmp/lt15/new/trial-1`, Messages #524 to #724.
+Story: `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`, Messages #524 to #724.
 The narrator sees the opening and then these entries, oldest first, before the history.
 
 ## The opening, word for word

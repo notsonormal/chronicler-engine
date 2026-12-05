@@ -111,7 +111,7 @@ The whole-story control answers 21 of 21 kept fact questions in every run. So th
 
 ## The result
 
-Shape `full`, the newest pack (`tmp/lt15/new/trial-1`), 3 runs for each arm. "Kept" columns give the right answers of each run.
+Shape `full`, the newest pack (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`), 3 runs for each arm. "Kept" columns give the right answers of each run.
 
 | Arm | Kept: fact | Kept: time | Kept: who | Kept: all, mean (min to max) | Prompt tokens per run | Calls per run | Memory words |
 |---|---|---|---|---|---|---|---|

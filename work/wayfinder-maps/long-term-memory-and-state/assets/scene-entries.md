@@ -81,7 +81,7 @@ The head line is the "past states, not current" rule for the narrator.
 
 ## The score
 
-Shape `full`, story A (`tmp/lt15/new/trial-1`), 35 kept questions. The controls, the base and one_summary are the stored runs of [Build the base story memory](../issues/14-build-base-story-memory.md) and the memory test.
+Shape `full`, story A (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`), 35 kept questions. The controls, the base and one_summary are the stored runs of [Build the base story memory](../issues/14-build-base-story-memory.md) and the memory test.
 
 | Arm | Fact (21) | Time (10) | Who (4) | All kept, mean (min to max) |
 |---|---|---|---|---|

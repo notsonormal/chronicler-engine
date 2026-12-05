@@ -1,6 +1,6 @@
 # Unfinished migrations (snapshot-2)
 
-All paths and line numbers are of `tmp/nuance-audit/snapshot-2/`, written without the prefix. All searches ran with `rg` inside the snapshot. "Excl. tests" means the count leaves out `*_tests.rs` and `src/test_support/`; each section says which counts do.
+All paths and line numbers are of `~/.local/share/chronicler-evidence/nuance-audit/nuance-audit/snapshot-2/`, written without the prefix. All searches ran with `rg` inside the snapshot. "Excl. tests" means the count leaves out `*_tests.rs` and `src/test_support/`; each section says which counts do.
 
 Method note (known): I ran the marker-word search (item 1) over `src tests scripts build.py` and the root docs and `.agents/skills/`. The marker search is:
 `rg -in '\b(legacy|deprecated|obsolete|for now|temporary|temporarily|no longer|formerly|renamed|used to|migrate|migration|transitional|compat|compatibility|TODO|FIXME|HACK|quarantine|requires_migration)\b' src tests build.py AGENTS.md CODING_STANDARDS.md CONTEXT.md ENVIRONMENT.md README.md PRODUCT.md`

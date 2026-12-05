@@ -30,8 +30,8 @@ Today the count comes before the view: `check()` compares the TLC count with `CH
 ## Checks
 
 - The outside check, run in this order:
-  1. Before the change, run the unchanged tool on each TLA+ model in `assets/00-code-models/` with the README command and `--out /workspace/chronicler-engine/tmp/t13/before-<name>`. The stored outputs came from Temurin 21, so a diff against them can come from the JDK.
-  2. After the change, run again into `tmp/t13/after-<name>`. `diff` the `report.md` and `chart.mmd` files, but not `tlc.out`, which holds timestamps.
+  1. Before the change, run the unchanged tool on each TLA+ model in `assets/00-code-models/` with the README command and `--out /home/node/.local/share/chronicler-evidence/statechart-models/t13/before-<name>`. The stored outputs came from Temurin 21, so a diff against them can come from the JDK.
+  2. After the change, run again into `~/.local/share/chronicler-evidence/statechart-models/t13/after-<name>`. `diff` the `report.md` and `chart.mmd` files, but not `tlc.out`, which holds timestamps.
   3. For the prototype, use `git show 61a8855c:.agents/skills/verify-gate/model/VerifyGate.tla`, because tickets 10 and 11 can change the working tree first. Run the four configs with their views, and `diff` each output with `charts/<name>.mmd`.
   4. A config above the bound falls back to bug paths, and `report.md` says so.
 - `.agents/skills/verify-gate/SKILL.md:52` (a chart only up to 500 states) is corrected.
@@ -84,8 +84,8 @@ Today the count comes before the view: `check()` compares the TLC count with `CH
 
 | Check | Result |
 |---|---|
-| Step 1, before the change: the 3 models of `assets/00-code-models/` into `tmp/t13/before-*` | Known. `report.md`, `chart.mmd` equal the stored outputs (Temurin 25, so no JDK difference). Only `chart.png` and `chart.svg` are missing, as they are not tool output. |
-| Step 2, after the change, into `tmp/t13/after-*` | Known. `diff -r` excluding `tlc.out` shows no difference for all 3. |
+| Step 1, before the change: the 3 models of `assets/00-code-models/` into `~/.local/share/chronicler-evidence/statechart-models/t13/before-*` | Known. `report.md`, `chart.mmd` equal the stored outputs (Temurin 25, so no JDK difference). Only `chart.png` and `chart.svg` are missing, as they are not tool output. |
+| Step 2, after the change, into `~/.local/share/chronicler-evidence/statechart-models/t13/after-*` | Known. `diff -r` excluding `tlc.out` shows no difference for all 3. |
 | Step 3, the model from `git show 61a8855c:...VerifyGate.tla`, the 4 prototype configs with their views | Known. `chart.mmd` equals `charts/busy.mmd`, `job-life.mmd`, `run-life.mmd` and `gate.mmd`, byte for byte. Times: busy 28 s, job-life 5 s, run-life 9 s, gate 61 s. |
 | `games` config (147,768 TLC states) with `busy.view.mjs` | Known. 2 chart states, 2 arrows. 52 s, peak about 660 MiB (java and node together, sampled with `ps`; one other java of about 56 MiB was running). |
 | Step 4a, above the bound: `games` with `MaxJobs = 2` (6,916,020 TLC states, the first run took about 11 min) and `busy.view.mjs` | Known. No dump run. `report.md` says: "TLC reached 6,916,020 states, more than the bound of 200,000 states for a chart through a view, so the command wrote no chart.mmd." Peak 1.66 GiB, from the first TLC run, which has no bound (old behavior). |
@@ -94,7 +94,7 @@ Today the count comes before the view: `check()` compares the TLC count with `CH
 | No view, a config over 500 with a broken rule (the same `Bad.tla`), old tool against new tool | Known. `report.md` and `chart.mmd` are equal. |
 | `tsc --strict` on the scripts | Known. The only errors (`exit` typed `number`, in `run.ts`) are also in the original code with the same `tsc`. The change adds none. |
 
-Scratch output: `tmp/t13/` (run script `run.sh`, `mem.sh`, the prototype copy in `proto/`).
+Scratch output: `~/.local/share/chronicler-evidence/statechart-models/t13/` (run script `run.sh`, `mem.sh`, the prototype copy in `proto/`).
 
 ### Left open
 
@@ -106,5 +106,5 @@ Scratch output: `tmp/t13/` (run script `run.sh`, `mem.sh`, the prototype copy in
 
 ### Coordinator check (2026-11-08)
 
-- `diff -rq -x tlc.out` of `tmp/t13/before-<name>` and `tmp/t13/after-<name>` shows no difference for `job-life`, `autoplay` and `swipe-state` (known). `after-proto-busy/chart.mmd` equals `assets/09-diagram-prototype/charts/busy.mmd` (known).
+- `diff -rq -x tlc.out` of `~/.local/share/chronicler-evidence/statechart-models/t13/before-<name>` and `~/.local/share/chronicler-evidence/statechart-models/t13/after-<name>` shows no difference for `job-life`, `autoplay` and `swipe-state` (known). `after-proto-busy/chart.mmd` equals `assets/09-diagram-prototype/charts/busy.mmd` (known).
 - The map Notes now say that the skill is a fork of `cursor/plugins`.
