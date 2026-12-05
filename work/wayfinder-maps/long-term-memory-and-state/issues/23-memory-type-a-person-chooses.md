@@ -1,7 +1,7 @@
 # Decide the story memory type a person chooses
 
 Type: grilling (HITL)
-Status: claimed
+Status: open
 Blocked by: 18
 
 ## Question
@@ -21,6 +21,10 @@ The owner chose on 2026-12-05 that the engine offers the short form beside the m
   - what the Memory tab shows for a short-form Game, and whether keep and edit apply to a summary;
   - whether the short form keeps the writer prompt as measured, or gets a list of what to keep (part of its gap may be the prompt, inferred in ticket 18);
   - the check: a trial of a short-form Game, and the reading pack.
+
+## Parked (owner, 2026-12-05)
+
+The owner asked to keep this as an open ticket and not to work on it now. The first round of questions was prepared and not answered: where the type is chosen, which types are offered, and whether a summary carries the story day. The prep is in [the memory type grilling](../assets/23-memory-type-grilling.md). No paid run was made.
 
 ## Output
 

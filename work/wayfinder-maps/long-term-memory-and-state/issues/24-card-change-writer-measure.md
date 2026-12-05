@@ -1,7 +1,7 @@
 # Measure the card change writer on a stored story
 
 Type: prototype (HITL)
-Status: claimed
+Status: resolved
 Blocked by: 07
 
 ## Question
@@ -25,3 +25,30 @@ An asset with the changes of each cut, the cards after the last cut, the failed 
 - whether the memory writer's call can also write the card changes, or a separate call is needed;
 - the false and the missed changes the owner found;
 - the facts a build ticket needs that ticket 07 does not already give.
+
+## Answer
+
+**The owner's go (2026-12-05).** Build the card changes inside the memory writer's call, as recommended. The runs, their reports and the summary are in [the card change writer](../assets/card-change-writer/README.md), section "The paid runs (2026-12-05)".
+
+**What the writer changed (known).** Two rounds of 3 runs for each candidate, 12 runs of 5 cuts of story A on `deepseek-v4.1-flash`. All 39 applied changes add or revise a relationship line toward Julian: Jezebel in 11 of 12 runs, Carla in 9, Gabriella in 5 of 6 joint runs and 0 of 6 separate runs, Louise in 4 and Lisette in 1. No run changed a role, a situation, a goal, a secret, a line between two Characters or Julian's own card. The runs used about 484,000 tokens.
+
+**The joint call (known).** The memory writer's call can write the card changes too. Its memory entries passed every form check of ticket 16 in all 6 runs. It adds about 14,600 prompt tokens per run of 5 cuts, against about 36,000 for a separate call, and it wrote Gabriella's line, which the separate call never wrote.
+
+**False and missed changes.** The owner marked no change false. I checked each line against the Messages it cites, and each one agrees. The crew found three faults:
+- The lines also tell the events behind the stance, even with a rule against it in round 2. Carla's line grows a clause at each cut, to 83 words.
+- Gabriella's line once said she "intends to charm and seduce him", which moves her secret goal into a text that is not secret.
+- The writer never fixed a passage that turned false. Louise's "doesn't know a lot about Julian" stayed in all 12 runs, beside her new line toward him.
+
+**The owner's two questions on the card (2026-12-05).**
+- *Do lines between other Characters change too?* Yes, the design of ticket 07 covers how she stands toward each person. In these runs the writer changed none of them (known). Inferred: Julian takes part in every scene of story A, so few scenes change how two other Characters stand.
+- *The cache.* A change lands at a history cut, where the memory block and the start of the history change anyway. Today the full cards of the Characters present sit after the history, in the last part, so a change there costs no cache. Once [the card structure build](26-build-card-structure.md) puts the cards before the history, the cut's cache break starts at the changed card, at most a few thousand tokens earlier, once per cut (inferred from the layer order of `prompt_system.md`).
+
+**The facts the build needs beyond ticket 07** (crew, shown to the owner and left as proposed):
+- A change applies where its passage is, even when the writer names the wrong field. Round 1 lost Louise's goal this way.
+- The writer rewrites a whole line to a set length instead of appending to it.
+- Text from `secrets` stays out of the other fields.
+- In the joint call, a refused card change fails only the changes. The memory entries of the same answer stay.
+- A change shows only from the call that makes its cut, by the hold-back rule of the memory entries ([21](21-write-the-story-memory-after-the-response.md), Answer): it shows once its Message has left the history. So the cards before the history change only at a cut.
+- The build's check trial reads the cards after each cut for these faults.
+
+**Next.** [Build the card changes](27-build-card-changes.md), after the card structure build.
