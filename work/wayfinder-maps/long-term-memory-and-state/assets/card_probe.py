@@ -78,7 +78,8 @@ def relationship_lines(card, cards):
     return [f"- {cards[r['with']]['name']}: {fill(r['static'])}" for r in card.get("relationships", [])]
 
 
-def minimal_card(cid, card, spec, cards):
+def minimal_scenario_and_secrets(cid, card, spec):
+    """The `scenario` with the secrets and the dropped lines cut out, and the secrets."""
     scenario = card["scenario"]
     secrets = []
     for secret in spec["secrets"]:
@@ -88,6 +89,11 @@ def minimal_card(cid, card, spec, cards):
     for drop in spec["drop"]:
         must_find(drop, scenario, cid)
         scenario = scenario.replace(drop, "")
+    return scenario, secrets
+
+
+def minimal_card(cid, card, spec, cards):
+    scenario, secrets = minimal_scenario_and_secrets(cid, card, spec)
     lines = [f"--- {card['name']} ---", f"Description: {fill(card['description'])}"]
     lines.append(f"Personality: {fill(card['personality'])}")
     lines.append(f"Scenario: {fill(scenario.strip())}")

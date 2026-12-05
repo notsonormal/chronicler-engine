@@ -335,6 +335,21 @@ def tokens_of(text):
     return round(len(text) / CHARS_PER_TOKEN)
 
 
+def answer_json(text):
+    """The JSON value of a writer answer, or None when it is not JSON.
+
+    A Markdown code fence around the value is allowed.
+    """
+    body = text.strip()
+    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", body, re.S)
+    if fence:
+        body = fence.group(1)
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError:
+        return None
+
+
 def parse_scene_answer(text):
     """The scene entries of a writer answer, or None when the tool cannot read it.
 
@@ -342,14 +357,7 @@ def parse_scene_answer(text):
     allowed. Each entry needs `from`, `to` (Message numbers), `time`, `place`, `took_part`
     (a list), `others` (a list) and `what_happened`.
     """
-    body = text.strip()
-    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", body, re.S)
-    if fence:
-        body = fence.group(1)
-    try:
-        data = json.loads(body)
-    except json.JSONDecodeError:
-        return None
+    data = answer_json(text)
     entries = data.get("entries") if isinstance(data, dict) else None
     if not isinstance(entries, list) or not entries:
         return None
@@ -380,14 +388,7 @@ def parse_short_answer(text):
     strings. A Markdown code fence around it is allowed. A list of another length than 5 and
     2 is read, and counted by the form checks.
     """
-    body = text.strip()
-    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", body, re.S)
-    if fence:
-        body = fence.group(1)
-    try:
-        data = json.loads(body)
-    except json.JSONDecodeError:
-        return None
+    data = answer_json(text)
     if not isinstance(data, dict):
         return None
     if not isinstance(data.get("from"), int) or not isinstance(data.get("to"), int):
