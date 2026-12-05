@@ -307,3 +307,66 @@ old = '''
   /\ TakePointer("create")'''
 new = '''
   /\ UNCHANGED pointerBy'''
+
+[[mutant]]
+name = "write-ahead-save-without-id-check"
+code = "JobWriter::save_memory_entries writes with no job id check"
+config = "jobs"
+breaks = ["StoppedJobWritesNothing"]
+old = '''
+  /\ job[j].pc = "aheadsave"
+  /\ more \in BOOLEAN
+  /\ IF Own(j)'''
+new = '''
+  /\ job[j].pc = "aheadsave"
+  /\ more \in BOOLEAN
+  /\ IF TRUE'''
+
+[[mutant]]
+name = "write-ahead-call-failure-fails-the-job"
+code = "Job::run_writer_calls in the write ahead turns a failed writer call into a failure of the Job"
+config = "runs"
+breaks = ["RunEndReasons"]
+old = '''
+  /\ job[j].pc = "aheadcall"
+  /\ job' = [job EXCEPT ![j].pc = "drop"]'''
+new = '''
+  /\ job[j].pc = "aheadcall"
+  /\ job' = [job EXCEPT ![j].pc = "endfail", ![j].fail = "line", ![j].lineBy = "memory"]'''
+
+[[mutant]]
+name = "write-ahead-save-failure-fails-the-job"
+code = "Job::write_ahead passes on the failure line of a failed save of the memory entries"
+config = "runs"
+breaks = ["RunEndReasons"]
+old = '''
+  /\ job[j].pc = "aheadsave"
+  /\ IF Own(j) THEN job' = [job EXCEPT ![j].pc = "drop"] ELSE Moved(j)'''
+new = '''
+  /\ job[j].pc = "aheadsave"
+  /\ IF Own(j) THEN job' = [job EXCEPT ![j].pc = "endfail", ![j].fail = "line", ![j].lineBy = "memory"]
+     ELSE Moved(j)'''
+
+[[mutant]]
+name = "write-ahead-read-failure-fails-the-job"
+code = "Job::write_ahead passes on the failure line of a failed read or plan"
+config = "runs"
+breaks = ["RunEndReasons"]
+old = '''
+  /\ IF ~calls
+       THEN job' = [job EXCEPT ![j].pc = "drop"]'''
+new = '''
+  /\ IF ~calls
+       THEN job' = [job EXCEPT ![j].pc = "endfail", ![j].fail = "line", ![j].lineBy = "memory"]'''
+
+[[mutant]]
+name = "write-ahead-after-a-failure-line"
+code = "Job::run writes ahead when a generation failed"
+config = "jobs"
+breaks = ["WriteAheadAfterNoFailure"]
+old = '''
+  CASE job[j].fail = "line" -> "endfail"
+    [] job[j].text -> "ahead"'''
+new = '''
+  CASE job[j].text -> "ahead"
+    [] job[j].fail = "line" -> "endfail"'''

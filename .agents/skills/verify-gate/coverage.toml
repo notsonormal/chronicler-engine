@@ -11,8 +11,8 @@
 # last confirmed. The pass reads `git diff <sync_commit>` to see the old code. The warning never
 # reads it. Move it forward only to a commit that holds the change.
 
-sync_commit = "e6715c6028092a0fecfafb8b89b32934de1de911"
-sync_date = "2026-11-05"
+sync_commit = "1d07aa29faf1c7b6cdc252754701986f0eb8c940"
+sync_date = "2026-12-05"
 
 [[files]]
 path = "src/application/generation/gate.rs"
@@ -40,6 +40,7 @@ functions = [
   { name = "JobWriter::save_text", hash = "c0b2313456926bab" },
   { name = "JobWriter::save_state_update", hash = "de0796be4afef56c" },
   { name = "JobWriter::save_failure", hash = "081d52236b32c01e" },
+  { name = "JobWriter::save_memory_entries", hash = "571e10df88d1f05b" },
   { name = "JobWriter::save_options", hash = "13d543ccbacb038b" },
   { name = "JobWriter::step", hash = "f4dae8de877d9aca" },
   { name = "JobWriter::write_new_message", hash = "3eb98d9c74974255" },
@@ -52,10 +53,14 @@ path = "src/application/pipeline/job.rs"
 functions = [
   { name = "Job::start", hash = "823ba4a5efcfba57" },
   { name = "Job::run_accepted", hash = "1a7afb960127ca4e" },
-  { name = "Job::run", hash = "33d16377c62aa1d3" },
-  { name = "Job::generate", hash = "40224edea44d394b" },
-  { name = "Job::narrate", hash = "4fa9ef1de50ff612" },
-  { name = "Job::write_story_memory", hash = "dd348f77bb7f628a" },
+  { name = "Job::run", hash = "1e89a74c52732a9b" },
+  { name = "Job::generate", hash = "4b6cf234a56b1bc0" },
+  { name = "Job::narrate", hash = "d3b23616c35150ce" },
+  { name = "Job::write_story_memory", hash = "f25da42a0aeed76c" },
+  { name = "Job::write_entries", hash = "b5983fb5cdd7b3cf" },
+  { name = "Job::run_writer_calls", hash = "f95eb818b1c3745f" },
+  { name = "Job::write_ahead", hash = "e36d382c80f8a52e" },
+  { name = "Job::write_ahead_of_the_next_cut", hash = "666975aa2bf6c076" },
   { name = "Job::run_step", hash = "822d3aebb4bba412" },
   { name = "Job::update_state", hash = "83a8b5a7c6cac44f" },
   { name = "Job::options_step", hash = "ac34ed90917a5634" },

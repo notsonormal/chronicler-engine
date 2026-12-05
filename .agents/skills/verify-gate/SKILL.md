@@ -14,7 +14,7 @@ The gate lets one holder at a time write the records of a Game. A holder is a Jo
 ## When to use it
 
 - A change touches a function that `coverage.toml` lists, or adds a function that reads or writes the busy state of a Game (`BusyRegistry`, `Holder`, `JobEntry`).
-- A change alters a gate scenario in `docs/specs/` (`dashboard.md` 39.x, `autoplay.md` 41.x, `actions.md` 3.x, `reset.md` 7.3, `games.md` 18.4 and 19.x, `options.md` 24.5, `story_memory.md` 46.5, `swipe_switch.md` 36.7).
+- A change alters a gate scenario in `docs/specs/` (`dashboard.md` 39.x, `autoplay.md` 41.x, `actions.md` 3.x, `reset.md` 7.3, `games.md` 18.4 and 19.x, `options.md` 24.5, `story_memory.md` 46.5, 46.18, 46.22 and 46.24, `swipe_switch.md` 36.7).
 - The end of a `build.py` run shows `WARNING verify-gate: the TLA+ model may not match the code`. It names each listed function that differs from its hash in `coverage.toml`, has no hash, or is missing. The warning reads the files on disk, so uncommitted work counts. `python scripts/verify_coverage.py check` prints it alone. The agent that changed a listed function runs this skill, or `/maintain-formal-verification-skill`, before it ends its task.
 - The end of a `build.py` run shows `WARNING verify-gate: N of M diagrams are older than their inputs`, or `the skill has no generated diagram`. Run `check.py`: it checks every config, then writes the diagrams (*The diagrams*). The warning `diagrams.toml cannot be read` names the error in the manifest: fix the manifest first.
 
@@ -97,8 +97,12 @@ For the upkeep after changes that skipped this skill (merges, many commits), use
 | `TheTextIsSaved` | `JobWriter::save_text` (`write_new_message`, `write_new_swipe`) |
 | `TheAnalysisStarts`, `TheAnalysisAnswers` | `run_step(Step::Quantifying)`, then the Quantifier call |
 | `TheStateIsSaved` | `Job::update_state` and `JobWriter::save_state_update`; a fired Trigger orders the event generation |
-| `TheOptionsRunFollows`, `TheJobSkipsTheOptionsRun` | `OptionsRun::follows` in `Job::run` |
+| `TheOptionsRunFollows`, `TheJobSkipsTheOptionsRun` | `OptionsRun::follows` in `Job::run`. After the Options step, a Job with no failure that saved a text (`SavedTexts::last`) goes on to the write ahead |
 | `TheOptionsRunStarts`, `TheOptionsCallEnds`, `TheOptionsAreSaved` | `Job::options_step`, the Options call, `JobWriter::save_options` |
+| `TheWriteAheadPlans` | `Job::write_ahead` and `Job::write_ahead_of_the_next_cut`: the reads, the plan of each next call and the choice of the longest drop, outside every hold. With writer calls, it also covers the first `JobWriter::step(Step::WritingStoryMemory)` hold of `Job::run_writer_calls`. A failed read or plan, no Message to write, or no call settings ends the write ahead with no failure line |
+| `TheWriteAheadCallAnswers`, `TheWriteAheadCallFails` | one story memory writer call of the write ahead, outside every hold. A failed call ends the write ahead with no failure line |
+| `TheWriteAheadIsSaved`, `TheWriteAheadSaveFails` | `JobWriter::save_memory_entries` after each writer call that answers. A failed save ends the write ahead with no failure line |
+| `TheNextWriteAheadCallStarts` | the `JobWriter::step(Step::WritingStoryMemory)` hold before each later writer call of the write ahead |
 | `TheFailureLineIsSaved` | `Job::end` and `JobWriter::save_failure` |
 | `TheJobEnds` | `Drop for JobWriter` |
 | `TheRunAccepts` | `GameWriter::accept_for_autoplay` with `AutoplayRun::decide` and `plan_and_start` |
@@ -117,15 +121,16 @@ Every write of a Job goes through `Own(j)`, the job id check of `JobWriter::hold
 | `StopNoFailureLine` | dashboard.md 39.4: "And the status display answers with no failure line" | `stop-keeps-failure-line` |
 | `StopClearsOptionsFailure` | options.md 24.5: "When the client POST /status/reset-busy Then the dock renders set A" | `stop-keeps-options-failure` |
 | `SwipeClearsFailures` | swipe_switch.md 36.7: "Then the status display answers Ready And the dock renders no Options failure" | `swipe-switch-keeps-failure-line`, `swipe-switch-keeps-options-failure` |
-| `StoppedJobWritesNothing` | dashboard.md 39.5: "the story log holds no Narration of the stopped Job"; reset.md 7.3 | `job-writer-without-id-check`, `reset-keeps-the-holder` |
+| `StoppedJobWritesNothing` | dashboard.md 39.5: "the story log holds no Narration of the stopped Job"; reset.md 7.3; dashboard.md 39.4: "no memory entry of the held call" | `job-writer-without-id-check`, `reset-keeps-the-holder`, `write-ahead-save-without-id-check` |
 | `NextJobKeepsHolder` | dashboard.md 39.5: "the story log holds the Input and the Narration of the second Job" | `job-drop-without-id-check` |
 | `RunHoldsItsGame` | autoplay.md: "The run holds its Game from its start until it ends, also between two Jobs."; 41.17; 41.27 | `job-drop-removes-the-run`, `run-end-without-run-check` |
 | `StoppedRunStartsNoJob` | autoplay.md 41.6: "And no further Job of the run starts"; 41.26 | `accept-without-run-check` |
 | `RunRefusesConfig` | autoplay.md 41.12: "the config writes are refused and the config stays" | `config-write-during-a-run` |
-| `RunEndReasons` | autoplay.md: "A run ends for one of these reasons: ..."; story_memory.md 46.5: "a model whose story memory writer call fails ... Then the Narration is saved" | `moved-job-ends-as-failure`, `memory-writer-failure-fails-the-job` |
+| `RunEndReasons` | autoplay.md: "A run ends for one of these reasons: ..."; story_memory.md 46.5: "a model whose story memory writer call fails ... Then the Narration is saved"; story_memory.md 46.22: "Then the Narration is saved And the Game is idle" | `moved-job-ends-as-failure`, `memory-writer-failure-fails-the-job`, `write-ahead-call-failure-fails-the-job`, `write-ahead-save-failure-fails-the-job`, `write-ahead-read-failure-fails-the-job` |
 | `BudgetBound` | autoplay.md: "The **budget** is the number of cycles" | `budget-checked-too-late` |
 | `RunFailureLineStays` | autoplay.md 41.4 and 41.23: "the status display answers with the failure line" | `not-accepted-without-failure-line` |
 | `RunEndsIdle` | autoplay.md 41.1: "And the Game is idle" | `run-end-keeps-the-holder` |
+| `WriteAheadAfterNoFailure` | story_memory.md 46.24: "A Job that ends with a failure line writes nothing ahead" | `write-ahead-after-a-failure-line` |
 | `DeleteNotActive` | games.md 19.2: "Deleting the active game returns 400" | `delete-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
 | `ActiveExists` | storage.md: "The active Game always names a Game that exists."; games.md 18.2 and 19.2 | `reset-without-the-pointer-lock`, `create-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
 
@@ -147,10 +152,10 @@ A larger bound costs much more: `run-and-jobs` with 3 Jobs has 3.1 million state
 
 The model leaves out:
 
-- Storage faults. The `Err(refused)` arm of `Job::end`, where `JobWriter::save_failure` fails with an error other than `EntryMoved`, is out of the model. That is a storage fault, not a gate order. `TheFailureLineIsSaved` always saves the line of an owning Job. Adding this branch would break `RunFailureLineStays` (failure_display.md 38.19 pins the branch).
+- Storage faults. The `Err(refused)` arm of `Job::end`, where `JobWriter::save_failure` fails with an error other than `EntryMoved`, is out of the model. That is a storage fault, not a gate order. `TheFailureLineIsSaved` always saves the line of an owning Job. Adding this branch would break `RunFailureLineStays` (failure_display.md 38.19 pins the branch). The write ahead is the one exception: `Job::write_ahead` turns a failed save of its memory entries into no failure, so `TheWriteAheadSaveFails` is in the model.
 - The stop whose dock read fails (dashboard.md 39.8). `GameWriter::stop` reads the dock before it removes the holder, so the failed branch changes nothing. No rule checks that order.
 - That a Job writes only to its own Game (games.md 18.4). Each Job keeps its Game id from its accept, so the model holds this by construction.
-- That a stopped Job makes no further model call. `TheNextMemoryCallStarts` and `TheNarrationStepReturns` end a Job that a stop cut during a story memory writer call, before its next model call. No spec sentence promises this, and each later write checks the Job id, so no rule reads it and no mutant can remove it.
+- That a stopped Job makes no further model call. `TheNextMemoryCallStarts`, `TheNarrationStepReturns` and `TheNextWriteAheadCallStarts` end a Job that a stop cut during a story memory writer call, before its next model call. No spec sentence promises this, and each later write checks the Job id, so no rule reads it and no mutant can remove it.
 - That a Job always ends (actions.md I.1). TLC checks that no state is stuck, but no rule checks that each Job reaches its end.
 - The story content. The model keeps only the type of the last Message, which is what `AutoplayRun::decide` and the plan read. So no rule counts the writes of one Swipe state.
 - The config. The model keeps no config variable, so `YouChangeTheConfig` changes no variable. It is a step that changes nothing, and TLC finds no new state for it. The same holds for `YouEditAMessage`, which writes only the story content. Both actions stay in the model for their guard: the busy check (`BusyRefusesStory`) and the refusal during a run (`RunRefusesConfig`). The one write of a story action that the model keeps is the clear of the failure line and of the Options failure in `YouSwitchOrDeleteASwipe` (`SwipeClearsFailures`).

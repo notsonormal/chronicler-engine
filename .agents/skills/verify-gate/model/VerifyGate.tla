@@ -29,7 +29,10 @@ NoJob == 0
 
 \* The values of the fields below. `fail` is the failure that the Job carries to its end.
 JobPcs == {"idle", "start", "memory", "memnext", "memstep", "call", "save", "analyse", "quant", "update",
-           "afterGens", "optstart", "optcall", "optsave", "endfail", "drop", "done"}
+           "afterGens", "optstart", "optcall", "optsave", "ahead", "aheadcall", "aheadsave", "aheadnext",
+           "endfail", "drop", "done"}
+\* The states of the write ahead, after the Options step.
+AheadPcs == {"ahead", "aheadcall", "aheadsave", "aheadnext"}
 JobKinds == {"none", "action", "options", "impersonate", "continue"}
 RunPcs == {"idle", "accept", "job", "end", "over"}
 RunEnds == {"none", "stopped", "budget", "jobFailed", "notAccepted"}
@@ -63,7 +66,7 @@ vars == <<exists, fresh, active, pointerBy, holder, failLine, optFail, last, nex
 
 Idle == [kind |-> "none", job |-> NoJob, run |-> 0, done |-> 0]
 NoJobState == [g |-> 0, run |-> 0, kind |-> "none", pc |-> "idle", gen |-> "first",
-               narr |-> FALSE, fail |-> "none", lineBy |-> "none", opt |-> "none",
+               narr |-> FALSE, text |-> FALSE, fail |-> "none", lineBy |-> "none", opt |-> "none",
                optRes |-> "none"]
 NoRunState == [g |-> 0, pc |-> "idle", done |-> 0, after |-> FALSE, job |-> NoJob,
                end |-> "none", endLine |-> 0, endIdle |-> FALSE]
@@ -412,7 +415,8 @@ TheTextIsSaved(j) ==
           THEN /\ last' = [last EXCEPT ![g] = IF savesNarr THEN "narr" ELSE "input"]
                /\ optFail' = IF savesNarr THEN [optFail EXCEPT ![g] = 0] ELSE optFail
                /\ Wrote(j)
-               /\ job' = [job EXCEPT ![j].pc = "analyse", ![j].narr = (@ \/ savesNarr)]
+               /\ job' = [job EXCEPT ![j].pc = "analyse", ![j].narr = (@ \/ savesNarr),
+                                     ![j].text = TRUE]
           ELSE /\ Moved(j)
                /\ UNCHANGED <<last, optFail, late>>
   /\ UNCHANGED <<holder, failLine, nextJob>>
@@ -450,9 +454,12 @@ TheStateIsSaved(j, fires) ==
   /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
 
 \* `Job::run` after its generations: `OptionsRun::follows`, and the toggle that
-\* `options_enabled` reads. A Job with no Options run goes to its end.
+\* `options_enabled` reads. After the Options step, a Job with no failure that saved a
+\* text (`SavedTexts::last`) writes ahead; every other Job goes to its end.
 EndOfJob(j) ==
-  IF job[j].fail = "line" THEN "endfail" ELSE "drop"
+  CASE job[j].fail = "line" -> "endfail"
+    [] job[j].text -> "ahead"
+    [] OTHER -> "drop"
 
 TheOptionsRunFollows(j) ==
   /\ job[j].pc = "afterGens"
@@ -495,6 +502,73 @@ TheOptionsAreSaved(j) ==
   /\ UNCHANGED <<holder, failLine, last, nextJob>>
   /\ JobSide
   /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
+
+\* `Job::write_ahead`, the last part of `Job::run` before `end`: the reads of the story,
+\* the Game and the settings, the plan of each next call and the choice of the longest
+\* drop, all outside every hold. `calls` is the branch where that drop takes Messages
+\* that no memory entry covers and the Narration Connection gives call settings: the
+\* action then also covers the hold of `JobWriter::step(Step::WritingStoryMemory)` before
+\* the first writer call of `Job::run_writer_calls`, because only reads sit between. The
+\* other branch makes no hold and goes to the end of the Job with no failure: no Message
+\* to write, no call settings, or a failed read or plan, which `Job::write_ahead` logs.
+TheWriteAheadPlans(j, calls) ==
+  /\ job[j].pc = "ahead"
+  /\ calls \in BOOLEAN
+  /\ IF ~calls
+       THEN job' = [job EXCEPT ![j].pc = "drop"]
+       ELSE IF Own(j) THEN job' = [job EXCEPT ![j].pc = "aheadcall"] ELSE Moved(j)
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame
+
+\* `Job::run_writer_calls` in the write ahead: one story memory writer call, outside
+\* every hold.
+TheWriteAheadCallAnswers(j) ==
+  /\ job[j].pc = "aheadcall"
+  /\ job' = [job EXCEPT ![j].pc = "aheadsave"]
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame
+
+\* A failed writer call ends the run of writer calls. The entries of the calls before it
+\* stay, and the Job goes to its end with no failure line and no further hold. So a stop
+\* during a writer call that then fails ends the Job as `JobEnd::Done`, not as a moved
+\* entry: its Autoplay run sees the stop at its next accept.
+TheWriteAheadCallFails(j) ==
+  /\ job[j].pc = "aheadcall"
+  /\ job' = [job EXCEPT ![j].pc = "drop"]
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame
+
+\* `JobWriter::save_memory_entries`: the entries of one writer call land at once in the
+\* Swipe of the last text the Job saved. `more` is the branch where the plan has a
+\* further writer call. A stop, a reset or a delete during the call ends the Job here,
+\* and the entries of that call land nowhere.
+TheWriteAheadIsSaved(j, more) ==
+  /\ job[j].pc = "aheadsave"
+  /\ more \in BOOLEAN
+  /\ IF Own(j)
+       THEN /\ Wrote(j)
+            /\ job' = [job EXCEPT ![j].pc = IF more THEN "aheadnext" ELSE "drop"]
+       ELSE /\ Moved(j)
+            /\ UNCHANGED late
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
+
+\* `JobWriter::save_memory_entries` whose transaction fails: the hold answers a failure
+\* line, and `Job::write_ahead` logs it and ends the write ahead with no failure.
+TheWriteAheadSaveFails(j) ==
+  /\ job[j].pc = "aheadsave"
+  /\ IF Own(j) THEN job' = [job EXCEPT ![j].pc = "drop"] ELSE Moved(j)
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame
+
+\* `Job::run_writer_calls` in the write ahead: the `JobWriter::step(Step::WritingStoryMemory)`
+\* hold before each later writer call.
+TheNextWriteAheadCallStarts(j) ==
+  /\ job[j].pc = "aheadnext"
+  /\ IF Own(j) THEN job' = [job EXCEPT ![j].pc = "aheadcall"] ELSE Moved(j)
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame
 
 \* `Job::end` and `JobWriter::save_failure`: the failure line of the Job.
 TheFailureLineIsSaved(j) ==
@@ -641,6 +715,12 @@ Next ==
        \/ TheOptionsRunStarts(j)
        \/ \E ok \in BOOLEAN : TheOptionsCallEnds(j, ok)
        \/ TheOptionsAreSaved(j)
+       \/ \E calls \in BOOLEAN : TheWriteAheadPlans(j, calls)
+       \/ TheWriteAheadCallAnswers(j)
+       \/ TheWriteAheadCallFails(j)
+       \/ \E more \in BOOLEAN : TheWriteAheadIsSaved(j, more)
+       \/ TheWriteAheadSaveFails(j)
+       \/ TheNextWriteAheadCallStarts(j)
        \/ TheFailureLineIsSaved(j)
        \/ TheJobEnds(j)
   \/ \E r \in RunIds :
@@ -665,7 +745,9 @@ BusyRefusesStory == ~storyBusy
 
 \* dashboard.md 39.5: "the story log holds no Narration of the stopped Job";
 \* reset.md 7.3: "no Input and no Narration of the Job the reset ended";
-\* dashboard.md 39.4: "the Narration, with no room on the Narration".
+\* dashboard.md 39.4: "the Narration, with no room on the Narration"; and its row of the
+\* writer call after the Narration: "the Narration and the room it arrived in, and no
+\* memory entry of the held call".
 StoppedJobWritesNothing == ~late
 
 \* dashboard.md 39.4: "And the status display answers with no failure line".
@@ -695,7 +777,9 @@ RunRefusesConfig == ~cfgRun
 \* autoplay.md intro: "A run ends for one of these reasons: ... A failed Options run
 \* and a fallback of the Quantifier do not stop it." story_memory.md 46.5: "And a model
 \* whose story memory writer call fails ... Then the Narration is saved": a failed writer
-\* call gives no failure line, so it does not end the run either.
+\* call gives no failure line, so it does not end the run either. story_memory.md 46.22:
+\* "a model whose story memory writer call after the Narration fails on both tries ...
+\* Then the Narration is saved And the Game is idle": the same holds for the write ahead.
 RunEndReasons ==
   \A r \in RunIds : run[r].pc = "over" =>
     /\ run[r].end = "stopped" => r \in cutRuns
@@ -716,6 +800,10 @@ RunFailureLineStays ==
 \* autoplay.md 41.1 "And the Game is idle"; 41.23 "And the Game is not busy".
 RunEndsIdle ==
   \A r \in RunIds : run[r].pc = "over" /\ r \notin cutRuns => run[r].endIdle
+
+\* story_memory.md 46.24: "A Job that ends with a failure line writes nothing ahead".
+WriteAheadAfterNoFailure ==
+  \A j \in JobIds : job[j].pc \in AheadPcs => job[j].fail = "none"
 
 \* games.md 19.2: "Deleting the active game returns 400".
 DeleteNotActive == ~deletedActive

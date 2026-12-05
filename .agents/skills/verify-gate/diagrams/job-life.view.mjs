@@ -13,6 +13,8 @@ const part = (j) => {
     case "analyse": case "quant": case "update": return "Quantifier call and state update";
     case "afterGens": return "After the generations";
     case "optstart": case "optcall": case "optsave": return "Options run";
+    case "ahead": return "Write ahead: plans the next history cut";
+    case "aheadcall": case "aheadsave": case "aheadnext": return "Write ahead: story memory writer call";
     case "endfail": case "drop": return "Ends";
     case "done":
       if (j.fail === "moved") return "Ended: a write was refused";
@@ -56,6 +58,10 @@ const labels = {
   TheOptionsRunStarts: "the Options call starts",
   TheOptionsCallEnds: "the Options call ends",
   TheOptionsAreSaved: "the Options are saved",
+  TheWriteAheadCallAnswers: "the story memory writer answers",
+  TheWriteAheadCallFails: "the story memory writer call fails",
+  TheWriteAheadSaveFails: "the save of the memory entries fails",
+  TheNextWriteAheadCallStarts: "the next story memory writer call starts",
   TheFailureLineIsSaved: "the failure line is saved",
   TheJobEnds: "the Job ends",
 };
@@ -66,5 +72,7 @@ export const step = (action, from, to) => {
   if (action === "AJobStartsAGeneration") return b.pc === "memory" ? "the story memory writer call starts" : "the narrator call starts";
   if (action === "TheStateIsSaved") return b.gen === "event" && a.gen === "first" ? "the state is saved, a Trigger fired" : "the state is saved";
   if (action === "TheMemoryWriterAnswers") return b.pc === "memnext" ? "the story memory writer answers, a further call follows" : "the story memory writer answers";
+  if (action === "TheWriteAheadPlans") return b.pc === "aheadcall" ? "Messages leave at the next cut: the story memory writer call starts" : "nothing to write ahead";
+  if (action === "TheWriteAheadIsSaved") return b.pc === "aheadnext" ? "the memory entries are saved, a further call follows" : "the memory entries are saved";
   return labels[action] ?? action;
 };

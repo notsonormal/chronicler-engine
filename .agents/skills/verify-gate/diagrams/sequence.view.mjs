@@ -232,6 +232,34 @@ export const message = (action, from, to) => {
           to: "G",
         },
       ];
+    case "TheWriteAheadPlans":
+      return to.job[j].pc === "drop"
+        ? [{ note: "the plan of the next history cut finds no Message to write", over: J }]
+        : [
+            { note: "the next history cut drops Messages that no memory entry covers", over: J },
+            ...step("set the step", "story memory writer call"),
+          ];
+    case "TheWriteAheadCallAnswers":
+      return [{ answer: "the memory entries", from: "L", to: J }];
+    case "TheWriteAheadCallFails":
+      return [
+        { failed: "the call fails", from: "L", to: J },
+        { note: "the Job keeps the memory entries it saved, and ends with no failure line", over: J },
+      ];
+    case "TheWriteAheadIsSaved":
+      return moved
+        ? refused("save the memory entries")
+        : [{ call: "save the memory entries", from: J, to: "G" }];
+    case "TheWriteAheadSaveFails":
+      return moved
+        ? refused("save the memory entries")
+        : [
+            { call: "save the memory entries", from: J, to: "G" },
+            { failed: "the save fails", from: "G", to: J },
+            { note: "the Job ends with no failure line", over: J },
+          ];
+    case "TheNextWriteAheadCallStarts":
+      return step("set the step", "story memory writer call");
     case "TheFailureLineIsSaved":
       return moved
         ? refused("save the failure line")
