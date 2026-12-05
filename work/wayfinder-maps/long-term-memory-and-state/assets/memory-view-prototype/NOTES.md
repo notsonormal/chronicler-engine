@@ -89,4 +89,4 @@ Each question is in the result of ticket 19 for the coordinator. The short form:
 
 ## Verdict
 
-Not decided yet. The owner reacts through the coordinator of the map.
+Decided by the owner on 2026-12-05. Each question above went as recommended, and each entry also gets "Read its Messages", which opens the Messages it covers, read only. The record is the Answer of [Decide the memory view of the dashboard](../../issues/19-memory-view.md).
