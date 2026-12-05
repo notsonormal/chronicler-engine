@@ -192,6 +192,8 @@ Facts:
 
 ➡️ Option A. It keeps the card changes that the owner chose in every Game, and it keeps the short form as measured. The participant check can join the measurement of ticket 24. What it gives up: the card writer does one more judgement, and a separate call in a short-form Game.
 
+**Added by the coordinator on 2026-12-05.** Q1 to Q3 went to the owner as round 1. Q4 waits for the owner's go or no-go of [24](../issues/24-card-change-writer-measure.md), because it depends on whether card changes are built. Its example also needs a new case: in the 12 runs of ticket 24, the card writer never changed Louise's goal "doesn't know a lot about {{user}}" ([the runs](card-change-writer/README.md#the-paid-runs-2026-12-05)).
+
 ## The crew defaults
 
 These follow from facts, or from the owner's earlier answers. The coordinator shows them to the owner with round 1. Each holds unless a round 1 answer changes it.
