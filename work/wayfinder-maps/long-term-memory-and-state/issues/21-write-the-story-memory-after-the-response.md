@@ -48,7 +48,7 @@ Built as the commits after `79f5f5f1`, on top of `long-term-memory-2`, with the 
 - **The hold.** The write ahead held the Game for 11.00 to 20.06 s after each of the 6 Narrations, 16.23 s median. Autoplay gains no time: the wall times were 1246 s and 1270 s.
 - **The calls.** Each side cut 6 times. The check made 10 write-ahead calls and no writer call before a narrator call, and no failed call.
 - **The cache.** The Narrator-role calls were 85.3 % cached, against 85.5 % in the reference.
-- **The judges.** By count, the check story has more faults of kinds 1, 3 and 7, so the plan's judge rule fails on them. The reading of section 7 finds none of them caused by the write ahead. One trial for each side cannot show the quality cost, so this point stays with the judged check trial of the map.
+- **The judges.** By count, the check story has more faults of kinds 1, 3 and 7, so the plan's judge rule fails on them. Kind 1, a fact that had left the history, is one of the three memory faults: 0 in the reference and 3 in the check, none of them high. The reading of section 7 finds none of them caused by the write ahead. One trial for each side cannot show the quality cost, so this point stays with the judged check trial of the map.
 - **Before the block fix.** The trial ran before a review fix: one check call before the first cut showed a block with the opening alone. The fix removed it, so the trial's prompts were, if anything, further from the reference than the build's.
 
 **Left open.**

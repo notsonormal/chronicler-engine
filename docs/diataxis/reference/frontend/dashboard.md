@@ -70,7 +70,7 @@ The Game is view-only: the controls that change the story and the Game's config 
 
 Two steps name a story memory write: `WritingStoryMemory` for the writer before the narrator call, and `WritingAhead` for the write ahead. The status display and the story memory line name both. Send reads "Generating…" during the writer before the narrator call. During the write ahead the Narration is on screen, so Send keeps its label "Send" and the story log renders its story-changing controls disabled. The server renders each place from the busy state of the Game. So a change of the step moves the revision, and the next load adds or removes them.
 
-The story memory line is a status element of the story log, under its newest entry.
+The story memory line is the last line of the story log, under its newest entry.
 
 ## The Screen
 

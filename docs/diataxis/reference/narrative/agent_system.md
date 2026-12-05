@@ -41,11 +41,12 @@ result has one landing:
 - **End of the Job**: runs once per Job, at the two gated Options sites (after a
   Narration and on demand). `AgentRunner::end_of_job` runs the Agent. The hook holds
   at most one Agent. The Options agent runs here and answers with an `OfferedSet`.
-- **Write ahead**: runs last, in a Job that saved a text with no failure line. The
-  story memory writer runs here for the cut that the next narrator call is planned
-  to make. It writes the Messages that the cut drops and no memory entry covers. The
-  Job saves the entries of each call at once, in the Swipe of the last text it saved.
-  The calls split and fail as before narration.
+
+The write ahead is not a hook. It is the last part of a Job that saved a text with no
+failure line, and it runs the Agent of the before-narration hook for the cut that the
+next narrator call is planned to make. It writes the Messages that the cut drops and
+no memory entry covers. The Job saves the entries of each call at once, in the Swipe
+of the last text it saved. The calls split and fail as before narration.
 
 The Quantifier and the story memory writer are state writers. When a state writer fails, the Job keeps its part of the previous state and continues. The Quantifier part is the Swipe state. The story memory part is the earlier memory entries.
 
