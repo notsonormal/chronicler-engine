@@ -1,5 +1,3 @@
-//! Stub-browser server: the real dashboard shell plus canned fragments, with no engine behind it.
-
 // Fragments the tests assert on render through the engine's own templates, so a
 // hook change in a shipped template reaches the served fragment with no fixture
 // to keep in step.

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The Job: the plan of one request, its generations, and the steps of a generation
 
 use std::sync::Arc;
 

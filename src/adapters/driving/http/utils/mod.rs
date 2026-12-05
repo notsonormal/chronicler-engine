@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! HTTP utility modules.
 
 pub mod answer_words;
 pub mod current_game;

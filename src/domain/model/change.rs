@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! The change kinds the server counts, and one snapshot of their numbers
 
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};

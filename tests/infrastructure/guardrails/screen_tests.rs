@@ -1,5 +1,3 @@
-//! Tests for the screen guardrail.
-
 use crate::screen::{
     check_dialog_fragments_carry_the_title, check_draft_control_exceptions_are_used,
     check_draft_controls_only_in_dialog_forms, check_handler_headers,

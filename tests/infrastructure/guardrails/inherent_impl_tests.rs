@@ -1,5 +1,3 @@
-//! Tests for the inherent impl locality guardrail.
-
 use crate::inherent_impl::*;
 use crate::ParsedFile;
 

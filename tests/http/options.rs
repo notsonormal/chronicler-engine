@@ -1,5 +1,3 @@
-//! HTTP E2E tests for options-autogeneration: on-demand /options, the always-on Options run at the end of a Job, and response-shape parsing.
-
 use std::sync::Arc;
 
 use chronicler_engine::adapters::driving::http::AppState;

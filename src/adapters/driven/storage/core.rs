@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Storage backend and core abstractions
 
 use std::collections::HashMap;
 use std::sync::Mutex;

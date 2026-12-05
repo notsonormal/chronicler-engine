@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! Trigger conditions and event types
 
 use std::collections::HashMap;
 

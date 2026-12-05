@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Options agent type definitions
 
 use crate::application::agents::room_context::AgentRoomContext;
 

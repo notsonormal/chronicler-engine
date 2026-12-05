@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Autoplay start handler
 
 use axum::{
     extract::{Form, State},

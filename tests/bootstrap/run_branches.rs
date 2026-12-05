@@ -1,5 +1,3 @@
-//! Smoke tests covering uncovered startup branches in `bootstrap::run()`.
-
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::Path;
 

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
-//! HTTP driving adapter — maps application `ApplicationError` to axum `Response`.
 
 use axum::response::{IntoResponse, Response};
 

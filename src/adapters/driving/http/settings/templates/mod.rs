@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Settings askama templates.
 
 pub mod settings;
 

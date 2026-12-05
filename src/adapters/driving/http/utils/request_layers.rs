@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! The two route layers of the request answers: the revision stamp, and the Game header check.
 
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, Method};

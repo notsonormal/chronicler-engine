@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Agent runner: the Agents of each hook, built from their configuration
 
 use std::sync::Arc;
 

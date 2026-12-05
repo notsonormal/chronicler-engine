@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Error rendering helpers for HTTP fragments.
 
 use axum::body::Body;
 use axum::http::StatusCode;

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! TextCheckService orchestrator for text checking
 
 use std::sync::Arc;
 

@@ -1,5 +1,3 @@
-//! Browser prompt-presets tests: the duplicate → edit → save click chain wiring guard. Tagged against `docs/specs/browser_prompt_presets.md`.
-
 use std::time::Duration;
 
 use super::*;

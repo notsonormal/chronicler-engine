@@ -14,19 +14,10 @@ run builds. Numbers are single runs from 2026-10-02 on a shared host, so treat g
 
 ## Where things live
 
-- **Build output:** one cargo target dir per checkout, in a shared root outside every checkout:
-  `~/.cache/chronicler-targets/<checkout folder name>-<hash of its path>/` (`scripts/target_dir.py`).
-  `build.py` sets `CARGO_TARGET_DIR` to the checkout's target dir, and the log names it on the
-  `Target directory:` line. A build that must not share a checkout's files runs in its own
-  worktree.
-- **Databases:** `db/`, git-ignored (see *Dev server* below).
-- **Mutation runs** (`python build.py mutants`, `scripts/mutation.py`): the code under test is the
-  linked worktree `mutants` beside the other linked worktrees, with its own target dir in the
-  shared root. The run lock `mutants.lock` sits beside the worktree, so only one run uses it at
-  a time. The results go to `<root>/runs/<run id>/`. The root is `$CHRONICLER_MUTANTS_ROOT`,
-  else `$XDG_STATE_HOME/chronicler-mutants`, else `~/.local/state/chronicler-mutants`. The newest
-  10 changed-form runs and the newest 3 full runs are kept. Each run folder holds `run.log`,
-  `run.json` (the commit and each copied file with its hash) and cargo-mutants' `mutants.out/`.
+- **Build output:** one cargo target dir per checkout, outside every checkout, under
+  `~/.cache/chronicler-targets/`. The log names it on its `Target directory:` line.
+- **Mutation runs:** the docstring of `scripts/mutation_worktree.py` says where the worktree and
+  its lock live, and the docstring of `scripts/mutation_runs.py` says where the results live.
 
 ## Why the build works this way
 
@@ -53,23 +44,15 @@ Each script's docstring has its details. These are the reasons and measurements 
 - **Two compiles per dependency:** clippy compiles dependencies in check mode, and the tests compile
   them again in build mode. On a cold dir, the ~117 s C build in `aws-lc-sys` runs twice. Cargo has
   no setting to share them. Seeding avoids both.
-- **Browser concurrency:** nextest runs `test-threads / threads-required` browser tests at once. In a
-  trial of four runs each, 2 at once took 75 s, 3 took 66 s, and 4 took 65 s. Four hit the memory
-  limit in every run, so the setting is 3. `test-threads` is global, so the integration tier also
-  runs three test processes at once.
 - **Seeded build outputs carry absolute paths:** seeding copies `build/<pkg>/output`, and the
   outputs of four C-building crates (`aws-lc-sys`, `zstd-sys`, `ring`, `libsqlite3-sys`) hold
   absolute `-L` paths into the source checkout's target dir. A relink does not read those paths.
   Each crate links its C code as a `static=` library, which rustc bundles into the crate's `.rlib`.
   A missing `-L` directory is not an error. Removing the sibling's target dir therefore leaves
-  the seeded profile working. Measured 2026-10-03. The evidence is in
-  `old-docs/archived-plans/target-seed-absolute-paths-plan.md`.
-- **Mutation runs** (`scripts/mutation.py`): a run tests one mutant at a time. Each cargo build
-  and test call takes the build slot, so a run never overlaps another build. A slot wait counts
-  against the per-mutant timeout, so the timeout is 1800 s. Both timeouts of the 22 h full run of
-  2026-11 were slot waits under a 600 s timeout. The first run in a new `mutants` worktree seeds its target dir.
-- **Per-test cost:** nextest runs each test in its own process, so an in-process cache never carries
-  across tests. Each Harper text-check test builds its own dictionary, which `Cargo.toml` speeds up.
+  the seeded profile working. Measured 2026-10-03.
+- **Mutation runs** (`scripts/mutation.py`): a slot wait counts against the per-mutant timeout.
+  Both timeouts of the 22 h full run of 2026-11 were slot waits under a 600 s timeout, so the
+  timeout is now 1800 s.
 - **Coverage** (`cargo-llvm-cov`, `python build.py --coverage`): it overrides `RUSTC_WRAPPER`, so
   sccache is bypassed and every crate rebuilds under instrumentation. It also runs the gate first,
   so a coverage run is a full gate plus the coverage build. It builds into its own
@@ -111,13 +94,7 @@ The `guardrails` column is the architecture and guardrails binaries together. Th
 
 ## Dev server
 
-Start the dev server with `python build.py run [-- <server flags>]`. The step builds the binary in this same environment and links it with lld. It then replaces the `build.py` process with the binary. Switching between a build step and the server recompiles nothing. Ctrl-C and stdio behave as with `cargo run`, because the server is the same process.
-
-The server reads the API keys that a Connection does not store from `.env`, in its working directory or a parent folder. In a linked worktree with no `.env`, `build.py run` links the main checkout's `.env` into the worktree. Start the server from the worktree itself. A server started from the main checkout reads the main `data/` and writes to the main `logs/`.
-
-The server flag `--db` sets the SQLite DB location. A path that ends in `.db` is the DB file. Any other path is a folder that holds `chronicler_<port>.db`. The default is `db`, so the dev server on port 3000 opens `db/chronicler_3000.db` and a probe server on port 3001 opens `db/chronicler_3001.db`, both relative to the working directory.
-
-The server reads `data/` and serves `assets/` from its working directory only. It writes only the DB and `logs/`.
+Start the dev server with `python build.py run [-- <server flags>]`, from the checkout whose code you test. The server reads `data/`, `assets/`, `.env` and the DB from its working directory. A server started from the main checkout reads the main `data/` and writes to the main `logs/`. The default DB is `db/chronicler_<port>.db`.
 
 The DB is a development file. It holds the Games, the stored API keys, the Settings and every prompt preset that the dashboard edited. `db/` is git-ignored and sits outside the target dir, so `cargo clean` and the target-dir pruning never touch it. A linked worktree has its own `db/` and loses it when the worktree is removed. An edited prompt preset has no export, so it is lost with the DB.
 

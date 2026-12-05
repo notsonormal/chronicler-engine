@@ -1,5 +1,3 @@
-//! HTML slicing helpers for panel markup — locate a region by a stable anchor string.
-
 /// Slice one `<div class="{card_class}…">…</div>` region out of a rendered
 /// panel: find `anchor` (a string unique to the card — its duplicate URL or
 /// its card title), rfind the card's opening tag before it, and bound the

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/startup.md]
-//! Command-line interface definitions
 
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 

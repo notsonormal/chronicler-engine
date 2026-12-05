@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Debug utilities and endpoints
 
 use axum::{Json, extract::State, http::StatusCode};
 use serde::Serialize;

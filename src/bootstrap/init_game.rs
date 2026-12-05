@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/startup.md]
-//! Game state initialization and game resolution
 
 use crate::application::errors::ApplicationError;
 use crate::application::games::catalogue::GameCatalogue;

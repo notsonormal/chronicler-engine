@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Quantifier response parsing helpers.
 
 use serde::Deserialize;
 

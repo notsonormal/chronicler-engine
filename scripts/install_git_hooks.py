@@ -3,7 +3,12 @@
 Safe to run repeatedly and invoked as ``python build.py install-hooks``
 (which the full gate runs first): an installed hook identical to its source
 is left untouched, a missing one is installed, and a differing one is backed
-up to ``<name>.bak-<timestamp>`` before being replaced.
+up to ``<name>.bak-<timestamp>`` before being replaced. The repository has no
+hook now, so ``scripts/git-hooks/`` may not exist.
+
+A hook that this script installed earlier and that has no source any more is removed, so a
+stale hook cannot call a deleted script. ``RETIRED_HOOKS`` names each one with the text that
+marks it as ours; a hook of the same name without that text is a hook of the user and stays.
 
 The linked worktrees live outside the checkout, in ``<parent>/worktrees/<main checkout>/``,
 so ``find`` and the other tree walks of the checkout never enter them. The checkout holds a
@@ -18,6 +23,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+
+# Retired hook name -> text that only the retired hook holds.
+RETIRED_HOOKS: dict[str, str] = {"pre-commit": "regenerate the docs and structure indexes"}
 
 
 def find_repo_root() -> Path:
@@ -86,6 +95,19 @@ def link_worktrees_in_main_checkout(repo_root: Path) -> str | None:
     return ensure_worktrees_link(repo_root, worktrees_home(repo_root))
 
 
+def remove_retired_hooks(hooks_src: Path, hooks_dst: Path) -> list[str]:
+    """Delete each installed hook of ``RETIRED_HOOKS`` that has no source and still holds its marker."""
+    removed = []
+    for name, marker in RETIRED_HOOKS.items():
+        installed = hooks_dst / name
+        if (hooks_src / name).exists() or not installed.is_file():
+            continue
+        if marker in installed.read_text(errors="replace"):
+            installed.unlink()
+            removed.append(name)
+    return removed
+
+
 def install_hooks() -> int:
     try:
         repo_root = find_repo_root()
@@ -95,14 +117,14 @@ def install_hooks() -> int:
         return 1
 
     hooks_src = repo_root / "scripts" / "git-hooks"
-    if not hooks_src.is_dir():
-        print(f"Error: source hooks directory not found: {hooks_src}", file=sys.stderr)
-        return 1
-
     hooks_dst.mkdir(parents=True, exist_ok=True)
 
+    for name in remove_retired_hooks(hooks_src, hooks_dst):
+        print(f"Removed retired {name}")
+
     installed = 0
-    for hook_file in sorted(hooks_src.iterdir()):
+    sources = sorted(hooks_src.iterdir()) if hooks_src.is_dir() else []
+    for hook_file in sources:
         if not hook_file.is_file():
             continue
         dst = hooks_dst / hook_file.name

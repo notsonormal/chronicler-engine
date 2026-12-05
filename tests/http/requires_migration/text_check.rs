@@ -1,5 +1,3 @@
-//! HTTP integration tests for the action-check text-check dispatch: disabled vs. enabled, auto-check off, issues, and clean.
-
 use std::sync::Arc;
 
 use axum::{

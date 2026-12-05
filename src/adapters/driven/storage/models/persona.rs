@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Persona database model
 
 use crate::error::EngineError;
 use crate::domain::model::character::PersonaCard;

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
-//! Settings and configuration types
 
 use std::str::FromStr;
 

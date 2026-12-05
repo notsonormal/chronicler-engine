@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! View models decouple templates from domain types.
 
 use std::fmt;
 

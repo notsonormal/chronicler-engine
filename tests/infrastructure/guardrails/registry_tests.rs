@@ -1,5 +1,3 @@
-//! Guardrail registry tests: every rule is reachable from `mod.rs` and has a detection test, and every design-rule walker table is registered with a detection case.
-
 // The walker rows are not `check_*` functions, so `walker_tests.rs` runs one
 // case table per kind and the tests below keep each table registered and the
 // rule numbers unique.

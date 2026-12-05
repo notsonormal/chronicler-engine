@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Quantifier prompt construction
 
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::template::TemplateVars;

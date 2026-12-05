@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
-//! Domain model utility modules.
 
 pub mod game_name;
 pub mod game_rules;

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The order of one generation, and the plan rules that turn one request into a plan
 
 use crate::domain::model::agent::Kind;
 use crate::domain::model::message::{Maker, Swipe, SwipeAt};
@@ -149,7 +148,8 @@ pub enum JobRequest {
     Action(String),
     /// `/guide`: a steering direction that shapes the next Narration.
     Guide(String),
-    /// `/impersonate`: the player dictates their own Persona's Message.
+    /// `/impersonate`: the narrator writes the player's next Message as the Persona,
+    /// following the optional direction.
     Impersonate(Option<String>),
     /// `/options`: the Options run alone.
     Options,

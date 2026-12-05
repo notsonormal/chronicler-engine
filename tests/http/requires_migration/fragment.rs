@@ -1,5 +1,3 @@
-//! HTTP integration tests for fragment rendering.
-
 use std::sync::Arc;
 
 use axum::{

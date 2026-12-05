@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! LLM message storage
 
 use crate::error::{DatabaseContext, EngineError};
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};

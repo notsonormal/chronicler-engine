@@ -1,5 +1,3 @@
-//! Layer-boundary guardrail tests: server vs. application vs. storage separation, urlencoded form safety, and the HTTP adapter's storage leak.
-
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
@@ -57,35 +55,53 @@ pub const HTTP_ADAPTER_SCOPE: &str = "adapters/driving/http/";
 
 const WHOLE_STATE_TYPES: [&str; 1] = ["SwipeState"];
 
-/// Flags collection-typed fields on the structs the HTTP adapter deserializes.
+/// Flags the fields of the structs the HTTP adapter deserializes that a
+/// partial urlencoded body cannot fill.
 ///
 /// axum's `Form` (serde_urlencoded) cannot decode `Vec`/`HashMap` from
 /// urlencoded bodies — a single checked checkbox posts one scalar value and
-/// the extractor rejects the request with 422. Use per-value boolean fields
-/// with `#[serde(default)]`. Every field of every struct that derives
-/// `Deserialize` under `adapters/driving/http/` counts, public or private, in
-/// any folder of the adapter.
+/// the extractor rejects the request with 422. An unchecked checkbox posts
+/// nothing, so a `bool` field without `#[serde(default)]` (on the field or on
+/// the struct) rejects the request too. Every field of every struct that
+/// derives `Deserialize` under `adapters/driving/http/` counts, public or
+/// private, in any folder of the adapter.
 pub fn check_form_fields_urlencoded_safe(file: &ParsedFile) -> Vec<Violation> {
     let file_path = file.path.as_str();
     if !file_path.starts_with(HTTP_ADAPTER_SCOPE) || file_path.ends_with("_tests.rs") {
         return Vec::new();
     }
-    let mut visitor = DeserializedCollectionFields::default();
+    let mut visitor = DeserializedUnsafeFields::default();
     visitor.visit_file(&file.ast);
     visitor
-        .lines
+        .fields
         .into_iter()
-        .map(|line| {
-            Violation::error(
-                file_path,
-                line,
+        .map(|(line, unsafe_field)| Violation::error(file_path, line, unsafe_field.message()))
+        .collect()
+}
+
+/// [TRIVIAL_ENUM]
+enum UnsafeFormField {
+    Collection,
+    BoolWithoutDefault,
+}
+
+impl UnsafeFormField {
+    fn message(&self) -> &'static str {
+        match self {
+            Self::Collection => {
                 "form field is a collection: serde_urlencoded cannot decode \
                  `Vec`/`HashMap` from urlencoded bodies (a single checked checkbox \
                  posts one scalar value, so the `Form` extractor rejects with 422) — \
-                 use one boolean field per value with `#[serde(default)]`",
-            )
-        })
-        .collect()
+                 use one boolean field per value with `#[serde(default)]`"
+            }
+            Self::BoolWithoutDefault => {
+                "form field is a `bool` without `#[serde(default)]`: an unchecked \
+                 checkbox posts nothing, so the `Form` extractor rejects the request \
+                 with 422 — put `#[serde(default)]` on the field (or on the struct) \
+                 so a missing value reads as `false`"
+            }
+        }
+    }
 }
 
 const UNSAFE_COLLECTIONS: [&str; 6] = [
@@ -98,21 +114,46 @@ const UNSAFE_COLLECTIONS: [&str; 6] = [
 ];
 
 #[derive(Default)]
-struct DeserializedCollectionFields {
-    lines: Vec<usize>,
+struct DeserializedUnsafeFields {
+    fields: Vec<(usize, UnsafeFormField)>,
 }
 
-impl<'ast> Visit<'ast> for DeserializedCollectionFields {
+impl<'ast> Visit<'ast> for DeserializedUnsafeFields {
     fn visit_item_struct(&mut self, node: &'ast syn::ItemStruct) {
         if node.attrs.iter().any(derives_deserialize) {
+            let struct_has_default = node.attrs.iter().any(is_serde_default);
             for field in &node.fields {
+                let line = field.ty.span().start().line;
                 if is_unsafe_collection(&field.ty) {
-                    self.lines.push(field.ty.span().start().line);
+                    self.fields.push((line, UnsafeFormField::Collection));
+                } else if is_bool(&field.ty)
+                    && !struct_has_default
+                    && !field.attrs.iter().any(is_serde_default)
+                {
+                    self.fields
+                        .push((line, UnsafeFormField::BoolWithoutDefault));
                 }
             }
         }
         syn::visit::visit_item_struct(self, node);
     }
+}
+
+/// `#[serde(default)]` or `#[serde(default = "...")]`, alone or among other serde keys.
+fn is_serde_default(attr: &syn::Attribute) -> bool {
+    let syn::Meta::List(list) = &attr.meta else {
+        return false;
+    };
+    list.path.is_ident("serde")
+        && list
+            .tokens
+            .clone()
+            .into_iter()
+            .any(|token| token.to_string() == "default")
+}
+
+fn is_bool(ty: &syn::Type) -> bool {
+    matches!(ty, syn::Type::Path(type_path) if type_path.qself.is_none() && type_path.path.is_ident("bool"))
 }
 
 fn derives_deserialize(attr: &syn::Attribute) -> bool {
@@ -375,7 +416,9 @@ mod tests {
     fn test_check_form_fields_urlencoded_safe_allows_correct() {
         let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/prompt_presets/handlers/prompt_presets.rs",
-            &form("    pub allowed_mode_novel: bool,\n    pub name: String,\n"),
+            &form(
+                "    #[serde(default)]\n    pub allowed_mode_novel: bool,\n    pub name: String,\n",
+            ),
         ));
         assert_eq!(violations.len(), 0);
     }
@@ -441,6 +484,49 @@ mod tests {
             "adapters/driving/http/renderers.rs",
             "fn render(room: &str) {}\n",
         );
+        assert_eq!(violations.len(), 0);
+    }
+
+    #[test]
+    fn test_check_form_fields_urlencoded_safe_catches_a_bool_without_default() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
+            "adapters/driving/http/settings/handlers/settings.rs",
+            &form("    pub enable_auto_check: bool,\n"),
+        ));
+        assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0].line, 3);
+        assert!(violations[0].message.contains("#[serde(default)]"));
+        assert!(violations[0].message.contains("unchecked"));
+    }
+
+    #[test]
+    fn test_check_form_fields_urlencoded_safe_allows_a_bool_with_a_field_default() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
+            "adapters/driving/http/settings/handlers/settings.rs",
+            &form(
+                "    #[serde(default)]\n    pub enable_auto_check: bool,\n    \
+                 #[serde(rename = \"pin\", default = \"yes\")]\n    pub pin: bool,\n",
+            ),
+        ));
+        assert_eq!(violations.len(), 0);
+    }
+
+    #[test]
+    fn test_check_form_fields_urlencoded_safe_allows_a_bool_with_a_struct_default() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
+            "adapters/driving/http/settings/handlers/settings.rs",
+            "#[derive(serde::Deserialize)]\n#[serde(default)]\nstruct Flags {\n    \
+             pub enable_auto_check: bool,\n}\n",
+        ));
+        assert_eq!(violations.len(), 0);
+    }
+
+    #[test]
+    fn test_check_form_fields_urlencoded_safe_skips_a_bool_of_a_struct_that_is_not_deserialized() {
+        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
+            "adapters/driving/http/settings/templates/settings.rs",
+            "#[derive(serde::Serialize)]\nstruct CardView {\n    pub editing: bool,\n}\n",
+        ));
         assert_eq!(violations.len(), 0);
     }
 }

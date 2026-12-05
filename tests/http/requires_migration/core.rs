@@ -1,5 +1,3 @@
-//! HTTP integration test for reset-handler error handling.
-
 use std::sync::Arc;
 
 use axum::{

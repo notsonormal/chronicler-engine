@@ -1,5 +1,3 @@
-//! Integration tests for world persistence: create/list/re-seed/delete `WorldCard`s. They also cover the referential-integrity rule that blocks world deletion when games still reference it, and the characters a deleted world drops.
-
 use chronicler_engine::domain::model::map::{MapDef, Overworld};
 use chronicler_engine::domain::model::character::{CharacterSheet, CharacterCard};
 use chronicler_engine::domain::model::scenario::StartingScenario;

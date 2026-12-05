@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Scenario definitions and world data
 
 use serde::{Deserialize, Serialize};
 

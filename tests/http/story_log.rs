@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the story-log fragment: delete flows through POST /history/delete, the fragment's shape, and the controls each entry renders.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;

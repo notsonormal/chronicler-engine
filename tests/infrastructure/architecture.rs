@@ -1,4 +1,3 @@
-//! Architecture guardrail test using arch-lint. It fails the build on any violation defined in `arch-lint.toml`. Run it with `cargo nextest run --test architecture`.
 // The test builds the `Analyzer` itself instead of calling `arch_lint::check!()`. The macro always
 // takes the project root as the analyzer root, so it ignores `analyzer.root` of the config and
 // searches `target/` and `tmp/` too. Here the root is `src/`, as `analyzer.root` of the config says.
@@ -7,7 +6,7 @@ use std::path::{Component, Path};
 
 use arch_lint::declarative::load_rules_from_toml;
 use arch_lint::rules::Preset;
-use arch_lint::{Analyzer, Config, Severity};
+use arch_lint::{Analyzer, Config, LintResult, Severity};
 
 const CONFIG_FILE: &str = "arch-lint.toml";
 
@@ -116,26 +115,30 @@ fn fail_on_severity(config: &Config) -> Severity {
     }
 }
 
-#[test]
-fn arch_lint_check() {
+fn project_config_text() -> String {
     let project_root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let config_text = std::fs::read_to_string(project_root.join(CONFIG_FILE))
-        .unwrap_or_else(|error| panic!("cannot read {CONFIG_FILE}: {error}"));
-    let config = Config::parse(&config_text)
+    std::fs::read_to_string(project_root.join(CONFIG_FILE))
+        .unwrap_or_else(|error| panic!("cannot read {CONFIG_FILE}: {error}"))
+}
+
+/// Runs the rules of `config_text` over the `analyzer.root` folder of `project_root`, and returns
+/// the parsed config with the result.
+fn analyze(project_root: &Path, config_text: &str) -> (LintResult, Severity, Config) {
+    let config = Config::parse(config_text)
         .unwrap_or_else(|error| panic!("cannot parse {CONFIG_FILE}: {error}"));
     let analyzed_root = config.analyzer.root.clone();
     let root_prefix = scope_path_prefix(&analyzed_root);
     let fail_on = fail_on_severity(&config);
     let preset = preset_from_config(&config);
     let layer_rules = load_rules_from_toml(&scope_patterns_for_both_path_forms(
-        &config_text,
+        config_text,
         &root_prefix,
     ))
     .unwrap_or_else(|error| panic!("declarative config error in {CONFIG_FILE}: {error}"));
 
     let mut builder = Analyzer::builder()
         .root(project_root.join(&analyzed_root))
-        .config(config);
+        .config(config.clone());
     for rule in preset.rules().into_iter().chain(layer_rules) {
         builder = builder.rule_box(rule);
     }
@@ -145,13 +148,145 @@ fn arch_lint_check() {
     let result = analyzer
         .analyze()
         .unwrap_or_else(|error| panic!("arch-lint: analysis failed: {error}"));
+    (result, fail_on, config)
+}
 
+#[test]
+fn arch_lint_check() {
+    let project_root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let (result, fail_on, config) = analyze(project_root, &project_config_text());
+
+    assert_eq!(
+        config.analyzer.root,
+        Path::new("./src"),
+        "`analyzer.root` of {CONFIG_FILE} must be `./src`: the layer rules name the files of \
+         `src/`, and a wider root also scans `target/` and `tmp/`"
+    );
+    assert!(
+        config
+            .analyzer
+            .exclude
+            .iter()
+            .any(|glob| glob == "**/*_tests.rs"),
+        "`analyzer.exclude` of {CONFIG_FILE} must hold `**/*_tests.rs`: arch-lint 0.4.3 cannot \
+         distinguish a test fake (e.g. Storage::new_in_memory()) from a production leak"
+    );
     assert!(
         result.files_checked > 0,
         "arch-lint checked no file under `{}`, so no layer rule ran",
-        analyzed_root.display()
+        config.analyzer.root.display()
     );
     if result.has_violations_at(fail_on) {
         panic!("{}", result.format_test_report(fail_on));
+    }
+}
+
+/// The imports of the model probe file, each with the rule or the denied scope that must flag
+/// it. They cover each crate that `model-has-no-runtime-or-io` denies, a bare `use tokio;` for
+/// its `**` pattern, and the denied scopes `driven-llm`, `driven-text-check`, `bootstrap` and
+/// `test-support` of the model rule. The scopes `server`, `narrative`, `application`, `storage`
+/// and `storage-models` have no probe line. The line of each import is its index in this list
+/// plus one.
+const IMPURE_MODEL_IMPORTS: &[(&str, &str)] = &[
+    ("use tokio::sync::Mutex;", "model-has-no-runtime-or-io"),
+    ("use tokio;", "model-has-no-runtime-or-io"),
+    ("use axum::Router;", "model-has-no-runtime-or-io"),
+    ("use std::fs::read_to_string;", "model-has-no-runtime-or-io"),
+    ("use std::net::TcpStream;", "model-has-no-runtime-or-io"),
+    ("use reqwest::Client;", "model-has-no-runtime-or-io"),
+    ("use rusqlite::Connection;", "model-has-no-runtime-or-io"),
+    (
+        "use crate::adapters::driven::llm::providers::LlmProbe;",
+        "driven-llm",
+    ),
+    (
+        "use crate::adapters::driven::text_check::TextCheckProbe;",
+        "driven-text-check",
+    ),
+    ("use crate::bootstrap::wiring::WiringProbe;", "bootstrap"),
+    (
+        "use crate::test_support::fixtures::FixtureProbe;",
+        "test-support",
+    ),
+];
+
+/// The imports of the application probe file, each with the adapter scope that the application
+/// rule denies. The line of each import is its index in this list plus one.
+const APPLICATION_ADAPTER_IMPORTS: &[(&str, &str)] = &[
+    (
+        "use crate::adapters::driven::llm::providers::LlmProbe;",
+        "driven-llm",
+    ),
+    (
+        "use crate::adapters::driven::text_check::TextCheckProbe;",
+        "driven-text-check",
+    ),
+];
+
+fn write_probe(project: &Path, folder: &str, lines: &[&str]) {
+    let folder = project.join(folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("probe.rs"), lines.join("\n") + "\n").unwrap();
+}
+
+#[test]
+fn arch_lint_flags_each_impure_import_of_a_model_file() {
+    let project = tempfile::tempdir().unwrap();
+    let mut source: Vec<&str> = IMPURE_MODEL_IMPORTS.iter().map(|(line, _)| *line).collect();
+    source.push("use std::sync::Mutex as AllowedMutex;");
+    write_probe(project.path(), "src/domain/model", &source);
+
+    let (result, fail_on, _) = analyze(project.path(), &project_config_text());
+
+    for (index, (import, expected)) in IMPURE_MODEL_IMPORTS.iter().enumerate() {
+        let line = index + 1;
+        let flagged = result.violations.iter().any(|violation| {
+            violation.location.line == line
+                && violation.severity >= fail_on
+                && (violation.rule == *expected
+                    || violation.message.contains(&format!("scope `{expected}`")))
+        });
+        assert!(
+            flagged,
+            "`{import}` in a model file must fail `{expected}`; got {:#?}",
+            result.violations
+        );
+    }
+    let allowed_line = IMPURE_MODEL_IMPORTS.len() + 1;
+    assert!(
+        result
+            .violations
+            .iter()
+            .all(|violation| violation.location.line != allowed_line),
+        "`std::sync` is allowed in a model file; got {:#?}",
+        result.violations
+    );
+}
+
+#[test]
+fn arch_lint_flags_each_adapter_import_of_an_application_file() {
+    let project = tempfile::tempdir().unwrap();
+    let source: Vec<&str> = APPLICATION_ADAPTER_IMPORTS
+        .iter()
+        .map(|(line, _)| *line)
+        .collect();
+    write_probe(project.path(), "src/application", &source);
+
+    let (result, fail_on, _) = analyze(project.path(), &project_config_text());
+
+    for (index, (import, denied_scope)) in APPLICATION_ADAPTER_IMPORTS.iter().enumerate() {
+        let line = index + 1;
+        let expected = format!("scope `application` \u{2192} scope `{denied_scope}`");
+        let flagged = result.violations.iter().any(|violation| {
+            violation.location.line == line
+                && violation.severity >= fail_on
+                && violation.message.contains(&expected)
+        });
+        assert!(
+            flagged,
+            "`{import}` in an application file must fail the application rule ({expected}); \
+             got {:#?}",
+            result.violations
+        );
     }
 }

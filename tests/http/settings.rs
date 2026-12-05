@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the settings endpoints: sub-tabs, role rows, and the text-check auto-save.
-
 use std::sync::Arc;
 
 use axum::body::Body;

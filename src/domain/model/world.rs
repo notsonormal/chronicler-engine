@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! World model definitions
 
 use serde::{Deserialize, Serialize};
 

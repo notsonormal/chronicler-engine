@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/startup.md]
-//! Composition root for application orchestrators
 
 use std::sync::Arc;
 

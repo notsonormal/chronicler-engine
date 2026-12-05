@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! SQLite database connection pool
 
 use std::sync::{Arc, Mutex};
 

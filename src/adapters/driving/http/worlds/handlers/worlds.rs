@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Worlds management handlers
 
 use std::str::FromStr;
 

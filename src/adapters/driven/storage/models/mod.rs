@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Database schema entity definitions
 
 pub mod character;
 pub mod game;

@@ -1,4 +1,3 @@
-//! Quarantined HTTP tests pending specs.
 mod connections;
 mod core;
 mod debug;

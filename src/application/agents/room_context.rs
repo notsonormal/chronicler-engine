@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! The room context of an Agent prompt: the current Room, the Characters present and the recent history
 
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::map::Room;

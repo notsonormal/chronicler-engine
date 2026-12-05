@@ -1,7 +1,7 @@
 # Try the role of the Impersonate prompt
 
 Type: task (HITL)
-Status: closed
+Status: resolved
 Blocked by: 05, 12
 
 ## Question

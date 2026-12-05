@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Settings database model
 
 use crate::error::EngineError;
 use crate::domain::model::agent::AgentConfig;

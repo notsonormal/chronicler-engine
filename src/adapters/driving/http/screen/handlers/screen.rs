@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! The screen load: one request that renders the parts the page names.
 
 use axum::body::Body;
 use axum::extract::{Query, State};

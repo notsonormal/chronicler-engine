@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the retrigger endpoint (POST /retrigger).
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;

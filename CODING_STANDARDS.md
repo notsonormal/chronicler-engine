@@ -1,36 +1,29 @@
 # Coding Standards
 
+These are the rules that need judgement. The gate checks the mechanical rules. Examples are the DOC anchors, the checkbox fields of HTTP forms, the task references in `src/` comments, the layers and the doc format.
+
 ## Implementation
 
-Do not preserve backward compatibility unless the user asks for it.
+Do not keep backward compatibility unless the user asks for it.
 
-Symbols (functions, types, variables) must use verbose, domain-aligned names that map 1-to-1 with concepts in the `docs/` (where such symbols are present).
+Name symbols with verbose domain words that map 1-to-1 to the concepts in `CONTEXT.md` and `docs/`.
 
-HTTP form structs (`axum::extract::Form` payloads) must deserialize from partial urlencoded bodies. Mark fields a legacy poster may omit with `#[serde(default)]`. Encode checkbox groups as one boolean field per value.
+An HTTP form struct must accept a partial urlencoded body. Give `#[serde(default)]` to each field that a request can leave out. The gate checks this for `bool` fields only.
 
 ## Code comments
 
-Every file in `src/` (excluding `*_tests.rs` unit tests and `src/test_support/*.rs`) has:
- - Line 1: `//! [DOC: docs/diataxis/reference/<area>/<name>.md]` (links to reference documentation in `reference/` only — no `explanation/`, `how-to/`, or `tutorials/` targets). `src/test_support/*.rs` files must NOT carry a DOC anchor — the structure guardrail exempts them.
- - Line 2: `//! Human-readable summary` (used for auto-generating Structure section, and required for `src/test_support/*.rs` too)
-   Function-level anchors removed.
+Never write a comment that says what the code does. If the code is not clear, rename the symbols. A comment explains why, and only when the reason is not obvious: a hidden constraint, or behaviour that would surprise a reader.
 
-Never write comments that paraphrase what the code does. If the code isn't clear, rename the symbols rather than comment. Comments explain the WHY only when non-obvious: a hidden constraint, behavior that would surprise a reader.
+## Code reviews
 
-Never reference the task in code comments ("used by X flow", "added for issue Y", "TODO from review"). Those belong in commit messages or PR descriptions and rot as the codebase evolves.
+Do not compile, build or test during a code review, unless the review asks for it (for example `test-police`). Give changes that the author can act on, not vague architectural critique.
 
-## Code Reviews
+## Tests
 
-Do not try to compile, build or test the code when doing code reviews. Unless the review explicitly calls for it (e.g. the `test-police` review). 
+Read `tests/STRATEGY.md` before you place or write a test. Integration-test patterns are in `docs/diataxis/reference/coding_standards/integration_test_standards.md`, and the seam recipes are in `tests/AGENTS.md`.
 
-During code reviews, avoid vague architectural critiques and focus on actionable changes.
+A tautological test is harmful: a test must be able to fail when the behaviour breaks.
 
-## Testing
+## Docs
 
-Read `tests/AGENTS.md` and `tests/STRATEGY.md` when writing or reviewing tests. The unit-test rules are "Where a test goes" in `tests/STRATEGY.md`. The integration-test patterns live in `docs/diataxis/reference/coding_standards/integration_test_standards.md`.
-
-Tautological tests are considered harmful.
-
-## Documentation
-
-Read `docs/AGENTS.md` when writing or reviewing documentation.
+Read `docs/AGENTS.md` before you write or review a doc.

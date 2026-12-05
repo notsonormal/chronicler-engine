@@ -14,6 +14,7 @@ outside the tier model.
 |---|---|---|---|---|
 | `src/**/*_tests.rs` | **Unit** | the ports: the LLM (`ScriptedModel`, or `MockBackend` in older files) and the text checker | every module inside the program, SQLite `:memory:` `Storage` | the tests of the module beside it, at its public interface ([where a test goes](#where-a-test-goes)) |
 | `tests/http/` | **HTTP E2E (tier 1)** | LLM (`ScriptedModel`, one script entry per call) | axum router, SQLite `:memory:` storage | spec scenarios, asserted on [what tier 1 reads](#what-tier-1-reads) |
+| `tests/http/autoplay/` | tier 1 | as `tests/http/` | as `tests/http/` | the Autoplay scenarios (`autoplay.md`), split into the run and the view-only Game fragments |
 | `tests/http/requires_migration/` | tier 1, quarantine | as `tests/http/` | as `tests/http/` | legacy tests that wait for a spec, untagged, with size pinned |
 | `tests/http/support/` | support for tier 1 | — | — | request builders, seeding fixtures, HTML assertions, app wiring |
 | `tests/browser/stub/` | **Stub browser (tier 2)** | the whole engine | stub server (real shell, real or canned fragments) + browser, a fresh page per test | client-side behaviour of the shipped JS |
@@ -25,6 +26,7 @@ outside the tier model.
 | `tests/infrastructure/guardrails/` | guardrails | — | source tree | source and test structure rules |
 | `tests/helpers/` | support for driven-adapter | — | — | storage fixtures shared by the `storage` binary |
 | `tests/test_utils/` | support for the `http`, `browser`, `storage`, `bootstrap` and `llm` binaries | — | — | server, browser, htmx-settle, convergence and wait helpers, and the stub server |
+| `tests/test_utils/stub_server/` | support for tier 2 | — | — | the handles that a test reads and moves on a running stub server |
 | `tests/test_utils/stub_fixtures/` | support for tier 2 | — | — | canned fragments the stub server serves |
 
 The directory sets the tier, not the test attribute. A `#[tokio::test]` in
@@ -33,8 +35,8 @@ The directory sets the tier, not the test attribute. A `#[tokio::test]` in
 ## Where a test goes
 
 1. **A behaviour that a player can see gets a scenario test**, with its
-   `SCENARIO` tag. The scenario lives in `docs/specs/`, and one test covers it
-   at the tier that sees it. **Check:** `spec-coverage` checks that each
+   `SCENARIO` tag. The scenario lives in `docs/specs/`, and at least one test
+   covers it at the tier that sees it. **Check:** `spec-coverage` checks that each
    declared scenario has a test. That a behaviour has a scenario is
    review-only.
 2. **Any module may have unit tests**, in the `<module>_tests.rs` file beside
@@ -123,8 +125,8 @@ in its function name.
 
 **Per-surface specs.** DOM-observed scenarios live in
 `docs/specs/browser_<feature>.md`, and HTTP-observed scenarios stay in
-`<feature>.md`. Each scenario has one observation surface, one spec file, and
-one tag. Test files mirror the specs: `tests/browser/<feature>.rs` covers
+`<feature>.md`. Each scenario has one observation surface and one spec file.
+Several tests may carry the tag of one scenario. Test files mirror the specs: `tests/browser/<feature>.rs` covers
 `docs/specs/browser_<feature>.md`, and `tests/browser/stub/<feature>.rs` covers
 that spec's stub-tier scenarios. Dashboard-chrome scenarios that no feature
 panel owns live in `docs/specs/browser_dashboard.md`.

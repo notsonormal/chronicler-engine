@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Layout route handlers (partials + status endpoints).
 
 mod action_controls;
 mod endpoints;

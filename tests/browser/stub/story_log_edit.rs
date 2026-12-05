@@ -1,5 +1,3 @@
-//! Stub-browser tests for the story log's edit flow: edit mode, the entry locks and where a failed request shows. Tagged against `docs/specs/browser_story_log.md`.
-
 // The stub serves a canned entry in the real template's shape, so the edit
 // behaviour does not depend on the entry's text.
 

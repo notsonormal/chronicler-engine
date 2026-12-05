@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! Prompt merge helper for models that ignore the system role.
 
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 

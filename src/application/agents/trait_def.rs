@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Agent hook traits: one trait per hook, each giving its own kind of result
 
 use crate::domain::model::agent::{AgentSettings, HookInput, StoryMemoryHookInput, OfferedSet};
 use crate::domain::model::generation_parameters::CallSettings;

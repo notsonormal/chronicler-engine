@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the pages of the saved Games on `GET /screen?parts=games`: the page size, the order, the clamp and the pager. Tagged against `docs/specs/games.md` and `docs/specs/screen.md`.
-
 use axum::http::StatusCode;
 
 use chronicler_engine::adapters::driving::http::builders::router::build_router;

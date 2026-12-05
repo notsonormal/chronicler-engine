@@ -1,4 +1,3 @@
-//! Test data bundle builder for integration tests.
 #![allow(clippy::expect_used)]
 
 use std::sync::Arc;

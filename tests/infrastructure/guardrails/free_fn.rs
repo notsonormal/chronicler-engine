@@ -1,5 +1,3 @@
-//! Free fn location guardrail: top-level free fns must live in a folder named `mappers`, `utils`, `builders`, `test_support`, `bootstrap`, or `handlers`.
-
 use std::path::Path;
 
 use crate::{ParsedFile, Violation};

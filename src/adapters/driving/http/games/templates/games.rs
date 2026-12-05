@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Games templates
 
 use askama::Template;
 use crate::adapters::driving::http::utils::template_helpers::select_options_html;

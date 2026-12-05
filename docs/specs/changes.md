@@ -30,8 +30,6 @@ What raises each number:
 
 The `revision` goes up with every raise of a number, and by nothing else. A read, and a save that commits nothing, leave it as it was. A new server process starts its count again, so a client compares the `revision` together with the `server` id.
 
-A new or a removed Message raises `games` because the Games list is ordered by the newest Message of each Game.
-
 The scenarios read `GET /changes` before and after one step, and name the numbers that moved. A number moved when its value differs. Each save scenario lists its save paths in a table, and each row names the numbers it moves. A number that no row names stays as it was.
 
 ## Scenarios

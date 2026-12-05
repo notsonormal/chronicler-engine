@@ -18,6 +18,8 @@ The provider most likely refuses the call with its own context-length error, or 
 
 - A prompt that does not fit after the guard fails with `ContextOverflow` (or a new failure kind that names the cause) before the model call.
 - A test with a fixed part larger than the input limit gets that failure, and the LLM fake gets no call.
+- The tests of [`probe_06_overflow_guard.rs`](../assets/agent-text-audit-2026-12-04/probe_06_overflow_guard.rs) pass as a module of `tests/http/`.
+- The test of [`token_budget_one_token_over.rs`](../assets/agent-text-audit-2026-12-04/token_budget_one_token_over.rs) passes in `token_budget_tests.rs`. It covers a prompt one token over the input limit that still leaves room for a shorter answer. A fix that fails only when no answer room is left misses this case.
 
 ## Comments
 

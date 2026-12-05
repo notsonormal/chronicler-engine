@@ -1,5 +1,3 @@
-//! Stub-browser tests for the options dock: the client-side edit action filling the command input. Tagged against `docs/specs/browser_options.md`.
-
 use std::time::Duration;
 
 use super::*;

@@ -1,5 +1,3 @@
-//! HTTP test fixtures: storage seeding, story reads and world-card builders for the endpoint tests.
-
 use std::sync::Arc;
 
 use chronicler_engine::adapters::driven::storage::Storage;

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/startup.md]
-//! Bootstrap initialization and startup sequences
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 pub mod init_game;

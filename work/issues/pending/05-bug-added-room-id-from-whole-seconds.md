@@ -17,7 +17,9 @@ Low. One generation adds at most one Room, because the Quantifier result has one
 - The id of an added Room is unique in its Swipe state, whatever the time.
 - A test makes two added Rooms with the same clock second and finds both in `dynamic_rooms`.
 - A decision about the old ids: the stored Swipe states hold ids of the form `dynamic_<seconds>`. They must still read.
+- The tests of [`probe_05_added_room_ids.rs`](../assets/agent-text-audit-2026-12-04/probe_05_added_room_ids.rs) pass as a module of `tests/http/`. They read the stored state as JSON, so they hold for any id scheme.
 
 ## Comments
 
 - 2026-11-29 (ambition audit): a property test that fails today. `prop_each_walk_to_an_unknown_place_adds_its_own_room` (`game_rules_tests.rs`) in `03-bugs-to-properties/properties.patch` of [the ambition audit](../assets/ambition-audit-2026-11-28/README.md). Shrunk counterexample: two walks to unknown places keep one Room, `["far_aab"]` against `["far_aaa", "far_aab"]`. The audit wrote no fix. The patch was written at `d0c84fc1`.
+- 2026-12-05 (agent-text audit): the clock read in `Room::new_dynamic` is one of three in the domain code. [Issue 52](52-chore-the-domain-code-reads-the-clock.md) moves them out and adds a guardrail. A fix of this issue that only makes the id unique at the call site leaves the clock read in place.

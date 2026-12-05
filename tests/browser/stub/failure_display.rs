@@ -1,5 +1,3 @@
-//! Stub-browser tests for the failure display: the banner, the notice and the clamped disclosures. Tagged against `docs/specs/browser_dashboard.md`.
-
 // A failing request answers 500, so htmx fires `htmx:responseError` with no
 // dispatched event.
 

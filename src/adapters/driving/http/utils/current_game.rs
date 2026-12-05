@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! `CurrentGame` — the request's Game, read once per request.
 
 use std::future::Future;
 use std::pin::Pin;

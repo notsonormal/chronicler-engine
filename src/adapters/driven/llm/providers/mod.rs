@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! LLM provider implementations
 
 pub mod chat_completions;
 pub mod mock;

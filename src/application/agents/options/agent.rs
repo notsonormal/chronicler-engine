@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Options agent implementation.
 
 use std::sync::Arc;
 

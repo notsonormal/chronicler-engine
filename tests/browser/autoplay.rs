@@ -1,5 +1,3 @@
-//! Browser Autoplay tests: the Autoplay control's full-stack hop, and the view-only Game while a run holds it. A run that must hold its Game narrates through a `SilentModel`. Tagged against `docs/specs/browser_autoplay.md`.
-
 use std::time::Duration;
 
 use super::*;

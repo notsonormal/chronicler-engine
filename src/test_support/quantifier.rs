@@ -1,5 +1,3 @@
-//! Quantifier test utilities
-
 use std::collections::HashMap;
 
 use crate::domain::model::character::{CharacterSheet, CharacterCard};

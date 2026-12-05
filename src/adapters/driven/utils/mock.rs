@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! Mock LLM provider utilities.
 
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 

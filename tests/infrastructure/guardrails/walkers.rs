@@ -1,13 +1,7 @@
-//! Table-driven design-rule walkers: the four kinds, their row types, and the checks that run one row table.
-
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
 use crate::{ParsedFile, Violation};
-
-/// Where a row's reason is written, named in every violation so a reader can
-/// find the rule without opening the walker.
-const ROW_TABLE: &str = "tests/infrastructure/guardrails/walker_rows.rs";
 
 pub enum BannedName {
     /// A `static` item declaration; a `&'static str` lifetime is not an item.
@@ -23,6 +17,8 @@ pub enum BannedName {
 pub struct BannedNameRow {
     /// The design-rule number this row enforces.
     pub rule: u8,
+    /// Why the rule holds, printed in every violation of the row.
+    pub reason: &'static str,
     /// A path prefix relative to `src/`.
     pub scope: &'static str,
     pub banned: &'static [BannedName],
@@ -31,6 +27,8 @@ pub struct BannedNameRow {
 pub struct CallSiteRow {
     /// The design-rule number this row enforces.
     pub rule: u8,
+    /// Why the rule holds, printed in every violation of the row.
+    pub reason: &'static str,
     /// A path prefix relative to `src/`.
     pub scope: &'static str,
     /// The associated callees (`Type::method`) or bare method or free-function
@@ -61,6 +59,8 @@ pub enum TypeCheckPosition {
 pub struct TypeCheckRow {
     /// The design-rule number this row enforces.
     pub rule: u8,
+    /// Why the rule holds, printed in every violation of the row.
+    pub reason: &'static str,
     /// A path prefix relative to `src/`.
     pub scope: &'static str,
     /// Banned types, matched on the type's last path segment.
@@ -71,6 +71,8 @@ pub struct TypeCheckRow {
 pub struct CallCountRow {
     /// The design-rule number this row enforces.
     pub rule: u8,
+    /// Why the rule holds, printed in every violation of the row.
+    pub reason: &'static str,
     /// A path prefix relative to `src/`.
     pub scope: &'static str,
     /// Narrows the count to this file inside the scope.
@@ -80,14 +82,18 @@ pub struct CallCountRow {
     pub max_calls: usize,
 }
 
-fn row_violation(file: &str, line: usize, kind: &str, rule: u8, item: &str) -> Violation {
+fn row_violation(
+    file: &str,
+    line: usize,
+    kind: &str,
+    rule: u8,
+    reason: &str,
+    item: &str,
+) -> Violation {
     Violation::error(
         file,
         line,
-        format!(
-            "{kind} violation of design rule {rule}: {item}, in `{file}`; the \
-             rule's reason is on its row in `{ROW_TABLE}`"
-        ),
+        format!("{kind} violation of design rule {rule}: {item}, in `{file}`. {reason}"),
     )
 }
 
@@ -191,6 +197,7 @@ impl BannedNameVisitor<'_> {
             ident.span().start().line,
             "banned name",
             self.row.rule,
+            self.row.reason,
             &item,
         );
         self.violations.push(violation);
@@ -399,6 +406,7 @@ pub fn check_call_site_rows(files: &[ParsedFile], rows: &[CallSiteRow]) -> Vec<V
                             line,
                             "call site",
                             row.rule,
+                            row.reason,
                             &item,
                         ));
                     }
@@ -453,6 +461,7 @@ impl BannedTypeVisitor<'_> {
                 line,
                 "type check",
                 self.row.rule,
+                self.row.reason,
                 &item,
             ));
         }
@@ -525,6 +534,7 @@ pub fn check_call_count_rows(files: &[ParsedFile], rows: &[CallCountRow]) -> Vec
                         line,
                         "call count",
                         row.rule,
+                        row.reason,
                         &item,
                     ));
                 }

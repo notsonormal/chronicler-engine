@@ -1,5 +1,3 @@
-//! Enum variant doc guardrail: every enum variant must carry `///` doc, OR the enum must be marked `/// [TRIVIAL_ENUM]` with all variants bare.
-
 use syn::parse::Parser;
 use syn::visit::Visit;
 use syn::parse::{Parse, ParseStream};

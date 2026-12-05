@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The Budget of an Autoplay run: the number of cycles it plays
 
 use crate::application::generation::gate::NotAccepted;
 

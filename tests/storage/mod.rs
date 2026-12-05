@@ -1,5 +1,3 @@
-//! Driven-adapter storage seam tests: repositories exercised against a real SQLite-backed `Storage`.
-
 #[path = "../test_utils/mod.rs"]
 mod test_utils;
 

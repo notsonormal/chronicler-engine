@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Shared helper of the story records: the check that a write names a Message of its Game
 
 use rusqlite::Connection;
 

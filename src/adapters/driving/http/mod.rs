@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! HTTP server and API endpoints
 
 pub mod action;
 pub mod app_state;

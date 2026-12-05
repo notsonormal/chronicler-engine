@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Character database model
 
 use crate::error::EngineError;
 use crate::domain::model::character::{CharacterSheet, CharacterCard, Relationship};

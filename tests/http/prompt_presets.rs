@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the prompt-presets endpoints.
-
 use std::sync::Arc;
 
 use axum::body::Body;

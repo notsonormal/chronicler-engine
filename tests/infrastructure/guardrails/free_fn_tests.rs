@@ -1,5 +1,3 @@
-//! Tests for `free_fn.rs` guardrail.
-
 use crate::free_fn::*;
 
 #[test]

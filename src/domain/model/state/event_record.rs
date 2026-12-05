@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The Trigger reference of an event record, and the event record of a fired Trigger
 
 use serde::{Deserialize, Serialize};
 

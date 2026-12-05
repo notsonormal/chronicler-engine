@@ -61,6 +61,10 @@ The owner endorses a framework note, and three worked cases test it. The note na
 | Which parts of the note transfer to a team of people and agents, and which hold only for this repo? | [Prototype: draft the framework note](issues/05-prototype-framework-note.md), then [Prototype: worked case outside this repo](issues/09-prototype-worked-case-outside.md) |
 | Across several teams, where does one shared concept end and a context boundary begin? This repo has one context; the work setting has several. | [Research: what the sources say about design and language](issues/01-research-sources-design-and-language.md) (Evans: bounded context), then [Prototype: worked case outside this repo](issues/09-prototype-worked-case-outside.md) |
 
+## Not yet specified
+
+None.
+
 ## Out of scope
 
 - Changes to the repo. They are hand-offs (owner, charting Q1).

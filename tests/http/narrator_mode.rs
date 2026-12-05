@@ -1,5 +1,3 @@
-//! HTTP E2E tests for narrator mode: world-to-game posture inheritance, mode switching, and steering availability.
-
 use chronicler_engine::test_support::active_game_of;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::application::ports::llm_provider::AGENT_NARRATOR;

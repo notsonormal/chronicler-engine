@@ -1,6 +1,7 @@
 ---
 name: antipattern-checker
 description: Detect abstraction anti-patterns in Chronicler Engine Rust code.
+disable-model-invocation: true
 ---
 
 # Antipattern checker

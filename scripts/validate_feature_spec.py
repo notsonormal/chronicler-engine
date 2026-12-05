@@ -10,13 +10,14 @@ is the `check_*` function a module's `run_*` runner drives, so the tag sits
 on the function the runner calls rather than on a test attribute.
 `tests/http/requires_migration/` is the
 legacy quarantine: untagged by design, count-pinned by
-`REQUIRES_MIGRATION_TEST_COUNT` (the count may only go down).
+`REQUIRES_MIGRATION_TEST_COUNT` (the count may only go down, and a lower
+count is set in the pin at once).
 
 Exit codes:
     0  all declared scenarios covered, tag rule satisfied
     1  gaps (declared scenario with no test), orphans (annotation with no
        matching declared scenario), untagged tests, unwired stub checks,
-       surface mismatches, or a quarantine count above the pin
+       surface mismatches, or a quarantine count that differs from the pin
     2  parse error (missing dirs, unreadable files, no specs)
 
 Run from anywhere:
@@ -82,6 +83,23 @@ TAG_EXEMPT_FILES = {
 # Pins the requires_migration quarantine: the count may only go down, and a
 # migration cleanup lowers it deliberately.
 REQUIRES_MIGRATION_TEST_COUNT = 67
+
+
+def quarantine_pin_problem(count: int, pin: int) -> str | None:
+    """The message of a quarantine count that differs from its pin, or None when they agree."""
+    if count > pin:
+        return (
+            f"Quarantine count exceeded: {count} untagged tests in "
+            f"tests/http/requires_migration/ > {pin} pinned. New tests must "
+            "carry SCENARIO tags and live outside the quarantine."
+        )
+    if count < pin:
+        return (
+            f"Quarantine count fell: {count} untagged tests in "
+            f"tests/http/requires_migration/ < {pin} pinned. Set "
+            f"REQUIRES_MIGRATION_TEST_COUNT to {count} in scripts/validate_feature_spec.py."
+        )
+    return None
 
 
 def parse_spec_scenarios(spec_path: Path) -> set[str]:
@@ -304,7 +322,7 @@ def main() -> int:
     surface = find_surface_violations(scans)
     unwired = find_unwired_checks(scans)
     quarantine = count_quarantine_tests()
-    ratchet_exceeded = quarantine > REQUIRES_MIGRATION_TEST_COUNT
+    pin_problem = quarantine_pin_problem(quarantine, REQUIRES_MIGRATION_TEST_COUNT)
 
     print(
         f"{declared_count} declared, {covered_count} covered, "
@@ -350,13 +368,8 @@ def main() -> int:
             rel = path.relative_to(ENGINE_ROOT)
             print(f"  {rel}:{lineno}  [{spec_path}]  {reason}")
 
-    if ratchet_exceeded:
-        print(
-            f"\nQuarantine count exceeded: {quarantine} untagged tests in "
-            f"tests/http/requires_migration/ > {REQUIRES_MIGRATION_TEST_COUNT} "
-            "pinned. New tests must carry SCENARIO tags; migration cleanups "
-            "lower the constant in this script."
-        )
+    if pin_problem:
+        print(f"\n{pin_problem}")
 
     if (
         gap_count > 0
@@ -364,7 +377,7 @@ def main() -> int:
         or untagged
         or unwired
         or surface
-        or ratchet_exceeded
+        or pin_problem
     ):
         return 1
     return 0

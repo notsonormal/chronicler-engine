@@ -1,6 +1,7 @@
 ---
 name: document-review
 description: "Review markdown docs top-down: doc set, document, section, sentence. Use when reviewing any document or .md file."
+disable-model-invocation: true
 ---
 
 # Document review

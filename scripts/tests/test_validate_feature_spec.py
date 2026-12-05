@@ -179,5 +179,20 @@ async fn test_a_stop_at_each_model_call_keeps_the_records_of_that_step() {
         self.assertEqual(untagged(text, HTTP_REL), [])
 
 
+class QuarantinePinTests(unittest.TestCase):
+    def test_a_count_above_the_pin_fails(self) -> None:
+        problem = vfs.quarantine_pin_problem(68, 67)
+        self.assertIsNotNone(problem)
+        self.assertIn("exceeded", problem)
+
+    def test_a_count_below_the_pin_fails_and_names_the_new_count(self) -> None:
+        problem = vfs.quarantine_pin_problem(60, 67)
+        self.assertIsNotNone(problem)
+        self.assertIn("Set REQUIRES_MIGRATION_TEST_COUNT to 60", problem)
+
+    def test_a_count_equal_to_the_pin_passes(self) -> None:
+        self.assertIsNone(vfs.quarantine_pin_problem(67, 67))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/startup.md]
-//! Game data seeding and initialization routines
 
 use std::{fs, path::Path};
 

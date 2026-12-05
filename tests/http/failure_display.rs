@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the failure display, tagged against `docs/specs/failure_display.md`.
-
 use std::sync::Arc;
 
 use chronicler_engine::domain::model::agent::Role;

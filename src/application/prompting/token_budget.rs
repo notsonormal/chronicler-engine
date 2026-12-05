@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! Token budget management
 
 use crate::domain::model::settings::{DEFAULT_MAX_HISTORY_TOKENS, DEFAULT_MAX_TOKENS};
 use crate::error::EngineError;

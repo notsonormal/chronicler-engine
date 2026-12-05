@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! LLM client implementation
 
 use super::request::{ChatCompletionFailure, ChatCompletionRequest, ChatCompletionsEndpoint};
 use crate::error::{EngineError, LlmFailure};

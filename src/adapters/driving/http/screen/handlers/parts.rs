@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! The parts of the screen: the one list of part names, each with its renderer.
 
 use crate::adapters::driving::http::builders::headers::header_fragment_html;
 use crate::adapters::driving::http::games::handlers::render_games_panel;

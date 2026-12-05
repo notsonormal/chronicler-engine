@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Fragment-rendering glue: the template render helpers.
 
 use askama::Template;
 use axum::body::Body;

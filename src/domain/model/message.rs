@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Message types and conversation history (Message, Swipe)
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

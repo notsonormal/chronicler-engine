@@ -1,5 +1,3 @@
-//! HTTP tests of the story memory: the memory entries a history cut writes, and the block the narrator sees.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;

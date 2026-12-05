@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Database row struct for the `maps` table
 
 pub struct DbMap {
     pub id: i64,

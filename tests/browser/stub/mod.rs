@@ -1,5 +1,3 @@
-//! Stub-browser tests: browser-only behaviour against a fake engine.
-
 #[allow(unused_imports)]
 pub use super::*;
 

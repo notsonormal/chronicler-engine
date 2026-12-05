@@ -1,5 +1,3 @@
-//! HTTP test binary root: real-request integration tests for action handlers, fragment rendering, connections UI, debug endpoints, and server wiring.
-
 #[path = "../test_utils/mod.rs"]
 mod test_utils;
 pub use test_utils::settings_guard::SettingsTestGuard;

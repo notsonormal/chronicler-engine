@@ -1,5 +1,3 @@
-//! Test-only `Storage` extension trait for seeding deterministic test worlds.
-
 #![allow(dead_code)]
 
 use chronicler_engine::adapters::driven::storage::Storage;

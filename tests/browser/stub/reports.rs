@@ -1,5 +1,3 @@
-//! Stub-browser tests for where a report shows: the notice place under the header, the slot of a form with typed input, and the Unreachable banner. Tagged against `docs/specs/browser_dashboard.md`.
-
 use std::time::Duration;
 
 use chronicler_engine::domain::model::change::ChangeKind;

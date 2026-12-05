@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Application state and HTTP fragment rendering.
 
 use std::sync::Arc;
 

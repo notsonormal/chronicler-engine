@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! The history cut: the oldest Messages that leave the history, dropped whole and in blocks
 
 use std::ops::Range;
 

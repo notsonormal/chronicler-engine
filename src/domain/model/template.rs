@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! Template placeholder substitution for author-controlled text fields.
 
 use crate::domain::model::character::PersonaCard;
 

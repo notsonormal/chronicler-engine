@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
-//! Error types and result aliases
 
 use thiserror::Error;
 

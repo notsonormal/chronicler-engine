@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the run of Autoplay (autoplay.md 41.1-41.17, 41.21, 41.23, 41.24, 41.26-41.28): the Jobs of a run, its ends, the budget, the refused writes, and the progress status.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;

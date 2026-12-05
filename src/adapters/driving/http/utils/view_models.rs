@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! View-model helpers shared between template code and tests.
 
 use pulldown_cmark::{CowStr, Event, Options, Parser, html};
 

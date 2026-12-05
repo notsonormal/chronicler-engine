@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Database row struct for the `messages` table
 
 pub struct DbMessage {
     pub id: i64,

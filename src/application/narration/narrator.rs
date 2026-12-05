@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! The narrator: the assembly and the model call a Job's narration needs
 
 use std::sync::Arc;
 

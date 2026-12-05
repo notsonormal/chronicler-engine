@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The game rules: movement, the Characters present and the Triggers, as a pure function of the Swipe state
 
 use std::collections::HashMap;
 

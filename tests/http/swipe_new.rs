@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the retry endpoint (POST /swipe/new).
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;

@@ -1,5 +1,3 @@
-//! HTTP integration test for the dashboard index handler.
-
 use axum::{
     body::Body,
     http::{Request, StatusCode},

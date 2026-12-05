@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/startup.md]
-//! Logging setup and configuration
 use std::{fs, path::Path};
 
 use chrono::Local;

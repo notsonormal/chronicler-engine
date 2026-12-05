@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the visual sidebar part of the screen — the portrait labels.
-
 use chronicler_engine::test_support::{TestAppBuilder, TestDataBuilder, TestCharacter};
 
 use crate::support::http_requests::fetch_part;

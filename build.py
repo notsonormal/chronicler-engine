@@ -77,8 +77,9 @@ either fails.
 machine-wide port-lock dir ``<tmp>/chronicler_test_ports`` that every checkout's tests share.
 Do not run it while another checkout is testing.
 
-A full gate takes about 2 minutes on a warm target dir, about 15 on a cold unseeded one, plus any
-wait for the build lock. Use a tool timeout of at least 1200 seconds. ``--coverage`` takes longer.
+A full gate takes about 6 minutes on a warm target dir (about 2-3 with ``--no-browser``), about
+15 on a cold unseeded one, plus any wait for the build lock. Use a tool timeout of at least 1200
+seconds. ``--coverage`` takes longer.
 
 The ``vale`` step needs Vale (the prose linter) on ``PATH``. It installs outside the repo, so a
 rebuilt container drops it. Install it with::
@@ -361,18 +362,6 @@ REGISTRY: dict[str, StepSpec] = {
             help="Regenerate http_routes.md from router.rs.",
         ),
         StepSpec(
-            "guardrails-doc-check",
-            "Checking guardrails.md freshness...",
-            "python scripts/generate_guardrails_doc.py --check",
-            help="Fail when the generated guardrails doc is stale.",
-        ),
-        StepSpec(
-            "guardrails-doc",
-            "Regenerating guardrails.md...",
-            "python scripts/generate_guardrails_doc.py",
-            help="Regenerate the guardrails doc from the coding-standards sources.",
-        ),
-        StepSpec(
             "validate-docs",
             "Validating markdown docs...",
             "python scripts/validate_docs.py",
@@ -412,7 +401,7 @@ REGISTRY: dict[str, StepSpec] = {
             tier="integration",
             help=(
                 "Run every test binary except browser, architecture and guardrails,"
-                " the lib unit tests included (~20s warm)."
+                " the lib unit tests included (about 1-2 minutes)."
             ),
         ),
         StepSpec(
@@ -421,7 +410,7 @@ REGISTRY: dict[str, StepSpec] = {
             _BROWSER_CMD,
             needs_nextest=True,
             tier="browser",
-            help="Run only the browser (Playwright) test binary (~1.5 min warm).",
+            help="Run only the browser (Playwright) test binary (about 4 minutes).",
         ),
         StepSpec(
             "test-pattern",
@@ -516,8 +505,8 @@ def parse_args(argv=None):
         action="store_true",
         dest="no_fmt",
         help=(
-            "Skip cargo fmt, and check the two generated docs"
-            " (guardrails.md, http_routes.md) instead of regenerating them"
+            "Skip cargo fmt, and check the generated doc"
+            " (http_routes.md) instead of regenerating it"
         ),
     )
     parser.add_argument(
@@ -1019,7 +1008,6 @@ def _spec_step(name: str, args, *, report_only: bool = False, cmd: str | None = 
 # The doc rewrites come first: the Python tests read the generated docs.
 _GATE_CHECKS = (
     "http-routes-check",
-    "guardrails-doc-check",
     "validate-data",
     "clippy",
     "test-structure",
@@ -1035,7 +1023,6 @@ _GATE_CHECKS = (
 # A run with fmt rewrites these docs: fmt rewrites tracked files too, and a stale doc must not stop the run that would refresh it.
 _GATE_DOC_REWRITERS = {
     "http-routes-check": "http-routes",
-    "guardrails-doc-check": "guardrails-doc",
 }
 
 
@@ -1133,7 +1120,7 @@ def _generate_coverage_report(ctx: Ctx) -> int:
 def run_gate(args, results):
     ctx = _prelude(args, results)
     if args.no_fmt:
-        both_print("Skipping formatting; checking the generated docs (--no-fmt set).")
+        both_print("Skipping formatting; checking the generated doc (--no-fmt set).")
     if args.no_browser:
         both_print("Skipping the browser tier (--no-browser set).")
     if _run_plan(_plan_gate_steps(args), ctx):

@@ -1,6 +1,7 @@
 ---
 name: chronicler-docs-hygiene
 description: "Use when auditing docs/diataxis/ docs against AGENTS.md and src/ for what validate_docs.py can't catch: rule violations, mode drift, stale-source drift. Read-only; reports findings, never edits."
+disable-model-invocation: true
 ---
 
 # Documentation Hygiene

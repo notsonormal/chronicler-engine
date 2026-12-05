@@ -1,12 +1,12 @@
-//! Infrastructure test binary root: shared guardrail harness (rule definitions, `Violation` type, file discovery, the sweep of `src/` and `tests/`).
-
 pub mod answer_words;
+pub mod core_boundaries;
 pub mod enums;
 pub mod free_fn;
 pub mod inherent_impl;
 pub mod layers;
 pub mod nesting;
 pub mod screen;
+pub mod sources;
 pub mod structure;
 pub mod style;
 pub mod sweep;
@@ -19,12 +19,14 @@ pub mod walkers;
 mod screen_part_table;
 
 pub use answer_words::*;
+pub use core_boundaries::*;
 pub use inherent_impl::*;
 pub use enums::*;
 pub use free_fn::*;
 pub use layers::*;
 pub use nesting::*;
 pub use screen::*;
+pub use sources::*;
 pub use structure::*;
 pub use style::*;
 pub use sweep::*;
@@ -34,6 +36,9 @@ pub use walkers::*;
 
 #[cfg(test)]
 mod answer_words_tests;
+
+#[cfg(test)]
+mod core_boundaries_tests;
 
 #[cfg(test)]
 mod inherent_impl_tests;
@@ -46,6 +51,9 @@ mod screen_tests;
 
 #[cfg(test)]
 mod test_hygiene_tests;
+
+#[cfg(test)]
+mod sources_tests;
 
 #[cfg(test)]
 mod structure_tests;
@@ -213,6 +221,11 @@ fn guardrails_sweep_src() {
             check: SweepCheck::Text(check_long_comment_runs),
         },
         SweepRule {
+            name: "no task reference in a comment",
+            scope: None,
+            check: SweepCheck::Text(check_task_references),
+        },
+        SweepRule {
             name: "file length (src)",
             scope: None,
             check: SweepCheck::Text(check_file_length),
@@ -226,6 +239,16 @@ fn guardrails_sweep_src() {
             name: "HTTP storage leak",
             scope: None,
             check: SweepCheck::Text(check_http_storage_leak),
+        },
+        SweepRule {
+            name: "synchronous core",
+            scope: None,
+            check: SweepCheck::Trees(check_synchronous_core),
+        },
+        SweepRule {
+            name: "application files that import storage",
+            scope: Some(APPLICATION_SCOPE),
+            check: SweepCheck::Trees(check_application_storage_importers),
         },
         SweepRule {
             name: "server layer boundary",
@@ -378,6 +401,11 @@ fn guardrails_sweep_tests() {
             check: SweepCheck::Text(check_browser_interactions_use_htmx_settle),
         },
         SweepRule {
+            name: "guardrail checks have a doc comment",
+            scope: Some(GUARDRAIL_CHECKS_SCOPE),
+            check: SweepCheck::Tree(check_guardrail_checks_documented),
+        },
+        SweepRule {
             name: "sleep has a reason (tests)",
             scope: None,
             check: SweepCheck::Tree(|file| {
@@ -389,6 +417,16 @@ fn guardrails_sweep_tests() {
         },
     ];
     assert_sweep("tests/", &sweep(tests_snapshot(), &rules));
+}
+
+#[test]
+fn guardrails_clippy_denies_have_rationales() {
+    let path = "src/lib.rs";
+    let source = std::fs::read_to_string(path).unwrap();
+    assert_violations(
+        &check_clippy_deny_rationales(path, &source),
+        "every denied lint of src/lib.rs has a rationale",
+    );
 }
 
 #[test]

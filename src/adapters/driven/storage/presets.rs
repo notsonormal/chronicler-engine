@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Preset storage operations
 
 use crate::error::{DatabaseContext, EngineError};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};

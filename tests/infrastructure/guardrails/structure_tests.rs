@@ -1,5 +1,3 @@
-//! Tests for `structure.rs` guardrail.
-
 use crate::structure::*;
 
 #[test]
@@ -15,17 +13,39 @@ fn test_check_doc_standards_allows_correct_doc() {
     let violations = check_doc_standards(
         "src/narrative/parser.rs",
         "//! [DOC: docs/diataxis/reference/narrative/prompt_system.md]\n\
-         //! Narrative parser module\n",
+         use std::fmt;\n",
     );
     assert_eq!(violations.len(), 0);
+}
+
+#[test]
+fn test_check_doc_standards_allows_module_docs_after_the_anchor() {
+    let violations = check_doc_standards(
+        "src/narrative/parser.rs",
+        "//! [DOC: docs/diataxis/reference/narrative/prompt_system.md]\n\
+         //! The parser reads one answer.\n",
+    );
+    assert_eq!(violations.len(), 0);
+}
+
+#[test]
+fn test_check_doc_standards_rejects_a_second_anchor_on_line_2() {
+    let second_anchor = "//! [DOC: docs/diataxis/reference/storage.md]";
+    let violations = check_doc_standards(
+        "src/narrative/parser.rs",
+        &format!(
+            "//! [DOC: docs/diataxis/reference/narrative/prompt_system.md]\n{second_anchor}\n"
+        ),
+    );
+    assert_eq!(violations.len(), 1);
+    assert!(violations[0].message.contains("double DOC anchor"));
 }
 
 #[test]
 fn test_check_doc_standards_rejects_forbidden_anchor() {
     let violations = check_doc_standards(
         "src/narrative/parser.rs",
-        "//! [DOC: work/plans/architecture.md]\n\
-         //! Narrative parser module\n",
+        "//! [DOC: work/plans/architecture.md]\n",
     );
     assert_eq!(violations.len(), 2);
     assert!(violations.iter().any(|v| v.message.contains("not allowed")));
@@ -83,7 +103,7 @@ fn test_check_doc_standards_unit_test_file_allows_a_plain_comment() {
 
 #[test]
 fn test_check_doc_standards_exempts_exact_files_and_a_prefix_only() {
-    let header = "//! Helper summary\n";
+    let header = "use std::fmt;\n";
     assert_eq!(check_doc_standards("src/lib.rs", header).len(), 0);
     assert_eq!(check_doc_standards("src/main.rs", header).len(), 0);
     assert_eq!(
@@ -104,7 +124,7 @@ fn test_check_doc_standards_does_not_exempt_a_file_that_ends_like_an_exempt_one(
         "src/domain/remain.rs",
         "src/domain/not_test_support/x.rs",
     ] {
-        let violations = check_doc_standards(path, "//! Summary only\n");
+        let violations = check_doc_standards(path, "use std::fmt;\n");
         assert_eq!(violations.len(), 1, "{path}");
         assert!(violations[0].message.contains("DOC anchor"), "{path}");
     }
@@ -185,45 +205,12 @@ fn test_check_file_length_counts_non_blank_only() {
 }
 
 #[test]
-fn test_check_doc_standards_catches_a_missing_test_module_header() {
+fn test_check_doc_standards_needs_no_header_in_a_tests_file() {
     let violations = check_doc_standards(
         "tests/integration/world_smoke.rs",
         "use crate::setup;\nfn run() {}\n",
     );
-    assert_eq!(violations.len(), 1);
-    assert!(violations[0].message.contains("module header"));
-}
-
-#[test]
-fn test_check_doc_standards_allows_a_good_test_summary() {
-    let violations = check_doc_standards(
-        "tests/integration/world_smoke.rs",
-        "//! Smoke tests for world persistence.\n",
-    );
     assert_eq!(violations.len(), 0);
-}
-
-#[test]
-fn test_check_doc_standards_needs_no_test_module_header_in_a_tests_rs_file() {
-    let violations = check_doc_standards("tests/integration/foo_tests.rs", "use crate::setup;\n");
-    assert_eq!(violations.len(), 0);
-}
-
-#[test]
-fn test_check_doc_standards_needs_no_test_module_header_in_src() {
-    let violations = check_doc_standards("src/narrative/parser_tests.rs", "use crate::setup;\n");
-    assert_eq!(violations.len(), 0);
-}
-
-#[test]
-fn test_check_doc_standards_rejects_a_multi_line_test_summary() {
-    let violations = check_doc_standards(
-        "tests/integration/world_smoke.rs",
-        "//! Line one of summary.\n\
-         //! Line two continues here.\n",
-    );
-    assert_eq!(violations.len(), 1);
-    assert!(violations[0].message.contains("multi-line"));
 }
 
 #[test]
@@ -235,13 +222,6 @@ fn test_check_doc_standards_rejects_the_anchor_but_not_the_header_after_it() {
     );
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("has a DOC anchor"));
-}
-
-#[test]
-fn test_check_doc_standards_rejects_a_trivial_test_summary() {
-    let violations = check_doc_standards("tests/integration/world_smoke.rs", "//! hi\n");
-    assert_eq!(violations.len(), 1);
-    assert!(violations[0].message.contains("trivial"));
 }
 
 #[test]

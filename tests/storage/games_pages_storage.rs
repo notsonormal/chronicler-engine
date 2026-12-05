@@ -1,5 +1,3 @@
-//! The storage seam of the saved-Games pages: the Games that a page lists, their order, and the count that the page rules read.
-
 use chronicler_engine::adapters::driven::storage::{Storage, StorageCall, TestOverride};
 use chronicler_engine::domain::model::game::{GameId, NewGame};
 use chronicler_engine::test_support::{

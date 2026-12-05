@@ -52,9 +52,7 @@ VALE_INI = ENGINE_ROOT / ".vale.ini"
 # external_applications/ captures third-party prompts and notes, so its text is not ours to rewrite.
 TRANSIENT_DIR_NAMES: set[str] = {"old-docs", "external_applications"}
 
-# Excluded file names — auto-generated indexes, AGENTS meta.
-# AGENTS.mdAUTO-INDEX block is auto-regenerated; prose preamble is owned by
-# the per-edit gate, not Vale.
+# File names under docs/ that are not Diátaxis docs. validate_docs.py skips the same names.
 EXCLUDED_FILE_NAMES: set[str] = {
     "AGENTS.md",
     "README.md",
@@ -85,7 +83,7 @@ def is_in_scope(md_file: Path) -> bool:
     """Return True if md_file is a STANDARD doc (in scope for Vale).
 
     Mirrors validate_docs.py classify_file() — drops TRANSIENT (old-docs/,
-    external_applications/) and EXCLUDED (auto-indexes, templates, AGENTS.md).
+    external_applications/) and EXCLUDED (templates, AGENTS.md).
     """
     try:
         rel = md_file.resolve().relative_to(DOCS_ROOT.resolve())

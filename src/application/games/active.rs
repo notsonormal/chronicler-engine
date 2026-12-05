@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! ActiveGame — the active-Game pointer of the server process.
 
 use std::sync::{Arc, Mutex, MutexGuard};
 

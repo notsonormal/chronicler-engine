@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The watch on the tasks a Job spawns, so a tier-1 test waits for a Job to end
 
 use std::sync::Mutex;
 

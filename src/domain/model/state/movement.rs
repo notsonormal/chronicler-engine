@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! Player movement state
 
 use std::collections::HashMap;
 use serde::{Deserialize, Serialize};

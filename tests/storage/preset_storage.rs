@@ -1,5 +1,3 @@
-//! Tests for Storage preset methods: list_presets, get_preset, save_preset, delete_preset
-
 use std::sync::{Arc, Barrier};
 
 use chrono::{TimeZone, Utc};

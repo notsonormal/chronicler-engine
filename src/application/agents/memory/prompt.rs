@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Story memory writer prompt construction
 
 use crate::application::prompting::builders::sections::render_memory_entry;
 use crate::domain::model::agent::StoryMemoryHookInput;

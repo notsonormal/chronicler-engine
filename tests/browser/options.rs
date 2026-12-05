@@ -1,5 +1,3 @@
-//! Browser options-dock tests: reload persistence and the Use-click wiring guard. Tagged against `docs/specs/browser_options.md`.
-
 use super::*;
 
 // [docs/specs/browser_options.md] SCENARIO: 26.2

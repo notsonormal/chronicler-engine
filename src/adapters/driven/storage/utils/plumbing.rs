@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Storage-layer plumbing utilities (datetime parsing, schema migrations).
 
 use rusqlite::Connection;
 

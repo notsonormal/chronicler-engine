@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! LLM response parsing
 
 use crate::error::{EngineError, LlmFailure};
 

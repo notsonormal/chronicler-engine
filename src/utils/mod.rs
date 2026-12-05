@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/coding_standards/guardrails.md]
-//! Top-level utility module — generic helpers that don't belong to a single domain.
 
 pub mod cli;
 

@@ -1,0 +1,37 @@
+diff --git a/src/application/prompting/token_budget.rs b/src/application/prompting/token_budget.rs
+index f6e4c24a..df3297c1 100644
+--- a/src/application/prompting/token_budget.rs
++++ b/src/application/prompting/token_budget.rs
+@@ -79,6 +79,13 @@ impl TokenBudget {
+             });
+         }
+ 
++        if system_tokens + tokens_after_system + safety_margin >= max_context {
++            return Err(EngineError::ContextOverflow {
++                requested: system_tokens + tokens_after_system,
++                max: max_context.saturating_sub(safety_margin),
++            });
++        }
++
+         let actual_max_tokens = (self.max_tokens as usize)
+             .min(max_context.saturating_sub(system_tokens + tokens_after_system + safety_margin))
+             .min(max_context.saturating_sub(system_tokens + min_input_budget + safety_margin))
+diff --git a/src/domain/model/utils/game_rules.rs b/src/domain/model/utils/game_rules.rs
+index 8d578665..2887ee2d 100644
+--- a/src/domain/model/utils/game_rules.rs
++++ b/src/domain/model/utils/game_rules.rs
+@@ -124,7 +124,13 @@ fn movement(
+ fn attempt_movement(state: &mut SwipeState, destination: &str, map: &MapDef) {
+     if let Err(e) = walk(state, map, destination) {
+         tracing::debug!("Semantic walk failed for '{destination}': {e}");
+-        let dynamic_room = Room::new_dynamic(destination, "A place you have never seen before.");
++        let mut dynamic_room = Room::new_dynamic(destination, "A place you have never seen before.");
++        let base = dynamic_room.id.clone();
++        let mut n = 1;
++        while state.room_by_id(map, &dynamic_room.id).is_some() {
++            dynamic_room.id = format!("{base}_{n}");
++            n += 1;
++        }
+         state.movement.current_room_id = dynamic_room.id.clone();
+         state
+             .movement

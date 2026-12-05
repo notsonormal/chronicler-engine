@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Quantifier type definitions
 
 use crate::application::agents::room_context::AgentRoomContext;
 use crate::domain::model::character::CharacterCard;

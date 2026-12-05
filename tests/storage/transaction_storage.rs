@@ -1,5 +1,3 @@
-//! The storage transaction seam: one unit of record writes that lands whole, and the newest Game of a World.
-
 use chrono::{DateTime, Utc};
 use chronicler_engine::adapters::driven::storage::{Storage, TestOverride, TxWrite};
 use chronicler_engine::domain::model::game::{ConfigChange, GameId, NewGame, PresetSelection};

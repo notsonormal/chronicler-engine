@@ -1,5 +1,3 @@
-//! Stub-browser tests for the screen loop: the ask, the load of the visible tab, the tab change, the stamp and the failure slots. Tagged against `docs/specs/browser_screen.md`.
-
 // The shell of the stub asks every 100 ms. A check that needs a quiet page pauses
 // the timer with `stop_page_timer`, which also waits until no ask or load is in
 // flight. `ask_once` then makes one ask, as the page does when it becomes visible,

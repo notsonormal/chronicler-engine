@@ -1,5 +1,3 @@
-//! Browser test helpers: Playwright bootstrap (`TestServer`, `LaunchOptions`), page builders, and the tab/panel open helpers.
-
 use std::time::Duration;
 
 use playwright_rs::LaunchOptions;

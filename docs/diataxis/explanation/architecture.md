@@ -5,17 +5,17 @@ title: Architecture Overview
 
 ## The dependency rule
 
-The engine is organised around one rule: **domain and application code never import an adapter**. The rule buys two things and costs one.
+The engine is organised around one rule: **domain code imports no adapter, and application code imports no LLM or text-check adapter**. The rule buys two things and costs one.
 
-It buys testability. Domain logic runs without an HTTP server, without SQLite, without an LLM endpoint. The persistence seam and the LLM seam are traits the application core owns and the adapters implement. Tests substitute fakes at the trait boundary without booting infrastructure.
+It buys testability. Domain logic runs without an HTTP server, without SQLite, without an LLM endpoint. The LLM seam and the text-check seam are traits that the application owns and the adapters implement. Tests substitute fakes at those traits. Storage is the concrete `Storage`, and tests run it on SQLite `:memory:`.
 
 It buys substitutability. A backend for another wire format is a new impl and one wiring arm in `bootstrap/`. No application-layer code is edited. The LLM impls exist because the seam makes them cheap. Without the seam, every consumer would carry its own dispatch, and the impls would fan out through the codebase.
 
-It costs a fixed amount of indirection. The application layer reaches LLM, storage, and text-check through port traits. The cost is one trait declaration per seam and one impl per backend. Where only one impl exists and the consumer is not in core (the storage seam), the trait is rejected as phantom. The rule says you only pay for indirection where the substitution is the point.
+It costs a fixed amount of indirection. The application layer reaches the LLM and the text check through port traits. The cost is one trait declaration per seam and one impl per backend. Storage has one impl, so it has no trait. The rule says you only pay for indirection where the substitution is the point.
 
 ## The shape
 
-Dependency arrows point **inward**. `domain` imports nothing from `application` or `adapters`. `application` imports port traits only, never adapter code. `adapters` import `application::ports` to implement the traits. `bootstrap` imports everything and wires it. The direction is enforced by `arch-lint.toml` and visible at every import site.
+Dependency arrows point **inward**. `domain` imports nothing from `application` or `adapters`. `application` imports the port traits. It also imports the concrete `Storage`, in the files that the guardrail `check_application_storage_importers` lists. `adapters` import `application::ports` to implement the traits. `bootstrap` imports everything and wires it. `arch-lint.toml` stops `domain/model` and `application` from importing the LLM and text-check adapters.
 
 ```mermaid
 flowchart LR
@@ -58,7 +58,7 @@ flowchart LR
     bootstrap -. wires .-> app
 ```
 
-Two port traits are accepted (`LlmProvider`, `TextChecker`). LLM message persistence runs through a `SaveLlmMessageFn` closure seam (wired to concrete `Storage` in `bootstrap::wiring`). `Storage` is concrete-by-design. The engine's persistence boundary may call it directly. The `Backend` enum and the `Test` failure layer substitute for a port trait at lower cost.
+Two port traits are accepted (`LlmProvider`, `TextChecker`). LLM message persistence runs through a `SaveLlmMessageFn` closure seam (wired to concrete `Storage` in `bootstrap::wiring`). `Storage` is concrete by design. Only the files of `APPLICATION_STORAGE_IMPORTERS` import it. The `Backend` enum and the `Test` failure layer substitute for a port trait at lower cost.
 
 ## The single-process deployment contract
 
@@ -73,7 +73,7 @@ Restarting the engine is safe because no saved record holds a busy mark. Every G
 Two guarantees follow from the shape above and the deployment contract:
 
 - Domain purity — domain code has no `tokio`, no I/O, no HTTP types, so it is tested without a runtime.
-- Tokio-only concurrency — `spawn_blocking` for synchronous services, and no `std::thread::spawn` anywhere in `src/`.
+- Tokio-only concurrency — `spawn_blocking` for synchronous services, and no `std::thread::spawn` in `src/` outside `src/test_support/`.
 
 ## Document References
 

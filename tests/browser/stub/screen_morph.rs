@@ -1,5 +1,3 @@
-//! Stub-browser tests for the direct morph of the screen script: htmx processes the morphed nodes, and the Idiomorph callbacks keep what a load keeps. Tagged against `docs/specs/browser_screen.md`.
-
 use std::time::Duration;
 
 use super::support::{

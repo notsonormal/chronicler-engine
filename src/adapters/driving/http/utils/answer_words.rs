@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! The words of a failed answer: one table of routes, and the layer that writes the first line of every failed answer.
 
 use axum::body::{Body, to_bytes};
 use axum::extract::{MatchedPath, Request};

@@ -1,5 +1,3 @@
-//! `ApiKeyEnvGuard` — serializes tests that mutate API-key environment variables.
-
 use std::sync::{Mutex, MutexGuard};
 
 static API_KEY_ENV_LOCK: Mutex<()> = Mutex::new(());

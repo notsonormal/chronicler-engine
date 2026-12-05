@@ -10,6 +10,7 @@ basis:
   - https://stately.ai/docs/
   - https://x.com/poteto/status/2102050467505430555
   - https://github.com/joelhooks/rat-stack/blob/main/VISION.md
+disable-model-invocation: true
 ---
 
 # Uncomplect

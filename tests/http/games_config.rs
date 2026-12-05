@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the per-game config endpoints (posture, presets, mode): storage failures surface as 500 error fragments instead of panics.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;

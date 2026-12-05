@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! The story memory layer: the `<StoryMemory>` block of the opening and the memory entries, and the space it gets
 
 use std::num::NonZeroUsize;
 

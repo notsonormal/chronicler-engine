@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Chat window route handlers.
 
 pub mod chat_window;
 

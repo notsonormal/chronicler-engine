@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! The dock record: the offered set and the one Options failure of a Game
 
 use serde::{Deserialize, Serialize};
 

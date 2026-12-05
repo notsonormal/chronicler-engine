@@ -1,5 +1,3 @@
-//! The storage seam of the new records: the story reads, the dock record, the Game's failure line and the record writes of a transaction.
-
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::adapters::driven::storage::{Storage, TestOverride, TxWrite};
 use chronicler_engine::domain::model::dock::{DockRecord, OptionsFailure};

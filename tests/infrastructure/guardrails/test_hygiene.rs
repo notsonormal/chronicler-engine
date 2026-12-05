@@ -1,5 +1,3 @@
-//! Test hygiene guardrail: no bare sleep in a test without a comment that gives its reason.
-
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 

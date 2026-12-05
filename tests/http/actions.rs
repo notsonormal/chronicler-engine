@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the action endpoint (POST /action).
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;

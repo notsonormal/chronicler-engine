@@ -1,4 +1,3 @@
-//! Test fixtures shared between unit and integration tests.
 #![allow(clippy::expect_used)]
 #![allow(clippy::unwrap_used)]
 

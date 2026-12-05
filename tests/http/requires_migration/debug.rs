@@ -1,5 +1,3 @@
-//! HTTP integration tests for the debug endpoints: `/debug/state` returns the expected JSON shape and `/debug/is_busy` reflects the actual busy state.
-
 use axum::{body::Body, http::Request};
 use tower::util::ServiceExt;
 
