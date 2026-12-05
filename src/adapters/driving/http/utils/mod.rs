@@ -12,6 +12,9 @@ pub mod view_mappers;
 pub mod view_models;
 
 #[cfg(test)]
+mod current_game_tests;
+
+#[cfg(test)]
 mod fragment_tests;
 
 #[cfg(test)]

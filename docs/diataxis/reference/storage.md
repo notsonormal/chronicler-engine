@@ -18,13 +18,15 @@ title: Storage
 Every game-scoped read and write takes its Game as the first argument, typed
 `GameId` (`domain/model/game.rs`). The storage adapter unwraps the newtype where
 it meets a row or an SQL parameter, so no caller converts.
+
 `Storage` holds no active-Game pointer. The one active Game of the server
 process lives in `ActiveGame` (`application/games/active.rs`).
 `GameCatalogue` is the only reader and the only writer of `ActiveGame`.
-`CurrentGame` reads the active Game through `GameCatalogue` once per request.
+The Game header check and `CurrentGame` use one read of the active Game per request, made through `GameCatalogue` before the Game header check runs.
 
 The active Game always names a Game that exists.
 A switch, a delete, a create and a reset hold the mutex of `ActiveGame` from their check to their last write.
+A reset checks, under the mutex of `ActiveGame`, that its Game is still the active Game. When it is not, the reset returns `NotAccepted::GameChanged` and writes nothing.
 The lock order is the `ActiveGame` mutex, then the guard of `GameWriter`, then the backend mutex, then the connection mutex.
 
 ## Records of a Game

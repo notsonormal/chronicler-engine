@@ -30,11 +30,10 @@ impl RefusalKind {
         }
     }
 
-    /// Written as the second line of the body.
     fn engine_line(self) -> String {
         match self {
             Self::Busy => NotAccepted::StillThinking.line(),
-            Self::GameChanged => "The request named a Game that is no longer active.".to_string(),
+            Self::GameChanged => NotAccepted::GameChanged.line(),
             Self::LastMessageChanged => NotAccepted::LastMessageChanged.line(),
         }
     }
@@ -70,7 +69,6 @@ impl ErrorAnswer {
         }
     }
 
-    /// Hidden behind Details, as the second line of the body.
     pub fn failed(detail: impl std::fmt::Display) -> Self {
         Self {
             outcome: AnswerOutcome::Failed,

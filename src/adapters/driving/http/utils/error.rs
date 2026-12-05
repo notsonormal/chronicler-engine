@@ -40,7 +40,6 @@ pub fn invalid_answer(message: impl std::fmt::Display) -> Response<Body> {
     answer_response(StatusCode::BAD_REQUEST, ErrorAnswer::invalid(message))
 }
 
-/// Counts as an invalid answer, as a `400` does.
 pub fn not_found_answer(message: impl std::fmt::Display) -> Response<Body> {
     answer_response(StatusCode::NOT_FOUND, ErrorAnswer::invalid(message))
 }
@@ -72,10 +71,7 @@ fn short_reason(error: &EngineError) -> String {
     }
 }
 
-/// The status follows the error: a validation or a bad request is `400`, a
-/// refusal is `409`, and every other error is `500`. `WorldHasGames` is `400`:
-/// the World's state does not allow the delete. `item` names the record the
-/// request acted on.
+/// `WorldHasGames` is `400`, not `409`: the World's state does not allow the delete.
 pub(crate) fn answer_for_error(
     error: ApplicationError,
     item: Option<String>,
@@ -93,6 +89,10 @@ pub(crate) fn answer_for_error(
         ApplicationError::NotAccepted(NotAccepted::LastMessageChanged) => (
             StatusCode::CONFLICT,
             ErrorAnswer::refused(RefusalKind::LastMessageChanged),
+        ),
+        ApplicationError::NotAccepted(NotAccepted::GameChanged) => (
+            StatusCode::CONFLICT,
+            ErrorAnswer::refused(RefusalKind::GameChanged),
         ),
         ApplicationError::NotAccepted(NotAccepted::BadRequest(message)) => {
             (StatusCode::BAD_REQUEST, ErrorAnswer::invalid(message))

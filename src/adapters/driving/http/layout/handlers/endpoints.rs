@@ -7,7 +7,7 @@ use axum::{
     Json,
 };
 
-use crate::adapters::driving::http::utils::current_game::CurrentGame;
+use crate::adapters::driving::http::utils::current_game::{ActiveGameOfRequest, CurrentGame};
 use crate::adapters::driving::http::utils::error::{
     AnswerPolicy, answer_for_error, failed_answer, not_found_answer, error_disclosure,
     raw_error_detail,
@@ -35,17 +35,11 @@ pub async fn llm_message_record_fragment(
 
 pub async fn changes_handler(
     State(state): State<AppState>,
-    current: Option<CurrentGame>,
+    active: ActiveGameOfRequest,
 ) -> Json<ChangeVersions> {
-    Json(
-        state
-            .game_view_query
-            .change_versions(current.map(|CurrentGame(game_id)| game_id)),
-    )
+    Json(state.game_view_query.change_versions(active.game()))
 }
 
-/// A Game whose status cannot be read shows its failure line in the display, not an
-/// error answer.
 pub fn render_status_display(state: &AppState, game: Option<GameId>) -> String {
     let Some(game_id) = game else {
         return idle_answer();

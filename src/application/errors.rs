@@ -6,8 +6,9 @@ use crate::error::EngineError;
 pub enum ApplicationError {
     /// Input failed domain validation; payload is the user-facing reason.
     Validation(String),
-    /// A request the writer rule did not accept, kept as it is so the HTTP layer
-    /// answers each of its outcomes by its own status.
+    /// A request that the writer rule did not accept, or whose Game is no longer the
+    /// active Game. Kept as it is, so the HTTP layer answers each of its outcomes by
+    /// its own status.
     NotAccepted(NotAccepted),
     /// Engine-layer failure surfaced through the application service.
     Engine(EngineError),
@@ -18,9 +19,8 @@ impl ApplicationError {
         Self::Validation(msg.into())
     }
 
-    /// Lifts an engine error, keeping a domain validation on the variant the HTTP
-    /// layer renders as a user-facing rejection. Distinct from the `From`
-    /// impl, which keeps every engine error on `Engine` for a `?` conversion.
+    /// Unlike the `From` impl, keeps `EngineError::Validation` on `Validation`, which the
+    /// HTTP layer renders as a user-facing rejection.
     pub fn from_engine_error(error: EngineError) -> Self {
         match error {
             EngineError::Validation(message) => Self::Validation(message),
@@ -28,8 +28,6 @@ impl ApplicationError {
         }
     }
 
-    /// The engine error of a caller that has no use for the envelope: a validation or
-    /// a request that was not accepted keeps its kind as `EngineError::Validation`.
     pub fn into_engine_error(self) -> EngineError {
         match self {
             Self::Validation(message) => EngineError::Validation(message),

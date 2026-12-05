@@ -28,6 +28,8 @@ pub enum NotAccepted {
     StillThinking,
     /// The Message that the request names is no longer the last one: `409`.
     LastMessageChanged,
+    /// The Game that the request names is no longer the active Game: `409`.
+    GameChanged,
     /// The request itself is wrong: `400`, with the reason line.
     BadRequest(String),
     /// The request could not run: `500`, carrying the failure's own line. The
@@ -43,6 +45,7 @@ impl NotAccepted {
             Self::LastMessageChanged => {
                 "The page showed a Message that is no longer the last one.".to_string()
             }
+            Self::GameChanged => "The request named a Game that is no longer active.".to_string(),
             Self::BadRequest(line) => line.clone(),
             Self::Failed(failure) => failure.line(),
         }
@@ -266,12 +269,10 @@ impl Busy {
         }
     }
 
-    /// True between two Jobs of the run too; a plain Job never holds.
     pub fn is_autoplay(&self) -> bool {
         matches!(self, Self::Autoplay { .. })
     }
 
-    /// The writer before the narrator call or the write ahead.
     pub fn writes_story_memory(&self) -> bool {
         matches!(
             self.step(),
@@ -279,9 +280,8 @@ impl Busy {
         )
     }
 
-    /// The story-changing controls of the story log render disabled. An Autoplay run
-    /// writes the story by itself. The write ahead runs after the Job's text is on
-    /// screen, where an enabled control would only meet a busy refusal; the other steps
+    /// An Autoplay run writes the story by itself. The write ahead runs after the Job's text
+    /// is on screen, where an enabled control would only meet a busy refusal; the other steps
     /// of a plain Job leave the player in control (autoplay.md 41.18).
     pub fn story_is_view_only(&self) -> bool {
         self.is_autoplay() || self.writes_ahead()

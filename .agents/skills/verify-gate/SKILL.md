@@ -82,7 +82,7 @@ For the upkeep after changes that skipped this skill (merges, many commits), use
 | `TheAcceptCannotRead` | `GameWriter::accept`, the branch of `not_accepted_with_failure` |
 | `YouStartAutoplay` | `GameWriter::reserve_for_autoplay` (from `AutoplayRun::start`) |
 | `YouPressStop` | `GameWriter::stop`: the dock read, the holder removal, then one transaction that clears the failure line and the Options failure. It does the same on an idle Game |
-| `YouResetTheGame`, `TheResetMovesThePointer` | `GameCatalogue::reset`: `ActiveGame::lock`, the hold of `GameWriter::replace`, then `PointerHold::set_new` |
+| `YouResetTheGame`, `TheResetMovesThePointer` | `GameCatalogue::reset`: `ActiveGame::lock` and the check that its Game is still the active Game, the hold of `GameWriter::replace`, then `PointerHold::set_new` |
 | `YouCreateAGame`, `TheCreateMovesThePointer` | `GameCatalogue::create_game`: `ActiveGame::lock`, the hold of `GameWriter::create`, then `PointerHold::set_new` |
 | `YouDeleteAGame`, `TheDeleteRemovesTheGame` | `GameCatalogue::delete_game`: `ActiveGame::lock` and the check against the pointer, then `GameWriter::delete` |
 | `YouSwitchTheGame`, `TheSwitchSetsThePointer` | `GameCatalogue::switch_game`: `ActiveGame::lock` and the Game read, then `PointerHold::set` (the touch and the move) |
@@ -155,6 +155,7 @@ The model leaves out:
 - Storage faults. The `Err(refused)` arm of `Job::end`, where `JobWriter::save_failure` fails with an error other than `EntryMoved`, is out of the model. That is a storage fault, not a gate order. `TheFailureLineIsSaved` always saves the line of an owning Job. Adding this branch would break `RunFailureLineStays` (failure_display.md 38.19 pins the branch). The write ahead is the one exception: `Job::write_ahead` turns a failed save of its memory entries into no failure, so `TheWriteAheadSaveFails` is in the model.
 - The stop whose dock read fails (dashboard.md 39.8). `GameWriter::stop` reads the dock before it removes the holder, so the failed branch changes nothing. No rule checks that order.
 - That a Job writes only to its own Game (games.md 18.4). Each Job keeps its Game id from its accept, so the model holds this by construction.
+- That a reset acts on the Game of its request only while that Game is active (reset.md I.1). `YouResetTheGame` reads `active` under the outer lock (`LET g == active`), so it holds by construction. The model has no Game id that a request carries, so the model has no step for the refused reset of a Game that is no longer active, and no mutant can remove the check of `GameCatalogue::reset`.
 - That a stopped Job makes no further model call. `TheNextMemoryCallStarts`, `TheNarrationStepReturns` and `TheNextWriteAheadCallStarts` end a Job that a stop cut during a story memory writer call, before its next model call. No spec sentence promises this, and each later write checks the Job id, so no rule reads it and no mutant can remove it.
 - That a Job always ends (actions.md I.1). TLC checks that no state is stuck, but no rule checks that each Job reaches its end.
 - The story content. The model keeps only the type of the last Message, which is what `AutoplayRun::decide` and the plan read. So no rule counts the writes of one Swipe state.

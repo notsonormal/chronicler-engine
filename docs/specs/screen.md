@@ -194,6 +194,7 @@ These properties hold across every Game-bound route (the endpoints above) and ar
 - **I.3** A request without the `X-Chronicler-Game` header acts on the active Game.
 - **I.4** A request whose `X-Chronicler-Game` header does not name the active Game is refused with `409`. The first line of the body is "The active Game changed, so <the words of the route>." and the second line is "The request named a Game that is no longer active.". The refusal writes nothing, and it comes before the handler runs.
 - **I.5** A `GET` route does not read the `X-Chronicler-Game` header, except `GET /debug/is_busy`, which is Game-bound.
+- **I.6** A request acts on the Game that was active when it arrived. This also holds when a switch or a create on another request changes the active Game before its handler runs. So a request that passes the check of I.4 acts on the Game that its header names.
 
 #### Scenario 45.15: A games_page that is not a whole number of at least 1 answers 400 and renders nothing
 
