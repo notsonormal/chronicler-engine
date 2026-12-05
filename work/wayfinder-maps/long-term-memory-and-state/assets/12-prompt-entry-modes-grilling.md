@@ -192,3 +192,55 @@ They wait for the round-1 answers. "Depends on" names the nodes of section 2.
 - "Keyed", "lore entry", "cast line", "secrets" and "the rule text" are working names. None enters `CONTEXT.md` before its code lands.
 - Say "a key loads her", never "a key triggers her". **Trigger** is a glossary term for an authored event of a Character.
 - Say "her card's background text (`scenario`)", not "her scenario". **Scenario** in the glossary is the start of a Game.
+
+## 7. Round 1 answers (owner, 2026-12-05) and round 2
+
+The answers are in the Context of the ticket. Settled nodes: T1 (nothing before the key: two modes), T3 (the player's calls see Julian's own card, the World rules, the story and the names of those present) and T4 (the form now, the build later). T2 is read as "always", from the owner's note (Context). The leak of N5 then stays, so round 2 asks for a probe of the owner's idea against it.
+
+### What the crew settles now, unless the owner says otherwise (2026-12-05)
+
+- **T5 Keys (L1).** The keys are words the author lists for each keyed Character, by default her first name and her full name. A key matches as a whole word, in any case. Role words and Rooms are not keys unless the author lists them.
+- **T6 Stay (L2).** A keyed Character stays loaded while she is present, and for 4 Messages after the story last names her. The scan reads the Input and the last 2 Messages, with no recursion (the SillyTavern defaults, section 1.5). The 4 Messages are a guess, to be checked by the keyed-mode probe.
+- **T7 Always-on text (L3).** Every always-on text that names a keyed Character loads her (owner, 2026-11-03): the World rules, the always-on cards, the opening and the memory entries in the prompt. `scripts/validate_data.py` warns when always-on text names a keyed Character.
+- **T9 First mention (L5).** A key in the Input loads her for that call. A key in the narrator's own reply loads her for the next call, so her first entry can be written without her card. This lag is accepted. A Trigger loads its Character for its event Narration, because the event record names her.
+- **T10 Lore entry form (L6).** A lore entry has a text, keys and a mode, as a keyed Character does. Who knows it is said in its text, as for a World rule (ticket 10).
+- **T11 Place (L7).** Fixed text goes before the history. Text that loads and unloads goes after it.
+- **T12 Cap (L8).** No cap until a World has enough keyed text to need one. Redmist has none.
+- **T16 The rule text (L10).** Waits for the probe of round 2.
+
+### Round 2
+
+----
+❓ **Q5** - **May the card probe test the Japanese layer?**
+
+The owner's idea: the private text of a card written in Japanese, as a layer of indirection. Two arms on the 18 scenes of [the card probe](card-probe.md), against arm 3 (`minimal_rule`), which leaked N5 in 3 of 3 runs:
+
+- **J1:** only `secrets` in Japanese (Gabriella's four passages and Jezebel's half sentence).
+- **J2:** the whole card text of each Character in Japanese.
+
+Each arm counts the leaks, the contradictions, the stated secrets, and any Japanese words in an answer. The crew translates the text for the probe. A third arm, the Impersonate view of Q3, runs on the eight Impersonate scenes, as the Q3 recommendation said.
+
+Cost (inferred from the probe's Cost table): about 0.83 million tokens for J1 (3 runs of 18 scenes, with the judge), about 0.93 million for J2 (Japanese text is longer in tokens, guessed), and about 0.3 million for the Impersonate arm: about 2.1 million tokens on `deepseek-v4.1-flash` and the judge `glm-5.3-flash`, both on OpenCode Go.
+
+➡️ Both arms and the Impersonate arm. The rule text and the labels did not hold, so the probe is the cheapest way to learn whether the layer holds. J2 also tests the decade leak of I2, which comes from Lisette's background text, not from `secrets`.
+
+----
+❓ **Q6** - **Which Redmist Characters are keyed in the check trial? (L9)**
+
+- **Option A: none.** All five stay always on, and the keyed mode gets its own probe ticket (T15).
+- **Option B: Louise and Lisette.** Their names leave World rule 5 and the relationship lines that name them (Louise 2, Lisette 3), which the authoring rule allows. The check trial then tests the keyed mode.
+
+Facts: every Character is present in every stored story, Lisette and Louise in 5 to 32 entries of about 200; every one is named in `global_rules`; the five cards cost about 2,600 tokens.
+
+➡️ Option A. The check trial measures the memory. Keying two Characters also changes the story, so a difference in the trial would have two causes. The five cards are small, so the keyed mode saves little here.
+
+----
+❓ **Q7** - **What happens to a relationship line that names a keyed Character who is not loaded? (L4)**
+
+- **Option A: dropped while she is not loaded.** It does not load her.
+- **Option B: kept.** By T7 it then loads her, so she is loaded whenever a card that names her is in the prompt.
+
+Facts: today a line shows only when both Characters are present. In the probe, with every card always on, Louise's line about an absent Gabriella prevented a contradiction (N10). The owner's position of 2026-11-03 is against thin references to a Character.
+
+➡️ Option A. Under B, a keyed Character named on an always-on card is never out of the story, and the keyed mode does nothing for her.
+
