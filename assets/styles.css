@@ -1877,6 +1877,26 @@ input[type="checkbox"]:focus {
     }
 }
 
+/* Below 900px the action area does not fit on one row, so the input takes the
+   first row and the controls and status share the second. */
+@media (min-width: 481px) and (max-width: 900px) {
+    .action-area {
+        flex-wrap: wrap;
+        height: auto;
+        row-gap: var(--spacing-sm);
+    }
+
+    #command-form {
+        flex: 1 1 100%;
+    }
+
+    #status-display,
+    #action-status {
+        flex: 1 1 0;
+        width: auto;
+    }
+}
+
 @media (max-width: 480px) {
     .action-area {
         flex-direction: column;

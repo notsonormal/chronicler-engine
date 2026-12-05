@@ -89,6 +89,12 @@ async fn run_layout() {
         )
         .await;
     runner
+        .run(
+            StubActionOutcome::Pending,
+            check_every_action_control_fits_a_tablet_width,
+        )
+        .await;
+    runner
         .run(StubActionOutcome::Pending, check_forced_colors_focus_ring)
         .await;
     runner
@@ -845,5 +851,60 @@ async fn check_a_changing_number_does_not_change_the_width_of_its_text(
             .iter()
             .all(|width| (width - pager_widths[0]).abs() < 0.5),
         "the Games page position must keep its width as the page number changes, got {pager_widths:?}"
+    );
+}
+
+/// At this width the action area does not fit on one row. Autoplay running
+/// swaps the Send and Autoplay buttons for one wider Stop button.
+async fn check_every_action_control_fits_a_tablet_width(page: Page, _stub: StubServer) {
+    page.set_viewport_size(Viewport {
+        width: 600,
+        height: 900,
+    })
+    .await
+    .unwrap();
+    wait_for_screen_current(&page).await;
+    let narrow = wait_for_condition_async(
+        Duration::from_secs(2),
+        Duration::from_millis(50),
+        || async {
+            page.evaluate::<(), f64>("() => window.innerWidth", None)
+                .await
+                .unwrap_or_default()
+                == 600.0
+        },
+    )
+    .await;
+    assert!(narrow, "the viewport must narrow to 600px");
+    let cut: Vec<String> = page
+        .evaluate::<(), Vec<String>>(
+            r#"() => {
+                const area = document.querySelector('.action-area').getBoundingClientRect();
+                const cutControls = (state) => Array.from(
+                    document.querySelectorAll('.action-area :is(input, button, .status)'),
+                ).filter((control) => control.getClientRects().length > 0)
+                    .filter((control) => {
+                        const rect = control.getBoundingClientRect();
+                        return rect.left < area.left - 0.5 || rect.right > area.right + 0.5;
+                    })
+                    .map((control) => state + ': ' + (control.id ? '#' + control.id : control.className));
+                const idle = cutControls('idle');
+                const controls = document.getElementById('autoplay-controls');
+                const shown = Array.from(controls.childNodes);
+                const stop = document.createElement('button');
+                stop.id = 'stop-btn';
+                stop.textContent = 'Stop';
+                controls.replaceChildren(stop);
+                const running = cutControls('Autoplay running');
+                controls.replaceChildren(...shown);
+                return idle.concat(running);
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        cut.is_empty(),
+        "every action control must lie inside the action area at 600px, cut off: {cut:?}"
     );
 }
