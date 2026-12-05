@@ -409,3 +409,11 @@ Today these wait a few seconds after the Narration, for the Quantifier and the O
 - the name of `NarrationLoad`, `shown_before` and the constant;
 - whether `write_story_memory` takes the save as a parameter or the write ahead has its own loop (the save per call is required either way);
 - how the stand-in text is made (its length is what counts).
+
+---
+
+## Departures
+
+- **2026-12-05, phase 1: the two storage `[failure]` tests of section 4.4 are not added.** The write guard fails an injected write before its body runs (`WriteGuard::write`, `src/adapters/driven/storage/write_guard.rs`). So no fault in the append can change their outcome, and they could not fail on a bug of this build. Two existing tests own those facts: `the_failed_memory_entry_write_rolls_the_whole_unit_back` and `a_memory_entry_write_to_another_game_message_is_refused` (`tests/storage/story_storage.rs`). The refusal runs before the new position read, on the same path.
+- **2026-12-05, phase 1: the append test is a plain function, not a `CASE`.** `tests/storage/story_storage.rs` declares no seam cases, so the test is `the_memory_entries_appended_to_a_saved_swipe_read_back_after_its_own`.
+- **2026-12-05, phase 1: the next-call candidates are the enum `NextCall`** (`src/domain/model/generation.rs`): `NarrationOfANewInput`, `Impersonate` and `Continue`. `NextCall::candidates(tail)` gives the rows of the point 3 table. Each candidate answers `takes_a_new_input()` (the stand-in) and `preset_type()`. The plan left the shape open.
