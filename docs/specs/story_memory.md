@@ -7,10 +7,12 @@ Endpoints:
 - `POST /history/delete`
 - `POST /connections/:id/edit`
 - `GET /screen?parts=failure-banner`
+- `GET /screen?parts=status-display`
+- `GET /screen?parts=story-log`
 
 The story memory is the first Message of the story and a list of memory entries. A memory entry records one scene of the Messages that left the history space of the narrator call at a history cut. An entry holds the first and the last Message of its scene. It also holds the story time, the place, who took part, and what happened. The engine writes an entry once, and the entry never changes. The story log does not change.
 
-Each narrator call shows the story memory before the history in a `<StoryMemory>` block. The block holds the first Message of the story word for word in `<Opening>`, and then the memory entries, oldest first, in `<MemoryEntries>`. A story with no cut yet has no block.
+Each narrator call shows the story memory before the history in a `<StoryMemory>` block. The block holds the first Message of the story word for word in `<Opening>`, and then the memory entries, oldest first, in `<MemoryEntries>`. A call shows a memory entry once the first Message of the entry has left its history. A story with no cut yet has no block.
 
 A memory entry belongs to the Swipe whose Job wrote it. A call shows the entries of the active Swipes of the Messages before its place. For a Retry, that is the Messages before the last Message.
 
@@ -18,9 +20,11 @@ Each writer call gets the Messages that leave, the cast names, and the last memo
 
 The engine sets the last Message of each scene, so the entries of one call cover its Messages with no gap. A writer call that fails is tried once more with the same prompt. A call that fails twice adds nothing.
 
+After a Job saves its text, it writes ahead. It plans the history cut of the next narrator call, with a stand-in of 300 tokens for a Player Input that is not known yet. It writes the memory entries of the Messages that this cut would drop and that no entry covers, and saves the entries of each writer call at once. The Game stays busy until the write ahead ends. The writer before the narrator call then writes only what is still uncovered. A Job that ends with a failure line writes nothing ahead.
+
 A scenario sees the memory entries of the active Swipes through the next Action. "The next Action shows X" means that the narrator's `<MemoryEntries>` of that Action holds X. A scenario that names the writer's previous entry means the entry in the `<PreviousEntry>` of the writer's prompt.
 
-A stop at the story memory writer call is a row of the Examples table of Scenario 39.4 in `dashboard.md`.
+A stop at each story memory writer call, before or after the Narration, is a row of the Examples table of Scenario 39.4 in `dashboard.md`.
 
 ## Scenarios
 
@@ -39,7 +43,8 @@ And the block holds the first Message of the story word for word in <Opening>
 And the block holds the memory entry in <MemoryEntries>
 And the narrator's prompt holds none of the other Messages that left
 And the story log still holds every Message
-When the client sends POST /action with command="wait"
+When enough new Messages follow that the history is cut again
+And the client sends POST /action with command="wait"
 Then the writer's prompt holds the memory entry as the previous entry
 And the previous entry covers the first Message to the last Message that the first writer call held
 And the first Message in the writer's prompt is the first Message after the ones that the first writer call held
@@ -110,7 +115,7 @@ And the narrator's prompt holds the memory entries of every call, oldest first
 
 ```gherkin
 Given a Game whose cut makes two writer calls
-And a model whose first writer call answers, and whose second writer call fails on both tries
+And a model whose first writer call answers, and whose later writer calls fail on both tries
 When the client sends POST /action with command="look"
 Then the Narration is saved
 And the narrator's prompt holds the memory entry of the first call
@@ -150,7 +155,7 @@ And the failure banner does not name the story memory
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
 And enough new Messages after it that the history is cut again
-And a model whose story memory writer fails on both tries
+And a model whose story memory writer fails on both tries, before and after the narrator call
 When the client sends POST /action with command="look"
 Then the Narration is saved
 And the narrator's prompt holds the earlier memory entry
@@ -165,7 +170,7 @@ And it holds the Messages that the failed call missed
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
 And enough new Messages after it that the history is cut again
-And a model that stops its story memory writer answer at the response length, on both tries
+And a model that stops its story memory writer answer at the response length, on both tries, before and after the narrator call
 When the client sends POST /action with command="look"
 Then the Narration is saved
 And the narrator's prompt holds the earlier memory entry
@@ -220,4 +225,103 @@ And a Character whose Trigger the Narration fires
 When the client sends POST /action with command="look"
 Then the Narration's cut writes a memory entry
 And the event Narration call's prompt holds that memory entry in a <StoryMemory> block
+```
+
+### The write ahead
+
+#### Scenario 46.17: A Narration before a cut writes the memory entries after it is saved, and the next Action makes no writer call before its narrator call
+
+```gherkin
+Given a Game whose story fits the history space of its Connection
+And a model whose Narration brings the story so near the space that an Input within the reserve passes it
+When the client sends POST /action with command="look"
+Then the calls of the Job are the narrator, the Quantifier, then the story memory writer
+And the writer's prompt holds the oldest Messages of the story
+When the client sends POST /action with an Input as long as the reserve
+Then the model receives no story memory writer call before the narrator call
+And the narrator's prompt holds the memory entry in <MemoryEntries> and none of the Messages it covers
+```
+
+#### Scenario 46.18: While the write ahead runs, the story log shows the Narration and the Game is busy
+
+```gherkin
+Given the Game of Scenario 46.17
+And a model held at the story memory writer call after the Narration
+When the client sends POST /action with command="look"
+Then the story log shows the Narration
+And the status display answers "Writing the story memory..."
+And a second POST /action is refused with 409
+When the writer answers
+Then the Game is idle
+```
+
+#### Scenario 46.19: An Input longer than the reserve leaves the rest of the cut to the writer before the narrator call
+
+```gherkin
+Given the Game of Scenario 46.17, whose last Job wrote a memory entry ahead
+When the client sends POST /action with an Input longer than the reserve
+Then the story memory writer is called before the narrator
+And its prompt holds only the Messages that leave the history and that no memory entry covers
+And its previous entry is the memory entry written ahead
+```
+
+#### Scenario 46.20: A memory entry whose Messages are all still in the history stays out of the narrator's prompt
+
+```gherkin
+Given the Game of Scenario 46.17, whose last Job wrote a memory entry ahead
+And a history space widened with POST /connections/:id/edit so that the next Action keeps every Message
+When the client sends POST /action with command="wait"
+Then the narrator's prompt does not hold the memory entry
+When the history space is narrowed back with POST /connections/:id/edit
+And the client sends POST /action with an Input within the reserve
+Then the narrator's prompt holds the memory entry
+```
+
+#### Scenario 46.21: A Retry does not show the memory entries written ahead by the Job of the retried Narration, and its own Job writes ahead again
+
+```gherkin
+Given the Game of Scenario 46.17, whose last Job wrote a memory entry ahead
+When the client retries the last Narration with POST /swipe/new
+Then the narrator's prompt does not hold that memory entry
+And after the new Narration, the story memory writer writes ahead for the same Messages
+When the client switches the last Narration back to its first Swipe
+And the client sends POST /action with an Input within the reserve
+Then the narrator's prompt holds the memory entry of the first Swipe
+And it does not hold the memory entry of the second Swipe
+```
+
+#### Scenario 46.22: A writer call after the Narration that fails on both tries keeps the Narration, and its Messages go to the next Action
+
+```gherkin
+Given the Game of Scenario 46.17
+And a model whose story memory writer call after the Narration fails on both tries
+When the client sends POST /action with command="look"
+Then the Narration is saved
+And the Game is idle
+And the failure banner names the story memory
+When the writer answers again and the client sends POST /action with an Input within the reserve
+Then the story memory writer is called before the narrator
+And its prompt starts at the first Message of the failed call
+```
+
+#### Scenario 46.23: The Job of an Impersonate writes ahead for the Narration that answers its Input
+
+```gherkin
+Given the Game of Scenario 46.17
+And a model whose Persona Input passes the history space once it is in the history
+When the client sends POST /action with command="/impersonate"
+Then the calls of the Job are the narrator, the Quantifier, then the story memory writer
+When the client sends POST /action with an empty command
+Then the model receives no story memory writer call before the narrator call
+And the narrator's prompt holds the memory entry in <MemoryEntries>
+```
+
+#### Scenario 46.24: A Job that ends with a failure line writes nothing ahead
+
+```gherkin
+Given the Game of Scenario 46.17, with a Character whose Trigger the Narration fires
+And a model whose event Narration call fails
+When the client sends POST /action with command="look"
+Then the status display answers with the failure line of the event Narration
+And the model receives no story memory writer call after the narrator call
 ```

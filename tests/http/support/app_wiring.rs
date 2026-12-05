@@ -261,6 +261,48 @@ pub fn pad_story(storage: &Storage, game: GameId, from: usize, count: usize) {
     });
 }
 
+/// A Narration of about 250 tokens, which brings a story near a cut to the edge of its
+/// history space.
+pub const NEAR_A_CUT_NARRATION: &str = "The lamps of the inn burn low while the rain \
+drums on the shutters. Mara counts the coins on the table twice, then pushes half of them \
+toward you without a word. Outside, the caravan master shouts at his drivers, and the wagons \
+creak as the mules lean into their harnesses. The innkeeper wipes the same mug for the third \
+time, watching the door. A stranger in a grey cloak sits by the fire, his boots still wet, his \
+hand never far from the hilt at his side. When the wind rattles the latch he looks up, meets \
+your eyes, and looks away again. Mara leans close and says that the road north is closed by \
+the flood, that the bridge at Harrow fell two nights ago, and that the only other way is the \
+old smuggler path through the marsh. She says it costs a day, maybe two, and that the caravan \
+will not wait. Then she sits back, folds her arms, and waits for your answer while the fire \
+spits and the stranger listens.";
+
+/// A Player Input under the stand-in of the write ahead, and long enough that it passes
+/// the history space of a story near a cut after `NEAR_A_CUT_NARRATION`.
+pub const INPUT_WITHIN_THE_RESERVE: &str = "I keep my voice low and tell Mara that I will \
+not leave the caravan to the marsh road without a guide. I ask her who still knows the \
+smuggler path, how deep the water stands this time of year, and whether the stranger by the \
+fire came in from the north before the bridge fell. I push the coins back across the table \
+and say that I would rather pay a guide than pay for a funeral. Then I tell her my plan: we \
+wait until the caravan master has finished shouting, we offer him half of what we carry for \
+one more day at the inn, and at first light I ride out with her to the ford below Harrow to \
+see the flood with my own eyes. If the ford is passable we bring the wagons that way, and if \
+it is not, we take the marsh path together and nobody walks it alone. I finish my drink, \
+look once at the stranger, and ask Mara whether she trusts him.";
+
+/// A story that fits a history space of 6,000 tokens with the next Input in it.
+/// `NEAR_A_CUT_NARRATION` then brings it so near the space that `INPUT_WITHIN_THE_RESERVE`
+/// passes it. The window is wide, so the history size of the Connection alone sets the
+/// space. `data` is the Game's World.
+pub fn story_near_a_cut_app(
+    model: Arc<ScriptedModel>,
+    data: TestData,
+) -> (axum::Router, AppState, Arc<Storage>, GameId) {
+    let connection = LlmConnection {
+        max_history_tokens: Some(6_000),
+        ..story_connection(Some(131_072))
+    };
+    padded_story_app_over(model, connection, data, 180)
+}
+
 /// An app over the seeded storage, which holds the active Game plus a second
 /// saved Game the caller acts on. The returned id is the second Game's.
 pub fn two_game_app() -> (axum::Router, AppState, Arc<Storage>, u64) {

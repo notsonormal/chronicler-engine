@@ -13,11 +13,12 @@ use chronicler_engine::domain::model::message::Message;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, sent_system_text, ModelHold, ScriptedModel, TestAppBuilder,
-    TestDataBuilder,
+    TestDataBuilder, TestMap,
 };
 
 use crate::support::app_wiring::{
-    app_with_model, app_with_script, padded_story_app, TALE_OF_THE_INN_ENTRIES,
+    app_with_model, app_with_script, padded_story_app, story_near_a_cut_app,
+    INPUT_WITHIN_THE_RESERVE, NEAR_A_CUT_NARRATION, TALE_OF_THE_INN_ENTRIES,
 };
 use crate::support::http_assertions::{assert_still_thinking, llm_call_count, STILL_THINKING};
 use crate::support::http_fixtures::{
@@ -709,6 +710,9 @@ enum JobKind {
     /// The same Narration over a story longer than the history space, so the Job
     /// calls the story memory writer before the narrator.
     NarrationAtCut,
+    /// A Narration that brings the story near its history space, so the Job calls the
+    /// story memory writer after the Narration, for the cut of the next Action.
+    NarrationBeforeCut,
     /// `/impersonate`: an Impersonate generation, whose Input comes at its text save.
     Impersonate,
     /// The Retry of a typed Input, which ends at its text save.
@@ -730,6 +734,7 @@ impl JobKind {
                 fires_trigger: false,
             } => "Narration".to_string(),
             Self::NarrationAtCut => "Narration at a history cut".to_string(),
+            Self::NarrationBeforeCut => "Narration before a history cut".to_string(),
             Self::Impersonate => "Impersonate".to_string(),
             Self::InputRetry => "Retry of a typed Input".to_string(),
             Self::EventNarration | Self::EventNarrationAnalysis => "event Narration".to_string(),
@@ -738,7 +743,9 @@ impl JobKind {
 
     fn action_input(self) -> Option<&'static str> {
         match self {
-            Self::Narration { .. } | Self::NarrationAtCut => Some(ACTION_INPUT),
+            Self::Narration { .. } | Self::NarrationAtCut | Self::NarrationBeforeCut => {
+                Some(ACTION_INPUT)
+            }
             Self::EventNarration | Self::EventNarrationAnalysis => Some(EVENT_ACTION_INPUT),
             Self::Impersonate | Self::InputRetry => None,
         }
@@ -766,6 +773,10 @@ enum StoryLogAfterStop {
     NoMessage,
     /// The Input of the Job joins the story, and no Narration of the Job.
     InputOnly,
+    /// The state update landed: the Narration reports the room it arrived in. The held
+    /// writer call landed no memory entry, so the cut of the next Action gives its
+    /// Messages to the writer again.
+    InRoomWithNoMemoryEntry { room: &'static str },
     /// The Narration that fired the Trigger stays, and the event Narration
     /// does not join it.
     MainNarrationOnly,
@@ -815,6 +826,12 @@ static STOP_ROWS: &[StopRow] = &[
         after_stop: StoryLogAfterStop::InputOnly,
     },
     StopRow {
+        kind: JobKind::NarrationBeforeCut,
+        held: Role::StoryMemory,
+        status: Some("Writing the story memory..."),
+        after_stop: StoryLogAfterStop::InRoomWithNoMemoryEntry { room: MOVED_ROOM },
+    },
+    StopRow {
         kind: JobKind::Impersonate,
         held: Role::Narrator,
         status: Some("Generating narration..."),
@@ -858,6 +875,7 @@ struct StopJob {
     app: axum::Router,
     state: AppState,
     game: GameId,
+    model: Arc<ScriptedModel>,
     hold: ModelHold,
     story_before: Vec<Message>,
 }
@@ -887,6 +905,7 @@ async fn start_stop_job(row: &StopRow) -> StopJob {
                 app,
                 state,
                 game,
+                model,
                 hold,
                 story_before,
             }
@@ -902,6 +921,35 @@ async fn start_stop_job(row: &StopRow) -> StopJob {
                 app,
                 state,
                 game,
+                model,
+                hold,
+                story_before,
+            }
+        }
+        JobKind::NarrationBeforeCut => {
+            let model = Arc::new(
+                ScriptedModel::new()
+                    .narration(NEAR_A_CUT_NARRATION)
+                    .after_narration(analysis_report(&[], Some(MOVED_ROOM)))
+                    // The held call, then the writer call before the narrator of the next Action.
+                    .story_memory(TALE_OF_THE_INN_ENTRIES)
+                    .story_memory(TALE_OF_THE_INN_ENTRIES)
+                    .turn(SCRIPTED_NARRATION),
+            );
+            let hold = model.hold(row.held);
+            let (app, state, _storage, game) = story_near_a_cut_app(
+                Arc::clone(&model),
+                TestDataBuilder::default_test()
+                    .map(TestMap::two_rooms(STARTING_ROOM, MOVED_ROOM))
+                    .build(),
+            );
+            let story_before = story_of_game(&state, game);
+            assert!(post_action(&app, ACTION_INPUT).await.status().is_success());
+            StopJob {
+                app,
+                state,
+                game,
+                model,
                 hold,
                 story_before,
             }
@@ -927,6 +975,7 @@ async fn start_stop_job(row: &StopRow) -> StopJob {
                 app,
                 state,
                 game,
+                model,
                 hold,
                 story_before,
             }
@@ -962,6 +1011,7 @@ async fn start_stop_job(row: &StopRow) -> StopJob {
                 app,
                 state,
                 game,
+                model,
                 hold,
                 story_before,
             }
@@ -1003,6 +1053,7 @@ async fn start_stop_job(row: &StopRow) -> StopJob {
                 app,
                 state,
                 game,
+                model,
                 hold,
                 story_before,
             }
@@ -1221,6 +1272,37 @@ async fn assert_story_log_after_stop(row: &StopRow, label: &str, start: &StopJob
                 "{label}: the Input of the Job joins the story, and no Narration"
             );
         }
+        StoryLogAfterStop::InRoomWithNoMemoryEntry { room } => {
+            let input = plan_input.expect("this row's Job saves a plan Input");
+            assert_eq!(
+                texts_of(&start.state, start.game, MessageType::Input),
+                vec![input.to_string()],
+                "{label}: the Input of the Job stays"
+            );
+            let narration = narrations.last().expect("the story holds Narrations");
+            assert_eq!(
+                narration.text(),
+                NEAR_A_CUT_NARRATION,
+                "{label}: the Narration of the Job stays"
+            );
+            assert_eq!(
+                narrations.len(),
+                start
+                    .story_before
+                    .iter()
+                    .filter(|message| message.message_type == MessageType::Narration)
+                    .count()
+                    + 1,
+                "{label}: the Job saves one Narration"
+            );
+            let expected = format!("Room {room}");
+            assert_eq!(
+                room_header_of(&start.state, narration.id).as_deref(),
+                Some(expected.as_str()),
+                "{label}: the state update landed, so the Narration shows the room it arrived in"
+            );
+            assert_the_held_writer_call_left_no_memory_entry(start, label).await;
+        }
         StoryLogAfterStop::NoMessage => {
             assert_eq!(
                 after_texts, before_texts,
@@ -1283,6 +1365,44 @@ async fn assert_story_log_after_stop(row: &StopRow, label: &str, start: &StopJob
             );
         }
     }
+}
+
+/// A memory entry of the held call would cover its Messages, so the writer of the next cut
+/// would start after them, with that entry as its previous entry.
+async fn assert_the_held_writer_call_left_no_memory_entry(start: &StopJob, label: &str) {
+    assert!(
+        post_action(&start.app, INPUT_WITHIN_THE_RESERVE)
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        wait_settled(&start.state, 2000).await,
+        "{label}: the next Action settles"
+    );
+    let writers: Vec<String> = start
+        .model
+        .calls()
+        .into_iter()
+        .filter(|call| call.role == Role::StoryMemory)
+        .map(|call| call.user_prompt())
+        .collect();
+    let first_message = |prompt: &str| {
+        prompt
+            .split_once("story Messages #")
+            .and_then(|(_, rest)| rest.split_once(' '))
+            .map(|(id, _)| id.to_string())
+    };
+    let (held, next) = (&writers[0], &writers[1]);
+    assert_eq!(
+        first_message(next),
+        first_message(held),
+        "{label}: the writer of the next cut starts at the first Message of the held call"
+    );
+    assert!(
+        next.contains("<PreviousEntry>\n(none"),
+        "{label}: the writer of the next cut has no previous entry: {next}"
+    );
 }
 
 async fn active_game_on_an_always_on_world(

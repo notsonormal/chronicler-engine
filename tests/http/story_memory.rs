@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
+use axum::http::StatusCode;
 use chronicler_engine::application::prompting::token_budget::{
-    estimate_tokens, MESSAGE_OVERHEAD_TOKENS, MEMORY_WRITER_ANSWER_TOKENS,
-    MEMORY_WRITER_CALL_TOKENS,
+    estimate_tokens, MESSAGE_OVERHEAD_TOKENS, MEMORY_WRITER_ANSWER_TOKENS, CHARS_PER_TOKEN,
+    MEMORY_WRITER_CALL_TOKENS, NEXT_INPUT_RESERVE_TOKENS,
 };
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
@@ -17,10 +18,14 @@ use chronicler_engine::test_support::{
     analysis_report, ModelCall, ScriptedModel, TestCharacter, TestDataBuilder,
 };
 
-use crate::support::app_wiring::{pad_story, padded_story_app_over, story_connection};
+use crate::support::app_wiring::{
+    pad_story, padded_story_app_over, story_connection, story_near_a_cut_app,
+    INPUT_WITHIN_THE_RESERVE, NEAR_A_CUT_NARRATION,
+};
 use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{
-    fetch_part, post_action, post_empty, post_on_last_message, wait_settled,
+    fetch_busy_status, fetch_part, fetch_status_label, post_action, post_empty, post_form,
+    post_on_last_message, wait_settled,
 };
 use crate::SettingsTestGuard;
 
@@ -34,22 +39,18 @@ struct Shape {
     padding: usize,
 }
 
-const CUTTING: Shape = Shape {
-    window: 8192,
-    history: None,
-    padding: STORY_LENGTH,
-};
 const LONG: Shape = Shape {
     window: 8192,
     history: None,
     padding: 2_000,
 };
-/// A history space of 6,000 tokens in a wide window: one cut holds about 6,000 tokens of
-/// Messages, so it makes two writer calls of at most 4,000 tokens.
+/// A history space of 6,000 tokens in a wide window: the cut of this story drops between
+/// 4,000 and 6,000 tokens of Messages, so it makes two writer calls of at most 4,000 tokens,
+/// and it leaves the next Actions room, so the Job writes nothing ahead.
 const SPLITTING: Shape = Shape {
     window: WIDE_WINDOW,
     history: Some(6_000),
-    padding: 400,
+    padding: 300,
 };
 const FITTING: Shape = Shape {
     window: WIDE_WINDOW,
@@ -64,6 +65,35 @@ const ONE_CUT: Shape = Shape {
     history: Some(6_000),
     padding: 205,
 };
+/// The new Messages that cut a story of `ONE_CUT` once more: by fewer Messages than one
+/// writer call holds, with room left for the next Actions. So the Action after them makes
+/// one writer call before its narrator call, and its Job writes nothing ahead.
+const NEXT_CUT_PADDING: usize = 50;
+
+/// A player's speech of about 750 tokens, past the stand-in of the write ahead.
+const INPUT_PAST_THE_RESERVE: &str = "I stand up so that the whole room can hear me, \
+and I tell the caravan master that his drivers will not take the wagons into the marsh \
+tonight, whatever he pays them. I remind him that the bridge at Harrow fell two nights ago, \
+that the flood has not gone down since, and that the smuggler path was never meant for \
+wagons in the first place. I tell him what Mara told me: that the path is narrow, that the \
+water stands knee deep on the best day of the year, and that the reeds hide the holes where \
+a mule can break a leg. I ask him how many mules he can afford to lose, and how many \
+drivers. Then I turn to the drivers themselves and ask which of them has walked the marsh \
+before, and nobody answers. I tell them that I have, once, in the dry season, with a guide \
+who knew every stone, and that it still took us a whole day to cross. I say that we can wait \
+one more day at the inn, that the innkeeper has room and bread enough, and that at first \
+light Mara and I will ride to the ford below Harrow to see whether the water has gone down. \
+If the ford is passable, the wagons go that way and lose nothing but a morning. If it is \
+not, we hire a guide, we unload the heaviest crates, and we take the marsh path in daylight, \
+with the mules on short ropes and a lantern at the front and the back. I tell the caravan \
+master that I will pay for the guide myself, out of my share, and that he can keep his \
+coins. I tell him that a day lost is nothing beside a wagon lost, and that the buyers in the \
+north will wait for their cloth if they want it at all. Then I look at the stranger by the \
+fire, who has not moved, and I ask him, loud enough for everyone, which way he came, and \
+whether he saw the ford on his road. I wait for his answer with my hand on the table, next \
+to my coins, and I do not sit down until he speaks. When he does not, I tell the room that a \
+man who will not say where he came from does not ride with this caravan, and I ask the \
+innkeeper to give him a room as far from the stables as the house allows.";
 
 const FIRST_ENTRY: &str = "Mara promised to wait at the gate at dawn.";
 const SECOND_ENTRY: &str = "Mara waited at the gate; the caravan left at noon.";
@@ -120,8 +150,18 @@ impl StoryApp {
         }
     }
 
-    fn pad(&self, from: usize) {
-        pad_story(&self.storage, self.game, from, STORY_LENGTH);
+    /// A story whose next Narration brings it near its cut: see `story_near_a_cut_app`.
+    fn near_a_cut(model: ScriptedModel) -> Self {
+        let model = Arc::new(model);
+        let (app, state, storage, game) =
+            story_near_a_cut_app(Arc::clone(&model), TestDataBuilder::default_test().build());
+        Self::of(model, app, state, storage, game)
+    }
+
+    /// The new Messages number on from the story, so each Message keeps a text of its own.
+    fn pad(&self) {
+        let from = story_of(&self.state).len();
+        pad_story(&self.storage, self.game, from, NEXT_CUT_PADDING);
     }
 
     async fn act(&self, command: &str) {
@@ -147,11 +187,11 @@ impl StoryApp {
     }
 
     /// A call shows a memory entry only once the first Message of the entry has left its
-    /// history, so the story first grows by a padding that a cut story cannot keep. That
-    /// Action of a cut story then makes one writer call: the script must hold its reply,
-    /// see `NEXT_ENTRY`, and that Action's Narration, see `NEXT_NARRATION`.
+    /// history, so the story first grows by `NEXT_CUT_PADDING` Messages. That Action of a
+    /// cut story then makes one writer call: the script must hold its reply, see
+    /// `NEXT_ENTRY`, and that Action's Narration, see `NEXT_NARRATION`.
     async fn next_action_shows(&self) -> Option<String> {
-        self.pad(STORY_LENGTH);
+        self.pad();
         let calls = self.calls_of_action("listen").await;
         narrator_block(&of_role(&calls, Role::Narrator))
     }
@@ -221,6 +261,25 @@ fn writer_calls(calls: &[ModelCall]) -> Vec<ModelCall> {
         .collect()
 }
 
+/// The writer calls of a Job before its first narrator call: the writer of the cut.
+fn writer_calls_before_the_narration(calls: &[ModelCall]) -> Vec<ModelCall> {
+    let narration = calls
+        .iter()
+        .position(|call| call.role == Role::Narrator)
+        .unwrap_or_else(|| panic!("a narrator call in {:?}", roles(calls)));
+    writer_calls(&calls[..narration])
+}
+
+/// The prompt of a narrator call after its `<StoryMemory>` block: the history and what
+/// follows it.
+fn after_the_block(narrator: &ModelCall) -> String {
+    let prompt = narrator.user_prompt();
+    match prompt.split_once("</StoryMemory>") {
+        Some((_, rest)) => rest.to_string(),
+        None => prompt,
+    }
+}
+
 fn between<'a>(prompt: &'a str, open: &str, close: &str) -> Option<&'a str> {
     let start = prompt.find(open)? + open.len();
     let end = start + prompt[start..].find(close)?;
@@ -268,9 +327,14 @@ async fn story_after_one_cut(
                 .story_memory(scene(FIRST_ENTRY))
                 .turn("You look around."),
         ),
-        CUTTING,
+        ONE_CUT,
     );
     let calls = story.calls_of_action("look").await;
+    assert_eq!(
+        roles(&calls),
+        [Role::StoryMemory, Role::Narrator, Role::Quantifier],
+        "the first Action cuts the history once, and its Job writes nothing ahead"
+    );
     let block = narrator_block(&of_role(&calls, Role::Narrator)).expect("the cut writes an entry");
     assert!(
         block.contains(FIRST_ENTRY),
@@ -288,6 +352,7 @@ async fn story_after_two_cuts(later: impl FnOnce(ScriptedModel) -> ScriptedModel
         later(model.story_memory(scene(SECOND_ENTRY)).turn("You wait."))
     })
     .await;
+    story.pad();
     let calls = story.calls_of_action("wait").await;
     assert_eq!(
         roles(&calls),
@@ -308,7 +373,7 @@ async fn test_a_cut_writes_a_memory_entry_before_the_narration() {
             .turn("You look around.")
             .story_memory(scene(SECOND_ENTRY))
             .turn("You wait."),
-        CUTTING,
+        ONE_CUT,
     );
 
     let calls = story.calls_of_action("look").await;
@@ -363,10 +428,11 @@ async fn test_a_cut_writes_a_memory_entry_before_the_narration() {
     );
     assert_eq!(
         messages.len(),
-        1 + STORY_LENGTH + 2,
+        1 + ONE_CUT.padding + 2,
         "the story log still holds every Message"
     );
 
+    story.pad();
     let second = of_role(&story.calls_of_action("wait").await, Role::StoryMemory);
     let previous = previous_entry(&second).expect("the writer gets the memory entry");
     assert!(
@@ -426,7 +492,7 @@ async fn test_a_later_cut_gives_the_writer_the_last_entry_and_only_the_uncovered
             .turn("You look again.")
     })
     .await;
-    story.pad(STORY_LENGTH);
+    story.pad();
 
     let calls = story.calls_of_action("look").await;
 
@@ -456,13 +522,14 @@ async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_n
     );
     let connection = LlmConnection {
         max_tokens_ceiling: Some(CEILING),
-        ..story_connection(Some(CUTTING.window))
+        max_history_tokens: ONE_CUT.history,
+        ..story_connection(Some(ONE_CUT.window))
     };
     let (app, state, storage, game) = padded_story_app_over(
         Arc::clone(&model),
         connection,
         TestDataBuilder::default_test().build(),
-        CUTTING.padding,
+        ONE_CUT.padding,
     );
     let story = StoryApp::of(model, app, state, storage, game);
 
@@ -486,16 +553,18 @@ async fn test_one_cut_writes_at_most_one_history_space() {
         ScriptedModel::new()
             .story_memory(scene(FIRST_ENTRY))
             .turn("You look around.")
+            // The Job writes ahead the next history space of the Messages that left.
             .story_memory(scene(SECOND_ENTRY))
-            .turn("You wait."),
+            .story_memory(scene(THIRD_ENTRY))
+            .turn("You wait.")
+            .story_memory(scene(NEXT_ENTRY)),
         LONG,
     );
 
     let calls = story.calls_of_action("look").await;
 
     let read = story.read();
-    let writers = writer_calls(&calls);
-    let given: Vec<u64> = writers
+    let given: Vec<u64> = writer_calls_before_the_narration(&calls)
         .iter()
         .flat_map(|writer| read.transcribed_ids(writer))
         .collect();
@@ -503,13 +572,19 @@ async fn test_one_cut_writes_at_most_one_history_space() {
         !given.is_empty() && read.ids().starts_with(&given),
         "the writer gets the oldest Messages of the story, in order: {given:?}"
     );
-    let covered = *given.last().expect("Messages leave the history");
+    let cut_covers = *given.last().expect("Messages leave the history");
     let narration = of_role(&calls, Role::Narrator).user_prompt();
-    let first_left_out = read.message(covered + 1);
+    let first_left_out = read.message(cut_covers + 1);
     assert!(
         !narration.contains(first_left_out.text()),
-        "the next Message left the history too, and the writer did not get it"
+        "the next Message left the history too, and the writer of the cut did not get it"
     );
+    let writers = writer_calls(&calls);
+    let covered = writers
+        .iter()
+        .filter_map(|writer| read.transcribed_ids(writer).last().copied())
+        .max()
+        .expect("the writers hold Messages");
     for writer in &writers {
         let call_tokens: usize = read
             .transcribed_ids(writer)
@@ -536,7 +611,7 @@ async fn test_one_cut_writes_at_most_one_history_space() {
     assert_eq!(
         read.transcribed_ids(&second).first(),
         Some(&(covered + 1)),
-        "the next writer call starts after the covered Messages"
+        "the writer of the next cut starts after the Messages that the memory entries cover"
     );
 }
 
@@ -619,9 +694,9 @@ async fn test_a_failed_call_in_a_split_keeps_the_entries_of_the_calls_before_it(
             .failed(Role::StoryMemory)
             .failed(Role::StoryMemory)
             .turn("You look around.")
+            .failed(Role::StoryMemory)
+            .failed(Role::StoryMemory)
             .story_memory(scene(SECOND_ENTRY))
-            .story_memory(scene(SECOND_ENTRY))
-            .optional()
             .turn("You wait."),
         SPLITTING,
     );
@@ -635,9 +710,11 @@ async fn test_a_failed_call_in_a_split_keeps_the_entries_of_the_calls_before_it(
             Role::StoryMemory,
             Role::StoryMemory,
             Role::Narrator,
-            Role::Quantifier
+            Role::Quantifier,
+            Role::StoryMemory,
+            Role::StoryMemory
         ],
-        "the second call fails on both tries, and the Job goes on"
+        "the second call fails on both tries, the Job goes on, and its write ahead fails too"
     );
     let failed_call = story.transcribed_ids(&writer_calls(&calls)[1]);
     let block = narrator_block(&of_role(&calls, Role::Narrator)).expect("a story memory block");
@@ -705,7 +782,7 @@ async fn test_a_writer_call_that_fails_once_is_tried_again() {
             .failed(Role::StoryMemory)
             .story_memory(scene(FIRST_ENTRY))
             .turn("You look around."),
-        CUTTING,
+        ONE_CUT,
     );
 
     let calls = story.calls_of_action("look").await;
@@ -743,9 +820,11 @@ fn assert_the_job_goes_on(story: &StoryApp, calls: &[ModelCall], narration: &str
             Role::StoryMemory,
             Role::StoryMemory,
             Role::Narrator,
-            Role::Quantifier
+            Role::Quantifier,
+            Role::StoryMemory,
+            Role::StoryMemory
         ],
-        "the Job continues after the writer fails on both tries"
+        "the Job continues after the writer fails on both tries, and its write ahead fails too"
     );
     let block = narrator_block(&of_role(calls, Role::Narrator)).expect("a story memory block");
     assert!(
@@ -769,11 +848,13 @@ async fn test_a_failed_writer_keeps_the_earlier_memory_entries() {
             .failed(Role::StoryMemory)
             .failed(Role::StoryMemory)
             .turn("You look again.")
+            .failed(Role::StoryMemory)
+            .failed(Role::StoryMemory)
             .story_memory(scene(THIRD_ENTRY))
             .turn("You wait.")
     })
     .await;
-    story.pad(STORY_LENGTH);
+    story.pad();
 
     let calls = story.calls_of_action("look").await;
 
@@ -803,11 +884,13 @@ async fn test_a_memory_entry_cut_off_at_the_limit_on_both_tries_keeps_the_earlie
             .cut_off(Role::StoryMemory, CUT_OFF)
             .cut_off(Role::StoryMemory, CUT_OFF)
             .turn("You look again.")
+            .cut_off(Role::StoryMemory, CUT_OFF)
+            .cut_off(Role::StoryMemory, CUT_OFF)
             .story_memory(scene(NEXT_ENTRY))
             .turn(NEXT_NARRATION)
     })
     .await;
-    story.pad(STORY_LENGTH);
+    story.pad();
 
     let calls = story.calls_of_action("look").await;
 
@@ -829,7 +912,6 @@ async fn test_the_impersonate_call_shows_the_story_memory() {
     let _guard = SettingsTestGuard::new();
     let (story, _) = story_after_one_cut(|model| {
         model
-            .story_memory(scene(SECOND_ENTRY))
             .narration("I wave to Mara.")
             .after_narration(analysis_report(&[], None))
     })
@@ -839,8 +921,8 @@ async fn test_the_impersonate_call_shows_the_story_memory() {
 
     assert_eq!(
         roles(&calls),
-        [Role::StoryMemory, Role::Narrator, Role::Quantifier],
-        "the Impersonate cuts the history again, so the first entry's Messages have left it"
+        [Role::Narrator, Role::Quantifier],
+        "the first entry's Messages left the history at the first cut"
     );
     let impersonate = of_role(&calls, Role::Narrator);
     assert!(
@@ -970,21 +1052,22 @@ async fn test_the_event_narration_call_shows_the_story_memory() {
     let model = Arc::new(
         ScriptedModel::new()
             .story_memory(scene(FIRST_ENTRY))
-            // The cut of the event Narration may call the writer again.
-            .story_memory(scene(SECOND_ENTRY))
-            .optional()
             .narration("You look around.")
             .after_narration(analysis_report(&["character_1"], None))
             .event_narration("The Character greets you warmly.")
             .after_narration(analysis_report(&["character_1"], None)),
     );
+    let connection = LlmConnection {
+        max_history_tokens: ONE_CUT.history,
+        ..story_connection(Some(ONE_CUT.window))
+    };
     let (app, state, storage, game) = padded_story_app_over(
         Arc::clone(&model),
-        story_connection(Some(CUTTING.window)),
+        connection,
         TestDataBuilder::default_test()
             .characters(vec![character])
             .build(),
-        CUTTING.padding,
+        ONE_CUT.padding,
     );
     let story = StoryApp::of(model, app, state, storage, game);
 
@@ -995,5 +1078,369 @@ async fn test_the_event_narration_call_shows_the_story_memory() {
         narrator_block(&event).is_some_and(|block| block.contains(FIRST_ENTRY)),
         "the event Narration call's prompt holds the memory entry: {}",
         event.user_prompt()
+    );
+}
+
+/// The Inputs of the write-ahead scenarios hold the size their names give, against the
+/// stand-in of the write ahead.
+fn assert_the_inputs_hold_their_sizes() {
+    let tokens = |text: &str| estimate_tokens(text) + MESSAGE_OVERHEAD_TOKENS;
+    assert!(
+        tokens(INPUT_WITHIN_THE_RESERVE) < NEXT_INPUT_RESERVE_TOKENS,
+        "the Input within the reserve is under the stand-in"
+    );
+    assert!(
+        tokens(INPUT_PAST_THE_RESERVE) > NEXT_INPUT_RESERVE_TOKENS,
+        "the Input past the reserve is over the stand-in"
+    );
+}
+
+/// A player's speech as long as the stand-in of the write ahead, so the next cut is the
+/// one the write ahead planned.
+fn input_as_long_as_the_reserve() -> String {
+    INPUT_PAST_THE_RESERVE
+        .chars()
+        .take(NEXT_INPUT_RESERVE_TOKENS * CHARS_PER_TOKEN)
+        .collect()
+}
+
+/// The Job of `look` writes the entry `FIRST_ENTRY` ahead. Gives the ids of the Messages
+/// that its writer call held.
+async fn look_writes_ahead(story: &StoryApp) -> Vec<u64> {
+    let calls = story.calls_of_action("look").await;
+    assert_eq!(
+        roles(&calls),
+        [Role::Narrator, Role::Quantifier, Role::StoryMemory],
+        "the Job writes the memory entries after the Narration"
+    );
+    story.transcribed_ids(&of_role(&calls, Role::StoryMemory))
+}
+
+async fn edit_history_space(story: &StoryApp, tokens: u32) {
+    let edited = post_form(
+        &story.app,
+        "/connections/narration-conn/edit",
+        &format!(
+            "conn_name=Story&conn_provider=mock&conn_model=mock-model&conn_api_key=\
+             &conn_base_url=&conn_max_context_tokens={WIDE_WINDOW}\
+             &conn_max_history_tokens={tokens}"
+        ),
+    )
+    .await;
+    assert_eq!(edited.status(), StatusCode::OK, "the Connection edit saves");
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.17
+#[tokio::test]
+async fn test_a_narration_before_a_cut_writes_the_entries_after_it_is_saved() {
+    assert_the_inputs_hold_their_sizes();
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("Mara nods slowly."),
+    );
+
+    let written = look_writes_ahead(&story).await;
+
+    assert!(
+        !written.is_empty() && story.read().ids().starts_with(&written),
+        "the writer's prompt holds the oldest Messages of the story: {written:?}"
+    );
+    let calls = story.calls_of_action(&input_as_long_as_the_reserve()).await;
+    assert!(
+        writer_calls_before_the_narration(&calls).is_empty(),
+        "no writer call before the narrator call: {:?}",
+        roles(&calls)
+    );
+    let narrator = of_role(&calls, Role::Narrator);
+    let block = narrator_block(&narrator).expect("a story memory block");
+    assert!(
+        between(&block, "<MemoryEntries>\n", "\n</MemoryEntries>")
+            .is_some_and(|entries| entries.contains(FIRST_ENTRY)),
+        "the narrator's prompt holds the memory entry in <MemoryEntries>: {block}"
+    );
+    let history = after_the_block(&narrator);
+    let read = story.read();
+    for id in &written {
+        assert!(
+            !history.contains(read.message(*id).text()),
+            "the history holds none of the Messages the entry covers: #{id}"
+        );
+    }
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.18
+#[tokio::test]
+async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_game_is_busy() {
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .story_memory(scene(FIRST_ENTRY)),
+    );
+    let hold = story.model.hold(Role::StoryMemory);
+
+    assert!(post_action(&story.app, "look").await.status().is_success());
+    assert!(
+        hold.wait_started(2000),
+        "the Job reaches the writer call after the Narration"
+    );
+
+    let log = fetch_part(&story.app, "story-log").await;
+    assert!(
+        log.contains(NEAR_A_CUT_NARRATION),
+        "the story log shows the Narration: {log}"
+    );
+    assert_eq!(
+        fetch_status_label(&story.app).await,
+        "Writing the story memory...",
+        "the status display names the write"
+    );
+    assert_eq!(
+        post_action(&story.app, "wait").await.status(),
+        StatusCode::CONFLICT,
+        "a second Action is refused while the write ahead runs"
+    );
+    hold.release();
+    story.settle().await;
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.19
+#[tokio::test]
+async fn test_an_input_past_the_reserve_leaves_the_rest_to_the_writer_before_the_narration() {
+    assert_the_inputs_hold_their_sizes();
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .story_memory(scene(FIRST_ENTRY))
+            .story_memory(scene(SECOND_ENTRY))
+            .turn("The caravan master scowls."),
+    );
+    let written = look_writes_ahead(&story).await;
+    let covered = *written.last().expect("the write ahead holds Messages");
+
+    let calls = story.calls_of_action(INPUT_PAST_THE_RESERVE).await;
+
+    let writers = writer_calls_before_the_narration(&calls);
+    assert_eq!(writers.len(), 1, "one writer call before the narrator call");
+    let read = story.read();
+    let rest = read.transcribed_ids(&writers[0]);
+    assert_eq!(
+        rest.first(),
+        Some(&(covered + 1)),
+        "the writer starts after the Messages that the entry covers"
+    );
+    let history = after_the_block(&of_role(&calls, Role::Narrator));
+    for id in &rest {
+        assert!(
+            !history.contains(read.message(*id).text()),
+            "each Message the writer holds leaves the history: #{id}"
+        );
+    }
+    assert!(
+        previous_entry(&writers[0]).is_some_and(|entry| entry.contains(FIRST_ENTRY)),
+        "the writer's previous entry is the memory entry written ahead"
+    );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.20
+#[tokio::test]
+async fn test_an_entry_whose_messages_are_all_in_the_history_stays_out_of_the_prompt() {
+    let _guard = SettingsTestGuard::new();
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("You wait.")
+            .turn("Mara nods slowly."),
+    );
+    look_writes_ahead(&story).await;
+    edit_history_space(&story, 12_000).await;
+
+    let widened = story.calls_of_action("wait").await;
+
+    assert_eq!(roles(&widened), [Role::Narrator, Role::Quantifier]);
+    assert!(
+        !of_role(&widened, Role::Narrator)
+            .user_prompt()
+            .contains(FIRST_ENTRY),
+        "the narrator's prompt does not hold the entry"
+    );
+    edit_history_space(&story, 6_000).await;
+    let narrowed = story.calls_of_action(INPUT_WITHIN_THE_RESERVE).await;
+    assert!(
+        narrator_block(&of_role(&narrowed, Role::Narrator))
+            .is_some_and(|block| block.contains(FIRST_ENTRY)),
+        "the narrator's prompt holds the entry once its Messages left the history"
+    );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.21
+#[tokio::test]
+async fn test_a_retry_does_not_show_the_entries_written_ahead_for_the_retried_narration() {
+    let _guard = SettingsTestGuard::new();
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .story_memory(scene(FIRST_ENTRY))
+            .turn(NEAR_A_CUT_NARRATION)
+            .story_memory(scene(SECOND_ENTRY))
+            .turn("Mara nods slowly."),
+    );
+    let written = look_writes_ahead(&story).await;
+    let seen = story.model.calls().len();
+
+    assert!(
+        post_on_last_message(&story.app, "/swipe/new")
+            .await
+            .status()
+            .is_success()
+    );
+    story.settle().await;
+
+    let retry = story.calls_since(seen);
+    assert_eq!(
+        roles(&retry),
+        [Role::Narrator, Role::Quantifier, Role::StoryMemory],
+        "the Retry writes ahead after its Narration"
+    );
+    assert!(
+        !of_role(&retry, Role::Narrator)
+            .user_prompt()
+            .contains(FIRST_ENTRY),
+        "the Retry does not show the entry written ahead for the retried Narration"
+    );
+    assert_eq!(
+        story.transcribed_ids(&of_role(&retry, Role::StoryMemory)),
+        written,
+        "the Retry writes ahead for the same Messages"
+    );
+    let (message, index) = switch_target(&fetch_part(&story.app, "story-log").await);
+    assert_eq!(index, 0, "the switch goes back to the first Swipe");
+    let switched = post_empty(&story.app, &format!("/message/{message}/swipe/{index}")).await;
+    assert!(switched.status().is_success(), "the switch answers");
+    let next = story.calls_of_action(INPUT_WITHIN_THE_RESERVE).await;
+    let block = narrator_block(&of_role(&next, Role::Narrator)).expect("a story memory block");
+    assert!(
+        block.contains(FIRST_ENTRY),
+        "the next Action shows the entry of the first Swipe: {block}"
+    );
+    assert_block_lacks(&block, SECOND_ENTRY);
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.22
+#[tokio::test]
+async fn test_a_failed_write_ahead_keeps_the_narration_and_leaves_the_rest_to_the_next_job() {
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .failed(Role::StoryMemory)
+            .failed(Role::StoryMemory)
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("Mara nods slowly."),
+    );
+
+    let calls = story.calls_of_action("look").await;
+
+    assert_eq!(
+        roles(&calls),
+        [
+            Role::Narrator,
+            Role::Quantifier,
+            Role::StoryMemory,
+            Role::StoryMemory
+        ],
+        "the writer call after the Narration fails on both tries"
+    );
+    assert!(
+        story_of(&story.state)
+            .last()
+            .is_some_and(|message| message.text() == NEAR_A_CUT_NARRATION),
+        "the Narration is saved"
+    );
+    assert_eq!(
+        fetch_status_label(&story.app).await,
+        "Ready",
+        "the Game is idle"
+    );
+    assert_banner_names_the_story_memory(&story).await;
+    let failed = story.transcribed_ids(&of_role(&calls, Role::StoryMemory));
+
+    let next = story.calls_of_action(INPUT_WITHIN_THE_RESERVE).await;
+
+    let writers = writer_calls_before_the_narration(&next);
+    assert_eq!(writers.len(), 1, "one writer call before the narrator call");
+    assert_eq!(
+        story.transcribed_ids(&writers[0]).first(),
+        failed.first(),
+        "the writer starts at the first Message of the failed call"
+    );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.23
+#[tokio::test]
+async fn test_the_job_of_an_impersonate_writes_ahead_for_the_narration_that_answers_it() {
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .narration(INPUT_PAST_THE_RESERVE)
+            .after_narration(analysis_report(&[], None))
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("The room falls silent."),
+    );
+
+    let calls = story.calls_of_action("/impersonate").await;
+
+    assert_eq!(
+        roles(&calls),
+        [Role::Narrator, Role::Quantifier, Role::StoryMemory],
+        "the Impersonate Job writes the memory entries after the Input is saved"
+    );
+    let next = story.calls_of_action("").await;
+    assert!(
+        writer_calls_before_the_narration(&next).is_empty(),
+        "the Continue makes no writer call before its narrator call: {:?}",
+        roles(&next)
+    );
+    assert!(
+        narrator_block(&of_role(&next, Role::Narrator))
+            .is_some_and(|block| block.contains(FIRST_ENTRY)),
+        "the Continue's narrator call shows the entry written ahead"
+    );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.24
+#[tokio::test]
+async fn test_a_job_that_ends_with_a_failure_line_writes_nothing_ahead() {
+    let character = TestCharacter::with_times_met_trigger(
+        "character_1",
+        "Test Character",
+        ComparisonOperator::Eq,
+        0,
+    );
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration(NEAR_A_CUT_NARRATION)
+            .after_narration(analysis_report(&["character_1"], None))
+            .failed(Role::Trigger),
+    );
+    let (app, state, storage, game) = story_near_a_cut_app(
+        Arc::clone(&model),
+        TestDataBuilder::default_test()
+            .characters(vec![character])
+            .build(),
+    );
+    let story = StoryApp::of(model, app, state, storage, game);
+
+    let calls = story.calls_of_action("look").await;
+
+    let status = fetch_busy_status(&story.app).await;
+    assert!(
+        status.contains("The event narration failed."),
+        "the status display answers with the failure line of the event Narration: {status}"
+    );
+    assert_eq!(
+        roles(&calls),
+        [Role::Narrator, Role::Quantifier, Role::Trigger],
+        "no writer call after the narrator call"
     );
 }
