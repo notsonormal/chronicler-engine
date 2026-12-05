@@ -1,0 +1,104 @@
+Kill test: the script's verdict for the tests read in asset 20
+
+asset-20 delete (86): delete 37, keep-exception 2, keep-format 6, read 41
+asset-20 read keep, pins its own input (148): delete 39, keep-exception 32, keep-format 4, not a candidate (in the 129) 1, read 72
+
+Share of each group with no unique literal, by measure (delete group / keep group):
+  asserted, vs spec tests only: 38/86 (44 %) / 46/148 (31 %)
+  asserted, vs spec tests and every dominator: 57/86 (66 %) / 86/148 (58 %)
+  asserted, vs the nearest same-file dominator: 42/86 (48 %) / 54/148 (36 %)
+  whole body, vs the nearest same-file dominator: 22/86 (25 %) / 16/148 (10 %)
+
+asset-20 deletes the script does not call delete:
+  read	chronicler_engine adapters::driven::llm::providers::mock_tests::test_mock_complete_very_long_input	"The player performs"
+  read	chronicler_engine adapters::driven::llm::transport::utils::response_tests::test_empty_json_object_is_a_parse_error	"{}" EngineError::Llm LlmFailure::ParseError
+  read	chronicler_engine adapters::driven::llm::transport::utils::response_tests::test_missing_message_is_a_parse_error	EngineError::Llm LlmFailure::ParseError
+  read	chronicler_engine adapters::driven::llm::transport::utils::response_tests::test_whitespace_only_input_is_a_parse_error	"   \n\t  " EngineError::Llm LlmFailure::ParseError
+  read	chronicler_engine adapters::driven::storage::games_tests::test_update_game_display_name_persists	"Game A"
+  read	chronicler_engine adapters::driven::storage::llm_messages_tests::test_llm_message_agent_name	"custom_agent"
+  read	chronicler_engine adapters::driven::storage::llm_messages_tests::test_llm_message_backend_name	"custom_backend"
+  read	chronicler_engine adapters::driven::storage::llm_messages_tests::test_llm_message_cap_prunes	"model-5"
+  read	chronicler_engine adapters::driven::storage::llm_messages_tests::test_llm_message_cap_prunes_oldest	"model-5" "model-54" 49
+  read	chronicler_engine adapters::driven::storage::llm_messages_tests::test_llm_message_error_message_some	"API timeout"
+  read	chronicler_engine adapters::driven::storage::llm_messages_tests::test_llm_message_system_prompt	"You are a helpful assistant"
+  read	chronicler_engine adapters::driven::storage::llm_messages_tests::test_llm_message_user_prompt	"Hello, AI"
+  read	chronicler_engine adapters::driven::storage::personas_tests::test_list_personas_seeded	"Test Persona"
+  read	chronicler_engine adapters::driven::storage::settings_tests::test_save_then_get_settings_preserves_agents	"MyAgent"
+  read	chronicler_engine adapters::driven::storage::settings_tests::test_save_then_get_settings_preserves_connection_fields	"Conn 1" "conn-1" "http://custom:11434" "llama3" "secret-key" 2048 8192
+  read	chronicler_engine adapters::driven::storage::settings_tests::test_save_then_get_settings_preserves_text_check	"word1" "word2" TextCheckMode::Grammar
+  read	chronicler_engine adapters::driven::storage::settings_tests::test_save_then_get_settings_roundtrip	"TestAgent" "foobar" "impersonate-slot" TextCheckMode::Spell
+  keep-format	chronicler_engine adapters::driven::storage::settings_tests::test_seed_settings_does_not_overwrite_an_existing_row	"edited in the dashboard"
+  read	chronicler_engine adapters::driven::storage::settings_tests::test_update_settings_error_aborts_the_write	"original"
+  keep-format	chronicler_engine adapters::driving::http::action::handlers::actions_tests::test_action_form_deserialize_unicode	"こんにちは"
+  keep-format	chronicler_engine adapters::driving::http::action::handlers::actions_tests::test_action_form_with_special_characters	"go north & talk to guard"
+  read	chronicler_engine adapters::driving::http::error_tests::validation_into_response_returns_400_with_message	"bad input"
+  keep-format	chronicler_engine adapters::driving::http::history::handlers::history_tests::test_edit_history_form_deserialization	"Modified text"
+  keep-format	chronicler_engine adapters::driving::http::history::handlers::history_tests::test_edit_history_form_with_newlines	'\n'
+  read	chronicler_engine adapters::driving::http::mod_tests::test_server_config_custom_port	8080
+  read	chronicler_engine adapters::driving::http::mod_tests::test_server_config_debug	"3000"
+  read	chronicler_engine adapters::driving::http::mod_tests::test_server_config_max_port	65535
+  read	chronicler_engine adapters::driving::http::templates_tests::test_markdown_to_html_basic_quote	"<q>Hello</q>"
+  read	chronicler_engine adapters::driving::http::templates_tests::test_markdown_to_html_blockquote	"<blockquote>"
+  read	chronicler_engine adapters::driving::http::templates_tests::test_markdown_to_html_bold	"<strong>bold</strong>"
+  read	chronicler_engine adapters::driving::http::templates_tests::test_markdown_to_html_italic	"<em>italic</em>"
+  read	chronicler_engine adapters::driving::http::templates_tests::test_story_log_template_swipe_controls_on_last_input	"swipe-controls"
+  read	chronicler_engine adapters::driving::http::view_models_tests::test_markdown_to_html_renders_mixed_elements	"<h1>" "<p>" "<ul>"
+  read	chronicler_engine application::ports::text_checker_tests::trait_dispatch_between_impls	"A" "B"
+  read	chronicler_engine domain::model::action_tests::test_parse_mixed_case_commands	"Go North" "Talk TO Carla" "Walk to the kitchen" Action::FreeAction
+  read	chronicler_engine domain::model::action_tests::test_parse_north_as_free_action	"n" "s" "south" Action::FreeAction
+  read	chronicler_engine domain::model::action_tests::test_parse_quoted_dialogue_free_action	"\"Who is this lady?\" you ask Carla" Action::FreeAction
+  read	chronicler_engine domain::model::game_tests::test_generate_game_name_increments	"Redmist_{today}_2"
+  keep-exception	chronicler_engine domain::model::history_cut_tests::test_a_history_that_fits_drops_nothing	
+  read	chronicler_engine domain::model::trigger_tests::test_character_encounter_state_update	5
+  read	chronicler_engine domain::model::trigger_tests::test_encounters_character_tracking	"carla"
+  keep-exception	chronicler_engine domain::model::utils::game_rules_tests::game_rules_times_met_before_encounters	"carla"
+  keep-format	chronicler_engine domain::model::world_tests::test_starting_scenario_serde_roundtrip	"front_gates"
+  read	chronicler_engine::storage preset_storage::test_get_preset_quantifier_type	PresetType::Quantifier
+  read	chronicler_engine::storage preset_storage::test_preset_with_long_content	10000
+  read	chronicler_engine::storage preset_storage::test_save_preset_refuses_duplicate_name_in_same_category	EngineError::Validation
+  read	chronicler_engine::storage preset_storage::test_save_preset_update_preserves_id	"preserved_id"
+  read	chronicler_engine::storage world_storage::test_create_world_duplicate_key_refused	EngineError::WorldAlreadyExists
+  read	chronicler_engine::storage world_storage::test_seed_world_keeps_id_and_dependents	"elena_voss" "map_v2"
+
+asset-20 read keeps the script calls delete:
+  chronicler_engine adapters::driven::llm::providers::chat_completions_tests::chat_completions_complete_returns_the_payload_it_sent
+  chronicler_engine adapters::driven::llm::providers::mock_tests::test_mock_backend_logs_multiple_calls
+  chronicler_engine adapters::driven::llm::transport::utils::response_tests::test_empty_string_content_is_an_empty_response
+  chronicler_engine adapters::driven::llm::transport::utils::response_tests::test_missing_content_is_an_empty_response
+  chronicler_engine adapters::driven::llm::transport::utils::response_tests::test_null_content_with_reasoning_content_is_an_empty_response
+  chronicler_engine adapters::driven::llm::transport::utils::response_tests::test_null_content_with_reasoning_is_an_empty_response
+  chronicler_engine adapters::driven::llm::transport::utils::response_tests::test_parse_chat_response_success_content
+  chronicler_engine adapters::driven::storage::characters_tests::test_list_characters_empty
+  chronicler_engine adapters::driven::storage::db_tests::test_db_creates_empty_games_table
+  chronicler_engine adapters::driven::storage::db_tests::test_db_messages_has_game_id
+  chronicler_engine adapters::driven::storage::games_tests::test_game_timestamps_created_at
+  chronicler_engine adapters::driven::utils::harper_tests::char_span_to_byte_span_ascii_identity
+  chronicler_engine adapters::driving::http::action::handlers::actions_tests::test_action_check_handler_auto_check_disabled
+  chronicler_engine adapters::driving::http::action::handlers::actions_tests::test_action_check_handler_disabled_mode
+  chronicler_engine adapters::driving::http::action::handlers::actions_tests::test_action_check_handler_empty_command
+  chronicler_engine adapters::driving::http::action::handlers::actions_tests::test_action_handler_impersonate_command_dispatches
+  chronicler_engine adapters::driving::http::action::handlers::actions_tests::test_action_handler_whitespace_command
+  chronicler_engine adapters::driving::http::settings::handlers::settings_tests::test_add_connection_handler_empty_base_url_is_none
+  chronicler_engine adapters::driving::http::templates_tests::test_story_log_template_retrigger_button_hidden_when_the_window_refuses_it
+  chronicler_engine adapters::driving::http::utils::template_helpers_tests::narrator_mode_options_select_novel_by_default
+  chronicler_engine application::agents::quantifier::agent_tests::test_a_hook_input_without_a_room_fails
+  chronicler_engine application::narration::narrator_tests::test_a_clean_answer_passes_through
+  chronicler_engine application::narration::narrator_tests::test_an_impersonate_with_no_direction_has_an_empty_user_message
+  chronicler_engine application::narration::narrator_tests::test_leading_whitespace_is_trimmed_on_every_line
+  chronicler_engine application::prompting::assembler_tests::test_an_event_continuation_keeps_its_block
+  chronicler_engine application::prompting::assembler_tests::test_an_input_that_is_not_the_last_entry_keeps_its_block
+  chronicler_engine bootstrap::load_tests::test_seed_game_data_seeds_the_character_files_next_to_a_world
+  chronicler_engine bootstrap::run_tests::test_ensure_presets_both_types
+  chronicler_engine bootstrap::run_tests::test_ensure_presets_creates_system_preset
+  chronicler_engine bootstrap::run_tests::test_ensure_presets_idempotent
+  chronicler_engine domain::model::character_tests::test_preferred_image_none_when_both_absent
+  chronicler_engine domain::model::character_tests::test_relationship_display_text_both_empty
+  chronicler_engine domain::model::prompt_preset_tests::test_preset_type_try_from_impersonate
+  chronicler_engine domain::model::settings_tests::quantifier_connection_resolves_a_listed_id
+  chronicler_engine domain::model::tail_tests::retrigger_allowed_is_false_for_an_event_narration_with_an_event_record
+  chronicler_engine domain::model::tail_tests::retrigger_allowed_is_false_without_a_event_record
+  chronicler_engine domain::model::tail_tests::retrigger_allowed_is_true_for_an_impersonate_input_with_an_event_record
+  chronicler_engine domain::model::template_tests::render_replaces_narrative_tense
+  chronicler_engine domain::model::template_tests::system_preset_writing_style_renders_coherently_for_all_voices
+
+test bodies not found: 0

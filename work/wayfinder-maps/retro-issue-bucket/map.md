@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 131.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 137.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does.
 
 ## Decisions so far
@@ -160,3 +160,9 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [129 — A day-long mutation run keeps the build slot, and a build loop waits up to 20 minutes for each step](./issues/129-build-slot-has-no-order.md)
 - [130 — A rule moved to another tool can leave the narrow build loop, and the plan review does not ask](./issues/130-moved-rule-leaves-the-narrow-loop.md)
 - [131 — A five-part issue goes to one implementer, which runs 93 minutes with three compactions](./issues/131-five-part-issue-to-one-implementer.md)
+- [132 — A mutation run cannot test uncommitted work that touches `tests/`](./issues/132-mutation-run-cannot-see-uncommitted-test-changes.md)
+- [133 — A name-matching script stood in for the reading that the owner's rule required](./issues/133-name-match-script-stands-in-for-a-reading.md)
+- [134 — A decision made after a background agent starts cannot reach it](./issues/134-a-decision-cannot-reach-a-running-agent.md)
+- [135 — A fresh worktree fails the work-record link check](./issues/135-fresh-worktree-fails-the-work-record-check.md)
+- [136 — `generate_tests_structure_index.py --help` rewrites `tests/AGENTS.md`](./issues/136-index-script-ignores-help.md)
+- [137 — A grilling ticket asked the owner a question he cannot judge](./issues/137-hitl-ticket-the-owner-cannot-judge.md)
