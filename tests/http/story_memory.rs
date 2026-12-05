@@ -2,8 +2,6 @@
 
 use std::sync::Arc;
 
-use axum::http::StatusCode;
-
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::application::prompting::token_budget::{
@@ -22,7 +20,7 @@ use chronicler_engine::test_support::{
 use crate::support::app_wiring::{pad_story, padded_story_app_over, story_connection};
 use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{
-    fetch_part, post_action, post_empty, post_form, post_on_last_message, wait_settled,
+    fetch_part, post_action, post_empty, post_on_last_message, wait_settled,
 };
 use crate::SettingsTestGuard;
 
@@ -58,12 +56,21 @@ const FITTING: Shape = Shape {
     history: None,
     padding: STORY_LENGTH,
 };
+/// A story that passes a history space of 6,000 tokens by less than a quarter of it: its
+/// cut drops fewer Messages than one writer call holds, and the next Actions fit in the
+/// room that the cut left.
+const ONE_CUT: Shape = Shape {
+    window: WIDE_WINDOW,
+    history: Some(6_000),
+    padding: 205,
+};
 
 const FIRST_ENTRY: &str = "Mara promised to wait at the gate at dawn.";
 const SECOND_ENTRY: &str = "Mara waited at the gate; the caravan left at noon.";
 const THIRD_ENTRY: &str = "The caravan reached the river by nightfall.";
 
 const NEXT_NARRATION: &str = "You listen.";
+const NEXT_ENTRY: &str = "Mara and the caravan crossed the river at first light.";
 
 /// `from` and `to` are placeholders: the engine sets the first scene's start and every
 /// range itself.
@@ -139,29 +146,13 @@ impl StoryApp {
         self.model.calls().into_iter().skip(seen).collect()
     }
 
-    /// After the edit the history holds every Message, so the next Action cuts nothing.
-    async fn widen_window(&self) {
-        let widened = post_form(
-            &self.app,
-            "/connections/narration-conn/edit",
-            &format!(
-                "conn_name=Wide&conn_provider=mock&conn_model=mock-model&conn_api_key=\
-                 &conn_base_url=&conn_max_context_tokens={WIDE_WINDOW}"
-            ),
-        )
-        .await;
-        assert_eq!(widened.status(), StatusCode::OK, "the window edit saves");
-    }
-
-    /// The script must hold that Action's Narration: see `NEXT_NARRATION`.
+    /// A call shows a memory entry only once the first Message of the entry has left its
+    /// history, so the story first grows by a padding that a cut story cannot keep. That
+    /// Action of a cut story then makes one writer call: the script must hold its reply,
+    /// see `NEXT_ENTRY`, and that Action's Narration, see `NEXT_NARRATION`.
     async fn next_action_shows(&self) -> Option<String> {
-        self.widen_window().await;
+        self.pad(STORY_LENGTH);
         let calls = self.calls_of_action("listen").await;
-        assert_eq!(
-            roles(&calls),
-            [Role::Narrator, Role::Quantifier],
-            "the widened history cuts nothing"
-        );
         narrator_block(&of_role(&calls, Role::Narrator))
     }
 
@@ -394,8 +385,20 @@ async fn test_a_cut_writes_a_memory_entry_before_the_narration() {
 #[tokio::test]
 async fn test_an_action_that_drops_no_new_message_shows_the_memory_entries_again() {
     let _guard = SettingsTestGuard::new();
-    let (story, _) = story_after_one_cut(|model| model.turn("You wait.").turn("You listen.")).await;
-    story.widen_window().await;
+    let story = StoryApp::new(
+        ScriptedModel::new()
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("You look around.")
+            .turn("You wait.")
+            .turn("You listen."),
+        ONE_CUT,
+    );
+    let cut = story.calls_of_action("look").await;
+    assert_eq!(
+        roles(&cut),
+        [Role::StoryMemory, Role::Narrator, Role::Quantifier],
+        "the first Action cuts the history once"
+    );
 
     let calls = story.calls_of_action("wait").await;
 
@@ -800,6 +803,7 @@ async fn test_a_memory_entry_cut_off_at_the_limit_on_both_tries_keeps_the_earlie
             .cut_off(Role::StoryMemory, CUT_OFF)
             .cut_off(Role::StoryMemory, CUT_OFF)
             .turn("You look again.")
+            .story_memory(scene(NEXT_ENTRY))
             .turn(NEXT_NARRATION)
     })
     .await;
@@ -825,15 +829,19 @@ async fn test_the_impersonate_call_shows_the_story_memory() {
     let _guard = SettingsTestGuard::new();
     let (story, _) = story_after_one_cut(|model| {
         model
+            .story_memory(scene(SECOND_ENTRY))
             .narration("I wave to Mara.")
             .after_narration(analysis_report(&[], None))
     })
     .await;
-    story.widen_window().await;
 
     let calls = story.calls_of_action("/impersonate I wave").await;
 
-    assert_eq!(roles(&calls), [Role::Narrator, Role::Quantifier]);
+    assert_eq!(
+        roles(&calls),
+        [Role::StoryMemory, Role::Narrator, Role::Quantifier],
+        "the Impersonate cuts the history again, so the first entry's Messages have left it"
+    );
     let impersonate = of_role(&calls, Role::Narrator);
     assert!(
         narrator_block(&impersonate).is_some_and(|block| block.contains(FIRST_ENTRY)),
@@ -899,6 +907,7 @@ async fn test_a_swipe_switch_gives_the_entries_of_that_swipe_back() {
         model
             .story_memory(scene(THIRD_ENTRY))
             .turn("You wait, and wait.")
+            .story_memory(scene(NEXT_ENTRY))
             .turn(NEXT_NARRATION)
     })
     .await;
@@ -927,7 +936,9 @@ async fn test_a_swipe_switch_gives_the_entries_of_that_swipe_back() {
 #[tokio::test]
 async fn test_a_delete_of_the_last_message_gives_the_older_entries_back() {
     let _guard = SettingsTestGuard::new();
-    let story = story_after_two_cuts(|model| model.turn(NEXT_NARRATION)).await;
+    let story =
+        story_after_two_cuts(|model| model.story_memory(scene(NEXT_ENTRY)).turn(NEXT_NARRATION))
+            .await;
 
     assert!(
         post_on_last_message(&story.app, "/history/delete")

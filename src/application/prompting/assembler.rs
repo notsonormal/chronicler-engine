@@ -350,10 +350,11 @@ impl<'a> LayerRenderer<'a> {
         memory_space: MemorySpace,
     ) -> Vec<PromptPart> {
         let kept = entries.get(kept_from..).unwrap_or_default();
+        let first_kept = self.history.get(kept_from).map(|row| row.id);
         let mut before = self.before_layers();
         before.push(render_story_memory_layer(
             self.history,
-            self.memory_entries,
+            &self.memory_entries.shown_before(first_kept),
             memory_space,
         ));
         if kept.is_empty() {

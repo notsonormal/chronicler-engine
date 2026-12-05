@@ -49,7 +49,7 @@ And the first Message in the writer's prompt is the first Message after the ones
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
-And its Connection's context window widened so that every Message after the covered ones stays in the history
+And a history space that keeps every Message after the covered ones, with room for the next Actions
 When the client sends POST /action with command="wait"
 Then the model receives no story memory writer call
 And the narrator's prompt holds the same <StoryMemory> block

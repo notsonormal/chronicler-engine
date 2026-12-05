@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, CHARS_PER_TOKEN, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
-    SAFETY_MARGIN_TOKENS,
+    NEXT_INPUT_RESERVE_TOKENS, SAFETY_MARGIN_TOKENS,
 };
 use crate::application::prompting::{AssembledPrompt, CharacterContext, PromptAssembler, PromptContext};
 use crate::domain::model::character::{CharacterSheet, CharacterCard, PersonaCard, Relationship};
@@ -1531,17 +1531,20 @@ fn test_the_story_memory_ends_the_first_user_message() {
         ..memory_entry(1, 4, INNKEEPER_PROMISE)
     }]);
 
+    let history = fixture.history_of(2000);
+
     let prompt = assembled_remembering(
         &fixture,
-        &fixture.history,
+        &history,
         "I look around.",
         &entries,
-        TokenBudget::fallback(),
+        history_size(CUTTING_HISTORY_TOKENS),
     );
 
     let first_user = &prompt.parts[1].text;
     let expected = format!(
-        "<StoryMemory>\n<Opening>\nYou enter the inn.\n</Opening>\n\n<MemoryEntries>\n{MEMORY_HEAD}\n\n\
+        "<StoryMemory>\n<Opening>\nEntry 0 of the story, told at length so it spends tokens.\n</Opening>\n\n\
+         <MemoryEntries>\n{MEMORY_HEAD}\n\n\
          [#1-#4] Day 1, evening. The Rusty Anchor. Took part: Mara, Orin. Others: a drunk sailor.\n\
          {INNKEEPER_PROMISE}\n</MemoryEntries>\n</StoryMemory>"
     );
@@ -1553,10 +1556,10 @@ fn test_the_story_memory_ends_the_first_user_message() {
         first_user.find("<WorldLore>") < first_user.find("<StoryMemory>"),
         "the story memory follows the other blocks before the history: {first_user}"
     );
-    assert_eq!(
-        history_entries(&prompt).first().map(String::as_str),
-        Some("You enter the inn."),
-        "the history follows the story memory"
+    assert!(
+        first_kept_entry(&prompt).is_some_and(|start| 4 < start),
+        "the history follows the story memory, after the Messages of the entry: {:?}",
+        history_entries(&prompt).first()
     );
 }
 
@@ -1801,4 +1804,78 @@ fn test_the_history_space_keeps_room_for_the_story_memory_once_it_is_needed() {
         first_kept_entry(&cut_with),
         "a history past its space keeps the room whether the list exists yet or not"
     );
+}
+
+#[test]
+fn test_the_story_memory_holds_back_an_entry_whose_first_message_is_kept() {
+    let fixture = Fixture::new();
+    let history = fixture.history_of(2000);
+    let input = "I look around.";
+    let budget = history_size(CUTTING_HISTORY_TOKENS);
+    let scene = innkeeper_scene();
+    let context = fixture.context(&history, input).with_memory_entries(&scene);
+    let first_kept = PromptAssembler
+        .reserve_cut(&context, &preset(), &fixture.global_rules, budget)
+        .cut()
+        .kept_from() as u64;
+    assert!(
+        4 < first_kept,
+        "the cut drops the innkeeper scene's Messages: {first_kept}"
+    );
+    const KEPT_SCENE: &str = "Mara and Orin split the last of the bread by the fire.";
+    let entries = MemoryEntries::new(vec![
+        memory_entry(1, 4, INNKEEPER_PROMISE),
+        memory_entry(first_kept, first_kept + 3, KEPT_SCENE),
+    ]);
+
+    let prompt = assembled_remembering(&fixture, &history, input, &entries, budget);
+
+    let block = story_memory_block(&prompt);
+    assert!(
+        block.contains(INNKEEPER_PROMISE),
+        "an entry whose first Message left the history shows: {block}"
+    );
+    assert!(
+        !block.contains(KEPT_SCENE),
+        "an entry whose first Message is still in the history is held back: {block}"
+    );
+}
+
+/// A Persona Input of the trial's kind, with the curly quotes and dashes a model writes.
+const TYPED_INPUT: &str = "I lean on the counter \u{2014} \u{201c}A room for three nights, if you\u{2019}ve one free,\u{201d} I say, and slide two silver coins across to the innkeeper. ";
+
+fn typed_input_row(id: u64, text: &str) -> StoryRow {
+    StoryRow {
+        id,
+        text: text.to_string(),
+        ..default_story_row(MessageType::Input)
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+    /// The Input of the next Job is not known when its cut is planned. A stand-in Input
+    /// of `NEXT_INPUT_RESERVE_TOKENS` takes its place, so the cut must depend on the
+    /// Input only through its size.
+    #[test]
+    fn prop_a_stand_in_input_plans_the_cut_of_a_typed_input_of_its_size(
+        message_count in 600usize..1400,
+    ) {
+        let fixture = Fixture::new();
+        let story = fixture.history_of(message_count);
+        let entries = innkeeper_scene();
+        let budget = history_size(CUTTING_HISTORY_TOKENS);
+        let input_chars = NEXT_INPUT_RESERVE_TOKENS * CHARS_PER_TOKEN;
+        let next_id = message_count as u64;
+        let stand_in = "x".repeat(input_chars);
+        let typed: String = TYPED_INPUT.chars().cycle().take(input_chars).collect();
+        let cut_with = |input: &str| {
+            let mut history = story.clone();
+            history.push(typed_input_row(next_id, input));
+            let context = fixture.context(&history, input).with_memory_entries(&entries);
+            PromptAssembler.reserve_cut(&context, &preset(), &fixture.global_rules, budget)
+        };
+
+        prop_assert_eq!(cut_with(&stand_in), cut_with(&typed));
+    }
 }
