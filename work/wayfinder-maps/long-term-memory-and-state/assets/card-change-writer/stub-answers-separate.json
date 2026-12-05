@@ -1,0 +1,123 @@
+{
+ "about": "Recorded answers of the separate card change writer for story A, written by hand from the stored Messages, to prove the parse, apply and report steps with no paid call. Cut 549: the first try names a passage that is not in Carla's card, and the second try applies, with one change dropped because Jezebel was absent. Cut 569: both tries fail (an answer that is not JSON, then a change of `personality`), so its Messages go to cut 591. Cut 591 changes Julian's scenario and a passage of the line that cut 549 added. Cut 638 changes Louise's goal and a passage that cut 591 wrote.",
+ "calls": {
+  "524-548": [
+   {
+    "changes": [
+     {
+      "card": "Carla",
+      "field": "scenario",
+      "replaces": "Carla has now been assigned to protect Julian.",
+      "text": "Carla guards Julian.",
+      "message": 531
+     }
+    ]
+   },
+   {
+    "changes": [
+     {
+      "card": "Carla",
+      "field": "relationship",
+      "with": "Julian",
+      "replaces": "",
+      "text": "Carla guards Julian and has become his adviser. She trusts him to keep his head and tells him plainly what she thinks.",
+      "message": 534
+     },
+     {
+      "card": "Jezebel",
+      "field": "relationship",
+      "with": "Carla",
+      "replaces": "They coordinate when possible.",
+      "text": "Carla keeps the login from her until the procedure is reviewed.",
+      "message": 535
+     },
+     {
+      "card": "Jezebel",
+      "field": "relationship",
+      "with": "Julian",
+      "replaces": "",
+      "text": "Jezebel is Julian's ally in the matter of the master key. He trusted her with the login, and she named who Bernard confided in.",
+      "message": 548
+     }
+    ]
+   }
+  ],
+  "549-568": [
+   "Jezebel and Julian found the key. No card changes.",
+   {
+    "changes": [
+     {
+      "card": "Jezebel",
+      "field": "personality",
+      "replaces": "",
+      "text": "Warmer toward Julian.",
+      "message": 553
+     }
+    ]
+   }
+  ],
+  "549-590": [
+   {
+    "changes": [
+     {
+      "card": "Julian",
+      "field": "scenario",
+      "replaces": "Now, Julian has arrived at the Redmist Estate to claim his heritage, accompanied by his new bodyguard, Carla Jess.",
+      "text": "Julian now lives at the Redmist Estate with his bodyguard, Carla Jess. He is looking into who knew of the master-key handoff, and he has promised his cousin Tomas Hollis to open Edmund's strongbox with him at the Islaport Trust.",
+      "message": 586
+     },
+     {
+      "card": "Carla",
+      "field": "relationship",
+      "with": "Julian",
+      "replaces": "She trusts him to keep his head",
+      "text": "She trusts his judgement with strangers",
+      "message": 590
+     }
+    ]
+   }
+  ],
+  "591-614": [
+   {
+    "changes": [
+     {
+      "card": "Lisette",
+      "field": "relationship",
+      "with": "Julian",
+      "replaces": "",
+      "text": "Lisette serves Julian as his personal maid and has begun to tell him what a new master of the house ought to know.",
+      "message": 614
+     }
+    ]
+   }
+  ],
+  "615-637": [
+   {
+    "changes": [
+     {
+      "card": "Louise",
+      "field": "scenario",
+      "replaces": "Louise doesn't know a lot about Julian, but she's eager to learn about their tastes and make meals they can enjoy.",
+      "text": "Louise has begun to learn Julian's tastes and hours: he wants food hot, honest and not heavy, and she keeps a pot on for him from six in the morning.",
+      "message": 618
+     },
+     {
+      "card": "Louise",
+      "field": "relationship",
+      "with": "Julian",
+      "replaces": "",
+      "text": "Louise cooks for Julian and keeps his hours in her notebook. He told her plainly why he came, and she means to look after him.",
+      "message": 617
+     },
+     {
+      "card": "Julian",
+      "field": "scenario",
+      "replaces": "He is looking into who knew of the master-key handoff",
+      "text": "He is looking into who knew of the master-key handoff, and he has asked Marguerite Hollis to her face for Edmund's ledger",
+      "message": 637
+     }
+    ]
+   }
+  ]
+ }
+}
