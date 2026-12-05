@@ -739,6 +739,38 @@ fn the_next_call_after_a_narration_is_a_new_input_or_an_impersonate() {
     }
 }
 
+// docs/specs/story_memory.md: the write ahead plans the history cut of the next narrator
+// call, so each next call plans the order that its request gets.
+#[test]
+fn each_next_call_has_the_order_of_its_request() {
+    let after_a_narration = tail_ending_in(MessageType::Narration, MessageKind::Narration);
+    let after_an_input = tail_ending_in(MessageType::Input, MessageKind::ImpersonateInput);
+    let rows = [
+        (
+            NextCall::NarrationOfANewInput,
+            JobRequest::Action("I look around.".to_string()),
+            &after_a_narration,
+        ),
+        (
+            NextCall::Impersonate,
+            JobRequest::Impersonate(None),
+            &after_a_narration,
+        ),
+        (
+            NextCall::Continue,
+            JobRequest::Action(String::new()),
+            &after_an_input,
+        ),
+    ];
+    for (call, request, tail) in rows {
+        assert_eq!(
+            call.order_after(tail),
+            first_order(plan(request, tail.clone())),
+            "{call:?}"
+        );
+    }
+}
+
 #[test]
 fn only_the_narration_of_a_new_input_takes_a_stand_in_input() {
     let rows = [

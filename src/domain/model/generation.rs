@@ -189,8 +189,6 @@ impl NextCall {
         self.generation().preset_type()
     }
 
-    /// Must match the order `JobPlan::for_request` gives a Narration, an Impersonate or a
-    /// Continue.
     pub fn order_after(self, tail: &Tail) -> GenerationOrder {
         GenerationOrder {
             generation: self.generation(),
