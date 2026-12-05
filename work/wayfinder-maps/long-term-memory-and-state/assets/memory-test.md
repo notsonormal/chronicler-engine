@@ -88,6 +88,10 @@ python3 $T scenes <memory folder> ... [--markdown <file>]  # the form checks, th
 
 A candidate that needs more than a prompt and a schedule (for example, a memory for each Character, or a list of who was present) needs a new schedule in `Memories.for_call`. Keep the result one text for the `<StoryMemory>` block, or add a position.
 
+## The card change writer
+
+Added for [Measure the card change writer on a stored story](../issues/24-card-change-writer-measure.md). A card change is not one text block, so the memory test cannot score it. [`card_changes.py`](card_changes.py) runs a card change writer at each history cut with this tool's model client and pack reader, and writes the changes for the owner to read. Its commands, sizes and output files are in [its notes](card-change-writer/README.md).
+
 ## The question set
 
 The source is the fact list of story A in [the baseline asset](baseline-faults.md): 40 facts, made from the dropped entries. Changes:
