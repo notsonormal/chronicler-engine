@@ -22,3 +22,7 @@ Build the minimal card form of [Decide the structure of a Character card and who
 ## Output
 
 The change, with its seam cases and data check, and the trial's reading pack. The answer says what changed in the faults of the trial against the reference.
+
+## Comments
+
+**Held (owner, 2026-12-05).** The owner is holding this ticket for later. It stays open; do not work on it until the owner lifts the hold.

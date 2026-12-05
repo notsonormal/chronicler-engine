@@ -21,3 +21,7 @@ From the Answer of ticket 19. The coordinator chose the points marked (coordinat
 - **The busy rule.** A keep and an edit are writes of a Game, refused while the Game is busy. If the plan touches `gate.rs` or `job.rs`, run `/verify-gate`.
 - **No trial (coordinator).** Autoplay makes no edit and no keep, so a trial reads the same prompt as before. The seam case above checks that instead.
 - **Docs.** The build changes the docs its change makes wrong: `dashboard.md`, the specs of the story memory, `http_routes.md` (generated) and `CONTEXT.md` for the names of an entry version and a keep.
+
+## Comments
+
+**Held (owner, 2026-12-05).** The owner is holding this ticket for later. It stays open; do not work on it until the owner lifts the hold.
