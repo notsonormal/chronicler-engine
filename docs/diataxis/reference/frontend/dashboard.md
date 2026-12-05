@@ -26,7 +26,7 @@ Every request ends in one of five outcomes. The status chooses the outcome:
 - **Refused**: a `409`. It means a busy Game. It also means a request that names a Game that is no longer active, or a Message that is no longer the last one.
 - **Invalid**: any other `4xx`, such as a `400` for a bad value or a `404` for a dialog that opens a record that is gone.
 - **Failed**: a `5xx`.
-- **No answer**: a network error, or no answer within the time limit.
+- **No answer**: a network error, or a silence of the time limit while the answer is awaited or read.
 
 Every `POST` answer carries `X-Revision`, the stamp `<server>:<revision>` of the engine after the request. A dialog closes, a "Saved" line shows and the Action input clears only when the screen shows that stamp. When the engine refuses, it takes nothing and writes nothing. The server writes the first line of every failed answer, which the page shows as the summary of the report.
 
@@ -88,7 +88,9 @@ The screen is the header, the failure banner and the parts of the visible tab. E
 
 The page asks `GET /changes` every `data-poll-ms` (1 s) while the browser shows the page. It asks at once when the page becomes visible and when a request ends. When the stamp of the answer differs from `<html data-revision>`, one load fetches the screen of the visible tab. A direct morph then writes each part, followed by `htmx.process`.
 
-An ask and a load each have a time limit (`data-ask-timeout-ms`). No answer within that time is "No answer": the Unreachable banner shows, and the loop goes on. One load is in flight at a time. An answer for a tab that is no longer visible is dropped, and the loop loads the visible tab. The end of every request that is not a read forgets the stamp and asks. So a control that a load skipped shows the server value in the next load.
+An ask and a load each have a time limit (`data-ask-timeout-ms`). The limit counts the time since the engine last sent a part of the answer. A silence of that time is "No answer": the Unreachable banner shows, and the loop goes on.
+
+One load is in flight at a time. An answer for a tab that is no longer visible is dropped, and the loop loads the visible tab. The end of every request that is not a read forgets the stamp and asks. So a control that a load skipped shows the server value in the next load.
 
 A tab's parts exist only while the tab is open. A tab change empties each part of the tab that closes. So the story-log edit and its lock are gone. The change then loads the tab that opens.
 
@@ -128,7 +130,7 @@ A save that was sent before Escape still applies, because closing the dialog doe
 | `data-part` | On a part: its name. Only the screen load writes it. |
 | `data-revision` | On `<html>`: the stamp of the screen that the page shows. It is absent while the page shows nothing, and from the end of a request that is not a read until the next load. |
 | `data-poll-ms` | On `<html>`: the interval of the ask. |
-| `data-ask-timeout-ms` | On `<html>`: the time limit of an ask and of a load. It is absent in the shell, and the script holds the default. |
+| `data-ask-timeout-ms` | On `<html>`: the time limit of an ask and of a load: the longest silence while the answer is awaited or read. It is absent in the shell, and the script holds the default. |
 | `data-screen-busy` | On `<html>`: an ask or a load is in flight. |
 | `data-keep` | On any element: the attributes that a load keeps. They hold view state, and the server never sets them. |
 | `data-editing` | On the story-log entry in edit: a load skips it. |
@@ -163,7 +165,7 @@ Every other report shows in the notice place `#notice` under the header, on ever
 
 A request that gets no answer raises the failure banner, and no notice or slot holds a report of it. A generation failure shows in the status display as a short sentence that names only a remedy the dashboard offers. The status display draws that sentence in full, and the raw error text stays behind its Details control. A failure that affects the whole engine shows in the failure banner.
 
-A change ask or a screen load that the engine answers with a failure shows in the notice place, and every part keeps its content. The engine answered, so it is reachable: only a network error or a request with no answer within its time limit raises the banner. The next ask loads the screen again.
+A change ask or a screen load that the engine answers with a failure shows in the notice place, and every part keeps its content. The engine answered, so it is reachable: only a network error or a request that stays silent for its time limit raises the banner. The next ask loads the screen again.
 
 Four health states describe the engine's roles and the engine itself:
 

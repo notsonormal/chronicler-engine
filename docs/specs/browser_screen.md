@@ -24,7 +24,7 @@ A load keeps what it does not change. It skips the two kinds of element that hol
 
 A load always records the stamp of what it rendered. The end of every request that is not a read forgets the stamp, so the next ask loads the screen once.
 
-A non-2xx answer of `GET /changes` or `GET /screen` shows in `#notice`, and every part keeps its content. Only a network error, or no answer within the time limit (`<html data-ask-timeout-ms>`, 10 s), shows the Unreachable banner.
+A non-2xx answer of `GET /changes` or `GET /screen` shows in `#notice`, and every part keeps its content. Only a network error, or a silence of the time limit (`<html data-ask-timeout-ms>`, 10 s), shows the Unreachable banner. The silence is the time since the engine last sent a part of the answer. A slow answer that is still arriving is not a failure.
 
 The scenarios start on the Game tab, with the page quiet. This means the stamp of the page equals the stamp of the engine, and no ask or load is in flight.
 

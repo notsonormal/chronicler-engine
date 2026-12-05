@@ -60,6 +60,10 @@
     --action-area-height: 64px;
     --input-height: 40px;
     --button-min-width: 100px;
+    /* The widths of the action buttons' slots. Send holds "Generating…" and Stop
+       holds a run's control, so both get the wide slot. */
+    --action-button-width: 150px;
+    --autoplay-button-width: 120px;
     --input-min-width: 200px;
 
     --transition-fast: 0.2s;
@@ -242,6 +246,7 @@ body {
 
 .header {
     flex: 1;
+    min-width: 0;
     background: var(--color-bg-header);
     padding: var(--spacing-sm) var(--spacing-md);
     display: flex;
@@ -249,9 +254,20 @@ body {
     height: var(--header-height);
 }
 
+/* The header keeps one line at every width: its bar has a fixed height, and the
+   header is empty until the first load. The Game name gives way first. */
 .game-title {
     color: var(--color-text-muted);
     margin-right: var(--spacing-md);
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.game-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .location {
@@ -400,16 +416,23 @@ body {
     margin-bottom: var(--spacing-sm);
 }
 
-.image-container.location-image {
+/* The Room image box has its size before the image arrives, so the portraits
+   below it do not move when it loads. The placeholder of a Room without an image
+   has the same box, so a move between Rooms does not move them either. Room art
+   is landscape, close to 3:2; `contain` letterboxes the rest. */
+.location-header-bar > .image-container {
     width: 100%;
+    aspect-ratio: 3 / 2;
+    max-height: 200px;
     overflow: hidden;
     position: relative;
     box-sizing: border-box;
 }
 
 .image-container.location-image img {
+    display: block;
     width: 100%;
-    max-height: 200px;
+    height: 100%;
     object-fit: contain;
     box-sizing: border-box;
 }
@@ -448,7 +471,6 @@ body {
 }
 
 .image-container.no-image {
-    min-height: 60px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -590,9 +612,9 @@ body {
     padding: 8px var(--spacing-md);
     cursor: pointer;
     height: var(--input-height);
-    /* The label grows to "Generating…" while a Job runs; the input must not narrow with
-       it, and the label must not wrap. */
-    width: 150px;
+    /* The button fills the slot of its part, which has the size (see below). The
+       label must not wrap when it grows to "Generating…". */
+    width: 100%;
     white-space: nowrap;
     font-family: inherit;
     font-size: var(--font-size-base);
@@ -652,7 +674,6 @@ body {
 }
 
 #autoplay-btn {
-    width: auto;
     white-space: nowrap;
 }
 
@@ -675,15 +696,33 @@ body {
 /* The Autoplay part renders Stop only while a run holds the Game. */
 .action-area:has(#stop-btn) #command-form,
 .action-area:has(#stop-btn) #autoplay-form,
-.action-area:has(#stop-btn) #submit-btn,
+.action-area:has(#stop-btn) #send-control,
 .action-area:has(#stop-btn) #autoplay-btn {
     display: none;
 }
 
-/* Each part's buttons join the action area's row as items, in the shell's order. */
+/* The two parts hold the buttons that the shell's two forms submit. Each part is a
+   box of the action area's row with the size of its button, so the row keeps its
+   layout while a part is empty: before the first load, and after a tab change
+   clears the part. The input must not narrow when the buttons arrive, or when the
+   Send label grows to "Generating…". */
 #send-control,
 #autoplay-controls {
-    display: contents;
+    display: flex;
+    flex: none;
+    height: var(--input-height);
+}
+
+#send-control {
+    width: var(--action-button-width);
+}
+
+#autoplay-controls {
+    width: var(--autoplay-button-width);
+}
+
+.action-area:has(#stop-btn) #autoplay-controls {
+    width: var(--action-button-width);
 }
 
 /* Between an accepted send and the load that shows its Job, the parts still render
@@ -698,6 +737,8 @@ body {
 
 .status {
     font-size: var(--font-size-small);
+    /* "Autoplay: cycle 9/10" must not change width when the cycle number changes. */
+    font-variant-numeric: tabular-nums;
     margin-left: auto;
     min-width: 100px;
     text-align: right;
@@ -726,6 +767,9 @@ body {
 #action-status {
     flex: 0 0 240px;
     width: 240px;
+    /* One line stays reserved while the part is empty, so the stacked action area
+       of a narrow screen does not grow when the label arrives. */
+    min-height: 1lh;
     min-width: 0;
     overflow: hidden;
 }
@@ -1842,12 +1886,6 @@ input[type="checkbox"]:focus {
 }
 
 @media (max-width: 480px) {
-    .header {
-        flex-wrap: wrap;
-        height: auto;
-        gap: var(--spacing-sm);
-    }
-
     .action-area {
         flex-direction: column;
         height: auto;
@@ -1859,14 +1897,14 @@ input[type="checkbox"]:focus {
         flex-direction: column;
     }
 
-    #command-form input,
-    #submit-btn {
+    #command-form input {
         width: 100%;
         min-width: unset;
     }
 
+    #send-control,
     #autoplay-form,
-    #stop-btn {
+    .action-area:has(#stop-btn) #autoplay-controls {
         width: 100%;
     }
 

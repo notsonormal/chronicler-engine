@@ -11,12 +11,44 @@ function pollIntervalMs() {
   return value > 0 ? value : DEFAULT_POLL_MS;
 }
 
+function askTimeoutMs() {
+  const value = Number(screenRoot.dataset.askTimeoutMs);
+  return value > 0 ? value : DEFAULT_ASK_TIMEOUT_MS;
+}
+
 // Without a limit, one ask that never ends keeps the next ask from starting: a
 // request that gets no answer within this time is "No answer", the Unreachable
-// banner.
-function askTimeoutSignal() {
-  const value = Number(screenRoot.dataset.askTimeoutMs);
-  return AbortSignal.timeout(value > 0 ? value : DEFAULT_ASK_TIMEOUT_MS);
+// banner. The limit counts silence, not the whole transfer: on a slow connection
+// a large screen takes longer than the limit to arrive, and an answer that is
+// still arriving is an answer. `send` starts the request with the abort signal of
+// the limit. Throws on a network error or on silence; resolves with the response
+// and its whole body.
+async function readAnswer(send) {
+  const controller = new AbortController();
+  let timer = null;
+  const restartLimit = () => {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => controller.abort(new DOMException("No answer", "TimeoutError")),
+      askTimeoutMs(),
+    );
+  };
+  restartLimit();
+  try {
+    const response = await send(controller.signal);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let body = "";
+    for (;;) {
+      restartLimit();
+      const { done, value } = await reader.read();
+      if (done) break;
+      body += decoder.decode(value, { stream: true });
+    }
+    return { response: response, body: body + decoder.decode() };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // The page of the saved Games is view state that survives a tab change and a
@@ -215,16 +247,8 @@ function reportScreenError(summary, detail) {
   showNotice(summary, detail, "screen");
 }
 
-// The engine answered with a failure status. A body that never arrives is
-// "No answer", as in the load.
-async function showScreenFailure(request, response) {
-  let body;
-  try {
-    body = await response.text();
-  } catch (error) {
-    markUnreachable();
-    return;
-  }
+// The engine answered with a failure status.
+function showScreenFailure(request, response, body) {
   reportScreenError(
     request + " answered " + response.status + ". The screen was not updated.",
     plainResponseText(body),
@@ -252,23 +276,21 @@ async function loadScreen() {
   const parts = visibleParts();
   const names = parts.map((part) => part.dataset.part);
   const number = (loadsStarted += 1);
-  let response;
-  let body;
+  let answer;
   try {
     const query =
       "parts=" + names.join(",") + (gamesPage ? "&games_page=" + gamesPage : "");
-    response = await fetch("/screen?" + query, {
-      cache: "no-store",
-      signal: askTimeoutSignal(),
-    });
-    clearUnreachable();
-    if (!response.ok) {
-      await showScreenFailure("GET /screen", response);
-      return;
-    }
-    body = await response.text();
+    answer = await readAnswer((signal) =>
+      fetch("/screen?" + query, { cache: "no-store", signal: signal }),
+    );
   } catch (error) {
     markUnreachable();
+    return;
+  }
+  const { response, body } = answer;
+  clearUnreachable();
+  if (!response.ok) {
+    showScreenFailure("GET /screen", response, body);
     return;
   }
   if (visibleSection() !== section || screenRoot.dataset.gamesPage !== gamesPage) return;
@@ -308,26 +330,25 @@ function morphParts(parts, body, response, loadNumber) {
 
 async function runAsk() {
   let response;
+  let body;
   try {
-    response = await fetch("/changes", {
-      cache: "no-store",
-      signal: askTimeoutSignal(),
-    });
+    ({ response, body } = await readAnswer((signal) =>
+      fetch("/changes", { cache: "no-store", signal: signal }),
+    ));
   } catch (error) {
     markUnreachable();
     return;
   }
   clearUnreachable();
   if (!response.ok) {
-    await showScreenFailure("GET /changes", response);
+    showScreenFailure("GET /changes", response, body);
     return;
   }
   let answer;
   try {
-    answer = await response.json();
+    answer = JSON.parse(body);
   } catch (error) {
-    if (error.name === "TimeoutError") markUnreachable();
-    else showScreenException("GET /changes", "could not be read", error);
+    showScreenException("GET /changes", "could not be read", error);
     return;
   }
   if (answer.server + ":" + answer.revision === screenRoot.dataset.revision) {
