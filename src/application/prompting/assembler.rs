@@ -256,7 +256,10 @@ impl<'a> LayerRenderer<'a> {
         let unreserved_space = budget.history_space(system_tokens, self.fixed_tokens());
         let unreserved =
             self.cut_with_reserve(system, entries, budget, system_tokens, MemorySpace::NoBlock);
-        if self.memory_entries.entries().is_empty() && unreserved.cut.blocks().is_empty() {
+        // With nothing dropped the history starts at the first Message, so the hold-back
+        // keeps every entry out, even one written ahead, and a block would only repeat
+        // the opening.
+        if unreserved.cut.blocks().is_empty() {
             return unreserved;
         }
         // Half: a large window leaves the history its full size, and a small window

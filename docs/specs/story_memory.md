@@ -278,6 +278,7 @@ Given the Game of Scenario 46.17, whose last Job wrote a memory entry ahead
 And a history space widened with POST /connections/:id/edit so that the next Action keeps every Message
 When the client sends POST /action with command="wait"
 Then the narrator's prompt does not hold the memory entry
+And the narrator's prompt holds no `<StoryMemory>` block
 When the history space is narrowed back with POST /connections/:id/edit
 And the client sends POST /action with an Input within the reserve
 Then the narrator's prompt holds the memory entry

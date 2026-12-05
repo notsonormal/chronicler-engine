@@ -1138,13 +1138,20 @@ proptest! {
         let space_kept_from =
             HistoryCut::of(reserved.entry_tokens(), reserved.cut().history_space()).kept_from();
         if kept_from > space_kept_from {
-            // The Messages are all alike, so the history from the newest dropped Message
-            // on is the history of a guard that dropped one Message fewer.
-            let one_more_kept = &history[kept_from - 1..];
-            let context = fixture.context(one_more_kept, &input).with_memory_entries(&entries);
+            // The Messages are all alike, so the opening, a Message longer than any space,
+            // and the history from the newest dropped Message on, is the history of a guard
+            // that dropped one Message fewer. The long Message makes the cut drop, so that
+            // guard counts the block, as the guard of the whole history did.
+            let longer_than_any_space = StoryRow {
+                text: "y".repeat(budget.max_context_tokens as usize * CHARS_PER_TOKEN),
+                ..history[0].clone()
+            };
+            let mut one_more_kept = vec![history[0].clone(), longer_than_any_space];
+            one_more_kept.extend_from_slice(&history[kept_from - 1..]);
+            let context = fixture.context(&one_more_kept, &input).with_memory_entries(&entries);
             let again = PromptAssembler.reserve_cut(&context, &preset(), &fixture.global_rules, budget);
             prop_assert!(
-                again.cut().kept_from() > 0,
+                again.cut().kept_from() > 2,
                 "keeping the newest dropped Message would pass the limit"
             );
         }
@@ -1779,7 +1786,7 @@ fn test_a_full_list_fits_beside_a_player_input_of_any_length() {
 }
 
 #[test]
-fn test_the_history_space_keeps_room_for_the_story_memory_once_it_is_needed() {
+fn test_the_history_space_keeps_room_for_the_story_memory_once_the_history_passes_it() {
     let fixture = Fixture::new();
     let history = fixture.history_of(280);
     let budget = window(8192, 500);
@@ -1796,9 +1803,10 @@ fn test_the_history_space_keeps_room_for_the_story_memory_once_it_is_needed() {
         Some(0),
         "a history inside its space keeps every entry"
     );
-    assert!(
-        first_kept_entry(&with).is_some_and(|start| 0 < start),
-        "with memory entries, the same history makes room for its block"
+    assert_eq!(
+        first_kept_entry(&with),
+        Some(0),
+        "memory entries written ahead keep no room while the history fits"
     );
     assert_eq!(
         first_kept_entry(&cut_without),

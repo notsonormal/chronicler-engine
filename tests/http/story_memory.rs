@@ -1280,6 +1280,11 @@ async fn test_an_entry_whose_messages_are_all_in_the_history_stays_out_of_the_pr
             .contains(FIRST_ENTRY),
         "the narrator's prompt does not hold the entry"
     );
+    assert_eq!(
+        narrator_block(&of_role(&widened, Role::Narrator)),
+        None,
+        "a story with no cut yet has no block"
+    );
     edit_history_space(&story, 6_000).await;
     let narrowed = story.calls_of_action(INPUT_WITHIN_THE_RESERVE).await;
     assert!(
