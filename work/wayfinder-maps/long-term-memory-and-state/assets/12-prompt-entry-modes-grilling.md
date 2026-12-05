@@ -222,7 +222,13 @@ Each arm counts the leaks, the contradictions, the stated secrets, and any Japan
 
 Cost (inferred from the probe's Cost table): about 0.83 million tokens for J1 (3 runs of 18 scenes, with the judge), about 0.93 million for J2 (Japanese text is longer in tokens, guessed), and about 0.3 million for the Impersonate arm: about 2.1 million tokens on `deepseek-v4.1-flash` and the judge `glm-5.3-flash`, both on OpenCode Go.
 
-➡️ Both arms and the Impersonate arm. The rule text and the labels did not hold, so the probe is the cheapest way to learn whether the layer holds. J2 also tests the decade leak of I2, which comes from Lisette's background text, not from `secrets`.
+**Added on 2026-12-05, after the owner's reply on the round 2 card.** The owner proposed a secrets entry with a leading term chosen by `/writing-for-agents`, or a line about secrets in the prompt. Arms 2 to 4 of the card probe already tried both: a "Secrets:" heading, the rule text at the head of the card block, and the label "Known only to <name>". By `/writing-for-agents`, the rule text was a negation ("Other Characters do not know her secrets"), and it sat before the whole history. A fourth arm tests the positive form:
+
+- **W1:** arm 3 with the heading `Secrets (dramatic irony):` and, in place of the rule text, one line after the history, just before the answer: "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them." About 0.83 million tokens for 3 runs of 18 scenes.
+
+➡️ All four arms (W1, J1, J2 and the Impersonate arm), about 3.5 million tokens with the card writer runs of ticket 24. W1 is the closest to a build.
+
+The first recommendation, before the owner's reply: ➡️ Both arms and the Impersonate arm. The rule text and the labels did not hold, so the probe is the cheapest way to learn whether the layer holds. J2 also tests the decade leak of I2, which comes from Lisette's background text, not from `secrets`.
 
 ----
 ❓ **Q6** - **Which Redmist Characters are keyed in the check trial? (L9)**
