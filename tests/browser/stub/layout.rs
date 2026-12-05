@@ -155,16 +155,29 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
             - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         const label = document.createRange();
         label.selectNodeContents(button);
+        // A wrapped label keeps every line inside the content box, so the lines are
+        // counted by the distinct tops of the text's line boxes. The icon sits at its
+        // own top, so only text nodes count.
+        const tops = new Set();
+        const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (!node.textContent.trim()) continue;
+            const text = document.createRange();
+            text.selectNodeContents(node);
+            for (const rect of text.getClientRects()) tops.add(Math.round(rect.top));
+        }
+        const lines = tops.size;
         return [
             input.getBoundingClientRect().width,
             label.getBoundingClientRect().width - contentWidth,
             button.getBoundingClientRect().width,
             button.textContent.trim(),
+            lines,
         ];
     }"#;
     wait_for_screen_current(&page).await;
-    let idle: (f64, f64, f64, String) = page
-        .evaluate::<(), (f64, f64, f64, String)>(MEASURE, None)
+    let idle: (f64, f64, f64, String, u32) = page
+        .evaluate::<(), (f64, f64, f64, String, u32)>(MEASURE, None)
         .await
         .unwrap();
     assert_eq!(idle.3, "Send", "an idle Game labels the button Send");
@@ -172,8 +185,8 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
     for (step, label) in [(Step::Narrating, "Generating…")] {
         stub.status_handle().set(StubStatus::Step(step));
         ask_once(&page).await;
-        let busy: (f64, f64, f64, String) = page
-            .evaluate::<(), (f64, f64, f64, String)>(MEASURE, None)
+        let busy: (f64, f64, f64, String, u32) = page
+            .evaluate::<(), (f64, f64, f64, String, u32)>(MEASURE, None)
             .await
             .unwrap();
         assert_eq!(
@@ -189,8 +202,13 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
         );
         assert!(
             busy.1 <= 0.5,
-            "the {label} label must fit the button on one line (overflows by {}px, button {}px)",
+            "the {label} label must fit the width of the button (overflows by {}px, button {}px)",
             busy.1,
+            busy.2
+        );
+        assert_eq!(
+            busy.4, 1,
+            "the {label} label must stay on one line (button {}px)",
             busy.2
         );
     }
