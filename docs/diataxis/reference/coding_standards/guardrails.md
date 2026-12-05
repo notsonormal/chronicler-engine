@@ -158,7 +158,7 @@ jscpd then leaves the marked lines out of its report. A broken mark in a changed
 - Only a run that ends `finished` gives a full survivor list.
 - For any other end state (`stopped`, `baseline failed`, `failed`, `died`), read `run.log`, fix the cause and start the run again. `baseline failed` means that the tree fails its tests without a mutant.
 - Run each listed timeout again with `python build.py mutants start --file <its file>`, or with `python build.py mutants start --all --file <its file>` after a full run. Handle its result the same way.
-- The effort is not done while a survivor or a timeout has neither a test that catches it nor an `[[accepted]]` entry.
+- Each survivor and each timeout gets a test that catches it or an `[[accepted]]` entry. The effort can be committed before the run ends. The tests and entries then go in a follow-up commit.
 
 **The config.** `.config/mutation.toml` holds the standing exclusions and the accepted survivors. Each entry carries a reason, and the command refuses an entry without one.
 
