@@ -22,6 +22,7 @@ impl JobTasks {
             .is_ok()
     }
 
+    #[cfg(feature = "testing")]
     pub fn running(&self) -> usize {
         let handles = self.handles.lock().unwrap_or_else(|e| e.into_inner());
         handles

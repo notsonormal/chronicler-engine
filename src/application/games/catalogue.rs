@@ -137,6 +137,7 @@ impl GameCatalogue {
         self.active_game.get()
     }
 
+    #[cfg(feature = "testing")]
     pub fn active_game(&self) -> Result<Option<Game>, ApplicationError> {
         let Some(id) = self.active_game.get() else {
             return Ok(None);

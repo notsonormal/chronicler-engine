@@ -32,7 +32,7 @@ fn test_message_swipe_fields_roundtrip() {
     assert_eq!(msg.text(), "Original text");
     assert_eq!(msg.event_header(), Some("EventX"));
 
-    msg.set_active_swipe(1);
+    msg.active_swipe_index = 1;
     assert_eq!(msg.text(), "Swiped text");
     assert_eq!(msg.event_header(), Some("EventY"));
 }

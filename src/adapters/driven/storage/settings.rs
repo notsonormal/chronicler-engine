@@ -92,6 +92,7 @@ impl Storage {
         self.with_backend_mut(StorageCall::GetSettings, Self::read_settings)
     }
 
+    #[cfg(feature = "testing")]
     pub fn save_settings(&self, settings: &AppSettings) -> Result<(), EngineError> {
         self.with_backend_mut(StorageCall::SaveSettings, |backend| {
             Self::write_settings(backend, settings, SettingsWrite::Replace)

@@ -72,6 +72,7 @@ impl Message {
         }
     }
 
+    #[cfg(feature = "testing")]
     pub fn swipe_count(&self) -> usize {
         self.swipes.len()
     }
@@ -84,32 +85,30 @@ impl Message {
         self.active_swipe().map(|s| s.text.as_str()).unwrap_or("")
     }
 
+    #[cfg(feature = "testing")]
     pub fn event_header(&self) -> Option<&str> {
         self.active_swipe().and_then(|s| s.event_header.as_deref())
     }
 
+    #[cfg(feature = "testing")]
     pub fn impersonated(&self) -> bool {
         self.active_swipe().is_some_and(|s| s.impersonated)
     }
 
+    #[cfg(feature = "testing")]
     pub fn guide_text(&self) -> Option<&str> {
         self.active_swipe().and_then(|s| s.guide_text.as_deref())
     }
 
+    #[cfg(feature = "testing")]
     pub fn impersonate_direction(&self) -> Option<&str> {
         self.active_swipe()
             .and_then(|s| s.impersonate_direction.as_deref())
     }
 
+    #[cfg(feature = "testing")]
     pub fn is_guided(&self) -> bool {
         self.guide_text().is_some()
-    }
-
-    pub fn set_active_swipe(&mut self, index: usize) {
-        if index >= self.swipes.len() {
-            return;
-        }
-        self.active_swipe_index = index;
     }
 
     pub(crate) fn from_db(

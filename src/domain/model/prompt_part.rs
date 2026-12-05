@@ -48,6 +48,7 @@ impl PromptPart {
         }
     }
 
+    #[cfg(feature = "testing")]
     pub fn assistant(text: impl Into<String>) -> Self {
         Self {
             role: PromptRole::Assistant,

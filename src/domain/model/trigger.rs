@@ -83,6 +83,7 @@ impl Encounters {
             .unwrap_or(false)
     }
 
+    #[cfg(feature = "testing")]
     pub fn is_currently_meeting(&self, character_id: &str) -> bool {
         self.characters
             .get(character_id)

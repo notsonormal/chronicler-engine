@@ -28,11 +28,13 @@ impl MockBackend {
         self
     }
 
+    #[cfg(feature = "testing")]
     pub fn with_fail(mut self) -> Self {
         self.should_fail = AtomicBool::new(true);
         self
     }
 
+    #[cfg(feature = "testing")]
     pub fn with_prompt_responses(mut self, v: Vec<String>) -> Self {
         self.per_call_prompt_responses = v;
         self

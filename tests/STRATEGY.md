@@ -51,6 +51,8 @@ The directory sets the tier, not the test attribute. A `#[tokio::test]` in
    production code calls is dead code: delete it together with its tests.
    A test seam is the exception. A seam is a function that a test calls to
    set up or to read what it tests, for example `Storage::new_in_memory`.
+   A seam carries `#[cfg(feature = "testing")]`, so a search for dead code
+   can skip it.
 
    **Check:** review-only.
 3. **A unit test lives beside its module.** It goes in the

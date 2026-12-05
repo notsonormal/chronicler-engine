@@ -31,6 +31,7 @@ pub struct TokenBudget {
 }
 
 impl TokenBudget {
+    #[cfg(feature = "testing")]
     pub const fn fallback() -> Self {
         Self {
             max_context_tokens: MAX_CONTEXT_TOKENS,

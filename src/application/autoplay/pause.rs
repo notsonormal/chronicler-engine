@@ -66,6 +66,7 @@ pub struct PauseHandle {
 }
 
 impl PauseHandle {
+    #[cfg(feature = "testing")]
     /// Blocks the calling thread, because the loop runs on the blocking pool and
     /// never on a runtime worker. `false` on timeout.
     pub fn wait_paused(&self, timeout_ms: u64) -> bool {
