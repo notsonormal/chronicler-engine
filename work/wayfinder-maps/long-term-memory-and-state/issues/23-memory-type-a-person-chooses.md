@@ -1,7 +1,7 @@
 # Decide the story memory type a person chooses
 
 Type: grilling (HITL)
-Status: open
+Status: claimed
 Blocked by: 18
 
 ## Question

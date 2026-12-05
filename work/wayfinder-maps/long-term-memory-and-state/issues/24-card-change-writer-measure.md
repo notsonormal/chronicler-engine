@@ -1,7 +1,7 @@
 # Measure the card change writer on a stored story
 
 Type: prototype (HITL)
-Status: open
+Status: claimed
 Blocked by: 07
 
 ## Question
