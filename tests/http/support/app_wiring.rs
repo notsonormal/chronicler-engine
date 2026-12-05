@@ -211,6 +211,7 @@ pub fn padded_story_app(
         model,
         story_connection(window),
         TestDataBuilder::default_test().build(),
+        empty_sqlite_storage(),
         padding,
     )
 }
@@ -227,6 +228,7 @@ pub fn padded_story_app_over(
     model: Arc<ScriptedModel>,
     connection: LlmConnection,
     data: TestData,
+    storage: Storage,
     padding: usize,
 ) -> (axum::Router, AppState, Arc<Storage>, GameId) {
     let settings = AppSettings {
@@ -235,13 +237,8 @@ pub fn padded_story_app_over(
         quantifier_connection_id: "narration-conn".into(),
         ..AppSettings::default()
     };
-    let (app, state, storage) = app_over_data(
-        data,
-        Arc::new(empty_sqlite_storage()),
-        model,
-        settings,
-        configured_runner,
-    );
+    let (app, state, storage) =
+        app_over_data(data, Arc::new(storage), model, settings, configured_runner);
     let game_id = active_game_of(&state);
     pad_story(&storage, game_id, 0, padding);
     (app, state, storage, game_id)
@@ -295,12 +292,13 @@ pub const NEAR_A_CUT_HISTORY_TOKENS: u32 = 6_000;
 pub fn story_near_a_cut_app(
     model: Arc<ScriptedModel>,
     data: TestData,
+    storage: Storage,
 ) -> (axum::Router, AppState, Arc<Storage>, GameId) {
     let connection = LlmConnection {
         max_history_tokens: Some(NEAR_A_CUT_HISTORY_TOKENS),
         ..story_connection(Some(131_072))
     };
-    padded_story_app_over(model, connection, data, 180)
+    padded_story_app_over(model, connection, data, storage, 180)
 }
 
 /// An app over the seeded storage, which holds the active Game plus a second

@@ -115,7 +115,6 @@ Recurring HTTP/spec-test seams — the exemplar file is the documentation. Keep 
     - `settings.rs` — HTTP E2E tests for the settings endpoints: sub-tabs, role rows, and the text-check auto-save.
     - `settings_connection_form.rs` — HTTP E2E tests for the connection form: the context window, the reasoning effort and the provider order the Add, Edit and Test requests take.
     - `story_log.rs` — HTTP E2E tests for the story-log fragment: delete flows through POST /history/delete, the fragment's shape, and the controls each entry renders.
-    - `story_memory.rs` — HTTP tests of the story memory: the memory entries a history cut writes, and the block the narrator sees.
     - `swipe_new.rs` — HTTP E2E tests for the retry endpoint (POST /swipe/new).
     - `swipe_switch.rs` — HTTP E2E tests for switching swipes (POST /message/:id/swipe/:index).
     - `visual_sidebar.rs` — HTTP E2E tests for the visual sidebar part of the screen — the portrait labels.
@@ -135,6 +134,9 @@ Recurring HTTP/spec-test seams — the exemplar file is the documentation. Keep 
       - `server_impl_wiring.rs` — HTTP wiring tests for `server_impl.rs` (real request routing lives in the `http` test binary).
       - `text_check.rs` — HTTP integration tests for the action-check text-check dispatch: disabled vs. enabled, auto-check off, issues, and clean.
       - `worlds_fragment_handlers.rs` — HTTP adapter tests for worlds_fragment handlers
+    - **story_memory/**
+      - `mod.rs` — HTTP tests of the story memory: the memory entries a history cut writes, and the block the narrator sees.
+      - `write_ahead.rs` — HTTP E2E tests for the write ahead of the story memory (story_memory.md 46.17-46.25): the writer calls after the Narration, the hold-back of the entries, and the backup before the narrator call.
     - **support/**
       - `app_wiring.rs` — Test-app builders for the http test binary: scripted-model AppState + router bundles.
       - `http_assertions.rs` — Rendered-HTML assertions shared by the http test binary.

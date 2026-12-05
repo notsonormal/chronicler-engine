@@ -15,7 +15,7 @@ use chronicler_engine::domain::model::message::Message;
 use chronicler_engine::domain::model::settings::LlmConnection;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    analysis_report, ModelCall, ScriptedModel, TestCharacter, TestDataBuilder,
+    analysis_report, empty_sqlite_storage, ModelCall, ScriptedModel, TestCharacter, TestDataBuilder,
 };
 
 use crate::support::app_wiring::{pad_story, padded_story_app_over, story_connection};
@@ -24,7 +24,6 @@ use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{
     fetch_part, post_action, post_empty, post_on_last_message, wait_settled,
 };
-use crate::SettingsTestGuard;
 
 mod write_ahead;
 
@@ -103,6 +102,7 @@ impl StoryApp {
             Arc::clone(&model),
             connection,
             TestDataBuilder::default_test().build(),
+            empty_sqlite_storage(),
             shape.padding,
         );
         Self::of(model, app, state, storage, game)
@@ -402,7 +402,6 @@ async fn test_a_cut_writes_a_memory_entry_before_the_narration() {
 // [docs/specs/story_memory.md] SCENARIO: 46.2
 #[tokio::test]
 async fn test_an_action_that_drops_no_new_message_shows_the_memory_entries_again() {
-    let _guard = SettingsTestGuard::new();
     let story = StoryApp::new(
         ScriptedModel::new()
             .story_memory(scene(FIRST_ENTRY))
@@ -417,14 +416,20 @@ async fn test_an_action_that_drops_no_new_message_shows_the_memory_entries_again
         [Role::StoryMemory, Role::Narrator, Role::Quantifier],
         "the first Action cuts the history once"
     );
+    let block_of_the_cut =
+        narrator_block(&of_role(&cut, Role::Narrator)).expect("a story memory block");
+    assert!(
+        block_of_the_cut.contains(FIRST_ENTRY),
+        "the cut shows its memory entry: {block_of_the_cut}"
+    );
 
     let calls = story.calls_of_action("wait").await;
 
     assert_eq!(roles(&calls), [Role::Narrator, Role::Quantifier]);
     let block = narrator_block(&of_role(&calls, Role::Narrator)).expect("a story memory block");
-    assert!(
-        block.contains(FIRST_ENTRY),
-        "the narrator's prompt holds the same memory entry: {block}"
+    assert_eq!(
+        block, block_of_the_cut,
+        "the narrator's prompt holds the same <StoryMemory> block"
     );
     let next = story.calls_of_action("listen").await;
     assert_eq!(roles(&next), [Role::Narrator, Role::Quantifier]);
@@ -481,6 +486,7 @@ async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_n
         Arc::clone(&model),
         connection,
         TestDataBuilder::default_test().build(),
+        empty_sqlite_storage(),
         ONE_CUT.padding,
     );
     let story = StoryApp::of(model, app, state, storage, game);
@@ -702,7 +708,6 @@ async fn test_a_failed_call_in_a_split_keeps_the_entries_of_the_calls_before_it(
 // [docs/specs/story_memory.md] SCENARIO: 46.4
 #[tokio::test]
 async fn test_a_history_inside_its_space_shows_no_story_memory() {
-    let _guard = SettingsTestGuard::new();
     let story = StoryApp::new(
         ScriptedModel::new()
             .turn("You look around.")
@@ -830,7 +835,6 @@ async fn test_a_failed_writer_keeps_the_earlier_memory_entries() {
 #[tokio::test]
 async fn test_a_memory_entry_cut_off_at_the_limit_on_both_tries_keeps_the_earlier_one() {
     const CUT_OFF: &str = r#"{"entries": [{"from": 1, "to": 1, "time": "Day 2, mor"#;
-    let _guard = SettingsTestGuard::new();
     let (story, _) = story_after_one_cut(|model| {
         model
             .cut_off(Role::StoryMemory, CUT_OFF)
@@ -861,7 +865,6 @@ async fn test_a_memory_entry_cut_off_at_the_limit_on_both_tries_keeps_the_earlie
 // [docs/specs/story_memory.md] SCENARIO: 46.7
 #[tokio::test]
 async fn test_the_impersonate_call_shows_the_story_memory() {
-    let _guard = SettingsTestGuard::new();
     let (story, _) = story_after_one_cut(|model| {
         model
             .narration("I wave to Mara.")
@@ -934,7 +937,6 @@ fn switch_target(story_log: &str) -> (u64, usize) {
 // [docs/specs/story_memory.md] SCENARIO: 46.9
 #[tokio::test]
 async fn test_a_swipe_switch_gives_the_entries_of_that_swipe_back() {
-    let _guard = SettingsTestGuard::new();
     let story = story_after_two_cuts(|model| {
         model
             .story_memory(scene(THIRD_ENTRY))
@@ -967,7 +969,6 @@ async fn test_a_swipe_switch_gives_the_entries_of_that_swipe_back() {
 // [docs/specs/story_memory.md] SCENARIO: 46.10
 #[tokio::test]
 async fn test_a_delete_of_the_last_message_gives_the_older_entries_back() {
-    let _guard = SettingsTestGuard::new();
     let story =
         story_after_two_cuts(|model| model.story_memory(scene(NEXT_ENTRY)).turn(NEXT_NARRATION))
             .await;
@@ -1017,6 +1018,7 @@ async fn test_the_event_narration_call_shows_the_story_memory() {
         TestDataBuilder::default_test()
             .characters(vec![character])
             .build(),
+        empty_sqlite_storage(),
         ONE_CUT.padding,
     );
     let story = StoryApp::of(model, app, state, storage, game);

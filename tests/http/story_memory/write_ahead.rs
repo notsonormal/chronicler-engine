@@ -1,8 +1,10 @@
-//! HTTP E2E tests for the write ahead of the story memory (story_memory.md 46.17-46.24): the writer calls after the Narration, the hold-back of the entries, and the backup before the narrator call.
+//! HTTP E2E tests for the write ahead of the story memory (story_memory.md 46.17-46.25): the writer calls after the Narration, the hold-back of the entries, and the backup before the narrator call.
 
 use chronicler_engine::application::prompting::token_budget::{CHARS_PER_TOKEN, STAND_IN_INPUT_TOKENS};
 
 use super::*;
+use chronicler_engine::adapters::driven::storage::{TestOverride, TxWrite};
+use crate::SettingsTestGuard;
 use crate::support::app_wiring::{
     story_near_a_cut_app, INPUT_SHORTER_THAN_THE_STAND_IN, NEAR_A_CUT_HISTORY_TOKENS,
     NEAR_A_CUT_NARRATION,
@@ -36,9 +38,16 @@ innkeeper to give him a room as far from the stables as the house allows.";
 
 impl StoryApp {
     fn near_a_cut(model: ScriptedModel) -> Self {
+        Self::near_a_cut_over(model, empty_sqlite_storage())
+    }
+
+    fn near_a_cut_over(model: ScriptedModel, storage: Storage) -> Self {
         let model = Arc::new(model);
-        let (app, state, storage, game) =
-            story_near_a_cut_app(Arc::clone(&model), TestDataBuilder::default_test().build());
+        let (app, state, storage, game) = story_near_a_cut_app(
+            Arc::clone(&model),
+            TestDataBuilder::default_test().build(),
+            storage,
+        );
         Self::of(model, app, state, storage, game)
     }
 }
@@ -293,7 +302,6 @@ async fn test_an_entry_whose_messages_are_all_in_the_history_stays_out_of_the_pr
 // [docs/specs/story_memory.md] SCENARIO: 46.21
 #[tokio::test]
 async fn test_a_retry_does_not_show_the_entries_written_ahead_for_the_retried_narration() {
-    let _guard = SettingsTestGuard::new();
     let story = StoryApp::near_a_cut(
         ScriptedModel::new()
             .turn(NEAR_A_CUT_NARRATION)
@@ -392,6 +400,61 @@ async fn test_a_failed_write_ahead_keeps_the_narration_and_leaves_the_rest_to_th
     );
 }
 
+// [docs/specs/story_memory.md] SCENARIO: 46.25
+#[tokio::test]
+async fn test_a_failed_save_of_the_entries_written_ahead_keeps_the_narration_with_no_failure_line()
+{
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let story = StoryApp::near_a_cut_over(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .story_memory(scene(FIRST_ENTRY))
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("Mara nods slowly."),
+        storage,
+    );
+    failures.set_write(
+        TxWrite::InsertMemoryEntries,
+        TestOverride::internal("the memory entry save failed"),
+    );
+
+    let calls = story.calls_of_action("look").await;
+
+    assert_eq!(
+        roles(&calls),
+        [Role::Narrator, Role::Quantifier, Role::StoryMemory],
+        "the writer call after the Narration answers"
+    );
+    assert!(
+        story_of(&story.state)
+            .last()
+            .is_some_and(|message| message.text() == NEAR_A_CUT_NARRATION),
+        "the Narration is saved"
+    );
+    assert_eq!(
+        fetch_status_label(&story.app).await,
+        "Ready",
+        "the Game is idle"
+    );
+    let banner = fetch_part(&story.app, "failure-banner").await;
+    assert!(
+        !banner.contains("failed"),
+        "the failure banner is empty: {banner}"
+    );
+    let unsaved = story.transcribed_ids(&of_role(&calls, Role::StoryMemory));
+    failures.clear_all();
+
+    let next = story.calls_of_action(INPUT_SHORTER_THAN_THE_STAND_IN).await;
+
+    let writers = writer_calls_before_the_narration(&next);
+    assert_eq!(writers.len(), 1, "one writer call before the narrator call");
+    assert_eq!(
+        story.transcribed_ids(&writers[0]).first(),
+        unsaved.first(),
+        "the writer starts at the first Message of the call whose entries failed to save"
+    );
+}
+
 // [docs/specs/story_memory.md] SCENARIO: 46.23
 #[tokio::test]
 async fn test_the_job_of_an_impersonate_writes_ahead_for_the_narration_that_answers_it() {
@@ -443,6 +506,7 @@ async fn test_a_job_that_ends_with_a_failure_line_writes_nothing_ahead() {
         TestDataBuilder::default_test()
             .characters(vec![character])
             .build(),
+        empty_sqlite_storage(),
     );
     let story = StoryApp::of(model, app, state, storage, game);
 

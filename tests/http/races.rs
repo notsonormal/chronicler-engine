@@ -12,8 +12,8 @@ use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::message::Message;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, sent_system_text, ModelHold, ScriptedModel, TestAppBuilder,
-    TestDataBuilder, TestMap,
+    active_game_of, analysis_report, empty_sqlite_storage, sent_system_text, ModelHold,
+    ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
 };
 
 use crate::support::app_wiring::{
@@ -592,7 +592,7 @@ const SECOND_PRESET_TEXT: &str = "SecondPresetMarker";
 // [docs/specs/actions.md] SCENARIO: 6.4
 #[tokio::test]
 async fn test_the_event_narration_call_uses_the_preset_active_when_it_runs() {
-    use chronicler_engine::test_support::{empty_sqlite_storage, TestPromptPreset};
+    use chronicler_engine::test_support::TestPromptPreset;
 
     let data = trigger_world();
     let model = Arc::new(triggered_script(MAIN_NARRATION, EVENT_NARRATION));
@@ -915,6 +915,7 @@ async fn start_stop_job(row: &StopRow) -> StopJob {
                 TestDataBuilder::default_test()
                     .map(TestMap::two_rooms(STARTING_ROOM, MOVED_ROOM))
                     .build(),
+                empty_sqlite_storage(),
             );
             let story_before = story_of_game(&state, game);
             assert!(post_action(&app, ACTION_INPUT).await.status().is_success());
@@ -1365,6 +1366,7 @@ async fn assert_the_held_writer_call_left_no_memory_entry(start: &StopJob, label
             .split_once("story Messages #")
             .and_then(|(_, rest)| rest.split_once(' '))
             .map(|(id, _)| id.to_string())
+            .unwrap_or_else(|| panic!("{label}: a writer prompt names its first Message: {prompt}"))
     };
     let [held, next, ..] = writers.as_slice() else {
         panic!(

@@ -337,3 +337,18 @@ When the client sends POST /action with command="look"
 Then the status display answers with the failure line of the event Narration
 And the model receives no story memory writer call after the narrator call
 ```
+
+#### Scenario 46.25: A failed save of the entries written ahead keeps the Narration with no failure line, and their Messages go to the next Action
+
+```gherkin
+Given the Game of Scenario 46.17
+And a store whose save of memory entries fails
+When the client sends POST /action with command="look"
+Then the model receives a story memory writer call after the narrator call
+And the Narration is saved
+And the Game is idle
+And the failure banner is empty
+When the save works again and the client sends POST /action with an Input shorter than the stand-in
+Then the story memory writer is called before the narrator
+And its prompt starts at the first Message of the call whose entries failed to save
+```
