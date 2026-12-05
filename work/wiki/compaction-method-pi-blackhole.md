@@ -2,8 +2,8 @@
 
 On 2026-12-03 the owner asked whether pi-blackhole is still worth using for compaction, now that harness compaction (for example Claude Code's) has improved. Two studies answered it that day. Both are in `tmp/compact-report-nov/`:
 
-- [`report.md`](../../tmp/compact-report-nov/report.md): a scan of 60 days of sessions (2026-10-04 to 2026-12-03).
-- [`trial/REPORT.md`](../../tmp/compact-report-nov/trial/REPORT.md) and [`trial/analysis.md`](../../tmp/compact-report-nov/trial/analysis.md): an offline trial that compared three compaction methods.
+- `tmp/compact-report-nov/report.md`: a scan of 60 days of sessions (2026-10-04 to 2026-12-03).
+- `tmp/compact-report-nov/trial/REPORT.md` and `tmp/compact-report-nov/trial/analysis.md`: an offline trial that compared three compaction methods.
 
 `tmp/` is git-ignored, and `build.py` deletes files under it that are older than 30 days. So the main numbers are written out below.
 
