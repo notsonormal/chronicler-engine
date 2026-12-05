@@ -135,3 +135,5 @@ The last sentence fixes the class of the confirmed card leaks (A-3.3, A-3.4, B-3
 The build uses the minimal form with the rule text. It uses the full split only if arm 4 has clearly fewer leaks than arm 3, by more than the noise of about 10 points.
 
 **Not decided here.** The place of the card block, the mode of each Character, and the cast line belong to [12](12-prompt-entry-modes.md). The working layout of the probe is every card always on, in one block before the history, in place of `<KnownCharacters>`.
+
+**Later (2026-12-05).** [Decide how a Character or a lore entry enters the prompt](12-prompt-entry-modes.md) changed two parts of this Answer after its probe arms. The Impersonate and Options calls see only Julian's own card, the World rules, the story and the names of those present. The rule text leaves the card block, and the secrets heading `Secrets (dramatic irony):` with one line after the history takes its place.

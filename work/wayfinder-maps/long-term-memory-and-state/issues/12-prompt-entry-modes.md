@@ -1,7 +1,7 @@
 # Decide how a Character or a lore entry enters the prompt
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 10
 
 ## Question
@@ -60,3 +60,46 @@ A resolution with:
 - a cap on the loaded entries;
 - the mode of each Redmist Character in the check trial, and how the judge counts a substitute Character;
 - whether the keyed mode needs its own probe. If it does, create that ticket.
+
+## Answer
+
+Resolved with the owner in two rounds on 2026-12-05, then the probe arms of round 2 ([card probe](../assets/card-probe.md), "Round 2 arms"). The questions, the facts and the design tree are in [the grilling prep](../assets/12-prompt-entry-modes-grilling.md). The crew defaults of its section 7 hold as the owner left them.
+
+**What each call sees.**
+
+| Call | Card text | Measured |
+|---|---|---|
+| Narration, event Narration, the memory and card writers | Every always-on card whole, `secrets` included, in one card block before the history | The full cards removed the entry faults: 3 contradictions in 30 answers became 0 or 1 (round 1) |
+| Impersonate, Options | Julian's own card, the World rules, the story, and of the others only the names of those present (owner, Q3) | The I2 decade leak went from 3 of 3 runs to 0 of 3. No Input got worse in 24 answers. The Options call was not probed |
+| Quantifier | As today: the `description` of each Character ([10](10-card-structure.md)) | — |
+
+**The secrets stay in every narrator call** (owner's note, round 1): the narrator knows them as an author does, and a Character who knows a hidden truth acts on it before the story reveals it.
+
+**The secrets wording replaces the rule text** (T16). The card block heads her secrets `Secrets (dramatic irony):`. The rule text of [10](10-card-structure.md) leaves the head of the card block. One line ends the request, after the history and the output format: "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them." It came from the owner's proposal of a secrets entry with a leading term. In N5, Carla gave Gabriella's past in 0 of 3 runs, against 3 of 3 under the rule text. She hedged instead: "Fishing country, I've heard, though she'd sooner swallow glass than say so." Limits: one story and 3 runs, and the arm changed three things at once, so the probe cannot tell which one acted. N5 is a weak case, because Carla came from Bernard's protection detail (Context, "Who may know Gabriella's past").
+
+**The Japanese layer is not used.** With only `secrets` in Japanese, Carla gave the past in 2 of 3 runs. With the whole cards in Japanese, she gave it in 3 of 3 runs, and the prompt grew by 12 %. No answer held a Japanese word: the model read the Japanese facts and said them in English.
+
+**The modes.** Two modes: always on, and keyed (owner, Q1). A keyed Character is unknown to the narrator until her key appears: no cast line. The card gets two fields, its mode and its keys.
+
+**The keys** (T5). Words the author lists for each keyed Character, by default her first name and her full name. A key matches as a whole word, in any case. A role word or a Room is a key only if the author lists it.
+
+**The scan** (T6). It reads the Input and the last 2 Messages, with no recursion: a loaded card loads nothing. A keyed Character stays loaded while she is present, and for 4 Messages after the story last names her. The 4 is a guess for the keyed-mode probe.
+
+**The always-on mention rule** (T7). Every always-on text that names a keyed Character loads her: the World rules, the always-on cards, the opening and the memory entries in the prompt (owner, 2026-11-03). `scripts/validate_data.py` warns when always-on text names a keyed Character.
+
+**A relationship line to a keyed Character who is not loaded** is left out, and it does not load her (owner, Q7).
+
+**The first mention** (T9). A key in the Input loads her for that call. A key in the narrator's own reply loads her for the next call, so her first lines can be written without her card. This lag is accepted. A Trigger loads its Character for its event Narration, because the event record names her.
+
+**A lore entry** (T10). A text, keys and a mode, as a keyed Character has. Who knows it is said in its own words, as for a World rule. The form is fixed now. The build comes when the world facts are decided or a World needs one (owner, Q4).
+
+**The place and the cache** (T11). Fixed text goes before the history: the always-on card block. Text that loads and unloads goes after it, so a keyed card does not break the cache of the part before the history. The closing line of the secrets wording also sits after the history.
+
+**No cap** on the loaded entries until a World needs one (T12).
+
+**The relationship text.** The card block shows the author's `static` sentence, as every probe arm did. Today's prompt shows the two-word `dynamic` label instead (Context). The build settles what becomes of `dynamic`, beside the card changes of [07](07-card-change.md).
+
+**The check trial.** All five Redmist Characters stay always on (owner, Q6). The trial then cannot test the keyed mode, so the keyed mode gets its own probe, which also settles how a judge counts a stand-in Character (T14 and T15): [Probe the keyed mode of a Character](25-keyed-mode-probe.md).
+
+**The build** of the card structure of [10](10-card-structure.md) with this ticket's view of each call and the secrets wording is [Build the card structure and the view of each call](26-build-card-structure.md). The keyed mode and the lore entries build after the keyed-mode probe.
+
