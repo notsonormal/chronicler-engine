@@ -116,6 +116,22 @@ class SnapshotCommitTests(GitRepoTestCase):
         self.assertEqual(self.git("show", f"{snapshot.commit}:src/edited.rs"), "fn edited() -> u32 { 2 }\n")
         self.assertEqual(self.git("show", f"{snapshot.commit}:tests/http.rs"), "// edited\n")
 
+    def test_the_snapshot_holds_an_edit_of_the_same_size_in_the_second_of_the_last_index_write(self):
+        # An edit in the same second as the index write has the same stat. `os.utime` cannot set the
+        # ctime, so git compares only the size and the whole-second mtime here.
+        self.git("config", "core.trustctime", "false")
+        self.git("config", "core.checkStat", "minimal")
+        committed = self.repo / "src/edited.rs"
+        index = self.repo / ".git/index"
+        stamp = int(committed.stat().st_mtime) - 100
+        os.utime(committed, (stamp, stamp))
+        self.git("update-index", "--refresh")  # an index entry that is not racy: its mtime is older than the index
+        self.write("src/edited.rs", "fn edited() -> u32 { 2 }\n")
+        os.utime(committed, (stamp, stamp))
+        os.utime(index, (stamp, stamp))  # the index was written in the second of the edit
+        snapshot = mutation.snapshot_commit(self.repo)
+        self.assertEqual(self.git("show", f"{snapshot.commit}:src/edited.rs"), "fn edited() -> u32 { 2 }\n")
+
     def test_the_caller_keeps_its_head_index_refs_and_files(self):
         self.write("src/edited.rs", "fn edited() -> u32 { 2 }\n")
         self.write("src/staged.rs", "fn staged() {}\n")

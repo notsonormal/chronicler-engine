@@ -142,7 +142,9 @@ def snapshot_commit(caller: Path) -> Snapshot:
     try:
         staging = {**os.environ, "GIT_INDEX_FILE": str(scratch / "index")}
         if index.exists():
-            shutil.copyfile(index, scratch / "index")
+            # copy2 keeps the index's mtime. Git compares the content of an entry whose mtime is not
+            # older than the index; a fresh mtime would hide a same-size edit made in that second.
+            shutil.copy2(index, scratch / "index")
         git(caller, "add", "-A", env=staging)
         tree = git(caller, "write-tree", env=staging).strip()
     finally:
