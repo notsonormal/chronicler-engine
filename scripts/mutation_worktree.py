@@ -35,8 +35,8 @@ class MutationError(RuntimeError):
     pass
 
 
-def git(cwd: Path, *args: str, ok_codes: tuple[int, ...] = (0,)) -> str:
-    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+def git(cwd: Path, *args: str, ok_codes: tuple[int, ...] = (0,), env: dict | None = None) -> str:
+    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env)
     if proc.returncode not in ok_codes:
         raise MutationError(f"git {' '.join(args)}: {proc.stderr.strip() or proc.returncode}")
     return proc.stdout
@@ -55,7 +55,7 @@ def run_lock_path(worktree: Path) -> Path:
 
 
 def take_run_lock(worktree: Path) -> int | None:
-    """The fd holding the run lock, or ``None`` while a run is live. The runner inherits the fd."""
+    """The runner inherits the returned fd."""
     path = run_lock_path(worktree)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
@@ -73,7 +73,6 @@ def name_lock_holder(lock_fd: int, run_dir: Path) -> None:
 
 
 def live_run_dir(worktree: Path) -> Path | None:
-    """The run folder of the live run, or ``None`` when no run holds the lock."""
     if not run_is_live(worktree):
         return None
     holder = run_lock_path(worktree).read_text().strip()
@@ -88,19 +87,18 @@ def run_is_live(worktree: Path) -> bool:
     return False
 
 
-def _registered_worktrees(repo: Path) -> dict[Path, bool]:
-    """Path → locked, for every worktree git knows."""
-    trees: dict[Path, bool] = {}
+def _worktree_locks(repo: Path) -> dict[Path, bool]:
+    locks: dict[Path, bool] = {}
     for block in git(repo, "worktree", "list", "--porcelain").strip().split("\n\n"):
         lines = block.splitlines()
         if lines and lines[0].startswith("worktree "):
             keys = {line.split(" ", 1)[0] for line in lines[1:]}
-            trees[Path(lines[0][len("worktree ") :])] = "locked" in keys
-    return trees
+            locks[Path(lines[0][len("worktree ") :])] = "locked" in keys
+    return locks
 
 
 def _own_lineage() -> set[int]:
-    """This process and its ancestors: a caller whose shell sits in the worktree is not killed."""
+    """A caller whose shell sits in the worktree must survive the leftover kill."""
     parents = {p.pid: p.ppid for p in live_use.live_processes()}
     lineage, pid = {os.getpid()}, os.getppid()
     while pid > 1 and pid not in lineage:
@@ -149,20 +147,19 @@ def reset_worktree(worktree: Path, commit: str) -> None:
 
 
 def prepare_worktree(caller: Path, worktree: Path, commit: str, lock_reason: str, echo=print) -> None:
-    """A clean, locked worktree at ``commit``: created on first use, reset on every other."""
     main = install_git_hooks.main_checkout(caller)
     if worktree.resolve() == main:
         raise MutationError(f"{worktree} is the main checkout")
     _kill_worktree_leftovers(worktree, echo)
     git(caller, "worktree", "prune")
-    trees = _registered_worktrees(caller)
-    if worktree not in trees:
+    locks = _worktree_locks(caller)
+    if worktree not in locks:
         if worktree.exists():
             raise MutationError(f"{worktree} exists but is not a worktree of this repo; move it away")
         worktree.parent.mkdir(parents=True, exist_ok=True)
         git(caller, "worktree", "add", "--quiet", "--detach", str(worktree), commit)
         echo(f"Created the worktree {worktree}")
-    elif trees[worktree]:
+    elif locks[worktree]:
         git(caller, "worktree", "unlock", str(worktree))
     if checkout_root(worktree) != worktree:
         raise MutationError(f"{worktree} is not the top of a worktree")
@@ -173,5 +170,5 @@ def prepare_worktree(caller: Path, worktree: Path, commit: str, lock_reason: str
 def release_worktree(worktree: Path, commit: str, echo=print) -> None:
     _kill_worktree_leftovers(worktree, echo)
     reset_worktree(worktree, commit)
-    if _registered_worktrees(worktree).get(worktree):
+    if _worktree_locks(worktree).get(worktree):
         git(worktree, "worktree", "unlock", str(worktree))

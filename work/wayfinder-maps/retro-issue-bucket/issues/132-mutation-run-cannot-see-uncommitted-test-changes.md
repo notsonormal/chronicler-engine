@@ -1,7 +1,7 @@
 # A mutation run cannot test uncommitted work that touches `tests/`
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -55,7 +55,7 @@ Option **A**: `mutants start` tests a snapshot commit of the caller's working tr
 
 **Outside check.** Replay ticket 26: a scratch worktree at `7644e899` with the ticket 26 diff (`git diff 7644e899 21ee22a1`) applied uncommitted, and the main checkout's `tmp/compact-report-nov/` copied in (ticket 135). Run `python build.py mutants start --list` there: about 25 mutants, the ticket 26 changed functions, against 182 with the workaround. Then start the run itself. Its baseline must pass, where run `20261205-001914-changed` failed. The run goes on detached, and nothing waits for it.
 
-**Gate.** `python build.py clippy` (it runs the Python tests and the docs checks). No `src/` change, so no mutation run of this change.
+**Gate.** The full gate `python build.py` (`clippy` runs neither the Python tests nor the docs checks). No `src/` change, so no mutation run of this change.
 
 **Not in scope.**
 - Making each mutant cheaper, for example running only the test binaries that reach the mutated file. That is a separate ticket, not measured yet.
@@ -69,3 +69,10 @@ Option **A**: `mutants start` tests a snapshot commit of the caller's working tr
 - The caller is mid-merge with conflicts: the temporary index takes the working-tree file, which is what the caller has. Acceptable.
 - A large untracked file that git does not ignore is hashed into the object store. That is the same cost as `git add`, and today's copy step copied only `src/`. Acceptable; `start` prints the snapshot so the caller can see it.
 - The caller edits files while the run goes on: the run keeps testing the tree as it was at start. That is intended; the docs say so.
+
+## Outcome (2026-12-05)
+
+- Built as planned, with review fixes: `snapshot_commit` reads `HEAD` once and returns `Snapshot(commit, parent)`, refuses unmerged files, and uses a fixed identity (`chronicler-mutants`) so it works with no git identity configured. `RunRecord` has `snapshot_parent` and `touched_functions`, and `load` skips fields it does not know, because checkouts at different commits share one runs folder (an old checkout crashed on the new field during this work).
+- Outside check: the ticket 26 diff, uncommitted on `7644e899`, listed 29 mutants (182 with the whole-file workaround). Run `20261205-133236-changed` passed its baseline (29 s build, 65 s tests) and finished with 22 caught, 7 unviable, 0 survivors.
+- Full gate green: `build_20261205_155403_3445168` (py-tests 763 passed).
+- Retro: the plan's gate line was wrong (`clippy` checks no Python or Markdown); the Spec review caught it. A session reload killed the review-fix implementer mid-edit; a new one resumed from the diff (evidence for ticket 134).

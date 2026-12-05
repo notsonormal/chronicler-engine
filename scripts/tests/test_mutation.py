@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -41,8 +42,19 @@ class FileSelectionTests(unittest.TestCase):
         self.assertEqual(mutation.production_files(paths, CONFIG), ["src/a.rs"])
 
 
+GIT_IDENTITY = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@t",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@t",
+}
+
+
 class GitRepoTestCase(unittest.TestCase):
     def setUp(self):
+        patcher = mock.patch.dict(os.environ, GIT_IDENTITY)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = Path(tmp.name).resolve()
@@ -57,8 +69,7 @@ class GitRepoTestCase(unittest.TestCase):
         self.commit("effort work")
 
     def git(self, *args: str) -> str:
-        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-        return subprocess.run(["git", *args], cwd=self.repo, env=env, check=True, capture_output=True, text=True).stdout
+        return subprocess.run(["git", *args], cwd=self.repo, check=True, capture_output=True, text=True).stdout
 
     def write(self, path: str, text: str) -> None:
         (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
@@ -69,48 +80,149 @@ class GitRepoTestCase(unittest.TestCase):
         self.git("commit", "--quiet", "-m", message)
 
 
+class SnapshotCommitTests(GitRepoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.write(".gitignore", "target/\n")
+        self.commit("ignore target")
+
+    def head(self) -> str:
+        return self.git("rev-parse", "HEAD").strip()
+
+    def files_of(self, commit: str) -> list[str]:
+        return self.git("ls-tree", "-r", "--name-only", commit).split()
+
+    def caller_state(self) -> tuple[str, str, str, str]:
+        return (
+            self.git("status", "--porcelain", "--untracked-files=all"),
+            self.head(),
+            self.git("diff", "--cached"),
+            self.git("for-each-ref"),
+        )
+
+    def test_the_snapshot_holds_every_kind_of_change_but_a_deleted_or_ignored_file(self):
+        self.write("src/edited.rs", "fn edited() -> u32 { 2 }\n")
+        self.write("src/deep/new/fresh.rs", "fn fresh() {}\n")
+        self.write("tests/http.rs", "// edited\n")
+        self.write("target/debug/junk", "ignored\n")
+        (self.repo / "src/gone.rs").unlink()
+        snapshot = mutation.snapshot_commit(self.repo)
+        self.assertEqual(snapshot.parent, self.head())
+        self.assertEqual(self.git("rev-parse", f"{snapshot.commit}^").strip(), self.head())
+        self.assertEqual(
+            self.files_of(snapshot.commit),
+            [".gitignore", "src/committed.rs", "src/deep/new/fresh.rs", "src/edited.rs", "src/kept.rs", "tests/http.rs"],
+        )
+        self.assertEqual(self.git("show", f"{snapshot.commit}:src/edited.rs"), "fn edited() -> u32 { 2 }\n")
+        self.assertEqual(self.git("show", f"{snapshot.commit}:tests/http.rs"), "// edited\n")
+
+    def test_the_caller_keeps_its_head_index_refs_and_files(self):
+        self.write("src/edited.rs", "fn edited() -> u32 { 2 }\n")
+        self.write("src/staged.rs", "fn staged() {}\n")
+        self.git("add", "src/staged.rs")
+        self.write("new/untracked.rs", "fn u() {}\n")
+        (self.repo / "src/gone.rs").unlink()
+        before = self.caller_state()
+        mutation.snapshot_commit(self.repo)
+        self.assertEqual(self.caller_state(), before)
+        self.assertEqual(self.git("diff", "--cached", "--name-only").split(), ["src/staged.rs"])
+        self.assertTrue((self.repo / "new/untracked.rs").is_file())
+
+    def test_the_snapshot_removes_its_temporary_index_even_when_git_fails(self):
+        made: list[str] = []
+        real_mkdtemp = tempfile.mkdtemp
+        real_git = mutation.git
+
+        def record_mkdtemp(**kwargs) -> str:
+            made.append(real_mkdtemp(**kwargs))
+            return made[-1]
+
+        def git_that_cannot_add(cwd, *args, **kwargs):
+            if args[0] == "add":
+                raise mutation.MutationError("add failed")
+            return real_git(cwd, *args, **kwargs)
+
+        self.write("src/new.rs", "fn n() {}\n")
+        with mock.patch.object(mutation.tempfile, "mkdtemp", record_mkdtemp), \
+                mock.patch.object(mutation, "git", git_that_cannot_add), \
+                self.assertRaises(mutation.MutationError):
+            mutation.snapshot_commit(self.repo)
+        self.assertEqual(len(made), 1)
+        self.assertFalse(Path(made[0]).exists())
+
+    def test_a_clean_tree_gives_head_as_commit_and_parent(self):
+        self.assertEqual(mutation.snapshot_commit(self.repo), mutation.Snapshot(self.head(), self.head()))
+
+    def test_a_dirty_tree_snapshots_with_no_git_identity_configured(self):
+        self.write("src/new.rs", "fn n() {}\n")
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        no_identity = {key: value for key, value in os.environ.items() if key not in GIT_IDENTITY}
+        no_identity.update(
+            HOME=home.name,
+            XDG_CONFIG_HOME=home.name,
+            GIT_CONFIG_NOSYSTEM="1",
+            GIT_CONFIG_COUNT="1",
+            GIT_CONFIG_KEY_0="user.useConfigOnly",
+            GIT_CONFIG_VALUE_0="true",
+        )
+        with mock.patch.dict(os.environ, no_identity, clear=True):
+            snapshot = mutation.snapshot_commit(self.repo)
+            author = self.git("log", "-1", "--format=%an <%ae> / %cn <%ce>", snapshot.commit).strip()
+        self.assertEqual(author, "chronicler-mutants <chronicler-mutants@localhost> / chronicler-mutants <chronicler-mutants@localhost>")
+
+    def test_unmerged_files_are_refused(self):
+        self.git("checkout", "--quiet", "-b", "other", "main")
+        self.write("src/edited.rs", "fn edited() -> u32 { 3 }\n")
+        self.commit("other edit")
+        self.git("checkout", "--quiet", "effort")
+        self.write("src/edited.rs", "fn edited() -> u32 { 4 }\n")
+        self.commit("effort edit")
+        subprocess.run(["git", "merge", "other"], cwd=self.repo, capture_output=True, text=True)
+        self.assertTrue(self.git("ls-files", "-u").strip())
+        with self.assertRaisesRegex(mutation.MutationError, "unmerged files; finish the merge first"):
+            mutation.snapshot_commit(self.repo)
+
+
 class CallerChangesTests(GitRepoTestCase):
-    def test_a_tree_with_only_committed_work_copies_nothing(self):
-        changes = mutation.read_caller_changes(self.repo, "main")
+    def snapshot(self) -> str:
+        return mutation.snapshot_commit(self.repo).commit
+
+    def test_a_tree_with_only_committed_work_counts_its_committed_files(self):
+        head = self.git("rev-parse", "HEAD").strip()
+        changes = mutation.read_caller_changes(self.repo, "main", head)
         self.assertEqual(changes.since_base, ["src/committed.rs"])
-        self.assertEqual((changes.uncommitted, changes.untracked, changes.deleted, changes.outside_src), ([], [], [], []))
-        self.assertEqual(changes.head, self.git("rev-parse", "HEAD").strip())
         self.assertEqual(changes.merge_base, self.git("rev-parse", "main").strip())
 
-    def test_uncommitted_untracked_and_deleted_files_under_src_are_told_apart(self):
-        self.write("src/edited.rs", "fn edited() -> u32 { 2 }\n")
+    def test_an_untracked_or_deleted_src_file_of_the_snapshot_counts_with_no_special_case(self):
         self.write("src/new.rs", "fn new() -> u32 { 3 }\n")
         (self.repo / "src/gone.rs").unlink()
         self.write("tests/http.rs", "// edited\n")
-        self.write("notes.md", "not a build input\n")
-        changes = mutation.read_caller_changes(self.repo, "main")
-        self.assertEqual(changes.since_base, ["src/committed.rs", "src/edited.rs", "src/gone.rs", "src/new.rs"])
-        self.assertEqual(changes.uncommitted, ["src/edited.rs", "src/new.rs"])
-        self.assertEqual(changes.untracked, ["src/new.rs"])
-        self.assertEqual(changes.deleted, ["src/gone.rs"])
-        self.assertEqual(changes.outside_src, ["tests/http.rs"])
+        self.write("notes.md", "outside src\n")
+        changes = mutation.read_caller_changes(self.repo, "main", self.snapshot())
+        self.assertEqual(changes.since_base, ["src/committed.rs", "src/gone.rs", "src/new.rs"])
 
-    def test_the_diff_holds_tracked_changes_and_each_untracked_file_as_new(self):
+    def test_the_diff_holds_an_untracked_src_file_as_new_and_nothing_outside_src(self):
         self.write("src/edited.rs", "fn edited() -> u32 { 2 }\n")
-        self.write("src/new.rs", "fn new() -> u32 { 3 }\n")
+        self.write("src/deep/new/fresh.rs", "fn fresh() {}\n")
         self.write("tests/http.rs", "// edited\n")
-        merge_base = self.git("rev-parse", "main").strip()
-        diff = mutation.changes_diff(self.repo, merge_base, ["src/new.rs"])
+        diff = mutation.read_caller_changes(self.repo, "main", self.snapshot()).diff
         self.assertIn("+++ b/src/committed.rs", diff)
         self.assertIn("+fn edited() -> u32 { 2 }", diff)
-        self.assertIn("+++ b/src/new.rs", diff)
+        self.assertIn("new file mode", diff)
+        self.assertIn("+++ b/src/deep/new/fresh.rs", diff)
         self.assertNotIn("tests/http.rs", diff)
 
     def test_another_base_ref_counts_from_its_merge_base(self):
         self.git("tag", "later")
         self.write("src/after.rs", "fn after() {}\n")
         self.commit("after the tag")
-        changes = mutation.read_caller_changes(self.repo, "later")
+        head = self.git("rev-parse", "HEAD").strip()
+        changes = mutation.read_caller_changes(self.repo, "later", head)
         self.assertEqual(changes.since_base, ["src/after.rs"])
 
 
 def listed(name: str, function: str | None) -> Mutant:
-    """One mutant as ``cargo-mutants --list --json`` prints it."""
     entry = {"name": name, "file": name.split(":")[0]}
     if function is not None:
         entry["function"] = {"function_name": function}
@@ -128,8 +240,6 @@ FILE_MUTANTS = [
 
 
 class ChangedFunctionTests(unittest.TestCase):
-    """A diff that touches line 12 of ``LayerRenderer<'a>::cut_of`` in assembler.rs."""
-
     def selected(self, touched: list[dict]) -> list[str]:
         args = mutation.changed_function_args(touched)
         patterns = [re.compile(args[i + 1]) for i, arg in enumerate(args) if arg == "--re"]
@@ -173,14 +283,14 @@ class RunRecordFieldTests(unittest.TestCase):
             selection = mutation.select_mutants(CONFIG, Path("/w"), record, None)
         self.assertEqual(selection.args, mutation.function_args(["Keep::it"]))
         self.assertEqual(lister.call_count, 1)
-        self.assertEqual(record.functions, [])
+        self.assertEqual(record.touched_functions, [])
 
     def test_a_changed_run_records_the_touched_functions_and_no_filter(self):
         record = run_record(form=mutation_runs.FORM_CHANGED)
         touched = [listed("src/a.rs:3:5: replace keep -> bool with true", "keep")]
         with mock.patch.object(mutation, "list_mutants", return_value=touched):
             mutation.select_mutants(CONFIG, Path("/w"), record, Path("/diff"))
-        self.assertEqual((record.functions, record.function_filter), (["src/a.rs: keep"], []))
+        self.assertEqual((record.touched_functions, record.function_filter), (["src/a.rs: keep"], []))
 
     def test_the_list_names_the_filter_of_a_full_run_not_changed_functions(self):
         lines: list[str] = []
@@ -188,9 +298,14 @@ class RunRecordFieldTests(unittest.TestCase):
         self.assertIn("Function filter: Keep::it, drop", lines)
         self.assertFalse(any("Changed functions" in line for line in lines))
 
+    def test_the_list_starts_with_the_commit_label(self):
+        lines: list[str] = []
+        mutation._print_list(lines.append, run_record(snapshot_parent="c" * 40), [])
+        self.assertEqual(lines[0], "commit aaaaaaaa (snapshot of the working tree on cccccccc)")
+
     def test_the_list_counts_the_changed_functions_of_a_changed_run(self):
         lines: list[str] = []
-        mutation._print_list(lines.append, run_record(functions=["src/a.rs: keep"]), [])
+        mutation._print_list(lines.append, run_record(touched_functions=["src/a.rs: keep"]), [])
         self.assertIn("Changed functions: 1", lines)
         self.assertFalse(any("Function filter" in line for line in lines))
 
@@ -233,8 +348,6 @@ class ListMutantsTests(unittest.TestCase):
 
 
 class StartRefusalTests(GitRepoTestCase):
-    """Two callers with different results folders share the one ``mutants`` worktree."""
-
     def test_a_second_start_with_another_results_root_is_refused(self):
         worktree = mutation.worktree_path(self.repo)
         first_run = mutation_worktree.take_run_lock(worktree)
@@ -251,10 +364,42 @@ class StartRefusalTests(GitRepoTestCase):
         self.assertEqual(mutation_worktree.live_run_dir(worktree), self.repo.parent / "root-a" / "runs" / "first")
 
 
+class StartCommitTests(GitRepoTestCase):
+    def commit_tested(self, argv: list[str]) -> str:
+        args = mutation.parse_args(argv)
+        taken = []
+        self.addCleanup(shutil.rmtree, mutation.worktree_path(self.repo).parent, ignore_errors=True)
+
+        def stop_at_prepare(_caller, _worktree, commit, *_rest):
+            taken.append(commit)
+            raise mutation.MutationError("stop here")
+
+        with mock.patch.dict(os.environ, {"CHRONICLER_MUTANTS_ROOT": str(self.repo.parent / "root")}), \
+                mock.patch.object(mutation, "prepare_worktree", stop_at_prepare), \
+                self.assertRaises(mutation.MutationError):
+            mutation.start(args, self.repo, {}, echo=lambda _m: None)
+        return taken[0]
+
+    def test_a_full_run_defaults_to_a_snapshot_of_the_working_tree(self):
+        self.write("tests/http.rs", "// edited\n")
+        commit = self.commit_tested(["start", "--all"])
+        self.assertNotEqual(commit, self.git("rev-parse", "HEAD").strip())
+        self.assertEqual(self.git("show", f"{commit}:tests/http.rs"), "// edited\n")
+
+    def test_an_explicit_commit_pins_that_commit(self):
+        self.write("tests/http.rs", "// edited\n")
+        self.assertEqual(self.commit_tested(["start", "--all", "--commit", "main"]), self.git("rev-parse", "main").strip())
+
+    def test_a_changed_run_tests_a_snapshot_that_holds_an_untracked_src_file(self):
+        self.write("src/deep/new/fresh.rs", "fn fresh() {}\n")
+        commit = self.commit_tested(["start"])
+        self.assertIn("src/deep/new/fresh.rs", self.git("ls-tree", "-r", "--name-only", commit))
+
+
 class ParseArgsTests(unittest.TestCase):
     def test_the_changed_form_is_the_default(self):
         args = mutation.parse_args(["start"])
-        self.assertEqual((args.all, args.base, args.commit), (False, "HEAD", "HEAD"))
+        self.assertEqual((args.all, args.base, args.commit), (False, "HEAD", None))
 
     def test_base_needs_the_changed_form_and_commit_needs_all(self):
         for argv in (["start", "--all", "--base", "x"], ["start", "--commit", "abc"]):

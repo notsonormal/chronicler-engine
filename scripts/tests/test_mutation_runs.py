@@ -78,19 +78,25 @@ class RunRecordTests(unittest.TestCase):
         self.root = Path(tmp.name)
 
     def test_a_record_survives_a_save_and_a_load(self):
-        saved = record(copied={"src/a.rs": "f" * 64}, deleted=["src/b.rs"], runner_pid=42)
+        saved = record(snapshot_parent="c" * 40, runner_pid=42)
         saved.save(self.root)
         self.assertEqual(mutation_runs.RunRecord.load(self.root), saved)
 
+    def test_a_record_with_a_field_this_code_does_not_know_still_loads(self):
+        record().save(self.root)
+        data = json.loads((self.root / mutation_runs.RUN_FILE).read_text())
+        data["field_of_a_later_version"] = {"any": "shape"}
+        (self.root / mutation_runs.RUN_FILE).write_text(json.dumps(data))
+        self.assertEqual(mutation_runs.RunRecord.load(self.root), record())
+
     def test_a_record_with_no_function_filter_loads_with_none(self):
-        # A record of the changed form, written before the filter had its own field.
-        saved = record(functions=["src/a.rs: keep"])
+        saved = record(touched_functions=["src/a.rs: keep"])
         saved.save(self.root)
         data = json.loads((self.root / mutation_runs.RUN_FILE).read_text())
         del data["function_filter"]
         (self.root / mutation_runs.RUN_FILE).write_text(json.dumps(data))
         loaded = mutation_runs.RunRecord.load(self.root)
-        self.assertEqual((loaded.functions, loaded.function_filter), (["src/a.rs: keep"], []))
+        self.assertEqual((loaded.touched_functions, loaded.function_filter), (["src/a.rs: keep"], []))
 
     def test_an_old_full_run_record_reads_its_functions_as_the_filter(self):
         record(form=mutation_runs.FORM_ALL, base=None, function_filter=["A::f"]).save(self.root)
@@ -99,7 +105,7 @@ class RunRecordTests(unittest.TestCase):
         data["functions"] = ["A::f"]
         (self.root / mutation_runs.RUN_FILE).write_text(json.dumps(data))
         loaded = mutation_runs.RunRecord.load(self.root)
-        self.assertEqual((loaded.functions, loaded.function_filter), ([], ["A::f"]))
+        self.assertEqual((loaded.touched_functions, loaded.function_filter), ([], ["A::f"]))
 
     def test_each_retention_group_keeps_its_own_newest_runs(self):
         full = [full_record(f"202611{day:02}-000000-all") for day in range(1, 6)]
@@ -120,7 +126,6 @@ class RunRecordTests(unittest.TestCase):
         full = [full_record(f"202612{day:02}-000000-all") for day in range(1, 4)]
         short = [record(run_id=f"202611{day:02}-120000-changed") for day in range(10, 17)]
         removed = mutation_runs.runs_to_remove([*scoped, *full, *short])
-        # 4 scoped + 7 changed = 11 short runs: the oldest one goes. The 3 unscoped full runs stay.
         self.assertEqual(removed, ["20261101-000000-all"])
 
     def test_an_unscoped_full_run_is_pushed_out_after_three_newer_ones(self):
@@ -185,6 +190,15 @@ class StatusTests(unittest.TestCase):
         lines = self.render("running", outcomes=partial, mutants=22)
         self.assertIn("  Progress: 1 of 22 mutants tested (caught 0, missed 1, unviable 0, timeout 0)", lines)
 
+    def test_a_snapshot_run_names_the_head_it_was_taken_on(self):
+        lines = self.render("finished", snapshot_parent="c" * 40)
+        self.assertIn("  Form: changed functions, commit aaaaaaaaaaaa (snapshot of the working tree on cccccccccccc)", lines)
+        self.assertIn("  Base: " + "b" * 12 + " (merge-base)", lines)
+
+    def test_a_pinned_commit_names_no_snapshot(self):
+        lines = self.render("finished")
+        self.assertFalse(any("snapshot" in line for line in lines))
+
     def test_a_run_before_its_first_outcome_counts_from_the_record(self):
         lines = self.render("running", outcomes=None)
         self.assertIn("  Progress: 0 of 4 mutants tested (caught 0, missed 0, unviable 0, timeout 0)", lines)
@@ -201,7 +215,7 @@ class StatusTests(unittest.TestCase):
         self.assertFalse(any(line.startswith("  Changed functions") for line in lines))
 
     def test_a_changed_run_counts_its_changed_functions_and_has_no_filter(self):
-        lines = self.render("finished", functions=["src/a.rs: keep", "src/a.rs: add"])
+        lines = self.render("finished", touched_functions=["src/a.rs: keep", "src/a.rs: add"])
         self.assertIn("  Changed functions: 2 (listed in /r/run/run.json)", lines)
         self.assertFalse(any("Function filter" in line for line in lines))
 
