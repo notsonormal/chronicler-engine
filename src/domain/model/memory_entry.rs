@@ -58,6 +58,23 @@ impl MemoryEntries {
         }
     }
 
+    /// The entries a narrator call shows: those whose first Message left its history,
+    /// before the Message `first_kept`. An entry written ahead of a cut covers Messages
+    /// that may still be kept, and showing it would repeat them and move the cached
+    /// prompt prefix one turn early. With no Message kept, every entry shows.
+    pub fn shown_before(&self, first_kept: Option<u64>) -> Self {
+        match first_kept {
+            Some(first_kept) => Self(
+                self.0
+                    .iter()
+                    .filter(|entry| entry.from < first_kept)
+                    .cloned()
+                    .collect(),
+            ),
+            None => self.clone(),
+        }
+    }
+
     pub fn with_written(&self, written: &[MemoryEntry]) -> Self {
         let mut entries = self.0.clone();
         entries.extend_from_slice(written);

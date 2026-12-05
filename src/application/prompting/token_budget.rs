@@ -96,6 +96,11 @@ pub const MEMORY_WRITER_CALL_TOKENS: usize = 4_000;
 
 pub const MEMORY_WRITER_ANSWER_TOKENS: u32 = 2_000;
 
+/// The size of the stand-in Player Input with which the write ahead plans the next cut.
+/// It covers every Persona Input of a 100-Cycle trial (largest about 278 tokens), and stays
+/// far under a quarter of the history space, so it does not plan a cut on every turn.
+pub const NEXT_INPUT_RESERVE_TOKENS: usize = 300;
+
 pub fn estimate_tokens(text: &str) -> usize {
     text.chars().count().div_ceil(CHARS_PER_TOKEN)
 }

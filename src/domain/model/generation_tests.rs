@@ -1,6 +1,7 @@
 use super::agent::Kind;
 use super::generation::{
-    Generation, GenerationOrder, JobPlan, JobRequest, OptionsRun, PlanError, Place, StoryEnd,
+    Generation, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PlanError, Place,
+    StoryEnd,
 };
 use super::message::{Maker, Message, Swipe, SwipeAt};
 use super::prompt_preset::PresetType;
@@ -701,6 +702,57 @@ fn next_in_autoplay_impersonates_after_any_other_end_of_the_story() {
     for (label, tail) in rows {
         let next = JobRequest::next_in_autoplay(tail.as_ref());
         assert_eq!(next, JobRequest::Impersonate(None), "{label}");
+    }
+}
+
+// The next calls the write ahead plans: after a Narration, a Narration of a new typed
+// Input or an Impersonate; after an Input, a Continue.
+#[test]
+fn the_next_call_after_an_unanswered_input_is_a_continue() {
+    let rows = [
+        ("a typed Input", MessageKind::TypedInput),
+        ("an Impersonate Input", MessageKind::ImpersonateInput),
+    ];
+    for (label, kind) in rows {
+        let tail = tail_ending_in(MessageType::Input, kind);
+        assert_eq!(
+            NextCall::candidates(&tail),
+            &[NextCall::Continue],
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn the_next_call_after_a_narration_is_a_new_input_or_an_impersonate() {
+    let rows = [
+        ("a Narration", MessageKind::Narration),
+        (
+            "an event Narration",
+            MessageKind::EventNarration(event_record()),
+        ),
+    ];
+    for (label, kind) in rows {
+        let tail = tail_ending_in(MessageType::Narration, kind);
+        assert_eq!(
+            NextCall::candidates(&tail),
+            &[NextCall::NarrationOfANewInput, NextCall::Impersonate],
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn only_the_narration_of_a_new_input_takes_a_stand_in_input() {
+    // (next call, a stand-in Input before it, the preset it renders)
+    let rows = [
+        (NextCall::NarrationOfANewInput, true, PresetType::System),
+        (NextCall::Impersonate, false, PresetType::Impersonate),
+        (NextCall::Continue, false, PresetType::System),
+    ];
+    for (call, takes_a_new_input, preset_type) in rows {
+        assert_eq!(call.takes_a_new_input(), takes_a_new_input, "{call:?}");
+        assert_eq!(call.preset_type(), preset_type, "{call:?}");
     }
 }
 

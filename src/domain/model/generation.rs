@@ -173,6 +173,48 @@ impl JobRequest {
     }
 }
 
+/// A narrator call that the next Job may make. After a Job saves its text, the write
+/// ahead plans the history cut of each candidate and writes for the one that drops the
+/// most Messages: a cut drops a prefix of the story, so the longest drop covers the others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NextCall {
+    /// A Narration of a typed Input that is not known yet: the plan puts a stand-in
+    /// Input in its place.
+    NarrationOfANewInput,
+    /// An Impersonate that writes the Persona's next Input. Its call holds no new Input.
+    Impersonate,
+    /// A Narration of the Input that ends the story. Autoplay makes it after an
+    /// Impersonate.
+    Continue,
+}
+
+impl NextCall {
+    /// An Input that no Narration answers gets a Continue. After a Narration, the
+    /// player may type an Input, or the player or Autoplay may impersonate the Persona.
+    pub fn candidates(tail: &Tail) -> &'static [NextCall] {
+        if tail.awaits_narration() {
+            &[Self::Continue]
+        } else {
+            &[Self::NarrationOfANewInput, Self::Impersonate]
+        }
+    }
+
+    pub fn takes_a_new_input(self) -> bool {
+        matches!(self, Self::NarrationOfANewInput)
+    }
+
+    pub fn preset_type(self) -> PresetType {
+        self.generation().preset_type()
+    }
+
+    fn generation(self) -> Generation {
+        match self {
+            Self::Impersonate => Generation::Impersonate { direction: None },
+            Self::NarrationOfANewInput | Self::Continue => Generation::Narration { guide: None },
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OptionsRun {
     /// The run follows the Job's last Narration, when the toggle is on.

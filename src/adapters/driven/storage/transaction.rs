@@ -205,9 +205,9 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// The memory entries a cut wrote, tied to the Swipe of `at`. `position` is the index
-    /// in `entries`, so a read gives them back in the order they were written. The unit
-    /// that writes the Swipe writes its entries.
+    /// The memory entries a cut wrote, tied to the Swipe of `at`, after the entries the
+    /// Swipe already holds. `position` goes on from the Swipe's next free position, so a
+    /// read gives them back in the order they were written.
     pub fn insert_memory_entries(
         &mut self,
         at: SwipeAt,
@@ -215,6 +215,15 @@ impl<'a> Tx<'a> {
     ) -> Result<(), EngineError> {
         self.write(TxWrite::InsertMemoryEntries, |conn, game| {
             require_message_of_game(conn, at.message, game)?;
+            let next_position: i64 = conn
+                .query_row(
+                    "SELECT COALESCE(MAX(e.position) + 1, 0) FROM memory_entries e \
+                     JOIN message_swipes s ON s.id = e.swipe_id \
+                     WHERE s.message_id = ?1 AND s.swipe_index = ?2",
+                    rusqlite::params![at.message as i64, at.swipe as i64],
+                    |row| row.get(0),
+                )
+                .db_context("Failed to read the next memory entry position")?;
             let mut insert = conn
                 .prepare(
                     "INSERT INTO memory_entries \
@@ -223,12 +232,12 @@ impl<'a> Tx<'a> {
                              ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 )
                 .db_context("Failed to prepare the memory entry")?;
-            for (position, entry) in entries.iter().enumerate() {
+            for (offset, entry) in entries.iter().enumerate() {
                 insert
                     .execute(rusqlite::params![
                         at.message as i64,
                         at.swipe as i64,
-                        position as i64,
+                        next_position + offset as i64,
                         entry.from as i64,
                         entry.to as i64,
                         &entry.time,

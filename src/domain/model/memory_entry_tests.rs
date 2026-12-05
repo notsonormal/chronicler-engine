@@ -108,3 +108,43 @@ fn test_the_list_after_a_writer_call_ends_with_the_entries_it_wrote() {
         "the list it came from stays"
     );
 }
+
+// The hold-back of entries written ahead: a narrator call shows an entry once the first
+// Message of the entry has left its history.
+#[test]
+fn test_an_entry_whose_messages_are_all_kept_is_held_back() {
+    let list = entries_covering(&[(1, 4), (5, 9)]);
+
+    let shown = list.shown_before(Some(5));
+
+    assert_eq!(shown.entries(), &[entry(1, 4)]);
+}
+
+#[test]
+fn test_an_entry_whose_first_message_left_shows_while_its_last_is_kept() {
+    let list = entries_covering(&[(1, 4), (5, 9)]);
+
+    let shown = list.shown_before(Some(7));
+
+    assert_eq!(shown.entries(), &[entry(1, 4), entry(5, 9)]);
+}
+
+#[test]
+fn test_with_no_kept_message_every_entry_shows() {
+    let list = entries_covering(&[(1, 4), (5, 9)]);
+
+    assert_eq!(list.shown_before(None), list);
+}
+
+#[test]
+fn test_the_shown_entries_keep_their_order() {
+    let list = entries_covering(&[(1, 2), (3, 4), (5, 6), (7, 9)]);
+
+    let shown = list.shown_before(Some(6));
+
+    assert_eq!(
+        shown.entries(),
+        &[entry(1, 2), entry(3, 4), entry(5, 6)],
+        "oldest first, and the entry that spans the first kept Message stays last"
+    );
+}

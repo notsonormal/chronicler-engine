@@ -826,6 +826,21 @@ impl JobWriter {
         })
     }
 
+    /// The entries of one writer call of the write ahead, appended to the Swipe of the
+    /// last text the Job saved. Each call saves on its own, so a stop during a later call
+    /// keeps the entries of the calls before it, with no gap.
+    pub fn save_memory_entries(
+        &self,
+        at: SwipeAt,
+        entries: &[MemoryEntry],
+    ) -> Result<(), JobFailure> {
+        self.hold(|_entry, opener| {
+            Self::in_tx(opener, self.game, |tx| {
+                tx.insert_memory_entries(at, entries)
+            })
+        })
+    }
+
     pub fn save_state_update(&self, saved: SavedText, state: SwipeState) -> Result<(), JobFailure> {
         self.hold(|_entry, opener| {
             opener

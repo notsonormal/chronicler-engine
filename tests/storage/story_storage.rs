@@ -1195,6 +1195,30 @@ fn the_memory_entries_of_one_swipe_keep_their_written_order() {
     assert_eq!(read_memory_entries(&storage, game_id, None), entries);
 }
 
+/// The write ahead appends to the Swipe of the last text a Job saved, after the entries
+/// that its text save wrote, each writer call in a unit of its own.
+#[test]
+fn the_memory_entries_appended_to_a_saved_swipe_read_back_after_its_own() {
+    let storage = chronicler_engine::test_support::empty_sqlite_storage();
+    let (game_id, message) = game_with_message(&storage, "Story", "text", "room1");
+    let at = SwipeAt { message, swipe: 0 };
+    let entries = [
+        memory_entry(1, 2, "The gate"),
+        memory_entry(3, 4, "The hall"),
+        memory_entry(5, 7, "The cellar"),
+        memory_entry(8, 9, "The tower"),
+    ];
+    write_memory_entries(&storage, game_id, at, &entries[..2]);
+    write_memory_entries(&storage, game_id, at, &entries[2..3]);
+    write_memory_entries(&storage, game_id, at, &entries[3..]);
+
+    assert_eq!(
+        read_memory_entries(&storage, game_id, None),
+        entries,
+        "each append comes back whole, after the entries written before it"
+    );
+}
+
 #[test]
 fn the_memory_entries_read_takes_only_active_swipes_before_the_place() {
     let storage = chronicler_engine::test_support::empty_sqlite_storage();
