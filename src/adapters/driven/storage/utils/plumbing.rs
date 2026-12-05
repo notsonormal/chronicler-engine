@@ -31,6 +31,9 @@ impl MigrationStep {
     }
 }
 
+/// A retired step leaves its version behind: the step before it sets `version_after` past it,
+/// so a stored `user_version` keeps its meaning. Never reuse a retired version.
+///
 /// A new migration is one step function at the end of this file and one entry at the end
 /// of this list, at the next version. Keep the step functions in version order:
 /// `scripts/tests/test_trial.py` reads the SQL literals of this file in source order.
@@ -44,20 +47,29 @@ const MIGRATION_STEPS: &[MigrationStep] = &[
     },
     MigrationStep::at(12, backfill_game_world_key),
     MigrationStep::at(13, add_game_persona_and_drop_world_player_key),
-    MigrationStep::at(14, drop_world_starting_room),
-    MigrationStep::at(15, add_swipe_replay),
-    MigrationStep::at(16, add_settings_impersonate_preset),
-    MigrationStep::at(17, drop_message_sender),
-    MigrationStep::at(18, add_settings_narrative_posture),
+    // Retired 15: the `message_swipes.replay` column, which 22 reads and drops.
+    MigrationStep {
+        version: 14,
+        version_after: 15,
+        apply: drop_world_starting_room,
+    },
+    // Retired 17 and 18: `messages.sender`, which 28 drops with the table, and two
+    // `settings` posture columns, which 19 drops.
+    MigrationStep {
+        version: 16,
+        version_after: 18,
+        apply: add_settings_impersonate_preset,
+    },
     MigrationStep::at(
         19,
         move_posture_to_world_and_game_and_presets_to_mode_registry,
     ),
-    MigrationStep::at(
-        20,
-        add_preset_allowed_modes_and_turn_mode_registry_into_list,
-    ),
-    MigrationStep::at(21, drop_game_posture_copies),
+    // Retired 21: the `games` posture columns, which 23 fills from the World.
+    MigrationStep {
+        version: 20,
+        version_after: 21,
+        apply: add_preset_allowed_modes_and_turn_mode_registry_into_list,
+    },
     MigrationStep::at(22, split_swipe_replay_into_columns),
     MigrationStep::at(23, restore_game_posture_copies),
     MigrationStep::at(24, add_options_autogeneration),
@@ -74,7 +86,6 @@ const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep::at(35, create_memory_entries),
 ];
 
-// A gap or a repeat in the versions would make a database skip a step or run it twice.
 const _: () = {
     let mut index = 0;
     while index < MIGRATION_STEPS.len() {
@@ -99,8 +110,7 @@ pub(crate) fn run_migrations(conn: &Connection) -> Result<(), EngineError> {
     migrate_up_to(conn, LATEST_VERSION)
 }
 
-/// Runs the steps after the database's version, up to and including `up_to`. A
-/// test stops before a later step that erases the rows an earlier step wrote.
+/// A test uses `up_to` to stop before a later step that erases the rows an earlier step wrote.
 pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineError> {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -420,47 +430,12 @@ fn drop_world_starting_room(conn: &Connection) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn add_swipe_replay(conn: &Connection) -> Result<(), EngineError> {
-    if !column_exists(conn, "message_swipes", "replay") {
-        exec(conn, "ALTER TABLE message_swipes ADD COLUMN replay TEXT")?;
-    }
-
-    Ok(())
-}
-
 fn add_settings_impersonate_preset(conn: &Connection) -> Result<(), EngineError> {
     if !column_exists(conn, "settings", "active_impersonate_prompt_preset_id") {
         exec(
             conn,
             "ALTER TABLE settings ADD COLUMN active_impersonate_prompt_preset_id \
                  TEXT NOT NULL DEFAULT 'impersonate_default'",
-        )?;
-    }
-
-    Ok(())
-}
-
-fn drop_message_sender(conn: &Connection) -> Result<(), EngineError> {
-    if column_exists(conn, "messages", "sender") {
-        exec(conn, "ALTER TABLE messages DROP COLUMN sender")?;
-    }
-
-    Ok(())
-}
-
-fn add_settings_narrative_posture(conn: &Connection) -> Result<(), EngineError> {
-    if !column_exists(conn, "settings", "narrative_perspective") {
-        exec(
-            conn,
-            "ALTER TABLE settings ADD COLUMN narrative_perspective \
-                 TEXT NOT NULL DEFAULT 'third'",
-        )?;
-    }
-    if !column_exists(conn, "settings", "narrative_tense") {
-        exec(
-            conn,
-            "ALTER TABLE settings ADD COLUMN narrative_tense \
-                 TEXT NOT NULL DEFAULT 'past'",
         )?;
     }
 
@@ -644,21 +619,8 @@ fn add_preset_allowed_modes_and_turn_mode_registry_into_list(
     Ok(())
 }
 
-fn drop_game_posture_copies(conn: &Connection) -> Result<(), EngineError> {
-    // The prompt assembler stamps world posture as the sole owner; nothing
-    // reads the per-game copies.
-    if column_exists(conn, "games", "narrative_perspective") {
-        exec(conn, "ALTER TABLE games DROP COLUMN narrative_perspective")?;
-    }
-    if column_exists(conn, "games", "narrative_tense") {
-        exec(conn, "ALTER TABLE games DROP COLUMN narrative_tense")?;
-    }
-
-    Ok(())
-}
-
 fn split_swipe_replay_into_columns(conn: &Connection) -> Result<(), EngineError> {
-    // A corrupt v15 replay blob degraded the generation to a plain Retry at parse
+    // A corrupt replay blob degraded the generation to a plain Retry at parse
     // time, so the backfill skips non-JSON values. Producers never set
     // impersonate_direction and guide together; the impersonate direction wins.
     if !column_exists(conn, "message_swipes", "impersonated") {
@@ -688,9 +650,9 @@ fn split_swipe_replay_into_columns(conn: &Connection) -> Result<(), EngineError>
 }
 
 fn restore_game_posture_copies(conn: &Connection) -> Result<(), EngineError> {
-    // Step 21 dropped these columns as write-only. The narration path reads
-    // posture from the game again, so the copies are live data.
-    // jscpd:ignore-start the same two columns as step 19, which step 21 dropped
+    // A database that ran the retired step 21 has no per-game copies of the posture. The
+    // narration path reads posture from the game, so the copies are live data.
+    // jscpd:ignore-start the same two columns as step 19
     if !column_exists(conn, "games", "narrative_perspective") {
         exec(
             conn,
@@ -718,7 +680,6 @@ fn restore_game_posture_copies(conn: &Connection) -> Result<(), EngineError> {
 }
 
 fn add_options_autogeneration(conn: &Connection) -> Result<(), EngineError> {
-    // The options preset id is mode-agnostic; games inherit a copy from settings at creation.
     if !column_exists(conn, "worlds", "options_always_on") {
         exec(
             conn,
@@ -789,9 +750,6 @@ fn add_game_display_name(conn: &Connection) -> Result<(), EngineError> {
 }
 
 // jscpd:ignore-start a frozen copy of the domain rule: it must not follow later changes to that rule
-/// `Redmist Estate_2026-09-29_1` becomes `Redmist Estate — 29 Sep 2026 (1)`; a name
-/// of any other shape stays as it is. This copy is frozen: a step that ran must
-/// not change when the domain rule for display names changes.
 fn display_name_as_of_step_25(stable_name: &str) -> String {
     let Some((stem, ordinal)) = stable_name.rsplit_once('_') else {
         return stable_name.to_string();
@@ -810,8 +768,6 @@ fn display_name_as_of_step_25(stable_name: &str) -> String {
 // jscpd:ignore-end
 
 fn split_swipe_steering_instruction(conn: &Connection) -> Result<(), EngineError> {
-    // The `impersonated` flag picks the owner column, so no row ends up with
-    // both. The old column is dropped after the UPDATE, so it runs at most once.
     if !column_exists(conn, "message_swipes", "guide_text") {
         exec(
             conn,

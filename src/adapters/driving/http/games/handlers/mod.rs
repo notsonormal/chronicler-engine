@@ -8,6 +8,3 @@ pub use self::games::{
     update_game_posture_handler, update_game_presets_handler, CreateGameForm, GameModeForm,
     GamePostureForm, GamePresetsForm, RenameGameForm,
 };
-
-#[cfg(test)]
-mod games_tests;

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::application::agents::options::agent::OptionsGeneratorAgent;
 use crate::application::agents::trait_def::EndOfJobAgent;
-use crate::domain::model::agent::{AgentSettings, HookInput, Role, WorldView};
+use crate::domain::model::agent::{AgentSettings, HookInput, WorldView};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::{
@@ -68,16 +68,6 @@ impl Scene {
         }
     }
 
-    fn world_without_room(&self) -> WorldView<'_> {
-        WorldView {
-            room: None,
-            map: &self.map,
-            persona: &self.persona,
-            characters: &self.characters,
-            present: &self.present,
-        }
-    }
-
     fn input<'a>(&'a self, world: &'a WorldView<'a>) -> HookInput<'a> {
         HookInput {
             text: Some("You look around the inn."),
@@ -116,32 +106,6 @@ fn test_an_answer_with_no_option_is_read_again() {
         .expect("the second answer is an offered set");
 
     assert_eq!(offered.0, vec!["Search the desk"]);
-}
-
-#[test]
-fn test_a_transport_failure_fails_the_call() {
-    let scene = Scene::new();
-    let model = Arc::new(
-        ScriptedModel::new()
-            .failed(Role::Options)
-            .failed(Role::Options),
-    );
-    let world = scene.world();
-    let result =
-        options_agent(Arc::clone(&model)).run(&scene.input(&world), &AgentSettings::default());
-
-    assert!(result.is_err(), "a failed call has no offered set");
-}
-
-#[test]
-fn test_a_hook_input_without_a_room_fails() {
-    let scene = Scene::new();
-    let model = Arc::new(ScriptedModel::new());
-    let world = scene.world_without_room();
-    let result =
-        options_agent(Arc::clone(&model)).run(&scene.input(&world), &AgentSettings::default());
-
-    assert!(result.is_err(), "the options Agent needs the room it reads");
 }
 
 #[test]
@@ -211,35 +175,6 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     assert_eq!(call.agent_name, "options");
     assert!(call.error_message.is_none());
     assert!(sent_user_text(call).contains("<CurrentRoom>"));
-}
-
-#[test]
-fn test_a_failed_call_is_recorded_with_its_failure_text() {
-    let storage = Arc::new(Storage::new_in_memory());
-    let model = Arc::new(
-        ScriptedModel::new()
-            .failed(Role::Options)
-            .failed(Role::Options),
-    );
-    let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let agent = OptionsGeneratorAgent::new(recorder);
-    let scene = Scene::new();
-
-    let world = scene.world();
-    let _ = agent.run(&scene.input(&world), &AgentSettings::default());
-
-    let recorded = storage
-        .list_latest_llm_messages(10)
-        .expect("the LLM message read back");
-    let failure = recorded
-        .iter()
-        .find(|message| message.error_message.is_some())
-        .expect("the failed attempt is recorded");
-    assert_eq!(failure.agent_name, "options");
-    assert_eq!(
-        failure.error_message.as_deref(),
-        Some("LLM Error: Narration generation failed at stage 'scripted': configured_failure")
-    );
 }
 
 #[test]

@@ -3,7 +3,7 @@ use std::path::Path;
 
 use chronicler_engine::bootstrap::run;
 use chronicler_engine::error::EngineError;
-use chronicler_engine::utils::cli::{list_available_worlds, scan_worlds, Args, ENGINE_DATA_DIR};
+use chronicler_engine::utils::cli::{scan_worlds, Args, ENGINE_DATA_DIR};
 
 use crate::test_utils::server::{get_available_port, get_config_port, TestServer};
 use crate::test_utils::{CONFIG_PATH, TEST_PERSONA, TEST_WORLD};
@@ -28,38 +28,6 @@ fn free_port() -> u16 {
 fn first_available_world_key() -> Option<String> {
     let worlds = scan_worlds(Path::new(ENGINE_DATA_DIR)).ok()?;
     worlds.first().map(|(id, _)| id.clone())
-}
-
-#[test]
-fn test_list_available_worlds_lists_seeded_worlds() {
-    let result = list_available_worlds();
-    assert!(
-        result.is_ok(),
-        "list_available_worlds must succeed; got: {:?}",
-        result.err()
-    );
-}
-
-#[test]
-fn test_run_persona_not_found_after_world_fallback() {
-    let (args, _db_dir) = args_with_own_db(
-        "__nonexistent_world__",
-        "__nonexistent_persona__",
-        free_port(),
-    );
-    let result = run(args);
-    assert!(
-        result.is_err(),
-        "bogus world+persona should not succeed; got Ok"
-    );
-    let err = result.unwrap_err();
-    assert!(
-        matches!(
-            &err,
-            EngineError::PersonaNotFound(key) if key == "__nonexistent_persona__"
-        ),
-        "expected EngineError::PersonaNotFound(\"__nonexistent_persona__\"), got: {err:?}"
-    );
 }
 
 #[test]

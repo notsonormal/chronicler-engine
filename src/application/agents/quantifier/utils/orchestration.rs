@@ -139,7 +139,7 @@ pub(crate) fn process_quantifier_result(
     }
 }
 
-pub(crate) fn static_character_result(
+fn static_character_result(
     world: &crate::domain::model::agent::WorldView<'_>,
     movement: MovementParseResult,
 ) -> QuantifierReading {

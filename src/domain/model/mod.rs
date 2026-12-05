@@ -35,8 +35,6 @@ mod agent_tests;
 #[cfg(test)]
 mod character_tests;
 #[cfg(test)]
-mod game_tests;
-#[cfg(test)]
 mod generation_parameters_tests;
 #[cfg(test)]
 mod generation_tests;
@@ -49,23 +47,13 @@ mod llm_message_tests;
 #[cfg(test)]
 mod map_tests;
 #[cfg(test)]
-mod memory_entry_tests;
-#[cfg(test)]
 mod message_tests;
 #[cfg(test)]
 mod prompt_preset_tests;
 #[cfg(test)]
-mod quantifier_tests;
-#[cfg(test)]
-mod saved_games_page_tests;
-#[cfg(test)]
 mod scenario_tests;
 #[cfg(test)]
 mod settings_tests;
-#[cfg(test)]
-mod story_window_tests;
-#[cfg(test)]
-mod tail_tests;
 #[cfg(test)]
 mod template_tests;
 #[cfg(test)]

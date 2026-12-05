@@ -34,7 +34,6 @@ impl DbCharacterSheet {
         })
     }
 
-    /// An empty stored summary or image reads as none.
     pub fn to_sheet(&self) -> CharacterSheet {
         CharacterSheet {
             name: self.name.clone(),
@@ -57,8 +56,6 @@ pub struct DbCharacter {
     pub inventory: String,     // JSON: Vec<String>
     pub triggers: String,      // JSON: Vec<Trigger>
     pub relationships: String, // JSON: Vec<Relationship>
-    pub created_at: String,
-    pub updated_at: String,
 }
 
 impl DbCharacter {
@@ -73,8 +70,6 @@ impl DbCharacter {
             inventory: row.get(AFTER_SHEET)?,
             triggers: row.get(AFTER_SHEET + 1)?,
             relationships: row.get(AFTER_SHEET + 2)?,
-            created_at: row.get(AFTER_SHEET + 3)?,
-            updated_at: row.get(AFTER_SHEET + 4)?,
         })
     }
 

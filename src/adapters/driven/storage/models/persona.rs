@@ -9,8 +9,6 @@ pub struct DbPersona {
     pub key: String,
     pub sheet: DbCharacterSheet,
     pub inventory: String, // JSON: Vec<String>
-    pub created_at: String,
-    pub updated_at: String,
 }
 
 impl DbPersona {
@@ -22,8 +20,6 @@ impl DbPersona {
             key: row.get(1)?,
             sheet: DbCharacterSheet::from_row(row, SHEET_START)?,
             inventory: row.get(AFTER_SHEET)?,
-            created_at: row.get(AFTER_SHEET + 1)?,
-            updated_at: row.get(AFTER_SHEET + 2)?,
         })
     }
 

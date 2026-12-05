@@ -13,7 +13,7 @@ Create a task list (using `TaskCreate`) for all these steps.
 5. When the scope changes production code in `src/`, start one mutation run now: `python build.py mutants start` (with `--base <parent>` when the scope is committed work on a branch). It returns at once and runs detached; the steps below go on meanwhile. One run per effort, started after the last review fix. If a later step changes `src/`, start the run again. A scope with no production change prints a no-run and needs nothing more.
 6. Run the full gate once, here: `python build.py`. All tests must pass, including tests whose failure seems unrelated to the changes.
 7. Run `/retro` (`.agents/skills/retro/SKILL.md`) on this session and on each subagent session (find them with `session_list`). Add new tickets to the retro bucket (`work/wayfinder-maps/retro-issue-bucket/map.md` says how to file one), or amend existing ones. Read `/wayfinder` (`.agents/skills/wayfinder/SKILL.md`) first for the ticket format.
-8. Once `python build.py mutants status` reports the run ended, handle its end state, its survivors and its timeouts as `docs/diataxis/reference/coding_standards/guardrails.md` §Mutation Testing says. The effort is not done while a survivor or a timeout has neither a test nor an `[[accepted]]` entry. If you added tests, run `python build.py --no-browser` once more.
+8. Once `python build.py mutants status` reports the run ended, handle its end state, its survivors and its timeouts as `docs/diataxis/reference/coding_standards/guardrails.md` §Mutation Testing says. Do not wait for the run to commit the effort: the tests and `[[accepted]]` entries go in a follow-up commit. If you added tests, run `python build.py --no-browser` once more.
 
 ## Slice mode
 

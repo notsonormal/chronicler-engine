@@ -6,11 +6,11 @@ Write docs in Simplified Technical English. Vale and `scripts/validate_docs.py` 
 
 There are three documentation layers:
 
-1. The code and the unit tests (`src/`)
+1. The code (`src/`)
 2. The integration tests (`tests/`) and the specs (`docs/specs`)
 3. The Diátaxis docs (`docs/diataxis`)
 
-The code and the unit tests are the most accurate record of how the application works. The specs describe the behaviour a client observes through HTTP and the browser, and the integration tests enforce them.
+The code is the most accurate record of how the application works. `tests/STRATEGY.md` §Where a test goes says what the unit tests in `src/` cover. The specs describe the behaviour a client observes through HTTP and the browser, and the integration tests enforce them.
 
 The code and the specs are the complete record. The Diátaxis docs are selective: they carry what the code, tests and specs cannot.
 

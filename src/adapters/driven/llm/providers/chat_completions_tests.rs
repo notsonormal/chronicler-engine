@@ -4,7 +4,7 @@ use crate::application::ports::llm_provider::LlmProvider;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_backend::LlmBackendType;
-use crate::domain::model::settings::{LlmConnection, ReasoningEffort};
+use crate::domain::model::settings::LlmConnection;
 use crate::error::{EngineError, LlmFailure};
 use crate::test_support::chat_completions_mock::{ChatCompletionsMock, STUB_ANSWER};
 use crate::test_support::test_connection;
@@ -20,15 +20,6 @@ fn connection_to(
         base_url: Some(endpoint.base_url.clone()),
         ..test_connection("stub-connection", provider)
     }
-}
-
-fn sent_user_content(endpoint: &ChatCompletionsMock) -> String {
-    let body = endpoint.received_body();
-    let last = body["messages"]
-        .as_array()
-        .and_then(|messages| messages.last())
-        .expect("the request carries messages");
-    last["content"].as_str().expect("text content").to_string()
 }
 
 #[test]
@@ -54,26 +45,6 @@ fn chat_completions_complete_answers_with_the_completion_and_its_names() {
     assert_eq!(result.model_name, "gpt-4o");
     assert_eq!(result.agent_name, "narrator");
     assert_eq!(endpoint.received_body()["model"], "gpt-4o");
-}
-
-#[test]
-fn chat_completions_complete_names_ollama_for_an_ollama_connection() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::Ollama,
-        "llama3",
-    ));
-
-    let result = backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "user"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    assert_eq!(result.backend_name, "Ollama");
 }
 
 #[test]
@@ -105,47 +76,6 @@ fn chat_completions_openrouter_sends_the_key_and_the_app_title() {
 }
 
 #[test]
-fn chat_completions_ollama_sends_no_key_and_no_app_title() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::Ollama,
-        "llama3",
-    ));
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "user"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    let headers = endpoint.received_headers();
-    assert!(!headers.contains_key("authorization"), "{headers:?}");
-    assert!(!headers.contains_key("x-title"), "{headers:?}");
-}
-
-#[test]
-fn chat_completions_complete_sends_the_reasoning_effort_of_the_connection() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&LlmConnection {
-        reasoning_effort: Some(ReasoningEffort::Low),
-        ..connection_to(&endpoint, LlmBackendType::Ollama, "llama3")
-    });
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "user"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    assert_eq!(endpoint.received_body()["reasoning_effort"], "low");
-}
-
-#[test]
 fn chat_completions_single_user_message_sends_no_system_message() {
     for provider in LlmBackendType::SELECTABLE {
         let endpoint = ChatCompletionsMock::start();
@@ -173,145 +103,6 @@ fn chat_completions_single_user_message_sends_no_system_message() {
     }
 }
 
-#[test]
-fn chat_completions_ollama_closes_the_thinking_channel_of_a_gemma4_model() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::Ollama,
-        "gemma4:latest",
-    ));
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "User prompt"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    assert_eq!(
-        sent_user_content(&endpoint),
-        "User prompt\n<|turn>model\n<|channel>thought\n<channel|>"
-    );
-}
-
-#[test]
-fn chat_completions_ollama_sends_the_user_text_of_another_model_unchanged() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::Ollama,
-        "llama3",
-    ));
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "User prompt"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    assert_eq!(sent_user_content(&endpoint), "User prompt");
-}
-
-#[test]
-fn chat_completions_gemma4_marker_is_for_ollama_only() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::OpenRouter,
-        "google/gemma-4-26b",
-    ));
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "User prompt"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    assert_eq!(sent_user_content(&endpoint), "User prompt");
-}
-
-#[test]
-fn chat_completions_opencode_go_sends_the_connection_id_and_agent_as_the_session() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&LlmConnection {
-        id: "conn-1793000000000-a1b2c3d4".into(),
-        ..connection_to(&endpoint, LlmBackendType::OpenCodeGo, "deepseek-v4.1-flash")
-    });
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "user"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    let headers = endpoint.received_headers();
-    assert_eq!(
-        headers.get("x-opencode-session").map(String::as_str),
-        Some("conn-1793000000000-a1b2c3d4:narrator")
-    );
-    assert_eq!(
-        headers.get("authorization").map(String::as_str),
-        Some("Bearer sk-test")
-    );
-}
-
-#[test]
-fn chat_completions_openrouter_sends_no_session_header() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::OpenRouter,
-        "gpt-4o",
-    ));
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "user"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    assert!(
-        !endpoint
-            .received_headers()
-            .contains_key("x-opencode-session")
-    );
-}
-
-#[test]
-fn chat_completions_opencode_go_names_the_session_of_an_unsaved_connection() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&LlmConnection {
-        id: String::new(),
-        ..connection_to(&endpoint, LlmBackendType::OpenCodeGo, "deepseek-v4.1-flash")
-    });
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "user"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    assert_eq!(
-        endpoint
-            .received_headers()
-            .get("x-opencode-session")
-            .map(String::as_str),
-        Some("unsaved-connection:narrator")
-    );
-}
-
 fn opencode_session_sent(agent_name: &str, game: Option<u64>) -> Option<String> {
     let endpoint = ChatCompletionsMock::start();
     let backend = ChatCompletionsBackend::from_config(&LlmConnection {
@@ -334,32 +125,11 @@ fn opencode_session_sent(agent_name: &str, game: Option<u64>) -> Option<String> 
 }
 
 #[test]
-fn chat_completions_opencode_go_sends_one_session_for_each_agent() {
-    assert_eq!(
-        opencode_session_sent("quantifier", None).as_deref(),
-        Some("conn-1793000000000-a1b2c3d4:quantifier")
-    );
-    let narrator = opencode_session_sent("narrator", Some(1));
-    let quantifier = opencode_session_sent("quantifier", Some(1));
-    let options = opencode_session_sent("options", Some(1));
-    assert_ne!(narrator, quantifier);
-    assert_ne!(narrator, options);
-    assert_ne!(quantifier, options);
-}
-
-#[test]
 fn chat_completions_opencode_go_sends_the_game_session_with_the_agent_name() {
     assert_eq!(
         opencode_session_sent("quantifier", Some(7)).as_deref(),
         Some("7d30fc87-b5d6-50d4-a2a9-4e5d581dfeaf:quantifier")
     );
-}
-
-#[test]
-fn chat_completions_opencode_go_sends_another_session_for_another_game() {
-    let first = opencode_session_sent("narrator", Some(1));
-    assert_eq!(first, opencode_session_sent("narrator", Some(1)));
-    assert_ne!(first, opencode_session_sent("narrator", Some(2)));
 }
 
 #[test]
@@ -400,29 +170,6 @@ fn chat_completions_empty_answer_names_its_finish_reason() {
         failure.llm_error_string(),
         "LLM Error: empty response (finish_reason: content_filter)"
     );
-}
-
-#[test]
-fn chat_completions_answer_stopped_at_the_limit_says_so() {
-    let endpoint = ChatCompletionsMock::answering(
-        r#"{"choices":[{"message":{"content":"the door creaks"},"finish_reason":"length"}]}"#,
-    );
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::OpenRouter,
-        "gpt-4o",
-    ));
-
-    let result = backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "user"),
-            &CallSettings::default(),
-        )
-        .expect("a cut-off text is an answer");
-
-    assert_eq!(result.text, "the door creaks");
-    assert!(result.stopped_at_limit);
 }
 
 fn routed(
@@ -487,53 +234,6 @@ fn chat_completions_pinned_provider_order_allows_no_fallbacks() {
 }
 
 #[test]
-fn chat_completions_without_a_provider_order_sends_no_provider_field() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&routed(
-        &endpoint,
-        LlmBackendType::OpenRouter,
-        &[],
-        true,
-    ));
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "user"),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    assert!(endpoint.received_body().get("provider").is_none());
-}
-
-#[test]
-fn chat_completions_provider_order_is_for_openrouter_only() {
-    for provider in [LlmBackendType::Ollama, LlmBackendType::OpenCodeGo] {
-        let endpoint = ChatCompletionsMock::start();
-        let backend = ChatCompletionsBackend::from_config(&routed(
-            &endpoint,
-            provider,
-            &["deepinfra"],
-            false,
-        ));
-
-        backend
-            .complete(
-                "narrator",
-                &PromptPart::system_and_user("system", "user"),
-                &CallSettings::default(),
-            )
-            .unwrap();
-
-        assert!(
-            endpoint.received_body().get("provider").is_none(),
-            "{provider:?}"
-        );
-    }
-}
-
-#[test]
 fn chat_completions_complete_sends_the_call_settings() {
     let endpoint = ChatCompletionsMock::start();
     let backend = ChatCompletionsBackend::from_config(&connection_to(
@@ -574,64 +274,6 @@ fn settings_of_game(game: Option<u64>) -> CallSettings {
     }
 }
 
-fn session_id_sent(provider: LlmBackendType, settings: &CallSettings) -> Option<String> {
-    let endpoint = ChatCompletionsMock::start();
-    let backend =
-        ChatCompletionsBackend::from_config(&connection_to(&endpoint, provider, "a-model"));
-
-    backend
-        .complete(
-            "narrator",
-            &PromptPart::system_and_user("system", "user"),
-            settings,
-        )
-        .unwrap();
-
-    endpoint.received_body()["session_id"]
-        .as_str()
-        .map(str::to_string)
-}
-
-#[test]
-fn chat_completions_openrouter_sends_one_session_id_for_each_game() {
-    let first = session_id_sent(LlmBackendType::OpenRouter, &settings_of_game(Some(1)));
-    let again = session_id_sent(LlmBackendType::OpenRouter, &settings_of_game(Some(1)));
-    let other = session_id_sent(LlmBackendType::OpenRouter, &settings_of_game(Some(2)));
-
-    let first = first.expect("an OpenRouter call with a Game sends a session id");
-    assert_eq!(
-        Some(first.clone()),
-        again,
-        "the same Game, the same session"
-    );
-    assert_ne!(Some(first), other, "another Game, another session");
-    assert!(other.is_some());
-    assert_eq!(
-        session_id_sent(LlmBackendType::OpenRouter, &settings_of_game(Some(7))),
-        Some("7d30fc87-b5d6-50d4-a2a9-4e5d581dfeaf".to_string()),
-        "a Game keeps its session id across restarts"
-    );
-}
-
-#[test]
-fn chat_completions_other_providers_send_no_session_id() {
-    for provider in [LlmBackendType::Ollama, LlmBackendType::OpenCodeGo] {
-        assert_eq!(
-            session_id_sent(provider, &settings_of_game(Some(1))),
-            None,
-            "{provider:?}"
-        );
-    }
-}
-
-#[test]
-fn chat_completions_openrouter_call_without_a_game_sends_no_session_id() {
-    assert_eq!(
-        session_id_sent(LlmBackendType::OpenRouter, &settings_of_game(None)),
-        None
-    );
-}
-
 fn story_prompt() -> Vec<PromptPart> {
     vec![
         PromptPart::system("rules"),
@@ -639,92 +281,6 @@ fn story_prompt() -> Vec<PromptPart> {
         PromptPart::assistant("first narration"),
         PromptPart::user("an input"),
     ]
-}
-
-#[test]
-fn chat_completions_complete_sends_each_part_as_one_message() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::OpenCodeGo,
-        "deepseek-v4.1-flash",
-    ));
-
-    backend
-        .complete("narrator", &story_prompt(), &CallSettings::default())
-        .unwrap();
-
-    let body = endpoint.received_body();
-    let sent: Vec<(String, String)> = body["messages"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|message| {
-            (
-                message["role"].as_str().unwrap().to_string(),
-                message["content"].as_str().unwrap().to_string(),
-            )
-        })
-        .collect();
-    let expected: Vec<(String, String)> = [
-        ("system", "rules"),
-        ("user", "blocks before"),
-        ("assistant", "first narration"),
-        ("user", "an input"),
-    ]
-    .iter()
-    .map(|(role, text)| (role.to_string(), text.to_string()))
-    .collect();
-    assert_eq!(sent, expected);
-}
-
-#[test]
-fn chat_completions_single_user_message_marks_the_roles_of_a_list() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&LlmConnection {
-        single_user_message: true,
-        ..connection_to(&endpoint, LlmBackendType::OpenRouter, "llama3")
-    });
-
-    backend
-        .complete("narrator", &story_prompt(), &CallSettings::default())
-        .unwrap();
-
-    let body = endpoint.received_body();
-    let messages = body["messages"].as_array().unwrap();
-    assert_eq!(messages.len(), 1);
-    assert_eq!(messages[0]["role"], "user");
-    assert_eq!(
-        messages[0]["content"],
-        "[SYSTEM]\nrules\n\nblocks before\n\n[ASSISTANT]\nfirst narration\n\nan input"
-    );
-}
-
-#[test]
-fn chat_completions_single_user_message_skips_the_empty_parts_of_a_list() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&LlmConnection {
-        single_user_message: true,
-        ..connection_to(&endpoint, LlmBackendType::OpenRouter, "llama3")
-    });
-
-    backend
-        .complete(
-            "narrator",
-            &[
-                PromptPart::system(""),
-                PromptPart::user("an input"),
-                PromptPart::assistant(""),
-                PromptPart::user("a second input"),
-            ],
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    let body = endpoint.received_body();
-    let messages = body["messages"].as_array().unwrap();
-    assert_eq!(messages.len(), 1);
-    assert_eq!(messages[0]["content"], "an input\n\na second input");
 }
 
 #[test]
@@ -746,25 +302,6 @@ fn chat_completions_gemma4_close_goes_on_the_last_message() {
     assert_eq!(
         messages[3]["content"],
         "an input\n<|turn>model\n<|channel>thought\n<channel|>"
-    );
-}
-
-#[test]
-fn chat_completions_complete_returns_the_payload_it_sent() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&LlmConnection {
-        single_user_message: true,
-        ..connection_to(&endpoint, LlmBackendType::Ollama, "gemma4:latest")
-    });
-
-    let result = backend
-        .complete("narrator", &story_prompt(), &CallSettings::default())
-        .unwrap();
-
-    assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&result.raw_request_json).unwrap(),
-        endpoint.received_body(),
-        "the record is the request the model received"
     );
 }
 

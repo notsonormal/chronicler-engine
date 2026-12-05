@@ -7,6 +7,3 @@ pub use self::worlds::{
     new_world_form_handler, update_world_handler, update_world_posture_handler, WorldForm,
     WorldPostureForm,
 };
-
-#[cfg(test)]
-mod worlds_tests;

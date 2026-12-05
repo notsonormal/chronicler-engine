@@ -16,6 +16,8 @@ The one wiki of this repo. Each page is listed here with a link and a one-line s
 
 - [Build output, worktrees and databases outside the checkout](build-output-outside-the-checkout.md): on 2026-11-29 worktrees moved to `/workspace/worktrees/`, named target dirs gave way to a `--db` flag, and the build output left the checkout.
 
+- [The compaction method: pi-blackhole kept after a three-way trial](compaction-method-pi-blackhole.md): on 2026-12-03 an offline trial on 10 real compactions scored blackhole 71%, pi's default 53% and pi-vcc 28%, so blackhole stayed.
+
 - [The integration test roots stay separate binaries](integration-test-roots-stay-separate.md): on 2026-11-29 a merge measured 2.2 s faster on the full test build and 0.8 s slower on the narrow loop, so it did not happen.
 
 ## Practices
