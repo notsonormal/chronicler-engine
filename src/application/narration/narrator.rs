@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::prompting::token_budget::TokenBudget;
+use crate::application::prompting::token_budget::{
+    TokenBudget, CHARS_PER_TOKEN, NEXT_INPUT_RESERVE_TOKENS,
+};
 use crate::application::prompting::{
     AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, ReservedCut,
 };
@@ -17,7 +19,7 @@ use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
-use crate::domain::model::state::message_types::{MessageType, StoryRow};
+use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
 use crate::domain::model::tail::Tail;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
@@ -82,6 +84,22 @@ impl NarrationLoad {
 
     pub fn cast(&self) -> Cast {
         Cast::new(&self.persona.sheet.name, &self.all_characters)
+    }
+
+    /// The typed Input of a Narration that the write ahead plans before the player
+    /// types it, as the Message `id`. The cut reads an Input only through its size, so
+    /// the text is filler of `NEXT_INPUT_RESERVE_TOKENS`.
+    pub fn stand_in_input(id: u64) -> StoryRow {
+        StoryRow {
+            id,
+            kind: MessageKind::TypedInput,
+            message_type: MessageType::Input,
+            timestamp: chrono::Utc::now(),
+            text: "x".repeat(NEXT_INPUT_RESERVE_TOKENS * CHARS_PER_TOKEN),
+            event_header: None,
+            swipe_count: 1,
+            active_swipe_index: 0,
+        }
     }
 }
 

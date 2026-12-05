@@ -17,6 +17,7 @@ use crate::application::generation::gate::{
 use crate::application::autoplay::pause::AutoplayPause;
 use crate::application::generation::job_tasks::JobTasks;
 use crate::application::narration::narrator::{NarrationLoad, NarrationValues, Narrator};
+use crate::application::prompting::ReservedCut;
 use crate::application::prompting::token_budget::{
     TokenBudget, MEMORY_WRITER_ANSWER_TOKENS, MEMORY_WRITER_CALL_TOKENS,
 };
@@ -25,7 +26,9 @@ use crate::domain::model::agent::{
 };
 use crate::domain::model::game::{Game, GameId};
 use crate::domain::model::generation_parameters::CallSettings;
-use crate::domain::model::generation::{GenerationOrder, JobPlan, JobRequest, OptionsRun, Place};
+use crate::domain::model::generation::{
+    GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, Place,
+};
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
@@ -63,6 +66,20 @@ pub enum JobEnd {
 struct CallPlan {
     settings: CallSettings,
     budget: TokenBudget,
+}
+
+#[derive(Clone, Copy)]
+enum EntriesLand {
+    /// In the transaction of the text that the narrate step goes on to save.
+    WithTheText,
+    /// At once, in a Swipe the Job saved, after the entries it holds.
+    InSavedSwipe(SwipeAt),
+}
+
+#[derive(Default)]
+struct SavedTexts {
+    narration: bool,
+    last: Option<SwipeAt>,
 }
 
 pub struct Job {
@@ -145,24 +162,25 @@ impl Job {
 
     /// A step that fails ends the Job, and every transaction that landed before it
     /// stays. The Options run follows a Narration that was saved, whatever failed
-    /// after it except a moved entry.
+    /// after it except a moved entry. The write ahead runs last, after no failure, so
+    /// a failure line shows at once and the plan reads the story the Job leaves.
     fn run(&self, plan: JobPlan) -> JobEnd {
         let JobPlan {
             mut input,
             first,
             options,
         } = plan;
-        let mut narration_saved = false;
+        let mut saved = SavedTexts::default();
         let mut failure = None;
         let mut next = first;
         while let Some(order) = next.take() {
-            match self.generate(&order, input.take().as_deref(), &mut narration_saved) {
+            match self.generate(&order, input.take().as_deref(), &mut saved) {
                 Ok(event) => next = event,
                 Err(error) => failure = Some(error.of_generation(order.kind())),
             }
         }
         let entry_moved = matches!(failure, Some(JobFailure::EntryMoved));
-        if options.follows(narration_saved, entry_moved) {
+        if options.follows(saved.narration, entry_moved) {
             if let Err(error) = self.options_step(options) {
                 match failure {
                     None => failure = Some(error),
@@ -172,6 +190,9 @@ impl Job {
                     ),
                 }
             }
+        }
+        if let (None, Some(at)) = (&failure, saved.last) {
+            failure = self.write_ahead(at).err();
         }
         self.end(failure)
     }
@@ -183,7 +204,7 @@ impl Job {
         &self,
         order: &GenerationOrder,
         input: Option<&str>,
-        narration_saved: &mut bool,
+        saved_texts: &mut SavedTexts,
     ) -> Result<Option<GenerationOrder>, JobFailure> {
         let kind = order.kind();
         let step = kind.step();
@@ -201,7 +222,8 @@ impl Job {
             self.save_text(order, text.clone(), &memory_entries)
         })?;
         let at = saved.at();
-        *narration_saved |= kind.saves_a_narration();
+        saved_texts.narration |= kind.saves_a_narration();
+        saved_texts.last = Some(at);
 
         if !order.is_analysed() {
             return Ok(None);
@@ -330,8 +352,9 @@ impl Job {
         })
     }
 
-    /// The writer is best effort: a Connection that cannot make the call settings writes
-    /// no call, and the Job narrates with the entries it has.
+    /// The writer before the narrator call writes what the write ahead of the Job before
+    /// left uncovered. Its entries land with the text, and the step goes back to the
+    /// generation's own for the narrator call.
     fn write_story_memory(
         &self,
         kind: Kind,
@@ -340,19 +363,39 @@ impl Job {
         previous_entry: Option<&MemoryEntry>,
         cast: &Cast,
     ) -> Result<Vec<MemoryEntry>, JobFailure> {
-        let mut written = Vec::new();
-        if !leaving_calls.is_empty() {
-            match self.story_memory_call(settings) {
-                Ok(call) => {
-                    written = self.run_writer_calls(leaving_calls, &call, previous_entry, cast)?;
-                }
-                Err(error) => tracing::warn!(
-                    "The Connection of the story memory writer gives no call settings: {error}"
-                ),
-            }
-        }
+        let written = self.write_entries(
+            settings,
+            leaving_calls,
+            previous_entry,
+            cast,
+            EntriesLand::WithTheText,
+        )?;
         self.writer.step(kind.step())?;
         Ok(written)
+    }
+
+    /// The writer is best effort: a Connection that cannot make the call settings writes
+    /// no call, and the Job goes on with the entries it has.
+    fn write_entries(
+        &self,
+        settings: &AppSettings,
+        leaving_calls: &[LeavingMessages],
+        previous_entry: Option<&MemoryEntry>,
+        cast: &Cast,
+        land: EntriesLand,
+    ) -> Result<Vec<MemoryEntry>, JobFailure> {
+        if leaving_calls.is_empty() {
+            return Ok(Vec::new());
+        }
+        match self.story_memory_call(settings) {
+            Ok(call) => self.run_writer_calls(leaving_calls, &call, previous_entry, cast, land),
+            Err(error) => {
+                tracing::warn!(
+                    "The Connection of the story memory writer gives no call settings: {error}"
+                );
+                Ok(Vec::new())
+            }
+        }
     }
 
     /// Each later call reads the last entry of the call before. A failed call ends the
@@ -364,6 +407,7 @@ impl Job {
         call: &CallSettings,
         previous_entry: Option<&MemoryEntry>,
         cast: &Cast,
+        land: EntriesLand,
     ) -> Result<Vec<MemoryEntry>, JobFailure> {
         let mut written: Vec<MemoryEntry> = Vec::new();
         for leaving in leaving_calls {
@@ -371,7 +415,12 @@ impl Job {
             let hook_input =
                 StoryMemoryHookInput::new(written.last().or(previous_entry), cast, *leaving);
             match self.story_memory_writer.run(&hook_input, call) {
-                Ok(entries) => written.extend(entries),
+                Ok(entries) => {
+                    if let EntriesLand::InSavedSwipe(at) = land {
+                        self.writer.save_memory_entries(at, &entries)?;
+                    }
+                    written.extend(entries);
+                }
                 Err(error) => {
                     tracing::warn!("Agent {} failed: {error}", self.story_memory_writer.name());
                     break;
@@ -379,6 +428,95 @@ impl Job {
             }
         }
         Ok(written)
+    }
+
+    /// The write ahead is best effort, as the writer is: what it leaves uncovered, the
+    /// writer before the next narrator call writes. So a failed read or save ends it
+    /// with no failure line under the saved text, and only a moved entry ends the Job.
+    fn write_ahead(&self, at: SwipeAt) -> Result<(), JobFailure> {
+        match self.write_ahead_of_the_next_cut(at) {
+            Err(JobFailure::Line(line)) => {
+                tracing::warn!(
+                    "job {}: the write ahead ended: {line:?}",
+                    self.writer.job_id()
+                );
+                Ok(())
+            }
+            other => other,
+        }
+    }
+
+    /// Plans the cut of each narrator call that the next Job may make, and writes the
+    /// entries of the Messages that the longest drop takes and no entry covers. Each
+    /// call's entries land at once in the Swipe `at`.
+    fn write_ahead_of_the_next_cut(&self, at: SwipeAt) -> Result<(), JobFailure> {
+        let tail = self.tail()?;
+        let candidates = NextCall::candidates(&tail);
+        let Some(first) = candidates.first() else {
+            return Ok(());
+        };
+        let game = self.game_row()?;
+        let settings = Self::read(Record::Settings, self.storage.get_settings())?;
+        // Every candidate places a new Message after the same Swipe, so one load serves
+        // the plans of them all.
+        let load = self.load_narration(
+            &first.order_after(&tail),
+            game.narrative_perspective,
+            game.narrative_tense,
+        )?;
+
+        let mut longest: Option<ReservedCut> = None;
+        for next in candidates {
+            let generation = next.order_after(&tail).generation;
+            let preset = Self::read(
+                Record::Preset,
+                self.presets.chosen_preset(&game, next.preset_type()),
+            )?;
+            let call = self.call_plan(&settings, next.preset_type(), &preset)?;
+            let reserved = if next.takes_a_new_input() {
+                let stand_in = NarrationLoad::stand_in_input(tail.last.id + 1);
+                let mut history = load.history.clone();
+                history.push(stand_in.clone());
+                let planned = NarrationValues {
+                    history: &history,
+                    input: Some(&stand_in.text),
+                    ..load.values(None)
+                };
+                self.narrator
+                    .reserve_cut(&generation, &planned, &preset, call.budget)
+            } else {
+                self.narrator
+                    .reserve_cut(&generation, &load.values(None), &preset, call.budget)
+            };
+            let drops_more = longest
+                .as_ref()
+                .is_none_or(|kept| kept.cut().kept_from() < reserved.cut().kept_from());
+            if drops_more {
+                longest = Some(reserved);
+            }
+        }
+        let Some(reserved) = longest else {
+            return Ok(());
+        };
+
+        // The stand-in Input is the last entry of its plan: only the real Messages and
+        // their sizes go to the writer, so no writer prompt holds the stand-in.
+        let real_messages = load.history.len().min(reserved.entry_tokens().len());
+        let leaving_calls = LeavingMessages::writer_calls(
+            &load.history[..real_messages],
+            &reserved.entry_tokens()[..real_messages],
+            reserved.cut(),
+            &load.memory_entries,
+            MEMORY_WRITER_CALL_TOKENS,
+        );
+        self.write_entries(
+            &settings,
+            &leaving_calls,
+            load.memory_entries.last(),
+            &load.cast(),
+            EntriesLand::InSavedSwipe(at),
+        )
+        .map(|_| ())
     }
 
     /// The writer records its call through the Narration slot, so the Connection of

@@ -207,6 +207,16 @@ impl NextCall {
         self.generation().preset_type()
     }
 
+    /// The order the next Job would get: a new Message after the end of the story, as
+    /// `JobPlan::for_request` places a Narration, an Impersonate or a Continue.
+    pub fn order_after(self, tail: &Tail) -> GenerationOrder {
+        GenerationOrder {
+            generation: self.generation(),
+            place: Place::NewMessage,
+            start: tail.current_at(),
+        }
+    }
+
     fn generation(self) -> Generation {
         match self {
             Self::Impersonate => Generation::Impersonate { direction: None },

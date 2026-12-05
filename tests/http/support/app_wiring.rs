@@ -190,11 +190,13 @@ pub const TALE_OF_THE_INN_ENTRIES: &str = r#"{"entries": [{"from": 1, "to": 1, "
 
 pub fn long_story_app(window: Option<u32>) -> (axum::Router, AppState, Arc<Storage>, GameId) {
     // A narrow window cuts the history at one of the two Actions, and the cut
-    // calls the story memory writer.
+    // calls the story memory writer. The Job of that Action then writes ahead for
+    // the next cut, which a window that narrow makes after one more Input.
     let model = Arc::new(
         ScriptedModel::new()
             .turn("First narration.")
             .turn("Second narration.")
+            .story_memory(TALE_OF_THE_INN_ENTRIES)
             .story_memory(TALE_OF_THE_INN_ENTRIES),
     );
     padded_story_app(model, window, 150)

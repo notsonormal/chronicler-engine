@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 
+use crate::application::narration::narrator::NarrationLoad;
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, CHARS_PER_TOKEN, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
     NEXT_INPUT_RESERVE_TOKENS, SAFETY_MARGIN_TOKENS,
@@ -1844,14 +1845,6 @@ fn test_the_story_memory_holds_back_an_entry_whose_first_message_is_kept() {
 /// A Persona Input of the trial's kind, with the curly quotes and dashes a model writes.
 const TYPED_INPUT: &str = "I lean on the counter \u{2014} \u{201c}A room for three nights, if you\u{2019}ve one free,\u{201d} I say, and slide two silver coins across to the innkeeper. ";
 
-fn typed_input_row(id: u64, text: &str) -> StoryRow {
-    StoryRow {
-        id,
-        text: text.to_string(),
-        ..default_story_row(MessageType::Input)
-    }
-}
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
     /// The Input of the next Job is not known when its cut is planned. A stand-in Input
@@ -1865,14 +1858,19 @@ proptest! {
         let story = fixture.history_of(message_count);
         let entries = innkeeper_scene();
         let budget = history_size(CUTTING_HISTORY_TOKENS);
-        let input_chars = NEXT_INPUT_RESERVE_TOKENS * CHARS_PER_TOKEN;
-        let next_id = message_count as u64;
-        let stand_in = "x".repeat(input_chars);
-        let typed: String = TYPED_INPUT.chars().cycle().take(input_chars).collect();
-        let cut_with = |input: &str| {
+        let stand_in = NarrationLoad::stand_in_input(message_count as u64);
+        let typed = StoryRow {
+            text: TYPED_INPUT
+                .chars()
+                .cycle()
+                .take(NEXT_INPUT_RESERVE_TOKENS * CHARS_PER_TOKEN)
+                .collect(),
+            ..stand_in.clone()
+        };
+        let cut_with = |input: &StoryRow| {
             let mut history = story.clone();
-            history.push(typed_input_row(next_id, input));
-            let context = fixture.context(&history, input).with_memory_entries(&entries);
+            history.push(input.clone());
+            let context = fixture.context(&history, &input.text).with_memory_entries(&entries);
             PromptAssembler.reserve_cut(&context, &preset(), &fixture.global_rules, budget)
         };
 
