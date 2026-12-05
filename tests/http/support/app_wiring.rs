@@ -286,7 +286,9 @@ see the flood with my own eyes. If the ford is passable we bring the wagons that
 it is not, we take the marsh path together and nobody walks it alone. I finish my drink, \
 look once at the stranger, and ask Mara whether she trusts him.";
 
-/// A story that fits a history space of 6,000 tokens with the next Input in it.
+pub const NEAR_A_CUT_HISTORY_TOKENS: u32 = 6_000;
+
+/// A story that fits a history space of `NEAR_A_CUT_HISTORY_TOKENS` with the next Input in it.
 /// `NEAR_A_CUT_NARRATION` then brings it so near the space that `INPUT_SHORTER_THAN_THE_STAND_IN`
 /// passes it. The window is wide, so the history size of the Connection alone sets the
 /// space.
@@ -295,7 +297,7 @@ pub fn story_near_a_cut_app(
     data: TestData,
 ) -> (axum::Router, AppState, Arc<Storage>, GameId) {
     let connection = LlmConnection {
-        max_history_tokens: Some(6_000),
+        max_history_tokens: Some(NEAR_A_CUT_HISTORY_TOKENS),
         ..story_connection(Some(131_072))
     };
     padded_story_app_over(model, connection, data, 180)

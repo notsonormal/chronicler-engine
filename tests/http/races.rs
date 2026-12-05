@@ -1366,7 +1366,12 @@ async fn assert_the_held_writer_call_left_no_memory_entry(start: &StopJob, label
             .and_then(|(_, rest)| rest.split_once(' '))
             .map(|(id, _)| id.to_string())
     };
-    let (held, next) = (&writers[0], &writers[1]);
+    let [held, next, ..] = writers.as_slice() else {
+        panic!(
+            "{label}: the held writer call and the next one, got {} calls",
+            writers.len()
+        );
+    };
     assert_eq!(
         first_message(next),
         first_message(held),
