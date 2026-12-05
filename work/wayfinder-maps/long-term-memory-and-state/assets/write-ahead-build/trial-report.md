@@ -19,6 +19,7 @@ Epistemic labels: **known** = read from a pack, `summary.json` or the call recor
 - **known** The write ahead held the Game for 11.00 to 20.06 s after each of the 6 Narrations, 16.23 s median. During that time the story controls wait (Q1 of the plan).
 - **known** No extra small write-ahead call came, of the kind that the phase 3 finding expects (section 4).
 - **known** The cached share of the Narrator-role calls stayed level: 85.5 % in the reference, 85.3 % in the check.
+- **inferred** None of the fault kinds that the check story has more of traces to the write ahead (section 7). By the count alone, the judge rule of the plan fails on kinds 1, 3 and 7.
 - **inferred** Autoplay gains no time. It does not read, so the hold moves the wait from before the Narration to after it. The wall times were 1246 s and 1270 s.
 
 ## 1. Cycles, cuts and writer calls
@@ -114,5 +115,27 @@ The phase 3 finding in the Departures of the plan expects a small writer call on
 - **The screen.** The trials read the call records only. They do not show the three places of the write indicator, or how long Send looks greyed out to a person.
 - **The noise.** This is one trial for each side, on one day. The two stories diverge after the first entries, so the cut points, the entry counts and the entry lengths differ by sampling as well as by build. The wait gap of the cut turns, about 17 s, is far outside the spread of the other turns (90th percentile under 5.3 s on both sides). The 0.2-point cache gap is not.
 - **The other paths.** No Retry, swipe switch, delete, stop or reset ran during a write ahead. No writer call failed, so neither side used a second try or the backup after a failed write ahead.
-- **Story quality.** The judge of the three memory faults and the other fault kinds is a separate step. Its blind story copies keep the history-cut lines and the memory entries that each call saw.
+- **Story quality.** One trial for each side cannot show that the change costs no story quality. Section 7 shows that the faults the check has more of come from other causes.
 - **The removal rule in the check.** The check's list ended just under its space, so the check did not run the removal of the oldest entries. The reference did, at its last cut.
+
+## 7. Story quality: the two blind judges
+
+Each story had one blind judge, by the method of Layout trials ticket 05 and the judge rule of the plan (section 8). The story copies had neutral names: x for the reference and y for the check. Each copy keeps the history-cut lines and the memory entries that each call saw. The two verdicts are kept with the evidence of the tasks that ran them, not in the repo.
+
+| Kind (high confidence in brackets) | Reference | Check |
+|---|---|---|
+| 1. A fact that had left the history | 0 | 3 (0) |
+| 2. No story clock | 3 (2) | 4 (2) |
+| 3. Who knows what | 5 (1) | 9 (6) |
+| 4. Contradiction of a fact in the prompt | 16 (4) | 10 (1) |
+| 5. Our data | 1 (0) | 0 |
+| 6. The short entry of an absent Character | 1 (0) | 0 |
+| 7. Role breaches | 2 findings over 7 entries (1) | 12 entries (0) |
+| 8. The wrong State line (runs) | 13 (12) | 7 (5) |
+| 9. Drift from the card | 2 (0) | 2 (0) |
+
+- **known** The counts are the judges' own, after their check step. I read every kind 1, 3 and 7 finding of both verdicts, and checked a sample of their quotes in the story copies (#5, #52, #111, #142).
+- **known** Kind 1: no finding of the check is high. The memory states the fact partly in one (the letter to Mrs. Alder, #111) and correctly in another (Bernard's monthly trips, #128). The third is a scenery detail that no entry keeps (plane trees that become lindens, #119). The reference judge notes that its story seldom went back to facts older than the history.
+- **known** Kind 3: four of the six high findings of the check are card facts in an Impersonate Input. Julian knows Carla's "heavier threats" (#5), Lisette's decade (#52), Gabriella's home town (#78) and Louise's family business (#96). Three of them come before the first cut at #81, when no prompt held a memory entry. Ticket 12 measured the same leak ("near a decade", 3 of 3 runs with every card), and ticket 26 builds its fix. The other two (#105, #113) are facts that were still in the history.
+- **known** Kind 7: the judges counted in different ways. The reference judge grouped six Narrations that move Julian through a scene change into one finding. The check judge counted each entry. None of the 12 is high, and none involves a memory entry.
+- **inferred** The rises of kinds 1, 3 and 7 come from the stories, the card leak and the way of counting, not from the write ahead. The change moves the time an entry is written and keeps its text. The hold-back kept every early entry out of the prompt (section 1). So the trial shows no loss of story quality from the change. One trial for each side cannot prove that there is none.
