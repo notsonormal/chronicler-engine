@@ -325,14 +325,22 @@ Each phase is one implementer session of under about 150k tokens of context, run
 
 **Phase 4: the specs and the scenarios.**
 - Files: `docs/specs/story_memory.md` (section 4.1, the chained scenarios of 4.2, 46.17 to 46.24), `docs/specs/dashboard.md` (the 39.4 row), `tests/http/story_memory.rs` (helpers first, then the scenarios), `tests/http/races.rs` (the 39.4 row).
-- 46.18 waits for Q1 and Q2. Build it with the "as built" Thens, and change only its words if the owner chooses otherwise.
+- 46.18 follows Q1 (a): the Game stays busy, and a second POST /action is refused with `409`. Its status Then is "Writing the story memory...". Phase 6 adds the Thens of the other two places of Q2.
 - Green: `test-pattern "story_memory"`, `test-pattern "races"`, `python scripts/validate_feature_spec.py`, `python build.py integration` all green.
 
 **Phase 5: the wait lines of the trial pack.**
 - Files: `scripts/trial.py` (section 8) and `scripts/tests/test_trial.py`.
 - Green: `python -m unittest scripts.tests.test_trial`. Then a run of the new lines on a scratch copy of the ticket 17 pack, outside the repo, gives the six rows of section 0.
 
-**After phase 5 (the coordinator):**
+**Phase 6: the write indicator (added 2026-12-05, from the owner's Q2 answer in section 9).** It runs after phase 4.
+- Send, while the busy step is `WritingStoryMemory`, shows "Writing memory…" with its spinner in place of "Generating…" (`send_control_answer`, `src/adapters/driving/http/layout/handlers/action_controls.rs`, which reads `Busy`).
+- The status display keeps "Writing the story memory..." (`step_label`, `endpoints.rs`).
+- A new line at the end of the story log, under the newest entry, says "Writing the story memory…" while the step lasts. It is rendered from the busy step, and it leaves when the step changes or the Game is idle. The screen part that draws it, and the change kind that redraws it (`GameKind::BusyState`), are the build's choice. If the line cannot be drawn without a second source of the busy state, stop and report the refactor it needs.
+- Both writers get the indicator, because the backup and the write ahead run under the same step.
+- Files: `action_controls.rs`, the story part of the screen and its template, `docs/specs/dashboard.md` (a scenario for each place), 46.18 in `docs/specs/story_memory.md` (its Thens name the three places), the tier-1 tests, one browser test of the story line, `docs/diataxis/reference/frontend/dashboard.md` and `docs/diataxis/explanation/dashboard_design.md`.
+- Green: `clippy`, the tier-1 tests of the new scenarios, `python scripts/validate_feature_spec.py`, `python build.py integration` and `python build.py browser`.
+
+**After phases 5 and 6 (the coordinator):**
 1. the docs of section 6, and the glossary term with `/domain-modeling`;
 2. `/verify-gate` (section 5);
 3. `/simple-after-plan`: the comment pass, the doc review, `/code-review`, the full `python build.py` and the retro.
