@@ -13,7 +13,7 @@ impl Storage {
         self.with_backend_mut(StorageCall::ListPersonas, |backend| match backend {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
-                let mut stmt = conn.prepare("SELECT id, key, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory, created_at, updated_at FROM personas")
+                let mut stmt = conn.prepare("SELECT id, key, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory FROM personas")
                     .db_context("Failed to prepare the personas query")?;
                 let rows = stmt
                     .query_map([], DbPersona::from_row)
@@ -30,7 +30,7 @@ impl Storage {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let mut stmt = conn.prepare(
-                    "SELECT id, key, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory, created_at, updated_at FROM personas WHERE key = ?",
+                    "SELECT id, key, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory FROM personas WHERE key = ?",
                 ).db_context("Failed to prepare the persona read")?;
                 let result = stmt.query_row([key], DbPersona::from_row);
                 match result {
@@ -42,9 +42,6 @@ impl Storage {
         })
     }
 
-    /// Required-read of a persona row by key. Absence becomes
-    /// [`EngineError::PersonaNotFound`]. Catalogue / fallback callers should
-    /// stay on [`Storage::get_persona`](Self::get_persona).
     pub fn require_persona(&self, key: &str) -> Result<PersonaCard, EngineError> {
         self.get_persona(key)?
             .ok_or_else(|| EngineError::PersonaNotFound(key.to_string()))

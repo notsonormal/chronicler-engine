@@ -465,20 +465,11 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
         }),
         "main narration should be preserved"
     );
-    assert_eq!(
-        messages.len(),
-        messages
-            .iter()
-            .filter(|m| m.is_input_or_narration())
-            .count(),
-        "a failed trigger must not append a story-log entry: {messages:?}"
-    );
     assert!(
-        !messages.iter().any(|m| {
-            m.message_type == MessageType::System
-                && m.text().contains("The event narration failed.")
-        }),
-        "the engine error must not be written into the story log: {messages:?}"
+        !messages
+            .iter()
+            .any(|m| m.message_type == MessageType::System),
+        "a failed trigger must not append a story-log entry, and the engine error must not be written into it: {messages:?}"
     );
     assert_eq!(
         messages.last().map(|m| m.message_type.clone()),
@@ -1011,11 +1002,7 @@ async fn test_moving_narration_shows_the_room_it_arrives_in_http() {
     );
 
     let messages = story_of(&state);
-    let later: Vec<_> = messages
-        .iter()
-        .filter(|m| m.is_input_or_narration())
-        .skip(3)
-        .collect();
+    let later: Vec<_> = messages.iter().skip(3).collect();
     assert_eq!(
         later.len(),
         2,

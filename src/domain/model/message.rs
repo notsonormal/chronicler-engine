@@ -61,7 +61,7 @@ pub struct Message {
 }
 
 impl Message {
-    /// A Message of one Swipe. The id is the storage's to give.
+    /// The id is 0 until the storage gives one.
     pub fn new(message_type: MessageType, kind: MessageKind, swipe: Swipe) -> Self {
         Self {
             id: 0,
@@ -104,10 +104,6 @@ impl Message {
     pub fn impersonate_direction(&self) -> Option<&str> {
         self.active_swipe()
             .and_then(|s| s.impersonate_direction.as_deref())
-    }
-
-    pub fn is_input_or_narration(&self) -> bool {
-        self.message_type == MessageType::Narration || self.message_type == MessageType::Input
     }
 
     pub fn is_guided(&self) -> bool {

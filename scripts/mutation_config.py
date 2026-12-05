@@ -6,7 +6,8 @@ accepted survivor is one mutant that survives on purpose: the run still tests it
 non-empty ``reason``, and the config is refused without one.
 
 An accepted survivor names its file, its function and its mutation (the text of the mutant name
-after ``file:line:col:``), never a line: a line moves with every edit above it.
+after ``file:line:col:``), never a line: a line moves with every edit above it. A mutant outside
+any function (in a ``const`` block, for example) has no function name, so its entry leaves ``function`` out.
 
 The format::
 
@@ -27,6 +28,11 @@ The format::
     function = "<impl std::error::Error for ApplicationError>::source"
     mutation = "replace <impl std::error::Error for ApplicationError>::source -> ... with None"
     reason = "..."
+
+    [[accepted]]                          # a mutant outside any function: no ``function`` key
+    file = "src/adapters/driven/storage/utils/plumbing.rs"
+    mutation = "replace < with =="
+    reason = "..."
 """
 
 from __future__ import annotations
@@ -40,6 +46,7 @@ CONFIG_PATH = Path(".config") / "mutation.toml"
 
 _EXCLUDE_TARGETS = ("file", "function", "function_pattern")
 _ACCEPTED_KEYS = ("file", "function", "mutation", "reason")
+_ACCEPTED_REQUIRED = ("file", "mutation", "reason")
 _MUTANT_NAME = re.compile(r"^(?P<file>[^:]+):(?P<line>\d+):(?P<column>\d+): (?P<mutation>.+)$")
 
 
@@ -69,6 +76,8 @@ class Exclusion:
 
 @dataclass(frozen=True)
 class AcceptedSurvivor:
+    """``function`` is empty for a mutant outside any function, as on ``Mutant``."""
+
     file: str
     function: str
     mutation: str
@@ -172,10 +181,10 @@ def _exclusion(entry: dict, where: str) -> Exclusion:
 def _accepted(entry: dict, where: str) -> AcceptedSurvivor:
     reason = _reason(entry, where)
     _check_string_keys(entry, where, _ACCEPTED_KEYS)
-    missing = [key for key in _ACCEPTED_KEYS if key not in entry]
+    missing = [key for key in _ACCEPTED_REQUIRED if key not in entry]
     if missing:
         raise ConfigError(f"{where}: missing {', '.join(missing)}")
-    return AcceptedSurvivor(entry["file"], entry["function"], entry["mutation"], reason)
+    return AcceptedSurvivor(entry["file"], entry.get("function", ""), entry["mutation"], reason)
 
 
 def parse_config(text: str, source: str = str(CONFIG_PATH)) -> MutationConfig:

@@ -17,7 +17,6 @@ use crate::error::{EngineError, Result};
 #[cfg(feature = "diagnostics")]
 use crate::error::InternalError;
 
-/// What the rules read of the World: the map, the Characters and the Persona's name.
 #[derive(Debug, Clone, Copy)]
 pub struct GameWorld<'a> {
     pub map: &'a MapDef,
@@ -55,12 +54,9 @@ pub fn apply(
         .collect();
 
     if !is_event {
-        movement(
-            &mut state,
-            result.destination.as_deref(),
-            &result.present,
-            world.map,
-        );
+        if let Some(destination) = result.destination.as_deref() {
+            attempt_movement(&mut state, destination, world.map);
+        }
     }
     assert_state_consistency(&state, world.map, world.characters)?;
 
@@ -101,26 +97,6 @@ fn fired_trigger(state: &SwipeState, world: &GameWorld<'_>) -> Option<EventRecor
         })
 }
 
-fn movement(
-    state: &mut SwipeState,
-    destination: Option<&str>,
-    new_character_ids: &[String],
-    map: &MapDef,
-) {
-    let Some(destination) = destination else {
-        return;
-    };
-
-    let previous_room_id = state.movement.current_room_id.clone();
-    attempt_movement(state, destination, map);
-    if previous_room_id != state.movement.current_room_id {
-        for character_id in new_character_ids {
-            state.encounters.set_currently_meeting(character_id, true);
-        }
-    }
-}
-
-/// A walk the map does not know becomes a room of its own.
 fn attempt_movement(state: &mut SwipeState, destination: &str, map: &MapDef) {
     if let Err(e) = walk(state, map, destination) {
         tracing::debug!("Semantic walk failed for '{destination}': {e}");

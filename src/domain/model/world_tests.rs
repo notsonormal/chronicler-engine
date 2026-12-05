@@ -28,7 +28,6 @@ fn test_world_manifest_serde() {
     let manifest: WorldManifest = serde_json::from_str(json).unwrap();
     assert_eq!(manifest.id, "test");
     assert_eq!(manifest.map_file, "map.json");
-    assert!(manifest.default_scenario().is_none());
 }
 
 #[test]

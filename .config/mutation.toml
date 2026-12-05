@@ -61,3 +61,126 @@ reason = "Log-only: its one caller writes a warn! line per Game it returns."
 [[exclude]]
 function_pattern = '<impl (BeforeNarration|AfterNarration|EndOfJob)Agent for \w+>::name'
 reason = "Log-only: an Agent's name is only read by warn! lines."
+
+[[exclude]]
+function_pattern = 'JobTasks::\w+'
+reason = "Test plumbing: JobTasks is the watch that lets a tier-1 test wait for the Jobs it started (`wait`, `running`). A wrong `watch` or `running` makes a test stop early or poll wrongly, and a test cannot show that without a test of the test helper. It decides no Game state."
+
+[[exclude]]
+function = "<impl Drop for PauseHandle>::drop"
+reason = "Test plumbing: PauseHandle is the hold of a test pause point. Its drop only frees the Autoplay loop when a test panics before `release`. A passing test calls `release` itself, so the drop never runs a step that matters, and a test of it would have to panic on purpose."
+
+[[exclude]]
+function = "build_app_graph_for_tests"
+reason = "Test plumbing: a `testing`-feature graph builder that only tests call. The `storage` field it re-sets on the Job deps override is the storage that the override was built from, so deleting the field changes nothing a test sees."
+
+[[accepted]]
+file = "src/application/errors.rs"
+function = "<impl std::error::Error for ApplicationError>::source"
+mutation = "replace <impl std::error::Error for ApplicationError>::source -> Option<&(dyn std::error::Error +'static)> with None"
+reason = "Low value: nothing in `src/` or the tests calls `.source()` or walks an error chain. The Display text carries the cause, and Display is tested. A test would pin the Error trait contract only."
+
+[[accepted]]
+file = "src/application/errors.rs"
+function = "<impl std::error::Error for ApplicationError>::source"
+mutation = "delete match arm Self::Engine(e) in <impl std::error::Error for ApplicationError>::source"
+reason = "Low value: the same `source()` that nothing reads. Without the arm the Engine cause falls to `_ => None`, and no caller sees the difference."
+
+[[accepted]]
+file = "src/bootstrap/logging.rs"
+function = "init_logging"
+mutation = "delete ! in init_logging"
+reason = "Equivalent: without the `!` the code skips `create_dir_all` when `logs/` is missing, but `RollingFileAppender::builder().build(log_dir)` creates the directory itself when it cannot open the log file (tracing-appender 0.2.5, `create_writer`). The result is the same. `init_logging` also installs the global subscriber and only `main.rs` calls it, so no in-process test can reach it."
+
+[[accepted]]
+file = "src/utils/cli.rs"
+function = "list_available_worlds"
+mutation = "replace list_available_worlds -> crate::error::Result<()> with Ok(())"
+reason = "Low value: the function only prints the `--list-worlds` lines to stdout. The scan that feeds it is tested through `scan_worlds`, including its errors. A test of the printing would have to capture stdout, or the function would have to return the lines for the test alone."
+
+[[accepted]]
+file = "src/domain/model/change.rs"
+function = "<impl std::fmt::Display for ChangeKind>::fmt"
+mutation = "replace <impl std::fmt::Display for ChangeKind>::fmt -> std::fmt::Result with Ok(Default::default())"
+reason = "Low value: `Display` of a ChangeKind only fills assertion messages in the tests. The wire token of a kind comes from `token()`, which the change-counter tests check. A test of the Display text would pin a message nobody reads."
+
+[[accepted]]
+file = "src/domain/model/memory_entry.rs"
+function = "MemoryEntries::none"
+mutation = "replace MemoryEntries::none -> &'static Self with Box::leak(Box::new(Default::default()))"
+reason = "Equivalent: `Default` of MemoryEntries is the empty list, which is the value of the static `NONE`. Every read of the result (`entries`, `last`, a comparison) is the same. The mutant only leaks a few bytes on each call, and no test can see a leak."
+
+[[accepted]]
+file = "src/adapters/driving/http/app_state.rs"
+function = "AppState::template_failure_context"
+mutation = "replace AppState::template_failure_context -> String with String::new()"
+reason = "Low value: it only words the `EngineError::Template` text of a failed render. Askama checks the templates when it compiles them, so a test cannot make a render fail without a broken template or a failing writer, and it would only pin the words of that line."
+
+[[accepted]]
+file = "src/adapters/driving/http/app_state.rs"
+function = "AppState::template_failure_context"
+mutation = 'replace AppState::template_failure_context -> String with "xyzzy".into()'
+reason = "Low value: the same error wording of a render that cannot fail in a test (see the entry for the empty string)."
+
+[[accepted]]
+file = "src/domain/model/utils/settings_defaults.rs"
+function = "default_narrator_mode"
+mutation = "replace default_narrator_mode -> crate::domain::model::settings::NarratorMode with Default::default()"
+reason = "Equivalent: `NarratorMode` derives `Default` with `#[default] Novel`, the value the function returns. The two are the same value, so nothing can tell them apart."
+
+[[accepted]]
+file = "src/domain/model/utils/world_defaults.rs"
+function = "default_world_narrator_mode"
+mutation = "replace default_world_narrator_mode -> NarratorMode with Default::default()"
+reason = "Equivalent: `NarratorMode::default()` is `Novel`, the value the function returns."
+
+[[accepted]]
+file = "src/domain/model/utils/world_defaults.rs"
+function = "default_world_narrative_perspective"
+mutation = "replace default_world_narrative_perspective -> NarrativePerspective with Default::default()"
+reason = "Equivalent: `NarrativePerspective` derives `Default` with `#[default] Third`, the value the function returns."
+
+[[accepted]]
+file = "src/domain/model/utils/world_defaults.rs"
+function = "default_world_narrative_tense"
+mutation = "replace default_world_narrative_tense -> NarrativeTense with Default::default()"
+reason = "Equivalent: `NarrativeTense` derives `Default` with `#[default] Past`, the value the function returns."
+
+[[accepted]]
+file = "src/adapters/driven/storage/utils/plumbing.rs"
+mutation = "replace < with =="
+reason = "Equivalent: this is the `while index < MIGRATION_STEPS.len()` of the `const _` block that checks the version chain of the migration steps at compile time. With `==` the loop never runs, so the check is skipped. The table is the same and the code compiles, so no runtime test can tell. The check only fails the build when someone breaks the table."
+
+[[accepted]]
+file = "src/adapters/driven/storage/utils/plumbing.rs"
+mutation = "replace < with >"
+reason = "Equivalent: the same `while` of the compile-time `const _` check of the migration steps. With `>` the loop never runs, the table is unchanged, and nothing runs at test time."
+
+[[accepted]]
+file = "src/adapters/driven/storage/utils/plumbing.rs"
+mutation = "replace > with <"
+reason = "Equivalent: the `if index > 0` of the same compile-time `const _` check. With `<` (never true for a `usize`) it skips the check that each step follows the one before it. The table is unchanged and only the build can see the difference."
+
+[[accepted]]
+file = "src/adapters/driving/http/utils/view_models.rs"
+function = "render_quote_events"
+mutation = "replace < with <= in render_quote_events"
+reason = "Equivalent (both `<` of the function): `<=` only adds an empty `Event::Text(\"\")`: before a quote at the start of the text, between two quotes that touch, or after a quote at its end. `push_html` writes nothing for an empty text, so the HTML is the same. Only a test of the raw event `Vec` could tell, and the function is `pub(crate)` for the renderer alone."
+
+[[accepted]]
+file = "src/adapters/driving/http/screen/handlers/parts.rs"
+function = "screen_part_names"
+mutation = "replace screen_part_names -> impl Iterator<Item =&'static str> with ::std::iter::empty()"
+reason = "Low value: only the guardrails tier calls it (`tests/infrastructure/guardrails/mod.rs`) to compare the list of parts with the page and the router. That tier is not in the mutation targets, and it checks the list. A second test in the mutated tiers would repeat that guardrail."
+
+[[accepted]]
+file = "src/adapters/driving/http/screen/handlers/parts.rs"
+function = "screen_part_names"
+mutation = "replace screen_part_names -> impl Iterator<Item =&'static str> with ::std::iter::once(\"\")"
+reason = "Low value: the same guardrails-only caller (see the entry for `empty()`)."
+
+[[accepted]]
+file = "src/adapters/driving/http/screen/handlers/parts.rs"
+function = "screen_part_names"
+mutation = "replace screen_part_names -> impl Iterator<Item =&'static str> with ::std::iter::once(\"xyzzy\")"
+reason = "Low value: the same guardrails-only caller (see the entry for `empty()`)."
