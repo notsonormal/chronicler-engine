@@ -43,8 +43,8 @@ result has one landing:
   at most one Agent. The Options agent runs here and answers with an `OfferedSet`.
 
 The write ahead is not a hook. It is the last part of a Job that saved a text with no
-failure line, and it runs the Agent of the before-narration hook for the cut that the
-next narrator call is planned to make. It writes the Messages that the cut drops and
+failure line. It runs the Agent of the before-narration hook for the cut that the next
+narrator call is planned to make. It writes the Messages that the cut drops and
 no memory entry covers. The Job saves the entries of each call at once, in the Swipe
 of the last text it saved. The calls split and fail as before narration.
 

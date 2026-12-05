@@ -338,7 +338,7 @@ Then the status display answers with the failure line of the event Narration
 And the model receives no story memory writer call after the narrator call
 ```
 
-#### Scenario 46.25: A failed save of the entries written ahead keeps the Narration with no failure line, and their Messages go to the next Action
+#### Scenario 46.25: A failed save of the entries written ahead keeps the Narration and shows no failure line
 
 ```gherkin
 Given the Game of Scenario 46.17

@@ -1,4 +1,4 @@
-//! HTTP E2E tests for the write ahead of the story memory (story_memory.md 46.17-46.25): the writer calls after the Narration, the hold-back of the entries, and the backup before the narrator call.
+//! HTTP E2E tests for the write ahead of the story memory (story_memory.md 46.17-46.25). They cover the writer calls after the Narration, the hold-back of the entries and the backup before the narrator call.
 
 use chronicler_engine::application::prompting::token_budget::{CHARS_PER_TOKEN, STAND_IN_INPUT_TOKENS};
 

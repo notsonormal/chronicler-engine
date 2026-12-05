@@ -136,7 +136,7 @@ Recurring HTTP/spec-test seams — the exemplar file is the documentation. Keep 
       - `worlds_fragment_handlers.rs` — HTTP adapter tests for worlds_fragment handlers
     - **story_memory/**
       - `mod.rs` — HTTP tests of the story memory: the memory entries a history cut writes, and the block the narrator sees.
-      - `write_ahead.rs` — HTTP E2E tests for the write ahead of the story memory (story_memory.md 46.17-46.25): the writer calls after the Narration, the hold-back of the entries, and the backup before the narrator call.
+      - `write_ahead.rs` — HTTP E2E tests for the write ahead of the story memory (story_memory.md 46.17-46.25). They cover the writer calls after the Narration, the hold-back of the entries and the backup before the narrator call.
     - **support/**
       - `app_wiring.rs` — Test-app builders for the http test binary: scripted-model AppState + router bundles.
       - `http_assertions.rs` — Rendered-HTML assertions shared by the http test binary.
