@@ -121,7 +121,7 @@ Recurring HTTP/spec-test seams — the exemplar file is the documentation. Keep 
     - `visual_sidebar.rs` — HTTP E2E tests for the visual sidebar part of the screen — the portrait labels.
     - `worlds.rs` — HTTP E2E tests for the worlds endpoints: the update posture merge contract and the options-toggle checkbox grammar. They also cover the auto-save posture endpoint and the duplicate-identifier create refusal. The World delete has tests for its removal, its counted refusal and its storage failure. They also check the Edit form of an unknown World.
     - **autoplay/**
-      - `fragments.rs` — HTTP E2E tests for the view-only Game of Autoplay (autoplay.md 41.18-41.20, 41.22). They check the controls that the story log, the dock and the Games panel render while a run holds the Game.
+      - `fragments.rs` — HTTP E2E tests for the view-only Game of Autoplay (autoplay.md 41.18-41.20, 41.22). They check the controls that the story log, the dock and the Games panel render while a run or a plain Job holds the Game.
       - `mod.rs` — HTTP E2E tests for Autoplay (autoplay.md 41.*), shared helpers. `run` holds the run of Jobs, its ends, the progress status and the refused writes. `fragments` holds the view-only Game's rendering.
       - `run.rs` — HTTP E2E tests for the run of Autoplay (autoplay.md 41.1-41.17, 41.21, 41.23, 41.24, 41.26-41.28): the Jobs of a run, its ends, the budget, the refused writes, and the progress status.
     - **requires_migration/**

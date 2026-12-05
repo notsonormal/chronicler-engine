@@ -278,6 +278,10 @@ And the entries and their text are as before
 When the client POST /status/reset-busy
 And the client GET /screen?parts=story-log and GET /screen?parts=options-dock
 Then none of those controls carries the `disabled` attribute
+
+Given a plain Job at its narrator call
+When the client GET /screen?parts=story-log
+Then no Edit or Delete control carries the `disabled` attribute
 ```
 
 #### Scenario 41.19: The Games fragment marks a Game that a run holds

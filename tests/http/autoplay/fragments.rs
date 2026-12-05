@@ -1,7 +1,8 @@
-//! HTTP E2E tests for the view-only Game of Autoplay (autoplay.md 41.18-41.20, 41.22). They check the controls that the story log, the dock and the Games panel render while a run holds the Game.
+//! HTTP E2E tests for the view-only Game of Autoplay (autoplay.md 41.18-41.20, 41.22). They check the controls that the story log, the dock and the Games panel render while a run or a plain Job holds the Game.
 
 use std::sync::Arc;
 
+use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::test_support::{active_game_of, analysis_report, ScriptedModel};
 
 use super::{
@@ -125,6 +126,24 @@ async fn test_while_a_run_holds_the_game_the_story_log_renders_its_controls_disa
         false,
         "after the stop",
     );
+}
+
+// [docs/specs/autoplay.md] SCENARIO: 41.18
+#[tokio::test]
+async fn test_while_a_plain_job_runs_the_story_log_renders_its_controls_enabled() {
+    let model = Arc::new(ScriptedModel::new().turn(FIRST_NARRATION));
+    let hold = model.hold(Role::Narrator);
+    let (app, state, _storage) = app_with_script(Arc::clone(&model));
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(hold.wait_started(2000), "the Job reaches its narrator call");
+
+    let during = fetch_part(&app, "story-log").await;
+    let mut controls = story_changing_controls(&during);
+    controls.retain(|(kind, _)| matches!(*kind, "Edit" | "Delete"));
+    assert_controls(&controls, false, "a plain Job holds the Game");
+
+    hold.release();
+    assert!(wait_settled(&state, 2000).await, "the released Job settles");
 }
 
 // [docs/specs/autoplay.md] SCENARIO: 41.18
