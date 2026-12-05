@@ -80,14 +80,3 @@ function = "Job::write_ahead_of_the_next_cut"
 mutation = "delete field input from struct NarrationValues expression in Job::write_ahead_of_the_next_cut"
 reason = "Equivalent. With no input, the narrator's user message of a Narration falls back to the last Input of the history, which is the stand-in, so the plan sees the same text. The field keeps the plan's values in the shape of the real narrator call's."
 
-[[accepted]]
-file = "src/application/pipeline/job.rs"
-function = "Job::write_ahead_of_the_next_cut"
-mutation = "replace < with <= in Job::write_ahead_of_the_next_cut"
-reason = "Equivalent in practice. Two plans that keep from the same Message drop the same Messages, so the writer calls match. They differ only when the uncovered Messages pass a whole history space, which no cut of one Job reaches."
-
-[[accepted]]
-file = "src/application/pipeline/job.rs"
-function = "Job::write_ahead_of_the_next_cut"
-mutation = "replace < with == in Job::write_ahead_of_the_next_cut"
-reason = "A test costs more than it protects. With the shipped presets, the Narration plan with the stand-in drops the most Messages. The Impersonate plan drops more only when that role has a narrower Connection or a much larger preset. A wrong pick costs one writer call before that call (the backup of story_memory.md 46.19), never a wrong prompt."
