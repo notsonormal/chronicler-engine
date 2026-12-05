@@ -1536,14 +1536,53 @@ class WaitTests(unittest.TestCase):
             told(10, REPLY, "2026-12-05T10:00:00.000Z"),
             judged(11, REPLY, "2026-12-05T10:00:01.500Z"),
             writer_call(12, 1, "2026-12-05T10:00:15.250Z"),
-            writer_call(13, 2, "2026-12-05T10:00:20.000Z", error="timed out"),
+            writer_call(13, 1, "2026-12-05T10:00:20.000Z", error="timed out"),
             told(14, SECOND_INPUT, "2026-12-05T10:00:24.000Z", system="You write as the player character."),
         ]
 
         pack = self.load(calls, story)
 
-        self.assertEqual([call["id"] for call in pack.waits.write_aheads[0].calls], [12])
+        self.assertEqual(
+            [call["id"] for call in pack.waits.write_aheads[0].calls],
+            [12],
+            "the failed call starts at the Message whose entry the story entry before owns",
+        )
         self.assertEqual([call["id"] for call in self.turn(pack, 14).backup_calls], [13])
+
+    def test_writer_calls_that_no_story_call_follows_are_all_write_ahead(self):
+        calls = [
+            told(10, REPLY, "2026-12-05T10:00:00.000Z"),
+            judged(11, REPLY, "2026-12-05T10:00:01.500Z"),
+            writer_call(12, 2, "2026-12-05T10:00:15.250Z"),
+        ]
+
+        pack = self.load(calls, WAIT_STORY)
+
+        [write_ahead] = pack.waits.write_aheads
+        self.assertEqual(write_ahead.after["id"], 10)
+        self.assertEqual([call["id"] for call in write_ahead.calls], [12])
+        self.assertEqual(write_ahead.hold, 13.75)
+
+    def test_the_pack_shows_the_waits_of_event_narration_jobs(self):
+        calls = [
+            told(10, REPLY, "2026-12-05T10:00:00.000Z"),
+            judged(11, REPLY, "2026-12-05T10:00:01.500Z"),
+            stored_call(
+                12,
+                "trigger",
+                payload=payload_of(("system", "rules")),
+                answer=SECOND_REPLY,
+                created="2026-12-05T10:00:04.000Z",
+            ),
+        ]
+
+        pack = self.load(calls, WAIT_STORY)
+
+        self.assertEqual(trial.wait_summary(pack.waits)["event-narration"]["turns"], 1)
+        self.assertIn(
+            "| Event Narration | 1 | 2.50 s | 0 | - | - | 0 | 0 | - | - |",
+            "\n".join(trial.wait_lines(pack)),
+        )
 
     def test_a_turn_whose_history_starts_later_is_a_cut_turn_with_no_writer_call(self):
         calls = [
