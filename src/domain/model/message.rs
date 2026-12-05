@@ -80,10 +80,6 @@ impl Message {
         self.swipes.get(self.active_swipe_index)
     }
 
-    fn active_swipe_mut(&mut self) -> Option<&mut Swipe> {
-        self.swipes.get_mut(self.active_swipe_index)
-    }
-
     pub fn text(&self) -> &str {
         self.active_swipe().map(|s| s.text.as_str()).unwrap_or("")
     }
@@ -116,13 +112,6 @@ impl Message {
         self.active_swipe_index = index;
     }
 
-    pub fn update_active_swipe_text(&mut self, new_text: impl Into<String>) {
-        let new_text = new_text.into();
-        if let Some(swipe) = self.active_swipe_mut() {
-            swipe.text = new_text;
-        }
-    }
-
     pub(crate) fn from_db(
         id: u64,
         message_type: MessageType,
@@ -146,21 +135,6 @@ impl Message {
             true
         } else {
             false
-        }
-    }
-}
-
-impl Message {
-    pub fn set_stored_inputs(
-        &mut self,
-        impersonated: bool,
-        guide_text: Option<String>,
-        impersonate_direction: Option<String>,
-    ) {
-        if let Some(swipe) = self.active_swipe_mut() {
-            swipe.impersonated = impersonated;
-            swipe.guide_text = guide_text;
-            swipe.impersonate_direction = impersonate_direction;
         }
     }
 }

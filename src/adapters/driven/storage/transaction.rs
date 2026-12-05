@@ -29,7 +29,6 @@ pub enum TxWrite {
     SetGameConfig,
     PutDock,
     PutOptionsFailure,
-    ClearDock,
 }
 
 /// A unit opens only in `gate.rs`; a test gets its token from `test_support`.
@@ -343,12 +342,6 @@ impl<'a> Tx<'a> {
             )
             .db_context("Failed to write the Options failure")?;
             Ok(())
-        })
-    }
-
-    pub fn clear_dock(&mut self) -> Result<(), EngineError> {
-        self.write(TxWrite::ClearDock, |conn, game| {
-            Self::write_dock(conn, game, &DockRecord::default())
         })
     }
 

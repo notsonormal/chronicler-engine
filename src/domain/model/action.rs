@@ -40,10 +40,6 @@ impl Action {
         }
     }
 
-    pub fn is_steering(&self) -> bool {
-        matches!(self, Self::Guide(_) | Self::Impersonate(_))
-    }
-
     /// True for slash commands the engine itself handles. These bypass the
     /// player-input text check; unknown slash commands stay `FreeAction` and
     /// are checked like ordinary player text.

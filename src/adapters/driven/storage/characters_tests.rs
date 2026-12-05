@@ -36,10 +36,8 @@ proptest! {
         };
         storage.seed_character(world_id, &card).unwrap();
 
-        let got = storage.get_character(world_id, "sheet_char").unwrap().unwrap();
         let listed = storage.list_characters(world_id).unwrap();
 
-        prop_assert_eq!(&got.sheet, &sheet);
         prop_assert_eq!(&listed[0].sheet, &sheet);
     }
 }
@@ -62,16 +60,14 @@ fn test_a_stored_empty_summary_or_image_reads_as_none() {
         )
         .unwrap();
 
-    let got = storage
-        .get_character(world_id, "empty_char")
-        .unwrap()
-        .unwrap();
+    let listed = storage.list_characters(world_id).unwrap();
 
-    assert_eq!(got.sheet.summary, None);
-    assert_eq!(got.sheet.profile_image, None);
-    assert_eq!(got.sheet.headshot_image, None);
+    let sheet = &listed[0].sheet;
+    assert_eq!(sheet.summary, None);
+    assert_eq!(sheet.profile_image, None);
+    assert_eq!(sheet.headshot_image, None);
     assert_eq!(
-        got.sheet.description, "description b",
+        sheet.description, "description b",
         "the rest of the sheet is kept"
     );
 }

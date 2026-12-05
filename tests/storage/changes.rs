@@ -33,7 +33,7 @@ fn gate_memory_entry() -> MemoryEntry {
 
 /// Every kind of write, each once. `write_case` has no wildcard arm, so a new `TxWrite`
 /// does not compile until it has a case there, and the slots keep this list whole.
-const ALL_WRITES: [TxWrite; 14] = [
+const ALL_WRITES: [TxWrite; 13] = [
     TxWrite::InsertGame,
     TxWrite::DeleteGame,
     TxWrite::InsertMessage,
@@ -46,7 +46,6 @@ const ALL_WRITES: [TxWrite; 14] = [
     TxWrite::SetGameConfig,
     TxWrite::PutDock,
     TxWrite::PutOptionsFailure,
-    TxWrite::ClearDock,
     TxWrite::InsertMemoryEntries,
 ];
 
@@ -70,8 +69,7 @@ fn write_case(write: TxWrite) -> WriteCase {
         TxWrite::SetGameConfig => (9, &[ChangeKind::GAMES]),
         TxWrite::PutDock => (10, &[ChangeKind::OPTIONS]),
         TxWrite::PutOptionsFailure => (11, &[ChangeKind::OPTIONS]),
-        TxWrite::ClearDock => (12, &[ChangeKind::OPTIONS]),
-        TxWrite::InsertMemoryEntries => (13, &[ChangeKind::STORY]),
+        TxWrite::InsertMemoryEntries => (12, &[ChangeKind::STORY]),
     };
     WriteCase { slot, raises }
 }
@@ -113,7 +111,6 @@ fn commit_alone(storage: &Storage, game: GameId, message: u64, write: TxWrite) {
                 raw: "raw".to_string(),
             })
         }),
-        TxWrite::ClearDock => unit(&|tx| tx.clear_dock()),
         TxWrite::InsertMemoryEntries => {
             unit(&|tx| tx.insert_memory_entries(at, &[gate_memory_entry()]))
         }

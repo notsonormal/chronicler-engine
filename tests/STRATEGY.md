@@ -47,6 +47,11 @@ The directory sets the tier, not the test attribute. A `#[tokio::test]` in
    - the edge inputs of a function in
      [the exception list](#unit-test-exceptions).
 
+   These cases are for code that the program runs. A function that no
+   production code calls is dead code: delete it together with its tests.
+   A test seam is the exception. A seam is a function that a test calls to
+   set up or to read what it tests, for example `Storage::new_in_memory`.
+
    **Check:** review-only.
 3. **A unit test lives beside its module.** It goes in the
    `<module>_tests.rs` file beside its module, in any folder. It calls the

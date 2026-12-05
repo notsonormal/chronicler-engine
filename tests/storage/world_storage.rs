@@ -174,19 +174,6 @@ fn test_sqlite_seed_world_replaces_existing_key() {
 }
 
 #[test]
-fn test_sqlite_get_world_by_id() {
-    let storage = create_test_storage(1);
-
-    let world_card = make_test_world("sql_by_id", "By ID");
-    let map = make_test_map("sql_map", "SQL Map");
-    let world_id = storage.seed_world(&world_card, &map).unwrap();
-
-    let result = storage.get_world_by_id(world_id).unwrap();
-    assert!(result.is_some());
-    assert_eq!(result.unwrap().world_card.key, "sql_by_id");
-}
-
-#[test]
 fn test_world_stored_with_the_old_scenario_key_still_loads() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
     let storage = Storage::new_sqlite(pool.clone());

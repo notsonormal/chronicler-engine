@@ -148,14 +148,12 @@ impl ChangeCounters {
             StorageCall::CountGamesUsingPreset
             | StorageCall::CountSavedGames
             | StorageCall::DocksGet
-            | StorageCall::GetCharacter
             | StorageCall::GetGame
             | StorageCall::GetLlmMessage
             | StorageCall::GetPersona
             | StorageCall::GetPreset
             | StorageCall::GetSettings
             | StorageCall::GetWorld
-            | StorageCall::GetWorldById
             | StorageCall::ListCharacters
             | StorageCall::ListGames
             | StorageCall::ListLatestLlmMessages
@@ -190,9 +188,7 @@ impl ChangeCounters {
             | TxWrite::SetSwipeState
             | TxWrite::InsertMemoryEntries
             | TxWrite::SetActiveSwipe => &[ChangeKind::STORY],
-            TxWrite::PutDock | TxWrite::PutOptionsFailure | TxWrite::ClearDock => {
-                &[ChangeKind::OPTIONS]
-            }
+            TxWrite::PutDock | TxWrite::PutOptionsFailure => &[ChangeKind::OPTIONS],
             TxWrite::SetGameFailure => &[ChangeKind::BUSY_STATE],
             TxWrite::InsertGame | TxWrite::DeleteGame | TxWrite::SetGameConfig => {
                 &[ChangeKind::GAMES]

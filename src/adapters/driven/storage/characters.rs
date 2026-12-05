@@ -25,27 +25,6 @@ impl Storage {
         })
     }
 
-    pub fn get_character(
-        &self,
-        world_id: i64,
-        key: &str,
-    ) -> Result<Option<CharacterCard>, EngineError> {
-        self.with_backend_mut(StorageCall::GetCharacter, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn.prepare(
-                    "SELECT id, key, world_id, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory, triggers, relationships FROM characters WHERE world_id = ? AND key = ?",
-                ).db_context("Failed to prepare the character read")?;
-                let result = stmt.query_row(rusqlite::params![world_id, key], DbCharacter::from_row);
-                match result {
-                    Ok(db_char) => Ok(Some(db_char.to_card()?)),
-                    Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-                    Err(e) => Err(e).db_context("Failed to read the character"),
-                }
-            }
-        })
-    }
-
     pub fn seed_character(&self, world_id: i64, card: &CharacterCard) -> Result<(), EngineError> {
         self.with_backend_mut(StorageCall::SeedCharacter, |backend| match backend {
             Backend::Sqlite { pool } => {

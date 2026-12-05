@@ -299,12 +299,6 @@ impl Storage {
         })
     }
 
-    pub fn get_world_by_id(&self, id: i64) -> Result<Option<WorldWithMap>, EngineError> {
-        self.with_backend_mut(StorageCall::GetWorldById, |backend| match backend {
-            Backend::Sqlite { pool } => Self::read_world_with_map(&pool.conn(), "WHERE id = ?", id),
-        })
-    }
-
     /// World and map are read with separate statements: `DbWorld` reads by
     /// column name, `DbMap` positionally within its own result set.
     fn read_world_with_map(
