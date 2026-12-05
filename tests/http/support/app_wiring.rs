@@ -42,8 +42,6 @@ pub fn app_with_script(
     app_with_script_and_agents(model, AppSettings::default(), configured_runner)
 }
 
-/// Builds the Agent runner from `agents`, so a test can leave one out or replace
-/// it.
 pub fn app_with_script_and_agents(
     model: impl Into<Arc<ScriptedModel>>,
     settings: AppSettings,
@@ -57,7 +55,6 @@ pub fn app_with_script_and_agents(
     )
 }
 
-/// The returned storage is the instance the app holds.
 pub fn app_with_model_and_storage(
     storage: Arc<Storage>,
     model: Arc<ScriptedModel>,
@@ -73,7 +70,6 @@ pub fn app_with_model_and_storage(
     )
 }
 
-/// The app of `app_with_model_and_storage`, over the World, Persona and Characters of `data`.
 fn app_over_data(
     data: TestData,
     storage: Arc<Storage>,
@@ -92,7 +88,6 @@ fn app_over_data(
     (app, state, storage)
 }
 
-/// The production graph, whose provider comes from the settings.
 pub fn app_with_production_graph(settings: AppSettings) -> (axum::Router, AppState, Arc<Storage>) {
     app_with_production_graph_over(Arc::new(empty_sqlite_storage()), settings)
 }
@@ -118,8 +113,6 @@ pub fn app_with_production_graph_over(
     (build_router(state.clone()), state, storage)
 }
 
-/// A Game over `map` whose starting room holds `character`, so the Quantifier of the Job
-/// meets it and its Trigger fires.
 pub fn app_with_a_triggered_character(
     map: MapDef,
     character: CharacterCard,
@@ -142,8 +135,6 @@ pub async fn app_after_an_impersonate_with_a_failed_event() -> (axum::Router, Ap
     impersonated_app_with_a_failed_event(false).await
 }
 
-/// The Game of `app_after_an_impersonate_with_a_failed_event`, with the replies of
-/// one Retrigger scripted.
 pub async fn app_ready_to_retrigger_after_a_failed_event() -> (axum::Router, AppState) {
     impersonated_app_with_a_failed_event(true).await
 }
@@ -184,8 +175,6 @@ async fn impersonated_app_with_a_failed_event(
     (app, state)
 }
 
-/// One memory entry from the first Message of the story, the oldest Message of the
-/// first cut.
 pub const TALE_OF_THE_INN_ENTRIES: &str = r#"{"entries": [{"from": 1, "to": 1, "time": "Day 1, evening", "place": "The inn", "took_part": [], "others": [], "what_happened": "The tale of the inn was told at length."}]}"#;
 
 pub fn long_story_app(window: Option<u32>) -> (axum::Router, AppState, Arc<Storage>, GameId) {
@@ -213,7 +202,6 @@ pub fn story_at_a_cut_app(
     padded_story_app(model, Some(CUTTING_WINDOW), CUTTING_PADDING)
 }
 
-/// The one connection serves the narration and the analysis.
 pub fn padded_story_app(
     model: Arc<ScriptedModel>,
     window: Option<u32>,
@@ -235,7 +223,6 @@ pub fn story_connection(window: Option<u32>) -> LlmConnection {
     }
 }
 
-/// `connection` serves the narration and the analysis, and `data` is the Game's World.
 pub fn padded_story_app_over(
     model: Arc<ScriptedModel>,
     connection: LlmConnection,
@@ -302,7 +289,7 @@ look once at the stranger, and ask Mara whether she trusts him.";
 /// A story that fits a history space of 6,000 tokens with the next Input in it.
 /// `NEAR_A_CUT_NARRATION` then brings it so near the space that `INPUT_WITHIN_THE_RESERVE`
 /// passes it. The window is wide, so the history size of the Connection alone sets the
-/// space. `data` is the Game's World.
+/// space.
 pub fn story_near_a_cut_app(
     model: Arc<ScriptedModel>,
     data: TestData,

@@ -24,9 +24,7 @@ function autoResizeTextarea(textarea) {
   textarea.style.height = textarea.scrollHeight + border + "px";
 }
 
-// The root carries `data-editing-entry` for the whole edit, so the lock survives
-// every load, which morphs only its children, and ends once the entry shows the
-// saved text.
+// The edit lock sits on the root because a load morphs only its children.
 function storyLogRoot() {
   return document.getElementById("story-log");
 }
@@ -177,10 +175,7 @@ function onMessageDeleted(event) {
   if (answer.outcome === "done") afterScreenShows(answer.stamp).then(focusAfterLogDelete);
 }
 
-// A load morphs the log in place, so a new entry would land below the fold. The
-// follow then scrolls back to the bottom, but only when the log was already there:
-// a player reading further up keeps their place. The story memory line under the
-// newest entry is no entry, and a load that adds it follows too.
+// A load morphs the log in place, so a new entry would land below the fold.
 const STORY_LOG_BOTTOM_SLACK_PX = 8;
 let storyLogSwapStart = null;
 

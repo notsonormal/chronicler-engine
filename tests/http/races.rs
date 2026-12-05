@@ -395,8 +395,6 @@ async fn test_the_busy_refusal_comes_before_the_other_checks_of_an_edit_and_a_de
     );
 }
 
-/// A Game whose last Message is a Narration with two Swipes, and a continue Job of
-/// that Game held at its narrator call.
 struct HeldOnTwoSwipes {
     app: axum::Router,
     state: AppState,
@@ -704,23 +702,17 @@ fn stoppable_triggered_script(narration: &str, event_narration: &str) -> Scripte
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum JobKind {
-    /// A free-text Action: an Input save, then a Narration generation. A row
-    /// whose analysis fires a Trigger runs an event Narration after it.
-    Narration { fires_trigger: bool },
-    /// The same Narration over a story longer than the history space, so the Job
-    /// calls the story memory writer before the narrator.
+    Narration {
+        fires_trigger: bool,
+    },
     NarrationAtCut,
-    /// A Narration that brings the story near its history space, so the Job calls the
-    /// story memory writer after the Narration, for the cut of the next Action.
+    /// The Job writes ahead: its writer call comes after the Narration.
     NarrationBeforeCut,
-    /// `/impersonate`: an Impersonate generation, whose Input comes at its text save.
+    /// The Input of an Impersonate Job comes at its text save.
     Impersonate,
-    /// The Retry of a typed Input, which ends at its text save.
     InputRetry,
-    /// The event Narration a fired Trigger starts, held at its narrator call.
     EventNarration,
-    /// The same event Narration, held at its own analysis call: the second
-    /// analysis call of the Job.
+    /// Held at the event's own analysis call, the second analysis call of the Job.
     EventNarrationAnalysis,
 }
 
@@ -758,30 +750,14 @@ const EVENT_TEXT: &str = "The event's narration.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum StoryLogAfterStop {
-    /// The Input of the Job's plan stays, and the generation saved no Narration.
     PlanInput,
-    /// The text save landed: the Input and the Narration of the Job, with no
-    /// room on the Narration and no event Narration.
     InputAndNarration,
-    /// The state update landed too: the Narration reports the room it arrived
-    /// in, and the offered set, which the text save emptied, stays empty.
     InRoom { room: &'static str },
-    /// The text save landed as the Input of an Impersonate Job: no Narration,
-    /// and the player has not moved.
     ImpersonateInput,
-    /// No Message of the Job.
     NoMessage,
-    /// The Input of the Job joins the story, and no Narration of the Job.
     InputOnly,
-    /// The state update landed: the Narration reports the room it arrived in. The held
-    /// writer call landed no memory entry, so the cut of the next Action gives its
-    /// Messages to the writer again.
     InRoomWithNoMemoryEntry { room: &'static str },
-    /// The Narration that fired the Trigger stays, and the event Narration
-    /// does not join it.
     MainNarrationOnly,
-    /// The event Narration's text save landed, with its pre-analysis state: the
-    /// one-shot Trigger is marked fired in it.
     EventNarrationWithFiredTrigger,
 }
 

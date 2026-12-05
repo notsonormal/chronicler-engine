@@ -18,8 +18,6 @@ pub enum Place {
     NewSwipeOnLast,
 }
 
-/// What one generation is, with the data that only its kind has.
-///
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Generation {
@@ -39,7 +37,6 @@ impl Generation {
         }
     }
 
-    /// The kind of preset the narration call renders: an Impersonate has its own.
     pub fn preset_type(&self) -> PresetType {
         match self {
             Self::Impersonate { .. } => PresetType::Impersonate,
@@ -48,8 +45,6 @@ impl Generation {
     }
 }
 
-/// The order holds ids and texts only: the first step of the generation loads the
-/// Swipe state of `start` itself.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GenerationOrder {
     pub generation: Generation,
@@ -57,8 +52,7 @@ pub struct GenerationOrder {
     pub start: SwipeAt,
 }
 
-/// What a generation writes for its text. The Message parts apply when the order
-/// places a new Message, and `swipe` is the Swipe in both places.
+/// `message_type` and `kind` apply only when the order places a new Message.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewSwipe {
     pub message_type: MessageType,
@@ -71,8 +65,6 @@ impl GenerationOrder {
         self.generation.kind()
     }
 
-    /// The event Narration of a fired Trigger, a new Message after the Message the
-    /// firing generation saved.
     pub fn event_after(saved: SwipeAt, record: EventRecord) -> Self {
         Self {
             generation: Generation::Event(record),
@@ -81,16 +73,12 @@ impl GenerationOrder {
         }
     }
 
-    /// The Retry of a typed Input ends after its text save: the Quantifier and the Game rules
-    /// read a Narration or an Impersonate Input, not a typed Input again.
+    /// The Quantifier and the Game rules read a typed Input once, so its Retry ends after
+    /// the text save.
     pub fn is_analysed(&self) -> bool {
         !matches!(self.generation, Generation::InputRetry)
     }
 
-    /// The one home of the Message kind, type, maker, stored inputs and event
-    /// header. The new Swipe holds the state the Game rules read: the start state
-    /// with no event record, and for an event its one-shot Trigger marked fired.
-    /// The Retry of a typed Input takes the start state whole.
     pub fn write(&self, text: String, start: &SwipeState) -> NewSwipe {
         match &self.generation {
             Generation::Narration { guide } => NewSwipe {
@@ -162,9 +150,6 @@ pub enum JobRequest {
 }
 
 impl JobRequest {
-    /// The next request of an Autoplay run, and also its first: an Input that no
-    /// Narration answers gets a Continue, and any other end of the story gets an
-    /// Impersonate that writes the Persona's next Input.
     pub fn next_in_autoplay(tail: Option<&Tail>) -> Self {
         match tail {
             Some(tail) if tail.awaits_narration() => Self::Action(String::new()),
@@ -173,9 +158,8 @@ impl JobRequest {
     }
 }
 
-/// A narrator call that the next Job may make. After a Job saves its text, the write
-/// ahead plans the history cut of each candidate and writes for the one that drops the
-/// most Messages: a cut drops a prefix of the story, so the longest drop covers the others.
+/// A history cut drops a prefix of the story, so the write ahead writes for the candidate
+/// whose cut drops the most Messages: that drop covers the others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NextCall {
     /// A Narration of a typed Input that is not known yet: the plan puts a stand-in
@@ -189,8 +173,6 @@ pub enum NextCall {
 }
 
 impl NextCall {
-    /// An Input that no Narration answers gets a Continue. After a Narration, the
-    /// player may type an Input, or the player or Autoplay may impersonate the Persona.
     pub fn candidates(tail: &Tail) -> &'static [NextCall] {
         if tail.awaits_narration() {
             &[Self::Continue]
@@ -207,8 +189,8 @@ impl NextCall {
         self.generation().preset_type()
     }
 
-    /// The order the next Job would get: a new Message after the end of the story, as
-    /// `JobPlan::for_request` places a Narration, an Impersonate or a Continue.
+    /// Must match the order `JobPlan::for_request` gives a Narration, an Impersonate or a
+    /// Continue.
     pub fn order_after(self, tail: &Tail) -> GenerationOrder {
         GenerationOrder {
             generation: self.generation(),
@@ -234,9 +216,6 @@ pub enum OptionsRun {
 }
 
 impl OptionsRun {
-    /// Whether the run happens at the end of the Job. `OnDemand` always runs. After
-    /// a Narration, a saved Narration earns the run, also when a later step failed;
-    /// a Job whose entry moved on runs nothing more.
     pub fn follows(self, narration_saved: bool, entry_moved: bool) -> bool {
         match self {
             Self::OnDemand => true,
@@ -245,19 +224,13 @@ impl OptionsRun {
     }
 }
 
-/// The order of one request: ids and texts only.
 #[derive(Debug, Clone, PartialEq)]
 pub struct JobPlan {
-    /// The free text to save before the first generation, when the request carries
-    /// any.
     pub input: Option<String>,
-    /// The first generation. `None` for `/options`.
     pub first: Option<GenerationOrder>,
     pub options: OptionsRun,
 }
 
-/// What the plan rules read of the story: its last Message with the state before
-/// it, and whether any Message holds text.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryEnd {
     pub tail: Option<Tail>,
@@ -339,8 +312,6 @@ impl JobPlan {
         }
     }
 
-    /// The step the status shows from the accept, until the Job names its own: a
-    /// Retry of an event Narration starts in the event step.
     pub fn first_step(&self) -> Step {
         match &self.first {
             Some(order) => order.kind().step(),

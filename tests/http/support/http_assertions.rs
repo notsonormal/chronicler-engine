@@ -15,8 +15,6 @@ use super::http_requests::{post_action, post_on_message, response_body, wait_set
 /// The status line the busy refusal carries while a Job holds the Game.
 pub const STILL_THINKING: &str = "Still thinking...";
 
-/// The busy refusal answers this line, and its own answer to the request lands
-/// nothing.
 pub fn assert_still_thinking(body: &str) {
     assert!(
         body.contains(STILL_THINKING),
@@ -24,9 +22,8 @@ pub fn assert_still_thinking(body: &str) {
     );
 }
 
-/// How many model calls the Game recorded for one Agent, read through the
-/// forensics seam. A test that pins "the Job made no Options call" reads this
-/// rather than the fake's own call log.
+/// Read through the forensics seam, so a test pins what the Game recorded, not the
+/// fake's own call log.
 pub fn llm_call_count(state: &AppState, agent_name: &str) -> usize {
     state
         .game_view_query
@@ -47,8 +44,6 @@ pub fn assert_option_selected(html: &str, value: &str, msg: &str) {
     );
 }
 
-/// The story log renders one `id="entry-N"` row per Message, in history
-/// order, so the last one is the Message the player sees at the log's bottom.
 pub fn assert_story_log_ends_with_message(story_log: &str, message_id: u64, msg: &str) {
     let last_rendered = story_log
         .rsplit(r#"id="entry-"#)
@@ -115,10 +110,7 @@ fn opening_tag_end(markup: &str) -> usize {
     panic!("an opening tag must close: {markup}");
 }
 
-/// The rendered text of `markup`, read by dropping everything between `<` and
-/// `>`: a text node that contains a literal angle bracket is therefore read
-/// wrong. Rendered fragments cannot carry one — the templates escape `<` and
-/// `>` — so the fixtures this reads never trip the assumption.
+/// Drops everything between `<` and `>`: the templates escape both in text nodes.
 fn visible_text(markup: &str) -> String {
     let mut text = String::new();
     let mut inside_tag = false;
@@ -210,10 +202,6 @@ pub struct ActionControls {
     pub autoplay: String,
 }
 
-/// Asserts what the two action control parts render for one busy state: whether
-/// Send and Autoplay carry `disabled`, and whether Stop is rendered. Send belongs
-/// to `#command-form` and Autoplay to `#autoplay-form` through `form`. Send is the
-/// whole of the first part, and Autoplay and Stop are the whole of the second.
 pub fn assert_action_controls(
     controls: &ActionControls,
     send_disabled: bool,
@@ -266,9 +254,6 @@ pub fn assert_action_controls(
     }
 }
 
-/// A story of one Action and its Narration, then a request to `uri` that names the
-/// Input, which is no longer the last Message: the answer is a `409` with the
-/// sentence and the engine's line, and the story does not change.
 pub async fn assert_a_stale_message_is_refused(uri: &str, sentence: &str) {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
     let (app, state) = app_with_model(Arc::clone(&model));

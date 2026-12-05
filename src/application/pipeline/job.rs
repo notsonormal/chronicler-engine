@@ -160,10 +160,8 @@ impl Job {
         span.record("step", tracing::field::debug(plan.first_step()));
     }
 
-    /// A step that fails ends the Job, and every transaction that landed before it
-    /// stays. The Options run follows a Narration that was saved, whatever failed
-    /// after it except a moved entry. The write ahead runs last, after no failure, so
-    /// a failure line shows at once and the plan reads the story the Job leaves.
+    /// Every transaction that landed before a failed step stays. The write ahead runs
+    /// last, so a failure line shows at once and the plan reads the story the Job leaves.
     fn run(&self, plan: JobPlan) -> JobEnd {
         let JobPlan {
             mut input,
@@ -237,8 +235,6 @@ impl Job {
         })
     }
 
-    /// Every step goes through here, so a step cannot forget its status name. The
-    /// Options run belongs to no generation, so it names no kind.
     #[instrument(
         skip(self, run),
         fields(game = %self.writer.game(), job = self.writer.job_id(), kind = ?kind, step = ?step)
@@ -352,9 +348,8 @@ impl Job {
         })
     }
 
-    /// The writer before the narrator call writes what the write ahead of the Job before
-    /// left uncovered. Its entries land with the text, and the step goes back to the
-    /// generation's own for the narrator call.
+    /// The backup of the write ahead: it writes what the write ahead of the Job before
+    /// left uncovered.
     fn write_story_memory(
         &self,
         kind: Kind,
@@ -398,9 +393,8 @@ impl Job {
         }
     }
 
-    /// Each later call reads the last entry of the call before. A failed call ends the
-    /// run: its Messages and the later ones stay uncovered, so the next cut gives them
-    /// to the writer again and the entries keep covering the story with no gap.
+    /// A failed call ends the run: its Messages and the later ones stay uncovered, so the
+    /// next cut gives them to the writer again and the entries keep covering with no gap.
     fn run_writer_calls(
         &self,
         leaving_calls: &[LeavingMessages],
@@ -446,9 +440,6 @@ impl Job {
         }
     }
 
-    /// Plans the cut of each narrator call that the next Job may make, and writes the
-    /// entries of the Messages that the longest drop takes and no entry covers. Each
-    /// call's entries land at once in the Swipe `at`.
     fn write_ahead_of_the_next_cut(&self, at: SwipeAt) -> Result<(), JobFailure> {
         let tail = self.tail()?;
         let candidates = NextCall::candidates(&tail);
@@ -583,8 +574,6 @@ impl Job {
     }
 
     fn options_step(&self, run: OptionsRun) -> Result<(), JobFailure> {
-        // The toggle decides the run that follows a Narration; `/options` asks for
-        // the run itself.
         if run == OptionsRun::AfterNarration && !self.options_enabled()? {
             return Ok(());
         }
@@ -677,13 +666,10 @@ impl Job {
         GenerationFailure::invalid_room(room_id).into()
     }
 
-    /// A read that fails shows the line of its record, with the error in the
-    /// disclosure.
     fn read<T>(record: Record, result: Result<T, EngineError>) -> Result<T, JobFailure> {
         result.map_err(|error| GenerationFailure::unreadable(record, &error).into())
     }
 
-    /// A read that finds no row shows the same line as one that fails.
     fn present<T>(record: Record, result: Result<Option<T>, EngineError>) -> Result<T, JobFailure> {
         Self::read(record, result)?.ok_or_else(|| GenerationFailure::missing(record).into())
     }
@@ -720,9 +706,9 @@ impl Job {
         )
     }
 
-    /// The plan of one call. The Connection comes from the type of the call, not from
-    /// `preset.preset_type`: a Game stores one preset id for each type, and no check ties
-    /// that id to a preset of the same type.
+    /// The Connection comes from the type of the call, not from `preset.preset_type`: a
+    /// Game stores one preset id for each type, and no check ties that id to a preset of
+    /// the same type.
     fn call_plan(
         &self,
         settings: &AppSettings,

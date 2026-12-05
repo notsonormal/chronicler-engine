@@ -108,8 +108,6 @@
     filter: brightness(1.15);
 }
 
-/* Hierarchy comes from the utility class's colour: in form, card and game action
-   rows the utility-class buttons render at one size; other rows stay compact. */
 .form-actions .btn-primary,
 .form-actions .btn-cyan,
 .form-actions .btn-danger,
@@ -344,7 +342,6 @@ body {
 }
 
 .log-entry .text q {
-    /* Long prose: quoted dialogue differs from narration by hue and slant, and both stay at body weight. */
     color: var(--color-accent-orange);
     font-style: italic;
 }
@@ -582,10 +579,7 @@ body {
     white-space: nowrap;
 }
 
-/* The Send, Autoplay and Stop buttons come from the server-rendered
-   #send-control and #autoplay-controls parts. The Send rule names the button by id: the form's
-   inline-error slot injects a Details toggle that must stay a small inline
-   button, not a second Send button. */
+/* Named by id: the form's inline-error slot injects a Details button that must not take the Send style. */
 #submit-btn,
 #autoplay-btn,
 #stop-btn {
@@ -678,8 +672,7 @@ body {
     background: var(--color-tint-red);
 }
 
-/* The Autoplay part renders Stop only while a run holds the Game, and then the
-   run's controls replace the command and Autoplay forms. */
+/* The Autoplay part renders Stop only while a run holds the Game. */
 .action-area:has(#stop-btn) #command-form,
 .action-area:has(#stop-btn) #autoplay-form,
 .action-area:has(#stop-btn) #submit-btn,
@@ -687,19 +680,14 @@ body {
     display: none;
 }
 
-/* The two parts hold the buttons that the shell's two forms submit. A part is no
-   box of its own: its buttons are items of the action area's row, in the order of
-   the shell. */
+/* Each part's buttons join the action area's row as items, in the shell's order. */
 #send-control,
 #autoplay-controls {
     display: contents;
 }
 
-/* Send and Autoplay look busy and take no click while the form that each one
-   submits has a request in flight, and between an accepted send and the load that
-   shows its Job: the part still renders them as idle there. The state attribute of
-   the area says that a send is pending. Neither is `disabled`: the server renders
-   that. */
+/* Between an accepted send and the load that shows its Job, the parts still render
+   idle buttons; only the server sets `disabled`. */
 .action-area:has(#command-form.htmx-request) #submit-btn,
 .action-area:has(#autoplay-form.htmx-request) #autoplay-btn,
 .action-area[data-state="generating"] #submit-btn,
@@ -807,8 +795,6 @@ body {
     flex-shrink: 0;
 }
 
-/* The dock's Options failure stands where the offered set would, so the strip is not
-   rendered beside it. */
 .options-notice {
     display: flex;
     flex-direction: column;
@@ -1361,8 +1347,6 @@ body {
     display: none;
 }
 
-/* The slot's text is an error line, so it keeps the small failure size the other
-   failure surfaces use. */
 #command-form .inline-error-slot,
 #command-form .inline-error-slot .error-disclosure-message {
     font-size: var(--font-size-small);
@@ -1561,10 +1545,8 @@ body {
     color: var(--color-accent-red);
 }
 
-/* An entry in edit locks the Edit buttons and the swipe controls. The root
-   attribute is set by the story-log script, and a load keeps it until the edit
-   ends. The root attribute also covers the time between a saved edit and the
-   load that shows the saved entry. */
+/* The story-log script sets the root attribute, and a load keeps it until the edit
+   ends and the saved entry shows. */
 #story-log[data-editing-entry] .edit-btn,
 #story-log[data-editing-entry] .swipe-controls .action-btn {
     opacity: 0.3;
@@ -1647,8 +1629,6 @@ body:has(#status-display [data-status="thinking"], #status-display [data-status=
     letter-spacing: 0.5px;
 }
 
-/* The Original is the text "Send Original" sends, so it is drawn as the muted
-   reference beside the editable suggestion. */
 .preview-original span {
     color: var(--color-text-muted);
     word-break: break-word;
@@ -1733,8 +1713,6 @@ body:has(#status-display [data-status="thinking"], #status-display [data-status=
     min-width: 0;
 }
 
-/* The form's inline error takes a row of its own, so the area grows to hold it
-   instead of overflowing its fixed height over the story log. */
 .action-area:has(#command-form [data-error-slot]:not([hidden])) {
     height: auto;
     min-height: var(--action-area-height);
@@ -1954,7 +1932,6 @@ input[type="checkbox"]:focus {
     border-radius: 4px;
 }
 
-/* A short line of the failure text, under the header: the whole text is in the record. */
 .llm-message-error-summary {
     padding: var(--spacing-xs) var(--spacing-md) var(--spacing-sm);
     color: var(--color-text-muted);
@@ -2010,8 +1987,6 @@ input[type="checkbox"]:focus {
     margin-bottom: var(--spacing-md);
 }
 
-/* The disclosure blocks end the record, so their trailing gaps would read as an
-   empty region above the Close control. */
 .llm-message-prompts .llm-message-prompt-details:last-child,
 .llm-message-raw details:last-child {
     margin-bottom: 0;

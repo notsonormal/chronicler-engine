@@ -109,8 +109,6 @@ fn test_the_list_after_a_writer_call_ends_with_the_entries_it_wrote() {
     );
 }
 
-// The hold-back of entries written ahead: a narrator call shows an entry once the first
-// Message of the entry has left its history.
 #[test]
 fn test_an_entry_whose_messages_are_all_kept_is_held_back() {
     let list = entries_covering(&[(1, 4), (5, 9)]);

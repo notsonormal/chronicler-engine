@@ -14,7 +14,6 @@ use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::error::{DatabaseContext, EngineError};
 
-/// Keyed by a type, so a failure injection stays compiler-checked.
 /// [TRIVIAL_ENUM]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TxWrite {
@@ -34,9 +33,7 @@ pub enum TxWrite {
     ClearDock,
 }
 
-/// The capability a unit of record writes needs. Its constructor is crate-only, so a
-/// unit opens in `gate.rs` and nowhere else; a test gets its token from
-/// `test_support`. A hold hands a clone to each unit it opens.
+/// A unit opens only in `gate.rs`; a test gets its token from `test_support`.
 #[derive(Clone)]
 pub struct TxToken(());
 
@@ -46,11 +43,7 @@ impl TxToken {
     }
 }
 
-/// Every write goes to the Game the `Tx` holds, so no write can reach another Game:
-/// one unit serves one Game, and the create unit holds the Game it just wrote.
-///
-/// The closure makes no `Storage` call, which would wait on the backend mutex
-/// the unit already holds.
+/// A `Storage` call inside the closure deadlocks on the backend mutex the unit holds.
 pub struct Tx<'a> {
     conn: rusqlite::Transaction<'a>,
     guard: WriteGuard,
@@ -70,8 +63,6 @@ impl<'a> Tx<'a> {
         }
     }
 
-    /// The create unit: the row of the new Game goes first, so the unit's writes
-    /// already know the Game they write.
     pub(crate) fn create(
         conn: rusqlite::Transaction<'a>,
         writes: WriteOverrides,
@@ -113,9 +104,6 @@ impl<'a> Tx<'a> {
         Ok(GameId(conn.last_insert_rowid() as u64))
     }
 
-    /// The one way a write runs: `write` names the `TxWrite` once, for its failure
-    /// injection and for the kinds it raises. The body gets the connection and the
-    /// Game of the unit.
     fn write<T>(
         &mut self,
         write: TxWrite,
@@ -125,8 +113,6 @@ impl<'a> Tx<'a> {
         self.guard.write(write, || body(conn, game))
     }
 
-    /// The Game row, with the records the schema cascades from it. A reset removes
-    /// the active Game in this unit and creates the new one in its own.
     pub fn delete_game(&mut self) -> Result<(), EngineError> {
         self.write(TxWrite::DeleteGame, |conn, game| {
             conn.execute(
@@ -169,7 +155,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// Deleting the Message takes the rows the schema cascades from it.
     pub fn delete_message(&mut self, message: u64) -> Result<(), EngineError> {
         self.write(TxWrite::DeleteMessage, |conn, game| {
             require_message_of_game(conn, message, game)?;
@@ -205,9 +190,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// The memory entries a cut wrote, tied to the Swipe of `at`, after the entries the
-    /// Swipe already holds. `position` goes on from the Swipe's next free position, so a
-    /// read gives them back in the order they were written.
     pub fn insert_memory_entries(
         &mut self,
         at: SwipeAt,
@@ -297,8 +279,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// Writes the columns `change` names on the Game row the `Tx` holds, and
-    /// `updated_at`. Every other column stays as it is.
     pub fn set_game_config(&mut self, change: &ConfigChange) -> Result<(), EngineError> {
         self.write(TxWrite::SetGameConfig, |conn, game| {
             let now = chrono::Utc::now().to_rfc3339();
@@ -352,7 +332,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// Replaces the Options failure and keeps the offered set the row holds.
     pub fn put_options_failure(&mut self, failure: &OptionsFailure) -> Result<(), EngineError> {
         self.write(TxWrite::PutOptionsFailure, |conn, game| {
             conn.execute(
@@ -365,8 +344,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// The row stays, with no offered set and no Options failure: a Game holds one dock
-    /// record.
     pub fn clear_dock(&mut self) -> Result<(), EngineError> {
         self.write(TxWrite::ClearDock, |conn, game| {
             Self::write_dock(conn, game, &DockRecord::default())
@@ -395,7 +372,6 @@ impl<'a> Tx<'a> {
         Ok(())
     }
 
-    /// The kinds the unit raises: the writes that succeeded, once the commit has landed.
     fn commit(self) -> Result<Vec<ChangeKind>, EngineError> {
         self.conn
             .commit()
@@ -404,7 +380,6 @@ impl<'a> Tx<'a> {
     }
 }
 
-/// The Game a unit serves: one that exists, or the one the unit creates first.
 /// [TRIVIAL_ENUM]
 enum UnitGame<'a> {
     Existing(GameId),
@@ -412,9 +387,6 @@ enum UnitGame<'a> {
 }
 
 impl Storage {
-    /// Holds the backend mutex for the closure's whole run; an `Err` or a panic
-    /// from `f` rolls the unit back. The unit serves `game`, and it cannot write
-    /// another Game's rows.
     pub fn transaction<F, T>(&self, game: GameId, _token: TxToken, f: F) -> Result<T, EngineError>
     where
         F: FnOnce(&mut Tx<'_>) -> Result<T, EngineError>,
@@ -422,8 +394,6 @@ impl Storage {
         self.run_transaction(UnitGame::Existing(game), |_, tx| f(tx))
     }
 
-    /// The create unit: the Game row goes first, so its id reaches the writes
-    /// that follow it in the same unit.
     pub fn transaction_new_game<F, T>(
         &self,
         request: &NewGame,

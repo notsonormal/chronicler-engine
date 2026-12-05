@@ -28,7 +28,6 @@ pub struct RoleHealth {
     pub last_error: Option<String>,
 }
 
-/// The status rule: busy first, then the Game's failure line, then idle.
 pub enum Status {
     /// A Job runs or an Autoplay run holds the Game.
     Busy(Busy),
@@ -72,8 +71,8 @@ impl GameViewQuery {
         Ok((room.name.clone(), image_path))
     }
 
-    /// The state of the active Swipe of the last Message. Every Message of a
-    /// design-valid Game holds one, so its absence is a broken record, not a room.
+    /// Every Message of a valid Game holds an active Swipe state, so its absence is a
+    /// broken record.
     fn current_state(&self, game_id: GameId) -> Result<SwipeState, ApplicationError> {
         self.storage
             .stories()
@@ -183,10 +182,7 @@ impl GameViewQuery {
         })
     }
 
-    /// Every Message of the story with all its Swipes, oldest first.
-    ///
-    /// Includes the stored inputs of Swipes that are not active, which no production
-    /// read returns.
+    /// Oldest first, with the stored inputs of inactive Swipes, which no production read returns.
     #[cfg(feature = "testing")]
     pub fn story_messages(&self, game_id: GameId) -> Result<Vec<Message>, ApplicationError> {
         self.storage.stories().messages(game_id).map_err(Into::into)

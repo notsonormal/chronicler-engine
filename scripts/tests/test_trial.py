@@ -129,7 +129,6 @@ def engine_tables(source=None):
 
 
 def make_db():
-    """An in-memory DB with the engine's tables and the rows a trial reads."""
     tables = engine_tables()
     conn = sqlite3.connect(":memory:")
     for table in READ_TABLES:
@@ -180,8 +179,6 @@ def insert_entry(conn, game_id, message_type, text="text"):
 
 
 class RecordingServer:
-    """The fake HTTP function: it records each request, and `POST /games` makes a Game."""
-
     def __init__(self, conn, refuse=None):
         self.conn = conn
         self.refuse = refuse or {}
@@ -202,12 +199,10 @@ class RecordingServer:
 
 
 def probe_client(server):
-    """The client of the probe server, bound to no Game."""
     return trial.ProbeClient("http://probe", server)
 
 
 def write_setup(directory, data=None, **changes):
-    """A setup file in `directory`, with the example values and `changes` over them."""
     payload = dict(EXAMPLE_SETUP if data is None else data)
     payload.update(changes)
     path = Path(directory) / "setup.json"
@@ -220,8 +215,6 @@ def without(*names):
 
 
 class SchemaReplayTests(unittest.TestCase):
-    """The fixture replays the migrations, so a statement the replay cannot read raises."""
-
     def test_a_migration_statement_the_replay_cannot_read_raises(self):
         source = (
             'exec("CREATE TABLE games (id INTEGER)")?;'
@@ -232,8 +225,6 @@ class SchemaReplayTests(unittest.TestCase):
 
 
 class SetupFileTests(unittest.TestCase):
-    """The setup file holds the test; the flags hold the machine."""
-
     def test_a_file_of_the_required_fields_takes_the_decided_defaults(self):
         with tempfile.TemporaryDirectory() as directory:
             path = write_setup(
@@ -272,8 +263,6 @@ class SetupFileTests(unittest.TestCase):
 
 
 class ApplySetupTests(unittest.TestCase):
-    """The setup goes through the routes, in the order the routes need."""
-
     def test_the_setup_goes_through_the_routes_in_order_with_the_game_header(self):
         conn = make_db()
         server = RecordingServer(conn)
@@ -338,8 +327,6 @@ class ApplySetupTests(unittest.TestCase):
 
 
 class ConnectionCheckTests(unittest.TestCase):
-    """The setup names a Connection; it never creates one."""
-
     def test_a_connection_the_db_holds_is_accepted(self):
         with tempfile.TemporaryDirectory() as directory:
             setup = trial.load_setup(write_setup(directory))
@@ -409,8 +396,6 @@ class ConnectionCheckTests(unittest.TestCase):
 
 
 class RunRefusalTests(unittest.TestCase):
-    """`run` refuses before it touches the probe server."""
-
     def run_arguments(self, directory, db_path):
         return argparse.Namespace(
             setup=str(write_setup(directory, out=str(Path(directory) / "pack"))),
@@ -452,8 +437,6 @@ class RunRefusalTests(unittest.TestCase):
 
 
 class CyclesPlayedTests(unittest.TestCase):
-    """A Cycle ends only on an answered Input."""
-
     def cycles_for(self, message_types):
         conn = make_db()
         for message_type in message_types:
@@ -478,8 +461,6 @@ class CyclesPlayedTests(unittest.TestCase):
 
 
 class StopDecisionTests(unittest.TestCase):
-    """A filtered answer restarts the run; any other end stops the trial."""
-
     def decide(self, **changes):
         facts = {
             "budget": 100,
@@ -521,8 +502,6 @@ class StopDecisionTests(unittest.TestCase):
 
 
 class PackTests(unittest.TestCase):
-    """The pack reads the tokens and the finish reason out of the stored raw answer."""
-
     def test_usage_reads_the_tokens_and_the_finish_reason_of_a_canned_answer(self):
         call = {
             "raw_response_json": json.dumps(
@@ -707,8 +686,6 @@ GAME_HEADER = {"X-Chronicler-Game": "2"}
 
 
 class FakeClock:
-    """A clock that a sleep moves forward, so the poll runs with no wait."""
-
     def __init__(self):
         self.time = 1000.0
 
@@ -723,7 +700,6 @@ class FakeClock:
 
 
 def add_call(conn, agent_name, finish="stop", error=None, prompt=100, completion=50):
-    """One model call of the debug record, with the raw answer that the script reads."""
     raw = json.dumps(
         {
             "provider": "OpenCodeGo",
@@ -751,7 +727,6 @@ def add_filtered_quantifier_call(conn):
 
 
 def play_cycles(conn, count, game_id=2):
-    """`count` answered Cycles: an Input and its Narration, with the calls that made them."""
     for _ in range(count):
         insert_entry(conn, game_id, "Input")
         insert_entry(conn, game_id, "Narration")
@@ -764,9 +739,7 @@ def set_failure(conn, text):
 
 
 class ProbeServer(RecordingServer):
-    """The fake probe server. `POST /autoplay` plays the next scripted run against the DB,
-    and the Game stays busy for `busy_polls` reads of `GET /debug/is_busy`, or until
-    `reset-busy`. A reset clears the failure line, as the engine does."""
+    """`reset-busy` clears the failure line, as the engine does."""
 
     def __init__(self, conn, runs, busy_polls=1, busy_answer=None):
         super().__init__(conn)
@@ -803,10 +776,7 @@ class ProbeServer(RecordingServer):
 
 
 class PlayTrialTests(unittest.TestCase):
-    """The poll of a trial, driven with a fake clock, a fake probe server and a real DB."""
-
     def play(self, runs, timeout=3600, busy_polls=1, busy_answer=None, **changes):
-        """Play one trial, and answer the server, the run record and the pack folder."""
         conn = make_db()
         self.addCleanup(conn.close)
         server = ProbeServer(conn, runs, busy_polls, busy_answer)
@@ -1417,9 +1387,9 @@ class PackOfNewRowsTests(unittest.TestCase):
 
 
 
-# The end stamps of calls 2829 to 2838 of the ticket 17 check trial, the first cut of that
-# story: two writer calls that failed before an Impersonate, then two before a Narration.
-TICKET_17_STAMPS = {
+# The end stamps of the first cut of a recorded trial: two writer calls that failed before
+# an Impersonate, then two before a Narration.
+FIRST_CUT_STAMPS = {
     "narration": "2026-11-22T18:47:29.391692574+00:00",
     "quantifier": "2026-11-22T18:47:30.675027346+00:00",
     "failed writer": "2026-11-22T18:47:41.014964607+00:00",
@@ -1436,7 +1406,6 @@ SECOND_REPLY = "A maid opens the door and lets him in."
 
 
 def writer_call(call_id, first_message, created, error=None):
-    """A story memory writer call whose prompt starts its Messages at `first_message`."""
     call = stored_call(
         call_id,
         "memory",
@@ -1466,8 +1435,6 @@ def judged(call_id, text, created):
 
 
 def told(call_id, text, created, system="rules", history=None):
-    """A narrator call whose answer became the entry of `text`; `history` holds the texts
-    its history sends."""
     messages = [("system", system)]
     if history is not None:
         block = "\n\n".join(history)
@@ -1476,7 +1443,6 @@ def told(call_id, text, created, system="rules", history=None):
 
 
 def with_written(entry, *first_messages):
-    """`entry` holding the memory entries written with its Swipe, one for each first Message."""
     entry = dict(entry)
     entry["memory_entries"] = [memory_entry(first, first) for first in first_messages]
     return entry
@@ -1492,16 +1458,13 @@ WAIT_STORY = [
 
 
 class WaitTests(unittest.TestCase):
-    """The wait of each turn, read from a pack by the method of the write-ahead plan
-    (section 8 of `work/wayfinder-maps/long-term-memory-and-state/assets/write-ahead-build/plan.md`)."""
-
     def load(self, calls, story):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         return trial.load_pack(write_pack_folder(directory.name, calls, story))
 
     def backup_pack(self):
-        stamps = TICKET_17_STAMPS
+        stamps = FIRST_CUT_STAMPS
         story = WAIT_STORY[:4] + [with_written(WAIT_STORY[4], 1, 2)]
         calls = [
             told(10, REPLY, stamps["narration"]),

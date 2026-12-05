@@ -31,8 +31,6 @@ pub struct Narrated {
     pub model_name: String,
 }
 
-/// The values one narration reads. The narrate step loads them; the narrator holds
-/// no storage.
 pub struct NarrationValues<'a> {
     pub world: &'a WorldCard,
     /// Resolved posture: the Game's own, else the World's.
@@ -44,12 +42,11 @@ pub struct NarrationValues<'a> {
     pub history: &'a [StoryRow],
     pub input: Option<&'a str>,
     pub tail: &'a Tail,
-    /// The memory entries of the active Swipes before the Job's place.
     pub memory_entries: &'a MemoryEntries,
 }
 
-/// The owned records of one narration, loaded in one step. The cut that the step
-/// reserves, its story memory writer calls and its narrator call read the same load.
+/// The reserved cut, the story memory writer calls and the narrator call of one step must
+/// read the same load.
 pub struct NarrationLoad {
     pub world: Arc<WorldCard>,
     pub narrative_perspective: NarrativePerspective,
@@ -86,9 +83,7 @@ impl NarrationLoad {
         Cast::new(&self.persona.sheet.name, &self.all_characters)
     }
 
-    /// The typed Input of a Narration that the write ahead plans before the player
-    /// types it, as the Message `id`. The cut reads an Input only through its size, so
-    /// the text is filler of `NEXT_INPUT_RESERVE_TOKENS`.
+    /// The cut reads an Input only through its size, so the stand-in text is filler.
     pub fn stand_in_input(id: u64) -> StoryRow {
         StoryRow {
             id,
@@ -142,7 +137,6 @@ impl Narrator {
         }
     }
 
-    /// The provider and model the next narration would use.
     pub fn backend_info(&self) -> (String, String) {
         match self.recorder.provider() {
             Ok(p) => (p.name().to_string(), p.model().to_string()),
@@ -166,8 +160,8 @@ impl Narrator {
         )
     }
 
-    /// The reserved cut that `narrate` renders with. It must come from the same inputs
-    /// as that call, and before the story memory writer adds entries.
+    /// It must come from the same inputs as `narrate`, before the story memory writer
+    /// adds entries.
     pub fn reserve_cut(
         &self,
         generation: &Generation,
@@ -181,9 +175,6 @@ impl Narrator {
             .reserve_cut(&context, preset, &context.world.global_rules, budget)
     }
 
-    /// The prompt rules of each kind live here: the user message, the guide and the
-    /// Impersonate flag. The role is the one whose health the call feeds: the
-    /// narrator's own for a generation, and the Trigger's for an event Narration.
     pub fn narrate(
         &self,
         generation: &Generation,
@@ -252,10 +243,6 @@ impl Narrator {
         }
     }
 
-    /// The Player's direction for an Impersonate, the Input's own text for the Retry
-    /// of a typed Input, the Trigger's continuation prompt for an event, and otherwise the
-    /// Input the new text follows: the request's own text, or the Input that ends
-    /// the window.
     fn user_message(generation: &Generation, values: &NarrationValues) -> String {
         match generation {
             Generation::Impersonate { direction } => direction.clone().unwrap_or_default(),

@@ -79,15 +79,12 @@ SETUP_FIELDS = {
 
 
 class CallKind(NamedTuple):
-    """One kind of model call: the agent name it records, and whether its answer becomes
-    a story entry."""
-
     agent: str
     story: bool
 
 
-# The kinds of model call, one row for each. The Narrator records the agent name
-# `narrator` for both of its kinds, so `call_kind` reads the answer to tell them apart.
+# The Narrator records `narrator` for both of its kinds, so `call_kind` reads the answer
+# to tell them apart.
 CALL_KINDS = {
     "narration": CallKind("narrator", True),
     "impersonate": CallKind("narrator", True),
@@ -105,8 +102,6 @@ NON_STORY_AGENTS = frozenset(
 
 
 class Stop(Enum):
-    """Each member carries the words of the pack's Stop line."""
-
     def __new__(cls, key, words):
         member = object.__new__(cls)
         member._value_ = key
@@ -143,19 +138,17 @@ class Stop(Enum):
 
 
 class TrialError(Exception):
-    """A condition that stops the trial before it can play."""
+    pass
 
 
 class RouteRefused(TrialError):
-    """A route that did not answer 200."""
-
     def __init__(self, request, status, body):
         super().__init__(f"{request.method} {request.path} answered {status}: {body[:500]}")
         self.status = status
 
 
 class RunInterrupted(TrialError):
-    """A request during a run that the probe server refused. The pack is still written."""
+    """The probe server refused a request mid-run; the pack is still written."""
 
     def __init__(self, stop, message):
         super().__init__(message)
@@ -175,8 +168,6 @@ class StopDecision(NamedTuple):
 
 
 class Clock(NamedTuple):
-    """The two calls that make the poll wait, so a test drives the poll without waiting."""
-
     sleep: Callable[[float], None]
     now: Callable[[], float]
 
@@ -191,7 +182,6 @@ class ProbeClient:
         return ProbeClient(self.base, self.transport, game_id)
 
     def send(self, request, quiet=False):
-        """One request; a route that does not answer 200 stops the trial."""
         headers = game_header(self.game_id) if self.game_id is not None else {}
         status, body = self.transport(
             self.base, request.method, request.path, request.form, headers
@@ -203,7 +193,6 @@ class ProbeClient:
         return body
 
     def send_during_run(self, request, quiet=False):
-        """A request of a run that has a pack to write: a refusal ends the run, not the script."""
         try:
             return self.send(request, quiet)
         except RouteRefused as refusal:
@@ -219,12 +208,11 @@ class ProbeClient:
         print(f"Autoplay {cycles} cycles started on Game {self.game_id}")
 
     def reset_busy(self):
-        """Stop the run, and clear the failure line of the Game."""
+        """The route also clears the failure line of the Game."""
         self.send_during_run(TrialRequest("POST", "/status/reset-busy", {}))
 
 
 def http_request(base, method, path, form=None, headers=None):
-    """One request to the probe server: an answer, or the status and body of a refusal."""
     data = urllib.parse.urlencode(form).encode() if form is not None else None
     request = urllib.request.Request(
         base + path, data=data, method=method, headers=headers or {}
@@ -237,29 +225,25 @@ def http_request(base, method, path, form=None, headers=None):
 
 
 def rows(conn, sql, args=()):
-    """The rows of one read, as dicts keyed by column name."""
     conn.row_factory = sqlite3.Row
     return [dict(row) for row in conn.execute(sql, args)]
 
 
 def newest_game_id(conn):
-    """The newest Game of the DB, which a `POST /games` must raise."""
     return rows(conn, "select coalesce(max(id), 0) as id from games")[0]["id"]
 
 
 def newest_call_id(conn):
-    """The newest model call of the debug record, which the trial copies from."""
     return rows(conn, "select coalesce(max(id), 0) as id from llm_messages")[0]["id"]
 
 
 def stored_failure(conn, game_id):
-    """The failure line of the Game, read before a stop, because `reset-busy` clears it."""
+    """Read before a stop: `reset-busy` clears it."""
     found = rows(conn, "select failure from games where id = ?", (game_id,))
     return found[0]["failure"] if found else None
 
 
 def story_rows(conn, game_id):
-    """The story of the Game, one row for each entry and its active Swipe."""
     return rows(
         conn,
         """select m.id, m.message_type, m.kind, m.timestamp, s.swipe_index, s.text,
@@ -274,8 +258,6 @@ def story_rows(conn, game_id):
 # Copy of the SQL of `StoryReads::memory_entries_of` in `src/adapters/driven/storage/stories.rs`,
 # without its `m.id < ?` bound.
 def memory_entry_rows(conn, game_id):
-    """The memory entries of the active Swipes of the Game, in the order of the prompt:
-    oldest Message first, and the written order inside one Swipe."""
     found = rows(
         conn,
         """select m.id as message_id, e.from_message, e.to_message, e.story_time,
@@ -303,8 +285,6 @@ def memory_entry_rows(conn, game_id):
 
 
 def with_memory_entries(conn, game_id, story):
-    """`story` with the memory entries written with each entry's active Swipe, which
-    `story.json` then carries."""
     by_message = {}
     for memory_entry in memory_entry_rows(conn, game_id):
         by_message.setdefault(memory_entry["message_id"], []).append(memory_entry)
@@ -321,8 +301,6 @@ def message_type_of(raw):
 
 
 def cycles_played(story):
-    """The Cycles the Game played: one for each answered Input. A Cycle ends only on an
-    answered Input, so an Input that the story ends on does not count."""
     inputs = [
         entry for entry in story if message_type_of(entry["message_type"]) == "Input"
     ]
@@ -332,7 +310,6 @@ def cycles_played(story):
 
 
 def usage_of(call):
-    """The tokens, the host and the finish reason of a model call, read from its raw answer."""
     try:
         answer = json.loads(call["raw_response_json"].strip() or "{}")
     except json.JSONDecodeError:
@@ -351,7 +328,6 @@ def usage_of(call):
 
 
 def text_field(given, name, label=None):
-    """A field that the setup file must state as a non-empty string."""
     value = given.get(name)
     if not isinstance(value, str) or not value.strip():
         raise TrialError(f"the setup file needs `{label or name}` as a non-empty string")
@@ -359,7 +335,6 @@ def text_field(given, name, label=None):
 
 
 def text_fields(given, name, keys):
-    """A group of named strings that the setup file must state."""
     group = given.get(name)
     if not isinstance(group, dict):
         raise TrialError(f"the setup file needs `{name}` as an object")
@@ -372,8 +347,6 @@ STORED_SLOTS = ("impersonate", "options")
 
 
 def connection_fields(given):
-    """The Connections a setup names: the two slots that a route sets, and each stored slot
-    whose value the setup states."""
     group = text_fields(given, "connections", ("narration", "quantifier"))
     for slot in STORED_SLOTS:
         if slot in given["connections"]:
@@ -382,7 +355,6 @@ def connection_fields(given):
 
 
 def whole_number(given, name, default):
-    """A count of zero or more, with its default."""
     value = given.get(name, default)
     if not isinstance(value, int) or isinstance(value, bool) or value < 0:
         raise TrialError(f"the setup file needs `{name}` as a whole number of zero or more")
@@ -390,8 +362,6 @@ def whole_number(given, name, default):
 
 
 def history_tokens_field(given):
-    """The history size to set on the Connections that write the story, or `None` when the
-    setup states none and the default applies."""
     if "history_tokens" not in given:
         return None
     value = given["history_tokens"]
@@ -401,8 +371,7 @@ def history_tokens_field(given):
 
 
 def load_setup(path, cycles_override=None):
-    """The setup file with its defaults and the flags applied; a field that cannot be
-    applied is refused before any request goes out."""
+    """Refuses a field that cannot be applied before any request goes out."""
     try:
         given = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -446,8 +415,7 @@ def load_setup(path, cycles_override=None):
 
 
 def check_connections(conn, setup):
-    """The Connection rows of the probe DB; refuses an id that the DB does not hold,
-    because the setup file names a Connection and never creates one."""
+    """Refuses an id the DB does not hold: a setup names a Connection and never creates one."""
     found = rows(conn, "select * from settings")
     if not found:
         raise TrialError("the database holds no settings row")
@@ -474,14 +442,9 @@ def check_connections(conn, setup):
 
 
 def set_history_size(conn, setup):
-    """Make the setup the only source of the history size. The Connections of a call that
-    writes a Narration, an Impersonate Input or an event Narration (the Narration
-    Connection, and the Impersonate slot when it names its own) get the size of the
-    setup, or lose any stored size when the setup states none, so the default applies
-    and no earlier trial leaves a value. It writes the DB rows because no route edits
-    one field of a Connection: the edit form would clear the key and the ceiling that
-    it does not hold. The engine reads the settings for each call, so the next call
-    uses the new size."""
+    """No route edits one field of a Connection: the edit form would clear the key and the
+    ceiling that it does not hold. The engine reads the settings for each call, so the next
+    call uses the new size."""
     settings = rows(conn, "select * from settings")[0]
     narrator_ids = {
         setup["connections"]["narration"],
@@ -499,13 +462,11 @@ def set_history_size(conn, setup):
 
 
 def stored_slot(settings_row, slot):
-    """`None` when the slot is empty, so the call uses the Narration Connection."""
     return settings_row[f"{slot}_connection_id"] or None
 
 
 def slot_connection(settings, setup, slot):
-    """The Connection row of a stored slot. An empty slot uses the Narration Connection,
-    as `AppSettings::connection_for` does."""
+    """Mirrors `AppSettings::connection_for`: an empty slot uses the Narration Connection."""
     connections = {
         connection["id"]: connection
         for connection in json.loads(settings["connections"] or "[]")
@@ -516,7 +477,7 @@ def slot_connection(settings, setup, slot):
 
 
 def connection_requests(setup):
-    """The two Connection routes. They set a global setting, so they carry no Game header."""
+    """These routes set a global setting, so they carry no Game header."""
     return [
         TrialRequest(
             "POST",
@@ -532,8 +493,7 @@ def connection_requests(setup):
 
 
 def game_setup_requests(setup, game_id):
-    """The Game routes of a setup, in order: the mode (which rewrites the preset
-    bundle), then the posture, then the four presets."""
+    """The mode goes first: it rewrites the preset bundle that the presets route then sets."""
     return [
         TrialRequest(
             "POST", f"/games/{game_id}/mode", {"narrator_mode": setup["mode"]}
@@ -566,7 +526,6 @@ def game_header(game_id):
 
 
 def apply_setup(client, setup, conn):
-    """Answers the client bound to the new Game."""
     for request in connection_requests(setup):
         client.send(request)
     before = newest_game_id(conn)
@@ -621,9 +580,6 @@ def setup_snapshot(conn, setup, game_id):
 
 
 class TrialState:
-    """What the poll of one trial keeps: the copied calls, their tokens and the last
-    failure line read before a stop."""
-
     def __init__(self, calls_path, last_call_id, token_limit):
         self.calls_path = calls_path
         self.last_call_id = last_call_id
@@ -669,8 +625,6 @@ class TrialState:
 
 
 def poll_run(client, conn, state, deadline, clock):
-    """Copy the new model calls until the Game is idle twice in a row, or the deadline
-    passes. A run that passes the token limit is stopped, with its failure line read first."""
     idle_polls = 0
     while True:
         clock.sleep(POLL_SECONDS)
@@ -698,15 +652,11 @@ def poll_run(client, conn, state, deadline, clock):
 
 
 def is_story_call(call):
-    """A call whose answer becomes a story entry: the Narrator (Narration or Impersonate)
-    and the `trigger` agent (Event Narration) write one. The Quantifier, the Options
-    agent and the story memory writer write none."""
     return call["agent_name"] not in NON_STORY_AGENTS
 
 
 def restart_reason(call):
-    """The `finish_reason` of the call that ended a run, when that call is a failed story
-    call. A failure of another agent does not end a run, so it never asks for a restart."""
+    """A failure of another agent does not end a run, so it never asks for a restart."""
     if call is None or not call["error_message"] or not is_story_call(call):
         return None
     return usage_of(call).get("finish")
@@ -715,8 +665,6 @@ def restart_reason(call):
 def stop_decision(
     budget, cycles, tokens, token_limit, restarts, restart_limit, finish_reason
 ):
-    """The rule of a run that ended: a filtered story answer starts another run while
-    restarts remain and the token limit is not spent. Any other end stops the trial."""
     if cycles >= budget:
         return StopDecision(False, Stop.BUDGET)
     if tokens > token_limit:
@@ -729,7 +677,6 @@ def stop_decision(
 
 
 def last_cycle_entries(story):
-    """The ids of the entries of the newest Cycle: the newest Input and what follows it."""
     for index in range(len(story) - 1, -1, -1):
         if message_type_of(story[index]["message_type"]) == "Input":
             return [entry["id"] for entry in story[index:]]
@@ -824,7 +771,6 @@ def cmd_run(
     connect=sqlite3.connect,
     clock=Clock(time.sleep, time.time),
 ):
-    """Run one setup file: each repeat is one trial, and `compare.md` sorts them."""
     setup = load_setup(args.setup, cycles_override=args.cycles)
     db_path = Path(args.db)
     if not db_path.is_file():
@@ -856,11 +802,8 @@ def words(text):
 
 
 def sent_messages(call):
-    """An old row holds the two prompt columns and no more: they are the messages.
-
-    A new row leaves the columns empty, and the `messages` of its `raw_request_json`
-    are the record. A call that failed before any send has no message.
-    """
+    """An old row holds the messages in its two prompt columns; a new row leaves them empty
+    and keeps them in the `messages` of its `raw_request_json`."""
     system, user = call.get("system_prompt") or "", call.get("user_prompt") or ""
     if system or user:
         return [
@@ -895,12 +838,9 @@ def read_prompts(call):
 
 
 def refuse_a_merged_message(call):
-    """A `single_user_message` Connection sends one user message that holds the whole call.
-
-    The history is then one text with `[SYSTEM]` and `[ASSISTANT]` headers, and the pack
-    cannot tell its entries apart. The text is not split, so the pack would be wrong with
-    no error.
-    """
+    """A `single_user_message` Connection merges the whole call into one user message with
+    `[SYSTEM]` and `[ASSISTANT]` headers: the pack cannot split it and would be wrong with no
+    error."""
     if call["old_row"] or call["agent_name"] not in STORY_AGENTS:
         return
     messages = call["messages"]
@@ -915,11 +855,6 @@ def refuse_a_merged_message(call):
 
 
 def call_kind(call, story):
-    """Name a call by the story entry its answer became.
-
-    Only the Narrator records two kinds under one agent name, so the kind of every other
-    agent comes straight from the table.
-    """
     names = [
         name for name, kind in CALL_KINDS.items() if kind.agent == call["agent_name"]
     ]
@@ -931,17 +866,14 @@ def call_kind(call, story):
     for entry in story:
         if answer and answer in entry["text"]:
             return "impersonate" if entry["impersonated"] else "narration"
-    # The agent name cannot name the kind here: an Impersonate call records `narrator` too,
-    # because `GameViewQuery::role_health` counts the rows of a Role by agent name, and a
-    # name of its own would move the Impersonate failures out of the Narrator health. So an
-    # answer that reached no entry is named by the words of its prompt.
+    # An Impersonate call records `narrator` because `GameViewQuery::role_health` counts the
+    # rows of a Role by agent name, so an answer that reached no entry is named by its prompt.
     if "player character" in call["system_prompt"]:
         return "impersonate"
     return "narration"
 
 
 def owner_entry(call, story):
-    """The story entry a call made or judged, found by its text; else the last entry before it."""
     if call["agent_name"] == "quantifier":
         match = re.search(
             r"<LatestMessage>\s*(.*?)</LatestMessage>", call["user_prompt"], re.S
@@ -958,14 +890,9 @@ def owner_entry(call, story):
 
 
 def history_block(call):
-    """An old row holds the history in `<ConversationHistory>` of its one user text.
-
-    A new row sends each history entry as its own message. The tags find them, not a
-    position: the system message is skipped when it is empty, so a position moves. The
-    history runs from its first tag to the last closing tag. The closing tag is the end
-    of the last entry, or the end of the placeholder text of an empty history. The blocks
-    after the history hold no entry text and fall outside.
-    """
+    """The tags find the history, not a position: an empty system message is skipped, so
+    positions move. The last closing tag ends the last entry, or the placeholder text of an
+    empty history."""
     if call["old_row"]:
         match = re.search(
             r"<ConversationHistory>(.*?)</ConversationHistory>",
@@ -1034,8 +961,7 @@ def render_memory_entry(memory_entry):
 
 
 def memory_lines(written, listed):
-    """The memory entries written at one cut, and the size of the whole list after it.
-    `listed` holds every active entry up to and including `written`."""
+    """`listed` holds every active entry up to and including `written`."""
     if not written:
         return []
     size = estimate_tokens("\n\n".join(render_memory_entry(found) for found in listed))
@@ -1063,7 +989,6 @@ def entry_label(entry):
 
 
 def median_of(values):
-    """`-` for an empty list."""
     return sorted(values)[len(values) // 2] if values else "-"
 
 
@@ -1074,7 +999,7 @@ def read_story(pack):
     return story
 
 
-# The kinds of story call that the wait lines name, in the order the pack lists them.
+# The pack lists the kinds of story call in this order.
 STORY_CALL_LABELS = {
     "narration": "Narration",
     "impersonate": "Impersonate",
@@ -1085,9 +1010,8 @@ WRITER_FIRST_MESSAGE = re.compile(r"<Messages>\s*\[#(\d+)\b")
 
 @dataclass
 class Turn:
-    """One story call and the writer calls of its Job before it. `wait` runs from the end of
-    the newest call outside its Job to the end of the story call; `writer_time` to the end
-    of its last writer call."""
+    """`wait` runs from the end of the newest call outside its Job to the end of the story
+    call; `writer_time` to the end of its last writer call."""
 
     story_call: dict
     backup_calls: list
@@ -1098,8 +1022,7 @@ class Turn:
 
 @dataclass
 class WriteAhead:
-    """The writer calls that the Job of `after` made once its story entry was saved, and how
-    long they held the Game after the Job's last other call."""
+    """`hold`: how long the writer calls held the Game after the last other call of the Job."""
 
     after: dict
     calls: list
@@ -1120,8 +1043,6 @@ def seconds_between(earlier, later):
 
 
 def written_owner(call, owner_of_first):
-    """The story entry whose Swipe holds the memory entries that a writer call wrote, found
-    by the first Message of its prompt. A failed call wrote none."""
     if call["error_message"]:
         return None
     match = WRITER_FIRST_MESSAGE.search(call["user_prompt"])
@@ -1134,10 +1055,7 @@ def history_start(call):
 
 
 def read_waits(calls, story):
-    """Split each run of writer calls between the Job before it and the story call after it,
-    and time each story call from the newest call outside its Job.
-
-    A writer call whose entries belong to the story entry before the run is a write ahead of
+    """A writer call whose entries belong to the story entry before the run is a write ahead of
     the Job before. Any other writer call, a failed one included, counts in the Job of the
     story call after the run, which is the worst case for the write ahead. A run that no
     story call follows, such as one at the end of the trial, is all write ahead. A Job holds
@@ -1202,7 +1120,6 @@ def middle(values):
 
 
 def wait_summary(waits):
-    """The waits of each kind of story call, which the pack and `compare` show."""
     summary = {}
     for kind in STORY_CALL_LABELS:
         turns = [turn for turn in waits.turns if turn.story_call["kind"] == kind]
@@ -1277,8 +1194,6 @@ def kind_totals(calls):
 
 
 def load_pack(folder):
-    """Read the pack files, and attach each call to the story entry it made or judged
-    (the Job that made it)."""
     setup = json.loads((folder / "setup.json").read_text(encoding="utf-8"))
     run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     story = read_story(folder)
@@ -1504,7 +1419,6 @@ def call_link(call):
 
 
 def wait_lines(pack):
-    """The wait of each kind of story call, each cut turn, and the hold of each write ahead."""
     waits = pack.waits
     lines = [
         "### Wait\n",
@@ -1624,7 +1538,6 @@ def story_lines(pack):
 
 
 def write_pack_markdown(pack):
-    """`pack.md`: the setup, the summary, the failures and the story."""
     lines = [f"# Reading pack — {pack.folder.name}\n"]
     lines += setup_lines(pack)
     lines += summary_lines(pack)
@@ -1635,7 +1548,6 @@ def write_pack_markdown(pack):
 
 
 def write_summary(pack):
-    """`summary.json`: the numbers that `compare` puts side by side."""
     first_cut = pack.first_cut_call
     summary = {
         "cycles": pack.run["cycles_played"],
@@ -1665,7 +1577,6 @@ def write_summary(pack):
 
 
 def export_pack(folder):
-    """Write `pack.md`, `summary.json` and one file for each call; answer the pack."""
     pack = load_pack(Path(folder))
     write_call_files(pack)
     write_pack_markdown(pack)
@@ -1679,8 +1590,6 @@ def cmd_export(args):
 
 
 def compare_packs(packs, out):
-    """Write the summary of two or more trial packs side by side, then their stories;
-    answer the path of the file it wrote."""
     paths = [Path(pack) for pack in packs]
     sums = [
         json.loads((path / "summary.json").read_text(encoding="utf-8"))

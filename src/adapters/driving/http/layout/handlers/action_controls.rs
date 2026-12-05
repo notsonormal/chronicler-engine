@@ -14,8 +14,8 @@ const AUTOPLAY_LABEL: &str =
     r##"<svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg> Autoplay"##;
 const STOP_BUTTON: &str = r##"<button type="button" id="stop-btn" hx-post="/status/reset-busy" hx-swap="none"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg> Stop</button>"##;
 
-/// `None` is a Game that accepts a send. Send submits `#command-form`, which is in
-/// the shell, through `form`.
+/// `#command-form` lives in the shell, outside this fragment, so the button names it
+/// through `form`.
 pub fn send_control_answer(busy: Option<&Busy>) -> String {
     let (disabled, label) = match busy {
         Some(busy) if busy.writes_story_memory() => (" disabled", WRITING_MEMORY_LABEL),
@@ -27,8 +27,8 @@ pub fn send_control_answer(busy: Option<&Busy>) -> String {
     )
 }
 
-/// `None` is a Game that accepts a send. Autoplay submits `#autoplay-form`, which is
-/// in the shell, through `form`. Stop exists only while a run holds the Game.
+/// `#autoplay-form` lives in the shell, outside this fragment, so the button names it
+/// through `form`.
 pub fn autoplay_controls_answer(busy: Option<&Busy>) -> String {
     let disabled = if busy.is_some() { " disabled" } else { "" };
     let stop = if matches!(busy, Some(Busy::Autoplay { .. })) {
@@ -41,9 +41,8 @@ pub fn autoplay_controls_answer(busy: Option<&Busy>) -> String {
     )
 }
 
-/// The busy state that the controls render. A failure line is not busy. A Game
-/// that cannot be read, or no Game, is idle: the engine refuses a request that it
-/// cannot take, and the status display reports the unreadable Game.
+/// An unreadable Game renders idle: the engine refuses what it cannot take, and the
+/// status display reports the read failure.
 fn busy_of_game(state: &AppState, game: Option<GameId>) -> Option<Busy> {
     game.and_then(|game_id| match state.game_view_query.status(game_id) {
         Ok(Status::Busy(busy)) => Some(busy),

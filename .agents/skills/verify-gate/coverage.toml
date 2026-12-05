@@ -63,7 +63,7 @@ functions = [
   { name = "Job::write_ahead_of_the_next_cut", hash = "666975aa2bf6c076" },
   { name = "Job::run_step", hash = "822d3aebb4bba412" },
   { name = "Job::update_state", hash = "83a8b5a7c6cac44f" },
-  { name = "Job::options_step", hash = "ac34ed90917a5634" },
+  { name = "Job::options_step", hash = "0fe6d1e5a59e09b3" },
   { name = "Job::end", hash = "f624fbdfd788acce" },
 ]
 

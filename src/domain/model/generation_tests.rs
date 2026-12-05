@@ -640,7 +640,6 @@ fn write_input_retry_not_analysed() {
 
 #[test]
 fn options_follow() {
-    // (run, a Narration was saved, the failure is EntryMoved, the run follows)
     let rows = [
         (OptionsRun::OnDemand, false, false, true),
         (OptionsRun::AfterNarration, true, false, true),
@@ -705,8 +704,6 @@ fn next_in_autoplay_impersonates_after_any_other_end_of_the_story() {
     }
 }
 
-// The next calls the write ahead plans: after a Narration, a Narration of a new typed
-// Input or an Impersonate; after an Input, a Continue.
 #[test]
 fn the_next_call_after_an_unanswered_input_is_a_continue() {
     let rows = [
@@ -744,7 +741,6 @@ fn the_next_call_after_a_narration_is_a_new_input_or_an_impersonate() {
 
 #[test]
 fn only_the_narration_of_a_new_input_takes_a_stand_in_input() {
-    // (next call, a stand-in Input before it, the preset it renders)
     let rows = [
         (NextCall::NarrationOfANewInput, true, PresetType::System),
         (NextCall::Impersonate, false, PresetType::Impersonate),

@@ -532,9 +532,6 @@ async fn test_a_stop_of_an_idle_game_clears_its_failure_line() {
     );
 }
 
-/// A Job held at the story memory writer call before its narrator call: the first
-/// Action of a story that passes its history space. A stop ends it, and the held
-/// call then answers into no Job.
 struct HeldAtTheStoryMemoryWriter {
     app: axum::Router,
     state: AppState,
@@ -569,9 +566,7 @@ impl HeldAtTheStoryMemoryWriter {
     }
 }
 
-/// The text the owner chose for Send while the story memory is written (2026-12-04).
 const WRITING_MEMORY_LABEL: &str = "Writing memory…";
-/// The text the owner chose for the line at the end of the story log (2026-12-04).
 const STORY_MEMORY_LINE: &str = "Writing the story memory…";
 
 // [docs/specs/dashboard.md] SCENARIO: 39.18

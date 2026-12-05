@@ -35,8 +35,7 @@ pub struct AssembledPrompt {
 #[derive(Debug, Clone)]
 pub struct PromptContext<'a> {
     pub world: &'a WorldCard,
-    /// Resolved posture (game-first, world fallback); `assemble` alone stamps it
-    /// onto the template vars.
+    /// Resolved game-first, with the world's posture as the fallback.
     pub narrative_perspective: NarrativePerspective,
     pub narrative_tense: NarrativeTense,
     pub room: &'a Room,
@@ -56,8 +55,8 @@ pub struct PromptContext<'a> {
 #[derive(Default)]
 pub struct PromptAssembler;
 
-/// The reserved cut of one narration. It must come from the same inputs as the call
-/// that renders with it, and before the story memory writer adds entries.
+/// Reserved from the same inputs as the call that renders with it, before the story
+/// memory writer adds entries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReservedCut {
     cut: HistoryCut,
@@ -76,7 +75,6 @@ impl ReservedCut {
 }
 
 impl PromptAssembler {
-    /// Renders the prompt with `reserved`, which `reserve_cut` made from the same inputs.
     pub fn assemble(
         &self,
         context: &PromptContext,
@@ -248,10 +246,6 @@ impl<'a> LayerRenderer<'a> {
             .collect()
     }
 
-    /// The story memory takes no room while the history fits its space and no memory
-    /// entry is stored. After that the cut reserves half of the space it measures with
-    /// no reserve, and the guard can shrink it. The cut is reserved before the writer
-    /// adds entries, so the choice reads the stored entries only.
     fn cut_of(
         &self,
         system: &str,
@@ -271,10 +265,8 @@ impl<'a> LayerRenderer<'a> {
         self.cut_with_reserve(system, entries, budget, system_tokens, reserve)
     }
 
-    /// The cut with `reserve` kept for the `<StoryMemory>` block. The history
-    /// keeps priority over the list. The overflow guard drops history only for what
-    /// the prompt passes with the opening alone as the block, which stays whole. The
-    /// block then gets the room that is left, up to the reserve, and it saturates at 0.
+    /// The history keeps priority: the block gets only the room the kept history leaves,
+    /// up to `reserve`.
     fn cut_with_reserve(
         &self,
         system: &str,
@@ -287,10 +279,9 @@ impl<'a> LayerRenderer<'a> {
         let space = budget.history_space(system_tokens, self.fixed_tokens() + reserve.tokens());
         let mut cut = HistoryCut::of(&entry_tokens, space);
 
-        // The overflow guard: a part outside the space (a long Player Input) can still
-        // pass the input limit, so it drops the fewest more Messages that fit, counted
-        // in tokens. The cut with every Message dropped is never counted: its truncation
-        // marker can outweigh one short Message, and the search needs each Message to add.
+        // A part outside the space (a long Player Input) can still pass the input limit. The
+        // guard never counts the cut with every Message dropped: its truncation marker can
+        // outweigh one short Message, and the search needs each Message to add.
         let guard_memory_space = match reserve {
             MemorySpace::NoBlock => MemorySpace::NoBlock,
             // One token is less than any entry: the block renders with the opening alone.
@@ -580,8 +571,7 @@ impl<'a> LayerRenderer<'a> {
         Self::render_non_blank_layer("<PlayerInput>", "", &sanitized, "</PlayerInput>")
     }
 
-    /// A blank body renders no tags: an empty tagged block reads as an empty
-    /// instruction. The lead stands in front of the body, and a blank body drops it.
+    /// An empty tagged block reads to the model as an empty instruction.
     fn render_non_blank_layer(open: &str, lead: &str, body: &str, close: &str) -> String {
         if body.trim().is_empty() {
             return String::new();

@@ -280,7 +280,6 @@ async fn read_story_log_scroll(page: &playwright_rs::Page) -> StoryLogScroll {
         .unwrap()
 }
 
-/// The follow rule picks up new entries only while the log sits at its bottom.
 async fn scroll_story_log_to_bottom(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         "(() => { const log = document.getElementById('story-log'); log.scrollTop = log.scrollHeight; })()",
@@ -290,7 +289,6 @@ async fn scroll_story_log_to_bottom(page: &playwright_rs::Page) {
     .unwrap();
 }
 
-/// The follow rule leaves a log the player scrolled away from its bottom alone.
 async fn scroll_story_log_to_top(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         "(() => { const log = document.getElementById('story-log'); log.scrollTop = 0; })()",
@@ -386,8 +384,6 @@ async fn check_load_that_appends_an_entry_leaves_a_scrolled_up_log_alone(
     );
 }
 
-// The load swap is the one the player sees before any ask runs, so its
-// follow-the-bottom must land on the first render too.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.23
 async fn check_first_load_swap_lands_at_the_logs_bottom(
     page: playwright_rs::Page,

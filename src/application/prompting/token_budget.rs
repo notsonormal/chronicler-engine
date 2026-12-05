@@ -40,7 +40,6 @@ impl TokenBudget {
         }
     }
 
-    /// One limit for the history space and for the fit of the whole prompt.
     pub fn input_limit(&self) -> usize {
         let available =
             (self.max_context_tokens as usize).saturating_sub(SAFETY_MARGIN_TOKENS as usize);
@@ -51,8 +50,6 @@ impl TokenBudget {
             .max(MIN_INPUT_BUDGET_TOKENS as usize)
     }
 
-    /// Leaves out the Player Input and the Guide, so a new Input does not move the
-    /// history start.
     pub fn history_space(&self, system_tokens: usize, fixed_user_tokens: usize) -> usize {
         self.input_limit()
             .saturating_sub(system_tokens)
@@ -61,8 +58,6 @@ impl TokenBudget {
             .min(self.max_history_tokens as usize)
     }
 
-    /// Clamps the response length to the room the prompt leaves. The history cut
-    /// makes the prompt fit, so this only checks it.
     pub fn response_tokens(
         &self,
         system_tokens: usize,
@@ -90,15 +85,13 @@ impl TokenBudget {
 
 pub const CHARS_PER_TOKEN: usize = 4;
 
-/// The most tokens of Messages that one writer call of a history cut gets, so the
-/// calls of a large cut stay far inside any context window.
+/// Keeps each writer call of a large history cut far inside any context window.
 pub const MEMORY_WRITER_CALL_TOKENS: usize = 4_000;
 
 pub const MEMORY_WRITER_ANSWER_TOKENS: u32 = 2_000;
 
-/// The size of the stand-in Player Input with which the write ahead plans the next cut.
-/// It covers every Persona Input of a 100-Cycle trial (largest about 278 tokens), and stays
-/// far under a quarter of the history space, so it does not plan a cut on every turn.
+/// Covers every Persona Input measured so far (largest about 278 tokens) and stays far under a
+/// quarter of the history space, so the write ahead does not plan a cut on every turn.
 pub const NEXT_INPUT_RESERVE_TOKENS: usize = 300;
 
 pub fn estimate_tokens(text: &str) -> usize {

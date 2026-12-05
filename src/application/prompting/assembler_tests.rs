@@ -1842,14 +1842,10 @@ fn test_the_story_memory_holds_back_an_entry_whose_first_message_is_kept() {
     );
 }
 
-/// A Persona Input of the trial's kind, with the curly quotes and dashes a model writes.
 const TYPED_INPUT: &str = "I lean on the counter \u{2014} \u{201c}A room for three nights, if you\u{2019}ve one free,\u{201d} I say, and slide two silver coins across to the innkeeper. ";
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
-    /// The Input of the next Job is not known when its cut is planned. A stand-in Input
-    /// of `NEXT_INPUT_RESERVE_TOKENS` takes its place, so the cut must depend on the
-    /// Input only through its size.
     #[test]
     fn prop_a_stand_in_input_plans_the_cut_of_a_typed_input_of_its_size(
         message_count in 600usize..1400,

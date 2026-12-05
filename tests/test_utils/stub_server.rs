@@ -138,8 +138,8 @@ fn default_story_log_entries() -> Vec<StoryRow> {
     ]
 }
 
-/// The LLM messages the stub holds, newest first: each carries prompts and raw
-/// JSON, so its record holds every kind of disclosure the real dialog renders.
+/// Each carries prompts and raw JSON, so its record holds every kind of disclosure the
+/// real dialog renders.
 fn canned_llm_messages(count: usize) -> Vec<LlmMessage> {
     (1..=count as u64)
         .rev()
@@ -159,7 +159,6 @@ fn canned_llm_messages(count: usize) -> Vec<LlmMessage> {
         .collect()
 }
 
-/// The list the real panel renders: one header for each message.
 fn llm_messages_html(count: usize) -> String {
     use askama::Template;
     use chronicler_engine::adapters::driving::http::templates::LlmMessagesTemplate;
@@ -169,8 +168,6 @@ fn llm_messages_html(count: usize) -> String {
         .expect("render LLM messages")
 }
 
-/// The Games panel, rendered by the engine's own template over the games the
-/// stub holds: the active Game, and the page of saved Games that no delete removed.
 fn games_html(games: &StubGames, requested_page: u64) -> String {
     use askama::Template;
 
@@ -310,8 +307,6 @@ fn default_preset(
     }
 }
 
-/// The presets the stub lists: the defaults, and the custom System presets that
-/// a delete removes, a duplicate adds and an Activate marks.
 struct StubPresets {
     custom: Vec<PromptPreset>,
     active_system: String,
@@ -400,7 +395,6 @@ fn presets_html(presets: &StubPresets) -> String {
     .expect("render the Prompt Presets panel")
 }
 
-/// The Worlds the stub lists: a delete removes one and a save renames one.
 struct StubWorlds {
     worlds: Vec<WorldCard>,
     posture_failing: bool,
@@ -574,8 +568,6 @@ struct StubState {
     llm_records_pruned: std::sync::atomic::AtomicBool,
 }
 
-/// The Games the stub lists: a rename changes a name and a delete removes a saved
-/// Game, and each moves the `games` number, as the engine does.
 struct StubGames {
     active_name: String,
     saved: Vec<(u64, String)>,
@@ -599,11 +591,8 @@ impl StubGames {
     }
 }
 
-/// What `GET /changes` answers: a real `ChangeVersions`, so the stub answers the
-/// fields of the engine's own snapshot. A test moves a number through
-/// `StubChangesHandle`; the setters of the other handles move the number of the
-/// data they change, so a test that changes stub data still reaches the screen
-/// without naming a number.
+/// The setters of the other handles move the number of the data they change, so a test
+/// that changes stub data still reaches the screen without naming a number.
 #[derive(Debug, Clone)]
 struct StubChanges {
     versions: ChangeVersions,
@@ -658,7 +647,6 @@ impl StubChanges {
         }
     }
 
-    /// A Game that was active before keeps its numbers when it becomes active again.
     fn set_game(&mut self, game: Option<u64>) {
         let kept = self.versions.game.map(|active| active.numbers);
         self.versions.game = game.map(|id| ActiveGameVersions {
@@ -936,8 +924,7 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/games/:id/rename", post(rename_game))
         .route("/games/:id/switch", post(switch_game))
         .route("/history/:id", post(save_message))
-        // Scenario 16.34 drives /reset from the games row: a 500 here fills that
-        // row's own error slot rather than the panel's.
+        // A 500 here fills the games row's own error slot, not the panel's.
         .route(
             "/reset",
             post(|| async { failed_answer("Stub reset failure") }),
@@ -1004,7 +991,6 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .with_state(state)
 }
 
-/// The switch makes the Game active for `GET /changes`, as the engine does.
 async fn switch_game(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<u64>,
@@ -1065,8 +1051,6 @@ async fn llm_messages_fragment(State(state): State<Arc<StubState>>) -> Html<Stri
     Html(llm_messages_html(count))
 }
 
-/// The record of one message, rendered by the engine's own template. A pruned
-/// record answers the engine's 404.
 async fn llm_message_record_fragment(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<i64>,
@@ -1091,8 +1075,6 @@ async fn llm_message_record_fragment(
     }
 }
 
-/// The real delete answers nothing: the next load of the panel no longer lists the
-/// row.
 async fn delete_game(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<u64>,
@@ -1112,7 +1094,6 @@ struct RenameForm {
     display_name: String,
 }
 
-/// The real rename answers nothing and moves `games`.
 async fn rename_game(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<u64>,
@@ -1143,7 +1124,6 @@ async fn story_log_fragment(State(state): State<Arc<StubState>>) -> Html<String>
     ))
 }
 
-/// The entries of the story that the stub holds now, oldest first.
 fn story_entries(state: &StubState) -> Vec<StoryRow> {
     use std::sync::atomic::Ordering::SeqCst;
     let mut entries = if state.two_swipes.load(SeqCst) {
@@ -1177,7 +1157,6 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
     entries
 }
 
-/// The busy Game refuses first, and a request that names no Message is invalid before both.
 fn refuse_unless_last_message(state: &StubState, named: u64) -> Option<Response<Body>> {
     let last = story_entries(state).last().map(|entry| entry.id);
     (last != Some(named)).then(|| refused(RefusalKind::LastMessageChanged))
@@ -1280,8 +1259,6 @@ async fn settings_fragment(State(state): State<Arc<StubState>>) -> Html<String> 
     Html(settings_html(&settings, state.header_degraded.load(SeqCst)))
 }
 
-/// A saved role change answers nothing, the way the engine answers it, and keeps
-/// the value, so the next render of Settings shows it.
 async fn set_quantifier(
     State(state): State<Arc<StubState>>,
     Form(form): Form<HashMap<String, String>>,
@@ -1311,7 +1288,6 @@ async fn set_quantifier(
     (StatusCode::OK, "").into_response()
 }
 
-/// The real handler wraps the result of a saved connection's test in the dialog.
 async fn test_saved_connection(
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> Html<String> {
@@ -1324,8 +1300,6 @@ async fn test_saved_connection(
     )
 }
 
-/// The typed model that makes the stub's form Test fail, so a test can open the
-/// Details of a failed Test in the dialog.
 pub const FAILING_TEST_MODEL: &str = "failing-model";
 
 #[derive(serde::Deserialize)]
@@ -1344,7 +1318,6 @@ async fn test_connection_form(Form(form): Form<ConnectionTestForm>) -> Html<Stri
     Html(connection_test_result_html("typed-model"))
 }
 
-/// A connection save refuses the typed provider until a test arms it.
 async fn save_connection(State(state): State<Arc<StubState>>) -> Response<Body> {
     if state
         .connection_saves_succeed
@@ -1399,7 +1372,6 @@ fn restored_swipe_entries() -> Vec<StoryRow> {
     swipe_script_entries("A road at dawn.", 0)
 }
 
-/// Mirrors the engine's settled-restore outcome: the restored log, no dock options.
 async fn switch_swipe(State(state): State<Arc<StubState>>) -> Response<Body> {
     use std::sync::atomic::Ordering::SeqCst;
     if state.story_writes_refused_as_busy.load(SeqCst) {
@@ -1418,7 +1390,6 @@ async fn switch_swipe(State(state): State<Arc<StubState>>) -> Response<Body> {
     .into_response()
 }
 
-/// The real Stop answers a plain word and moves the busy state.
 async fn reset_busy(State(state): State<Arc<StubState>>) -> Response<Body> {
     *state.status.lock().expect("stub status lock poisoned") = StubStatus::Idle;
     state.bump(&[ChangeKind::BUSY_STATE]);
@@ -1483,8 +1454,6 @@ async fn screen_part_html(state: &Arc<StubState>, name: &str, games_page: u64) -
     })
 }
 
-/// `GET /screen?parts=`: the canned parts, each answered as the engine answers it.
-/// The request is recorded; the load counter counts each part it names.
 async fn screen_answer(
     State(state): State<Arc<StubState>>,
     axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>,
@@ -1568,22 +1537,16 @@ async fn action_check(
 
 pub const INVALID_ACTION_MESSAGE: &str = "The value is not allowed";
 
-/// The engine answers nothing for a command it took, and its Job holds the
-/// Game, so the busy state moves.
 fn dispatched(state: &StubState) -> Response<Body> {
     *state.status.lock().expect("stub status lock poisoned") = StubStatus::Step(Step::Narrating);
     state.bump(&[ChangeKind::BUSY_STATE]);
     (StatusCode::OK, "").into_response()
 }
 
-/// The 500 a failing engine action produces: the engine's own error render
-/// naming the command, so the disclosure's raw text is the server's response.
 fn action_failure(command: &str) -> Response<Body> {
     failed_answer(format!("Failed to process action: {command}"))
 }
 
-/// The busy state that a stub status stands for: the status display and the
-/// action controls both read it. A failure line is not a busy state.
 fn busy_of(status: &StubStatus) -> Option<Busy> {
     match status.clone() {
         StubStatus::Step(step) => Some(Busy::Job(step)),
@@ -1616,9 +1579,7 @@ fn status_display_html(state: &StubState) -> String {
     }
 }
 
-/// The send of a command from the two buttons of the text-check preview (the
-/// command form posts `/action/check`). An error outcome answers the 500 a failing engine action
-/// produces. A refused outcome answers the busy refusal.
+/// The two buttons of the text-check preview post here; the command form posts `/action/check`.
 async fn action_send(
     State(state): State<Arc<StubState>>,
     Form(form): Form<HashMap<String, String>>,
@@ -1644,8 +1605,6 @@ async fn game_posture_save(State(state): State<Arc<StubState>>) -> Response<Body
     failed_answer("Failed to save posture")
 }
 
-/// The retry route: a refusal while the Game is busy, else the 500 the retry
-/// failure scenario drives.
 async fn retry_swipe(
     State(state): State<Arc<StubState>>,
     Form(form): Form<LastMessageForm>,
@@ -1671,8 +1630,6 @@ async fn retry_swipe(
     failed_answer("Stub retry failure")
 }
 
-/// The Autoplay start answers by the action outcome: it takes the budget and the
-/// run holds the Game, or the busy Game refuses it, or it fails.
 async fn start_autoplay(State(state): State<Arc<StubState>>) -> Response<Body> {
     match state.action_outcome {
         StubActionOutcome::Pending => {
@@ -1723,8 +1680,6 @@ async fn presets_fragment(State(state): State<Arc<StubState>>) -> Html<String> {
     Html(presets_html(&presets))
 }
 
-/// The real preset delete answers nothing for a delete that went through: the
-/// next load of the panel no longer lists the card.
 async fn delete_preset(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -1751,7 +1706,6 @@ struct ActivateQuery {
     mode: Option<String>,
 }
 
-/// The real Activate answers nothing and moves the presets and settings numbers.
 async fn activate_preset(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -1768,7 +1722,6 @@ async fn activate_preset(
     (StatusCode::OK, "").into_response()
 }
 
-/// The real Duplicate answers nothing and moves the presets number.
 async fn duplicate_preset(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -1810,8 +1763,6 @@ async fn preset_add_form_fragment(
     }
 }
 
-/// The card's Edit control: the engine refuses the edit of a default preset with
-/// a non-2xx answer, and the notice reports it.
 async fn preset_edit_form_fragment(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -1854,7 +1805,6 @@ async fn edit_world_form_fragment(
     }
 }
 
-/// The real World save answers nothing and moves the worlds number.
 async fn save_world(
     State(state): State<Arc<StubState>>,
     Form(form): Form<HashMap<String, String>>,
@@ -1876,8 +1826,6 @@ async fn save_world(
     (StatusCode::OK, "").into_response()
 }
 
-/// The real posture auto-save answers nothing for a saved change, and a refusal
-/// for a value it cannot take.
 async fn save_world_posture(State(state): State<Arc<StubState>>) -> Response<Body> {
     if state
         .worlds
@@ -1891,8 +1839,6 @@ async fn save_world_posture(State(state): State<Arc<StubState>>) -> Response<Bod
     (StatusCode::OK, "").into_response()
 }
 
-/// The real world delete answers nothing for a delete that went through, and a
-/// 400 refusal for a world that still has games.
 async fn delete_world(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(key): axum::extract::Path<String>,

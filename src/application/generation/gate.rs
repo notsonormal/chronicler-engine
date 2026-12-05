@@ -104,7 +104,7 @@ struct JobEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoplayRunId(u64);
 
-/// The gate applies no rule to it: the budget rule is the Autoplay loop's own.
+/// The Autoplay loop owns the budget rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoplayProgress {
     pub done: u32,
@@ -831,9 +831,8 @@ impl JobWriter {
         })
     }
 
-    /// The entries of one writer call of the write ahead, appended to the Swipe of the
-    /// last text the Job saved. Each call saves on its own, so a stop during a later call
-    /// keeps the entries of the calls before it, with no gap.
+    /// Each writer call saves on its own, so a stop during a later call keeps the entries
+    /// of the calls before it, with no gap.
     pub fn save_memory_entries(
         &self,
         at: SwipeAt,

@@ -169,8 +169,6 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
         .unwrap();
     assert_eq!(idle.3, "Send", "an idle Game labels the button Send");
 
-    // The busy labels are "Generating…" and, while the story memory is written,
-    // "Writing memory…" (the owner's answer of 2026-12-04).
     for (step, label) in [
         (Step::Narrating, "Generating…"),
         (Step::WritingStoryMemory, "Writing memory…"),
@@ -378,7 +376,7 @@ async fn check_responsive_layout_under_768px(page: Page, _stub: StubServer) {
     .await
     .unwrap();
 
-    // Poll until the @media rule applies — reflow is async at the new viewport.
+    // Reflow is async at the new viewport.
     let flex_direction = wait_for_condition_async(
         std::time::Duration::from_secs(2),
         std::time::Duration::from_millis(50),
@@ -488,9 +486,7 @@ async fn check_forced_colors_focus_ring(page: Page, _stub: StubServer) {
     );
 }
 
-/// A clamped sentence's cut has to be visible — a silently hidden tail reads as
-/// the end of the sentence — and the Details control beside it must stay laid out
-/// and focusable.
+/// A silently hidden tail reads as the end of the sentence.
 async fn check_a_long_status_sentence_clamps_with_a_visible_cut(page: Page, _stub: StubServer) {
     let (
         line_clamp,
@@ -587,8 +583,6 @@ async fn check_a_long_status_sentence_clamps_with_a_visible_cut(page: Page, _stu
     );
 }
 
-/// The client's own inline-error renderer fills the form's slot, so the action
-/// area must grow to hold it.
 async fn check_action_area_makes_room_for_the_inline_error(page: Page, _stub: StubServer) {
     let (resting_height, grown_height, command_row_overlap, slot_below_viewport): (
         f64,

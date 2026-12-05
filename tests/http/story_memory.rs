@@ -71,7 +71,6 @@ const ONE_CUT: Shape = Shape {
 /// one writer call before its narrator call, and its Job writes nothing ahead.
 const NEXT_CUT_PADDING: usize = 50;
 
-/// A player's speech of about 750 tokens, past the stand-in of the write ahead.
 const INPUT_PAST_THE_RESERVE: &str = "I stand up so that the whole room can hear me, \
 and I tell the caravan master that his drivers will not take the wagons into the marsh \
 tonight, whatever he pays them. I remind him that the bridge at Harrow fell two nights ago, \
@@ -151,7 +150,6 @@ impl StoryApp {
         }
     }
 
-    /// A story whose next Narration brings it near its cut: see `story_near_a_cut_app`.
     fn near_a_cut(model: ScriptedModel) -> Self {
         let model = Arc::new(model);
         let (app, state, storage, game) =
@@ -226,7 +224,6 @@ impl StoryRead {
             .expect("the Message is in the story")
     }
 
-    /// The ids of the Messages that the writer's prompt holds, in the order of the story.
     fn transcribed_ids(&self, writer: &ModelCall) -> Vec<u64> {
         let prompt = writer.user_prompt();
         self.ids()
@@ -235,8 +232,7 @@ impl StoryRead {
             .collect()
     }
 
-    /// The token count of one Message in a history cut: the engine's own count, as the
-    /// `HistoryCut` takes it from the text of the Message.
+    /// The engine's own count, as `HistoryCut` takes it from the text of the Message.
     fn cut_tokens(&self, id: u64) -> usize {
         estimate_tokens(self.message(id).text()) + MESSAGE_OVERHEAD_TOKENS
     }
@@ -262,7 +258,6 @@ fn writer_calls(calls: &[ModelCall]) -> Vec<ModelCall> {
         .collect()
 }
 
-/// The writer calls of a Job before its first narrator call: the writer of the cut.
 fn writer_calls_before_the_narration(calls: &[ModelCall]) -> Vec<ModelCall> {
     let narration = calls
         .iter()
@@ -271,8 +266,6 @@ fn writer_calls_before_the_narration(calls: &[ModelCall]) -> Vec<ModelCall> {
     writer_calls(&calls[..narration])
 }
 
-/// The prompt of a narrator call after its `<StoryMemory>` block: the history and what
-/// follows it.
 fn after_the_block(narrator: &ModelCall) -> String {
     let prompt = narrator.user_prompt();
     match prompt.split_once("</StoryMemory>") {
@@ -318,7 +311,6 @@ fn assert_block_lacks(block: &str, entry: &str) {
     );
 }
 
-/// `later` scripts the replies after that Action's.
 async fn story_after_one_cut(
     later: impl FnOnce(ScriptedModel) -> ScriptedModel,
 ) -> (StoryApp, u64) {
@@ -968,8 +960,6 @@ async fn test_a_retry_shows_the_entries_of_the_messages_before_the_last_message(
     assert_block_lacks(&block, SECOND_ENTRY);
 }
 
-/// The id of the last Narration and the index of the Swipe a switch control of
-/// the story log offers.
 fn switch_target(story_log: &str) -> (u64, usize) {
     let route = between(story_log, r#"hx-post="/message/"#, "\"")
         .expect("the log renders an enabled swipe switch");
@@ -1082,8 +1072,6 @@ async fn test_the_event_narration_call_shows_the_story_memory() {
     );
 }
 
-/// The Inputs of the write-ahead scenarios hold the size their names give, against the
-/// stand-in of the write ahead.
 fn assert_the_inputs_hold_their_sizes() {
     let tokens = |text: &str| estimate_tokens(text) + MESSAGE_OVERHEAD_TOKENS;
     assert!(
@@ -1096,8 +1084,7 @@ fn assert_the_inputs_hold_their_sizes() {
     );
 }
 
-/// A player's speech as long as the stand-in of the write ahead, so the next cut is the
-/// one the write ahead planned.
+/// As long as the stand-in, so the next cut is the one the write ahead planned.
 fn input_as_long_as_the_reserve() -> String {
     INPUT_PAST_THE_RESERVE
         .chars()
@@ -1105,8 +1092,6 @@ fn input_as_long_as_the_reserve() -> String {
         .collect()
 }
 
-/// The Job of `look` writes the entry `FIRST_ENTRY` ahead. Gives the ids of the Messages
-/// that its writer call held.
 async fn look_writes_ahead(story: &StoryApp) -> Vec<u64> {
     let calls = story.calls_of_action("look").await;
     assert_eq!(
