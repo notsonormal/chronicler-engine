@@ -148,9 +148,16 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
     const MEASURE: &str = r#"() => {
         const input = document.querySelector('#command-form input[name="command"]');
         const button = document.getElementById('submit-btn');
+        // A button clips its content and reports no scroll overflow, so the label's
+        // own box is measured against the button's content box.
+        const style = getComputedStyle(button);
+        const contentWidth = button.clientWidth
+            - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const label = document.createRange();
+        label.selectNodeContents(button);
         return [
             input.getBoundingClientRect().width,
-            button.scrollWidth - button.clientWidth,
+            label.getBoundingClientRect().width - contentWidth,
             button.getBoundingClientRect().width,
             button.textContent.trim(),
         ];
@@ -162,31 +169,36 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
         .unwrap();
     assert_eq!(idle.3, "Send", "an idle Game labels the button Send");
 
-    stub.status_handle().set(StubStatus::Step(Step::Narrating));
-    ask_once(&page).await;
-    let generating: (f64, f64, f64, String) = page
-        .evaluate::<(), (f64, f64, f64, String)>(MEASURE, None)
-        .await
-        .unwrap();
-    assert!(
-        generating.3.contains("Generating"),
-        "a Job that runs makes the server render the generating label, got {:?}",
-        generating.3
-    );
-
-    assert!(
-        (idle.0 - generating.0).abs() < 0.5,
-        "the command input must not resize while the button reads Generating… \
-         (idle {} against generating {})",
-        idle.0,
-        generating.0
-    );
-    assert!(
-        generating.1 <= 0.5,
-        "the Generating… label must fit the button (overflows by {}px, button {}px)",
-        generating.1,
-        generating.2
-    );
+    // The busy labels are "Generating…" and, while the story memory is written,
+    // "Writing memory…" (the owner's answer of 2026-12-04).
+    for (step, label) in [
+        (Step::Narrating, "Generating…"),
+        (Step::WritingStoryMemory, "Writing memory…"),
+    ] {
+        stub.status_handle().set(StubStatus::Step(step));
+        ask_once(&page).await;
+        let busy: (f64, f64, f64, String) = page
+            .evaluate::<(), (f64, f64, f64, String)>(MEASURE, None)
+            .await
+            .unwrap();
+        assert_eq!(
+            busy.3, label,
+            "a Job at this step makes the server render its busy label"
+        );
+        assert!(
+            (idle.0 - busy.0).abs() < 0.5,
+            "the command input must not resize while the button reads {label} \
+             (idle {} against busy {})",
+            idle.0,
+            busy.0
+        );
+        assert!(
+            busy.1 <= 0.5,
+            "the {label} label must fit the button on one line (overflows by {}px, button {}px)",
+            busy.1,
+            busy.2
+        );
+    }
 
     stub.status_handle().set(StubStatus::Idle);
     ask_once(&page).await;

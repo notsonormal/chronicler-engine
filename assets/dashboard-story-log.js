@@ -179,7 +179,8 @@ function onMessageDeleted(event) {
 
 // A load morphs the log in place, so a new entry would land below the fold. The
 // follow then scrolls back to the bottom, but only when the log was already there:
-// a player reading further up keeps their place.
+// a player reading further up keeps their place. The story memory line under the
+// newest entry is no entry, and a load that adds it follows too.
 const STORY_LOG_BOTTOM_SLACK_PX = 8;
 let storyLogSwapStart = null;
 
@@ -192,6 +193,10 @@ function storyLogIsAtBottom(log) {
 
 function storyLogEntryCount(log) {
   return log.querySelectorAll(".log-entry").length;
+}
+
+function storyLogShowsMemoryLine(log) {
+  return !!log.querySelector(".story-memory-line");
 }
 
 function storyLogCanScroll(log) {
@@ -226,6 +231,7 @@ document.addEventListener("screen:beforemorph", function (evt) {
   storyLogSwapStart = {
     atBottom: storyLogIsAtBottom(log),
     entries: storyLogEntryCount(log),
+    memoryLine: storyLogShowsMemoryLine(log),
   };
 });
 
@@ -236,7 +242,9 @@ document.addEventListener("screen:loaded", function (evt) {
   if (!start || !log || !evt.detail.parts.includes("story-log")) return;
   if (editState !== null) return;
   if (!start.atBottom) return;
-  if (storyLogEntryCount(log) <= start.entries) return;
+  const addsEntry = storyLogEntryCount(log) > start.entries;
+  const addsMemoryLine = !start.memoryLine && storyLogShowsMemoryLine(log);
+  if (!addsEntry && !addsMemoryLine) return;
   followStoryLogBottom(log);
 });
 

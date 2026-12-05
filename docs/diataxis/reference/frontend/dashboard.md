@@ -55,7 +55,7 @@ The page has a header, a failure banner, a tab bar, and the body of the active t
 
 The Game tab has six parts of the screen. They are the story log, the visual sidebar, the options dock, the send control, the autoplay controls, and the status display. The action area holds the last three and the controls that are no part: the Action input and the cycle budget.
 
-- **Story log** — the story window of the Game: its newest Messages, in order.
+- **Story log** — the story window of the Game: its newest Messages, in order. While a story memory writer call runs, a line under the newest entry says "Writing the story memory…".
 - **Visual sidebar** — the image of the current room and the portraits of the Characters in it.
 - **Options dock** — the Options that the player can pick from, or the Options failure of the Game.
 - **Action area** — the Action input, the send control, the cycle budget, the autoplay controls, the text-check preview, and the status display.
@@ -67,6 +67,18 @@ The action controls are two parts: `send-control` holds Send, and `autoplay-cont
 No script writes `disabled`: the server renders every control state. While the request of its form runs, CSS shows Send or Autoplay as busy and takes no click. The Action input and the cycle budget stay enabled. While an Autoplay run holds the Game, the action area is in the Autoplay state. It shows a Stop control in place of the Action input and the Autoplay control. The status display shows the cycle of the run.
 
 The Game is view-only: the controls that change the story and the Game's config are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
+
+A disabled Send shows a spinner with "Generating…". During the step `WritingStoryMemory`, it shows "Writing memory…" instead.
+
+The step `WritingStoryMemory` shows in three places:
+
+- Send, with "Writing memory…"
+- the status display, with "Writing the story memory..."
+- the story memory line (`.story-memory-line`) at the end of the story log, with "Writing the story memory…".
+
+Both writers run under this step. The writer before the narrator call shows the line under the Player Input. The write ahead after the last part of the Job shows it under the new Narration. The server renders each place from the busy state of the Game. So a change of the step moves the revision, and the next load adds or removes them.
+
+The line is no entry: it names no Message and has no controls. When the story log was at its bottom, a load that adds an entry or the line scrolls the log to its bottom.
 
 ## The Screen
 

@@ -22,6 +22,7 @@ use crate::support::app_wiring::{
     pad_story, padded_story_app_over, story_connection, story_near_a_cut_app,
     INPUT_WITHIN_THE_RESERVE, NEAR_A_CUT_NARRATION,
 };
+use crate::support::http_assertions::{assert_story_log_ends_with_message, story_memory_line_of};
 use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{
     fetch_busy_status, fetch_part, fetch_status_label, post_action, post_empty, post_form,
@@ -1191,6 +1192,23 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
         log.contains(NEAR_A_CUT_NARRATION),
         "the story log shows the Narration: {log}"
     );
+    let narration = story
+        .read()
+        .messages
+        .pop()
+        .expect("the Job saved its Narration");
+    assert_eq!(narration.text(), NEAR_A_CUT_NARRATION);
+    assert_story_log_ends_with_message(&log, narration.id, "the Narration is the newest entry");
+    assert_eq!(
+        story_memory_line_of(&log).as_deref(),
+        Some("Writing the story memory…"),
+        "the story log ends with the story memory line, under the Narration: {log}"
+    );
+    let send = fetch_part(&story.app, "send-control").await;
+    assert!(
+        send.contains("Writing memory…") && send.contains(" disabled"),
+        "Send renders disabled and names the write: {send}"
+    );
     assert_eq!(
         fetch_status_label(&story.app).await,
         "Writing the story memory...",
@@ -1203,6 +1221,17 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
     );
     hold.release();
     story.settle().await;
+
+    let log = fetch_part(&story.app, "story-log").await;
+    assert!(
+        !log.contains("story-memory-line"),
+        "the line leaves once the Game is idle: {log}"
+    );
+    let send = fetch_part(&story.app, "send-control").await;
+    assert!(
+        send.contains("Send") && !send.contains(" disabled"),
+        "Send renders enabled again: {send}"
+    );
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 46.19

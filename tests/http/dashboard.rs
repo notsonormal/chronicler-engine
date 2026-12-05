@@ -7,15 +7,18 @@ use axum::http::{Request, StatusCode};
 use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
+use chronicler_engine::adapters::driving::http::AppState;
 
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
-    analysis_report, empty_sqlite_storage, ScriptedModel, TestAppBuilder,
+    analysis_report, empty_sqlite_storage, ModelHold, ScriptedModel, TestAppBuilder,
 };
 
+use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
 use crate::support::http_assertions::{
-    assert_action_controls, defined_icons, referenced_icons, ActionControls,
+    assert_action_controls, assert_story_log_ends_with_message, defined_icons, referenced_icons,
+    story_memory_line_of, ActionControls,
 };
 use crate::support::http_fixtures::{seed_offered_set, story_of};
 use crate::support::http_requests::{
@@ -77,6 +80,14 @@ async fn test_busy_status_answers_from_live_registry() {
         wait_settled(&state, 1000).await,
         "the released Job should complete"
     );
+
+    let held = HeldAtTheStoryMemoryWriter::start().await;
+    assert_eq!(
+        fetch_busy_status(&held.app).await,
+        r#"<span class="status thinking" data-status="thinking">Writing the story memory...</span>"#,
+        "a Job at a story memory writer call answers the label of its step"
+    );
+    held.stop().await;
 
     let (app, state) = TestAppBuilder::default_test()
         .model(Arc::new(ScriptedModel::new().failed(Role::Narrator)))
@@ -518,5 +529,137 @@ async fn test_a_stop_of_an_idle_game_clears_its_failure_line() {
         fetch_status_label(&app).await,
         "Ready",
         "the stop cleared the failure line"
+    );
+}
+
+/// A Job held at the story memory writer call before its narrator call: the first
+/// Action of a story that passes its history space. A stop ends it, and the held
+/// call then answers into no Job.
+struct HeldAtTheStoryMemoryWriter {
+    app: axum::Router,
+    state: AppState,
+    hold: ModelHold,
+}
+
+impl HeldAtTheStoryMemoryWriter {
+    async fn start() -> Self {
+        let model = Arc::new(ScriptedModel::new().story_memory(TALE_OF_THE_INN_ENTRIES));
+        let hold = model.hold(Role::StoryMemory);
+        let (app, state, _storage, _game) = story_at_a_cut_app(model);
+        assert!(post_action(&app, "look").await.status().is_success());
+        assert!(
+            hold.wait_started(2000),
+            "the Job reaches the story memory writer call"
+        );
+        Self { app, state, hold }
+    }
+
+    async fn stop(&self) {
+        let stop = post_empty(&self.app, "/status/reset-busy").await;
+        assert_eq!(response_body(stop).await, "reset", "the stop answers reset");
+        self.hold.release();
+        assert!(
+            wait_for_jobs(&self.state, 2000).await,
+            "the stopped Job ends"
+        );
+        assert!(
+            wait_settled(&self.state, 1000).await,
+            "the stopped Game is idle"
+        );
+    }
+}
+
+/// The text the owner chose for Send while the story memory is written (2026-12-04).
+const WRITING_MEMORY_LABEL: &str = "Writing memory…";
+/// The text the owner chose for the line at the end of the story log (2026-12-04).
+const STORY_MEMORY_LINE: &str = "Writing the story memory…";
+
+// [docs/specs/dashboard.md] SCENARIO: 39.18
+#[tokio::test]
+async fn test_while_a_story_memory_writer_call_runs_send_renders_the_writing_memory_label() {
+    let held = HeldAtTheStoryMemoryWriter::start().await;
+
+    let during = fetch_action_controls(&held.app).await;
+
+    assert_action_controls(&during, true, true, false, "a writer call runs");
+    assert!(
+        during.send.contains(WRITING_MEMORY_LABEL) && !during.send.contains("Generating"),
+        "Send names the write of the story memory: {}",
+        during.send
+    );
+    assert!(
+        during.send.contains("icon-spin"),
+        "Send keeps its spinner: {}",
+        during.send
+    );
+
+    held.stop().await;
+    let after = fetch_action_controls(&held.app).await;
+    assert_action_controls(&after, false, false, false, "the Job was stopped");
+    assert!(
+        after.send.contains("Send") && !after.send.contains(WRITING_MEMORY_LABEL),
+        "Send is labelled Send again: {}",
+        after.send
+    );
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.19
+#[tokio::test]
+async fn test_while_a_story_memory_writer_call_runs_the_story_log_ends_with_the_line() {
+    let held = HeldAtTheStoryMemoryWriter::start().await;
+
+    let log = fetch_part(&held.app, "story-log").await;
+
+    assert_eq!(
+        story_memory_line_of(&log).as_deref(),
+        Some(STORY_MEMORY_LINE),
+        "the story log ends with the story memory line: {log}"
+    );
+    let input = story_of(&held.state)
+        .into_iter()
+        .rfind(|message| message.message_type == MessageType::Input)
+        .expect("the Job saved its Input");
+    assert_eq!(
+        input.text(),
+        "look",
+        "the Input of the Job is the newest Message"
+    );
+    assert_story_log_ends_with_message(
+        &log,
+        input.id,
+        "the entry above the line is the Input of the Job",
+    );
+
+    held.stop().await;
+    let log = fetch_part(&held.app, "story-log").await;
+    assert_eq!(
+        story_memory_line_of(&log),
+        None,
+        "a stopped Job leaves no story memory line: {log}"
+    );
+    assert!(
+        !log.contains("story-memory-line"),
+        "the story log holds no story memory line anywhere: {log}"
+    );
+
+    let model = Arc::new(ScriptedModel::new().turn("You look around."));
+    let hold = model.hold(Role::Narrator);
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model))
+        .build_with_state();
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        hold.wait_started(1000),
+        "the held narrator call should reach the model"
+    );
+    let log = fetch_part(&app, "story-log").await;
+    assert!(
+        !log.contains("story-memory-line"),
+        "a Job at its narrator call shows no story memory line: {log}"
+    );
+    hold.release();
+    assert!(
+        wait_settled(&state, 1000).await,
+        "the released Job should complete"
     );
 }

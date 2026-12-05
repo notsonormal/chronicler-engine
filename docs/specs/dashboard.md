@@ -3,6 +3,7 @@
 Endpoints:
 - `GET /screen?parts=status-display` (the status display)
 - `GET /screen?parts=send-control` (the Send control) and `GET /screen?parts=autoplay-controls` (the Autoplay and Stop controls)
+- `GET /screen?parts=story-log` (the story memory line at the end of the story log)
 - `POST /status/reset-busy` (the stop)
 - `GET /screen?parts=options-dock`
 - `GET /debug/is_busy`
@@ -23,6 +24,10 @@ Then the template of status-display is a status element with data-status "thinki
 Given a Game whose Job is at its analysis
 When the client requests GET /screen?parts=status-display
 Then the template of status-display is a status element with data-status "thinking" and the label "Quantifying..."
+
+Given a Game whose Job is at a story memory writer call
+When the client requests GET /screen?parts=status-display
+Then the template of status-display is a status element with data-status "thinking" and the label "Writing the story memory..."
 
 Given a Game with no Job and a failure line
 When the client requests GET /screen?parts=status-display
@@ -227,4 +232,36 @@ And the status display answers with the failure line of that Job
 When the client POST /status/reset-busy
 Then the stop answers "reset"
 And the status display answers Ready
+```
+
+#### Scenario 39.18: While a story memory writer call runs, Send renders disabled with the label "Writing memory…"
+
+```gherkin
+Given a Game whose Job is at a story memory writer call before its narrator call
+When the client requests GET /screen?parts=send-control
+Then #submit-btn carries the disabled attribute and the label "Writing memory…"
+And #submit-btn shows the spinning icon (.icon-spin)
+
+When the client stops the Job
+And the client requests GET /screen?parts=send-control
+Then #submit-btn does not carry the disabled attribute and has the label "Send"
+```
+
+#### Scenario 39.19: While a story memory writer call runs, the story log ends with the story memory line
+
+The story memory line is no entry of the story log. It names no Message, and the server renders it from the busy state of the Game.
+
+```gherkin
+Given a Game whose Job is at a story memory writer call before its narrator call
+When the client requests GET /screen?parts=story-log
+Then the story log ends with .story-memory-line, which says "Writing the story memory…"
+And the entry above it is the Input of the Job
+
+When the client stops the Job
+And the client requests GET /screen?parts=story-log
+Then the story log holds no .story-memory-line
+
+Given a Game whose Job is at its narrator call
+When the client requests GET /screen?parts=story-log
+Then the story log holds no .story-memory-line
 ```

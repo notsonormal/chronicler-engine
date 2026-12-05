@@ -361,6 +361,14 @@ body {
     color: var(--color-text-primary);
 }
 
+.story-memory-line {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
 .location-header {
     display: inline;
     font-size: 1.1em;
@@ -588,8 +596,10 @@ body {
     padding: 8px var(--spacing-md);
     cursor: pointer;
     height: var(--input-height);
-    /* The label grows to "Generating…" while a Job runs; the input must not narrow with it. */
-    width: 150px;
+    /* The label grows to "Generating…" or "Writing memory…" while a Job runs; the input must
+       not narrow with it, and the label must not wrap. */
+    width: 188px;
+    white-space: nowrap;
     font-family: inherit;
     font-size: var(--font-size-base);
     font-weight: bold;

@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+use chronicler_engine::domain::model::state::generation_status::Step;
+
 use super::*;
 use super::support::{StubRunner, install_story_load_counter, story_load_count};
 
@@ -415,6 +417,106 @@ async fn check_first_load_swap_lands_at_the_logs_bottom(
     );
 }
 
+const STORY_MEMORY_LINE_PROBE: &str = r#"(() => {
+    const log = document.getElementById('story-log');
+    const line = log.querySelector('.story-memory-line');
+    const entries = log.querySelectorAll('.log-entry');
+    const newest = entries[entries.length - 1];
+    const view = log.getBoundingClientRect();
+    const box = line ? line.getBoundingClientRect() : null;
+    return {
+        present: !!line,
+        last: !!line && log.lastElementChild === line,
+        belowNewest: !!box && !!newest && box.top >= newest.getBoundingClientRect().bottom,
+        inView: !!box && box.top >= view.top && box.bottom <= view.bottom,
+        words: line ? line.textContent.trim() : '',
+        bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
+        entries: entries.length,
+    };
+})()"#;
+
+#[derive(serde::Deserialize)]
+struct StoryMemoryLine {
+    present: bool,
+    last: bool,
+    #[serde(rename = "belowNewest")]
+    below_newest: bool,
+    #[serde(rename = "inView")]
+    in_view: bool,
+    words: String,
+    #[serde(rename = "bottomGap")]
+    bottom_gap: f64,
+    entries: f64,
+}
+
+async fn read_story_memory_line(page: &playwright_rs::Page) -> StoryMemoryLine {
+    page.evaluate::<(), StoryMemoryLine>(STORY_MEMORY_LINE_PROBE, None)
+        .await
+        .unwrap()
+}
+
+// The line arrives in a load that adds no entry, after the Narration it stands under,
+// so the follow of a new entry alone would leave it below the fold.
+// [docs/specs/browser_story_log.md] SCENARIO: 30.27
+async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    scroll_story_log_to_bottom(&page).await;
+    let before = read_story_log_scroll(&page).await;
+    assert!(
+        before.overflows,
+        "the canned log must overflow its container for the follow check"
+    );
+    assert!(
+        before.bottom_gap <= 8.0,
+        "the test must start with the log at its bottom, gap {} px",
+        before.bottom_gap
+    );
+
+    stub.status_handle()
+        .set(StubStatus::Step(Step::WritingStoryMemory));
+    load_screen_now(&page).await;
+    let followed = wait_for_condition_async(
+        Duration::from_secs(8),
+        Duration::from_millis(25),
+        || async {
+            let line = read_story_memory_line(&page).await;
+            line.present && line.bottom_gap <= 8.0
+        },
+    )
+    .await;
+    let shown = read_story_memory_line(&page).await;
+    assert!(
+        followed,
+        "the load must show the line with the log at its bottom, present {} gap {} px",
+        shown.present, shown.bottom_gap
+    );
+    assert!(shown.last, "the line is the last element of the story log");
+    assert!(shown.below_newest, "the line stands below the newest entry");
+    assert!(shown.in_view, "the line is in view");
+    assert_eq!(shown.words, "Writing the story memory…");
+    assert_eq!(
+        shown.entries, before.entries,
+        "the line adds no entry to the log"
+    );
+
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
+    let left = wait_for_condition_async(
+        Duration::from_secs(8),
+        Duration::from_millis(25),
+        || async { !read_story_memory_line(&page).await.present },
+    )
+    .await;
+    assert!(left, "an idle Game shows no story memory line");
+    assert_eq!(
+        read_story_memory_line(&page).await.entries,
+        before.entries,
+        "the log keeps the entries it showed before"
+    );
+}
+
 #[tokio::test]
 async fn run_story_log_checks() {
     let mut runner = StubRunner::launch().await;
@@ -458,6 +560,12 @@ async fn run_story_log_checks() {
         .run(
             StubActionOutcome::Pending,
             check_first_load_swap_lands_at_the_logs_bottom,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_load_that_adds_the_story_memory_line_follows_the_bottom,
         )
         .await;
     runner.finish().await;

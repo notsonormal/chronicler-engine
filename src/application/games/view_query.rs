@@ -222,8 +222,12 @@ impl GameViewQuery {
     }
 
     /// True between two Jobs of the run too; a plain Job never holds.
+    pub fn busy(&self, game_id: GameId) -> Option<Busy> {
+        self.writer.busy(game_id)
+    }
+
     pub fn autoplay_holds(&self, game_id: GameId) -> bool {
-        matches!(self.writer.busy(game_id), Some(Busy::Autoplay { .. }))
+        matches!(self.busy(game_id), Some(Busy::Autoplay { .. }))
     }
 
     pub fn game_display_name(&self, game_id: GameId) -> Result<String, ApplicationError> {

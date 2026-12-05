@@ -107,8 +107,8 @@ impl AppState {
             .story_window(game_id)
             .map_err(ApplicationError::into_engine_error)?;
 
-        let view_only = self.game_view_query.autoplay_holds(game_id);
-        NarrationLogTemplate::new(&window.entries, window.retrigger_allowed, view_only)
+        let busy = self.game_view_query.busy(game_id);
+        NarrationLogTemplate::new(&window.entries, window.retrigger_allowed, busy.as_ref())
             .render()
             .map_err(|e| EngineError::Template(Self::template_failure_context("story log", e)))
     }

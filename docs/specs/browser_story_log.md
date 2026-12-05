@@ -288,3 +288,16 @@ Then #notice shows "The last Message changed, so the Message was not deleted."
 And its Details disclosure holds the engine's line
 And the next load shows the added Narration and every entry of before
 ```
+
+#### Scenario 30.27: A load that adds the story memory line follows the log's bottom
+
+```gherkin
+Given a story log whose content overflows its container
+And #story-log is scrolled to its bottom
+When the status display shows a Job at a story memory writer call, and the story log loads
+Then .story-memory-line is the last element of #story-log, below the newest .log-entry
+And #story-log is scrolled to its bottom, with .story-memory-line in view
+When the status display shows Ready, and the story log loads
+Then #story-log holds no .story-memory-line
+And the entries are the ones it showed before
+```

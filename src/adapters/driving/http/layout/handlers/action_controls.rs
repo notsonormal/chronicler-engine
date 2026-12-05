@@ -9,6 +9,7 @@ use crate::domain::model::game::GameId;
 const SEND_LABEL: &str =
     r##"<svg class="icon" aria-hidden="true"><use href="#i-send"></use></svg> Send"##;
 const GENERATING_LABEL: &str = r##"<svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"></use></svg> Generating…"##;
+const WRITING_MEMORY_LABEL: &str = r##"<svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"></use></svg> Writing memory…"##;
 const AUTOPLAY_LABEL: &str =
     r##"<svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg> Autoplay"##;
 const STOP_BUTTON: &str = r##"<button type="button" id="stop-btn" hx-post="/status/reset-busy" hx-swap="none"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg> Stop</button>"##;
@@ -16,10 +17,10 @@ const STOP_BUTTON: &str = r##"<button type="button" id="stop-btn" hx-post="/stat
 /// `None` is a Game that accepts a send. Send submits `#command-form`, which is in
 /// the shell, through `form`.
 pub fn send_control_answer(busy: Option<&Busy>) -> String {
-    let (disabled, label) = if busy.is_some() {
-        (" disabled", GENERATING_LABEL)
-    } else {
-        ("", SEND_LABEL)
+    let (disabled, label) = match busy {
+        Some(busy) if busy.writes_story_memory() => (" disabled", WRITING_MEMORY_LABEL),
+        Some(_) => (" disabled", GENERATING_LABEL),
+        None => ("", SEND_LABEL),
     };
     format!(
         r#"<button type="submit" id="submit-btn" form="command-form"{disabled}>{label}</button>"#

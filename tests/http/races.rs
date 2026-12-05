@@ -17,7 +17,7 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::app_wiring::{
-    app_with_model, app_with_script, padded_story_app, story_near_a_cut_app,
+    app_with_model, app_with_script, story_at_a_cut_app, story_near_a_cut_app,
     INPUT_WITHIN_THE_RESERVE, NEAR_A_CUT_NARRATION, TALE_OF_THE_INN_ENTRIES,
 };
 use crate::support::http_assertions::{assert_still_thinking, llm_call_count, STILL_THINKING};
@@ -867,9 +867,6 @@ const SCRIPTED_NARRATION: &str = "The Job's narration.";
 const WORLD_OPENING_TEXT: &str = "The World begins.";
 const MOVED_ROOM: &str = "room2";
 const STARTING_ROOM: &str = "room_1";
-/// A story this long passes the history space of this window.
-const CUTTING_WINDOW: u32 = 8192;
-const CUTTING_PADDING: usize = 300;
 
 struct StopJob {
     app: axum::Router,
@@ -913,8 +910,7 @@ async fn start_stop_job(row: &StopRow) -> StopJob {
         JobKind::NarrationAtCut => {
             let model = Arc::new(ScriptedModel::new().story_memory(TALE_OF_THE_INN_ENTRIES));
             let hold = model.hold(row.held);
-            let (app, state, _storage, game) =
-                padded_story_app(Arc::clone(&model), Some(CUTTING_WINDOW), CUTTING_PADDING);
+            let (app, state, _storage, game) = story_at_a_cut_app(Arc::clone(&model));
             let story_before = story_of_game(&state, game);
             assert!(post_action(&app, ACTION_INPUT).await.status().is_success());
             StopJob {

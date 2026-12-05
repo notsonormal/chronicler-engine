@@ -64,6 +64,12 @@ The server renders `disabled` for what the engine knows: a busy Game, a view-onl
 
 The cost is that the busy state of a request is CSS only. Assistive technology gets no signal. The page drops a second submit of the same form, and the engine refuses a second send.
 
+### The write of the story memory shows beside the story
+
+The write ahead runs after the Narration is on screen, and the Game stays busy until it ends. The player reads the Narration and finds Send greyed out with no Narration to wait for. So the step shows in three places. Send shows it where the player presses, and a line under the newest entry shows it where the player reads. The status display shows it as it shows every step. The line follows the busy state like every other control, so it needs no script and no record of its own.
+
+The cost is a story log that holds one element that is not a Message. The scripts of the log count only `.log-entry`, and the follow to the bottom watches the line as a case of its own.
+
 ### A draft lives outside the screen
 
 A form that waits for a Save opens in one modal dialog outside the screen. So no load meets a draft, and the page needs no check of what counts as a draft. The Action input and the Autoplay form live in the shell for the same reason. The cost is that the dialog takes the player out of the list, and it shows the data as it was when it opened. The last save wins.

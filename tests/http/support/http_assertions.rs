@@ -58,6 +58,32 @@ pub fn assert_story_log_ends_with_message(story_log: &str, message_id: u64, msg:
     assert_eq!(last_rendered, message_id.to_string(), "{msg}: {story_log}");
 }
 
+/// The words of the story memory line when it is the last element of the story log,
+/// after its last entry, and `None` otherwise. Inside an entry, the line would be
+/// followed by the closing tag of that entry.
+pub fn story_memory_line_of(story_log: &str) -> Option<String> {
+    let after_last_entry = story_log
+        .rfind(r#"class="log-entry"#)
+        .map_or(story_log, |start| &story_log[start..]);
+    let line = after_last_entry
+        .split(r#"<div class="story-memory-line""#)
+        .nth(1)?;
+    if line.matches("</div>").count() != 1 || !line.trim_end().ends_with("</div>") {
+        return None;
+    }
+    let mut words = String::new();
+    let mut in_tag = true;
+    for ch in line.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => words.push(ch),
+            _ => {}
+        }
+    }
+    Some(words.trim().to_string())
+}
+
 pub fn status_error_message(fragment: &str) -> &str {
     let marker = r#"<pre class="error-detail-raw">"#;
     let start = fragment
