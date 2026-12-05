@@ -104,6 +104,16 @@ class WriterCallTests(unittest.TestCase):
         self.assertIn("but Ann's card has one", record["failed"])
         self.assertEqual(new["Ann"]["relationships"], [{"with": "Cy", "text": "Ann fears Cy."}])
 
+    def test_passage_applies_where_it_is(self):
+        # Ticket 24, first runs on story A: Louise's goal, copied word for word from her
+        # scenario, came as a line toward Julian, and both tries failed.
+        moved = change(field="relationship", **{"with": "Bo"})
+        record, new = call(SEPARATE, [{"changes": [moved]}])
+        self.assertIsNone(record["failed"])
+        self.assertEqual(new["Ann"]["scenario"], "Ann runs the kitchen.")
+        self.assertEqual(new["Ann"]["relationships"], [{"with": "Cy", "text": "Ann fears Cy."}])
+        self.assertEqual(record["changes"][0]["named_field"], "relationship")
+
     def test_later_change_names_earlier_text(self):
         later = change(replaces="runs the kitchen", text="runs the kitchen and the cellar", message=2)
         _, new = call(SEPARATE, [{"changes": [change(), later]}])

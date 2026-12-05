@@ -183,6 +183,8 @@ def apply_changes(cards, changes, first, last, scenes):
             })
             continue
         card = cards[name]
+        if change["replaces"]:
+            change = placed(card, change)
         if change["field"] == "relationship":
             before, after = apply_to_relationship(cards, name, change, index)
         else:
@@ -200,6 +202,29 @@ def apply_changes(cards, changes, first, last, scenes):
             card[change["field"]] = after
         applied.append({**change, "before": before, "after": after})
     return cards, applied, dropped
+
+
+def placed(card, change):
+    """The change aimed at the field that holds its passage: the named field first, then any other.
+
+    The design asks for the passage word for word, and the field follows from where it is. In
+    the first runs on story A, the writer copied Louise's goal word for word from her `scenario`
+    and named it a line toward Julian, and both tries failed. A passage found nowhere keeps the
+    named field, so the refusal names it. `named_field` records a field the writer named wrongly.
+    """
+    named = (change["field"], change["with"] if change["field"] == "relationship" else None)
+    places = [named, ("role", None), ("scenario", None), ("secrets", None)]
+    places += [("relationship", line["with"]) for line in card["relationships"]]
+    for field, person in places:
+        if field == "relationship":
+            text = next((line["text"] for line in card["relationships"] if line["with"] == person), None)
+        else:
+            text = card[field]
+        if text and change["replaces"] in text:
+            if (field, person) == named:
+                return change
+            return {**change, "field": field, "with": person, "named_field": change["field"]}
+    return change
 
 
 def apply_to_relationship(cards, name, change, index):
@@ -439,6 +464,8 @@ def quote(text):
 
 def change_lines(change, pack):
     where = change["field"] if change["field"] != "relationship" else f"line toward {change['with']}"
+    if change.get("named_field"):
+        where += f"; the writer named the field {change['named_field']}"
     lines = [f"#### {change['card']}, {where} (from #{change['message']})", ""]
     if change["field"] == "relationship" and change.get("before") is None and not change["replaces"]:
         lines += ["New line:", "", quote(change["text"]), ""]
