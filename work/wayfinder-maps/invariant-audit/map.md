@@ -50,6 +50,8 @@ Each of the 53 invariants of [the audit](assets/REPORT.md) has a verdict, and th
 
 ## Decisions so far
 
+- [05](issues/05-task-read-the-active-game-once.md): each request reads the active Game once (`ActiveGameOfRequest`), and a reset of a Game that is no longer active is the `409` of screen.md I.4 (2026-12-05, `bad465e2`).
+
 ## Not yet specified
 
 - **The task tickets of each grilling.** Each grilling ticket (01, 02, 03, 11) graduates its own tasks. The count is not known until its verdicts exist. Ticket 16 waits for all of them.

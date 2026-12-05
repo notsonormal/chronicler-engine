@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 140.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 143.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does.
 
 ## Decisions so far
@@ -167,3 +167,6 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [136 — `generate_tests_structure_index.py --help` rewrites `tests/AGENTS.md`](./issues/136-index-script-ignores-help.md)
 - [137 — A grilling ticket asked the owner a question he cannot judge](./issues/137-hitl-ticket-the-owner-cannot-judge.md)
 - [138 — The full gate removes other worktrees, so a session in a linked worktree runs the gate step by step](./issues/138-full-gate-acts-on-other-worktrees.md)
+- [141 — The verify-gate model reads the active Game where the code takes a Game id from the request](./issues/141-gate-model-hides-a-request-carried-game-id.md)
+- [142 — A "fails before the fix" run is made on a hand-reverted tree, and is reported as the old code](./issues/142-fails-before-run-on-a-hand-reverted-tree.md)
+- [143 — `mutants start` is refused while another run is live, and nothing starts the effort's run later](./issues/143-mutants-start-refused-and-no-later-start.md)

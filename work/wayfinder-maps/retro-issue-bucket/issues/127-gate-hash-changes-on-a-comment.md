@@ -16,6 +16,7 @@ Source: `/retro` 2026-11-22 of [Build the scene entries](../../long-term-memory-
 - **known** A comment-only edit in `Job::options_step` made the coordinator run `check.py` again (about 40 s), undo a line wrap and record new hashes.
 - Related to [121](121-verify-gate-warning-asks-each-agent.md), which is a different fix.
 - **known** Again on 2026-11-28, issue 28 section 10 (`fc0a1f00`, session `a4b29b4a`): only a comment of `GameWriter::accept_for_autoplay` changed, and the implementer ran the whole verify-gate check (`check.py`, `--mutants`, `record`) to record one new hash.
+- **known** Again on 2026-12-05, invariant-audit ticket 05: a comment pass (`01a2483a-4c57`) deleted comments in `GameWriter::stop`, `GameCatalogue::create_game` and `GameCatalogue::reset` and ran `record`. The fix pass (`01a2483d`) restored them and ran `check`, `record` and `check` again. No code changed in either pass. The briefs had to explain the hash rule each time.
 
 ## Options to decide
 

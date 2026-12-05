@@ -48,3 +48,7 @@ New evidence, 2026-11-03 (long-term-memory ticket 09, `work/wayfinder-maps/long-
 - **A.** The build-plan ticket names the facts that become true or false, not the sentences. The implementer writes the sentences under `docs/AGENTS.md`.
 - **B.** The implementer brief of an engine ticket lists `docs/AGENTS.md` in its files, so the rules reach the writer.
 - **C.** No change. The doc review is the gate, and its cost is accepted.
+
+New evidence, 2026-12-05 (invariant-audit ticket 05; coordinator session `01a24807`, doc-review session `01a2483a-4ca7`):
+
+- The coordinator's brief to the implementer listed the docs to change: "screen.md I.6 and/or docs/specs/reset.md, docs/diataxis/reference/storage.md, game_flow.md". The implementer wrote the reset rule in all of them. The doc review found "the reset rule is written four times" and that I.7 sat in the wrong spec (`screen.md`, not `reset.md`). Here the doc step came from a coordinator brief, not from a ticket.

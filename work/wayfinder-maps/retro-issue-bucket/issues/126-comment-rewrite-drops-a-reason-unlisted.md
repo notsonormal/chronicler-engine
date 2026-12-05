@@ -48,3 +48,14 @@ Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the 
 - **known** The pass deleted the doc of `Job::run_step` again ("Every step goes through here, so a step cannot forget its status name…"), with the reason "body and `Option<Kind>`". It is the same false claim as the first case of this ticket. The standards review asked for it back, and `8cac48ce` restored it.
 - **known** Three more deleted reasons came back on the standards review: "The one registry, not a saved record, answers…" above the dock's busy read in `src/adapters/driving/http/app_state.rs` ("`is_busy` carries it"), and two in `assets/styles.css`, the inline error row of the action area ("selector and `height:auto`") and the trailing gaps of the record's disclosures ("`margin-bottom:0` shows it"). The pass listed each deletion with its reason. The coordinator did not catch them before the review.
 - **inferred** A property or selector shows what the code does, never why. Option B, applied to CSS, would have kept the two stylesheet comments: the selector carries the subject, not the reason.
+
+## More evidence (2026-12-05, invariant-audit ticket 05, comment pass `01a2483a-4c57`)
+
+- **known** The pass deleted four comments that state an order of steps, each with the reason "the `?` shows it": `GameWriter::stop` ("The read goes before the remove, so a failed read leaves the Job running."), `GameWriter::replace` ("The create runs first, so a failed create leaves the old Game and its holder as they were."), and the two "The pointer moves only after the … landed" comments in `GameCatalogue::create_game` and `GameCatalogue::reset`. The coordinator restored all four (session `01a2483d`).
+- **known** `chronicler-comment-fixer/SKILL.md:59` names "an ordering constraint" as a survivor. So decision 96 (a deletion that the KEEP test justifies stands) does not cover these deletions.
+- **known** All four functions are hashed by `verify-gate/coverage.toml`, so the deletion and the restore each needed `verify_coverage.py record` (ticket 127).
+- **inferred** The `?` shows that an error returns early. It does not show that the order is deliberate, or what a swap would break. This is the same mode as the false "the name carries it" claims above: the code carries the mechanism, not the reason.
+
+## Option added (2026-12-05)
+
+- **C.** The worked-example table of the KEEP test (`SKILL.md:63-78`) holds only deletes. Add one KEEP row: "`// The read goes before the remove, so a failed read leaves the Job running.` above a `?` — keep: the `?` shows the early return, not that the order is a rule."

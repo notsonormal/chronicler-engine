@@ -1,7 +1,7 @@
 # Read the active Game once per request
 
 Type: task (AFK, decide and do)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -70,3 +70,4 @@ With the old `CurrentGame` body (a read of the pointer) all three fail: `left: "
   - The `409` on `/reset` has only a unit-level test (`chat_window_tests.rs`). A tier-1 test in `tests/http/` cannot force the switch between the Game header check and the handler without the test seam (`tests/STRATEGY.md` rule 1), and no production hook was added for it.
 - 2026-12-05 (after-build review, worktree `read-active-once`): a comment pass and a document review ran after the build. Four order comments that the pass had deleted are back (`GameWriter::stop`, `GameWriter::replace`, `GameCatalogue::create_game`, `GameCatalogue::reset`), and `verify_coverage.py record` ran for the comment-only change. Property I.7 moved from screen.md to reset.md I.1, because it covers one route. The sentence on the later read of `GET /screen` left storage.md; a comment in `screen_handler` now gives that reason.
 - 2026-12-05 (coordinator): the full gate `python build.py` passed after the after-build review (`logs/build_20261205_*`, 928 integration, 268 guardrail and 44 browser tests). The mutation run of this change is still owed: `python build.py mutants start` was refused because the whole-codebase run `20261205-210944-all` held the slot. Start it once that run ends (retro bucket ticket 143). The "fails before the fix" run of the first three tests was made with the old `CurrentGame` body put back by hand, not at `bd6bea54` (retro bucket ticket 142).
+- 2026-12-05 (coordinator): committed as `bad465e2` and merged into `long-term-memory-2` as `c106edbb` with the owner's approval. The owed mutation run is dropped: on 2026-12-05 the owner removed the mutation run from `/simple-after-plan`.
