@@ -705,6 +705,7 @@ enum JobKind {
     Narration {
         fires_trigger: bool,
     },
+    /// The cut comes at this Narration: its writer call comes before the narrator call.
     NarrationAtCut,
     /// The Job writes ahead: its writer call comes after the Narration.
     NarrationBeforeCut,

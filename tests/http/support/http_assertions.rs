@@ -66,17 +66,7 @@ pub fn story_memory_line_of(story_log: &str) -> Option<String> {
     if line.matches("</div>").count() != 1 || !line.trim_end().ends_with("</div>") {
         return None;
     }
-    let mut words = String::new();
-    let mut in_tag = true;
-    for ch in line.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => words.push(ch),
-            _ => {}
-        }
-    }
-    Some(words.trim().to_string())
+    Some(visible_text(line).trim().to_string())
 }
 
 pub fn status_error_message(fragment: &str) -> &str {

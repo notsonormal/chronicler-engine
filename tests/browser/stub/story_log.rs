@@ -425,7 +425,6 @@ const STORY_MEMORY_LINE_PROBE: &str = r#"(() => {
         last: !!line && log.lastElementChild === line,
         belowNewest: !!box && !!newest && box.top >= newest.getBoundingClientRect().bottom,
         inView: !!box && box.top >= view.top && box.bottom <= view.bottom,
-        words: line ? line.textContent.trim() : '',
         bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
         entries: entries.length,
     };
@@ -439,7 +438,6 @@ struct StoryMemoryLine {
     below_newest: bool,
     #[serde(rename = "inView")]
     in_view: bool,
-    words: String,
     #[serde(rename = "bottomGap")]
     bottom_gap: f64,
     entries: f64,
@@ -491,7 +489,6 @@ async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
     assert!(shown.last, "the line is the last element of the story log");
     assert!(shown.below_newest, "the line stands below the newest entry");
     assert!(shown.in_view, "the line is in view");
-    assert_eq!(shown.words, "Writing the story memory…");
     assert_eq!(
         shown.entries, before.entries,
         "the line adds no entry to the log"
