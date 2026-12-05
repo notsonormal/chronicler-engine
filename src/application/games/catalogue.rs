@@ -12,7 +12,7 @@ use crate::domain::model::saved_games_page::{SavedGamesPage, SAVED_GAMES_PAGE_SI
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use crate::domain::model::utils::game_name::generate_game_name;
 use crate::adapters::driven::storage::Storage;
-use crate::application::generation::gate::GameWriter;
+use crate::application::generation::gate::{GameWriter, NotAccepted};
 
 #[derive(Clone)]
 pub struct GameCatalogue {
@@ -241,8 +241,7 @@ impl GameCatalogue {
             .get_persona(&persona_key)?
             .ok_or_else(|| ApplicationError::validation("Persona not found"))?;
 
-        // The old Game still exists here, but the fresh Game replaces it, so its name
-        // counts as free.
+        // The fresh Game replaces the old one, so the old name counts as free.
         let existing_names: Vec<String> = storage
             .list_games()?
             .into_iter()
@@ -253,9 +252,14 @@ impl GameCatalogue {
         let new_name = generate_game_name(&world_with_map.world_card.name, &existing_names);
         let request =
             self.new_game_request(&world_with_map, &player, &world_key, &persona_key, new_name)?;
-        // The pointer moves only after the replace landed, so a failed replace leaves
-        // the old Game active.
         let mut pointer = self.active_game.lock();
+        // A switch or a create since the request read `current_id` chose another Game; the
+        // reset must neither rebuild it nor move the pointer away from it.
+        if pointer.get() != Some(current_id) {
+            return Err(ApplicationError::NotAccepted(NotAccepted::GameChanged));
+        }
+        // The pointer moves only after the replace landed, so a failed replace leaves the old
+        // Game active.
         let new_id = self.game_writer.replace(current_id, &request)?;
         pointer.set_new(new_id);
         Ok(())

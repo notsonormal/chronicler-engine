@@ -6,8 +6,11 @@ One row for each run of `.agents/skills/verify-gate/` and each maintain pass. Th
 |---|---|---|---|---|
 | 2026-11-05 | (none) .. `e6715c60` (first run) | 74 | bug | code 1, model 1, spec 8, test 5, doc 1 |
 | 2026-11-08 | `e6715c60` .. uncommitted work (ticket 10, the active pointer fix) | 40 | updated | none new; closes code 1 |
+| 2026-12-05 | `bd6bea54` .. uncommitted work (invariant-audit ticket 05, the reset of a Game that is no longer active) | 25 | in sync | none new |
 
 Ticket 10: the mutex of `ActiveGame` is now the outer lock of a switch, a delete, a create and a reset. The TLA+ model has the switch in two steps, a create action, the lock (`pointerBy`) and the rule `ActiveExists`. Every config holds, and `known_breaks` is empty. The fix mutant `delete-check-inside-the-hold` is gone. Four mutants each take the lock away from one request: `switch-`, `delete-`, `reset-` and `create-without-the-pointer-lock`. The reset and the create mutants show orders 3 and 4 of ticket 10. The two stop mutants were written again for the new variable.
+
+Invariant-audit ticket 05: `GameCatalogue::reset` now checks under `ActiveGame::lock` that its Game is still the active Game, and refuses with `NotAccepted::GameChanged` when it is not. The model needed no change: `YouResetTheGame` already reads `active` under the outer lock (`LET g == active IN`). Every config holds, and every mutant is caught. A scratch mutant that let the reset act on any existing Game (`\E g \in exists`) was `MISSED` in `games`: no rule reads the Game that a request carried. So `SKILL.md` lists this as a limit of the model, and no mutant was added. The action table names the new check.
 
 The minutes cover the whole first run: the rule list, the TLA+ model, the configs, the mutants, the skill, the proof run and the five comparisons. One later run of the check takes about 35 s, and the mutants take about 25 s.
 

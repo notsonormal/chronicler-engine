@@ -17,53 +17,74 @@ use crate::adapters::driving::http::layout;
 use crate::adapters::driving::http::prompt_presets;
 use crate::adapters::driving::http::screen;
 use crate::adapters::driving::http::settings;
+use crate::adapters::driving::http::utils::current_game::read_active_game_once;
 use crate::adapters::driving::http::utils::request_layers::{refuse_stale_game, stamp_request_answers};
 use crate::adapters::driving::http::utils::answer_words::describe_answers;
 use crate::adapters::driving::http::worlds;
 
-/// The routes whose handler acts on the active Game, or reads its busy state. One layer checks the Game
-/// header of the page for all of them, before any handler runs, `Option<CurrentGame>`
-/// handlers included.
-fn game_bound_routes(app_state: AppState) -> Router<AppState> {
-    Router::new()
-        .route("/swipe/new", post(chat_window::handlers::retry_handler))
-        .route(
-            "/message/:id/swipe/:index",
-            post(chat_window::handlers::switch_swipe_handler),
-        )
-        .route("/retrigger", post(chat_window::handlers::retrigger_handler))
-        .route("/reset", post(chat_window::handlers::reset_handler))
-        .route("/action", post(action::handlers::action_handler))
-        .route(
-            "/action/check",
-            post(action::handlers::action_check_handler),
-        )
-        .route(
-            "/autoplay",
-            post(autoplay::handlers::start_autoplay_handler),
-        )
-        .route(
-            "/history/:id",
-            post(history::handlers::edit_history_handler),
-        )
-        .route(
-            "/history/delete",
-            post(history::handlers::delete_history_handler),
-        )
-        .route(
-            "/status/reset-busy",
-            post(layout::handlers::reset_busy_handler),
-        )
-        .route(
-            "/debug/is_busy",
-            get(debug::handlers::debug_is_busy_handler),
-        )
-        .route_layer(middleware::from_fn_with_state(app_state, refuse_stale_game))
+fn game_bound_routes() -> Router<AppState> {
+    with_game_header_check(
+        Router::new()
+            .route("/swipe/new", post(chat_window::handlers::retry_handler))
+            .route(
+                "/message/:id/swipe/:index",
+                post(chat_window::handlers::switch_swipe_handler),
+            )
+            .route("/retrigger", post(chat_window::handlers::retrigger_handler))
+            .route("/reset", post(chat_window::handlers::reset_handler))
+            .route("/action", post(action::handlers::action_handler))
+            .route(
+                "/action/check",
+                post(action::handlers::action_check_handler),
+            )
+            .route(
+                "/autoplay",
+                post(autoplay::handlers::start_autoplay_handler),
+            )
+            .route(
+                "/history/:id",
+                post(history::handlers::edit_history_handler),
+            )
+            .route(
+                "/history/delete",
+                post(history::handlers::delete_history_handler),
+            )
+            .route(
+                "/status/reset-busy",
+                post(layout::handlers::reset_busy_handler),
+            )
+            .route(
+                "/debug/is_busy",
+                get(debug::handlers::debug_is_busy_handler),
+            ),
+    )
+}
+
+pub(crate) fn with_game_header_check(router: Router<AppState>) -> Router<AppState> {
+    router.route_layer(middleware::from_fn(refuse_stale_game))
+}
+
+/// `read_active_game_once` stays innermost: every route layer and handler needs its read of
+/// the active Game.
+pub(crate) fn with_request_layers(
+    router: Router<AppState>,
+    app_state: &AppState,
+) -> Router<AppState> {
+    router
+        .layer(middleware::from_fn_with_state(
+            app_state.clone(),
+            read_active_game_once,
+        ))
+        .layer(middleware::from_fn(describe_answers))
+        .layer(middleware::from_fn_with_state(
+            app_state.clone(),
+            stamp_request_answers,
+        ))
 }
 
 pub fn build_router(app_state: AppState) -> Router {
-    Router::new()
-        .merge(game_bound_routes(app_state.clone()))
+    let routes = Router::new()
+        .merge(game_bound_routes())
         .route("/", get(chat_window::handlers::index_handler))
         .route("/debug/state", get(debug::handlers::debug_state_handler))
         .route(
@@ -201,12 +222,8 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         .nest_service("/assets", ServeDir::new("assets"))
         .nest_service("/data", ServeDir::new("data"))
-        .fallback_service(ServeDir::new("assets"))
-        .layer(middleware::from_fn(describe_answers))
-        .layer(middleware::from_fn_with_state(
-            app_state.clone(),
-            stamp_request_answers,
-        ))
+        .fallback_service(ServeDir::new("assets"));
+    with_request_layers(routes, &app_state)
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(app_state)
 }

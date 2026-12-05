@@ -69,6 +69,8 @@ pub async fn screen_handler(
         Err(message) => return bad_request(error_fragment(message)),
     };
     let stamp = state.game_view_query.change_versions(None).stamp();
+    // Read after the revision stamp, not taken from the request's early read: the screen must
+    // never show the old Game under a revision that already counts a switch (S.1 of screen.md).
     let game = state.game_catalogue.active_game_id();
     let view = ScreenView { game, games_page };
 
