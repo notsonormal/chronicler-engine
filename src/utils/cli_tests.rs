@@ -9,31 +9,6 @@ fn temp_dir(test_name: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn test_scan_worlds_missing_dir() {
-    let tmp = temp_dir("missing_dir");
-    let _ = std::fs::create_dir_all(&tmp);
-    let result = scan_worlds(&tmp).expect("scan should succeed");
-    assert!(
-        result.is_empty(),
-        "Missing worlds dir should return empty vec"
-    );
-    let _ = std::fs::remove_dir_all(&tmp);
-}
-
-#[test]
-fn test_scan_worlds_bad_json() {
-    let tmp = temp_dir("bad_json");
-    let worlds_dir = tmp.join("worlds").join("bad_world");
-    std::fs::create_dir_all(&worlds_dir).unwrap();
-    std::fs::write(worlds_dir.join("world.json"), "not valid json").unwrap();
-
-    let result = scan_worlds(&tmp).expect("scan should succeed");
-    assert!(result.is_empty(), "Bad JSON should be skipped");
-
-    let _ = std::fs::remove_dir_all(&tmp);
-}
-
-#[test]
 fn test_scan_worlds_valid() {
     let tmp = temp_dir("valid");
     let worlds_dir = tmp.join("worlds").join("test_world");
@@ -75,20 +50,6 @@ fn test_scan_worlds_mixed() {
     let result = scan_worlds(&tmp).expect("scan should succeed");
     assert_eq!(result.len(), 1, "Should only find valid world");
     assert_eq!(result[0].0, "valid_world");
-
-    let _ = std::fs::remove_dir_all(&tmp);
-}
-
-#[test]
-fn test_list_available_worlds_empty() {
-    let tmp = temp_dir("empty");
-    std::fs::create_dir_all(&tmp).unwrap();
-
-    let result = scan_worlds(&tmp).expect("scan should succeed");
-    assert!(
-        result.is_empty(),
-        "Empty worlds dir should yield empty list"
-    );
 
     let _ = std::fs::remove_dir_all(&tmp);
 }

@@ -12,14 +12,14 @@ outside the tier model.
 
 | Directory | Tier | Faked | Real | Holds |
 |---|---|---|---|---|
-| `src/**/*_tests.rs` | **Unit** | the ports: the LLM (`ScriptedModel`, or `MockBackend` in older files) and the text checker | every module inside the program, SQLite `:memory:` `Storage` | the tests of the module beside it, at its public interface ([where a test goes](#where-a-test-goes)) |
+| `src/**/*_tests.rs` | **Unit** | the ports: the LLM (`ScriptedModel`, or `MockBackend` in older files) and the text checker | every module inside the program, SQLite `:memory:` `Storage` | the tests of what no spec test checks in the module beside it, and of the [exception functions](#unit-test-exceptions) ([where a test goes](#where-a-test-goes)) |
 | `tests/http/` | **HTTP E2E (tier 1)** | LLM (`ScriptedModel`, one script entry per call) | axum router, SQLite `:memory:` storage | spec scenarios, asserted on [what tier 1 reads](#what-tier-1-reads) |
 | `tests/http/requires_migration/` | tier 1, quarantine | as `tests/http/` | as `tests/http/` | legacy tests that wait for a spec, untagged, with size pinned |
 | `tests/http/support/` | support for tier 1 | — | — | request builders, seeding fixtures, HTML assertions, app wiring |
 | `tests/browser/stub/` | **Stub browser (tier 2)** | the whole engine | stub server (real shell, real or canned fragments) + browser, a fresh page per test | client-side behaviour of the shipped JS |
 | `tests/browser/` | **Full-stack browser (tier 3)** | LLM | browser + engine server | the full-stack hop: a client request whose effect is server state |
-| `tests/storage/` | **Driven-adapter** | nothing | SQLite | the storage adapter: CRUD, errors, referential integrity, queries |
-| `tests/bootstrap/` | bootstrap smoke | nothing | `bootstrap::run()` | startup branches |
+| `tests/storage/` | **Driven-adapter** | nothing | SQLite | the storage adapter facts that no spec test checks, such as a stored format or a refused write |
+| `tests/bootstrap/` | bootstrap smoke | nothing | `bootstrap::run()` | startup branches that no spec test checks |
 | `tests/llm/` | real provider | nothing | an LLM provider | provider flows, `#[ignore]`d and run with `--llm-only` |
 | `tests/infrastructure/` | architecture | — | source tree | `arch-lint.toml` layer rules |
 | `tests/infrastructure/guardrails/` | guardrails | — | source tree | source and test structure rules |
@@ -37,18 +37,43 @@ The directory sets the tier, not the test attribute. A `#[tokio::test]` in
    at the tier that sees it. **Check:** `spec-coverage` checks that each
    declared scenario has a test. That a behaviour has a scenario is
    review-only.
-2. **Any module may have unit tests**, in the `<module>_tests.rs` file beside
-   it, in any folder. The tests call the module's public interface. They
-   replace only the ports: the LLM through `ScriptedModel`, and the text
-   checker. Every module inside the program is real. **Check:**
-   `test-structure` checks the file beside the module and its registration.
-   The interface and the fakes are review-only.
-3. **The mutation run shows where a test is missing.** Run it with
+2. **Spec tests are the main layer.** Write or keep a unit, driven-adapter
+   or bootstrap smoke test for one of three things, and for nothing else:
+   - a mutant that no spec test catches.
+   - a fact that mutants cannot change and no spec test asserts, such as a
+     stored format, a serde attribute or a data file.
+   - the edge inputs of a function in
+     [the exception list](#unit-test-exceptions).
+
+   **Check:** review-only.
+3. **A unit test lives beside its module.** It goes in the
+   `<module>_tests.rs` file beside its module, in any folder. It calls the
+   module's public interface. It replaces only the ports: the LLM through
+   `ScriptedModel`, and the text checker. Every module inside the program is
+   real. **Check:** `test-structure` checks the file beside the module and
+   its registration. The interface and the fakes are review-only.
+4. **The mutation run shows where a test is missing.** Run it with
    `python build.py mutants start`. Each surviving mutant gets a test at the
    lowest level that catches it, or an `[[accepted]]` entry with its reason.
    **Check:** review-only. The mutation run is never a gate.
 
 The coverage percentage is a diagnostic only.
+
+### Unit-test exceptions
+
+These functions keep unit tests of their edge inputs, even when spec tests
+catch every mutant in them. For the parsers of model answers, an agent test
+that catches a mutant in a parser also stays. This holds even when a spec
+test catches that mutant too.
+
+| Function or type | Why no scenario reaches its edges |
+|---|---|
+| `HistoryCut::of` and `drop_until_fits` (`src/domain/model/history_cut.rs`) | The cut works on blocks of token counts. Scenarios play short stories, so the block edges and the three-quarters bound need long or random histories. |
+| `PromptAssembler::reserve_cut` and `TokenBudget` (`src/application/prompting/assembler.rs`, `src/application/prompting/token_budget.rs`) | The history space and the overflow guard act only on a history near the input limit, for example 900 Messages. |
+| `game_rules::apply` (`src/domain/model/utils/game_rules.rs`) and the Trigger check it calls, `Encounters::check_condition` (`src/domain/model/trigger.rs`) | Movement, the Characters present and the Triggers must stay consistent over long random sequences of steps, which no scenario plays. |
+| `sanitize_for_prompt` (`src/application/prompting/builders/sections.rs`) | It replaces each `{{…}}` block in player text with `[FILTERED]`. Its edges are empty, nested and unbalanced blocks, which no scenario sends. |
+| `failure_body_head` (`src/adapters/driven/llm/transport/utils/response.rs`) | It cuts the body of a failed answer at a byte limit, on a character boundary. No scenario sends a long body with a multi-byte character at the limit. |
+| The parsers of model answers: `parse_options` and `read_options` (`src/application/agents/options/utils/parser.rs`), `read_room_report` and the functions it calls (`src/application/agents/quantifier/utils/parser.rs`), `MemoryEntriesAnswer::read` (`src/application/agents/memory/parser.rs`) | A real model answers in untidy shapes. `ScriptedModel` in the spec tests sends only clean answers. |
 
 ## What tier 1 reads
 

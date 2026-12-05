@@ -99,20 +99,6 @@ fn test_world_card_deserializes_missing_top_level_starting_room_id() {
 }
 
 #[test]
-fn test_world_manifest_deserializes_missing_top_level_starting_room_id() {
-    let json = r#"{
-        "id": "test",
-        "name": "Test World",
-        "description": "A test world.",
-        "global_rules": ["Rule 1"],
-        "starting_room_id": "start"
-    }"#;
-
-    let manifest: WorldManifest = serde_json::from_str(json).unwrap();
-    assert_eq!(manifest.id, "test");
-}
-
-#[test]
 fn test_world_manifest_with_the_old_scenario_key_still_loads() {
     let json = r#"{
         "id": "old_world",

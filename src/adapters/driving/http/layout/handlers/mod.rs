@@ -12,6 +12,3 @@ pub use endpoints::{
     busy_answer, changes_handler, failure_answer, idle_answer, llm_message_record_fragment,
     render_status_display, reset_busy_handler,
 };
-
-#[cfg(test)]
-mod endpoints_tests;

@@ -6,6 +6,3 @@ mod debug;
 pub use self::debug::{
     DebugBackendResponse, debug_backend_handler, debug_is_busy_handler, debug_state_handler,
 };
-
-#[cfg(test)]
-mod debug_tests;

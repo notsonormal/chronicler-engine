@@ -172,14 +172,11 @@ Recurring HTTP/spec-test seams — the exemplar file is the documentation. Keep 
     - `flow_llm_tests.rs` — LLM-driven flow tests. They exercise real LLM provider flows end-to-end. They are ignored by default. Run them with `python build.py --llm-only`.
     - `mod.rs` — LLM test binary: real LLM provider flows. The tests are ignored by default. Run them with `python build.py --llm-only`.
 - **storage/**
-    - `changes.rs` — The storage seam of the change counters. The tests check what a committed transaction, a rolled-back transaction, a storage call, a failed call and a read do to the numbers.
-    - `games_pages_storage.rs` — The storage seam of the saved-Games pages: the Games that a page lists, their order, and the count that the page rules read.
-    - `llm_message_storage.rs` — Integration tests for LLM message persistence: save/list/get by id, error-message preservation, global-cap pruning, and pagination across a real SQLite-backed `Storage`.
+    - `changes.rs` — The storage seam of the change counters. The test checks what a committed transaction does to the numbers.
     - `mod.rs` — Driven-adapter storage seam tests: repositories exercised against a real SQLite-backed `Storage`.
-    - `preset_storage.rs` — Tests for Storage preset methods: list_presets, get_preset, save_preset, delete_preset
-    - `story_storage.rs` — The storage seam of the new records: the story reads, the dock record, the Game's failure line and the record writes of a transaction.
-    - `transaction_storage.rs` — The storage transaction seam: one unit of record writes that lands whole, and the newest Game of a World.
-    - `world_storage.rs` — Integration tests for world persistence: create/list/re-seed/delete `WorldCard`s. They also cover the referential-integrity rule that blocks world deletion when games still reference it, and the characters a deleted world drops.
+    - `preset_storage.rs` — Tests for Storage preset methods. They check the list order, the round trip of the generation parameters and the option count, and the parse error of a negative option count. They also check that an old database that holds duplicate names still opens.
+    - `story_storage.rs` — The storage seam of the story records. The tests check the refused write to another Game's Message, the story reads, and the stored shape of a Swipe state and a dock.
+    - `world_storage.rs` — Integration tests for world persistence: the failure kinds of a create, the re-seed that replaces an existing key, and the read of a `WorldCard` by id. A World stored with the old scenario key still loads.
 - **test_utils/**
     - `browser.rs` — Browser test helpers: Playwright bootstrap (`TestServer`, `LaunchOptions`), page builders, and the tab/panel open helpers.
     - `convergence.rs` — The convergence check: once the page is quiet, each visible part equals a fresh `GET /screen` of that part, apart from the story-log entry in edit. The parts of a closed tab are empty. Each part element has the attributes of the shell. The stub and the full-stack browser tests run it at the end of each check.

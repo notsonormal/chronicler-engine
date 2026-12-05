@@ -25,8 +25,6 @@ pub enum Backend {
     Sqlite { pool: DbPool },
 }
 
-/// One variant per `Storage` method that the failure layer can fail, so a failure
-/// injection is compiler-checked.
 /// [TRIVIAL_ENUM]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StorageCall {
@@ -127,7 +125,6 @@ impl Storage {
         &self.changes
     }
 
-    /// A SQLite `:memory:` database, migrated like a file database.
     #[cfg(any(test, feature = "testing"))]
     #[allow(clippy::expect_used)]
     pub fn new_in_memory() -> Self {
@@ -269,25 +266,5 @@ impl Storage {
                 Ok(())
             }
         })
-    }
-}
-
-#[cfg(test)]
-impl Storage {
-    pub(crate) fn backend_layer_info(&self) -> (&'static str, &'static str) {
-        let backend = self.backend.lock().unwrap_or_else(|e| e.into_inner());
-        match &*backend {
-            BackendKind::Direct(b) => ("Direct", b.variant_name()),
-            BackendKind::Test { base, .. } => ("Test", base.as_ref().variant_name()),
-        }
-    }
-}
-
-#[cfg(test)]
-impl Backend {
-    fn variant_name(&self) -> &'static str {
-        match self {
-            Backend::Sqlite { .. } => "Sqlite",
-        }
     }
 }

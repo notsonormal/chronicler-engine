@@ -10,11 +10,11 @@ Write documentation using Simplified Technical English (STE).
 
 There are three documentation layers:
 
-1. The code and the unit tests (`src/`)
+1. The code (`src/`)
 2. The integration tests (`tests/`) and the specs (`docs/specs`)
 3. The Diátaxis docs (`docs/diataxis`)
 
-They might not traditionally be considered documentation, but reading the code and the unit tests is the most accurate way to understand how the application works.
+They might not traditionally be considered documentation, but reading the code is the most accurate way to understand how the application works. `tests/STRATEGY.md` §Where a test goes says what the unit tests in `src/` cover.
 
 The specs describe the behaviour a client observes through HTTP and browser interactions, and are enforced by the integration tests (every spec has an associated integration test).
 

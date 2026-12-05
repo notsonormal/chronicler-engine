@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use crate::adapters::driven::llm::transport::{
     call_chat_completions, ChatCompletionRequest, ChatCompletionsEndpoint,
 };
-use crate::domain::model::generation_parameters::{CallSettings, ENGINE_KEYS};
+use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::settings::ReasoningEffort;
 use crate::test_support::chat_completions_mock::ChatCompletionsMock;
@@ -64,30 +64,6 @@ fn transport_empty_system_prompt_omits_the_system_message() {
 }
 
 #[test]
-fn transport_system_prompt_goes_before_the_user_message() {
-    let call = plain_call();
-    let endpoint = ChatCompletionsMock::start();
-
-    call_chat_completions(
-        &plain(&endpoint),
-        &request(
-            &call,
-            &PromptPart::system_and_user("system instruction", "user question"),
-            None,
-        ),
-    )
-    .unwrap();
-
-    let body = endpoint.received_body();
-    let messages = body["messages"].as_array().unwrap();
-    assert_eq!(messages.len(), 2);
-    assert_eq!(messages[0]["role"], "system");
-    assert_eq!(messages[0]["content"], "system instruction");
-    assert_eq!(messages[1]["role"], "user");
-    assert_eq!(messages[1]["content"], "user question");
-}
-
-#[test]
 fn transport_sends_max_tokens_as_an_integer() {
     let call = CallSettings {
         max_tokens: 512,
@@ -109,85 +85,6 @@ fn transport_sends_max_tokens_as_an_integer() {
     let recorded_request: serde_json::Value =
         serde_json::from_str(&result.raw_request_json).unwrap();
     assert_eq!(recorded_request["max_tokens"], 512);
-}
-
-#[test]
-fn transport_sends_the_reasoning_effort() {
-    let call = plain_call();
-    let endpoint = ChatCompletionsMock::start();
-
-    let result = call_chat_completions(
-        &plain(&endpoint),
-        &request(
-            &call,
-            &PromptPart::system_and_user("be helpful", "question"),
-            Some(ReasoningEffort::High),
-        ),
-    )
-    .unwrap();
-
-    let body = endpoint.received_body();
-    assert_eq!(body["reasoning_effort"], "high");
-    assert!(
-        body.get("reasoning").is_none(),
-        "no nested reasoning object"
-    );
-    assert!(
-        result
-            .raw_request_json
-            .contains(r#""reasoning_effort":"high""#),
-        "{}",
-        result.raw_request_json
-    );
-}
-
-#[test]
-fn transport_without_a_reasoning_effort_sends_no_reasoning_field() {
-    let call = plain_call();
-    let endpoint = ChatCompletionsMock::start();
-
-    let result = call_chat_completions(
-        &plain(&endpoint),
-        &request(
-            &call,
-            &PromptPart::system_and_user("be helpful", "question"),
-            None,
-        ),
-    )
-    .unwrap();
-
-    let body = endpoint.received_body();
-    assert!(body.get("reasoning_effort").is_none());
-    assert!(body.get("reasoning").is_none());
-    assert!(
-        !result.raw_request_json.contains("reasoning"),
-        "{}",
-        result.raw_request_json
-    );
-}
-
-#[test]
-fn transport_user_agent_names_the_engine_and_its_version() {
-    let call = plain_call();
-    let endpoint = ChatCompletionsMock::start();
-
-    call_chat_completions(
-        &plain(&endpoint),
-        &request(
-            &call,
-            &PromptPart::system_and_user("be helpful", "question"),
-            None,
-        ),
-    )
-    .unwrap();
-
-    assert_eq!(
-        endpoint
-            .received_headers()
-            .get("user-agent")
-            .map(String::as_str),
-        Some(concat!("chronicler-engine/", env!("CARGO_PKG_VERSION")))
-    );
 }
 
 #[test]
@@ -215,34 +112,6 @@ fn transport_sends_the_temperature_and_the_top_p() {
     let recorded: Value = serde_json::from_str(&result.raw_request_json).unwrap();
     assert_eq!(recorded["temperature"], 0.7);
     assert_eq!(recorded["top_p"], 0.9);
-}
-
-#[test]
-fn transport_without_samplers_sends_only_the_engine_keys() {
-    let call = plain_call();
-    let endpoint = ChatCompletionsMock::start();
-
-    call_chat_completions(
-        &plain(&endpoint),
-        &request(
-            &call,
-            &PromptPart::system_and_user("be helpful", "question"),
-            None,
-        ),
-    )
-    .unwrap();
-
-    let body = endpoint.received_body();
-    let mut keys: Vec<&str> = body
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(String::as_str)
-        .collect();
-    keys.sort_unstable();
-    let mut engine_keys = ENGINE_KEYS;
-    engine_keys.sort_unstable();
-    assert_eq!(keys, engine_keys);
 }
 
 #[test]
@@ -308,40 +177,4 @@ fn transport_engine_keys_win_over_the_custom_parameters() {
     assert_eq!(body["max_tokens"], 1024);
     assert_eq!(body["temperature"], 0.3);
     assert_eq!(body["reasoning_effort"], "high");
-}
-
-#[test]
-fn transport_sends_the_session_id_only_when_it_has_one() {
-    let call = plain_call();
-    let endpoint = ChatCompletionsMock::start();
-    let result = call_chat_completions(
-        &plain(&endpoint),
-        &ChatCompletionRequest {
-            session_id: Some("a-session"),
-            ..request(
-                &call,
-                &PromptPart::system_and_user("be helpful", "question"),
-                None,
-            )
-        },
-    )
-    .unwrap();
-    assert_eq!(endpoint.received_body()["session_id"], "a-session");
-    assert!(
-        result
-            .raw_request_json
-            .contains(r#""session_id":"a-session""#)
-    );
-
-    let without = ChatCompletionsMock::start();
-    call_chat_completions(
-        &plain(&without),
-        &request(
-            &call,
-            &PromptPart::system_and_user("be helpful", "question"),
-            None,
-        ),
-    )
-    .unwrap();
-    assert!(without.received_body().get("session_id").is_none());
 }

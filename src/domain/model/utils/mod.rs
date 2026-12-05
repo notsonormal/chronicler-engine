@@ -14,5 +14,3 @@ pub(crate) use name_uniqueness::name_is_available;
 
 #[cfg(test)]
 mod game_rules_tests;
-#[cfg(test)]
-mod xml_tests;

@@ -27,16 +27,7 @@ pub use debug::DebugStateView;
 mod llm_recorder_tests;
 
 #[cfg(test)]
-mod persona_catalogue_tests;
-
-#[cfg(test)]
 mod prompt_preset_service_tests;
 
 #[cfg(test)]
 mod settings_service_tests;
-
-#[cfg(test)]
-mod text_check_service_tests;
-
-#[cfg(test)]
-mod world_catalogue_tests;

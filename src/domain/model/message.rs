@@ -152,13 +152,6 @@ impl Message {
 }
 
 impl Message {
-    #[cfg(test)]
-    pub(crate) fn set_event_header(&mut self, header: Option<String>) {
-        if let Some(swipe) = self.active_swipe_mut() {
-            swipe.event_header = header;
-        }
-    }
-
     pub fn set_stored_inputs(
         &mut self,
         impersonated: bool,
