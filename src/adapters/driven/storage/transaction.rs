@@ -43,7 +43,8 @@ impl TxToken {
     }
 }
 
-/// A `Storage` call inside the closure deadlocks on the backend mutex the unit holds.
+/// Every write goes to the Game the `Tx` holds, so no write can reach another Game. A
+/// `Storage` call inside the closure deadlocks on the backend mutex the unit holds.
 pub struct Tx<'a> {
     conn: rusqlite::Transaction<'a>,
     guard: WriteGuard,
@@ -190,6 +191,8 @@ impl<'a> Tx<'a> {
         })
     }
 
+    /// Appends after the entries the Swipe already holds, so the entries that the write
+    /// ahead saves call by call read back in the order they were written.
     pub fn insert_memory_entries(
         &mut self,
         at: SwipeAt,
@@ -387,6 +390,7 @@ enum UnitGame<'a> {
 }
 
 impl Storage {
+    /// An `Err` or a panic from `f` rolls the unit back.
     pub fn transaction<F, T>(&self, game: GameId, _token: TxToken, f: F) -> Result<T, EngineError>
     where
         F: FnOnce(&mut Tx<'_>) -> Result<T, EngineError>,

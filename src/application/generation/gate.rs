@@ -211,7 +211,7 @@ impl BusyRegistry {
         }
         let run_games = |held: &HashMap<GameId, Busy>| -> HashSet<GameId> {
             held.iter()
-                .filter(|(_, busy)| matches!(busy, Busy::Autoplay { .. }))
+                .filter(|(_, busy)| busy.is_autoplay())
                 .map(|(game, _)| *game)
                 .collect()
         };
@@ -940,8 +940,8 @@ impl JobWriter {
         Ok(at)
     }
 
-    /// The memory entries land in the unit of their Swipe, so a failed save loses
-    /// both and a Swipe never holds half of its cut.
+    /// The memory entries of the writer before the narrator call land in the unit of
+    /// their Swipe, so a failed text save loses both.
     fn write_swipe(
         tx: &mut Tx<'_>,
         at: SwipeAt,

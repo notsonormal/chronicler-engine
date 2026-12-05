@@ -32,7 +32,7 @@ pub fn send_control_answer(busy: Option<&Busy>) -> String {
 /// through `form`.
 pub fn autoplay_controls_answer(busy: Option<&Busy>) -> String {
     let disabled = if busy.is_some() { " disabled" } else { "" };
-    let stop = if matches!(busy, Some(Busy::Autoplay { .. })) {
+    let stop = if busy.is_some_and(Busy::is_autoplay) {
         STOP_BUTTON
     } else {
         ""
