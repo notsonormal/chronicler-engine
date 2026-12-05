@@ -24,7 +24,7 @@ A load keeps what it does not change. It skips the two kinds of element that hol
 
 A load always records the stamp of what it rendered. The end of every request that is not a read forgets the stamp, so the next ask loads the screen once.
 
-A non-2xx answer of `GET /changes` or `GET /screen` shows in `#notice`, and every part keeps its content. Only a network error, or a silence of the time limit (`<html data-ask-timeout-ms>`, 10 s), shows the Unreachable banner. The silence is the time since the engine last sent a part of the answer. A slow answer that is still arriving is not a failure.
+A non-2xx answer of `GET /changes` or `GET /screen` shows in `#notice`, and every part keeps its content. Only a network error, or an engine that stays silent for the time limit (`<html data-ask-timeout-ms>`, 10 s), shows the Unreachable banner. The silence counts from the start of the request, and again from each piece of the answer that the page receives.
 
 The scenarios start on the Game tab, with the page quiet. This means the stamp of the page equals the stamp of the engine, and no ask or load is in flight.
 
@@ -528,4 +528,24 @@ Then #failure-banner shows once the time limit has passed
 When GET /screen answers again and the page asks
 Then #failure-banner is hidden
 And the page shows the stamp of the engine
+```
+
+#### Scenario 44.49: A load that keeps arriving loads the screen with no banner
+
+```gherkin
+Given the dashboard is loaded and the page is quiet
+And the time limit of the load is shortened with `<html data-ask-timeout-ms>`
+When the revision moves and GET /screen sends its answer in pieces, each gap shorter than the time limit and the whole answer longer
+Then the page shows the stamp of the engine
+And #failure-banner is hidden
+```
+
+#### Scenario 44.50: A load that stops part way shows the Unreachable banner
+
+```gherkin
+Given the dashboard is loaded and the page is quiet
+And the time limit of the load is shortened with `<html data-ask-timeout-ms>`
+When the revision moves and GET /screen sends the start of its answer and then nothing
+Then #failure-banner shows once the time limit has passed
+And every part keeps its content
 ```

@@ -1,5 +1,3 @@
-// The screen: the ask loop, the screen load of the visible tab, the keep rules of a load, the stamp that says what the page shows, and the Game header of a request.
-
 const DEFAULT_POLL_MS = 1000;
 const DEFAULT_ASK_TIMEOUT_MS = 10000;
 const GAMES_PAGE_KEY = "chronicle.gamesPage";
@@ -16,14 +14,28 @@ function askTimeoutMs() {
   return value > 0 ? value : DEFAULT_ASK_TIMEOUT_MS;
 }
 
-// Without a limit, one ask that never ends keeps the next ask from starting: a
-// request that gets no answer within this time is "No answer", the Unreachable
-// banner. The limit counts silence, not the whole transfer: on a slow connection
-// a large screen takes longer than the limit to arrive, and an answer that is
-// still arriving is an answer. `send` starts the request with the abort signal of
-// the limit. Throws on a network error or on silence; resolves with the response
-// and its whole body.
-async function readAnswer(send) {
+// An ask that never ends keeps the next ask from starting, so silence for the
+// limit is "No answer", the Unreachable banner. The limit counts only silence: an
+// answer that is still arriving shows that the engine is reachable, and on a slow
+// connection a large screen takes longer than the limit to arrive.
+// Resolves with the response and body of a 2xx answer, and with null otherwise.
+async function readGoodAnswer(label, send) {
+  let answer;
+  try {
+    answer = await readWithSilenceLimit(send);
+  } catch (error) {
+    markUnreachable();
+    return null;
+  }
+  clearUnreachable();
+  if (!answer.response.ok) {
+    showScreenFailure(label, answer.response, answer.body);
+    return null;
+  }
+  return answer;
+}
+
+async function readWithSilenceLimit(send) {
   const controller = new AbortController();
   let timer = null;
   const restartLimit = () => {
@@ -51,8 +63,6 @@ async function readAnswer(send) {
   }
 }
 
-// The page of the saved Games is view state that survives a tab change and a
-// reload, as the active tab and the Settings sub-tab do.
 function rememberGamesPage(page) {
   try {
     sessionStorage.setItem(GAMES_PAGE_KEY, page);
@@ -88,8 +98,8 @@ function visibleParts() {
   });
 }
 
-// View state lives in attributes that the server never renders, so an element
-// lists them in `data-keep` and a morph keeps their values.
+// The server never renders view-state attributes, so a morph would erase them
+// unless `data-keep` lists them.
 Idiomorph.defaults.callbacks.beforeAttributeUpdated = function (
   attributeName,
   node,
@@ -120,8 +130,7 @@ document.body.addEventListener("htmx:beforeRequest", function (evt) {
 
 // The end of a request leaves the screen stale in a way that the revision may not
 // show: a load that skipped the control of the request recorded the stamp, and a
-// request that wrote nothing moves no revision. So the end of every request that is
-// not a read forgets the stamp.
+// request that wrote nothing moves no revision.
 function endRequest(evt) {
   const element = evt.detail && evt.detail.elt;
   if (element && requestsInFlight.has(element)) releaseInFlight(element);
@@ -247,7 +256,6 @@ function reportScreenError(summary, detail) {
   showNotice(summary, detail, "screen");
 }
 
-// The engine answered with a failure status.
 function showScreenFailure(request, response, body) {
   reportScreenError(
     request + " answered " + response.status + ". The screen was not updated.",
@@ -276,23 +284,13 @@ async function loadScreen() {
   const parts = visibleParts();
   const names = parts.map((part) => part.dataset.part);
   const number = (loadsStarted += 1);
-  let answer;
-  try {
-    const query =
-      "parts=" + names.join(",") + (gamesPage ? "&games_page=" + gamesPage : "");
-    answer = await readAnswer((signal) =>
-      fetch("/screen?" + query, { cache: "no-store", signal: signal }),
-    );
-  } catch (error) {
-    markUnreachable();
-    return;
-  }
+  const query =
+    "parts=" + names.join(",") + (gamesPage ? "&games_page=" + gamesPage : "");
+  const answer = await readGoodAnswer("GET /screen", (signal) =>
+    fetch("/screen?" + query, { cache: "no-store", signal: signal }),
+  );
+  if (!answer) return;
   const { response, body } = answer;
-  clearUnreachable();
-  if (!response.ok) {
-    showScreenFailure("GET /screen", response, body);
-    return;
-  }
   if (visibleSection() !== section || screenRoot.dataset.gamesPage !== gamesPage) return;
   try {
     morphParts(parts, body, response, number);
@@ -329,29 +327,18 @@ function morphParts(parts, body, response, loadNumber) {
 }
 
 async function runAsk() {
-  let response;
-  let body;
+  const answer = await readGoodAnswer("GET /changes", (signal) =>
+    fetch("/changes", { cache: "no-store", signal: signal }),
+  );
+  if (!answer) return;
+  let stamp;
   try {
-    ({ response, body } = await readAnswer((signal) =>
-      fetch("/changes", { cache: "no-store", signal: signal }),
-    ));
-  } catch (error) {
-    markUnreachable();
-    return;
-  }
-  clearUnreachable();
-  if (!response.ok) {
-    showScreenFailure("GET /changes", response, body);
-    return;
-  }
-  let answer;
-  try {
-    answer = JSON.parse(body);
+    stamp = JSON.parse(answer.body);
   } catch (error) {
     showScreenException("GET /changes", "could not be read", error);
     return;
   }
-  if (answer.server + ":" + answer.revision === screenRoot.dataset.revision) {
+  if (stamp.server + ":" + stamp.revision === screenRoot.dataset.revision) {
     clearScreenError();
     return;
   }

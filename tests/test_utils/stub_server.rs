@@ -548,6 +548,7 @@ struct StubState {
     asks_and_loads_failing: std::sync::atomic::AtomicBool,
     asks_held: std::sync::atomic::AtomicBool,
     screen_loads_held: std::sync::atomic::AtomicBool,
+    screen_answer_pace: std::sync::Mutex<ScreenAnswerPace>,
     row_deletes_succeed: std::sync::atomic::AtomicBool,
     world_delete_refused: std::sync::atomic::AtomicBool,
     preset_card_refused: std::sync::atomic::AtomicBool,
@@ -712,6 +713,7 @@ impl StubServer {
             asks_and_loads_failing: std::sync::atomic::AtomicBool::new(false),
             asks_held: std::sync::atomic::AtomicBool::new(false),
             screen_loads_held: std::sync::atomic::AtomicBool::new(false),
+            screen_answer_pace: std::sync::Mutex::new(ScreenAnswerPace::Whole),
             row_deletes_succeed: std::sync::atomic::AtomicBool::new(false),
             world_delete_refused: std::sync::atomic::AtomicBool::new(false),
             preset_card_refused: std::sync::atomic::AtomicBool::new(false),
@@ -979,6 +981,10 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .nest_service("/data", tower_http::services::ServeDir::new("data"))
         .layer(axum::middleware::from_fn_with_state(
             Arc::clone(&state),
+            pace_screen_answers_middleware,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            Arc::clone(&state),
             count_and_fail_reads_middleware,
         ))
         .layer(axum::middleware::from_fn_with_state(
@@ -1244,6 +1250,52 @@ async fn count_and_fail_reads_middleware(
         return failed_answer("read failed");
     }
     next.run(request).await
+}
+
+async fn pace_screen_answers_middleware(
+    State(state): State<Arc<StubState>>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response<Body> {
+    let is_screen = request.uri().path() == "/screen";
+    let answer = next.run(request).await;
+    let pace = *state
+        .screen_answer_pace
+        .lock()
+        .expect("stub screen pace lock poisoned");
+    if !is_screen || pace == ScreenAnswerPace::Whole {
+        return answer;
+    }
+    paced_answer(answer, pace).await
+}
+
+pub const SCREEN_ANSWER_PIECES: usize = 8;
+pub const SCREEN_ANSWER_PIECE_GAP: std::time::Duration = std::time::Duration::from_millis(100);
+
+async fn paced_answer(answer: Response<Body>, pace: ScreenAnswerPace) -> Response<Body> {
+    let (head, body) = answer.into_parts();
+    let bytes = axum::body::to_bytes(body, usize::MAX)
+        .await
+        .expect("stub screen answer body");
+    let piece_len = bytes.len().div_ceil(SCREEN_ANSWER_PIECES).max(1);
+    let pieces: Vec<axum::body::Bytes> = bytes
+        .chunks(piece_len)
+        .map(axum::body::Bytes::copy_from_slice)
+        .collect();
+    let stream = futures_util::stream::unfold(
+        (pieces.into_iter(), true),
+        move |(mut rest, first)| async move {
+            if !first {
+                if pace == ScreenAnswerPace::StallAfterStart {
+                    std::future::pending::<()>().await;
+                }
+                tokio::time::sleep(SCREEN_ANSWER_PIECE_GAP).await;
+            }
+            let piece = rest.next()?;
+            Some((Ok::<_, std::convert::Infallible>(piece), (rest, false)))
+        },
+    );
+    Response::from_parts(head, Body::from_stream(stream))
 }
 
 async fn failure_banner_fragment(State(state): State<Arc<StubState>>) -> Html<String> {

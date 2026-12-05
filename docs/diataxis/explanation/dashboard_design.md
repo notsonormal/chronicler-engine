@@ -36,7 +36,7 @@ Every request ends in Done, Refused, Invalid, Failed or No answer. Each outcome 
 - **Failed.** A fault in the engine stopped the request. The player tries again later, or reads the engine lines.
 - **No answer.** The player waits for the engine.
 
-A request that the engine leaves silent for its time limit is No answer, so one hung ask cannot stop the screen. The limit counts silence, not the whole transfer: on a slow connection a large answer that is still arriving is an answer. The limit covers the ask and the load. A request that a control sends has no limit, and its control stays busy while it waits.
+A request that stays silent for its time limit is No answer, so one hung ask cannot stop the screen. The limit counts only silence, because an answer that is still arriving shows that the engine is reachable. On a slow connection, a large screen can take longer than the limit to arrive. The limit covers the ask and the load. A request that a control sends has no limit, and its control stays busy while it waits.
 
 The server writes the sentence of every failed answer, because only the engine knows what it did not do and which item it read. The sentence names the item, so it reads correctly away from its control. Details hold only the engine lines after the sentence. The Unreachable text, the summary of a failed screen load and the line for an answer with no body stay in the page. The engine cannot write them.
 

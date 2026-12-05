@@ -374,10 +374,7 @@ async fn check_a_load_that_gets_no_answer_shows_unreachable_and_the_next_answer_
         .unwrap();
 
     failure.set_screen_loads_held(true);
-    page.evaluate::<(), ()>("() => fetch('/stub/touch').then(() => {})", None)
-        .await
-        .unwrap();
-    ask_once_without_waiting(&page).await;
+    move_the_revision_and_ask(&page).await;
     wait_for_unreachable_banner(&page, "a load with no answer must raise the banner").await;
 
     failure.set_screen_loads_held(false);
@@ -385,6 +382,66 @@ async fn check_a_load_that_gets_no_answer_shows_unreachable_and_the_next_answer_
     let (visible, _, text) = read_banner(&page).await;
     assert!(!visible, "an answer must clear the banner, got {text:?}");
     wait_for_screen_current(&page).await;
+}
+
+// The banner is a part too, and the check expects it to change.
+const PARTS_HTML: &str = r#"() => Array.from(
+    document.querySelectorAll('[data-part]:not([data-part="failure-banner"])'),
+    (part) => part.innerHTML,
+).join('\n')"#;
+
+async fn move_the_revision_and_ask(page: &playwright_rs::Page) {
+    page.evaluate::<(), ()>("() => fetch('/stub/touch').then(() => {})", None)
+        .await
+        .unwrap();
+    ask_once_without_waiting(page).await;
+}
+
+// [docs/specs/browser_screen.md] SCENARIO: 44.49
+async fn check_a_load_that_keeps_arriving_loads_the_screen_with_no_banner(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let failure = stub.failure_handle();
+    start_current(&page).await;
+    page.evaluate::<(), ()>(SHORTEN_ASK_TIMEOUT, None)
+        .await
+        .unwrap();
+
+    failure.set_screen_answer_pace(ScreenAnswerPace::Trickle);
+    move_the_revision_and_ask(&page).await;
+    wait_for_screen_current(&page).await;
+    let (visible, _, text) = read_banner(&page).await;
+    assert!(
+        !visible,
+        "an answer still arriving must not raise the banner, got {text:?}"
+    );
+    failure.set_screen_answer_pace(ScreenAnswerPace::Whole);
+}
+
+// [docs/specs/browser_screen.md] SCENARIO: 44.50
+async fn check_a_load_that_stops_part_way_shows_unreachable(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let failure = stub.failure_handle();
+    start_current(&page).await;
+    page.evaluate::<(), ()>(SHORTEN_ASK_TIMEOUT, None)
+        .await
+        .unwrap();
+    let parts = eval_string(&page, PARTS_HTML).await;
+
+    failure.set_screen_answer_pace(ScreenAnswerPace::StallAfterStart);
+    move_the_revision_and_ask(&page).await;
+    wait_for_unreachable_banner(&page, "a load that stops part way must raise the banner").await;
+    assert_eq!(
+        eval_string(&page, PARTS_HTML).await,
+        parts,
+        "a load that stops part way must leave the parts as they were"
+    );
+
+    failure.set_screen_answer_pace(ScreenAnswerPace::Whole);
+    ask_once(&page).await;
 }
 
 const HIDE_PAGE: &str = r#"() => {
@@ -982,6 +1039,15 @@ async fn run_screen_checks() {
             outcome,
             check_a_load_that_gets_no_answer_shows_unreachable_and_the_next_answer_loads_the_screen,
         )
+        .await;
+    runner
+        .run(
+            outcome,
+            check_a_load_that_keeps_arriving_loads_the_screen_with_no_banner,
+        )
+        .await;
+    runner
+        .run(outcome, check_a_load_that_stops_part_way_shows_unreachable)
         .await;
     runner.run(outcome, check_a_hidden_page_does_not_ask).await;
     runner

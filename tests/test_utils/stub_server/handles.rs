@@ -348,6 +348,17 @@ impl StubRowDeleteHandle {
     }
 }
 
+/// How the stub sends the body of a `GET /screen` answer, in pieces of
+/// `SCREEN_ANSWER_PIECES`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScreenAnswerPace {
+    Whole,
+    /// Each piece follows the one before it after `SCREEN_ANSWER_PIECE_GAP`.
+    Trickle,
+    /// The first piece arrives and the rest never does.
+    StallAfterStart,
+}
+
 #[derive(Clone)]
 pub struct StubFailureHandle {
     pub(super) state: Arc<StubState>,
@@ -379,6 +390,14 @@ impl StubFailureHandle {
         self.state
             .screen_loads_held
             .store(held, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn set_screen_answer_pace(&self, pace: ScreenAnswerPace) {
+        *self
+            .state
+            .screen_answer_pace
+            .lock()
+            .expect("stub screen pace lock poisoned") = pace;
     }
 
     /// Every panel loads once per page load, or when its section opens, so arming

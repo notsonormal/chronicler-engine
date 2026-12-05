@@ -60,8 +60,7 @@
     --action-area-height: 64px;
     --input-height: 40px;
     --button-min-width: 100px;
-    /* The widths of the action buttons' slots. Send holds "Generating…" and Stop
-       holds a run's control, so both get the wide slot. */
+    /* Send holds "Generating…" and Stop holds a run's control, so both get the wide slot. */
     --action-button-width: 150px;
     --autoplay-button-width: 120px;
     --input-min-width: 200px;
@@ -254,8 +253,7 @@ body {
     height: var(--header-height);
 }
 
-/* The header keeps one line at every width: its bar has a fixed height, and the
-   header is empty until the first load. The Game name gives way first. */
+/* The header keeps one line at every width: its bar has a fixed height. The Game name gives way first. */
 .game-title {
     color: var(--color-text-muted);
     margin-right: var(--spacing-md);
@@ -701,11 +699,9 @@ body {
     display: none;
 }
 
-/* The two parts hold the buttons that the shell's two forms submit. Each part is a
-   box of the action area's row with the size of its button, so the row keeps its
-   layout while a part is empty: before the first load, and after a tab change
-   clears the part. The input must not narrow when the buttons arrive, or when the
-   Send label grows to "Generating…". */
+/* Each part has the size of its button, so the row keeps its layout while a part
+   is empty (before the first load, after a tab change clears it). The input must
+   not narrow when the buttons arrive or when the Send label grows to "Generating…". */
 #send-control,
 #autoplay-controls {
     display: flex;
@@ -757,17 +753,16 @@ body {
 }
 
 /* The failure answer is a bare element with no class, so the display takes its
-   colour from its content. No script writes the part root. */
+   colour from its content. */
 #status-display:has([data-status="failed"]) {
     color: var(--color-accent-red);
 }
 
-/* The action area must not resize as the status text changes. */
 #status-display,
 #action-status {
     flex: 0 0 240px;
     width: 240px;
-    /* One line stays reserved while the part is empty, so the stacked action area
+    /* One line is reserved while the part is empty, so the stacked action area
        of a narrow screen does not grow when the label arrives. */
     min-height: 1lh;
     min-width: 0;
@@ -788,21 +783,19 @@ body {
     white-space: normal;
 }
 
-/* The failure line wraps inside the fixed column — two lines fit the action area's
-   height — so the sentence reads without opening Details. The clamp itself sits
-   on the text element inside this one, which is where the wrapping width is. */
+/* The failure line wraps inside the fixed column (two lines fit the action area's
+   height). The clamp sits on the text element inside this one, where the wrapping
+   width is. */
 #status-display .error-disclosure-message {
     min-width: 0;
     white-space: normal;
 }
 
 /* The clamp needs a block box of its own: Chrome does not fragment a line clamp
-   on a flex item, and the message is the disclosure's. A sentence past the two
-   lines the column holds therefore ends in an ellipsis instead of a silent
-   stop. The Details control beside it stays its own flex item.
+   on a flex item. The Details control beside it is its own flex item.
 
-   The clamp draws that ellipsis only for left-aligned text, so the failure line
-   parts with the column's own right alignment (`.status`); the disclosure as a
+   The clamp draws its ellipsis only for left-aligned text, so the failure line
+   parts with the column's right alignment (`.status`); the disclosure as a
    whole still sits against the column's right edge. */
 #status-display .error-disclosure-text {
     display: -webkit-box;
@@ -1598,9 +1591,8 @@ body {
     pointer-events: none;
 }
 
-/* A Job or an Autoplay run holds the Game, so the engine refuses the save. The
-   Save shows as disabled, and its hover and focus text says why. A save by click
-   or by keyboard still reaches the engine, which refuses it. */
+/* A Job or an Autoplay run holds the Game, so the engine refuses the save. Save
+   only looks disabled: a click or a key press still reaches the engine. */
 body:has(#status-display [data-status="thinking"], #status-display [data-status="autoplay"]) .save-btn {
     position: relative;
     opacity: 0.4;

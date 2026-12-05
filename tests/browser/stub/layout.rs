@@ -59,6 +59,36 @@ async fn run_layout() {
         .run(StubActionOutcome::Pending, check_root_design_tokens)
         .await;
     runner
+        .run(
+            StubActionOutcome::Pending,
+            check_every_edit_button_sits_at_the_right_edge_of_its_entry,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_action_row_keeps_its_layout_while_the_button_parts_are_empty,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_room_image_box_holds_its_size_without_the_image,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_header_keeps_one_line_on_a_narrow_screen,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_changing_number_does_not_change_the_width_of_its_text,
+        )
+        .await;
+    runner
         .run(StubActionOutcome::Pending, check_forced_colors_focus_ring)
         .await;
     runner
@@ -641,5 +671,179 @@ async fn check_action_area_makes_room_for_the_inline_error(page: Page, _stub: St
     assert!(
         slot_below_viewport <= 0.0,
         "the inline error must be fully visible (slot bottom {slot_below_viewport}px past the viewport)"
+    );
+}
+
+/// Delete and Retrigger come and go with the last entry, so Edit stays at the
+/// edge, where a new entry cannot move it.
+async fn check_every_edit_button_sits_at_the_right_edge_of_its_entry(
+    page: Page,
+    _stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    let (gaps, entries_with_delete): (Vec<f64>, usize) = page
+        .evaluate::<(), (Vec<f64>, usize)>(
+            r#"() => {
+                const entries = Array.from(document.querySelectorAll('#story-log .log-entry'))
+                    .filter((entry) => entry.querySelector('.edit-btn'));
+                const gaps = entries.map((entry) =>
+                    entry.querySelector('.message-header').getBoundingClientRect().right
+                        - entry.querySelector('.edit-btn').getBoundingClientRect().right);
+                const withDelete = entries.filter((entry) => entry.querySelector('.delete-btn')).length;
+                return [gaps, withDelete];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        entries_with_delete > 0,
+        "the stub story log must hold an entry with a Delete button"
+    );
+    assert!(
+        gaps.iter().all(|gap| gap.abs() < 0.5),
+        "every Edit button must end at the right edge of its entry header, got gaps {gaps:?}"
+    );
+}
+
+/// The button parts are empty before the first load and after a tab change.
+async fn check_the_action_row_keeps_its_layout_while_the_button_parts_are_empty(
+    page: Page,
+    _stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    let (filled, empty): (Vec<f64>, Vec<f64>) = page
+        .evaluate::<(), (Vec<f64>, Vec<f64>)>(
+            r#"() => {
+                const ids = ['command-input', 'send-control', 'autoplay-controls', 'autoplay-form'];
+                const measure = () => ids.map((id) => {
+                    const rect = document.getElementById(id).getBoundingClientRect();
+                    return [rect.x, rect.width];
+                }).flat();
+                const filled = measure();
+                const parts = ['send-control', 'autoplay-controls'].map((id) => document.getElementById(id));
+                const children = parts.map((part) => Array.from(part.childNodes));
+                parts.forEach((part) => part.replaceChildren());
+                const empty = measure();
+                parts.forEach((part, i) => part.replaceChildren(...children[i]));
+                return [filled, empty];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        filled.iter().zip(&empty).all(|(a, b)| (a - b).abs() < 0.5),
+        "the action row must keep each box's place and width while the button parts are empty \
+         (x and width of the input, the two parts and the Autoplay form: filled {filled:?}, empty {empty:?})"
+    );
+}
+
+async fn check_the_room_image_box_holds_its_size_without_the_image(page: Page, _stub: StubServer) {
+    wait_for_screen_current(&page).await;
+    let (with_image, without_image): (f64, f64) = page
+        .evaluate::<(), (f64, f64)>(
+            r#"() => {
+                const box = document.querySelector('.location-header-bar > .image-container');
+                const empty = box.cloneNode(false);
+                box.after(empty);
+                const sizes = [box.getBoundingClientRect().height, empty.getBoundingClientRect().height];
+                empty.remove();
+                return sizes;
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        without_image > 0.0,
+        "the Room image box must hold its height before the image arrives"
+    );
+    assert!(
+        (with_image - without_image).abs() < 0.5,
+        "the Room image must not resize its box (with {with_image}px, without {without_image}px)"
+    );
+}
+
+async fn check_the_header_keeps_one_line_on_a_narrow_screen(page: Page, _stub: StubServer) {
+    page.set_viewport_size(Viewport {
+        width: 390,
+        height: 844,
+    })
+    .await
+    .unwrap();
+    wait_for_screen_current(&page).await;
+    let narrow = wait_for_condition_async(
+        Duration::from_secs(2),
+        Duration::from_millis(50),
+        || async {
+            page.evaluate::<(), f64>("() => window.innerWidth", None)
+                .await
+                .unwrap_or_default()
+                == 390.0
+        },
+    )
+    .await;
+    assert!(narrow, "the viewport must narrow to 390px");
+    let (bar_height, header_height, header_width): (f64, f64, f64) = page
+        .evaluate::<(), (f64, f64, f64)>(
+            r#"() => {
+                const name = document.querySelector('.game-name');
+                const shown = name.textContent;
+                name.textContent = 'A Game name far longer than the width of a phone screen';
+                const bar = document.querySelector('.header-bar').getBoundingClientRect();
+                const header = document.querySelector('.header').getBoundingClientRect();
+                name.textContent = shown;
+                return [bar.height, header.height, header.width];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        header_height <= bar_height + 0.5,
+        "the header must keep one line inside its bar ({header_height}px in a {bar_height}px bar)"
+    );
+    assert!(
+        header_width <= 390.5,
+        "a long Game name must not widen the header past the screen ({header_width}px)"
+    );
+}
+
+async fn check_a_changing_number_does_not_change_the_width_of_its_text(
+    page: Page,
+    _stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    let (status_numerals, pager_widths): (String, Vec<f64>) = page
+        .evaluate::<(), (String, Vec<f64>)>(
+            r#"() => {
+                const numerals = getComputedStyle(document.querySelector('.status')).fontVariantNumeric;
+                const pager = document.createElement('nav');
+                pager.className = 'games-pager';
+                const position = document.createElement('span');
+                position.className = 'games-page-position';
+                pager.append(position);
+                document.body.append(pager);
+                const widths = ['Page 1 of 2', 'Page 8 of 12', 'Page 10 of 12'].map((text) => {
+                    position.textContent = text;
+                    return position.getBoundingClientRect().width;
+                });
+                pager.remove();
+                return [numerals, widths];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        status_numerals, "tabular-nums",
+        "the status line must draw its digits at one width"
+    );
+    assert!(
+        pager_widths
+            .iter()
+            .all(|width| (width - pager_widths[0]).abs() < 0.5),
+        "the Games page position must keep its width as the page number changes, got {pager_widths:?}"
     );
 }

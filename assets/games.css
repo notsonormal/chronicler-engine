@@ -251,6 +251,10 @@
 .games-page-position {
     color: var(--color-text-muted);
     font-size: var(--font-size-xs);
+    /* Wide enough for "Page 99 of 99", so Previous and Next keep their places as the page number changes. */
+    min-width: 13ch;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
 }
 
 .games-pager button[aria-disabled="true"] {
