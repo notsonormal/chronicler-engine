@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The end of the story, and the rules derived from it
 
 use crate::domain::model::message::{Message, SwipeAt};
 use crate::domain::model::state::message_types::{MessageKind, MessageType};

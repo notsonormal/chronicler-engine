@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! Multi-stage prompt builder.
 
 use crate::domain::model::character::{CharacterCard, Relationship};
 use crate::domain::model::prompt_preset::{PresetField, PromptPreset};

@@ -1,4 +1,3 @@
-//! Builds `WiredApp` instances for integration tests.
 #![allow(clippy::expect_used)]
 
 use std::sync::Arc;

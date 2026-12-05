@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Game storage operations
 
 use crate::error::{DatabaseContext, EngineError};
 use crate::domain::model::game::{Game, GameId};

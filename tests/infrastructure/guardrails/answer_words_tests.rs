@@ -1,5 +1,3 @@
-//! Detection tests for the answer-words guardrails.
-
 use crate::answer_words::{
     check_post_handlers_can_answer_an_error, check_post_routes_have_words,
     check_request_paths_have_words, check_words_rows_are_router_routes,

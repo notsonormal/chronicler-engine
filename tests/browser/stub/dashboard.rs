@@ -1,5 +1,3 @@
-//! Stub-browser tests for dashboard chrome: the action-area state machine, the tab bar, the landmarks and the status display. Tagged against `docs/specs/browser_dashboard.md`.
-
 use std::time::Duration;
 
 use chronicler_engine::domain::model::state::generation_status::GenerationFailureKind;

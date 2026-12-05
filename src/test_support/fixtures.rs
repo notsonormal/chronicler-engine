@@ -1,4 +1,3 @@
-//! Test fixtures shared between unit and integration tests.
 #![allow(clippy::expect_used)]
 #![allow(clippy::unwrap_used)]
 
@@ -8,7 +7,6 @@ use std::sync::Arc;
 use crate::domain::model::character::{CharacterSheet, CharacterCard, PersonaCard};
 use crate::domain::model::map::{Direction, MapDef, Overworld, Region, Room};
 use crate::domain::model::game::GameId;
-use crate::error::DatabaseContext;
 use crate::domain::model::message::{Maker, Message, Swipe};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::llm_backend::LlmBackendType;
@@ -252,16 +250,6 @@ impl TestPromptPreset {
         }
     }
 
-    pub fn system_default_with_instructions(
-        id: &str,
-        name: &str,
-        instructions: &str,
-    ) -> PromptPreset {
-        let mut p = Self::system_default(id, name);
-        p.instructions = Some(instructions.to_string());
-        p
-    }
-
     pub fn options(id: &str, name: &str) -> PromptPreset {
         PromptPreset {
             id: id.to_string(),
@@ -448,8 +436,7 @@ pub fn sqlite_storage() -> Result<Storage, crate::error::EngineError> {
     Ok(Storage::new_sqlite(pool))
 }
 
-/// The request a hand-made test Game row is written from: the defaults the
-/// storage layer's own create gave a Game with no World to inherit from.
+/// The defaults of a Game with no World to inherit from.
 pub fn test_new_game(
     world_name: &str,
     world_key: &str,
@@ -487,27 +474,8 @@ pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::Ne
         .expect("test setup: the Game row must land")
 }
 
-/// Test setup only: a Game row with the `updated_at` that a test needs, so two Games
-/// can hold the same one. A running engine sets it to the time of the write.
-pub fn set_game_updated_at_row(storage: &Storage, game: GameId, updated_at: &str) {
-    storage
-        .with_backend_mut(StorageCall::SeedGameRow, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                conn.execute(
-                    "UPDATE games SET updated_at = ?1 WHERE id = ?2",
-                    rusqlite::params![updated_at, game.0 as i64],
-                )
-                .db_context("Failed to set the Game updated_at")?;
-                Ok(())
-            }
-        })
-        .expect("test setup: the Game updated_at must land");
-}
-
 /// Test setup only: a running engine writes the config through `GameWriter::save_config`.
-/// Writes the posture, the mode with its presets, and the four presets of `config`;
-/// `options_always_on` is not a config route's column.
+/// `options_always_on` is not a config route's column, so it is not written.
 pub fn set_game_config_row(storage: &Storage, config: &crate::domain::model::game::Game) {
     use crate::domain::model::game::{ConfigChange, PresetSelection};
     let changes = [

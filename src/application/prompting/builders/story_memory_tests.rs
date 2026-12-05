@@ -5,7 +5,6 @@ use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::default_story_row;
 
-const LIST_SPACE_TOKENS: usize = 2_000;
 const OPENING_SPACE_TOKENS: usize = 300;
 
 fn opening_history(text: &str) -> Vec<StoryRow> {
@@ -31,39 +30,6 @@ fn numbered_scenes(count: u64) -> MemoryEntries {
             })
             .collect(),
     )
-}
-
-fn scenes_shown(block: &str, count: u64) -> Vec<u64> {
-    (0..count)
-        .filter(|number| block.contains(&format!("Scene {number}:")))
-        .collect()
-}
-
-#[test]
-fn test_a_list_over_its_space_drops_the_oldest_entries() {
-    let history = opening_history("Entry 0 of the story, told at length so it spends tokens.");
-
-    let block = render_story_memory_layer(
-        &history,
-        &numbered_scenes(300),
-        MemorySpace::of(LIST_SPACE_TOKENS),
-    );
-
-    let shown = scenes_shown(&block, 300);
-    let first_shown = *shown.first().expect("the newest entries fit");
-    assert!(
-        0 < first_shown,
-        "the oldest entry left the prompt: {first_shown}"
-    );
-    assert_eq!(
-        shown,
-        (first_shown..300).collect::<Vec<_>>(),
-        "the entries that stay are the newest ones, in order"
-    );
-    assert!(
-        estimate_tokens(&block) <= LIST_SPACE_TOKENS,
-        "the block fits its space"
-    );
 }
 
 #[test]

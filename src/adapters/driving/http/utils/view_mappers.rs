@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Domain → view aggregators used by HTTP handlers. Distinct from `mappers/`, which convert DB rows ↔ domain.
 
 use crate::adapters::driving::http::games::templates::GameRowView;
 use crate::domain::model::game::Game;

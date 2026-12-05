@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! The transaction: one unit of record writes that lands whole
 
 use crate::adapters::driven::storage::core::WriteOverrides;
 use crate::adapters::driven::storage::utils::require_message_of_game;

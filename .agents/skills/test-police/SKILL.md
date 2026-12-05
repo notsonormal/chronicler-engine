@@ -18,4 +18,4 @@ Give each finding a number and verbatim evidence (the failure output, or the tes
 
 ## Repo facts
 
-- The real-LLM tests check `OPENROUTER_API_KEY`. `LLM_BACKEND` selects the runtime backend and does not gate tests.
+- The real-LLM tests check `OPENROUTER_API_KEY`.

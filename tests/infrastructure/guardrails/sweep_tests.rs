@@ -1,5 +1,3 @@
-//! Tests for the tree sweep: one parse per file, failures grouped by rule, a parse failure reported once.
-
 use crate::{sweep, SourceFile, SweepCheck, SweepRule, Violation, PARSE_RULE};
 
 fn file(path: &str, content: &str) -> SourceFile {

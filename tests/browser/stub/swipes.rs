@@ -1,5 +1,3 @@
-//! Stub-browser test for switching swipes: the client's restore handling and the dock it leaves behind.
-
 use std::time::Duration;
 
 use super::*;

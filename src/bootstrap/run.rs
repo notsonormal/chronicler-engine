@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/startup.md]
-//! Main entry point and runtime execution
 
 use std::sync::Arc;
 

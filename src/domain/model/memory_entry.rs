@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! The memory entries: the written record of the Messages that left the history, and the newest Message they cover
 
 use crate::domain::model::state::message_types::StoryRow;
 

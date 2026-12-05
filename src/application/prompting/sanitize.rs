@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! LLM input/output sanitization
 
 use once_cell::sync::Lazy;
 use regex::Regex;

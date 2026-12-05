@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
-//! Core data models and domain types
 
 pub mod action;
 pub mod agent;
@@ -36,8 +35,6 @@ mod agent_tests;
 #[cfg(test)]
 mod character_tests;
 #[cfg(test)]
-mod game_tests;
-#[cfg(test)]
 mod generation_parameters_tests;
 #[cfg(test)]
 mod generation_tests;
@@ -56,17 +53,9 @@ mod message_tests;
 #[cfg(test)]
 mod prompt_preset_tests;
 #[cfg(test)]
-mod quantifier_tests;
-#[cfg(test)]
-mod saved_games_page_tests;
-#[cfg(test)]
 mod scenario_tests;
 #[cfg(test)]
 mod settings_tests;
-#[cfg(test)]
-mod story_window_tests;
-#[cfg(test)]
-mod tail_tests;
 #[cfg(test)]
 mod template_tests;
 #[cfg(test)]

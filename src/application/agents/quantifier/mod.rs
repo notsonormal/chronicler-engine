@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Quantifier agent system
 pub mod agent;
 pub use utils::parser;
 pub mod prompt;

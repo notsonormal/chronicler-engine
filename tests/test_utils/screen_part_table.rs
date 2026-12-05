@@ -1,5 +1,3 @@
-//! The parts of the dashboard screen, as the stub-browser tests list them: the selector, the name, and its section. The guardrails check the table against `assets/index.html` and `SCREEN_PARTS`.
-
 /// `section` is the `data-tab` of the part's section; the header and the failure
 /// banner are outside every section, so their `section` is empty.
 pub struct Part {

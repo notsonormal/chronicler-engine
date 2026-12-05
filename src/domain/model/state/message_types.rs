@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Message type and entry definitions
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -18,7 +17,7 @@ pub enum MessageType {
 pub enum MessageKind {
     /// Free text the player typed.
     TypedInput,
-    /// The player dictating their own Persona's Message.
+    /// The narrator writing the player's next Message as the Persona.
     ImpersonateInput,
     /// A Narration the narrator wrote.
     Narration,

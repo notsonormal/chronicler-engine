@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the connection form: the context window, the reasoning effort and the provider order the Add, Edit and Test requests take.
-
 use std::sync::{Arc, Mutex};
 
 use axum::http::StatusCode;

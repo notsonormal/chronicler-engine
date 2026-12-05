@@ -1,5 +1,3 @@
-//! HTTP adapter tests for worlds_fragment handlers
-
 use axum::{
     body::Body,
     http::{Request, StatusCode},

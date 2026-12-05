@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
-//! Serde default-fn-pointers for `AppSettings` fields. Cannot become methods — `#[serde(default = "...")]` requires a fn path.
 
 pub fn default_enable_auto_check() -> bool {
     true

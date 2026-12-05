@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Agent definitions and behavior types
 
 use std::collections::HashMap;
 
@@ -51,7 +50,7 @@ impl Role {
 pub enum Kind {
     /// A player Action or a Retry of one.
     Narration,
-    /// The player dictating their own Persona's Message.
+    /// The narrator writing the player's next Message as the Persona.
     Impersonate,
     /// The Retry of a typed Input: the player's own message is written again.
     InputRetry,

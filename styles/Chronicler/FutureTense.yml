@@ -1,5 +1,5 @@
 extends: existence
-message: "Avoid future tense in spec docs. Use declarative present ('engine does X', not 'will do X'). See docs/AGENTS.md Per-Edit Gate."
+message: "Avoid future tense in spec docs. Use declarative present ('engine does X', not 'will do X')."
 level: warning
 ignorecase: true
 # Narrow verb list — catches common future-tense spec violations while

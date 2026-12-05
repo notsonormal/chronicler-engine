@@ -208,7 +208,7 @@ class RunStepReadsOutputTests(unittest.TestCase):
         self.assertEqual(calls[1], ("python x.py", build.subprocess.STDOUT))
 
     def test_a_failed_plain_step_keeps_its_last_three_lines(self):
-        step = build.Step("Checking guardrails.md freshness...", "python scripts/x.py")
+        step = build.Step("Checking http_routes.md freshness...", "python scripts/x.py")
         with fake_subprocess(stdout="one\n\ntwo\nthree\nfour\nfix: python scripts/x.py\n\n", rc=1):
             result = build._run_step(step, self.ctx)
         self.assertEqual(result.tail, ["three", "four", "fix: python scripts/x.py"])
@@ -370,12 +370,12 @@ class EpilogueTests(unittest.TestCase):
         )
 
     def test_the_failures_block_gives_the_cause_of_a_failed_plain_step(self):
-        result = build.StepResult("Checking guardrails.md freshness...", rc=1, tail=["stale", "run: x"])
+        result = build.StepResult("Checking http_routes.md freshness...", rc=1, tail=["stale", "run: x"])
         printed, *_ = self.epilogue([result])
         idx = printed.index("--- Failures ---")
         self.assertEqual(
             printed[idx + 1 : idx + 4],
-            ["  Checking guardrails.md freshness...", "    stale", "    run: x"],
+            ["  Checking http_routes.md freshness...", "    stale", "    run: x"],
         )
 
     def test_the_failures_block_is_bounded(self):

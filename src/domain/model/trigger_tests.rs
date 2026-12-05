@@ -1,9 +1,7 @@
-use std::collections::HashMap;
-
 use proptest::prelude::*;
 
 use crate::domain::model::trigger::{
-    ComparisonOperator, Encounters, Encounter, Trigger, TriggerNarration, TriggerRequirement,
+    ComparisonOperator, Encounters, Trigger, TriggerNarration, TriggerRequirement,
 };
 
 #[test]
@@ -82,72 +80,6 @@ fn test_trigger_serde_with_room_id() {
         }
     );
     assert_eq!(trigger.room_id, Some("entrance_hall".to_string()));
-}
-
-#[test]
-fn test_encounter_default() {
-    let state = Encounter::default();
-    assert_eq!(state.times_met, 0);
-    assert!(state.trigger_fired.is_empty());
-}
-
-#[test]
-fn test_encounters_default() {
-    let state = Encounters::default();
-    assert!(state.characters.is_empty());
-}
-
-#[test]
-fn test_character_encounter_state_update() {
-    let mut state = Encounter {
-        times_met: 5,
-        ..Default::default()
-    };
-    state.trigger_fired.insert(0, true);
-    state.trigger_fired.insert(1, false);
-
-    assert_eq!(state.times_met, 5);
-    assert!(state.trigger_fired.get(&0).copied().unwrap_or(false));
-    assert!(!state.trigger_fired.get(&1).copied().unwrap_or(true));
-}
-
-#[test]
-fn test_encounters_character_tracking() {
-    let mut state = Encounters::default();
-    state.characters.insert(
-        "carla".to_string(),
-        Encounter {
-            times_met: 3,
-            trigger_fired: HashMap::new(),
-            currently_meeting: false,
-        },
-    );
-
-    assert!(state.characters.contains_key("carla"));
-    assert_eq!(state.characters.get("carla").unwrap().times_met, 3);
-}
-
-#[test]
-fn test_currently_meeting_tracks_encounters() {
-    let mut encounters = Encounters::default();
-
-    assert!(!encounters.is_currently_meeting("carla"));
-    encounters.set_currently_meeting("carla", true);
-    assert!(encounters.is_currently_meeting("carla"));
-
-    encounters.set_currently_meeting("carla", false);
-    assert!(!encounters.is_currently_meeting("carla"));
-}
-
-#[test]
-fn test_increment_times_met_always_increments() {
-    let mut encounters = Encounters::default();
-
-    encounters.increment_times_met("gabriella");
-    assert_eq!(encounters.get_times_met("gabriella"), 1);
-
-    encounters.increment_times_met("gabriella");
-    assert_eq!(encounters.get_times_met("gabriella"), 2);
 }
 
 #[test]

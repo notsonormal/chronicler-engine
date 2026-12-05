@@ -31,6 +31,10 @@ def mutant(name: str, function: str) -> Mutant:
     return Mutant.from_cargo_mutants({"name": name, "file": name.split(":")[0], "function": {"function_name": function}})
 
 
+def outside_mutant(name: str) -> Mutant:
+    return Mutant.from_cargo_mutants({"name": name, "file": name.split(":")[0], "function": None})
+
+
 class ParseConfigTests(unittest.TestCase):
     def test_each_exclusion_kind_becomes_its_cargo_mutants_flag(self):
         config = parse_config(
@@ -143,6 +147,14 @@ class AcceptedSurvivorTests(unittest.TestCase):
             "LlmFailure::raw_response_body",
         )
         self.assertFalse(self.config.is_accepted(elsewhere))
+
+    def test_a_mutant_outside_any_function_is_accepted_by_an_entry_without_a_function(self):
+        config = parse_config(
+            '[[accepted]]\nfile = "src/a.rs"\nmutation = "replace < with =="\nreason = "compile-time check"\n'
+        )
+        self.assertTrue(config.is_accepted(outside_mutant("src/a.rs:81:17: replace < with ==")))
+        self.assertFalse(config.is_accepted(outside_mutant("src/a.rs:81:17: replace < with >")))
+        self.assertFalse(config.is_accepted(mutant("src/a.rs:90:5: replace < with == in f", "f")))
 
     def test_a_name_without_a_location_is_refused(self):
         with self.assertRaises(ValueError):

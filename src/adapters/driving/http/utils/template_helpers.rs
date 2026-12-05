@@ -1,6 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Shared template rendering helpers: the Askama renderer for `<option>`
-//! lists, and the one-line preview of a long text.
 
 use askama::Template;
 

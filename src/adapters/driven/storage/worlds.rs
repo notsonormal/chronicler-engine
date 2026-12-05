@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! World storage backend operations
 
 use std::collections::HashMap;
 use std::sync::Arc;

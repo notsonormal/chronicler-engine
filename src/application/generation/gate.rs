@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! GameWriter and JobWriter — the writer rule and the guard: the one registry of the busy state, and the transactions a Job writes through.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};

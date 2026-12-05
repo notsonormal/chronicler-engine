@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! Prompt construction orchestration
 
 pub mod assembler;
 pub mod builders;

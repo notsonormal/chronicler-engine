@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! World model definitions
 
 use serde::{Deserialize, Serialize};
 
@@ -26,8 +25,7 @@ pub struct WorldCard {
     pub narrative_perspective: NarrativePerspective,
     #[serde(default = "world_defaults::default_world_narrative_tense")]
     pub narrative_tense: NarrativeTense,
-    /// Author default: generate Options after every narration.
-    /// Games inherit this at creation (per-game override on `Game`).
+    /// Games inherit this at creation; each Game can override it.
     #[serde(default = "world_defaults::default_options_always_on")]
     pub options_always_on: bool,
 }
@@ -57,12 +55,6 @@ pub struct WorldManifest {
     pub narrative_tense: NarrativeTense,
     #[serde(default = "world_defaults::default_options_always_on")]
     pub options_always_on: bool,
-}
-
-impl WorldManifest {
-    pub fn default_scenario(&self) -> Option<&StartingScenario> {
-        self.scenarios.first()
-    }
 }
 
 impl WorldCard {

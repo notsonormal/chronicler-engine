@@ -1,5 +1,3 @@
-//! HTTP E2E tests for game switching (POST /games/:id/switch).
-
 use std::sync::Arc;
 
 use axum::{body::Body, http::Request, http::StatusCode};

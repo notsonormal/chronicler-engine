@@ -19,6 +19,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import move_issue  # noqa: E402
 import validate_work_records  # noqa: E402
 import work_records  # noqa: E402
+from test_validate_work_records import OPEN_MAP  # noqa: E402
 from work_records_support import TempRootTestCase, write  # noqa: E402
 
 
@@ -30,7 +31,7 @@ class MoveIssueTests(TempRootTestCase):
         write(
             self.root,
             "work/wayfinder-maps/alpha/map.md",
-            "[fix](../../issues/pending/07-fix-it.md) and `work/issues/pending/07-fix-it.md`\n",
+            OPEN_MAP + "[fix](../../issues/pending/07-fix-it.md) and `work/issues/pending/07-fix-it.md`\n",
         )
         write(self.root, "docs/agents/tracker.md", "Cited: `work/issues/pending/07-fix-it.md`.\n")
 
@@ -44,7 +45,7 @@ class MoveIssueTests(TempRootTestCase):
         self.assertEqual(self.read("work/issues/pending/08-other.md"), "[fix](../ready/07-fix-it.md#answer)\n")
         self.assertEqual(
             self.read("work/wayfinder-maps/alpha/map.md"),
-            "[fix](../../issues/ready/07-fix-it.md) and `work/issues/ready/07-fix-it.md`\n",
+            OPEN_MAP + "[fix](../../issues/ready/07-fix-it.md) and `work/issues/ready/07-fix-it.md`\n",
         )
         self.assertEqual(self.read("docs/agents/tracker.md"), "Cited: `work/issues/ready/07-fix-it.md`.\n")
         self.assertEqual(validate_work_records.validate(self.root), [])

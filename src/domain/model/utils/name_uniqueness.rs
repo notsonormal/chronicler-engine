@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Trim-and-compare name uniqueness shared by the settings/preset services and preset storage.
 
 /// `except_id` exempts the entry being renamed so it never collides with itself.
 pub(crate) fn name_is_available<'a>(

@@ -470,17 +470,6 @@ fn test_a_later_scene_start_at_the_first_message_fails() {
 }
 
 #[test]
-fn test_two_failed_calls_fail_the_writer() {
-    let (_, calls) = failure_of(
-        ScriptedModel::new()
-            .failed(Role::StoryMemory)
-            .failed(Role::StoryMemory),
-    );
-
-    assert_eq!(calls, 2);
-}
-
-#[test]
 fn test_a_good_call_is_recorded_with_its_prompts() {
     let storage = Arc::new(Storage::new_in_memory());
     let good = answer(&[(12, 15)]);

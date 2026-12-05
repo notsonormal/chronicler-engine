@@ -1,5 +1,3 @@
-//! Probes of the vendored htmx (declared exemption in the spec-coverage validator): the order and the reach of the events that the one answer reader relies on. No spec link: the probes pin the contract of the library, and the scenarios of `docs/specs/browser_dashboard.md` rely on it.
-
 use std::time::Duration;
 
 use super::support::{eval_string, StubRunner};

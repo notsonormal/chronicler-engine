@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Prompt presets route handlers.
 
 mod prompt_presets;
 

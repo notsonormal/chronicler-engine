@@ -1,5 +1,3 @@
-//! HTTP E2E tests for game deletion (POST /games/:id/delete).
-
 use std::sync::Arc;
 
 use axum::{body::Body, http::Request, http::StatusCode};

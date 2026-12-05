@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! The write guard: the one place a `Tx` write checks its injected failure and records the kinds it changed
 
 use crate::adapters::driven::storage::changes::ChangeCounters;
 use crate::adapters::driven::storage::core::WriteOverrides;

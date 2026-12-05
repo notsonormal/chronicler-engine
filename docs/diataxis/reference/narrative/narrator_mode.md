@@ -16,11 +16,11 @@ A Game plays in one of two narrator modes:
 
 The mode is chosen on the World and inherited by every Game created from it. A Game can switch mode later.
 
-The two modes differ in one rule, the Agency Rule. The system preset of the mode carries it. Steering and Options are the same in both modes.
+The system preset of each mode has its own role, instructions and output format. Steering and Options are the same in both modes.
 
 ## Posture
 
-Posture is the per-game narration stance: narrator mode, narrative perspective, and narrative tense. The triple lives on the World template and is copied into the Game at creation. The player can edit it per game.
+Posture is the per-game narration stance: narrative perspective and narrative tense. A mode switch is a separate write. Posture lives on the World template and is copied into the Game at creation. The player can edit it per game.
 
 ## Preset Selection
 

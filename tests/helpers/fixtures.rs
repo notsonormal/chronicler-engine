@@ -1,5 +1,3 @@
-//! Shared fixtures for integration tests: builds storage instances with deterministic defaults so tests can focus on the behaviour under test.
-
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! The change counters: one number for each kind of data, raised after the data is committed
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard};

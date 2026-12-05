@@ -7,20 +7,23 @@ Two forms:
 
 - ``start`` (changed functions): every mutant of each function in ``src/`` that a line changed
   since ``HEAD`` touches: the caller's uncommitted and untracked changes. ``--base <ref>``
-  counts from the merge-base with that ref instead, for committed work on a branch. A change that touches no production function gets no run.
-- ``start --all`` (all production code): every mutant of a commit (``--commit``, default the
-  caller's HEAD).
+  counts from the merge-base with that ref instead, for committed work on a branch. A change
+  that touches no production function gets no run.
+- ``start --all`` (all production code): every mutant of a commit (``--commit``).
+
+Both forms test a snapshot commit of the caller's working tree (``snapshot_commit``): tracked
+edits, deletions and every untracked file that git does not ignore, in any folder. The run tests
+the tree as it was at ``start``. An explicit ``--commit <sha>`` tests that commit instead.
 
 ``start`` prepares the run and returns at once; the run goes on detached. ``status`` prints its
 progress and, once it ends, the survivors minus the accepted ones. ``stop`` ends it cleanly. One
 run at a time: ``start`` refuses while one is live.
 
-The run works in the ``mutants`` worktree (``scripts/mutation_worktree.py``). The changed form
-copies in the caller's uncommitted and untracked files under ``src/``, and the run record names
-the commit and each copied file with its hash, so the record names the code. Every cargo build
-and test call takes the machine-wide build slot (``scripts/build_slot.py``) through a ``cargo``
-shim, so a run never overlaps another build. A slot wait counts against the mutant timeout, which
-is why the timeout is long. The run records live outside the checkout
+The run works in the ``mutants`` worktree (``scripts/mutation_worktree.py``), checked out at the
+run's commit. The run record names that commit, and the caller's HEAD when it is a snapshot.
+Every cargo build and test call takes the machine-wide build slot (``scripts/build_slot.py``)
+through a ``cargo`` shim, so a run never overlaps another build. A slot wait counts against the
+mutant timeout, which is why the timeout is long. The run records live outside the checkout
 (``scripts/mutation_runs.py``). The standing exclusions and the accepted survivors are in
 ``.config/mutation.toml`` of the checkout this script lives in (``scripts/mutation_config.py``).
 
@@ -32,7 +35,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import hashlib
 import json
 import os
 import re
@@ -40,6 +42,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -78,7 +81,7 @@ from mutation_worktree import (  # noqa: E402
 )
 
 SCRIPT_CHECKOUT = Path(__file__).resolve().parents[1]
-# HEAD, not main: a forgotten --base then gives "No run", not a run over a long branch.
+# HEAD makes a forgotten --base give "No run" instead of a run over a whole branch.
 DEFAULT_BASE = "HEAD"
 TEST_TARGETS = ("--lib", "--test=storage", "--test=bootstrap", "--test=http", "--test=llm")
 MUTANT_TIMEOUT_SECS = 1800
@@ -91,12 +94,19 @@ RUN_LABEL_ENV = "CHRONICLER_MUTANTS_RUN"
 _UNSLOTTED_CARGO = {"metadata", "mutants", "locate-project", "--version", "-V", "version", "fmt"}
 _STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
-# Uncommitted changes here reach the build or the tests, but the changed form copies only src/.
-_BUILD_INPUTS_OUTSIDE_SRC = ("tests", "data", "assets", "Cargo.toml", "Cargo.lock", "build.rs")
-
 CARGO_LOG_FILE = "cargo.log"
 DIFF_FILE = "changes.diff"
 COMMAND_FILE = "command.json"
+
+# The caller may have no git identity configured, and the snapshot must not depend on one.
+_SNAPSHOT_AUTHOR = "chronicler-mutants"
+_SNAPSHOT_EMAIL = "chronicler-mutants@localhost"
+SNAPSHOT_IDENTITY = {
+    "GIT_AUTHOR_NAME": _SNAPSHOT_AUTHOR,
+    "GIT_AUTHOR_EMAIL": _SNAPSHOT_EMAIL,
+    "GIT_COMMITTER_NAME": _SNAPSHOT_AUTHOR,
+    "GIT_COMMITTER_EMAIL": _SNAPSHOT_EMAIL,
+}
 
 
 def _lines(text: str) -> list[str]:
@@ -104,37 +114,50 @@ def _lines(text: str) -> list[str]:
 
 
 @dataclass(frozen=True)
-class CallerChanges:
-    """The caller's tree against its merge-base (``since_base``) and against its HEAD (the rest)."""
+class Snapshot:
+    commit: str
+    parent: str
 
-    head: str
+
+def snapshot_commit(caller: Path) -> Snapshot:
+    """No ref names the commit: the run's worktree HEAD keeps it from git's garbage collection.
+
+    It stages into a copy of the caller's index, so the caller's index, refs and HEAD stay as they were.
+    A clean tree gives ``Snapshot(head, head)``.
+    """
+    if git(caller, "ls-files", "-u").strip():
+        raise MutationError("the working tree has unmerged files; finish the merge first")
+    head = git(caller, "rev-parse", "HEAD").strip()
+    index = Path(git(caller, "rev-parse", "--git-path", "index").strip())
+    index = index if index.is_absolute() else caller / index
+    scratch = Path(tempfile.mkdtemp(prefix="mutation-index-"))
+    try:
+        staging = {**os.environ, "GIT_INDEX_FILE": str(scratch / "index")}
+        if index.exists():
+            shutil.copyfile(index, scratch / "index")
+        git(caller, "add", "-A", env=staging)
+        tree = git(caller, "write-tree", env=staging).strip()
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    if tree == git(caller, "rev-parse", f"{head}^{{tree}}").strip():
+        return Snapshot(commit=head, parent=head)
+    identity = {**os.environ, **SNAPSHOT_IDENTITY}
+    commit = git(caller, "commit-tree", tree, "-p", head, "-m", "mutation snapshot", env=identity).strip()
+    return Snapshot(commit=commit, parent=head)
+
+
+@dataclass(frozen=True)
+class CallerChanges:
     merge_base: str
     since_base: list[str]
-    uncommitted: list[str]
-    untracked: list[str]
-    deleted: list[str]
-    outside_src: list[str]
+    diff: str
 
 
-def read_caller_changes(caller: Path, base: str) -> CallerChanges:
-    head = git(caller, "rev-parse", "HEAD").strip()
-    merge_base = git(caller, "merge-base", base, "HEAD").strip()
-    untracked = _lines(git(caller, "ls-files", "--others", "--exclude-standard"))
-    untracked_src = [path for path in untracked if path.startswith("src/")]
-    since_base = _lines(git(caller, "diff", "--name-only", "--no-renames", merge_base, "--", "src/"))
-    vs_head = _lines(git(caller, "diff", "--name-only", "--no-renames", "HEAD"))
-    deleted = _lines(git(caller, "diff", "--name-only", "--diff-filter=D", "HEAD", "--", "src/"))
-    uncommitted = [p for p in vs_head if p.startswith("src/") and p not in deleted] + untracked_src
-    outside = [p for p in vs_head + untracked if p.split("/", 1)[0] in _BUILD_INPUTS_OUTSIDE_SRC]
-    return CallerChanges(
-        head=head,
-        merge_base=merge_base,
-        since_base=sorted(set(since_base + untracked_src)),
-        uncommitted=sorted(uncommitted),
-        untracked=untracked_src,
-        deleted=deleted,
-        outside_src=outside,
-    )
+def read_caller_changes(caller: Path, base: str, commit: str) -> CallerChanges:
+    merge_base = git(caller, "merge-base", base, commit).strip()
+    diff = git(caller, "diff", "--no-color", "--no-renames", merge_base, commit, "--", "src/")
+    since_base = _lines(git(caller, "diff", "--name-only", "--no-renames", merge_base, commit, "--", "src/"))
+    return CallerChanges(merge_base=merge_base, since_base=since_base, diff=diff)
 
 
 def production_files(paths: list[str], config: MutationConfig) -> list[str]:
@@ -145,45 +168,16 @@ def production_files(paths: list[str], config: MutationConfig) -> list[str]:
     ]
 
 
-def changes_diff(caller: Path, merge_base: str, untracked_src: list[str]) -> str:
-    """Untracked files appear as new files, because ``--in-diff`` reads this text."""
-    parts = [git(caller, "diff", "--no-color", "--no-renames", merge_base, "--", "src/")]
-    for path in untracked_src:
-        parts.append(git(caller, "diff", "--no-color", "--no-index", "--", "/dev/null", path, ok_codes=(0, 1)))
-    return "".join(parts)
-
-
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def copy_caller_changes(caller: Path, worktree: Path, changes: CallerChanges, record: RunRecord) -> None:
-    """Bring the caller's uncommitted ``src/`` files into the worktree, and record each one."""
-    record.base = changes.merge_base
-    for path in changes.uncommitted:
-        shutil.copy2(caller / path, worktree / path)
-        record.copied[path] = _sha256(worktree / path)
-    for path in changes.deleted:
-        (worktree / path).unlink(missing_ok=True)
-    record.deleted = list(changes.deleted)
-
-
 def file_args(globs: list[str]) -> list[str]:
     return [arg for glob in globs for arg in ("--file", glob)]
 
 
 def function_args(functions: list[str]) -> list[str]:
-    """One ``--re`` per function, which keeps its mutants in every selected file."""
     return [arg for name in functions for arg in ("--re", mutant_name_regex(re.escape(name)))]
 
 
 def changed_function_args(touched: list[Mutant]) -> list[str]:
-    """The selection of every mutant of each function that a mutant in ``touched`` lies in.
-
-    ``touched`` is what ``--in-diff`` lists, which keeps a mutant only when its own span touches a
-    changed line. This widens it to the whole function: one anchored ``--re`` per function and
-    file. A mutant outside any function is kept by its exact name.
-    """
+    """``--in-diff`` lists only the mutants whose own span touches a changed line; this widens each to its whole function."""
     patterns = set()
     for mutant in touched:
         if mutant.function:
@@ -195,7 +189,6 @@ def changed_function_args(touched: list[Mutant]) -> list[str]:
 
 
 def cargo_mutants_command(config: MutationConfig, selection: list[str], output: Path | None) -> list[str]:
-    """``selection`` holds the cargo-mutants flags that pick the mutants; ``output=None`` lists them."""
     cmd = [shutil.which("cargo-mutants") or "cargo-mutants", "mutants", "--no-config"]
     cmd += config.cargo_mutants_args() + selection
     if output is None:
@@ -211,7 +204,7 @@ def list_mutants(worktree: Path, cmd: list[str]) -> list[Mutant]:
     proc = subprocess.run(cmd, cwd=worktree, capture_output=True, text=True)
     if proc.returncode != 0:
         raise MutationError(f"cargo-mutants --list failed: {proc.stderr.strip()}")
-    # A selection that matches nothing prints nothing at all, not an empty JSON list.
+    # cargo-mutants prints no output at all, not an empty JSON list, when the selection matches nothing.
     if not proc.stdout.strip():
         return []
     return [Mutant.from_cargo_mutants(entry) for entry in json.loads(proc.stdout)]
@@ -219,8 +212,6 @@ def list_mutants(worktree: Path, cmd: list[str]) -> list[Mutant]:
 
 @dataclass(frozen=True)
 class Selection:
-    """The cargo-mutants flags that pick a run's mutants, and the mutants they pick."""
-
     args: list[str]
     mutants: list[Mutant]
 
@@ -228,14 +219,12 @@ class Selection:
 def select_mutants(
     config: MutationConfig, worktree: Path, record: RunRecord, in_diff: Path | None
 ) -> Selection:
-    """The full form takes every mutant of the named functions, or of all functions when it names
-    none; the changed form takes every mutant of each touched function."""
     args = file_args(record.files)
     if in_diff is None:
         args += function_args(record.function_filter)
     else:
         touched = list_mutants(worktree, cargo_mutants_command(config, [*args, "--in-diff", str(in_diff)], None))
-        record.functions = sorted({_function_label(mutant) for mutant in touched})
+        record.touched_functions = sorted({_function_label(mutant) for mutant in touched})
         if not touched:
             return Selection([], [])
         args = changed_function_args(touched)
@@ -278,7 +267,6 @@ def on_stop_signals(handler) -> None:
 
 
 def cargo_shim(args: list[str]) -> int:
-    """The ``cargo`` that cargo-mutants calls: one build slot per heavy call, its wait logged."""
     real = os.environ[REAL_CARGO_ENV]
     if not args or args[0] in _UNSLOTTED_CARGO:
         os.execv(real, [real, *args])
@@ -308,23 +296,16 @@ def _function_label(mutant: Mutant) -> str:
 
 
 def _print_list(echo, record: RunRecord, mutants: list[Mutant]) -> None:
+    echo(record.commit_label(8))
     if record.function_filter:
         echo(f"Function filter: {', '.join(record.function_filter)}")
-    if record.functions:
-        echo(f"Changed functions: {len(record.functions)}")
-        for label in record.functions:
+    if record.touched_functions:
+        echo(f"Changed functions: {len(record.touched_functions)}")
+        for label in record.touched_functions:
             echo(f"  {label}")
     for mutant in mutants:
         echo(f"  {mutant.name}")
     echo(f"{len(mutants)} mutants")
-
-
-def _warn_outside_src(changes: CallerChanges, echo) -> None:
-    if changes.outside_src:
-        echo("WARNING: these uncommitted changes outside src/ are not in the run; commit them,")
-        echo("         or a survivor may be one that a test of them would catch:")
-        for path in changes.outside_src:
-            echo(f"           {path}")
 
 
 def _spawn_runner(run_dir: Path, store: RunStore, record: RunRecord, lock_fd: int, env: dict) -> int:
@@ -346,15 +327,18 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
     config = load_config(SCRIPT_CHECKOUT)
     form = FORM_ALL if args.all else FORM_CHANGED
     changes = None
+    snapshot_parent = None
+    if args.commit is None:
+        snap = snapshot_commit(caller)
+        commit = snap.commit
+        snapshot_parent = snap.parent if snap.commit != snap.parent else None
+    else:
+        commit = git(caller, "rev-parse", "--verify", f"{args.commit}^{{commit}}").strip()
     if form == FORM_CHANGED:
-        changes = read_caller_changes(caller, args.base)
+        changes = read_caller_changes(caller, args.base, commit)
         if not production_files(changes.since_base, config):
             echo(f"No run: no production file under src/ changed since {args.base} ({changes.merge_base[:8]}).")
             return 0
-        _warn_outside_src(changes, echo)
-        commit = changes.head
-    else:
-        commit = git(caller, "rev-parse", "--verify", f"{args.commit}^{{commit}}").strip()
 
     worktree = worktree_path(caller)
     lock_fd = take_run_lock(worktree)
@@ -372,6 +356,7 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
             run_id=run_id,
             form=form,
             commit=commit,
+            snapshot_parent=snapshot_parent,
             caller=str(caller),
             worktree=str(worktree),
             target=str(target_dir.prepare_target_dir(worktree)),
@@ -382,9 +367,9 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
         run_dir.mkdir(parents=True)
         in_diff = None
         if changes is not None:
-            copy_caller_changes(caller, worktree, changes, record)
+            record.base = changes.merge_base
             in_diff = run_dir / DIFF_FILE
-            in_diff.write_text(changes_diff(caller, changes.merge_base, changes.untracked))
+            in_diff.write_text(changes.diff)
         selection = select_mutants(config, worktree, record, in_diff)
         if args.list or not selection.mutants:
             _print_list(echo, record, selection.mutants)
@@ -404,9 +389,7 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
                 release_worktree(worktree, commit, echo)
             shutil.rmtree(run_dir, ignore_errors=True)
         os.close(lock_fd)
-    echo(f"Started mutation run {run_id}: {record.mutants} mutants, {form} form, commit {commit[:8]}.")
-    if record.copied or record.deleted:
-        echo(f"  Copied {len(record.copied)} and deleted {len(record.deleted)} uncommitted file(s) of {caller}.")
+    echo(f"Started mutation run {run_id}: {record.mutants} mutants, {form} form, {record.commit_label(8)}.")
     echo(f"  Results: {run_dir}")
     echo(f"  Log:     {run_dir / LOG_FILE}")
     echo("  Progress: python build.py mutants status    Stop: python build.py mutants stop")
@@ -415,8 +398,6 @@ def start(args, caller: Path, linker_env: dict, echo=print) -> int:
 
 @dataclass
 class RunnerSignals:
-    """What the runner's stop handler sets, and the cargo-mutants process it signals."""
-
     stop_requested: bool = False
     cargo_mutants: subprocess.Popen | None = None
 
@@ -427,7 +408,6 @@ class RunnerSignals:
 
 
 def run_detached(store: RunStore, run_id: str, lock_fd: int) -> int:
-    """The detached process of one run. It holds the run lock (``lock_fd``) until it ends."""
     run_dir = store.run_dir(run_id)
     record = RunRecord.load(run_dir)
     cmd = json.loads((run_dir / COMMAND_FILE).read_text())["argv"]
@@ -458,7 +438,6 @@ def run_detached(store: RunStore, run_id: str, lock_fd: int) -> int:
 
 
 def _wait_for_cargo_mutants(signals: RunnerSignals) -> int:
-    """Its exit code. After a stop it gets ``STOP_GRACE_SECS`` to end, then its group is killed."""
     child = signals.cargo_mutants
     stop_seen = None
     while True:
@@ -535,7 +514,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="action", required=True)
     start_parser = sub.add_parser("start", help="Start a detached run and return at once.")
     start_parser.add_argument("--all", action="store_true", help="Every production mutant, not only the changed functions.")
-    start_parser.add_argument("--commit", default="HEAD", help="With --all: the commit to test (default HEAD).")
+    start_parser.add_argument("--commit", default=None, help="With --all: the commit to test (default: a snapshot of the working tree).")
     start_parser.add_argument("--base", default=DEFAULT_BASE, help="Changed form: the ref whose merge-base the changes count from (default HEAD: the uncommitted changes).")
     start_parser.add_argument("--file", action="append", default=[], metavar="GLOB", help="Only the mutants of files matching GLOB (repeatable).")
     start_parser.add_argument("--function", action="append", default=[], metavar="NAME", help="With --all: only the mutants of the function NAME, as cargo-mutants names it, for example TokenBudget::response_tokens (repeatable).")
@@ -552,8 +531,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     if args.action == "start":
         if args.all and args.base != DEFAULT_BASE:
             parser.error("--base only applies to the changed form; --all tests a whole commit")
-        if not args.all and args.commit != "HEAD":
-            parser.error("--commit needs --all; the changed form tests the caller's HEAD and working tree")
+        if not args.all and args.commit is not None:
+            parser.error("--commit needs --all; the changed form tests a snapshot of the working tree")
         if not args.all and args.function:
             parser.error("--function needs --all; the changed form picks the changed functions itself")
     return args

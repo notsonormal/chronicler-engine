@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Quantifier utility modules.
 
 pub mod orchestration;
 pub mod parser;

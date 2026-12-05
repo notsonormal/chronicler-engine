@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Options prompt construction
 
 use crate::domain::model::template::TemplateVars;
 use crate::application::agents::options::types::OptionsPromptContext;

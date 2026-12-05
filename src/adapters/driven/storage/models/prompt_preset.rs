@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Prompt preset model
 
 use crate::error::EngineError;
 use crate::domain::model::generation_parameters::GenerationParameters;

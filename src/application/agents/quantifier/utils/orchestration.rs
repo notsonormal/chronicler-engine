@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Quantifier orchestration — LLM call + result processing + entry point.
 
 use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::llm_recorder::LlmCallRecorder;
@@ -140,7 +139,7 @@ pub(crate) fn process_quantifier_result(
     }
 }
 
-pub(crate) fn static_character_result(
+fn static_character_result(
     world: &crate::domain::model::agent::WorldView<'_>,
     movement: MovementParseResult,
 ) -> QuantifierReading {

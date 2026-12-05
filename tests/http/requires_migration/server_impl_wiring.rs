@@ -1,5 +1,3 @@
-//! HTTP wiring tests for `server_impl.rs` (real request routing lives in the `http` test binary).
-
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::time::Duration;

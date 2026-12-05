@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Database row struct for the `swipes` table
 
 pub struct DbSwipe {
     pub id: i64,

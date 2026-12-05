@@ -1,0 +1,1261 @@
+{
+ "n_sessions": 2026,
+ "files": {
+  ".agents/skills/antipattern-checker/SKILL.md": {
+   "bytes": 1889,
+   "sessions": 134,
+   "opens": 192,
+   "last": "2026-12-03"
+  },
+  ".agents/skills/chief-of-staff/SKILL.md": {
+   "bytes": 4422,
+   "sessions": 9,
+   "opens": 29,
+   "last": "2026-11-29"
+  },
+  ".agents/skills/chronicler-after-plan-workflow-plus-review/SKILL.md": {
+   "bytes": 4895,
+   "sessions": 55,
+   "opens": 139,
+   "last": "2026-12-01"
+  },
+  ".agents/skills/chronicler-after-plan-workflow/SKILL.md": {
+   "bytes": 3816,
+   "sessions": 44,
+   "opens": 91,
+   "last": "2026-11-30"
+  },
+  ".agents/skills/chronicler-comment-fixer/SKILL.md": {
+   "bytes": 8597,
+   "sessions": 175,
+   "opens": 370,
+   "last": "2026-12-02"
+  },
+  ".agents/skills/chronicler-docs-hygiene/SKILL.md": {
+   "bytes": 7522,
+   "sessions": 112,
+   "opens": 184,
+   "last": "2026-11-30"
+  },
+  ".agents/skills/chronicler-ui-investigator/ENVIRONMENT.md": {
+   "bytes": 10182,
+   "sessions": 29,
+   "opens": 101,
+   "last": "2026-12-01"
+  },
+  ".agents/skills/chronicler-ui-investigator/SKILL.md": {
+   "bytes": 10828,
+   "sessions": 114,
+   "opens": 295,
+   "last": "2026-12-01"
+  },
+  ".agents/skills/code-review/SKILL.md": {
+   "bytes": 7733,
+   "sessions": 150,
+   "opens": 334,
+   "last": "2026-12-02"
+  },
+  ".agents/skills/codebase-design/DEEPENING.md": {
+   "bytes": 2559,
+   "sessions": 3,
+   "opens": 3,
+   "last": "2026-10-19"
+  },
+  ".agents/skills/codebase-design/DESIGN-IT-TWICE.md": {
+   "bytes": 2691,
+   "sessions": 3,
+   "opens": 5,
+   "last": "2026-10-20"
+  },
+  ".agents/skills/codebase-design/SKILL.md": {
+   "bytes": 6488,
+   "sessions": 36,
+   "opens": 48,
+   "last": "2026-12-03"
+  },
+  ".agents/skills/consider-the-bitter-lesson/SKILL.md": {
+   "bytes": 212,
+   "sessions": 7,
+   "opens": 9,
+   "last": "2026-11-10"
+  },
+  ".agents/skills/correct/SKILL.md": {
+   "bytes": 2750,
+   "sessions": 11,
+   "opens": 29,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/create-formal-verification-skill/SKILL.md": {
+   "bytes": 5626,
+   "sessions": 3,
+   "opens": 3,
+   "last": "2026-11-10"
+  },
+  ".agents/skills/diataxis-doc-review/SKILL.md": {
+   "bytes": 5536,
+   "sessions": 25,
+   "opens": 52,
+   "last": "2026-11-14"
+  },
+  ".agents/skills/document-review/SKILL.md": {
+   "bytes": 8964,
+   "sessions": 95,
+   "opens": 184,
+   "last": "2026-11-30"
+  },
+  ".agents/skills/domain-modeling/ADR-FORMAT.md": {
+   "bytes": 2766,
+   "sessions": 4,
+   "opens": 6,
+   "last": "2026-11-01"
+  },
+  ".agents/skills/domain-modeling/CONTEXT-FORMAT.md": {
+   "bytes": 2299,
+   "sessions": 14,
+   "opens": 21,
+   "last": "2026-11-22"
+  },
+  ".agents/skills/domain-modeling/SKILL.md": {
+   "bytes": 3427,
+   "sessions": 70,
+   "opens": 78,
+   "last": "2026-11-22"
+  },
+  ".agents/skills/grill-me/SKILL.md": {
+   "bytes": 147,
+   "sessions": 6,
+   "opens": 7,
+   "last": "2026-11-20"
+  },
+  ".agents/skills/grill-with-docs/SKILL.md": {
+   "bytes": 245,
+   "sessions": 10,
+   "opens": 11,
+   "last": "2026-11-20"
+  },
+  ".agents/skills/grilling/SKILL.md": {
+   "bytes": 2478,
+   "sessions": 134,
+   "opens": 169,
+   "last": "2026-12-03"
+  },
+  ".agents/skills/handoff/SKILL.md": {
+   "bytes": 879,
+   "sessions": 8,
+   "opens": 10,
+   "last": "2026-11-10"
+  },
+  ".agents/skills/implement-spec/SKILL.md": {
+   "bytes": 2733,
+   "sessions": 25,
+   "opens": 59,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/improve-ai-plan/SKILL.md": {
+   "bytes": 1574,
+   "sessions": 20,
+   "opens": 40,
+   "last": "2026-11-10"
+  },
+  ".agents/skills/improve-codebase-architecture/HTML-REPORT.md": {
+   "bytes": 6685,
+   "sessions": 8,
+   "opens": 10,
+   "last": "2026-10-19"
+  },
+  ".agents/skills/improve-codebase-architecture/SKILL.md": {
+   "bytes": 5368,
+   "sessions": 9,
+   "opens": 16,
+   "last": "2026-11-22"
+  },
+  ".agents/skills/in-your-own-words/SKILL.md": {
+   "bytes": 315,
+   "sessions": 3,
+   "opens": 4,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/lavish/SKILL.md": {
+   "bytes": 1660,
+   "sessions": 4,
+   "opens": 4,
+   "last": "2026-11-22"
+  },
+  ".agents/skills/maintain-formal-verification-skill/SKILL.md": {
+   "bytes": 7012,
+   "sessions": 9,
+   "opens": 13,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/nuance-becomes-slop/SKILL.md": {
+   "bytes": 831,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-22"
+  },
+  ".agents/skills/prototype/LOGIC.md": {
+   "bytes": 5594,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-10-15"
+  },
+  ".agents/skills/prototype/SKILL.md": {
+   "bytes": 3002,
+   "sessions": 10,
+   "opens": 15,
+   "last": "2026-11-10"
+  },
+  ".agents/skills/prototype/UI.md": {
+   "bytes": 6789,
+   "sessions": 7,
+   "opens": 10,
+   "last": "2026-11-01"
+  },
+  ".agents/skills/research/SKILL.md": {
+   "bytes": 799,
+   "sessions": 41,
+   "opens": 53,
+   "last": "2026-11-10"
+  },
+  ".agents/skills/retro/SKILL.md": {
+   "bytes": 5065,
+   "sessions": 76,
+   "opens": 151,
+   "last": "2026-12-03"
+  },
+  ".agents/skills/sharpen/SKILL.md": {
+   "bytes": 792,
+   "sessions": 2,
+   "opens": 3,
+   "last": "2026-11-10"
+  },
+  ".agents/skills/show-me/SKILL.md": {
+   "bytes": 3271,
+   "sessions": 6,
+   "opens": 9,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/simple-after-plan/SKILL.md": {
+   "bytes": 3286,
+   "sessions": 60,
+   "opens": 127,
+   "last": "2026-12-02"
+  },
+  ".agents/skills/statechart/SKILL.md": {
+   "bytes": 14874,
+   "sessions": 16,
+   "opens": 34,
+   "last": "2026-11-09"
+  },
+  ".agents/skills/statechart/references/render.md": {
+   "bytes": 3925,
+   "sessions": 5,
+   "opens": 6,
+   "last": "2026-11-08"
+  },
+  ".agents/skills/teach/GLOSSARY-FORMAT.md": {
+   "bytes": 2131,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".agents/skills/teach/LEARNING-RECORD-FORMAT.md": {
+   "bytes": 2777,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".agents/skills/teach/MISSION-FORMAT.md": {
+   "bytes": 1553,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".agents/skills/teach/RESOURCES-FORMAT.md": {
+   "bytes": 1926,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".agents/skills/teach/SKILL.md": {
+   "bytes": 9507,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/technical-writing/SKILL.md": {
+   "bytes": 11521,
+   "sessions": 27,
+   "opens": 40,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/test-police/SKILL.md": {
+   "bytes": 1486,
+   "sessions": 59,
+   "opens": 124,
+   "last": "2026-11-29"
+  },
+  ".agents/skills/thermo-nuclear-code-quality-review/SKILL.md": {
+   "bytes": 13207,
+   "sessions": 34,
+   "opens": 64,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/uncomplect/SKILL.md": {
+   "bytes": 11296,
+   "sessions": 6,
+   "opens": 14,
+   "last": "2026-12-03"
+  },
+  ".agents/skills/uncomplect/evals/benchmark.md": {
+   "bytes": 2807,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".agents/skills/uncomplect/references/resilience-and-durability.md": {
+   "bytes": 14593,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/uncomplect/references/source-map.md": {
+   "bytes": 3350,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/unslop/SKILL.md": {
+   "bytes": 6074,
+   "sessions": 28,
+   "opens": 44,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/verify-gate/SKILL.md": {
+   "bytes": 21417,
+   "sessions": 51,
+   "opens": 140,
+   "last": "2026-11-29"
+  },
+  ".agents/skills/vision/SKILL.md": {
+   "bytes": 3686,
+   "sessions": 2,
+   "opens": 10,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/wait-what/SKILL.md": {
+   "bytes": 807,
+   "sessions": 5,
+   "opens": 7,
+   "last": "2026-11-28"
+  },
+  ".agents/skills/wayfinder/SKILL.md": {
+   "bytes": 12108,
+   "sessions": 95,
+   "opens": 161,
+   "last": "2026-11-29"
+  },
+  ".agents/skills/writing-for-agents/SKILL-MECHANICS.md": {
+   "bytes": 2889,
+   "sessions": 11,
+   "opens": 14,
+   "last": "2026-10-23"
+  },
+  ".agents/skills/writing-for-agents/SKILL.md": {
+   "bytes": 11127,
+   "sessions": 126,
+   "opens": 179,
+   "last": "2026-12-03"
+  },
+  ".impeccable/critique/2026-11-01T14-25-57Z__127-0-0-1.md": {
+   "bytes": 9399,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-01"
+  },
+  ".pi/APPEND_SYSTEM.md": {
+   "bytes": 1343,
+   "sessions": 31,
+   "opens": 74,
+   "last": "2026-12-03"
+  },
+  ".pi/agents/implementer.md": {
+   "bytes": 117,
+   "sessions": 11,
+   "opens": 16,
+   "last": "2026-11-28"
+  },
+  ".pi/agents/judge-deepseek.md": {
+   "bytes": 128,
+   "sessions": 3,
+   "opens": 5,
+   "last": "2026-11-28"
+  },
+  ".pi/agents/judge-glm.md": {
+   "bytes": 117,
+   "sessions": 9,
+   "opens": 14,
+   "last": "2026-11-28"
+  },
+  ".pi/agents/judge-opus.md": {
+   "bytes": 118,
+   "sessions": 2,
+   "opens": 2,
+   "last": "2026-11-28"
+  },
+  ".pi/agents/judge-qwen.md": {
+   "bytes": 118,
+   "sessions": 2,
+   "opens": 2,
+   "last": "2026-11-28"
+  },
+  ".pi/agents/researcher.md": {
+   "bytes": 194,
+   "sessions": 6,
+   "opens": 14,
+   "last": "2026-11-28"
+  },
+  ".pi/agents/reviewer.md": {
+   "bytes": 117,
+   "sessions": 17,
+   "opens": 37,
+   "last": "2026-11-28"
+  },
+  ".pi/agents/scout.md": {
+   "bytes": 120,
+   "sessions": 6,
+   "opens": 9,
+   "last": "2026-11-28"
+  },
+  ".pi/agents/strong-implementer.md": {
+   "bytes": 83,
+   "sessions": 2,
+   "opens": 2,
+   "last": "2026-11-29"
+  },
+  ".pi/extensions/pi-plan-mode/README.md": {
+   "bytes": 9448,
+   "sessions": 10,
+   "opens": 15,
+   "last": "2026-11-28"
+  },
+  ".pi/skills/impeccable/SKILL.md": {
+   "bytes": 11849,
+   "sessions": 2,
+   "opens": 6,
+   "last": "2026-11-01"
+  },
+  ".pi/skills/impeccable/reference/adapt.md": {
+   "bytes": 11313,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/adapt.native.md": {
+   "bytes": 3910,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/android.md": {
+   "bytes": 4203,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/animate.md": {
+   "bytes": 5236,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/audit.md": {
+   "bytes": 9580,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/audit.native.md": {
+   "bytes": 8326,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/bolder.md": {
+   "bytes": 3476,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/clarify.md": {
+   "bytes": 4590,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/colorize.md": {
+   "bytes": 4537,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/component-review.md": {
+   "bytes": 7981,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/craft-floor.md": {
+   "bytes": 4516,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/craft.md": {
+   "bytes": 555,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/critique.md": {
+   "bytes": 45587,
+   "sessions": 3,
+   "opens": 6,
+   "last": "2026-11-01"
+  },
+  ".pi/skills/impeccable/reference/degraded/asset-producer.md": {
+   "bytes": 8413,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/degraded/documenter.md": {
+   "bytes": 3325,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/degraded/finish-reviewer.md": {
+   "bytes": 15803,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/degraded/manual-edit-applier.md": {
+   "bytes": 7196,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/delight.md": {
+   "bytes": 3716,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/distill.md": {
+   "bytes": 5508,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/doctor.md": {
+   "bytes": 5609,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/document.md": {
+   "bytes": 27436,
+   "sessions": 1,
+   "opens": 3,
+   "last": "2026-11-01"
+  },
+  ".pi/skills/impeccable/reference/extract.md": {
+   "bytes": 3316,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/generate.md": {
+   "bytes": 13107,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/harden.md": {
+   "bytes": 10748,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/hooks.md": {
+   "bytes": 14452,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/init.md": {
+   "bytes": 11676,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-01"
+  },
+  ".pi/skills/impeccable/reference/ios.md": {
+   "bytes": 3812,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/layout.md": {
+   "bytes": 5157,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/live-setup.md": {
+   "bytes": 8182,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/live.md": {
+   "bytes": 36836,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/mode-operate.md": {
+   "bytes": 4716,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/mode-persuade.md": {
+   "bytes": 3638,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/mode-read.md": {
+   "bytes": 4396,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/new-work.md": {
+   "bytes": 62399,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/onboard.md": {
+   "bytes": 7688,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/operate.md": {
+   "bytes": 4145,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/optimize.md": {
+   "bytes": 7577,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/overdrive.md": {
+   "bytes": 8989,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/polish.md": {
+   "bytes": 6638,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-01"
+  },
+  ".pi/skills/impeccable/reference/quieter.md": {
+   "bytes": 4930,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/region-map.md": {
+   "bytes": 3349,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/routing.md": {
+   "bytes": 3328,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/shape.md": {
+   "bytes": 3547,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/typeset.md": {
+   "bytes": 6259,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  ".pi/skills/impeccable/reference/visualize.md": {
+   "bytes": 13952,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  "AGENTS.md": {
+   "bytes": 29480,
+   "sessions": 616,
+   "opens": 2660,
+   "last": "2026-12-03"
+  },
+  "CODING_STANDARDS.md": {
+   "bytes": 2111,
+   "sessions": 717,
+   "opens": 1968,
+   "last": "2026-12-03"
+  },
+  "CONTEXT.md": {
+   "bytes": 10179,
+   "sessions": 680,
+   "opens": 2329,
+   "last": "2026-12-03"
+  },
+  "ENVIRONMENT.md": {
+   "bytes": 10006,
+   "sessions": 320,
+   "opens": 1017,
+   "last": "2026-12-03"
+  },
+  "PRODUCT.md": {
+   "bytes": 3799,
+   "sessions": 51,
+   "opens": 197,
+   "last": "2026-12-03"
+  },
+  "README.md": {
+   "bytes": 1480,
+   "sessions": 463,
+   "opens": 1148,
+   "last": "2026-12-03"
+  },
+  "VISION.md": {
+   "bytes": 1234,
+   "sessions": 38,
+   "opens": 112,
+   "last": "2026-12-03"
+  },
+  "docs/AGENTS.md": {
+   "bytes": 10800,
+   "sessions": 333,
+   "opens": 920,
+   "last": "2026-12-03"
+  },
+  "docs/agents/domain.md": {
+   "bytes": 1170,
+   "sessions": 28,
+   "opens": 55,
+   "last": "2026-12-03"
+  },
+  "docs/agents/issue-tracker.md": {
+   "bytes": 5481,
+   "sessions": 406,
+   "opens": 590,
+   "last": "2026-12-03"
+  },
+  "docs/agents/triage-labels.md": {
+   "bytes": 1102,
+   "sessions": 81,
+   "opens": 123,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/explanation/agent_system_design.md": {
+   "bytes": 3870,
+   "sessions": 57,
+   "opens": 128,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/explanation/architecture.md": {
+   "bytes": 4077,
+   "sessions": 50,
+   "opens": 118,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/explanation/dashboard_design.md": {
+   "bytes": 8133,
+   "sessions": 108,
+   "opens": 356,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/explanation/diataxis.md": {
+   "bytes": 1622,
+   "sessions": 12,
+   "opens": 17,
+   "last": "2026-11-10"
+  },
+  "docs/diataxis/explanation/prompt_system_design.md": {
+   "bytes": 5537,
+   "sessions": 69,
+   "opens": 180,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/explanation/rust_idioms.md": {
+   "bytes": 2374,
+   "sessions": 30,
+   "opens": 62,
+   "last": "2026-11-28"
+  },
+  "docs/diataxis/explanation/storage_design.md": {
+   "bytes": 6290,
+   "sessions": 77,
+   "opens": 194,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/reference/architecture_system.md": {
+   "bytes": 5392,
+   "sessions": 79,
+   "opens": 167,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/reference/coding_standards/guardrails.md": {
+   "bytes": 19185,
+   "sessions": 296,
+   "opens": 679,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/reference/coding_standards/integration_test_standards.md": {
+   "bytes": 11591,
+   "sessions": 179,
+   "opens": 374,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/reference/diagrams/autoplay_run_of_one_cycle.md": {
+   "bytes": 1734,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  "docs/diataxis/reference/diagrams/busy_state.md": {
+   "bytes": 1259,
+   "sessions": 4,
+   "opens": 5,
+   "last": "2026-11-29"
+  },
+  "docs/diataxis/reference/diagrams/config_write_during_a_job.md": {
+   "bytes": 772,
+   "sessions": 2,
+   "opens": 2,
+   "last": "2026-11-28"
+  },
+  "docs/diataxis/reference/diagrams/delete_during_a_job.md": {
+   "bytes": 1049,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-09"
+  },
+  "docs/diataxis/reference/diagrams/failure_line_and_options_failure.md": {
+   "bytes": 1501,
+   "sessions": 2,
+   "opens": 2,
+   "last": "2026-11-10"
+  },
+  "docs/diataxis/reference/diagrams/job_life.md": {
+   "bytes": 2139,
+   "sessions": 3,
+   "opens": 5,
+   "last": "2026-11-12"
+  },
+  "docs/diataxis/reference/diagrams/late_end_of_a_stopped_job.md": {
+   "bytes": 1119,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  "docs/diataxis/reference/diagrams/late_end_of_a_stopped_run.md": {
+   "bytes": 1412,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-10"
+  },
+  "docs/diataxis/reference/diagrams/reset_during_a_job.md": {
+   "bytes": 1075,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  "docs/diataxis/reference/diagrams/run_life.md": {
+   "bytes": 2236,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  "docs/diataxis/reference/diagrams/stop_during_the_narrator_call.md": {
+   "bytes": 855,
+   "sessions": 0,
+   "opens": 0,
+   "last": null
+  },
+  "docs/diataxis/reference/diagrams/stop_during_the_story_memory_writer_call.md": {
+   "bytes": 897,
+   "sessions": 2,
+   "opens": 2,
+   "last": "2026-11-23"
+  },
+  "docs/diataxis/reference/diagrams/stop_on_an_idle_game.md": {
+   "bytes": 968,
+   "sessions": 3,
+   "opens": 5,
+   "last": "2026-11-10"
+  },
+  "docs/diataxis/reference/diagrams/switch_then_delete.md": {
+   "bytes": 894,
+   "sessions": 1,
+   "opens": 1,
+   "last": "2026-11-09"
+  },
+  "docs/diataxis/reference/frontend/dashboard.md": {
+   "bytes": 20734,
+   "sessions": 250,
+   "opens": 946,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/reference/frontend/http_routes.md": {
+   "bytes": 4108,
+   "sessions": 102,
+   "opens": 181,
+   "last": "2026-11-28"
+  },
+  "docs/diataxis/reference/game_flow.md": {
+   "bytes": 6397,
+   "sessions": 199,
+   "opens": 596,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/reference/narrative/agent_system.md": {
+   "bytes": 4820,
+   "sessions": 105,
+   "opens": 267,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/reference/narrative/narration_system.md": {
+   "bytes": 3252,
+   "sessions": 85,
+   "opens": 205,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/reference/narrative/narrator_mode.md": {
+   "bytes": 1498,
+   "sessions": 20,
+   "opens": 37,
+   "last": "2026-11-29"
+  },
+  "docs/diataxis/reference/narrative/prompt_system.md": {
+   "bytes": 11910,
+   "sessions": 131,
+   "opens": 355,
+   "last": "2026-12-03"
+  },
+  "docs/diataxis/reference/startup.md": {
+   "bytes": 2666,
+   "sessions": 60,
+   "opens": 117,
+   "last": "2026-11-29"
+  },
+  "docs/diataxis/reference/storage.md": {
+   "bytes": 11021,
+   "sessions": 155,
+   "opens": 419,
+   "last": "2026-11-29"
+  },
+  "docs/external_applications/marinara_engine.md": {
+   "bytes": 15668,
+   "sessions": 23,
+   "opens": 45,
+   "last": "2026-11-14"
+  },
+  "docs/external_applications/marinara_engine_system_prompt.md": {
+   "bytes": 8465,
+   "sessions": 12,
+   "opens": 21,
+   "last": "2026-11-01"
+  },
+  "docs/external_applications/sillytavern_chat_window.md": {
+   "bytes": 21104,
+   "sessions": 8,
+   "opens": 13,
+   "last": "2026-11-01"
+  },
+  "docs/external_applications/sillytavern_prompt_system.md": {
+   "bytes": 6285,
+   "sessions": 11,
+   "opens": 23,
+   "last": "2026-11-01"
+  },
+  "docs/specs/actions.md": {
+   "bytes": 18520,
+   "sessions": 182,
+   "opens": 508,
+   "last": "2026-12-02"
+  },
+  "docs/specs/autoplay.md": {
+   "bytes": 17658,
+   "sessions": 71,
+   "opens": 215,
+   "last": "2026-12-03"
+  },
+  "docs/specs/browser_autoplay.md": {
+   "bytes": 5227,
+   "sessions": 31,
+   "opens": 86,
+   "last": "2026-11-01"
+  },
+  "docs/specs/browser_dashboard.md": {
+   "bytes": 36283,
+   "sessions": 189,
+   "opens": 644,
+   "last": "2026-11-29"
+  },
+  "docs/specs/browser_games.md": {
+   "bytes": 5644,
+   "sessions": 46,
+   "opens": 114,
+   "last": "2026-11-28"
+  },
+  "docs/specs/browser_llm_messages.md": {
+   "bytes": 2325,
+   "sessions": 22,
+   "opens": 51,
+   "last": "2026-11-02"
+  },
+  "docs/specs/browser_options.md": {
+   "bytes": 1196,
+   "sessions": 27,
+   "opens": 60,
+   "last": "2026-11-28"
+  },
+  "docs/specs/browser_prompt_presets.md": {
+   "bytes": 2746,
+   "sessions": 45,
+   "opens": 115,
+   "last": "2026-10-29"
+  },
+  "docs/specs/browser_screen.md": {
+   "bytes": 21939,
+   "sessions": 30,
+   "opens": 104,
+   "last": "2026-12-01"
+  },
+  "docs/specs/browser_settings.md": {
+   "bytes": 2595,
+   "sessions": 30,
+   "opens": 59,
+   "last": "2026-10-30"
+  },
+  "docs/specs/browser_slash_menu.md": {
+   "bytes": 2482,
+   "sessions": 27,
+   "opens": 58,
+   "last": "2026-11-10"
+  },
+  "docs/specs/browser_story_log.md": {
+   "bytes": 10749,
+   "sessions": 103,
+   "opens": 283,
+   "last": "2026-11-10"
+  },
+  "docs/specs/browser_swipes.md": {
+   "bytes": 472,
+   "sessions": 14,
+   "opens": 17,
+   "last": "2026-11-03"
+  },
+  "docs/specs/browser_worlds.md": {
+   "bytes": 2077,
+   "sessions": 50,
+   "opens": 116,
+   "last": "2026-11-10"
+  },
+  "docs/specs/changes.md": {
+   "bytes": 12317,
+   "sessions": 28,
+   "opens": 73,
+   "last": "2026-11-28"
+  },
+  "docs/specs/dashboard.md": {
+   "bytes": 10147,
+   "sessions": 106,
+   "opens": 285,
+   "last": "2026-11-28"
+  },
+  "docs/specs/failure_display.md": {
+   "bytes": 11512,
+   "sessions": 119,
+   "opens": 295,
+   "last": "2026-12-02"
+  },
+  "docs/specs/games.md": {
+   "bytes": 15971,
+   "sessions": 126,
+   "opens": 314,
+   "last": "2026-12-02"
+  },
+  "docs/specs/llm_messages.md": {
+   "bytes": 4150,
+   "sessions": 40,
+   "opens": 79,
+   "last": "2026-11-28"
+  },
+  "docs/specs/narrator_mode.md": {
+   "bytes": 3141,
+   "sessions": 34,
+   "opens": 54,
+   "last": "2026-11-10"
+  },
+  "docs/specs/options.md": {
+   "bytes": 10303,
+   "sessions": 107,
+   "opens": 316,
+   "last": "2026-11-29"
+  },
+  "docs/specs/prompt_presets.md": {
+   "bytes": 24714,
+   "sessions": 99,
+   "opens": 332,
+   "last": "2026-12-02"
+  },
+  "docs/specs/reset.md": {
+   "bytes": 1726,
+   "sessions": 46,
+   "opens": 71,
+   "last": "2026-11-29"
+  },
+  "docs/specs/retrigger.md": {
+   "bytes": 5637,
+   "sessions": 91,
+   "opens": 181,
+   "last": "2026-11-28"
+  },
+  "docs/specs/screen.md": {
+   "bytes": 16627,
+   "sessions": 51,
+   "opens": 183,
+   "last": "2026-12-02"
+  },
+  "docs/specs/settings.md": {
+   "bytes": 24235,
+   "sessions": 125,
+   "opens": 392,
+   "last": "2026-12-02"
+  },
+  "docs/specs/story_log.md": {
+   "bytes": 8917,
+   "sessions": 83,
+   "opens": 207,
+   "last": "2026-11-11"
+  },
+  "docs/specs/story_memory.md": {
+   "bytes": 11503,
+   "sessions": 51,
+   "opens": 162,
+   "last": "2026-12-03"
+  },
+  "docs/specs/swipe_new.md": {
+   "bytes": 17443,
+   "sessions": 123,
+   "opens": 372,
+   "last": "2026-11-28"
+  },
+  "docs/specs/swipe_switch.md": {
+   "bytes": 3243,
+   "sessions": 60,
+   "opens": 127,
+   "last": "2026-11-12"
+  },
+  "docs/specs/visual_sidebar.md": {
+   "bytes": 784,
+   "sessions": 24,
+   "opens": 41,
+   "last": "2026-11-10"
+  },
+  "docs/specs/worlds.md": {
+   "bytes": 11877,
+   "sessions": 88,
+   "opens": 248,
+   "last": "2026-12-03"
+  },
+  "tests/AGENTS.md": {
+   "bytes": 26506,
+   "sessions": 456,
+   "opens": 1277,
+   "last": "2026-12-03"
+  },
+  "tests/STRATEGY.md": {
+   "bytes": 8514,
+   "sessions": 685,
+   "opens": 2265,
+   "last": "2026-12-03"
+  },
+  "tools/turbo-agent/README.md": {
+   "bytes": 4229,
+   "sessions": 1,
+   "opens": 4,
+   "last": "2026-09-05"
+  }
+ },
+ "skill_user_loads": {
+  "wayfinder": 375,
+  "code-review": 65,
+  "test-police": 13,
+  "writing-for-agents": 20,
+  "show-me": 14,
+  "commit-and-push": 105,
+  "grill-with-docs": 23,
+  "chronicler-ui-investigator": 12,
+  "wait-what": 13,
+  "chronicler-comment-fixer": 54,
+  "retro": 57,
+  "simple-after-plan": 9,
+  "chronicler-after-plan-workflow-plus-review": 16,
+  "improve-ai-plan": 61,
+  "document-review": 27,
+  "correct": 5,
+  "reflect": 7,
+  "planning-and-task-breakdown": 6,
+  "sharpen": 18,
+  "thermo-nuclear-code-quality-review": 8,
+  "handoff": 3,
+  "consider-the-bitter-lesson": 5,
+  "improve-codebase-architecture": 7,
+  "chronicler-after-plan-workflow": 8,
+  "understanding-ladder": 9,
+  "diataxis-doc-review": 1,
+  "unslop": 1,
+  "chief-of-staff": 18,
+  "grill-me": 1,
+  "thinking-first-principles": 2,
+  "implement": 2,
+  "research": 3,
+  "no-ai-slop": 3,
+  "technical-writing": 5,
+  "nuance-becomes-slop": 1,
+  "uncomplect": 1,
+  "implement-spec": 1,
+  "chrome-cdp": 3,
+  "nopus-simplify": 1,
+  "in-your-own-words": 1,
+  "nopus-configure": 1,
+  "thinking-model-router": 1
+ }
+}

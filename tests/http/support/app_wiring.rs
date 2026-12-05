@@ -1,5 +1,3 @@
-//! Test-app builders for the http test binary: scripted-model AppState + router bundles.
-
 use std::sync::Arc;
 
 use chronicler_engine::adapters::driven::storage::Storage;

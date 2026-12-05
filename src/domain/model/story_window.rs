@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The story window: the newest entries of the story, with the room each one shows, and the end-of-story facts that go with them
 
 use crate::domain::model::state::message_types::StoryRow;
 

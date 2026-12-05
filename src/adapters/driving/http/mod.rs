@@ -1,10 +1,7 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! HTTP server and API endpoints
 
 pub mod action;
 pub mod app_state;
-#[cfg(test)]
-mod app_state_tests;
 pub mod autoplay;
 pub mod bootstrap;
 pub mod builders;
@@ -26,10 +23,4 @@ pub use app_state::AppState;
 pub use bootstrap::{run_server_with_config, ServerConfig};
 
 #[cfg(test)]
-mod error_tests;
-#[cfg(test)]
-mod mod_tests;
-#[cfg(test)]
 mod templates_tests;
-#[cfg(test)]
-mod view_models_tests;

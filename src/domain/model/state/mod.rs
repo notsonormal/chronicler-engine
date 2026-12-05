@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! Game state representations (submodule declarations)
 
 pub mod event_record;
 pub mod generation_status;

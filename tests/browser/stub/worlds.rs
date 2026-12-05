@@ -1,5 +1,3 @@
-//! Stub-browser tests for the Worlds panel: the keyboard-focus landing after a world row delete. Tagged against `docs/specs/browser_worlds.md`.
-
 use std::time::Duration;
 
 use super::support::{

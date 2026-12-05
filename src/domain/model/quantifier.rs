@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The Quantifier result and the Character transitions the Game rules derive from it
 
 use crate::domain::model::character::CharacterCard;
 

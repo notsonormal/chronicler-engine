@@ -1,5 +1,3 @@
-//! Inherent impl locality guardrail: every inherent impl must live in the type's defining file or a folder named after the type.
-
 use std::collections::HashMap;
 
 use syn::spanned::Spanned;

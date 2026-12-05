@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 132.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 138.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does.
 
 ## Decisions so far
@@ -61,6 +61,8 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **118 — the prompt assembler has its own seam contract (2026-11-14).** The length cap was a symptom: `narrator_tests.rs` (1,978 lines for a 206-line `narrator.rs`) tested `PromptAssembler` through `narrate()`. The assembly cases moved, with `assembler-` ids, to `src/application/prompting/assembler_tests.rs` (58 cases, 1,482 lines), which call `assemble()` and `plan_cut()` directly. The Narrator keeps its own 27 cases (763 lines). `tests/STRATEGY.md` names the assembler as a box inside the Narrator. No guardrail change: the split-name exemption and a higher cap were not needed.
 
 - **Coordinator fix, 2026-11-28 — a delegated `/code-review` is not the end of the task.** Two of two delegates that ran `/code-review` inside a larger task ended with the review report (sessions `185df44e-…`, `d0957484-…`), though the brief said not to stop. Step 5 of `.agents/skills/code-review/SKILL.md` now ends: "When this review is one step of a larger task, the report is not your final answer. Fix the findings, run the checks again, and finish the task." Unchecked: no delegated run since. Source: [Uncle Bob quality tools map run](../../wiki/unclebob-quality-tools-map-run.md).
+- **132 — mutation runs test a snapshot commit.** `mutants start` (both forms; `--all` without `--commit` too) tests a snapshot commit of the caller's working tree, made through a temporary index with a fixed identity; the `src/`-only copy-in and its folder list are gone. Replay of ticket 26: 29 mutants instead of 182, baseline passed.
+- **135 — no `tmp/` links in work records.** Fixed by `f9b4877b` (another session): the wiki page cites the git-ignored reports as paths; a fresh worktree passes the gate.
 
 ## Won't do
 
@@ -160,4 +162,8 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [129 — A day-long mutation run keeps the build slot, and a build loop waits up to 20 minutes for each step](./issues/129-build-slot-has-no-order.md)
 - [130 — A rule moved to another tool can leave the narrow build loop, and the plan review does not ask](./issues/130-moved-rule-leaves-the-narrow-loop.md)
 - [131 — A five-part issue goes to one implementer, which runs 93 minutes with three compactions](./issues/131-five-part-issue-to-one-implementer.md)
-- [132 — The full gate removes other worktrees, so a session in a linked worktree runs the gate step by step](./issues/132-full-gate-acts-on-other-worktrees.md)
+- [133 — A name-matching script stood in for the reading that the owner's rule required](./issues/133-name-match-script-stands-in-for-a-reading.md)
+- [134 — A decision made after a background agent starts cannot reach it](./issues/134-a-decision-cannot-reach-a-running-agent.md)
+- [136 — `generate_tests_structure_index.py --help` rewrites `tests/AGENTS.md`](./issues/136-index-script-ignores-help.md)
+- [137 — A grilling ticket asked the owner a question he cannot judge](./issues/137-hitl-ticket-the-owner-cannot-judge.md)
+- [138 — The full gate removes other worktrees, so a session in a linked worktree runs the gate step by step](./issues/138-full-gate-acts-on-other-worktrees.md)

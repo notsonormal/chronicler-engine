@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the games part of the screen — the posture controls' rendered selects and preset pickers.
-
 use axum::{body::Body, http::Request, http::StatusCode};
 use tower::util::ServiceExt;
 

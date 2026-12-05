@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! HTTP bootstrap — server bring-up
 
 pub mod server;
 

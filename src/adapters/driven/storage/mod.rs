@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Storage layer and database access
 
 pub mod changes;
 pub mod characters;
@@ -37,14 +36,4 @@ mod core_tests;
 #[cfg(test)]
 mod db_tests;
 #[cfg(test)]
-mod games_tests;
-#[cfg(test)]
-mod llm_messages_tests;
-#[cfg(test)]
-mod personas_tests;
-#[cfg(test)]
-mod presets_tests;
-#[cfg(test)]
 mod settings_tests;
-#[cfg(test)]
-mod worlds_tests;

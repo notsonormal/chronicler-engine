@@ -1,5 +1,3 @@
-//! HTTP E2E tests for dashboard chrome: the shell's icon sprite, the busy-status surfaces, and the debug state. Tagged against `docs/specs/dashboard.md`.
-
 use std::sync::Arc;
 
 use axum::body::Body;

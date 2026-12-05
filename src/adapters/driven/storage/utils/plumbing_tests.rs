@@ -17,7 +17,7 @@ fn columns_of(conn: &Connection, table: &str) -> Vec<String> {
 }
 
 #[test]
-fn test_pre_v21_database_restores_posture_and_keeps_rows() {
+fn test_a_v20_database_keeps_the_game_posture_columns_and_rows() {
     let conn = Connection::open_in_memory().unwrap();
     migrate_up_to(&conn, UP_TO_V27).unwrap();
 

@@ -1,4 +1,6 @@
-//! Style guardrail tests: long comment runs with separator comments, and per-file `cfg(test)` tracking.
+use std::sync::LazyLock;
+
+use regex::Regex;
 
 use crate::Violation;
 
@@ -110,4 +112,56 @@ pub fn check_long_comment_runs(path: &str, content: &str) -> Vec<Violation> {
     }
 
     violations
+}
+
+static TASK_REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)\b(?:(?:TODO|FIXME|XXX|issue #?\d+|ticket #?\d+|from review|per review|wayfinder)\b|work/issues/)",
+    )
+    .unwrap()
+});
+
+/// The comment part of one line: the text from the first `//` that is outside a
+/// string literal. The scan sees one line only and knows `"` and `\"`, so a `//`
+/// inside a raw string, a multi-line string or a `'"'` char literal can be misread.
+fn comment_part(line: &str) -> Option<&str> {
+    let bytes = line.as_bytes();
+    let mut inside_string = false;
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\\' if inside_string => index += 1,
+            b'"' => inside_string = !inside_string,
+            b'/' if !inside_string && bytes.get(index + 1) == Some(&b'/') => {
+                return Some(&line[index..]);
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Rejects a comment that names the task the code came from, such as a TODO, an
+/// issue or ticket number, a review, or a one-off issue path under `work/issues/`.
+/// A comment is a whole `//`, `///` or `//!` line, or the trailing comment of a code
+/// line.
+pub fn check_task_references(path: &str, content: &str) -> Vec<Violation> {
+    content
+        .lines()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let found = TASK_REFERENCE.find(comment_part(line)?)?;
+            Some(Violation::error(
+                path,
+                index + 1,
+                format!(
+                    "comment references a task (`{}`): a task reference rots once the task \
+                     closes. Put it in the commit message or the issue under `work/`, and \
+                     keep only the lasting reason in the comment",
+                    found.as_str()
+                ),
+            ))
+        })
+        .collect()
 }

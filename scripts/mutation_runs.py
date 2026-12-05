@@ -22,8 +22,8 @@ from mutation_config import MutationConfig, Mutant
 ROOT_ENV = "CHRONICLER_MUTANTS_ROOT"
 FORM_CHANGED = "changed"
 FORM_ALL = "all"
-# A run of all production code takes about a day; ten short runs must not push it out. A full-form
-# run limited by ``--file`` or ``--function`` is as short as a changed run, so it counts with them.
+# A run of all production code takes about a day, so ten short runs must not push it out. A scoped
+# full-form run is as short as a changed run and counts with them.
 GROUP_SHORT = "short"
 GROUP_UNSCOPED_FULL = "unscoped full"
 KEEP_RUNS = {GROUP_SHORT: 10, GROUP_UNSCOPED_FULL: 3}
@@ -40,7 +40,7 @@ _BASELINE_FAILED_CODE = 4
 
 @dataclass
 class RunRecord:
-    """What a run tests: written once by ``start`` (the runner pid added after the spawn)."""
+    """Written by ``start``; ``runner_pid`` is added after the spawn."""
 
     run_id: str
     form: str
@@ -50,13 +50,10 @@ class RunRecord:
     target: str
     started: str
     base: str | None = None
-    copied: dict[str, str] = field(default_factory=dict)
-    deleted: list[str] = field(default_factory=list)
+    snapshot_parent: str | None = None
     files: list[str] = field(default_factory=list)
-    # The caller's ``--function`` names (full form).
     function_filter: list[str] = field(default_factory=list)
-    # The functions that the changed lines touch (changed form).
-    functions: list[str] = field(default_factory=list)
+    touched_functions: list[str] = field(default_factory=list)
     mutants: int = 0
     runner_pid: int | None = None
 
@@ -74,7 +71,15 @@ class RunRecord:
         if "function_filter" not in data and data.get("form") == FORM_ALL:
             # Before the filter had its own field, a full run kept its names in ``functions``.
             data["function_filter"] = data.pop("functions", [])
-        return cls(**data)
+        # Several checkouts at different commits share one runs folder, so a record can carry fields this code does not know.
+        known = {item.name for item in dataclasses.fields(cls)}
+        return cls(**{key: value for key, value in data.items() if key in known})
+
+    def commit_label(self, width: int) -> str:
+        text = f"commit {self.commit[:width]}"
+        if self.snapshot_parent:
+            text += f" (snapshot of the working tree on {self.snapshot_parent[:width]})"
+        return text
 
 
 def write_json(path: Path, data: dict) -> None:
@@ -99,7 +104,6 @@ def results_root() -> Path:
 
 
 def runs_to_remove(records: list[RunRecord]) -> list[str]:
-    """Each retention group keeps its newest ``KEEP_RUNS`` runs; the ids come back sorted."""
     removed = []
     for group, keep in KEEP_RUNS.items():
         of_group = sorted(r.run_id for r in records if r.retention_group == group)
@@ -185,15 +189,15 @@ def render_status(
     record: RunRecord, state: str, outcomes_doc: dict | None, config: MutationConfig, run_dir: Path
 ) -> list[str]:
     form = "changed functions" if record.form == FORM_CHANGED else "all production code"
-    lines = [f"Mutation run {record.run_id}: {state}", f"  Form: {form}, commit {record.commit[:12]}"]
+    lines = [f"Mutation run {record.run_id}: {state}", f"  Form: {form}, {record.commit_label(12)}"]
     if record.base:
-        lines.append(f"  Base: {record.base[:12]} (merge-base); copied files: {len(record.copied)}, deleted: {len(record.deleted)}")
+        lines.append(f"  Base: {record.base[:12]} (merge-base)")
     if record.files:
         lines.append(f"  Files: {', '.join(record.files)}")
     if record.function_filter:
         lines.append(f"  Function filter: {', '.join(record.function_filter)}")
-    if record.functions:
-        lines.append(f"  Changed functions: {len(record.functions)} (listed in {run_dir / RUN_FILE})")
+    if record.touched_functions:
+        lines.append(f"  Changed functions: {len(record.touched_functions)} (listed in {run_dir / RUN_FILE})")
     lines += [f"  Results: {run_dir}", f"  Log: {run_dir / LOG_FILE}"]
     tested = tested_mutants(outcomes_doc or {})
     # cargo-mutants counts its total_mutants as it goes; the listed count is the run's total.

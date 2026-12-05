@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! History fragment handlers
 
 use axum::{
     extract::{Form, Path, State},

@@ -64,3 +64,7 @@ Spec scenarios follow `docs/AGENTS.md` ("Where a fact lives"): a scenario states
 
 - Does a test of `GET /debug/state` belong in a spec, or is the debug route an exemption? Decide with the owner at `debug.rs`.
 - Does `connections.rs` need its own `connections.md` spec, or do its scenarios belong in `settings.md`?
+
+## Input from the kill matrix (2026-12-05)
+
+[`29-requires-migration-vs-specs.md`](../../wayfinder-maps/unclebob-quality-tools/assets/29-requires-migration-vs-specs.md) lists, for each quarantined test at commit `2c629fe0`, how many of its caught mutants no spec-tagged test catches. A test with 0 pins nothing the spec tests miss as far as mutants can show (they cannot see HTML text or templates), so it is the first candidate to remove instead of giving it a spec. The unclebob map's test cleanup (ticket 29) leaves the quarantine to this plan.

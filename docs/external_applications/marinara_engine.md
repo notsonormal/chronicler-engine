@@ -78,7 +78,7 @@ Marinara maintains a registry of model quirks and adapts API calls accordingly:
 
 **`packages/server/src/services/llm/base-provider.ts`**
 
-Sophisticated token budgeting. chronicler_engine now implements an equivalent in `fit_messages_to_context()`:
+Sophisticated token budgeting. chronicler_engine has an equivalent in `TokenBudget` (`src/application/prompting/token_budget.rs`):
 
 ```typescript
 const usableWindow = Math.max(1, maxContext - CONTEXT_SAFETY_MARGIN_TOKENS);
@@ -94,7 +94,7 @@ const inputBudget = Math.max(0, maxContext - maxTokens - SAFETY_MARGIN);
 - Caps `max_tokens` to leave room for the system prompt + history
 - Trims older messages if the input exceeds the calculated budget
 
-**Why it matters for Gemma 4:** With chronicler's 5511-char system prompt, a small fixed `max_tokens` leaves no room for the model to think *and* respond. chronicler_engine now dynamically caps `max_tokens` and trims oldest history entries via `fit_messages_to_context()`.
+**Why it matters for Gemma 4:** A small fixed `max_tokens` leaves no room for the model to think *and* respond. chronicler_engine caps `max_tokens` in `TokenBudget::response_tokens()`. `PromptAssembler` cuts the oldest history.
 
 ---
 
@@ -135,14 +135,14 @@ The custom `gemma4-26b:latest` (i1-IQ2_XS quant) would exhibit the same empty-co
 
 | Marinara-Engine | chronicler_engine equivalent | Notes |
 |-----------------|------------------------------|-------|
-| `services/llm/inline-thinking.ts` | `narrative::llm_client::extract_content_from_response()` | Marinara handles inline tags; chronicler handles JSON fields |
-| `services/llm/providers/openai.provider.ts` | `narrative::llm_client::call_chat_completions()` | Marinara has more provider formats and model quirks |
-| `services/llm/base-provider.ts` | `narrative::prompt::fit_messages_to_context()` | Both reserve a safety margin from `max_context_tokens`, cap `max_tokens` to leave room for input, and trim oldest history first |
-| `services/prompt/assembler.ts` | `narrative::prompt::PromptBuilder` | Both build structured prompts; Marinara has more assembly phases |
-| `client/src/hooks/use-generate.ts` | `server::fragments::action_handler()` | Client streaming vs server blocking |
-| `db/default-preset.json` | `data/worlds/*.json` + `prompt.rs` | Marinara: user-composable presets with variables. chronicler: compiled prompt layers + per-world global_rules |
+| `services/llm/inline-thinking.ts` | `parse_chat_response()` (`src/adapters/driven/llm/transport/utils/response.rs`) | Marinara handles inline tags; chronicler handles JSON fields |
+| `services/llm/providers/openai.provider.ts` | `call_chat_completions()` (`src/adapters/driven/llm/transport/utils/client.rs`) | Marinara has more provider formats and model quirks |
+| `services/llm/base-provider.ts` | `TokenBudget` (`src/application/prompting/token_budget.rs`) | Both reserve a safety margin from `max_context_tokens`, cap `max_tokens` to leave room for input, and trim oldest history first |
+| `services/prompt/assembler.ts` | `PromptAssembler` (`src/application/prompting/assembler.rs`) | Both build structured prompts; Marinara has more assembly phases |
+| `client/src/hooks/use-generate.ts` | `action_handler()` (`src/adapters/driving/http/action/handlers/actions.rs`) | Client streaming vs server blocking |
+| `db/default-preset.json` | `data/prompt_presets/` + `assembler.rs` | Marinara: user-composable presets with variables. chronicler: JSON prompt presets plus the layers that `PromptAssembler` renders |
 | `db/universal-preset.json` | — | High-compatibility preset variant (Llama 3.3, Gemini, Claude) with `<thought>` tags |
-| `routes/generate.routes.ts` | `server::fragments::action_handler()` | Mode-specific prompt routing (RP / CONVO / GM) |
+| `routes/generate.routes.ts` | `action_handler()` (`src/adapters/driving/http/action/handlers/actions.rs`) | Mode-specific prompt routing (RP / CONVO / GM) |
 | `services/game/gm-prompts.ts` | — | Game Master prompt builder with VN-style dialogue syntax |
 | `services/game/party-prompts.ts` | — | Party member controller prompt |
 | `services/sidecar/scene-analyzer.ts` | — | Local Gemma JSON-only scene state analyzer |
@@ -154,7 +154,7 @@ The custom `gemma4-26b:latest` (i1-IQ2_XS quant) would exhibit the same empty-co
 ## Prompt Architecture (New Discovery)
 
 ### Preset-Based Assembly
-Unlike chronicler_engine's hardcoded `PromptBuilder` layers (`render_system_layer()`, `render_game_state_layer()`, etc.), Marinara uses a **preset system** where users can compose, reorder, and configure prompt sections via UI. The same preset also holds `conversationPrompt`, `gamePrompt`, `parameters` and `wrapFormat`, so one preset decides the prompt of three chat modes.
+Unlike chronicler_engine's hardcoded `PromptAssembler` layers (`render_system_layer()`, `render_game_state_layer()`, etc.), Marinara uses a **preset system** where users can compose, reorder, and configure prompt sections via UI. The same preset also holds `conversationPrompt`, `gamePrompt`, `parameters` and `wrapFormat`, so one preset decides the prompt of three chat modes.
 
 ME tries the presets in this order and uses the first one that exists: the Impersonate preset, the request preset, the connection preset (roleplay chats only), then the chat preset. An Impersonate drops the non-marker sections of the preset, unless a dedicated Impersonate preset is resolved. The impersonation instruction is a `user` message after the assembled sections. Only a generation guide can follow it. A generation guide adds one `system` message after the other messages.
 

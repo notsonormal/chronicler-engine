@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The Characters present in one Swipe state
 
 use serde::{Deserialize, Serialize};
 use crate::domain::model::character::CharacterCard;

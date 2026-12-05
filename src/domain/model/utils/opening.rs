@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The opening Narration of a new Game and the parts only it has.
 
 use crate::domain::model::message::{Maker, Message, Swipe};
 use crate::domain::model::state::message_types::{MessageKind, MessageType};

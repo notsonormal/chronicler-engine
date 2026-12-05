@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! The action control parts: Send, and Autoplay with Stop, each rendered from the busy state of the Game
 
 use crate::adapters::driving::http::AppState;
 use crate::application::games::view_query::Status;

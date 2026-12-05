@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The Autoplay loop: one blocking task that runs the Jobs of one run, one after the other.
 
 use std::sync::Arc;
 

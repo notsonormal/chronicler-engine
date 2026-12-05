@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Game database model
 
 use crate::error::EngineError;
 use crate::domain::model::game::Game;

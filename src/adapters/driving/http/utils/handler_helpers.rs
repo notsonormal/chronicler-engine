@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Handler-level utilities: option string and storage-id helpers, and the form of a control that names the last Message.
 
 use axum::body::Body;
 use axum::response::Response;

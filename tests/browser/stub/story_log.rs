@@ -1,5 +1,3 @@
-//! Stub-browser tests for the story log's load: the morph that keeps selection, focus, scroll position and the surviving entries. Tagged against `docs/specs/browser_story_log.md`.
-
 use std::time::Duration;
 
 use chronicler_engine::domain::model::state::generation_status::Step;

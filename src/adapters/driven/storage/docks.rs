@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! The dock record reads: the offered set and the Options failure of one Game
 
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::domain::model::dock::DockRecord;

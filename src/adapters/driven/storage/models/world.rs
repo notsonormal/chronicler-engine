@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Database row struct for the `worlds` table
 
 use crate::error::EngineError;
 use crate::domain::model::world::WorldCard;

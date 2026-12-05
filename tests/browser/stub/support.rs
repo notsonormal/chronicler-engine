@@ -1,5 +1,3 @@
-//! Shared stub-browser helpers: the check runner, page probes and node reads used by more than one stub test module.
-
 use std::panic::AssertUnwindSafe;
 use std::time::{Duration, Instant};
 

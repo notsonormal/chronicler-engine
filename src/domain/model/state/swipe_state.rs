@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The game state of one Swipe: movement, the Characters present, encounters and the event record
 
 use std::collections::HashMap;
 

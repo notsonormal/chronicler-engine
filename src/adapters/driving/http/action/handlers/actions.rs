@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Action fragment handlers
 
 use askama::Template;
 use axum::{

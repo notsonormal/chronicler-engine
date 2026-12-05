@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Prompt preset handlers
 
 use askama::Template;
 use axum::body::Body;

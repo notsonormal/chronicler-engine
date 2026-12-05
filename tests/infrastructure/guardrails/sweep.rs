@@ -1,5 +1,3 @@
-//! The tree sweep: parse each file of a tree once, and run every whole-tree rule on that one parse.
-
 use crate::{dead_scope_violation, print_violations, ParsedFile, SourceFile, Violation};
 
 pub const PARSE_RULE: &str = "parse";

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! The status display, the changes answer, the LLM record dialog and the busy reset.
 
 use axum::body::Body;
 use axum::{

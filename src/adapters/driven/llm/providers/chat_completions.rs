@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! The chat-completions provider: one backend for every OpenAI-compatible host.
 
 use uuid::Uuid;
 

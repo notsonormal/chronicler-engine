@@ -5,7 +5,7 @@ roles which determine which rules apply:
 
   STANDARD  — canonical spec docs (reference/explanation/how-to/tutorials
               under docs/diataxis/). All rules enforced.
-  EXCLUDED  — auto-generated indexes, archives, process notes
+  EXCLUDED  — archives, process notes
               (AGENTS.md, _PILOT_NOTES.md). Exempt from all checks.
 
 Rules (only enforced on STANDARD docs):
@@ -28,17 +28,31 @@ Rules (only enforced on STANDARD docs):
   LINE_CITATION            — backticked `path:line` citation (e.g. `foo.rs:42`).
                               Line numbers rot; cite the symbol instead. Fenced
                               code blocks are exempt, as are the
-                              generated docs (see GENERATED_DOC_PATHS and GENERATED_DOC_DIRS).
+                              generated docs (see GENERATED_DOC_DIRS).
   BROKEN_SOURCE_PATH       — backticked `src/`, `tests/`, `scripts/` or
                               `assets/` path whose target does not exist on
                               disk. Renames and moves otherwise leave citations
                               pointing at files that are gone. Fenced code
                               blocks are exempt, as are the
-                              generated docs (see GENERATED_DOC_PATHS and GENERATED_DOC_DIRS). `data/`
+                              generated docs (see GENERATED_DOC_DIRS). `data/`
                               is out of scope: its contents are runtime
                               artifacts, absent from a fresh checkout.
                               This one check also runs on the hand-written
                               root docs (see ROOT_DOCS), which name paths too.
+
+  SPEC_SCENARIO_CITATION   — prose that cites a spec scenario number ("Scenario 3.2").
+                              Fenced code blocks are exempt.
+  DIAGRAM_KIND             — a ```mermaid block whose first keyword (after an optional
+                              `---` config block) is not flowchart, graph,
+                              sequenceDiagram or stateDiagram-v2, or a fence in
+                              another diagram language (plantuml, dot, ditaa).
+  DIAGRAM_TOO_LONG         — a mermaid block of more than MAX_DIAGRAM_LINES lines.
+                              The generated folders (GENERATED_DOC_DIRS) are exempt.
+  DEFENSIVE_HEADING        — under docs/diataxis/explanation/ only: a heading of any
+                              level (# to ######) that starts "Why" or ends in `?`.
+  RUST_TYPE_IN_PROSE       — a backtick span outside fences that spells a Rust
+                              type (`Option<String>`) or a variant payload
+                              (`Variant(String)`).
 
 Route rule (runs on every `docs/**/*.md` and `.agents/skills/**/SKILL.md`):
 
@@ -80,8 +94,6 @@ DOC anchor rules (applied to src/**/*.rs, tests/**/*.rs, *.toml):
                                   organised by fixture weight.
   TEST_FILES_ANCHOR_FORBIDDEN    — any `tests/**/*.rs` carrying a
                                   `[DOC: ...]` line.
-  TEST_SUPPORT_SUMMARY_REQUIRED  — `src/test_support/*.rs` line 1 is missing
-                                  or empty `//! <summary>`.
 
 The validator does NOT support the `— section "..."` suffix form. Anchors are
 path-only. Anchors are scanned unconditionally — there is no opt-out flag.
@@ -120,7 +132,6 @@ SECTION_TOKEN = re.compile(r"§[\w\"]+(?:\s+[\w\-\"]+)*")
 # via the same inside-docs_root check as MARKDOWN_LINK.
 LINE_MD_TOKEN = re.compile(r"[A-Za-z0-9_./-]+\.md")
 
-FENCE_DELIMITER = re.compile(r"^\s*(```|~~~)")
 
 # Backticked `path:line` citation: `foo.rs:123`, `foo.rs:12-14`, `foo.rs:12,15`.
 LINE_CITATION = re.compile(
@@ -136,6 +147,25 @@ SOURCE_PATH_TOKEN = re.compile(
 )
 
 FRONTMATTER_DELIMITER = re.compile(r"^---\s*$")
+
+FENCE_OPEN = re.compile(r"^\s*(```|~~~)\s*([\w+-]*)")
+
+SPEC_SCENARIO_CITATION = re.compile(r"(?i)\bscenario\s+\d+\.\d+")
+
+DEFENSIVE_HEADING = re.compile(r"^#{1,6}\s+Why\b")
+HEADING_LINE = re.compile(r"^#{1,6}\s+\S")
+
+# A generic type (`Option<String>`) or a variant payload (`Variant(String)`) in a backtick span.
+RUST_TYPE_SPAN = re.compile(r"[A-Z]\w*<.+>|\w+\((?:String|bool|u\d+|i\d+|usize)\)")
+
+MERMAID_KINDS: frozenset[str] = frozenset(
+    {"flowchart", "graph", "sequenceDiagram", "stateDiagram-v2"}
+)
+
+# One diagram fits on one screen.
+MAX_DIAGRAM_LINES = 40
+
+FOREIGN_DIAGRAM_LANGUAGES: frozenset[str] = frozenset({"plantuml", "dot", "ditaa"})
 
 # An anchor in any form, so a malformed or suffix-form anchor in test_support or tests still shows.
 # Anchored to line start (after an optional comment prefix) so a format string or prose
@@ -189,16 +219,7 @@ ROOT_DOCS: tuple[str, ...] = (
     "VISION.md",
 )
 
-# Auto-generated docs exempt from LINE_CITATION. Their line numbers are emitted
-# from the current source by the generator, and the full gate regenerates them
-# (a `--no-fmt` run checks them instead) — the citation cannot rot between
-# generation and commit.
-# Paths are relative to docs/diataxis/.
-GENERATED_DOC_PATHS: set[str] = {
-    "reference/coding_standards/guardrails.md",  # generate_guardrails_doc.py
-}
-
-# Folders of generated docs, with the same exemptions as GENERATED_DOC_PATHS. The check.py of a
+# Folders of generated docs, exempt from LINE_CITATION. The check.py of a
 # verify skill writes them from its TLA+ model (`.agents/skills/verify-*/diagrams/diagrams.toml`).
 GENERATED_DOC_DIRS: tuple[str, ...] = (
     "reference/diagrams/",  # .agents/skills/verify-gate/check.py
@@ -210,7 +231,7 @@ def is_generated_doc(rel: Path | None) -> bool:
     if rel is None:
         return False
     path = rel.as_posix()
-    return path in GENERATED_DOC_PATHS or path.startswith(GENERATED_DOC_DIRS)
+    return path.startswith(GENERATED_DOC_DIRS)
 
 # Standard dir names. docs/diataxis/ uses reference/explanation/how-to/
 # (and tutorials/ once content earns it).
@@ -601,15 +622,10 @@ def check_standard_body_references(report: FileReport, docs_root: Path) -> None:
             for v in report.violations
         )
 
-    in_fence = False
-    for lineno, line in enumerate(lines, start=1):
+    prose, _ = split_fences(text)
+    for lineno, line in prose:
         if lineno >= body_end_lineno:
             break
-        if FENCE_DELIMITER.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
 
         for match in MARKDOWN_LINK.finditer(line):
             target = match.group(1).strip()
@@ -712,13 +728,8 @@ def check_line_citations(report: FileReport, docs_root: Path) -> None:
     if text is None:
         return
 
-    in_fence = False
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        if FENCE_DELIMITER.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
+    prose, _ = split_fences(text)
+    for lineno, line in prose:
         for match in LINE_CITATION.finditer(line):
             citation = match.group(0)[1:-1]  # strip the backticks
             report.violations.append(
@@ -729,6 +740,161 @@ def check_line_citations(report: FileReport, docs_root: Path) -> None:
                     f"stale; cite the symbol instead",
                 )
             )
+
+
+class Fence(NamedTuple):
+    """A fenced block: the 1-based line of its opening fence, its marker, its language and its body lines."""
+
+    lineno: int
+    marker: str
+    language: str
+    body: list[str]
+
+
+def split_fences(text: str) -> tuple[list[tuple[int, str]], list[Fence]]:
+    """Split `text` into its prose lines, as (lineno, line), and its fenced blocks.
+
+    A fence opens on a line that starts with ``` or ~~~, with an optional language.
+    It closes only on a bare line of the same marker. Any other line inside it,
+    such as a ```rust line in a ``` block, is body. Every check that needs to
+    tell prose from code reads this split, so a line is prose for all of them or for none.
+    """
+    prose: list[tuple[int, str]] = []
+    fences: list[Fence] = []
+    current: Fence | None = None
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        opening = FENCE_OPEN.match(line)
+        if current is None:
+            if opening:
+                current = Fence(lineno, opening.group(1), opening.group(2), [])
+            else:
+                prose.append((lineno, line))
+        elif opening and opening.group(1) == current.marker and not opening.group(2):
+            fences.append(current)
+            current = None
+        else:
+            current.body.append(line)
+    if current is not None:
+        fences.append(current)
+    return prose, fences
+
+
+def check_spec_scenario_citations(report: FileReport) -> None:
+    """A Diátaxis doc cites no spec scenario number: the spec renumbers, the doc goes stale."""
+    text = read_text(report)
+    if text is None:
+        return
+    prose, _ = split_fences(text)
+    for lineno, line in prose:
+        for match in SPEC_SCENARIO_CITATION.finditer(line):
+            report.violations.append(
+                Violation(
+                    ERROR,
+                    "SPEC_SCENARIO_CITATION",
+                    f"Line {lineno}: `{match.group(0)}` cites a spec scenario number; "
+                    f"state the behaviour instead",
+                )
+            )
+
+
+def mermaid_kind(body: list[str]) -> str:
+    """The first keyword of a mermaid block, after an optional `---` config block."""
+    lines = iter(body)
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("%%"):
+            continue
+        if FRONTMATTER_DELIMITER.match(stripped):
+            for inner in lines:
+                if FRONTMATTER_DELIMITER.match(inner.strip()):
+                    break
+            continue
+        return stripped.split()[0]
+    return ""
+
+
+def check_diagrams(report: FileReport, docs_root: Path) -> None:
+    """DIAGRAM_KIND and DIAGRAM_TOO_LONG: Mermaid only, in four kinds, one screen each."""
+    text = read_text(report)
+    if text is None:
+        return
+    generated = is_generated_doc(relative_to(report.path, docs_root))
+    _, fences = split_fences(text)
+    for fence in fences:
+        if fence.language in FOREIGN_DIAGRAM_LANGUAGES:
+            report.violations.append(
+                Violation(
+                    ERROR,
+                    "DIAGRAM_KIND",
+                    f"Line {fence.lineno}: `{fence.language}` diagram; draw it in Mermaid instead",
+                )
+            )
+            continue
+        if fence.language != "mermaid":
+            continue
+        kind = mermaid_kind(fence.body)
+        if kind not in MERMAID_KINDS:
+            allowed = ", ".join(sorted(MERMAID_KINDS))
+            report.violations.append(
+                Violation(
+                    ERROR,
+                    "DIAGRAM_KIND",
+                    f"Line {fence.lineno}: mermaid kind `{kind or '(none)'}` is not allowed; "
+                    f"use one of {allowed}",
+                )
+            )
+        if not generated and len(fence.body) > MAX_DIAGRAM_LINES:
+            report.violations.append(
+                Violation(
+                    ERROR,
+                    "DIAGRAM_TOO_LONG",
+                    f"Line {fence.lineno}: mermaid block has {len(fence.body)} lines, "
+                    f"more than {MAX_DIAGRAM_LINES}; split it into one diagram per cluster",
+                )
+            )
+
+
+def check_explanation_headings(report: FileReport, docs_root: Path) -> None:
+    """An Explanation heading of any level (# to ######) names what it explains, not a defence ("Why X?")."""
+    rel = relative_to(report.path, docs_root)
+    if rel is None or rel.parts[0] != "explanation":
+        return
+    text = read_text(report)
+    if text is None:
+        return
+    prose, _ = split_fences(text)
+    for lineno, line in prose:
+        if not HEADING_LINE.match(line):
+            continue
+        heading = line.rstrip()
+        if DEFENSIVE_HEADING.match(heading) or heading.endswith("?"):
+            report.violations.append(
+                Violation(
+                    ERROR,
+                    "DEFENSIVE_HEADING",
+                    f"Line {lineno}: heading `{heading.lstrip('#').strip()}` is a defence; "
+                    f"name the section by what it explains (\"How X works\")",
+                )
+            )
+
+
+def check_rust_types_in_prose(report: FileReport) -> None:
+    """Prose names a seam, not a Rust type or a variant payload."""
+    text = read_text(report)
+    if text is None:
+        return
+    prose, _ = split_fences(text)
+    for lineno, line in prose:
+        for span in BACKTICK_SPAN.finditer(line):
+            if RUST_TYPE_SPAN.search(span.group(1)):
+                report.violations.append(
+                    Violation(
+                        ERROR,
+                        "RUST_TYPE_IN_PROSE",
+                        f"Line {lineno}: `{span.group(1)}` spells a Rust type; "
+                        f"name the thing in words or by its bare name",
+                    )
+                )
 
 
 def check_source_paths(report: FileReport, engine_root: Path) -> None:
@@ -754,13 +920,8 @@ def check_source_paths(report: FileReport, engine_root: Path) -> None:
     if text is None:
         return
 
-    in_fence = False
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        if FENCE_DELIMITER.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
+    prose, _ = split_fences(text)
+    for lineno, line in prose:
         for span in BACKTICK_SPAN.finditer(line):
             inner = span.group(1)
             if any(char in inner for char in ":*<>{}\u2026"):
@@ -939,8 +1100,8 @@ def check_doc_anchors(report: FileReport, path: Path, engine_root: Path) -> None
 
 
 def check_test_support_rules(report: FileReport, path: Path, engine_root: Path) -> None:
-    """Emit TEST_SUPPORT_ANCHOR_FORBIDDEN / TEST_FILES_ANCHOR_FORBIDDEN /
-    TEST_SUPPORT_SUMMARY_REQUIRED for src/test_support/*.rs and tests/**/*.rs.
+    """Emit TEST_SUPPORT_ANCHOR_FORBIDDEN / TEST_FILES_ANCHOR_FORBIDDEN
+    for src/test_support/*.rs and tests/**/*.rs.
     """
     rel = relative_to(path, engine_root)
     if rel is None:
@@ -951,10 +1112,6 @@ def check_test_support_rules(report: FileReport, path: Path, engine_root: Path) 
     is_test_file = parts[:1] == ("tests",)
     if not (is_test_support or is_test_file):
         return
-
-    # Mirror the Rust guardrail's MODULE_DOC_EXEMPTIONS: lib.rs/main.rs/mod.rs
-    # are module-declaration files, not source files that need a summary.
-    is_module_decl = path.name in {"lib.rs", "main.rs", "mod.rs"}
 
     text = read_text(report)
     if text is None:
@@ -974,27 +1131,6 @@ def check_test_support_rules(report: FileReport, path: Path, engine_root: Path) 
                     f"Line {lineno}: `{rule}`: this file must not carry a `[DOC: ...]` line ({rel})",
                 )
             )
-
-    if is_test_support and not is_module_decl:
-        lines = text.splitlines()
-        if not lines or not lines[0].strip().startswith("//!"):
-            report.violations.append(
-                Violation(
-                    ERROR,
-                    "TEST_SUPPORT_SUMMARY_REQUIRED",
-                    f"Line 1: `src/test_support/*.rs` must start with a `//! <summary>` line ({rel})",
-                )
-            )
-        else:
-            after = lines[0].strip()[3:].strip()
-            if not after:
-                report.violations.append(
-                    Violation(
-                        ERROR,
-                        "TEST_SUPPORT_SUMMARY_REQUIRED",
-                        f"Line 1: `src/test_support/*.rs` line 1 is an empty `//!`; must be a `//! <summary>` line ({rel})",
-                    )
-                )
 
 
 def load_route_table(engine_root: Path) -> list[list[str]] | None:
@@ -1128,6 +1264,10 @@ def scan_file(
     check_standard_body_references(report, docs_root)
     check_line_citations(report, docs_root)
     check_source_paths(report, engine_root)
+    check_spec_scenario_citations(report)
+    check_diagrams(report, docs_root)
+    check_explanation_headings(report, docs_root)
+    check_rust_types_in_prose(report)
 
     check_diataxis_frontmatter(report)
 

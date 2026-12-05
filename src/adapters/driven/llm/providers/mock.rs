@@ -1,7 +1,6 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! Mock LLM provider for testing
 
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crate::adapters::driven::utils::mock::{extract_player_input, first_user_line, request_json};
 use crate::error::{EngineError, NarrationFailure};
@@ -13,10 +12,6 @@ use crate::domain::model::prompt_part::PromptPart;
 #[derive(Default)]
 pub struct MockBackend {
     pub(crate) should_fail: AtomicBool,
-    pub(crate) fail_first_n: AtomicU32,
-    pub(crate) should_return_empty: AtomicBool,
-    pub(crate) trigger_narration_should_fail: AtomicBool,
-    pub(crate) per_call_narrations: Vec<String>,
     pub(crate) per_call_prompt_responses: Vec<String>,
     pub(crate) call_index: AtomicUsize,
     /// The model this mock stands in for. `None` reports the bare `"mock"`.
@@ -35,27 +30,6 @@ impl MockBackend {
 
     pub fn with_fail(mut self) -> Self {
         self.should_fail = AtomicBool::new(true);
-        self
-    }
-
-    /// Trigger and quantifier calls never consume this failure budget.
-    pub fn with_fail_first_n(mut self, n: u32) -> Self {
-        self.fail_first_n = AtomicU32::new(n);
-        self
-    }
-
-    pub fn with_empty_response(mut self) -> Self {
-        self.should_return_empty = AtomicBool::new(true);
-        self
-    }
-
-    pub fn with_trigger_narration_fail(mut self) -> Self {
-        self.trigger_narration_should_fail = AtomicBool::new(true);
-        self
-    }
-
-    pub fn with_narrations(mut self, v: Vec<String>) -> Self {
-        self.per_call_narrations = v;
         self
     }
 
@@ -90,10 +64,6 @@ impl MockBackend {
     }
 
     fn guard(&self) -> Result<(), EngineError> {
-        if self.fail_first_n.load(Ordering::SeqCst) > 0 {
-            self.fail_first_n.fetch_sub(1, Ordering::SeqCst);
-            return Err(self.make_error());
-        }
         if self.should_fail.load(Ordering::SeqCst) {
             return Err(self.make_error());
         }
@@ -121,23 +91,10 @@ impl LlmProvider for MockBackend {
 
         if is_narration {
             self.guard().map_err(LlmCallFailure::from)?;
-            if self.should_return_empty.load(Ordering::SeqCst) {
-                return Ok(self.make_result(agent_name, prompt, String::new()));
-            }
-            if !self.per_call_narrations.is_empty() {
-                let idx = self.call_index.fetch_add(1, Ordering::SeqCst);
-                return Ok(self.make_result(
-                    agent_name,
-                    prompt,
-                    self.per_call_narrations[idx % self.per_call_narrations.len()].clone(),
-                ));
-            }
             let input = extract_player_input(prompt).unwrap_or_else(|| first_user_line(prompt));
             Ok(self.make_result(agent_name, prompt, format!("[MockNarration] {input}")))
         } else {
-            if self.should_fail.load(Ordering::SeqCst)
-                || self.trigger_narration_should_fail.load(Ordering::SeqCst)
-            {
+            if self.should_fail.load(Ordering::SeqCst) {
                 return Err(EngineError::Narration(NarrationFailure::Generation {
                     stage: "mock_trigger",
                     reason: "configured_failure",

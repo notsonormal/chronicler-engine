@@ -1,5 +1,3 @@
-//! Stub-browser sweeps of the server's markup. Each form with typed input renders one slot. No other element but the report container of the notice holds a slot. Each control that opens the dialog renders an id. Tagged against `docs/specs/browser_screen.md`.
-
 use std::time::Duration;
 
 use super::support::{dialog_is_open, eval_string, open_section, wait_until_dialog_closed, StubRunner};

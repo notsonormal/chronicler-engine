@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Agent hooks: the hook traits and the AgentRunner
 
 pub mod memory;
 pub mod options;

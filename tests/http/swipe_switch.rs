@@ -1,5 +1,3 @@
-//! HTTP E2E tests for switching swipes (POST /message/:id/swipe/:index).
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;

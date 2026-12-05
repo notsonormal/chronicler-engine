@@ -1,5 +1,3 @@
-//! Rendered-HTML assertions shared by the http test binary.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;

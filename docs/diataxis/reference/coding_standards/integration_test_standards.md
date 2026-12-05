@@ -19,7 +19,7 @@ in production.
 - Read state through `state.game_view_query`. Take the Game through
   `test_support::active_game_of(&state)`.
 - Injected `JobDeps` are rebound to the builder's storage. Pass the same
-  `Arc<Storage>` through `.storage(...)` when the test changes storage that the
+  shared `Storage` through `.storage(...)` when the test changes storage that the
   Job reads.
 - A test that seeds its own storage and skips the builder's seeding names the
   active Game: `.skip_seeding(true).active_game(game_id)`.
@@ -88,9 +88,9 @@ concurrent runs give a transient "disk I/O error".
 
 **Exemplar.** `tests/bootstrap/run_branches.rs`.
 
-## Pattern 7 — Arch-lint rule self-tests
+## Pattern 7 — Guardrail walker self-tests
 
-**Purpose.** Test an arch-lint rule function with paired cases. One source string
+**Purpose.** Test a guardrail walker (a `check_*` function) with paired cases. One source string
 violates the rule, and the case states the violation count and message fragment.
 One source string does not violate the rule, and the case states an empty set. The rules and their self-tests live in
 `tests/infrastructure/guardrails/`.
@@ -163,13 +163,7 @@ That check gives the reason. **Check:** review-only.
 
 ## Cross-cutting rules
 
-### 1 — `SettingsTestGuard`
-
-Every HTTP test that changes settings (settings, connections, prompt presets)
-starts with `let _guard = SettingsTestGuard::new();`. A read-only test does not
-need it.
-
-### 2 — Port locks under `/tmp`
+### 1 — Port locks under `/tmp`
 
 `get_available_port(min, max)` (`tests/test_utils/server.rs`) claims a port in
 3010–3050 with a lock file under `/tmp/chronicler_test_ports/`. The lock
@@ -177,7 +171,7 @@ directory stays under `/tmp`, not `target/`, so that a concurrent `cargo build`
 cannot see stale locks. A test that binds an OS-assigned port (`127.0.0.1:0`)
 stays out of the range.
 
-### 3 — Mock connections go in over HTTP
+### 2 — Mock connections go in over HTTP
 
 `TestServer::new_with_mock` adds a Mock connection through `/connections/add`
 and points the narrator and the quantifier at it. It does not write the SQLite
@@ -185,12 +179,12 @@ file, because the engine holds that file for its lifetime and `DbPool::new`
 replays migrations on open. Use `TestServer::new` when the test needs real
 env-var configuration.
 
-### 4 — Debug a browser test
+### 3 — Debug a browser test
 
 `HEADED=1 SLOW_MO=500 python build.py test-pattern <name>` runs one browser test
 in a visible window. Both variables default off.
 
-### 5 — Failure diagnostics
+### 4 — Failure diagnostics
 
 `capture_failure_state` writes a screenshot to `tmp/screenshots/` and a DOM dump
 and engine log tails to `tmp/test_diagnostics/`. A wait helper that asserts a
@@ -206,9 +200,9 @@ capture. `tests/test_utils/wait.rs` holds the list.
   `empty_sqlite_storage()` (Pattern 3).
 - A router-only HTTP assertion → `default_app()` / `.build()` (Pattern 4).
 
-`build_service_with_storage()` returns the `AppState` and the exact
-`Arc<Storage>` that the Jobs hold, so a test can assert through the reads of the
-application and still seed storage directly.
+`build_service_with_storage()` returns the `AppState` and the shared `Storage`
+that the Jobs hold. So a test can assert through the reads of the application and
+still seed storage directly.
 
 ### 7 — The scripted model
 
@@ -246,4 +240,3 @@ out of the scenario or the unit test that sees it.
 ## Document References
 
 - `tests/STRATEGY.md` — the tiers, the unit-test rules, and the placement rule.
-- `tests/AGENTS.md` — the structure index of the integration test tree.

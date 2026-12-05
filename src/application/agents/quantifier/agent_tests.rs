@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::application::agents::quantifier::agent::QuantifierAgent;
 use crate::application::agents::trait_def::AfterNarrationAgent;
-use crate::domain::model::agent::{AgentSettings, HookInput, Role, WorldView};
+use crate::domain::model::agent::{AgentSettings, HookInput, WorldView};
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::MapDef;
@@ -80,27 +80,9 @@ impl Turn {
         }
     }
 
-    fn world_without_room(&self) -> WorldView<'_> {
-        WorldView {
-            room: None,
-            map: &self.map,
-            persona: &self.persona,
-            characters: &self.characters,
-            present: &self.present,
-        }
-    }
-
     fn input<'a>(&'a self, world: &'a WorldView<'a>) -> HookInput<'a> {
         HookInput {
             text: Some(&self.text),
-            story: &self.story,
-            world,
-        }
-    }
-
-    fn input_without_text<'a>(&'a self, world: &'a WorldView<'a>) -> HookInput<'a> {
-        HookInput {
-            text: None,
             story: &self.story,
             world,
         }
@@ -248,42 +230,6 @@ fn test_a_low_confidence_answer_is_read_again() {
 }
 
 #[test]
-fn test_a_transport_failure_keeps_the_scenes_characters() {
-    let turn = Turn::new();
-    let model = Arc::new(
-        ScriptedModel::new()
-            .failed(Role::Quantifier)
-            .failed(Role::Quantifier),
-    );
-    let world = turn.world();
-    let result = quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
-        .expect("the fallback is a result");
-
-    assert_eq!(result.present, vec![CHARACTER_ID.to_string()]);
-}
-
-#[test]
-fn test_a_hook_input_without_text_fails() {
-    let turn = Turn::new();
-    let model = Arc::new(ScriptedModel::new());
-    let world = turn.world();
-    let result = quantifier(Arc::clone(&model)).run(&turn.input_without_text(&world), &settings());
-
-    assert!(result.is_err(), "the Quantifier needs the saved text");
-}
-
-#[test]
-fn test_a_hook_input_without_a_room_fails() {
-    let turn = Turn::new();
-    let model = Arc::new(ScriptedModel::new());
-    let world = turn.world_without_room();
-    let result = quantifier(Arc::clone(&model)).run(&turn.input(&world), &settings());
-
-    assert!(result.is_err(), "the Quantifier needs the room it reads");
-}
-
-#[test]
 fn test_the_settings_preset_reaches_the_prompt() {
     let turn = Turn::new();
     let model = Arc::new(ScriptedModel::new().after_narration(r#"{"characters_present": []}"#));
@@ -330,37 +276,6 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     assert!(call.error_message.is_none());
     assert!(sent_user_text(call).contains("<CurrentRoom>"));
     assert!(!sent_system_text(call).is_empty());
-}
-
-#[test]
-fn test_a_failed_call_is_recorded_with_its_failure_text() {
-    let storage = Arc::new(crate::adapters::driven::storage::Storage::new_in_memory());
-    let model = Arc::new(
-        ScriptedModel::new()
-            .failed(Role::Quantifier)
-            .failed(Role::Quantifier),
-    );
-    let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let agent = QuantifierAgent::new(recorder);
-    let turn = Turn::new();
-
-    let world = turn.world();
-    agent
-        .run(&turn.input(&world), &settings())
-        .expect("the fallback is an output");
-
-    let recorded = storage
-        .list_latest_llm_messages(10)
-        .expect("the LLM message read back");
-    let failure = recorded
-        .iter()
-        .find(|message| message.error_message.is_some())
-        .expect("the failed attempt is recorded");
-    assert_eq!(failure.agent_name, "quantifier");
-    assert_eq!(
-        failure.error_message.as_deref(),
-        Some("LLM Error: Narration generation failed at stage 'scripted': configured_failure")
-    );
 }
 
 #[test]

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! Game state and Game management
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

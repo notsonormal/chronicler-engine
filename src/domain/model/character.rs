@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Character sheet data and Character card definitions
 
 use serde::{Deserialize, Serialize};
 

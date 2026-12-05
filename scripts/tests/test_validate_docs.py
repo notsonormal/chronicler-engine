@@ -197,11 +197,11 @@ class TestLineCitations(unittest.TestCase):
         )
         self.assertEqual(fix.scan(path), [])
 
-    def test_generated_doc_exempt(self) -> None:
+    def test_an_inner_language_fence_line_does_not_close_the_block(self) -> None:
         fix = _LineCitationFixture()
         path = fix.write(
-            "reference/coding_standards/guardrails.md",
-            "| rule | `tests/infrastructure/guardrails/enums.rs:69` |\n",
+            "reference/foo.md",
+            "```\n```rust\nsee `src/bar.rs:42`\n```\n",
         )
         self.assertEqual(fix.scan(path), [])
 
@@ -286,14 +286,6 @@ class TestSourcePaths(unittest.TestCase):
         fix = _SourcePathFixture()
         path = fix.write_doc(
             "explanation/foo.md", "Runtime file `data/chronicler.db`.\n"
-        )
-        self.assertEqual(fix.scan(path), [])
-
-    def test_generated_doc_exempt(self) -> None:
-        fix = _SourcePathFixture()
-        path = fix.write_doc(
-            "reference/coding_standards/guardrails.md",
-            "See `src/gone.rs`.\n",
         )
         self.assertEqual(fix.scan(path), [])
 
@@ -387,16 +379,10 @@ class TestDocAnchors(unittest.TestCase):
         rules = {v.rule for v in fix.scan(path)}
         self.assertEqual(rules, {"TEST_SUPPORT_ANCHOR_FORBIDDEN"})
 
-    def test_fixture_g_test_support_clean_summary(self) -> None:
+    def test_fixture_g_test_support_file_without_a_header_is_clean(self) -> None:
         fix = _AnchorFixture()
-        path = fix.write_test_support_file("x.rs", "//! Test helper summary.\n")
+        path = fix.write_test_support_file("x.rs", "use std::fmt;\n")
         self.assertEqual(fix.scan(path), [])
-
-    def test_fixture_h_test_support_empty_summary_required(self) -> None:
-        fix = _AnchorFixture()
-        path = fix.write_test_support_file("x.rs", "//!\n")
-        rules = {v.rule for v in fix.scan(path)}
-        self.assertEqual(rules, {"TEST_SUPPORT_SUMMARY_REQUIRED"})
 
     def test_fixture_i_tests_file_anchor_forbidden(self) -> None:
         fix = _AnchorFixture()
@@ -442,7 +428,6 @@ class TestDocAnchors(unittest.TestCase):
                     "BROKEN_DOC_ANCHOR",
                     "TEST_SUPPORT_ANCHOR_FORBIDDEN",
                     "TEST_FILES_ANCHOR_FORBIDDEN",
-                    "TEST_SUPPORT_SUMMARY_REQUIRED",
                 }
             )
         self.assertEqual(
@@ -598,6 +583,220 @@ class TestRouteCheck(unittest.TestCase):
         self.assertTrue(vd.route_is_listed("/screen", routes))
         self.assertFalse(vd.route_is_listed("/status/generating", routes))
 
+
+
+class _ProseRuleFixture:
+    """Builds a synthetic docs/diataxis tree and runs one prose-rule check on a doc."""
+
+    def __init__(self) -> None:
+        self.docs_root = Path(tempfile.mkdtemp(prefix="prose-rule-")) / "docs" / "diataxis"
+        self.docs_root.mkdir(parents=True)
+
+    def write(self, rel: str, text: str) -> Path:
+        path = self.docs_root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def scenarios(self, path: Path) -> list[vd.Violation]:
+        report = vd.FileReport(path)
+        vd.check_spec_scenario_citations(report)
+        return report.violations
+
+    def diagrams(self, path: Path) -> list[vd.Violation]:
+        report = vd.FileReport(path)
+        vd.check_diagrams(report, self.docs_root)
+        return report.violations
+
+    def headings(self, path: Path) -> list[vd.Violation]:
+        report = vd.FileReport(path)
+        vd.check_explanation_headings(report, self.docs_root)
+        return report.violations
+
+    def rust_types(self, path: Path) -> list[vd.Violation]:
+        report = vd.FileReport(path)
+        vd.check_rust_types_in_prose(report)
+        return report.violations
+
+
+def _mermaid(*lines: str) -> str:
+    return "```mermaid\n" + "\n".join(lines) + "\n```\n"
+
+
+class TestScanFileRunsTheProseRules(unittest.TestCase):
+    """The whole-file scan runs every prose rule, not only the rule functions alone."""
+
+    def test_scan_file_reports_each_prose_rule(self) -> None:
+        fix = _ProseRuleFixture()
+        body = (
+            "---\ndiataxis: explanation\ntitle: Foo\n---\n\n"
+            "## Why foo?\n\nScenario 3.2 passes the `Arc<Storage>` in.\n\n"
+            + _mermaid("erDiagram", "  A ||--o{ B : has")
+            + _mermaid("flowchart TD", *[f"  N{i} --> N{i + 1}" for i in range(vd.MAX_DIAGRAM_LINES)])
+        )
+        path = fix.write("explanation/foo.md", body)
+        report = vd.scan_file(path, fix.docs_root.parent.parent)
+        rules = {v.rule for v in report.violations}
+        for rule in (
+            "SPEC_SCENARIO_CITATION",
+            "DIAGRAM_KIND",
+            "DIAGRAM_TOO_LONG",
+            "DEFENSIVE_HEADING",
+            "RUST_TYPE_IN_PROSE",
+        ):
+            self.assertIn(rule, rules, report.violations)
+
+
+class TestSpecScenarioCitation(unittest.TestCase):
+    """SPEC_SCENARIO_CITATION: prose cites no spec scenario number."""
+
+    def test_flags_a_scenario_number(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/foo.md", "The rule is pinned by Scenario 3.2 of the spec.\n")
+        violations = fix.scenarios(path)
+        self.assertEqual([v.rule for v in violations], ["SPEC_SCENARIO_CITATION"])
+        self.assertIn("Line 1", violations[0].message)
+
+    def test_flags_lowercase(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/foo.md", "See scenario 10.4.\n")
+        self.assertEqual(len(fix.scenarios(path)), 1)
+
+    def test_a_fenced_block_is_exempt(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/foo.md", "```\nScenario 3.2\n```\n")
+        self.assertEqual(fix.scenarios(path), [])
+
+    def test_scenario_without_a_number_passes(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/foo.md", "A scenario of the spec, version 3.2.\n")
+        self.assertEqual(fix.scenarios(path), [])
+
+
+class TestDiagramKind(unittest.TestCase):
+    """DIAGRAM_KIND: a Mermaid block opens with one of four kinds, and no other diagram language."""
+
+    def test_flags_er_diagram(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/foo.md", _mermaid("erDiagram", "  A ||--o{ B : has"))
+        violations = fix.diagrams(path)
+        self.assertEqual([v.rule for v in violations], ["DIAGRAM_KIND"])
+        self.assertIn("erDiagram", violations[0].message)
+
+    def test_allowed_kinds_pass(self) -> None:
+        fix = _ProseRuleFixture()
+        for kind in ("flowchart TD", "graph LR", "sequenceDiagram", "stateDiagram-v2"):
+            path = fix.write("reference/foo.md", _mermaid(kind, "  A --> B"))
+            self.assertEqual(fix.diagrams(path), [], kind)
+
+    def test_a_config_block_before_the_keyword_is_skipped(self) -> None:
+        fix = _ProseRuleFixture()
+        ok = fix.write("reference/ok.md", _mermaid("---", "title: T", "---", "flowchart TD", "  A --> B"))
+        self.assertEqual(fix.diagrams(ok), [])
+        bad = fix.write("reference/bad.md", _mermaid("---", "title: T", "---", "erDiagram"))
+        self.assertEqual([v.rule for v in fix.diagrams(bad)], ["DIAGRAM_KIND"])
+
+    def test_flags_other_diagram_languages(self) -> None:
+        fix = _ProseRuleFixture()
+        for language in ("plantuml", "dot", "ditaa"):
+            path = fix.write("reference/foo.md", f"```{language}\nA -> B\n```\n")
+            self.assertEqual([v.rule for v in fix.diagrams(path)], ["DIAGRAM_KIND"], language)
+
+    def test_other_code_fences_are_ignored(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/foo.md", "```rust\nfn main() {}\n```\n")
+        self.assertEqual(fix.diagrams(path), [])
+
+
+class TestDiagramTooLong(unittest.TestCase):
+    """DIAGRAM_TOO_LONG: a Mermaid block fits on one screen; generated folders are exempt."""
+
+    @staticmethod
+    def _block(body_lines: int) -> str:
+        return _mermaid("flowchart TD", *[f"  A{i} --> B{i}" for i in range(body_lines - 1)])
+
+    def test_flags_a_long_block(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("explanation/foo.md", self._block(vd.MAX_DIAGRAM_LINES + 1))
+        violations = fix.diagrams(path)
+        self.assertEqual([v.rule for v in violations], ["DIAGRAM_TOO_LONG"])
+        self.assertIn("41 lines", violations[0].message)
+
+    def test_a_block_at_the_limit_passes(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("explanation/foo.md", self._block(vd.MAX_DIAGRAM_LINES))
+        self.assertEqual(fix.diagrams(path), [])
+
+    def test_the_generated_diagrams_folder_is_exempt(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/diagrams/job_life.md", self._block(vd.MAX_DIAGRAM_LINES + 30))
+        self.assertEqual(fix.diagrams(path), [])
+
+
+class TestDefensiveHeading(unittest.TestCase):
+    """DEFENSIVE_HEADING: an Explanation heading names what it explains, not a defence."""
+
+    def test_flags_a_why_heading(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("explanation/foo.md", "# Title\n\n## Why the Job owns the gate\n")
+        violations = fix.headings(path)
+        self.assertEqual([v.rule for v in violations], ["DEFENSIVE_HEADING"])
+        self.assertIn("Line 3", violations[0].message)
+
+    def test_flags_a_why_heading_of_level_one(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("explanation/foo.md", "# Why the Job owns the gate\n")
+        self.assertEqual([v.rule for v in fix.headings(path)], ["DEFENSIVE_HEADING"])
+
+    def test_flags_a_question_heading(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("explanation/foo.md", "### Is the gate global?\n")
+        self.assertEqual(len(fix.headings(path)), 1)
+
+    def test_a_how_heading_passes(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("explanation/foo.md", "## How the gate works\n\nWhy it works is told here?\n")
+        self.assertEqual(fix.headings(path), [])
+
+    def test_a_reference_doc_is_not_checked(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/foo.md", "## Why this table\n")
+        self.assertEqual(fix.headings(path), [])
+
+    def test_a_comment_in_a_fence_is_not_a_heading(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("explanation/foo.md", "```bash\n## Why not?\n```\n")
+        self.assertEqual(fix.headings(path), [])
+
+
+class TestRustTypeInProse(unittest.TestCase):
+    """RUST_TYPE_IN_PROSE: a backtick span names no Rust type and no variant payload."""
+
+    def test_flags_a_generic_type(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/foo.md", "Pass the `Arc<Storage>` in.\n")
+        violations = fix.rust_types(path)
+        self.assertEqual([v.rule for v in violations], ["RUST_TYPE_IN_PROSE"])
+        self.assertIn("Arc<Storage>", violations[0].message)
+
+    def test_flags_a_variant_payload(self) -> None:
+        fix = _ProseRuleFixture()
+        for span in ("Variant(String)", "Count(usize)", "Flag(bool)", "Id(u64)", "Delta(i32)"):
+            path = fix.write("reference/foo.md", f"The `{span}` form.\n")
+            self.assertEqual(len(fix.rust_types(path)), 1, span)
+
+    def test_bare_names_and_calls_pass(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write(
+            "reference/foo.md",
+            "See `Storage`, `Storage::get_settings` and `resolve_api_key()`.\n",
+        )
+        self.assertEqual(fix.rust_types(path), [])
+
+    def test_a_fenced_block_is_exempt(self) -> None:
+        fix = _ProseRuleFixture()
+        path = fix.write("reference/foo.md", "```rust\nlet a: Arc<Storage>;\n```\n")
+        self.assertEqual(fix.rust_types(path), [])
 
 
 class TestPathOption(unittest.TestCase):

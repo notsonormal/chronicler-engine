@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
-//! ApplicationError — the error envelope of the application services.
 
 use crate::application::generation::gate::NotAccepted;
 use crate::error::EngineError;

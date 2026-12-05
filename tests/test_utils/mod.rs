@@ -1,5 +1,3 @@
-//! Shared test utilities re-exported across all test binaries: `browser`, `convergence`, `screen`, `server`, `settings_guard`, `stub_request_layers`, `wait`, plus the `TEST_WORLD` / `TEST_PERSONA` constants.
-
 #![allow(dead_code)]
 
 pub mod browser;

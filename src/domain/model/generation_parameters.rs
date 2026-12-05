@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! The generation parameters of a preset, and the settings one model call carries
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

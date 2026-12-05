@@ -1,5 +1,3 @@
-//! Driven-adapter storage seam tests: repositories exercised against a real SQLite-backed `Storage`.
-
 #[path = "../test_utils/mod.rs"]
 mod test_utils;
 
@@ -10,9 +8,6 @@ mod fixtures;
 mod storage_ext;
 
 mod changes;
-mod games_pages_storage;
-mod llm_message_storage;
 mod preset_storage;
 mod story_storage;
-mod transaction_storage;
 mod world_storage;

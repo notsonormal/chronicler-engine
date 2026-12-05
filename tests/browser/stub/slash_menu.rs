@@ -1,5 +1,3 @@
-//! Stub-browser tests for the slash menu: the client-side command palette rendered from the shipped shell's `input` listener. Tagged against `docs/specs/browser_slash_menu.md`.
-
 // The palette is a document-level `input` listener plus `<body>` child on the
 // shipped shell, so the stub's only job is to serve `assets/index.html`.
 

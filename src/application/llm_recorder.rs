@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! LLM call orchestrator - owns the LLM message save + postprocessing
 
 use std::sync::Arc;
 

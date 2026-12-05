@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote, unquote
 
-from validate_docs import FENCE_DELIMITER, MARKDOWN_LINK, URI_SCHEMES
+from validate_docs import FENCE_OPEN, MARKDOWN_LINK, URI_SCHEMES
 
 IMAGE_LINK = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
 REFERENCE_DEFINITION = re.compile(r"^ {0,3}\[[^\]]+\]:[ \t]+(\S+)")
@@ -112,16 +112,19 @@ def lines_outside_fences(text: str) -> Iterator[TextLine]:
 
     A fence delimiter inside an HTML comment does not open or close a fence.
     """
-    in_fence = False
+    fence_marker: str | None = None
     in_comment = False
     offset = 0
     for lineno, line in enumerate(text.splitlines(keepends=True), start=1):
         line_start = offset
         offset += len(line)
-        if not in_comment and FENCE_DELIMITER.match(line):
-            in_fence = not in_fence
+        opening = None if in_comment else FENCE_OPEN.match(line)
+        if fence_marker is None and opening:
+            fence_marker = opening.group(1)
             continue
-        if in_fence:
+        if fence_marker is not None:
+            if opening and opening.group(1) == fence_marker and not opening.group(2):
+                fence_marker = None
             continue
         spans, in_comment = _visible_spans(line, in_comment)
         yield TextLine(lineno, line_start, line, spans)
@@ -261,11 +264,8 @@ def rewrite_backticked(
 
 
 def citing_files(root: Path) -> list[Path]:
-    """The files that cite `work/…` paths: `AGENTS.md`, `docs/**/*.md` and every file under `.agents/skills/`."""
-    files: set[Path] = set()
-    agents = root / "AGENTS.md"
-    if agents.is_file():
-        files.add(agents)
+    """The files that cite `work/…` paths: the root `*.md` files, `docs/**/*.md` and every file under `.agents/skills/`."""
+    files: set[Path] = set(path for path in root.glob("*.md") if path.is_file())
     files.update((root / "docs").rglob("*.md"))
     files.update(path for path in (root / ".agents" / "skills").rglob("*") if path.is_file())
     return sorted(files)

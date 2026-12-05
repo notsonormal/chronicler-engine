@@ -1,5 +1,3 @@
-//! Browser games-panel tests: per-game posture auto-save wiring guard. Tagged against `docs/specs/browser_games.md`.
-
 use super::*;
 
 /// The browser-only question: does the `change` event on a posture select

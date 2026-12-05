@@ -9,16 +9,16 @@ The engine is organised as a hexagon.
 
 ## Dependency Invariant
 
-- `domain/` + `application/` depend on port traits only.
-- Adapters implement port traits.
-- Only `bootstrap/` imports both port traits and adapter impls.
-- Driven-side port traits are owned by `application/ports/`.
+- `domain/` imports no adapter.
+- `application/` imports the port traits `LlmProvider` and `TextChecker`, and the concrete `Storage` in the files of `APPLICATION_STORAGE_IMPORTERS`.
+- Adapters implement the port traits. `application/ports/` owns them.
+- Only `bootstrap/` wires the adapter impls into the application.
 
-Enforced by `[[deny-scope-dep]]` in `arch-lint.toml`.
+`[[deny-scope-dep]]` rows in `arch-lint.toml` stop `domain/model` and `application` from importing the LLM and text-check adapters. They skip `_tests.rs` files.
 
 ## Storage Direct Access
 
-`Storage` is a concrete adapter with no port trait. Application code may call `Storage` directly when the call is part of the persistence boundary. Architectural review owns the discipline for which files sit on the boundary.
+`Storage` is a concrete struct with no port trait. Only the files of `APPLICATION_STORAGE_IMPORTERS` in `tests/infrastructure/guardrails/core_boundaries.rs` import it, each with its reason. The guardrail `check_application_storage_importers` fails any other application file.
 
 The record writes of a Game's story exist only on `Tx`, and only `GameWriter` opens a transaction of them (see *Who Owns What*).
 

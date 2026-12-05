@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Form field HTML builders.
 
 use crate::adapters::driving::http::utils::response::html_escape;
 

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! GameViewQuery — read-side queries that don't mutate game state.
 
 use std::sync::Arc;
 

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Games fragment handlers
 
 use std::str::FromStr;
 

@@ -1,5 +1,3 @@
-//! Stub-browser tests for the Autoplay control: the progress status and the action area while a run holds the Game. Tagged against `docs/specs/browser_autoplay.md`.
-
 use std::time::Duration;
 
 use chronicler_engine::domain::model::state::generation_status::Step;

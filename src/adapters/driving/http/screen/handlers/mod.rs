@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Screen route handlers.
 
 mod parts;
 mod screen;

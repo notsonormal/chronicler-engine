@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! Story memory writer implementation.
 
 use std::sync::Arc;
 

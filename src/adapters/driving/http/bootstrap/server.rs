@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Server implementation
 
 use std::net::{IpAddr, SocketAddr};
 use tokio::net::TcpListener;

@@ -16,6 +16,7 @@
    },
     "bash": {
       "*": "allow",
+      "git reset --hard": "deny",
       "timeout": {
         "action": "deny",
         "reason": "Do not use the timeout command. Set the timeout parameter of the bash tool instead"
@@ -43,7 +44,7 @@
       "find / *": {
         "action": "deny",
         "reason": "find / walks target/ (~10 GB) and hangs. Use rg (skips target/ via .gitignore) or find a subdirectory such as src/ or tests/"
-      }
+      }    
     }
   }
 }

@@ -1,7 +1,7 @@
 # Stop the role breaches with stop sequences
 
 Type: task (AFK)
-Status: closed
+Status: resolved
 Blocked by: 12
 
 ## Question

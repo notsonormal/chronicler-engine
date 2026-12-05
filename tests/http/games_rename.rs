@@ -1,5 +1,3 @@
-//! HTTP E2E tests for game rename (POST /games/:id/rename).
-
 use axum::{body::Body, http::Request, http::StatusCode};
 use tower::util::ServiceExt;
 

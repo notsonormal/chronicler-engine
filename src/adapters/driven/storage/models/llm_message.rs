@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! LLM message database model
 
 pub struct DbLlmMessage {
     pub id: i64,

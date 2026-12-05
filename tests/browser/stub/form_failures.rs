@@ -1,5 +1,3 @@
-//! Stub-browser tests for failed form requests. The form keeps its place. An invalid answer shows in its slot. A refusal or a failure shows in the notice. Tagged against `docs/specs/browser_dashboard.md`.
-
 use std::time::Duration;
 
 use super::*;

@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! The test pause point of the Autoplay loop: a hold that stops the loop before an accept
 
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};

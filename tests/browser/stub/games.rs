@@ -1,5 +1,3 @@
-//! Stub-browser tests for the Games panel: the keyboard-focus landing after a saved-game delete, and the pages of saved Games. Tagged against `docs/specs/browser_games.md`.
-
 use std::time::Duration;
 
 use chronicler_engine::domain::model::change::ChangeKind;

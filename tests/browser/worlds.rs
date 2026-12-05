@@ -1,5 +1,3 @@
-//! Browser worlds-panel tests: world posture auto-save wiring guard. Tagged against `docs/specs/browser_worlds.md`.
-
 use super::*;
 
 /// The browser-only question: does the `change` event on a swap-registered

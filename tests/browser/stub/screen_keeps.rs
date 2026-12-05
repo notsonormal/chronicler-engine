@@ -1,5 +1,3 @@
-//! Stub-browser tests for what a screen load keeps: the story-log entry in edit, the engaged state of each part. Tagged against `docs/specs/browser_screen.md`.
-
 use std::time::Duration;
 
 use chronicler_engine::domain::model::change::ChangeKind;

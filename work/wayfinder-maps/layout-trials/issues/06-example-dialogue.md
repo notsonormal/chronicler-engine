@@ -1,7 +1,7 @@
 # Try `example_dialogue` in the prompt
 
 Type: task (HITL)
-Status: closed
+Status: resolved
 Blocked by: 05, 12
 
 ## Question

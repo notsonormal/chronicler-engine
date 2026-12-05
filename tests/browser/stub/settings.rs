@@ -1,5 +1,3 @@
-//! Stub-browser tests for the Settings panel: the client-side sub-tabs and the connection form in the dialog. Tagged against `docs/specs/browser_settings.md`.
-
 use std::time::Duration;
 
 use chronicler_engine::domain::model::change::ChangeKind;

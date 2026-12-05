@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Chat window HTTP request handlers.
 
 use axum::{
     body::Body,

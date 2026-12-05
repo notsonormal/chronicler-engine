@@ -1,5 +1,3 @@
-//! Nesting depth guardrail — fails the build when function-body control-flow nesting exceeds `MAX_NESTING_DEPTH`.
-
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{ExprAsync, ExprClosure, ExprForLoop, ExprIf, ExprLoop, ExprMatch, ExprWhile};

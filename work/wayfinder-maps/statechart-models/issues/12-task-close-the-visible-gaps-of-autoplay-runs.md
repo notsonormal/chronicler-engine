@@ -49,8 +49,6 @@ Add the tests and the spec lines below for the Autoplay run, and fix the sentenc
 
 ## Answer
 
-Status: all four gaps closed. Nothing is committed. The ticket is not set to resolved.
-
 ### What I did
 
 - **Gap 1 (test 3 of the trial log).** Scenario 41.26 and its test. Run A waits between two Jobs. A stop comes. Run B starts and waits at a second `pause.hold(game)` before its first accept (checked with `wait_paused`). Then run A is released. Run A starts no Job: `wait_for_jobs_running_at_most(&state, 1, ..)` passes, `narrator_calls` stays at 1, and the story keeps only the first Input. The status display answers `Autoplay: cycle 1/1` (run B; run A had `1/2`). Then run B is released and plays its budget.
@@ -88,3 +86,7 @@ No file in `src/` changed. I did not touch `.agents/skills/statechart/`, the map
 
 - `scripts/verify_coverage.py check`: every listed function matches its hash (known). `gate.rs` holds only the doc comment of ticket 10, so the scratch mutants are restored.
 - The full gate passes (`logs/build_20261108_225242.log`: integration 1656 passed and 3 skipped, browser 44).
+
+## Comments
+
+All four gaps closed. Nothing is committed. The ticket is not set to resolved.

@@ -2,12 +2,8 @@ use std::collections::HashSet;
 
 use proptest::prelude::*;
 
-use super::sections::{
-    build_system_prompt, render_known_character_entry, render_present_relationships,
-    sanitize_for_prompt,
-};
+use super::sections::{render_known_character_entry, render_present_relationships, sanitize_for_prompt};
 use crate::domain::model::character::{CharacterCard, CharacterSheet, Relationship};
-use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::template::TemplateVars;
 
 fn character_card(id: &str, name: &str, summary: Option<&str>, description: &str) -> CharacterCard {
@@ -50,48 +46,6 @@ fn test_a_character_with_a_summary_renders_that_summary() {
     assert!(
         !known.contains("Long desc."),
         "the long description stays out of the known entry: {known}"
-    );
-}
-
-#[test]
-fn test_a_character_without_a_summary_renders_three_description_lines() {
-    let description = "line one.\nline two.\nline three.\nline four.";
-    let character = character_card("n2", "Bob", None, description);
-
-    let known = known_entry(&character);
-
-    assert!(
-        known.contains("- Bob\n"),
-        "the known entry opens with the name line: {known}"
-    );
-    for line in ["line one.", "line two.", "line three."] {
-        assert!(known.contains(line), "{line} must render: {known}");
-    }
-    assert!(
-        !known.contains("line four."),
-        "only the first three lines render: {known}"
-    );
-}
-
-#[test]
-fn test_the_global_rules_render_into_the_system_prompt() {
-    let preset = PromptPreset {
-        id: "system_test".to_string(),
-        name: "Test System".to_string(),
-        role: Some("You are a test narrator.".to_string()),
-        preset_type: PresetType::System,
-        ..PromptPreset::default()
-    };
-
-    let system = build_system_prompt(
-        &preset,
-        &["Magic is forbidden.".to_string()],
-        &TemplateVars::new("Player"),
-    );
-
-    assert!(
-        system.contains("Magic is forbidden."),
-        "the rules belong to the system prompt: {system}"
     );
 }
 

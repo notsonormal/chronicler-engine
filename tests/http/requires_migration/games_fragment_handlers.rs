@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the games list part of the screen.
-
 use std::sync::Arc;
 
 use chronicler_engine::TestAppBuilder;

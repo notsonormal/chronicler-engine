@@ -1,0 +1,222 @@
+diff --git a/src/adapters/driven/storage/utils/plumbing_tests.rs b/src/adapters/driven/storage/utils/plumbing_tests.rs
+index 2fdc0b92..d523deae 100644
+--- a/src/adapters/driven/storage/utils/plumbing_tests.rs
++++ b/src/adapters/driven/storage/utils/plumbing_tests.rs
+@@ -972,3 +972,217 @@ fn test_v14_drops_the_starting_room_column_of_an_old_worlds_table_and_keeps_the_
+         .unwrap();
+     assert_eq!(name, "World", "the world rows survive the drop");
+ }
++
++// ---- The older-database baseline: what the chain made while the retired steps still ran ----
++
++/// The versions a database can stop at around the retired steps 15, 17, 18 and 21.
++const BASELINE_START_VERSIONS: [&str; 7] = ["14", "15", "16", "17", "18", "20", "21"];
++
++/// `schemas`: the schema a database had at each start version. `story_rows_at_v27`: the rows
++/// of one seeded story after the chain ran to v27, as the retired steps left them.
++/// `final_schema`: the schema at the latest version, for every start and for a fresh database.
++fn baseline() -> serde_json::Value {
++    serde_json::from_str(include_str!("migration_baseline.json")).expect("parse the baseline")
++}
++
++fn normalized_schema(conn: &Connection) -> String {
++    let mut tables: Vec<String> = conn
++        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
++        .unwrap()
++        .query_map([], |row| row.get(0))
++        .unwrap()
++        .collect::<Result<_, _>>()
++        .unwrap();
++    tables.sort();
++    let mut out = String::new();
++    for table in tables {
++        out.push_str(&format!("table {table}\n"));
++        let mut columns: Vec<String> = conn
++            .prepare(&format!("PRAGMA table_info({table})"))
++            .unwrap()
++            .query_map([], |row| {
++                Ok(format!(
++                    "  column {} {} notnull={} default={:?} pk={}",
++                    row.get::<_, String>(1)?,
++                    row.get::<_, String>(2)?,
++                    row.get::<_, i64>(3)?,
++                    row.get::<_, Option<String>>(4)?,
++                    row.get::<_, i64>(5)?,
++                ))
++            })
++            .unwrap()
++            .collect::<Result<_, _>>()
++            .unwrap();
++        columns.sort();
++        for line in columns {
++            out.push_str(&line);
++            out.push('\n');
++        }
++        let mut keys: Vec<String> = conn
++            .prepare(&format!("PRAGMA foreign_key_list({table})"))
++            .unwrap()
++            .query_map([], |row| {
++                Ok(format!(
++                    "  foreign key {} -> {}.{} on_delete={}",
++                    row.get::<_, String>(3)?,
++                    row.get::<_, String>(2)?,
++                    row.get::<_, Option<String>>(4)?.unwrap_or_default(),
++                    row.get::<_, String>(6)?,
++                ))
++            })
++            .unwrap()
++            .collect::<Result<_, _>>()
++            .unwrap();
++        keys.sort();
++        for line in keys {
++            out.push_str(&line);
++            out.push('\n');
++        }
++    }
++    let mut indexes: Vec<String> = conn
++        .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL")
++        .unwrap()
++        .query_map([], |row| {
++            Ok(format!(
++                "index {}: {}",
++                row.get::<_, String>(0)?,
++                row.get::<_, String>(1)?
++            ))
++        })
++        .unwrap()
++        .collect::<Result<_, _>>()
++        .unwrap();
++    indexes.sort();
++    for line in indexes {
++        out.push_str(&line);
++        out.push('\n');
++    }
++    out
++}
++
++fn story_rows(conn: &Connection) -> String {
++    let mut out = String::new();
++    for table in ["worlds", "games", "messages", "message_swipes"] {
++        let mut columns = columns_of(conn, table);
++        // Retired step 17 dropped `messages.sender`; step 28 rebuilds `messages` without it.
++        columns.retain(|column| column != "sender");
++        columns.sort();
++        out.push_str(&format!("rows of {table}\n"));
++        let mut rows: Vec<String> = conn
++            .prepare(&format!(
++                "SELECT {} FROM {table}",
++                columns
++                    .iter()
++                    .map(|column| format!("quote({column})"))
++                    .collect::<Vec<_>>()
++                    .join(", ")
++            ))
++            .unwrap()
++            .query_map([], |row| {
++                let values: Vec<String> = (0..columns.len())
++                    .map(|index| row.get::<_, String>(index).unwrap())
++                    .collect();
++                Ok(columns
++                    .iter()
++                    .zip(values)
++                    .map(|(column, value)| format!("{column}={value}"))
++                    .collect::<Vec<_>>()
++                    .join(" "))
++            })
++            .unwrap()
++            .collect::<Result<_, _>>()
++            .unwrap();
++        rows.sort();
++        for row in rows {
++            out.push_str(&format!("  {row}\n"));
++        }
++    }
++    out
++}
++
++fn seed_story(conn: &Connection) {
++    let world_has_posture = columns_of(conn, "worlds").contains(&"narrative_tense".to_string());
++    conn.execute(
++        "INSERT INTO worlds (key, name, created_at, updated_at) VALUES ('w1', 'World One', 't', 't')",
++        [],
++    )
++    .unwrap();
++    if world_has_posture {
++        conn.execute(
++            "UPDATE worlds SET narrative_perspective = 'second', narrative_tense = 'present'",
++            [],
++        )
++        .unwrap();
++    }
++    conn.execute(
++        "INSERT INTO games (world_name, world_key, name, created_at, updated_at) \
++         VALUES ('World One', 'w1', 'Game_2026-01-02_1', 't', 't')",
++        [],
++    )
++    .unwrap();
++    conn.execute(
++        "INSERT INTO messages (game_id, message_type, timestamp) VALUES (1, 'Narration', 't')",
++        [],
++    )
++    .unwrap();
++    conn.execute(
++        "INSERT INTO message_swipes (message_id, swipe_index, text) VALUES (1, 0, 'text')",
++        [],
++    )
++    .unwrap();
++    if columns_of(conn, "message_swipes").contains(&"replay".to_string()) {
++        conn.execute(
++            "UPDATE message_swipes SET replay = '{\"impersonate\":1,\"guide\":\"go north\"}'",
++            [],
++        )
++        .unwrap();
++    }
++}
++
++/// The database a start version leaves: its schema, then one seeded story.
++fn older_database(baseline: &serde_json::Value, version: &str) -> Connection {
++    let conn = Connection::open_in_memory().unwrap();
++    conn.execute_batch(
++        baseline["schemas"][version]
++            .as_str()
++            .expect("a baseline schema"),
++    )
++    .unwrap();
++    conn.pragma_update(None, "user_version", version.parse::<i32>().unwrap())
++        .unwrap();
++    seed_story(&conn);
++    conn
++}
++
++#[test]
++fn test_a_fresh_database_reaches_the_schema_the_retired_steps_made() {
++    let conn = Connection::open_in_memory().unwrap();
++    run_migrations(&conn).unwrap();
++
++    assert_eq!(
++        normalized_schema(&conn),
++        baseline()["final_schema"].as_str().unwrap()
++    );
++}
++
++#[test]
++fn test_every_older_database_reaches_the_rows_and_schema_the_retired_steps_made() {
++    let baseline = baseline();
++    for version in BASELINE_START_VERSIONS {
++        let conn = older_database(&baseline, version);
++
++        migrate_up_to(&conn, UP_TO_V27).unwrap();
++        assert_eq!(
++            story_rows(&conn),
++            baseline["story_rows_at_v27"][version].as_str().unwrap(),
++            "the story of a database that starts at v{version} must read the same at v27"
++        );
++
++        run_migrations(&conn).unwrap();
++        assert_eq!(
++            normalized_schema(&conn),
++            baseline["final_schema"].as_str().unwrap(),
++            "a database that starts at v{version} must reach the same schema"
++        );
++    }
++}

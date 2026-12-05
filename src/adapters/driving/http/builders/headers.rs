@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Header and failure-banner fragment builders, and the Settings role-health cell builders.
 
 use askama::Template;
 

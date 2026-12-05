@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
-//! Multi-stage prompt assembler: orchestrates layer rendering + context fitting.
 
 use std::num::NonZeroUsize;
 

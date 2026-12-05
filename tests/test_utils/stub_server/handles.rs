@@ -1,5 +1,3 @@
-//! The handles of the stub server: what a test reads and moves on a running stub, one handle for each concern.
-
 use super::*;
 
 #[derive(Clone)]

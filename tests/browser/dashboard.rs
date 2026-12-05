@@ -1,5 +1,3 @@
-//! Browser dashboard-chrome tests: static command form, status display. Tagged against `docs/specs/browser_dashboard.md`.
-
 use std::time::Duration;
 
 use super::*;

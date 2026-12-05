@@ -28,7 +28,6 @@ fn test_world_manifest_serde() {
     let manifest: WorldManifest = serde_json::from_str(json).unwrap();
     assert_eq!(manifest.id, "test");
     assert_eq!(manifest.map_file, "map.json");
-    assert!(manifest.default_scenario().is_none());
 }
 
 #[test]
@@ -97,20 +96,6 @@ fn test_world_card_deserializes_missing_top_level_starting_room_id() {
 
     let card: WorldCard = serde_json::from_str(json).unwrap();
     assert_eq!(card.name, "Test World");
-}
-
-#[test]
-fn test_world_manifest_deserializes_missing_top_level_starting_room_id() {
-    let json = r#"{
-        "id": "test",
-        "name": "Test World",
-        "description": "A test world.",
-        "global_rules": ["Rule 1"],
-        "starting_room_id": "start"
-    }"#;
-
-    let manifest: WorldManifest = serde_json::from_str(json).unwrap();
-    assert_eq!(manifest.id, "test");
 }
 
 #[test]

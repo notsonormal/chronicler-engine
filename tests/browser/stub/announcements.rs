@@ -1,5 +1,3 @@
-//! Stub-browser tests for the live-region announcements: each change is announced exactly once. Tagged against `docs/specs/browser_dashboard.md`.
-
 use std::time::Duration;
 
 use playwright_rs::AriaRole;

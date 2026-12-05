@@ -1,5 +1,3 @@
-//! Detection tests for the four design-rule walkers: one table-driven test per kind, each case running its walker over synthetic files.
-
 use crate::walkers::{
     check_banned_name_rows, check_call_count_rows, check_call_site_rows, check_type_check_rows,
     BannedName, BannedNameRow, CallCountRow, CallSiteRow, TypeCheckPosition, TypeCheckRow,
@@ -10,6 +8,8 @@ use crate::ParsedFile;
 /// design rule, so it carries a number outside the design rule set; a case that
 /// mirrors a landed row keeps that row's number instead.
 const FIXTURE_RULE: u8 = 99;
+
+const FIXTURE_REASON: &str = "The fixture reason of the row.";
 
 pub struct WalkerCase<Row> {
     pub row: Row,
@@ -57,6 +57,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: 1,
+            reason: FIXTURE_REASON,
             scope: "adapters/driven/storage/",
             banned: &[BannedName::StaticItem, BannedName::NamePrefix("Atomic")],
         },
@@ -75,6 +76,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "adapters/driven/storage/",
             banned: &[BannedName::StaticItem],
         },
@@ -87,6 +89,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "adapters/driven/storage/",
             banned: &[BannedName::NamePrefix("Atomic")],
         },
@@ -99,6 +102,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "adapters/driven/storage/",
             banned: &[BannedName::NamePrefix("Atomic")],
         },
@@ -111,6 +115,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "adapters/driven/storage/",
             banned: &[BannedName::NamePrefix("Atomic")],
         },
@@ -123,6 +128,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "adapters/driven/storage/",
             banned: &[BannedName::StaticItem],
         },
@@ -135,6 +141,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "adapters/driven/storage/",
             banned: &[BannedName::NamePrefix("Atomic")],
         },
@@ -149,6 +156,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: 6,
+            reason: FIXTURE_REASON,
             scope: "application/generation/gate.rs",
             banned: &[
                 BannedName::NamePrefix("Narrator"),
@@ -189,6 +197,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/generation/",
             banned: &[BannedName::NameContains("Agent")],
         },
@@ -202,6 +211,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/generation/",
             banned: &[BannedName::NamePrefix("AfterNarrationAgent")],
         },
@@ -217,6 +227,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "",
             callees: &["ActiveGame::get", "ActiveGame::set"],
             allowed: &["application/games/catalogue.rs"],
@@ -240,6 +251,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/",
             callees: &["ActiveGame::get"],
             allowed: &["application/games/catalogue.rs"],
@@ -253,6 +265,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/",
             callees: &["ActiveGame::get"],
             allowed: &["application/games/catalogue.rs"],
@@ -266,6 +279,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/",
             callees: &["ActiveGame::get"],
             allowed: &["application/games/"],
@@ -279,6 +293,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/",
             callees: &["ActiveGame::get"],
             allowed: &[],
@@ -292,6 +307,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/",
             callees: &["Narrator::narrate"],
             allowed: &[],
@@ -305,6 +321,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/",
             callees: &["ActiveGame::get"],
             allowed: &[],
@@ -318,6 +335,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/",
             callees: &["hold"],
             allowed: &[],
@@ -331,6 +349,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/",
             callees: &["hold"],
             allowed: &[],
@@ -341,6 +360,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: 3,
+            reason: FIXTURE_REASON,
             scope: "",
             callees: &["TxToken::new"],
             allowed: &["application/generation/gate.rs", "test_support/"],
@@ -366,6 +386,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     WalkerCase {
         row: CallSiteRow {
             rule: 13,
+            reason: FIXTURE_REASON,
             scope: "",
             callees: &[
                 "Narrator::narrate",
@@ -403,6 +424,7 @@ pub const TYPE_CHECK_CASES: &[WalkerCase<TypeCheckRow>] = &[
     WalkerCase {
         row: TypeCheckRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/pipeline/",
             banned_types: &["Tail", "SwipeState"],
             position: TypeCheckPosition::Fields,
@@ -416,6 +438,7 @@ pub const TYPE_CHECK_CASES: &[WalkerCase<TypeCheckRow>] = &[
     WalkerCase {
         row: TypeCheckRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/pipeline/",
             banned_types: &["Tail"],
             position: TypeCheckPosition::Parameters,
@@ -429,6 +452,7 @@ pub const TYPE_CHECK_CASES: &[WalkerCase<TypeCheckRow>] = &[
     WalkerCase {
         row: TypeCheckRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/pipeline/",
             banned_types: &["Tail"],
             position: TypeCheckPosition::Parameters,
@@ -442,6 +466,7 @@ pub const TYPE_CHECK_CASES: &[WalkerCase<TypeCheckRow>] = &[
     WalkerCase {
         row: TypeCheckRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/pipeline/",
             banned_types: &["Tail"],
             position: TypeCheckPosition::Fields,
@@ -454,6 +479,7 @@ pub const TYPE_CHECK_CASES: &[WalkerCase<TypeCheckRow>] = &[
     WalkerCase {
         row: TypeCheckRow {
             rule: 7,
+            reason: FIXTURE_REASON,
             scope: "application/pipeline/job.rs",
             banned_types: &[
                 "Game",
@@ -491,6 +517,7 @@ pub const CALL_COUNT_CASES: &[WalkerCase<CallCountRow>] = &[
     WalkerCase {
         row: CallCountRow {
             rule: 18,
+            reason: FIXTURE_REASON,
             scope: "application/generation/gate.rs",
             file: None,
             callee: "hold",
@@ -511,6 +538,7 @@ pub const CALL_COUNT_CASES: &[WalkerCase<CallCountRow>] = &[
     WalkerCase {
         row: CallCountRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/generation/",
             file: None,
             callee: "hold",
@@ -525,6 +553,7 @@ pub const CALL_COUNT_CASES: &[WalkerCase<CallCountRow>] = &[
     WalkerCase {
         row: CallCountRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/generation/",
             file: None,
             callee: "hold",
@@ -539,6 +568,7 @@ pub const CALL_COUNT_CASES: &[WalkerCase<CallCountRow>] = &[
     WalkerCase {
         row: CallCountRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/generation/",
             file: None,
             callee: "hold",
@@ -553,6 +583,7 @@ pub const CALL_COUNT_CASES: &[WalkerCase<CallCountRow>] = &[
     WalkerCase {
         row: CallCountRow {
             rule: FIXTURE_RULE,
+            reason: FIXTURE_REASON,
             scope: "application/generation/",
             file: Some("application/generation/gate.rs"),
             callee: "hold",
@@ -595,6 +626,7 @@ fn call_count_walker_detects_every_fixture() {
 fn a_dead_path_names_the_rule_and_the_scope() {
     let row = BannedNameRow {
         rule: FIXTURE_RULE,
+        reason: FIXTURE_REASON,
         scope: "nowhere/",
         banned: &[BannedName::StaticItem],
     };
@@ -608,9 +640,10 @@ fn a_dead_path_names_the_rule_and_the_scope() {
 }
 
 #[test]
-fn a_violation_names_the_rule_its_item_and_the_row_table() {
+fn a_violation_names_the_rule_its_item_and_the_reason_of_its_row() {
     let row = BannedNameRow {
         rule: FIXTURE_RULE,
+        reason: FIXTURE_REASON,
         scope: "adapters/driven/storage/",
         banned: &[BannedName::StaticItem],
     };
@@ -623,9 +656,9 @@ fn a_violation_names_the_rule_its_item_and_the_row_table() {
     let message = &violations[0].message;
     assert!(message.contains("design rule 99"), "{message}");
     assert!(message.contains("static item `GAME_ID`"), "{message}");
-    assert!(message.contains("walker_rows.rs"), "{message}");
-    assert!(
-        message.contains("adapters/driven/storage/core.rs"),
-        "{message}"
+    assert_eq!(
+        message,
+        "banned name violation of design rule 99: static item `GAME_ID`, in \
+         `adapters/driven/storage/core.rs`. The fixture reason of the row."
     );
 }

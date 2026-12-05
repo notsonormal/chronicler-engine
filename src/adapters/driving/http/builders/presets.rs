@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//! Prompt-preset card + form HTML builders.
 
 use askama::Template;
 

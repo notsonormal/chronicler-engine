@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! LLM message mapper
 
 use chrono::{DateTime, Utc};
 

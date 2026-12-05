@@ -1,4 +1,4 @@
-"""Unit tests for the worktrees link that scripts/install_git_hooks.py makes."""
+"""Unit tests for scripts/install_git_hooks.py: the worktrees link and the removal of retired hooks."""
 
 from __future__ import annotations
 
@@ -7,10 +7,15 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import install_git_hooks  # noqa: E402
+
+
+# The first lines of the hook that the repository once shipped.
+OLD_HOOK = "#!/bin/sh\n# Git pre-commit hook: regenerate the docs and structure indexes, then stage them.\n"
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -105,6 +110,48 @@ class EnsureWorktreesLinkTests(unittest.TestCase):
         message = install_git_hooks.ensure_worktrees_link(self.checkout, self.home)
         self.assertEqual((self.checkout / "worktrees").resolve(), other)
         self.assertIn("points to", message)
+
+
+class RetiredHookTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.src = root / "git-hooks"
+        self.dst = root / "hooks"
+        self.dst.mkdir()
+
+    def test_an_installed_retired_hook_is_removed(self):
+        (self.dst / "pre-commit").write_text(OLD_HOOK)
+        self.assertEqual(install_git_hooks.remove_retired_hooks(self.src, self.dst), ["pre-commit"])
+        self.assertFalse((self.dst / "pre-commit").exists())
+
+    def test_a_hook_of_the_user_with_the_same_name_stays(self):
+        (self.dst / "pre-commit").write_text("#!/bin/sh\nmake lint\n")
+        self.assertEqual(install_git_hooks.remove_retired_hooks(self.src, self.dst), [])
+        self.assertTrue((self.dst / "pre-commit").exists())
+
+    def test_a_hook_that_still_has_a_source_stays(self):
+        self.src.mkdir()
+        (self.src / "pre-commit").write_text(OLD_HOOK)
+        (self.dst / "pre-commit").write_text(OLD_HOOK)
+        self.assertEqual(install_git_hooks.remove_retired_hooks(self.src, self.dst), [])
+
+    def test_no_installed_hook_removes_nothing(self):
+        self.assertEqual(install_git_hooks.remove_retired_hooks(self.src, self.dst), [])
+
+
+class InstallHooksTests(GitRepoCase):
+    def run_install(self):
+        with mock.patch.object(install_git_hooks, "find_repo_root", return_value=self.main):
+            return install_git_hooks.install_hooks()
+
+    def test_a_checkout_without_a_hooks_source_folder_installs_cleanly_and_drops_the_stale_hook(self):
+        hooks = self.main / ".git" / "hooks"
+        hooks.mkdir(exist_ok=True)
+        (hooks / "pre-commit").write_text(OLD_HOOK)
+        self.assertEqual(self.run_install(), 0)
+        self.assertFalse((hooks / "pre-commit").exists())
 
 
 class GitIgnoreTests(unittest.TestCase):

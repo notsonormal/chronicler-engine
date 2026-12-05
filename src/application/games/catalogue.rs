@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
-//! GameCatalogue — game-lifecycle storage orchestration.
 
 use std::sync::Arc;
 

@@ -1,5 +1,3 @@
-//! Tests for the `test_hygiene.rs` guardrails.
-
 use crate::test_hygiene::check_sleep_has_reason;
 
 #[test]

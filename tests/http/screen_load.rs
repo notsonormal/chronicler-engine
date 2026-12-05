@@ -1,5 +1,3 @@
-//! HTTP E2E tests for the screen load (`GET /screen?parts=`): the templates it answers, its stamp and Game, its refusals, and the failure of one part. Tagged against `docs/specs/screen.md`.
-
 use std::sync::Arc;
 
 use axum::body::Body;

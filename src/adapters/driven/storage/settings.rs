@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/storage.md]
-//! Settings storage operations
 
 use chrono::Utc;
 

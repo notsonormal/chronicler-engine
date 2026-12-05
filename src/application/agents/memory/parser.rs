@@ -1,5 +1,4 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
-//! The read of a writer answer: the one JSON object, the check of the scene starts, and the ranges the engine sets
 
 use serde::Deserialize;
 
