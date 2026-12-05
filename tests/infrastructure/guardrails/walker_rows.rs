@@ -67,6 +67,7 @@ pub const JOB_RECORD_TYPES: &[&str] = &[
     "Tail",
     "DockRecord",
     "WorldBundle",
+    "NarrationLoad",
 ];
 
 pub const TYPE_CHECK_ROWS: &[TypeCheckRow] = &[

@@ -273,12 +273,7 @@ impl Job {
     ) -> Result<(String, Vec<MemoryEntry>), JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-        let preset = Self::read(
-            Record::Preset,
-            self.presets
-                .chosen_preset(&game, order.generation.preset_type()),
-        )?;
-        let call = self.call_plan(&settings, order.generation.preset_type(), &preset)?;
+        let (preset, call) = self.preset_and_plan(&settings, order.generation.preset_type())?;
         let load = self.load_narration(order, game.narrative_perspective, game.narrative_tense)?;
         let planned = load.values(input);
 
@@ -456,14 +451,10 @@ impl Job {
             game.narrative_tense,
         )?;
 
-        let mut longest: Option<ReservedCut> = None;
+        let mut largest_drop: Option<ReservedCut> = None;
         for next in candidates {
             let generation = next.order_after(&tail).generation;
-            let preset = Self::read(
-                Record::Preset,
-                self.presets.chosen_preset(&game, next.preset_type()),
-            )?;
-            let call = self.call_plan(&settings, next.preset_type(), &preset)?;
+            let (preset, call) = self.preset_and_plan(&settings, next.preset_type())?;
             let reserved = if next.takes_a_new_input() {
                 let stand_in = NarrationLoad::stand_in_input(tail.last.id + 1);
                 let mut history = load.history.clone();
@@ -479,14 +470,14 @@ impl Job {
                 self.narrator
                     .reserve_cut(&generation, &load.values(None), &preset, call.budget)
             };
-            let drops_more = longest
+            let drops_more = largest_drop
                 .as_ref()
                 .is_none_or(|kept| kept.cut().kept_from() < reserved.cut().kept_from());
             if drops_more {
-                longest = Some(reserved);
+                largest_drop = Some(reserved);
             }
         }
-        let Some(reserved) = longest else {
+        let Some(reserved) = largest_drop else {
             return Ok(());
         };
 
@@ -706,6 +697,20 @@ impl Job {
         )
     }
 
+    fn preset_and_plan(
+        &self,
+        settings: &AppSettings,
+        preset_type: PresetType,
+    ) -> Result<(PromptPreset, CallPlan), JobFailure> {
+        let game = self.game_row()?;
+        let preset = Self::read(
+            Record::Preset,
+            self.presets.chosen_preset(&game, preset_type),
+        )?;
+        let call = self.call_plan(settings, preset_type, &preset)?;
+        Ok((preset, call))
+    }
+
     /// The Connection comes from the type of the call, not from `preset.preset_type`: a
     /// Game stores one preset id for each type, and no check ties that id to a preset of
     /// the same type.
@@ -732,13 +737,8 @@ impl Job {
     }
 
     fn hook_settings(&self, preset_type: PresetType) -> Result<AgentSettings, JobFailure> {
-        let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-        let preset = Self::read(
-            Record::Preset,
-            self.presets.chosen_preset(&game, preset_type),
-        )?;
-        let plan = self.call_plan(&settings, preset_type, &preset)?;
+        let (preset, plan) = self.preset_and_plan(&settings, preset_type)?;
         Ok(AgentSettings {
             preset: Some(preset.assemble_text(&[], None)),
             call: plan.settings,
