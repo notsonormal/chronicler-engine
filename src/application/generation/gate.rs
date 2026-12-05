@@ -267,6 +267,11 @@ impl Busy {
         }
     }
 
+    /// True between two Jobs of the run too; a plain Job never holds.
+    pub fn is_autoplay(&self) -> bool {
+        matches!(self, Self::Autoplay { .. })
+    }
+
     /// The writer before the narrator call and the write ahead run under this one step.
     pub fn writes_story_memory(&self) -> bool {
         matches!(self.step(), Some(Step::WritingStoryMemory))

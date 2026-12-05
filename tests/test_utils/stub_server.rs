@@ -112,9 +112,14 @@ fn story_log_html(entries: &[StoryRow], busy: Option<&Busy>) -> String {
     if let Some(opening) = window.iter_mut().find(|entry| entry.row.id == 1) {
         opening.room_header = Some("Test Tavern".to_string());
     }
-    NarrationLogTemplate::new(&window, true, busy)
-        .render()
-        .expect("render story log")
+    NarrationLogTemplate::new(
+        &window,
+        true,
+        busy.is_some_and(Busy::is_autoplay),
+        busy.is_some_and(Busy::writes_story_memory),
+    )
+    .render()
+    .expect("render story log")
 }
 
 /// The template renders swipe/retrigger controls only on the trailing entry, so

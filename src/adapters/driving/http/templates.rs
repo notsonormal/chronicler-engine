@@ -5,7 +5,6 @@ use askama::Template;
 
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::story_window::StoryWindowEntry;
-use crate::application::generation::gate::Busy;
 use crate::application::ports::text_checker::CheckResult;
 use crate::adapters::driving::http::view_models::{
     LlmMessageRecordView, LlmMessageRowView, OptionsDockViewModel, PreviewIssueView, StoryRowView,
@@ -33,15 +32,20 @@ pub struct NarrationLogTemplate {
 }
 
 impl NarrationLogTemplate {
-    pub fn new(entries: &[StoryWindowEntry], retrigger_allowed: bool, busy: Option<&Busy>) -> Self {
+    pub fn new(
+        entries: &[StoryWindowEntry],
+        retrigger_allowed: bool,
+        view_only: bool,
+        writes_story_memory: bool,
+    ) -> Self {
         let mut views: Vec<StoryRowView> = entries.iter().map(StoryRowView::from).collect();
         if let Some(last) = views.last_mut() {
             last.show_retrigger = retrigger_allowed;
         }
         Self {
             entries: views,
-            view_only: matches!(busy, Some(Busy::Autoplay { .. })),
-            writes_story_memory: busy.is_some_and(Busy::writes_story_memory),
+            view_only,
+            writes_story_memory,
         }
     }
 }

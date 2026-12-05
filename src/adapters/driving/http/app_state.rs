@@ -17,7 +17,7 @@ use crate::application::connection_test_service::ConnectionTestService;
 use crate::application::errors::ApplicationError;
 use crate::application::games::catalogue::GameCatalogue;
 use crate::application::games::view_query::GameViewQuery;
-use crate::application::generation::gate::GameWriter;
+use crate::application::generation::gate::{Busy, GameWriter};
 use crate::application::persona_catalogue::PersonaCatalogue;
 use crate::application::pipeline::job::JobDeps;
 use crate::application::prompt_preset_service::PromptPresetService;
@@ -107,10 +107,16 @@ impl AppState {
             .story_window(game_id)
             .map_err(ApplicationError::into_engine_error)?;
 
+        // One read of the registry, so both flags come from the same busy state.
         let busy = self.game_view_query.busy(game_id);
-        NarrationLogTemplate::new(&window.entries, window.retrigger_allowed, busy.as_ref())
-            .render()
-            .map_err(|e| EngineError::Template(Self::template_failure_context("story log", e)))
+        NarrationLogTemplate::new(
+            &window.entries,
+            window.retrigger_allowed,
+            busy.as_ref().is_some_and(Busy::is_autoplay),
+            busy.as_ref().is_some_and(Busy::writes_story_memory),
+        )
+        .render()
+        .map_err(|e| EngineError::Template(Self::template_failure_context("story log", e)))
     }
 
     pub fn render_visual_sidebar(&self, game_id: GameId) -> Result<String> {
