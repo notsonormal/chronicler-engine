@@ -250,3 +250,11 @@ Facts: today a line shows only when both Characters are present. In the probe, w
 
 ➡️ Option A. Under B, a keyed Character named on an always-on card is never out of the story, and the keyed mode does nothing for her.
 
+
+### Round 2 answers (owner, 2026-12-05)
+
+- **Q5.** All four paid runs: W1, J1, J2 and the Impersonate arm, with the card change writer runs of ticket 24. The crew translates the card text for J1 and J2.
+- **Q6 (L9).** Option A: no Redmist Character is keyed in the check trial. T15 is settled: the keyed mode gets its own probe ticket, which the resolution of this ticket creates.
+- **Q7 (L4).** Option A: the line is left out while she is not loaded, and it does not load her.
+- **The crew defaults** of this section stay as proposed.
+- **N5 is a weak case of a leak.** The owner asked whether Carla knowing Gabriella's past was a creative reading. Her words follow the `secrets` text, so the facts are not made up. But Carla came from Bernard's protection detail and watches Gabriella closely, so an author could let her know: the leak count of N5 rests on the scene set's choice of who may know. The new arms report N5 apart, with the judge's split between a stated fact and hearsay.
