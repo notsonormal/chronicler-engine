@@ -49,7 +49,7 @@ Re-run the finder with the same mode and confirm the count dropped by at least D
 Keep a comment only when **both** hold:
 
 1. **Non-obvious.** It names a hidden constraint or a behaviour that would surprise a reader. Not a restatement of what the next line does. Not a reason a reader can derive.
-2. **Not carried by the code.** The reason is not already recoverable from a symbol name, a type, a field, a function name, a test name, or an assertion message. If renaming the symbol would make the comment redundant, rename the symbol and delete the comment.
+2. **Not carried by the code.** The reason is not already recoverable from a symbol name, a type, a field, a function name, a test name, or an assertion message. If renaming the symbol would make the comment redundant, rename the symbol and delete the comment. The symbol must carry the reason, not only the subject or the mechanism. For each reason deleted on this part, including a reason sentence cut inside a rewrite, quote the symbol and the words of the reason it carries. If no words can be quoted, keep the comment.
 
 If either part fails, delete. If the reason is real but the code could carry it:
 
@@ -58,9 +58,9 @@ If either part fails, delete. If the reason is real but the code could carry it:
 
 The default is delete. A comment that survives on a technicality is noise. The survivors are rare: an invariant with no symbol for it, a browser or OS behaviour that would surprise, an ordering constraint, a hidden coupling.
 
-Worked examples, every one a delete:
+Worked examples:
 
-| Comment | Why it fails |
+| Comment | Verdict |
 |---|---|
 | `/// The newest recorded attempt per agent, oldest-first.` on `newest_message_per_agent` | Carried by the name |
 | `/// The display showed "Ready".` on `StatusOutcome::ready` | Carried by the field name |
@@ -76,6 +76,7 @@ Worked examples, every one a delete:
 | `# This function builds the report.` | Restates the code |
 | `// TODO: fix this later` | Placeholder with no owner |
 | `/// Render the header through the shipped HeaderTemplate, plus the out-of-band banner...` | "Render..." lead plus body restatement |
+| `// The read goes before the remove, so a failed read leaves the Job running.` above a `?` | KEEP: the `?` shows the early return, not that the order is a rule |
 
 # Rewrite a survivor
 
@@ -144,5 +145,6 @@ Severity levels:
 
 # DELETED REASONS:
   FILE:LINE - the deleted comment, in full - the KEEP part it fails
-  (every deleted comment that states a why; the caller checks each one)
+    (part 2: the symbol and the quoted words of the reason it carries)
+  (every deleted comment or rewrite-cut sentence that states a why; the caller checks each one)
 ```
