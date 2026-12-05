@@ -192,3 +192,56 @@ Facts:
 - **known** The dashboard. A change kind for the counters (`src/domain/model/change.rs`) once a view shows the changes.
 - **inferred** The check. The memory test cannot score a card change. A prototype on stored stories, read by the owner, comes first, as in ticket 16. The trial pack must show the card changes of each Cycle (map, Not yet specified, "The reading pack").
 - **known** A replay. A seam case reads the measured writer answers through the engine's reader (map Notes, "A build replays the measured answers").
+
+## Round 1 answers (owner, 2026-12-05)
+
+Each question went as recommended: Q1 A (the card text changes), Q2 A (the Persona card changes, in this Game only), Q3 A (a person's edit belongs to the Game) and Q4 A (who she is and where she stands). The answers are in the Context of the ticket.
+
+What the answers settle in the design tree, with no further question (crew, 2026-12-05):
+
+- **1.2 How a change reaches the prompt.** The prompt reads the whole current card of each Character in this Game: the World card with the changes of the active Swipes and the person's edits laid over it.
+- **1.3 The fields.** A change replaces one passage, or adds a relationship line. It can change the role sentence at the head of `description` (for example "the 25-year-old personal chef of {{user}}"), but not the look that follows it. It can change `scenario` (situation and goals), `secrets` and a relationship line, and it can add a relationship line, for example toward the Persona. `name`, `personality`, `example_dialogue`, `triggers`, `inventory` and the images do not change. In every Redmist card the role is the first sentence of `description` (known, `data/characters/redmist_estate/*.json`).
+- **1.4 The `dynamic` field.** A relationship change replaces the line that the prompt shows, and the author's line stays in the version history. What `static` and `dynamic` mean is decided first by [12](../issues/12-prompt-entry-modes.md) or the card structure build.
+- **1.6 The space of the lines.** Not needed: under Q1 A the card keeps about its size.
+- **2.3 and 2.4 The failure rule and the check of the old text.** A change names the passage it replaces, word for word. A change whose passage is not in the current card is a failed answer. It gets its second try, and if that fails the card stays as it was.
+- **2.5 The measurement before the build.** A prototype writer runs over the Messages of story A, and the owner reads the changes and gives a go or a no-go, as in ticket 16. That measurement also settles 2.2, whether the memory writer's call writes the card changes too.
+- **4.1 A revert that a later change built on.** The revert restores the passage. A later change whose passage no longer matches shows as a conflict in the view.
+- **5 An edit of an older Message.** In the first build, an edit of an older Message changes no card change, as the owner left it for the memory entries ([19](../issues/19-memory-view.md), Answer). It stays with the open item of the map.
+- **6 The view.** The view of the card changes gets its own prototype ticket after this one, as the memory view did.
+
+## Round 2
+
+----
+❓ **Q5** - **When does the card writer run?**
+
+Example from the check trial: on day 1, Julian tells Louise how he takes his eggs and his tea. Her card still says that she "doesn't know a lot about {{user}}". The question is when her card changes.
+
+- **Option A: at the history cut, in the memory write after the response.** Her card changes when the Messages that tell it leave the history: about 30 to 40 Cycles later at the trial size, and about 120 to 160 at the default size (inferred: a cut keeps 75 % to 100 % of the history space, at about 410 tokens for each Cycle). Until then the narrator reads those Messages in the history. It adds one or two calls to each cut, a few seconds of the memory write while the controls are greyed out.
+- **Option B: after each Narration.** Her card changes in the same Cycle. It is one more call each Cycle, and the controls stay greyed out for that call every Cycle.
+- **Option C: every 8 Messages, as Marinara Engine does.** Her card changes within about 4 Cycles. The controls stay greyed out for that call every fourth Cycle.
+
+Facts:
+- **inferred** A card change matters to the narrator only after the Messages that cause it leave the history. While they are in the history, the narrator and the Impersonate call read them (stored call `02672-impersonate.md` has the history).
+- **known** A memory writer call took about 4 to 11 s in the check trial. The owner chose that the story controls stay greyed out while a Game is busy ([21](../issues/21-write-the-story-memory-after-the-response.md), Context).
+- **inferred** The size of each option, from the sizes of the check trial (100 Cycles, 3.4M tokens, about 410 tokens for each Cycle, about 2,600 tokens for the cards): at the cut, about 12 calls of about 7,000 tokens (about 2.5 % more tokens); after each Narration, about 100 calls of about 4,000 (about 12 %); every 8 Messages, about 25 calls of about 4,700 (about 3.5 %). For comparison, the Quantifier costs 383,000 tokens, 11 % of the trial (known, `summary.json`).
+- **inferred** The card block sits before the history, in the cached prefix. A cut already loses the cache of the history, so a change at the cut costs no extra cache. A change in another Cycle loses the cache of the history for the next call.
+- **known** At the cut, the memory entries of the same Messages already name who took part in each scene (`took_part`). Q6 can use them under option A.
+
+➡️ Option A. The narrator reads the Messages until they leave, so a change before the cut adds little to the story, and the other options make the player wait every Cycle or every fourth Cycle. What it gives up: the dashboard shows no card change before the first cut, about 160 Cycles into a Game at the default size.
+
+----
+❓ **Q6** - **Can a card change come from a scene where she was absent?**
+
+Example: in the library, Julian tells Jezebel that he will make Carla head of security. Carla is not in the room. The question is whether Carla's card changes then.
+
+- **Option A: only from a scene she took part in.** Carla's card changes when she is told, in a scene she takes part in. Until then, Julian's decision is in the memory entry of the library scene. Her card holds only what she would know.
+- **Option B: from any scene.** Carla's card says head of security at once. She knows her own card (ticket 10), so in her next scene she can act as if someone had told her.
+
+Facts:
+- **known** Ticket 10 decided the rule "she knows her own card". A card change follows it.
+- **known** With every card in the prompt, Carla told an absent Gabriella's `secrets` in 8 of 9 runs ([11](../issues/11-card-probe.md), Answer). Text on a card reaches the scenes of that Character.
+- **known** The memory entries record who took part in each scene, by the rule that a Character merely mentioned while absent is not a participant. In ticket 16, 1 name of 188 was outside the cast.
+- **known** The owner answered "yes" for the Character memory: it also changes while the Character is absent (map Notes, "The memory in principle"). That list holds what she carries, not who she is.
+
+➡️ Option A. A card that changes behind her back tells her what she has not learned. The decision is still in the story memory, so the narrator can use it when she is told.
+

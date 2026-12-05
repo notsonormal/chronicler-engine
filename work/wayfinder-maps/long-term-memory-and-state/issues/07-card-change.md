@@ -23,6 +23,11 @@ Which parts of a Character card can change in one Game? Which call writes a chan
 - **The Persona.** A Persona belongs to no World and plays many Games. Can its card change inside one Game too?
 - **The card structure (owner, 2026-11-03).** [Decide the structure of a Character card and who knows each part](10-card-structure.md) decided the minimal form: the SillyTavern fields as written, and one new field `secrets` for what she hides. A card change says which field it changes, and it can change `secrets` too. Read the Answer of ticket 10 first.
 - **The world facts and the Character memory (2026-11-14).** The memory gets two lists beside the scene entries: world facts (what is true) and the Character memory (what a Character carries). Each is a list of dated lines that never change ([Decide how the story memory keeps its size](15-story-memory-size.md), Answer). This ticket must draw the line between a card change and those two lists.
+- **Round 1 answers (owner, 2026-12-05).** The questions and their facts are in [the grilling prep](../assets/07-card-change-grilling.md).
+  - Q1: the card text changes. The writer replaces the passage that is no longer true. The author's text and every change stay in the version history. What a Character did, was told and learned stays a separate list, the Character memory.
+  - Q2: the Persona card changes as a Character card does, in this Game only. The stored Persona stays as written for other Games.
+  - Q3: a person's edit belongs to the Game. No Retry, swipe switch or delete removes it, and a later writer change can still change that part.
+  - Q4: a card change holds who she is and where she stands: her role and situation, her goals, how she stands toward each person (the Persona included), and her secrets. Her look and her personality stay as the author wrote them. The watch list of the map stays out.
 
 ## Output
 
