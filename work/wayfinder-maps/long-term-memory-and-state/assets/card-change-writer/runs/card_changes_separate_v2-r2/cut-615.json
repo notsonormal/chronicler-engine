@@ -1,0 +1,26 @@
+{
+ "first": 591,
+ "last": 614,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 7220,
+ "completion_tokens": 151,
+ "answer": "{\"changes\": [{\"card\": \"Carla\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"Carla has begun to respect Julian's judgment, particularly his handling of the staff at the gate and his steadiness with Tomas Hollis. She sees him as a principal worth protecting and is willing to give him her candid read when he asks for it.\", \"text\": \"Carla has come to respect Julian's judgment, from his handling of the staff at the gate to his steadiness with Tomas Hollis and his careful questions to Campion. She sees him as a principal worth protecting and gives him her candid read without being asked, trusting him to weigh it.\", \"message\": 610}]}",
+ "failed_tries": [],
+ "changes": [
+  {
+   "card": "Carla",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "Carla has begun to respect Julian's judgment, particularly his handling of the staff at the gate and his steadiness with Tomas Hollis. She sees him as a principal worth protecting and is willing to give him her candid read when he asks for it.",
+   "text": "Carla has come to respect Julian's judgment, from his handling of the staff at the gate to his steadiness with Tomas Hollis and his careful questions to Campion. She sees him as a principal worth protecting and gives him her candid read without being asked, trusting him to weigh it.",
+   "message": 610,
+   "before": "Carla has begun to respect Julian's judgment, particularly his handling of the staff at the gate and his steadiness with Tomas Hollis. She sees him as a principal worth protecting and is willing to give him her candid read when he asks for it.",
+   "after": "Carla has come to respect Julian's judgment, from his handling of the staff at the gate to his steadiness with Tomas Hollis and his careful questions to Campion. She sees him as a principal worth protecting and gives him her candid read without being asked, trusting him to weigh it.",
+   "cut": 615
+  }
+ ],
+ "dropped": [],
+ "entries": [],
+ "cut": 615
+}

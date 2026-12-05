@@ -1,0 +1,35 @@
+[
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Carla has taken up her post as Julian's bodyguard and treats him as a principal she can work with: she respects that he keeps control of his own phone and asks direct questions, and she has agreed to follow his lead in front of Jezebel, speaking only when a step does not match what she remembers.",
+  "message": 526,
+  "before": null,
+  "after": "Carla has taken up her post as Julian's bodyguard and treats him as a principal she can work with: she respects that he keeps control of his own phone and asks direct questions, and she has agreed to follow his lead in front of Jezebel, speaking only when a step does not match what she remembers.",
+  "cut": 549
+ },
+ {
+  "card": "Gabriella",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Gabriella sees Julian as the new source of the Redmist money and intends to work her way into his confidence, though his cool refusal of her tour of the house stung her pride.",
+  "message": 539,
+  "before": null,
+  "after": "Gabriella sees Julian as the new source of the Redmist money and intends to work her way into his confidence, though his cool refusal of her tour of the house stung her pride.",
+  "cut": 549
+ },
+ {
+  "card": "Jezebel",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Jezebel finds Julian's early arrival and his questions about the locks either sensible or worried, and she is wary of how precisely he asked about the master-key procedure.",
+  "message": 544,
+  "before": null,
+  "after": "Jezebel finds Julian's early arrival and his questions about the locks either sensible or worried, and she is wary of how precisely he asked about the master-key procedure.",
+  "cut": 549
+ }
+]

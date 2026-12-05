@@ -1,0 +1,57 @@
+[
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field.",
+  "message": 524,
+  "before": null,
+  "after": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field.",
+  "cut": 549
+ },
+ {
+  "card": "Gabriella",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Gabriella sees Julian as her replacement meal ticket and intends to charm and seduce him; his cool refusal of her house tour stung her pride, and she now tries to steer him with warnings like the supposed east-wing draft.",
+  "message": 539,
+  "before": null,
+  "after": "Gabriella sees Julian as her replacement meal ticket and intends to charm and seduce him; his cool refusal of her house tour stung her pride, and she now tries to steer him with warnings like the supposed east-wing draft.",
+  "cut": 549
+ },
+ {
+  "card": "Jezebel",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Jezebel finds Julian's early arrival and precise questions about the locks either sensible or worried, and respects him for asking; she has told him about the locksmith, Marguerite and Bernard's private log, and now treats the master-key handoff as something that may have been compromised.",
+  "message": 544,
+  "before": null,
+  "after": "Jezebel finds Julian's early arrival and precise questions about the locks either sensible or worried, and respects him for asking; she has told him about the locksmith, Marguerite and Bernard's private log, and now treats the master-key handoff as something that may have been compromised.",
+  "cut": 549
+ },
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field.",
+  "text": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field. She has seen him handle the estate staff and the Hollises with a steady hand and now gives him her read on people when he asks for it.",
+  "message": 589,
+  "before": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field.",
+  "after": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field. She has seen him handle the estate staff and the Hollises with a steady hand and now gives him her read on people when he asks for it.",
+  "cut": 591
+ },
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field. She has seen him handle the estate staff and the Hollises with a steady hand and now gives him her read on people when he asks for it.",
+  "text": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field. She has seen him handle the estate staff and the Hollises with a steady hand and now gives him her read on people when he asks for it, and she has agreed to carry Bernard's codicil to Tomas herself and to bring Julian the boy's answer whatever it is.",
+  "message": 608,
+  "before": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field. She has seen him handle the estate staff and the Hollises with a steady hand and now gives him her read on people when he asks for it.",
+  "after": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field. She has seen him handle the estate staff and the Hollises with a steady hand and now gives him her read on people when he asks for it, and she has agreed to carry Bernard's codicil to Tomas herself and to bring Julian the boy's answer whatever it is.",
+  "cut": 615
+ }
+]

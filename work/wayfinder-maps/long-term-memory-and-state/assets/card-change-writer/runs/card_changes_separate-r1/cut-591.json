@@ -1,0 +1,26 @@
+{
+ "first": 569,
+ "last": 590,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 6797,
+ "completion_tokens": 95,
+ "answer": "{\"changes\": [{\"card\": \"Carla\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"\", \"text\": \"Carla has begun to take Julian's measure as an employer: she respects that he keeps his word to the staff and asks for honest answers, and she now reads Tomas Hollis and the Trust business alongside him as a working partner rather than a charge to be managed.\", \"message\": 590}]}",
+ "failed_tries": [],
+ "changes": [
+  {
+   "card": "Carla",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "",
+   "text": "Carla has begun to take Julian's measure as an employer: she respects that he keeps his word to the staff and asks for honest answers, and she now reads Tomas Hollis and the Trust business alongside him as a working partner rather than a charge to be managed.",
+   "message": 590,
+   "before": null,
+   "after": "Carla has begun to take Julian's measure as an employer: she respects that he keeps his word to the staff and asks for honest answers, and she now reads Tomas Hollis and the Trust business alongside him as a working partner rather than a charge to be managed.",
+   "cut": 591
+  }
+ ],
+ "dropped": [],
+ "entries": [],
+ "cut": 591
+}

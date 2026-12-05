@@ -1,0 +1,46 @@
+[
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Carla has taken Julian on as her principal and treats his safety as her top priority. She respects that he keeps control of his own phone and follows her lead on security, and she expects him to leave the calls to her when a procedure does not match what she remembers.",
+  "message": 524,
+  "before": null,
+  "after": "Carla has taken Julian on as her principal and treats his safety as her top priority. She respects that he keeps control of his own phone and follows her lead on security, and she expects him to leave the calls to her when a procedure does not match what she remembers.",
+  "cut": 549
+ },
+ {
+  "card": "Gabriella",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Gabriella sees Julian as her replacement source of wealth now that Bernard's fortune has passed to him, and she means to charm him into keeping her in luxury. His cool refusal of her tour of the house stung, and she is looking for another way to draw him in, starting with the west parlor that afternoon.",
+  "message": 539,
+  "before": null,
+  "after": "Gabriella sees Julian as her replacement source of wealth now that Bernard's fortune has passed to him, and she means to charm him into keeping her in luxury. His cool refusal of her tour of the house stung, and she is looking for another way to draw him in, starting with the west parlor that afternoon.",
+  "cut": 549
+ },
+ {
+  "card": "Jezebel",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Jezebel finds Julian's early arrival and his questions about the locks either sensible or worried, and she respects that he asked her plainly rather than flattering her. Now that he has told her of the login, she treats him as an ally in protecting Bernard's legacy and has pointed him toward Bernard's private log.",
+  "message": 547,
+  "before": null,
+  "after": "Jezebel finds Julian's early arrival and his questions about the locks either sensible or worried, and she respects that he asked her plainly rather than flattering her. Now that he has told her of the login, she treats him as an ally in protecting Bernard's legacy and has pointed him toward Bernard's private log.",
+  "cut": 549
+ },
+ {
+  "card": "Louise",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Louise has taken Julian's plain way of speaking as a good sign and means to learn his tastes; she keeps her book of his hours and whereabouts and takes pride in a pot that is always on for him.",
+  "message": 617,
+  "before": null,
+  "after": "Louise has taken Julian's plain way of speaking as a good sign and means to learn his tastes; she keeps her book of his hours and whereabouts and takes pride in a pot that is always on for him.",
+  "cut": 638
+ }
+]

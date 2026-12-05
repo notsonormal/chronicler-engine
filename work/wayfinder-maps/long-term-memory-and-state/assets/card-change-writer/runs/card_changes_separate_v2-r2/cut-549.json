@@ -1,0 +1,26 @@
+{
+ "first": 524,
+ "last": 548,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 6658,
+ "completion_tokens": 95,
+ "answer": "{\"changes\": [{\"card\": \"Jezebel\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"\", \"text\": \"Jezebel is wary of Julian's precise questions but respects that he came to her straight about the master key. She now considers him a serious heir worth advising, and she wants to help him find the truth about the key without letting the estate's secrets spill.\", \"message\": 548}]}",
+ "failed_tries": [],
+ "changes": [
+  {
+   "card": "Jezebel",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "",
+   "text": "Jezebel is wary of Julian's precise questions but respects that he came to her straight about the master key. She now considers him a serious heir worth advising, and she wants to help him find the truth about the key without letting the estate's secrets spill.",
+   "message": 548,
+   "before": null,
+   "after": "Jezebel is wary of Julian's precise questions but respects that he came to her straight about the master key. She now considers him a serious heir worth advising, and she wants to help him find the truth about the key without letting the estate's secrets spill.",
+   "cut": 549
+  }
+ ],
+ "dropped": [],
+ "entries": [],
+ "cut": 549
+}

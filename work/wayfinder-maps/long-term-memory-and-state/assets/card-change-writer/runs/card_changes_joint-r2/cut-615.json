@@ -1,0 +1,95 @@
+{
+ "first": 591,
+ "last": 614,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 7701,
+ "completion_tokens": 1374,
+ "answer": "{\"entries\":[{\"from\":591,\"to\":594,\"time\":\"Day 1, afternoon\",\"place\":\"The gate and drive of the Redmist Estate\",\"took_part\":[\"Julian\",\"Carla\",\"Lisette\"],\"others\":[\"the gatekeeper\"],\"what_happened\":\"At the carriage door Julian read Jezebel's note twice, then had the gatekeeper tell the staff he was obliged for their straight talk. Carla read the note: the last payment cleared three weeks ago, after the funeral and before the will was read; the account was never formally closed and Jezebel advised keeping it open, since a closed account leaves a trail and an open one a door. She named Halvorsen, an old methodical lawyer who had beaten the Trust's rulebook, and said he would want the will and a client he could name without flinching. Carla planned to have Julian see Halvorsen before one o'clock tomorrow, not at it. Lisette met them at the doors with a card: Mr. Campion the solicitor had rung and asked for a call back before the evening.\"},{\"from\":595,\"to\":596,\"time\":\"Day 1, late afternoon\",\"place\":\"The hall and the study off the south corridor of the Redmist Estate\",\"took_part\":[\"Julian\",\"Carla\",\"Lisette\"],\"others\":[],\"what_happened\":\"Lisette said Campion had been crisp on the telephone and would take the receiver off after six, so Julian should ring before then. She led Julian and Carla along the marble to a study off the south corridor, a dark-paneled room with a fire already burning, a chair, a small table with a decanter and glass, and a telephone on the desk. It had been Bernard's sitting room, unused since the spring, and Carla had had it sorted that morning. Lisette asked whether she should bring anything while Julian rang.\"},{\"from\":597,\"to\":604,\"time\":\"Day 1, late afternoon\",\"place\":\"The study off the south corridor of the Redmist Estate\",\"took_part\":[\"Julian\",\"Carla\"],\"others\":[\"Campion\"],\"what_happened\":\"Julian asked for cold water rather than the decanter and had Carla stay to listen, then rang Campion. Campion said the master-key handoff could not wait past the week, and that Bernard had added a six-line codicil in his last month naming no one but speaking of a trust established years before off the estate's books. Julian asked for the lines and whether Campion had known earlier; Campion read the codicil, which said the trust's beneficiaries were known only to Bernard and his banker and that inquiry was not to be treated as suspicious, and said he had learned of it only that afternoon at three. Asked about the Draught, Campion said it was the winter the Islaport harbor froze, nineteen-oh-five, and that Bernard had kept accounts at Marchand Mutual until it closed and then at Islaport Trust. The handoff was set for Friday at ten in the morning, needing only Julian, Campion's key and Jezebel's; the codicil would stay on Campion's desk and be spoken of only in Julian's presence. Carla, by the fire, said Friday gave them two days and asked whether Tomas should be told of the codicil before the meeting.\"},{\"from\":605,\"to\":608,\"time\":\"Day 1, evening\",\"place\":\"The study off the south corridor of the Redmist Estate\",\"took_part\":[\"Julian\",\"Carla\"],\"others\":[],\"what_happened\":\"Julian decided Tomas should hear of the codicil before the Trust meeting, and from the paper itself rather than Julian's voice, so he could see Bernard's hand. Carla agreed and took the note, planning to have Tomas at the bench opposite the Trust door at half past twelve, before the one o'clock meeting. She reported that Halvorsen's clerk had rung: Halvorsen would see Julian at eight in the morning at his King Street office for one hour. Julian told Carla to bring Tomas the codicil that night and send word to the estate as soon as she knew whether he would come, to tell Tomas the truth about why Julian had not come himself, and to walk him out through the garden side gate by the kitchen rather than the front drive. Carla warned she would not spend the evening persuading Tomas if his mother had talked him out of it, and that Julian should eat before leaving at half past seven.\"},{\"from\":609,\"to\":611,\"time\":\"Day 1, evening\",\"place\":\"The study off the south corridor of the Redmist Estate\",\"took_part\":[\"Julian\",\"Carla\"],\"others\":[],\"what_happened\":\"Julian said he would send for Louise about supper and Lisette about clothes, so as not to appear before Halvorsen as a man who had been chasing keys around the city. He asked Carla what to expect of Halvorsen as a man. She said Halvorsen was old money and older manners, would offer tea and judge how the cup was held, measured people rather than warming to them, and would hear a shortened story from across the room; Julian should tell the whole of Marchand, not fill the silences, and would know Halvorsen liked him if he began talking of next week. Julian told Carla to eat before taking the codicil to Tomas, then left the study.\"},{\"from\":612,\"to\":614,\"time\":\"Day 1, evening\",\"place\":\"The corridor and stairs of the Redmist Estate\",\"took_part\":[\"Julian\",\"Lisette\"],\"others\":[\"Louise\"],\"what_happened\":\"Carla went toward the kitchens, and Lisette found Julian before he reached the stairs with word that Louise had sent up about supper and would come herself with her notebook and a list of what the kitchen had on hand. Julian told Lisette to have Louise come up, and asked for a sober, dark change of clothes laid out for the morning. He then asked Lisette, who had served the house ten years, for anything a new master ought to know. She told him the east corridor clock ran nine minutes fast and the staff kept time by the kitchen clock, and that a bell rang when harbor fog came through the study's west window, which did not shut true, sounding like a knocking though it was the wind. She went to see about the clothes, and Louise's footsteps came up the corridor with her notebook open.\"}],\"card_changes\":[]}",
+ "failed_tries": [],
+ "changes": [],
+ "dropped": [],
+ "entries": [
+  {
+   "from": 591,
+   "to": 594,
+   "time": "Day 1, afternoon",
+   "place": "The gate and drive of the Redmist Estate",
+   "took_part": [
+    "Julian",
+    "Carla",
+    "Lisette"
+   ],
+   "others": [
+    "the gatekeeper"
+   ],
+   "what_happened": "At the carriage door Julian read Jezebel's note twice, then had the gatekeeper tell the staff he was obliged for their straight talk. Carla read the note: the last payment cleared three weeks ago, after the funeral and before the will was read; the account was never formally closed and Jezebel advised keeping it open, since a closed account leaves a trail and an open one a door. She named Halvorsen, an old methodical lawyer who had beaten the Trust's rulebook, and said he would want the will and a client he could name without flinching. Carla planned to have Julian see Halvorsen before one o'clock tomorrow, not at it. Lisette met them at the doors with a card: Mr. Campion the solicitor had rung and asked for a call back before the evening."
+  },
+  {
+   "from": 595,
+   "to": 596,
+   "time": "Day 1, late afternoon",
+   "place": "The hall and the study off the south corridor of the Redmist Estate",
+   "took_part": [
+    "Julian",
+    "Carla",
+    "Lisette"
+   ],
+   "others": [],
+   "what_happened": "Lisette said Campion had been crisp on the telephone and would take the receiver off after six, so Julian should ring before then. She led Julian and Carla along the marble to a study off the south corridor, a dark-paneled room with a fire already burning, a chair, a small table with a decanter and glass, and a telephone on the desk. It had been Bernard's sitting room, unused since the spring, and Carla had had it sorted that morning. Lisette asked whether she should bring anything while Julian rang."
+  },
+  {
+   "from": 597,
+   "to": 604,
+   "time": "Day 1, late afternoon",
+   "place": "The study off the south corridor of the Redmist Estate",
+   "took_part": [
+    "Julian",
+    "Carla"
+   ],
+   "others": [
+    "Campion"
+   ],
+   "what_happened": "Julian asked for cold water rather than the decanter and had Carla stay to listen, then rang Campion. Campion said the master-key handoff could not wait past the week, and that Bernard had added a six-line codicil in his last month naming no one but speaking of a trust established years before off the estate's books. Julian asked for the lines and whether Campion had known earlier; Campion read the codicil, which said the trust's beneficiaries were known only to Bernard and his banker and that inquiry was not to be treated as suspicious, and said he had learned of it only that afternoon at three. Asked about the Draught, Campion said it was the winter the Islaport harbor froze, nineteen-oh-five, and that Bernard had kept accounts at Marchand Mutual until it closed and then at Islaport Trust. The handoff was set for Friday at ten in the morning, needing only Julian, Campion's key and Jezebel's; the codicil would stay on Campion's desk and be spoken of only in Julian's presence. Carla, by the fire, said Friday gave them two days and asked whether Tomas should be told of the codicil before the meeting."
+  },
+  {
+   "from": 605,
+   "to": 608,
+   "time": "Day 1, evening",
+   "place": "The study off the south corridor of the Redmist Estate",
+   "took_part": [
+    "Julian",
+    "Carla"
+   ],
+   "others": [],
+   "what_happened": "Julian decided Tomas should hear of the codicil before the Trust meeting, and from the paper itself rather than Julian's voice, so he could see Bernard's hand. Carla agreed and took the note, planning to have Tomas at the bench opposite the Trust door at half past twelve, before the one o'clock meeting. She reported that Halvorsen's clerk had rung: Halvorsen would see Julian at eight in the morning at his King Street office for one hour. Julian told Carla to bring Tomas the codicil that night and send word to the estate as soon as she knew whether he would come, to tell Tomas the truth about why Julian had not come himself, and to walk him out through the garden side gate by the kitchen rather than the front drive. Carla warned she would not spend the evening persuading Tomas if his mother had talked him out of it, and that Julian should eat before leaving at half past seven."
+  },
+  {
+   "from": 609,
+   "to": 611,
+   "time": "Day 1, evening",
+   "place": "The study off the south corridor of the Redmist Estate",
+   "took_part": [
+    "Julian",
+    "Carla"
+   ],
+   "others": [],
+   "what_happened": "Julian said he would send for Louise about supper and Lisette about clothes, so as not to appear before Halvorsen as a man who had been chasing keys around the city. He asked Carla what to expect of Halvorsen as a man. She said Halvorsen was old money and older manners, would offer tea and judge how the cup was held, measured people rather than warming to them, and would hear a shortened story from across the room; Julian should tell the whole of Marchand, not fill the silences, and would know Halvorsen liked him if he began talking of next week. Julian told Carla to eat before taking the codicil to Tomas, then left the study."
+  },
+  {
+   "from": 612,
+   "to": 614,
+   "time": "Day 1, evening",
+   "place": "The corridor and stairs of the Redmist Estate",
+   "took_part": [
+    "Julian",
+    "Lisette"
+   ],
+   "others": [
+    "Louise"
+   ],
+   "what_happened": "Carla went toward the kitchens, and Lisette found Julian before he reached the stairs with word that Louise had sent up about supper and would come herself with her notebook and a list of what the kitchen had on hand. Julian told Lisette to have Louise come up, and asked for a sober, dark change of clothes laid out for the morning. He then asked Lisette, who had served the house ten years, for anything a new master ought to know. She told him the east corridor clock ran nine minutes fast and the staff kept time by the kitchen clock, and that a bell rang when harbor fog came through the study's west window, which did not shut true, sounding like a knocking though it was the wind. She went to see about the clothes, and Louise's footsteps came up the corridor with her notebook open."
+  }
+ ],
+ "cut": 615
+}

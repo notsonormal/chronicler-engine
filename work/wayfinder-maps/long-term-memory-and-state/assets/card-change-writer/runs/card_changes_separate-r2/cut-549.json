@@ -1,0 +1,26 @@
+{
+ "first": 524,
+ "last": 548,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 6603,
+ "completion_tokens": 87,
+ "answer": "{\"changes\": [{\"card\": \"Jezebel\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"\", \"text\": \"Jezebel has found Julian's questions about the master key unusually precise and is wary of what he is afraid of, but she respects that he came to her straight and has offered him Bernard's private log as a lead.\", \"message\": 548}]}",
+ "failed_tries": [],
+ "changes": [
+  {
+   "card": "Jezebel",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "",
+   "text": "Jezebel has found Julian's questions about the master key unusually precise and is wary of what he is afraid of, but she respects that he came to her straight and has offered him Bernard's private log as a lead.",
+   "message": 548,
+   "before": null,
+   "after": "Jezebel has found Julian's questions about the master key unusually precise and is wary of what he is afraid of, but she respects that he came to her straight and has offered him Bernard's private log as a lead.",
+   "cut": 549
+  }
+ ],
+ "dropped": [],
+ "entries": [],
+ "cut": 549
+}

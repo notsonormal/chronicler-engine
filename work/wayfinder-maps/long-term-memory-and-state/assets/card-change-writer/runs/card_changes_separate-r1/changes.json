@@ -1,0 +1,46 @@
+[
+ {
+  "card": "Jezebel",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Jezebel finds Julian's early arrival and careful questions about the master key promising, though she is wary of what his worry implies. She has told him about the locksmith and Bernard's private log, and now considers him worth taking seriously.",
+  "message": 548,
+  "before": null,
+  "after": "Jezebel finds Julian's early arrival and careful questions about the master key promising, though she is wary of what his worry implies. She has told him about the locksmith and Bernard's private log, and now considers him worth taking seriously.",
+  "cut": 549
+ },
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Carla has begun to take Julian's measure as an employer: she respects that he keeps his word to the staff and asks for honest answers, and she now reads Tomas Hollis and the Trust business alongside him as a working partner rather than a charge to be managed.",
+  "message": 590,
+  "before": null,
+  "after": "Carla has begun to take Julian's measure as an employer: she respects that he keeps his word to the staff and asks for honest answers, and she now reads Tomas Hollis and the Trust business alongside him as a working partner rather than a charge to be managed.",
+  "cut": 591
+ },
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "Carla has begun to take Julian's measure as an employer: she respects that he keeps his word to the staff and asks for honest answers, and she now reads Tomas Hollis and the Trust business alongside him as a working partner rather than a charge to be managed.",
+  "text": "Carla has taken Julian's measure as an employer and now works alongside him as a partner rather than a charge to be managed: she respects that he keeps his word to the staff, asks for honest answers, and takes her counsel on the law, the city, and the people he must face. She is willing to tell him plainly when she thinks a plan is wrong.",
+  "message": 610,
+  "before": "Carla has begun to take Julian's measure as an employer: she respects that he keeps his word to the staff and asks for honest answers, and she now reads Tomas Hollis and the Trust business alongside him as a working partner rather than a charge to be managed.",
+  "after": "Carla has taken Julian's measure as an employer and now works alongside him as a partner rather than a charge to be managed: she respects that he keeps his word to the staff, asks for honest answers, and takes her counsel on the law, the city, and the people he must face. She is willing to tell him plainly when she thinks a plan is wrong.",
+  "cut": 615
+ },
+ {
+  "card": "Lisette",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Lisette has begun to see Julian as a master worth serving carefully: he asked her, plainly, what a new master of the house ought to know, and she answered him honestly about the clock and the fog-bell.",
+  "message": 614,
+  "before": null,
+  "after": "Lisette has begun to see Julian as a master worth serving carefully: he asked her, plainly, what a new master of the house ought to know, and she answered him honestly about the clock and the fog-bell.",
+  "cut": 615
+ }
+]

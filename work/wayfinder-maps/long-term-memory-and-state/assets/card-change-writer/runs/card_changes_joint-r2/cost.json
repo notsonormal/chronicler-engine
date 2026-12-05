@@ -1,0 +1,12 @@
+{
+ "calls": 5,
+ "prompt": 36834,
+ "cached": 0,
+ "completion": 6386,
+ "failed": 0,
+ "writer_calls": 5,
+ "failed_writer_calls": 0,
+ "failed_tries": 0,
+ "changes": 3,
+ "dropped": 0
+}

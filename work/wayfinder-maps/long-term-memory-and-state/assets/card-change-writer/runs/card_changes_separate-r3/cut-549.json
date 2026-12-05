@@ -1,0 +1,26 @@
+{
+ "first": 524,
+ "last": 548,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 6603,
+ "completion_tokens": 99,
+ "answer": "{\"changes\": [{\"card\": \"Jezebel\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"\", \"text\": \"Jezebel finds Julian's early arrival and his questions about the master key either sensible or worried, and she is wary of how much he already knows. She has told him about the locksmith and about Bernard's private log, and she trusts him enough to point him toward it.\", \"message\": 548}]}",
+ "failed_tries": [],
+ "changes": [
+  {
+   "card": "Jezebel",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "",
+   "text": "Jezebel finds Julian's early arrival and his questions about the master key either sensible or worried, and she is wary of how much he already knows. She has told him about the locksmith and about Bernard's private log, and she trusts him enough to point him toward it.",
+   "message": 548,
+   "before": null,
+   "after": "Jezebel finds Julian's early arrival and his questions about the master key either sensible or worried, and she is wary of how much he already knows. She has told him about the locksmith and about Bernard's private log, and she trusts him enough to point him toward it.",
+   "cut": 549
+  }
+ ],
+ "dropped": [],
+ "entries": [],
+ "cut": 549
+}

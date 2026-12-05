@@ -1,6 +1,6 @@
 # The card change writer on story A
 
-Source: [Measure the card change writer on a stored story](../../issues/24-card-change-writer-measure.md). The design is the Answer of [ticket 07](../../issues/07-card-change.md). This folder holds the tool's notes, the recorded answers of the stub run and the tests. The paid runs have not run yet: they need the owner's yes.
+Source: [Measure the card change writer on a stored story](../../issues/24-card-change-writer-measure.md). The design is the Answer of [ticket 07](../../issues/07-card-change.md). This folder holds the tool's notes, the recorded answers of the stub run, the tests, and the paid runs of 2026-12-05 ([below](#the-paid-runs-2026-12-05), files in [`runs/`](runs)).
 
 Labels: **known** (measured or read), **inferred** (follows from known facts), **guessed** (no evidence).
 
@@ -110,3 +110,57 @@ python3 -m unittest discover -s $T/card-change-writer
 - **A passage found twice.** The design asks for the passage word for word, not for a passage found once. The tool replaces the first match.
 - **Removal.** A change with an empty `text` removes its passage. The design speaks only of a replacement.
 - **The Swipe pin, a person's edit and a revert.** A stored story has no Swipes and no person, so the tool records only the Message of each change.
+
+## The paid runs (2026-12-05)
+
+The owner allowed the runs on 2026-12-05. Two rounds ran, 3 runs of each candidate in each round, on `deepseek-v4.1-flash`:
+
+- **Round 1:** `card_changes_separate` and `card_changes_joint` as above.
+- **Round 2:** `card_changes_separate_v2` and `card_changes_joint_v2`. Each adds one rule: "A relationship line is a stance: in one or two sentences, how they feel about the person now and what they want from them … The story memory keeps the events behind it." The runner also changed: a passage found word for word in another changeable field of the same card now applies there, and the report names the field the writer gave (`placed` in `card_changes.py`). Round 1 had lost Louise's goal this way.
+
+Each run folder in [`runs/`](runs) holds the files of the table above. `report.md` is the one to read.
+
+### Counts (known)
+
+| Run | Failed calls | Failed tries | Changes | Prompt tokens | Completion tokens |
+|---|---|---|---|---|---|
+| separate r1 | 1 | 2 | 4 | 41,442 | 685 |
+| separate r2 | 0 | 0 | 1 | 34,234 | 111 |
+| separate r3 | 0 | 0 | 3 | 34,415 | 367 |
+| joint r1 | 0 | 0 | 0 | 36,229 | 6,770 |
+| joint r2 | 0 | 0 | 3 | 36,834 | 6,386 |
+| joint r3 | 0 | 0 | 3 | 36,733 | 6,630 |
+| separate_v2 r1 | 0 | 0 | 4 | 34,627 | 527 |
+| separate_v2 r2 | 0 | 0 | 5 | 34,655 | 649 |
+| separate_v2 r3 | 0 | 1 | 2 | 41,471 | 359 |
+| joint_v2 r1 | 0 | 0 | 4 | 37,300 | 6,259 |
+| joint_v2 r2 | 0 | 0 | 5 | 37,179 | 6,642 |
+| joint_v2 r3 | 0 | 0 | 5 | 37,138 | 6,849 |
+
+The 12 runs took 442,257 prompt tokens and 42,235 completion tokens, about 484,000 in all. No transport call failed. The scene entries of the 6 joint runs pass every form check of ticket 16 (`memory_test.py scenes`): no gap, overlap, Message out of range or name outside the cast.
+
+### What the writer changes (known)
+
+- **Only lines toward Julian.** All 39 applied changes are relationship lines toward Julian, new or revised. No card starts with a line toward him. No run changed a role, a `scenario`, `secrets` or the Persona card.
+- **Who gets a line.** Jezebel at the first cut in 11 of 12 runs, and Carla in 9 of 12. Gabriella got one in 5 of 6 joint runs and in none of the 6 separate runs. Louise got one in 4 of the 6 round 2 runs, and Lisette in 1 of 12.
+- **The lines tell events.** Round 2's stance rule did not change this. Example, Jezebel (joint_v2 r3): "she has told him about the locksmith, Marguerite and Bernard's private log". Carla's line grows at each revision, because the writer appends a clause: 83 words by the last cut (joint_v2 r3), against a median of 46 for the last line of each Character toward Julian.
+- **A secret moves into a line.** Gabriella's line in joint_v2 r3: "intends to charm and seduce him". It states her secret goal (`secrets`: "she plans to seduce {{user}}") in a field that is not secret.
+
+### What it misses (known)
+
+- **Louise's goal stays false.** "Louise doesn't know a lot about Julian, but she's eager to learn about their tastes" stays in her `scenario` in all 12 runs. In separate r1, the writer copied it word for word as a line toward Julian, and both tries failed, so the cards stayed. The runner now applies such a passage where it is. In 4 round 2 runs, Louise got a new line toward Julian beside the false goal, so her card says both.
+- **Julian's card never changes.** His `scenario` still says he has arrived.
+
+### Accuracy (inferred)
+
+I read the Messages that the changes cite (#524 to #548, #590, #606 to #618), and each line agrees with them. "Begun to trust his judgment" at the first cut (Carla, joint r3) reads early. Whether a change is false is the owner's reading, as the ticket says.
+
+### Failed tries (known)
+
+- separate r1, cut #638: the Louise goal, named as a line toward Julian, twice.
+- separate_v2 r3, cut #569: a passage copied with the prefix "Julian: " of the rendered line, so it was not in the line. The second try applied.
+
+### Cost beside the memory writer (inferred)
+
+The memory writer alone took about 23,500 prompt tokens per run of 5 cuts (ticket 16). The joint call took about 37,000 prompt and 6,600 completion tokens per run, about 14,000 prompt tokens more. The separate call took about 34,500 to 41,500 per run on top of the memory writer.
+

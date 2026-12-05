@@ -1,0 +1,35 @@
+[
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Carla has been assigned as Julian's bodyguard and treats his safety as her top priority. She tests him with blunt questions, respects that he keeps control of his own phone and secrets, and has begun to trust his judgment.",
+  "message": 524,
+  "before": null,
+  "after": "Carla has been assigned as Julian's bodyguard and treats his safety as her top priority. She tests him with blunt questions, respects that he keeps control of his own phone and secrets, and has begun to trust his judgment.",
+  "cut": 549
+ },
+ {
+  "card": "Gabriella",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Gabriella sees Julian as the obstacle between her and the Redmist fortune and intends to charm him. His cool refusal of her offer to tour the house stung her pride, and she now watches him with brittle politeness.",
+  "message": 539,
+  "before": null,
+  "after": "Gabriella sees Julian as the obstacle between her and the Redmist fortune and intends to charm him. His cool refusal of her offer to tour the house stung her pride, and she now watches him with brittle politeness.",
+  "cut": 549
+ },
+ {
+  "card": "Jezebel",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Jezebel is cautiously impressed that Julian asked about the locks before the money, but his precise questions and his news of the login have made her wary and watchful of him.",
+  "message": 544,
+  "before": null,
+  "after": "Jezebel is cautiously impressed that Julian asked about the locks before the money, but his precise questions and his news of the login have made her wary and watchful of him.",
+  "cut": 549
+ }
+]

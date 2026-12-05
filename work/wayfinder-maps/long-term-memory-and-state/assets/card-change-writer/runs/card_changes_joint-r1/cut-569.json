@@ -1,0 +1,130 @@
+{
+ "first": 549,
+ "last": 568,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 7297,
+ "completion_tokens": 1550,
+ "answer": "{\"entries\":[{\"from\":549,\"to\":550,\"time\":\"Day 1, morning\",\"place\":\"Jezebel's office and the study in the east wing\",\"took_part\":[\"Julian\",\"Carla\",\"Jezebel\"],\"others\":[],\"what_happened\":\"Julian said the three-days-ago login and the locksmith with the slip were cause enough to open Bernard's private log, and asked Jezebel to come with him. Jezebel agreed, on the terms that Carla stay at the door and that if the log was gone or rearranged they go straight to lawyer Campion, not the police, to spare Bernard's name and Julian's. She led them through the east wing to the study. She unlocked the bottom drawer of Bernard's desk and found it empty, with not a scrap of paper left.\"},{\"from\":551,\"to\":552,\"time\":\"Day 1, morning\",\"place\":\"The study and the library\",\"took_part\":[\"Julian\",\"Carla\",\"Jezebel\"],\"others\":[],\"what_happened\":\"Julian checked the empty drawer for a false bottom and found nothing, and asked whether it had been locked, reasoning that a locked drawer emptied was meant to look untouched. He asked where else Bernard kept things he wanted kept. Jezebel named two places, the desk and the reading chair in the library, where Bernard kept a cushion no one was allowed to mend. In the library she lifted the green cushion and found a small brass key with a tag wired to it, stamped in Bernard's hand with the name Hollis.\"},{\"from\":553,\"to\":554,\"time\":\"Day 1, morning\",\"place\":\"The library\",\"took_part\":[\"Julian\",\"Jezebel\"],\"others\":[],\"what_happened\":\"Julian took the key and read the name, saying Bernard had stopped trusting the drawer rather than hidden the key. Jezebel identified Hollis as Marguerite Hollis, the widow of Bernard's dead brother Edmund, who lives on Marchand Street in town and has since Edmund died twelve years ago. She said Bernard barely spoke of her, sent money to the house every quarter quietly, and she never wrote back. She said Bernard stamped her name on the key so one of them would find it, not a stranger.\"},{\"from\":555,\"to\":556,\"time\":\"Day 1, morning\",\"place\":\"The study\",\"took_part\":[\"Julian\",\"Carla\",\"Jezebel\"],\"others\":[],\"what_happened\":\"Julian decided to go to Marchand Street that day, before word spread that the drawer had been opened, and asked for one or both of them as a witness. Jezebel described Marguerite Hollis: about sixty, a hospital nurse when Edmund married her late, which the family took badly; she keeps to herself behind a green garden gate and returns no calls. Carla warned Marchand Street was not to be walked blind and that they needed a reason for the visit that held up. Jezebel advised saying only that Bernard left Julian the key with her name on it, and not mentioning the drawer.\"},{\"from\":557,\"to\":558,\"time\":\"Day 1, morning\",\"place\":\"The study\",\"took_part\":[\"Julian\",\"Jezebel\"],\"others\":[],\"what_happened\":\"Julian agreed to the key story but said he would not insult her with a story and then ask questions he already knew the answers to; if she asked why now, he would say her name turned up among Bernard's things. He asked whether the money Bernard sent her was recorded. Jezebel found it in a ledger: quarterly payments for twelve years, never missed, a few thousand each, enough for a small household but not for comfort. Beside the last payment Bernard had written 'For the boy's schooling.' Jezebel said Hollis had a son.\"},{\"from\":559,\"to\":560,\"time\":\"Day 1, morning\",\"place\":\"The study\",\"took_part\":[\"Julian\",\"Carla\",\"Jezebel\"],\"others\":[],\"what_happened\":\"Julian worked out the boy would be Edmund's son and his own second cousin, and said he would tell Marguerite her son's name was in Bernard's hand in a ledger. He asked who held the paying account and whether the payments had stopped, fearing someone might reach for the boy's tuition. Jezebel wrote down Marchand Mutual, a small bank near the house, and said she would ring them quietly before noon to see if the last payment had cleared. Carla said Marchand Street was a forty-minute walk or a short carriage ride and advised taking the carriage, and fixed the line that Bernard left Julian the key. Jezebel said the boy would be near eighteen now.\"},{\"from\":561,\"to\":562,\"time\":\"Day 1, morning\",\"place\":\"The study, the corridor and the entrance hall\",\"took_part\":[\"Julian\",\"Carla\",\"Jezebel\"],\"others\":[],\"what_happened\":\"Julian said he would hear the boy out if he was there, and repeated the line that Bernard left him the key. He asked Jezebel to ring Marchand Mutual before they returned, since an uncollected payment would show whether the house still expected money. In the entrance hall Carla went out to have the carriage brought round and told Julian to stay where there was a wall at his back. Jezebel said she would ring the bank from her office now and warned that Marguerite, a former nurse, would read his face faster than his words, so he should mean whatever he told her.\"},{\"from\":563,\"to\":566,\"time\":\"Day 1, morning\",\"place\":\"The carriage, on the road from the estate to Marchand Street\",\"took_part\":[\"Julian\",\"Carla\"],\"others\":[],\"what_happened\":\"Julian climbed into the carriage with Carla and asked how to handle a stranger's door. Carla advised: offer the chair, let the widow decide whether he sits; knock, say who he is and why he has come in one breath, and leave a gap rather than fill the silence; if no one opens the door, that itself tells them something. Julian said he would keep his voice low and his hands visible. He asked about the eighteen-year-old son. Carla said a son gets the cards down plain and early, the fact of the key and the fact of the money, before he decides Julian is hiding something. The carriage reached Marchand Street.\"},{\"from\":567,\"to\":568,\"time\":\"Day 1, morning\",\"place\":\"Marchand Street, at the green gate and blue door of the Hollis house\",\"took_part\":[\"Julian\",\"Carla\"],\"others\":[\"Marguerite Hollis's son\"],\"what_happened\":\"Julian got down and told Carla to hang back a step at the gate so he would not arrive with a bodyguard crowding the threshold, but to stay close in case it turned ugly. He walked up the path counting the numbers to the house with the chalky green gate and the blue door. Before he reached it the door opened and a tall, thin young man stepped out with a pruning knife in his hand and dirt to the wrist, with his mother's plain face and something of the Redmist about the brow. He looked at Julian and then at Carla at the gate, shifted his grip on the knife, and asked if he could help him.\"}],\"card_changes\":[]}",
+ "failed_tries": [],
+ "changes": [],
+ "dropped": [],
+ "entries": [
+  {
+   "from": 549,
+   "to": 550,
+   "time": "Day 1, morning",
+   "place": "Jezebel's office and the study in the east wing",
+   "took_part": [
+    "Julian",
+    "Carla",
+    "Jezebel"
+   ],
+   "others": [],
+   "what_happened": "Julian said the three-days-ago login and the locksmith with the slip were cause enough to open Bernard's private log, and asked Jezebel to come with him. Jezebel agreed, on the terms that Carla stay at the door and that if the log was gone or rearranged they go straight to lawyer Campion, not the police, to spare Bernard's name and Julian's. She led them through the east wing to the study. She unlocked the bottom drawer of Bernard's desk and found it empty, with not a scrap of paper left."
+  },
+  {
+   "from": 551,
+   "to": 552,
+   "time": "Day 1, morning",
+   "place": "The study and the library",
+   "took_part": [
+    "Julian",
+    "Carla",
+    "Jezebel"
+   ],
+   "others": [],
+   "what_happened": "Julian checked the empty drawer for a false bottom and found nothing, and asked whether it had been locked, reasoning that a locked drawer emptied was meant to look untouched. He asked where else Bernard kept things he wanted kept. Jezebel named two places, the desk and the reading chair in the library, where Bernard kept a cushion no one was allowed to mend. In the library she lifted the green cushion and found a small brass key with a tag wired to it, stamped in Bernard's hand with the name Hollis."
+  },
+  {
+   "from": 553,
+   "to": 554,
+   "time": "Day 1, morning",
+   "place": "The library",
+   "took_part": [
+    "Julian",
+    "Jezebel"
+   ],
+   "others": [],
+   "what_happened": "Julian took the key and read the name, saying Bernard had stopped trusting the drawer rather than hidden the key. Jezebel identified Hollis as Marguerite Hollis, the widow of Bernard's dead brother Edmund, who lives on Marchand Street in town and has since Edmund died twelve years ago. She said Bernard barely spoke of her, sent money to the house every quarter quietly, and she never wrote back. She said Bernard stamped her name on the key so one of them would find it, not a stranger."
+  },
+  {
+   "from": 555,
+   "to": 556,
+   "time": "Day 1, morning",
+   "place": "The study",
+   "took_part": [
+    "Julian",
+    "Carla",
+    "Jezebel"
+   ],
+   "others": [],
+   "what_happened": "Julian decided to go to Marchand Street that day, before word spread that the drawer had been opened, and asked for one or both of them as a witness. Jezebel described Marguerite Hollis: about sixty, a hospital nurse when Edmund married her late, which the family took badly; she keeps to herself behind a green garden gate and returns no calls. Carla warned Marchand Street was not to be walked blind and that they needed a reason for the visit that held up. Jezebel advised saying only that Bernard left Julian the key with her name on it, and not mentioning the drawer."
+  },
+  {
+   "from": 557,
+   "to": 558,
+   "time": "Day 1, morning",
+   "place": "The study",
+   "took_part": [
+    "Julian",
+    "Jezebel"
+   ],
+   "others": [],
+   "what_happened": "Julian agreed to the key story but said he would not insult her with a story and then ask questions he already knew the answers to; if she asked why now, he would say her name turned up among Bernard's things. He asked whether the money Bernard sent her was recorded. Jezebel found it in a ledger: quarterly payments for twelve years, never missed, a few thousand each, enough for a small household but not for comfort. Beside the last payment Bernard had written 'For the boy's schooling.' Jezebel said Hollis had a son."
+  },
+  {
+   "from": 559,
+   "to": 560,
+   "time": "Day 1, morning",
+   "place": "The study",
+   "took_part": [
+    "Julian",
+    "Carla",
+    "Jezebel"
+   ],
+   "others": [],
+   "what_happened": "Julian worked out the boy would be Edmund's son and his own second cousin, and said he would tell Marguerite her son's name was in Bernard's hand in a ledger. He asked who held the paying account and whether the payments had stopped, fearing someone might reach for the boy's tuition. Jezebel wrote down Marchand Mutual, a small bank near the house, and said she would ring them quietly before noon to see if the last payment had cleared. Carla said Marchand Street was a forty-minute walk or a short carriage ride and advised taking the carriage, and fixed the line that Bernard left Julian the key. Jezebel said the boy would be near eighteen now."
+  },
+  {
+   "from": 561,
+   "to": 562,
+   "time": "Day 1, morning",
+   "place": "The study, the corridor and the entrance hall",
+   "took_part": [
+    "Julian",
+    "Carla",
+    "Jezebel"
+   ],
+   "others": [],
+   "what_happened": "Julian said he would hear the boy out if he was there, and repeated the line that Bernard left him the key. He asked Jezebel to ring Marchand Mutual before they returned, since an uncollected payment would show whether the house still expected money. In the entrance hall Carla went out to have the carriage brought round and told Julian to stay where there was a wall at his back. Jezebel said she would ring the bank from her office now and warned that Marguerite, a former nurse, would read his face faster than his words, so he should mean whatever he told her."
+  },
+  {
+   "from": 563,
+   "to": 566,
+   "time": "Day 1, morning",
+   "place": "The carriage, on the road from the estate to Marchand Street",
+   "took_part": [
+    "Julian",
+    "Carla"
+   ],
+   "others": [],
+   "what_happened": "Julian climbed into the carriage with Carla and asked how to handle a stranger's door. Carla advised: offer the chair, let the widow decide whether he sits; knock, say who he is and why he has come in one breath, and leave a gap rather than fill the silence; if no one opens the door, that itself tells them something. Julian said he would keep his voice low and his hands visible. He asked about the eighteen-year-old son. Carla said a son gets the cards down plain and early, the fact of the key and the fact of the money, before he decides Julian is hiding something. The carriage reached Marchand Street."
+  },
+  {
+   "from": 567,
+   "to": 568,
+   "time": "Day 1, morning",
+   "place": "Marchand Street, at the green gate and blue door of the Hollis house",
+   "took_part": [
+    "Julian",
+    "Carla"
+   ],
+   "others": [
+    "Marguerite Hollis's son"
+   ],
+   "what_happened": "Julian got down and told Carla to hang back a step at the gate so he would not arrive with a bodyguard crowding the threshold, but to stay close in case it turned ugly. He walked up the path counting the numbers to the house with the chalky green gate and the blue door. Before he reached it the door opened and a tall, thin young man stepped out with a pruning knife in his hand and dirt to the wrist, with his mother's plain face and something of the Redmist about the brow. He looked at Julian and then at Carla at the gate, shifted his grip on the knife, and asked if he could help him."
+  }
+ ],
+ "cut": 569
+}

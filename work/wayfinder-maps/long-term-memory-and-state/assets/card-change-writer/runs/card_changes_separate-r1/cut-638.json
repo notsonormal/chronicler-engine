@@ -1,0 +1,29 @@
+{
+ "first": 615,
+ "last": 637,
+ "failed": "change 1: Louise's card has no line toward Julian",
+ "tries": 2,
+ "prompt_tokens": 14022,
+ "completion_tokens": 243,
+ "answer": "{\"changes\": [{\"card\": \"Louise\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"Louise doesn't know a lot about Julian, but she's eager to learn about their tastes and make meals they can enjoy.\", \"text\": \"Louise has taken Julian's measure as a master who asks plainly and keeps his word: he told her where he'd be and why, and she keeps the pot on for him as her mother did, not as a favor but as a kitchen.\", \"message\": 618}]}",
+ "failed_tries": [
+  {
+   "failed": "change 1: Louise's card has no line toward Julian",
+   "finish_reason": "stop",
+   "prompt_tokens": 7011,
+   "completion_tokens": 126,
+   "answer": "{\"changes\": [{\"card\": \"Louise\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"Louise doesn't know a lot about Julian, but she's eager to learn about their tastes and make meals they can enjoy.\", \"text\": \"Louise has begun to know Julian as a master who tells her plainly where he'll be and why, and who asked what she'd cook if nobody were watching. She keeps the pot on for him as her mother did, and she means to learn his tastes and make meals he can enjoy.\", \"message\": 618}]}"
+  },
+  {
+   "failed": "change 1: Louise's card has no line toward Julian",
+   "finish_reason": "stop",
+   "prompt_tokens": 7011,
+   "completion_tokens": 117,
+   "answer": "{\"changes\": [{\"card\": \"Louise\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"Louise doesn't know a lot about Julian, but she's eager to learn about their tastes and make meals they can enjoy.\", \"text\": \"Louise has taken Julian's measure as a master who asks plainly and keeps his word: he told her where he'd be and why, and she keeps the pot on for him as her mother did, not as a favor but as a kitchen.\", \"message\": 618}]}"
+  }
+ ],
+ "changes": [],
+ "dropped": [],
+ "entries": [],
+ "cut": 638
+}

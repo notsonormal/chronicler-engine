@@ -1,0 +1,24 @@
+[
+ {
+  "card": "Jezebel",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Jezebel finds Julian's caution about the master key sensible rather than greedy, and she is unsettled that his questions have made her doubt the handoff she has run for years. She wants to help him find the truth without letting the estate's trust in her be shaken.",
+  "message": 548,
+  "before": null,
+  "after": "Jezebel finds Julian's caution about the master key sensible rather than greedy, and she is unsettled that his questions have made her doubt the handoff she has run for years. She wants to help him find the truth without letting the estate's trust in her be shaken.",
+  "cut": 549
+ },
+ {
+  "card": "Louise",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Louise finds Julian plain-spoken and respectful of her kitchen; she is glad he asked what she would cook rather than giving orders, and she means to keep her pot on for him as her mother did.",
+  "message": 618,
+  "before": null,
+  "after": "Louise finds Julian plain-spoken and respectful of her kitchen; she is glad he asked what she would cook rather than giving orders, and she means to keep her pot on for him as her mother did.",
+  "cut": 638
+ }
+]

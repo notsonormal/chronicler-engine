@@ -1,0 +1,26 @@
+{
+ "first": 615,
+ "last": 637,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 6948,
+ "completion_tokens": 83,
+ "answer": "{\"changes\": [{\"card\": \"Louise\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"\", \"text\": \"Louise finds Julian plain-spoken and respectful of her kitchen; she is glad he asked what she would cook rather than giving orders, and she means to keep her pot on for him as her mother did.\", \"message\": 618}]}",
+ "failed_tries": [],
+ "changes": [
+  {
+   "card": "Louise",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "",
+   "text": "Louise finds Julian plain-spoken and respectful of her kitchen; she is glad he asked what she would cook rather than giving orders, and she means to keep her pot on for him as her mother did.",
+   "message": 618,
+   "before": null,
+   "after": "Louise finds Julian plain-spoken and respectful of her kitchen; she is glad he asked what she would cook rather than giving orders, and she means to keep her pot on for him as her mother did.",
+   "cut": 638
+  }
+ ],
+ "dropped": [],
+ "entries": [],
+ "cut": 638
+}

@@ -1,0 +1,37 @@
+{
+ "first": 615,
+ "last": 637,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 7006,
+ "completion_tokens": 305,
+ "answer": "{\"changes\": [{\"card\": \"Louise\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"\", \"text\": \"Louise has taken Julian's measure as a plain-spoken man who asked what she'd cook if nobody were watching and told her where he'd be, and she respects that. She means to keep her pot on and her book straight for him, and she's quietly pleased to have been the first of the staff to ask him a question that wasn't about the will.\", \"message\": 618}, {\"card\": \"Carla\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"Carla has come to respect Julian's judgment, from his handling of the staff at the gate to his steadiness with Tomas Hollis and his careful questions to Campion. She sees him as a principal worth protecting and gives him her candid read without being asked, trusting him to weigh it.\", \"text\": \"Carla has come to respect Julian's judgment, from his handling of the staff at the gate to his steadiness with Tomas Hollis and his careful questions to Campion. She sees him as a principal worth protecting and gives him her candid read without being asked, trusting him to weigh it; she's noted that he takes a hard answer without sulking and talks himself out of a bad idea when she names it, and she means to keep giving him the plain truth.\", \"message\": 633}]}",
+ "failed_tries": [],
+ "changes": [
+  {
+   "card": "Louise",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "",
+   "text": "Louise has taken Julian's measure as a plain-spoken man who asked what she'd cook if nobody were watching and told her where he'd be, and she respects that. She means to keep her pot on and her book straight for him, and she's quietly pleased to have been the first of the staff to ask him a question that wasn't about the will.",
+   "message": 618,
+   "before": null,
+   "after": "Louise has taken Julian's measure as a plain-spoken man who asked what she'd cook if nobody were watching and told her where he'd be, and she respects that. She means to keep her pot on and her book straight for him, and she's quietly pleased to have been the first of the staff to ask him a question that wasn't about the will.",
+   "cut": 638
+  },
+  {
+   "card": "Carla",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "Carla has come to respect Julian's judgment, from his handling of the staff at the gate to his steadiness with Tomas Hollis and his careful questions to Campion. She sees him as a principal worth protecting and gives him her candid read without being asked, trusting him to weigh it.",
+   "text": "Carla has come to respect Julian's judgment, from his handling of the staff at the gate to his steadiness with Tomas Hollis and his careful questions to Campion. She sees him as a principal worth protecting and gives him her candid read without being asked, trusting him to weigh it; she's noted that he takes a hard answer without sulking and talks himself out of a bad idea when she names it, and she means to keep giving him the plain truth.",
+   "message": 633,
+   "before": "Carla has come to respect Julian's judgment, from his handling of the staff at the gate to his steadiness with Tomas Hollis and his careful questions to Campion. She sees him as a principal worth protecting and gives him her candid read without being asked, trusting him to weigh it.",
+   "after": "Carla has come to respect Julian's judgment, from his handling of the staff at the gate to his steadiness with Tomas Hollis and his careful questions to Campion. She sees him as a principal worth protecting and gives him her candid read without being asked, trusting him to weigh it; she's noted that he takes a hard answer without sulking and talks himself out of a bad idea when she names it, and she means to keep giving him the plain truth.",
+   "cut": 638
+  }
+ ],
+ "dropped": [],
+ "entries": [],
+ "cut": 638
+}

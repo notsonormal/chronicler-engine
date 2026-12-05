@@ -1,0 +1,97 @@
+{
+ "first": 569,
+ "last": 590,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 7387,
+ "completion_tokens": 1222,
+ "answer": "{\"entries\":[{\"from\":569,\"to\":572,\"time\":\"Day 1, morning\",\"place\":\"The Redmist Estate, at the gate and the gravel drive\",\"took_part\":[\"Julian\",\"Carla\"],\"others\":[\"the maid\",\"the gatekeeper\"],\"what_happened\":\"Julian told the maid and the gatekeeper he was going to Marchand Street, east side, and asked them to say plainly if any of the staff would send word to friends there. The maid admitted half the staff is from the east side and that by tonight they would know he went to Marchand. Julian told her not to lie but to tell it straight: their master went to call on a widow of the family name, and he would say more when done. He asked the telling to wait until the carriage was out of sight. The gatekeeper opened the gate. Carla told Julian the gatekeeper has a cousin on the east side.\"},{\"from\":573,\"to\":575,\"time\":\"Day 1, morning\",\"place\":\"The carriage, on the streets of Islaport turning onto Marchand Street\",\"took_part\":[\"Julian\",\"Carla\"],\"others\":[],\"what_happened\":\"In the carriage Julian said that if the gatekeeper's cousin had already heard something before they knocked, he would know how fast word travels in Islaport. He asked whether they should stop at Marchand Mutual first. Carla said Jezebel has the bank and should ask as the estate's accountant, since two strangers asking after a widow's account would make a story by afternoon. Julian agreed, told the driver to stop short of the house rather than at it, and said he would mind the gap when they knocked.\"},{\"from\":576,\"to\":580,\"time\":\"Day 1, morning\",\"place\":\"Marchand Street, at the green gate and blue door of Marguerite Hollis's house, and inside its hall and parlor\",\"took_part\":[\"Julian\",\"Carla\"],\"others\":[\"Tomas Hollis\",\"Marguerite Hollis\"],\"what_happened\":\"The carriage stopped short of the house and Carla stayed at the gate. Tomas Hollis, tall and thin with a trowel, answered and said they had enough of whatever Julian was selling. Julian gave his name as Julian Redmist and said Bernard left him a key with Marguerite's name on it; he came to learn what it opens and what the name meant to Bernard. Tomas set the trowel down, said his mother was home, and let him in. Julian wiped his boots, said he would speak plainly to her and that the key stays with him whether or not she wants him past the hall. Tomas went in and returned to say she would see him. Marguerite Hollis, gray-haired and shawled, said she had thought the will a rumor.\"},{\"from\":581,\"to\":586,\"time\":\"Day 1, morning\",\"place\":\"The parlor of Marguerite Hollis's house on Marchand Street\",\"took_part\":[\"Julian\"],\"others\":[\"Marguerite Hollis\",\"Tomas Hollis\"],\"what_happened\":\"Julian told Marguerite of twelve years of quarterly payments, the last noted 'for the boy's schooling,' in Bernard's hand, and set the key on the table with its tag up. Marguerite said the key was Edmund's strongbox, held by the bank after Edmund died and never opened to her without a court; Bernard had promised to sort it, and the quarterly payments came without a line. She said whatever is inside belongs to Tomas. She said Marchand Mutual held Edmund's accounts and the strongbox went to the Islaport Trust when the old branch closed, and that the Trust would want a court order unless the paper named Julian. Julian said he did not know whose name was on the box, and proposed going to the Trust the next day with Tomas, paying for a lawyer himself if paper was needed. Tomas took the key and agreed to meet at the Trust at one in the afternoon, saying mornings are too busy at the clerk's window. At the door he told Julian his mother would spend the night arguing against hoping, not against Julian.\"},{\"from\":587,\"to\":590,\"time\":\"Day 1, morning\",\"place\":\"Marchand Street and the carriage returning to the Redmist Estate gate\",\"took_part\":[\"Julian\",\"Carla\"],\"others\":[\"the gatekeeper\"],\"what_happened\":\"Julian told Tomas that if his mother talked him round by one o'clock, he should send word to the estate and Julian would not hold it against him. At the carriage Carla said the street was quiet and the gatekeeper's cousin had not beaten them there, and asked about the boy. Julian said Tomas was steady and had taken the key because his mother left the decision to him, but had no experience with men like deputy managers, so Julian would watch the deputy and make sure nobody talked Tomas out of holding the key. Carla said they needed a lawyer who knew the Trust's rulebook and that Jezebel would know who. At the estate the gatekeeper handed Julian a folded note from Jezebel and said the staff had been told about Marchand straight, as Julian asked.\"}],\"card_changes\":[{\"card\":\"Carla\",\"field\":\"relationship\",\"with\":\"Julian\",\"replaces\":\"Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field.\",\"text\":\"Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field. She has seen him handle the estate staff and the Hollises with a steady hand and now gives him her read on people when he asks for it.\",\"message\":589}]}",
+ "failed_tries": [],
+ "changes": [
+  {
+   "card": "Carla",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field.",
+   "text": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field. She has seen him handle the estate staff and the Hollises with a steady hand and now gives him her read on people when he asks for it.",
+   "message": 589,
+   "before": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field.",
+   "after": "Carla has taken Julian on as her principal and treats his safety as her top priority; she tests him, tells him the truth plainly, and expects him to follow her cues in the field. She has seen him handle the estate staff and the Hollises with a steady hand and now gives him her read on people when he asks for it.",
+   "cut": 591
+  }
+ ],
+ "dropped": [],
+ "entries": [
+  {
+   "from": 569,
+   "to": 572,
+   "time": "Day 1, morning",
+   "place": "The Redmist Estate, at the gate and the gravel drive",
+   "took_part": [
+    "Julian",
+    "Carla"
+   ],
+   "others": [
+    "the maid",
+    "the gatekeeper"
+   ],
+   "what_happened": "Julian told the maid and the gatekeeper he was going to Marchand Street, east side, and asked them to say plainly if any of the staff would send word to friends there. The maid admitted half the staff is from the east side and that by tonight they would know he went to Marchand. Julian told her not to lie but to tell it straight: their master went to call on a widow of the family name, and he would say more when done. He asked the telling to wait until the carriage was out of sight. The gatekeeper opened the gate. Carla told Julian the gatekeeper has a cousin on the east side."
+  },
+  {
+   "from": 573,
+   "to": 575,
+   "time": "Day 1, morning",
+   "place": "The carriage, on the streets of Islaport turning onto Marchand Street",
+   "took_part": [
+    "Julian",
+    "Carla"
+   ],
+   "others": [],
+   "what_happened": "In the carriage Julian said that if the gatekeeper's cousin had already heard something before they knocked, he would know how fast word travels in Islaport. He asked whether they should stop at Marchand Mutual first. Carla said Jezebel has the bank and should ask as the estate's accountant, since two strangers asking after a widow's account would make a story by afternoon. Julian agreed, told the driver to stop short of the house rather than at it, and said he would mind the gap when they knocked."
+  },
+  {
+   "from": 576,
+   "to": 580,
+   "time": "Day 1, morning",
+   "place": "Marchand Street, at the green gate and blue door of Marguerite Hollis's house, and inside its hall and parlor",
+   "took_part": [
+    "Julian",
+    "Carla"
+   ],
+   "others": [
+    "Tomas Hollis",
+    "Marguerite Hollis"
+   ],
+   "what_happened": "The carriage stopped short of the house and Carla stayed at the gate. Tomas Hollis, tall and thin with a trowel, answered and said they had enough of whatever Julian was selling. Julian gave his name as Julian Redmist and said Bernard left him a key with Marguerite's name on it; he came to learn what it opens and what the name meant to Bernard. Tomas set the trowel down, said his mother was home, and let him in. Julian wiped his boots, said he would speak plainly to her and that the key stays with him whether or not she wants him past the hall. Tomas went in and returned to say she would see him. Marguerite Hollis, gray-haired and shawled, said she had thought the will a rumor."
+  },
+  {
+   "from": 581,
+   "to": 586,
+   "time": "Day 1, morning",
+   "place": "The parlor of Marguerite Hollis's house on Marchand Street",
+   "took_part": [
+    "Julian"
+   ],
+   "others": [
+    "Marguerite Hollis",
+    "Tomas Hollis"
+   ],
+   "what_happened": "Julian told Marguerite of twelve years of quarterly payments, the last noted 'for the boy's schooling,' in Bernard's hand, and set the key on the table with its tag up. Marguerite said the key was Edmund's strongbox, held by the bank after Edmund died and never opened to her without a court; Bernard had promised to sort it, and the quarterly payments came without a line. She said whatever is inside belongs to Tomas. She said Marchand Mutual held Edmund's accounts and the strongbox went to the Islaport Trust when the old branch closed, and that the Trust would want a court order unless the paper named Julian. Julian said he did not know whose name was on the box, and proposed going to the Trust the next day with Tomas, paying for a lawyer himself if paper was needed. Tomas took the key and agreed to meet at the Trust at one in the afternoon, saying mornings are too busy at the clerk's window. At the door he told Julian his mother would spend the night arguing against hoping, not against Julian."
+  },
+  {
+   "from": 587,
+   "to": 590,
+   "time": "Day 1, morning",
+   "place": "Marchand Street and the carriage returning to the Redmist Estate gate",
+   "took_part": [
+    "Julian",
+    "Carla"
+   ],
+   "others": [
+    "the gatekeeper"
+   ],
+   "what_happened": "Julian told Tomas that if his mother talked him round by one o'clock, he should send word to the estate and Julian would not hold it against him. At the carriage Carla said the street was quiet and the gatekeeper's cousin had not beaten them there, and asked about the boy. Julian said Tomas was steady and had taken the key because his mother left the decision to him, but had no experience with men like deputy managers, so Julian would watch the deputy and make sure nobody talked Tomas out of holding the key. Carla said they needed a lawyer who knew the Trust's rulebook and that Jezebel would know who. At the estate the gatekeeper handed Julian a folded note from Jezebel and said the staff had been told about Marchand straight, as Julian asked."
+  }
+ ],
+ "cut": 591
+}

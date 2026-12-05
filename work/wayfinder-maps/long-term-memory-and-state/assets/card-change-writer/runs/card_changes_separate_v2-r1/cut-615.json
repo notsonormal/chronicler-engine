@@ -1,0 +1,26 @@
+{
+ "first": 591,
+ "last": 614,
+ "failed": null,
+ "tries": 1,
+ "prompt_tokens": 7208,
+ "completion_tokens": 155,
+ "answer": "{\"changes\": [{\"card\": \"Carla\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"Carla has begun to respect Julian's judgment \u2014 his plain dealing with the gate staff and his care for Tomas's standing at the Trust \u2014 and she now reads him as a principal worth protecting rather than merely a duty inherited from Bernard.\", \"text\": \"Carla has come to respect Julian's judgment \u2014 his plain dealing with the gate staff, his care for Tomas's standing at the Trust, and his insistence that the boy hear the codicil from paper rather than a slanting voice \u2014 and she now reads him as a principal worth protecting rather than merely a duty inherited from Bernard.\", \"message\": 606}]}",
+ "failed_tries": [],
+ "changes": [
+  {
+   "card": "Carla",
+   "field": "relationship",
+   "with": "Julian",
+   "replaces": "Carla has begun to respect Julian's judgment \u2014 his plain dealing with the gate staff and his care for Tomas's standing at the Trust \u2014 and she now reads him as a principal worth protecting rather than merely a duty inherited from Bernard.",
+   "text": "Carla has come to respect Julian's judgment \u2014 his plain dealing with the gate staff, his care for Tomas's standing at the Trust, and his insistence that the boy hear the codicil from paper rather than a slanting voice \u2014 and she now reads him as a principal worth protecting rather than merely a duty inherited from Bernard.",
+   "message": 606,
+   "before": "Carla has begun to respect Julian's judgment \u2014 his plain dealing with the gate staff and his care for Tomas's standing at the Trust \u2014 and she now reads him as a principal worth protecting rather than merely a duty inherited from Bernard.",
+   "after": "Carla has come to respect Julian's judgment \u2014 his plain dealing with the gate staff, his care for Tomas's standing at the Trust, and his insistence that the boy hear the codicil from paper rather than a slanting voice \u2014 and she now reads him as a principal worth protecting rather than merely a duty inherited from Bernard.",
+   "cut": 615
+  }
+ ],
+ "dropped": [],
+ "entries": [],
+ "cut": 615
+}

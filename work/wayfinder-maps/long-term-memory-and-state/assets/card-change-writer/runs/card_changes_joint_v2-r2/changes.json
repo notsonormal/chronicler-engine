@@ -1,0 +1,57 @@
+[
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Carla has taken Julian on as her principal and treats his safety as her top priority. She respects that he keeps control of his own phone and passcode, and she expects him to follow her lead on security while she follows his on the approach to Jezebel.",
+  "message": 525,
+  "before": null,
+  "after": "Carla has taken Julian on as her principal and treats his safety as her top priority. She respects that he keeps control of his own phone and passcode, and she expects him to follow her lead on security while she follows his on the approach to Jezebel.",
+  "cut": 549
+ },
+ {
+  "card": "Gabriella",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Gabriella sees Julian as her new mark and means to charm him into keeping her in luxury. His cool refusal of her tour of the house stung her pride, and she now wants to draw him into the west parlor on her own terms.",
+  "message": 539,
+  "before": null,
+  "after": "Gabriella sees Julian as her new mark and means to charm him into keeping her in luxury. His cool refusal of her tour of the house stung her pride, and she now wants to draw him into the west parlor on her own terms.",
+  "cut": 549
+ },
+ {
+  "card": "Jezebel",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Jezebel finds Julian's early arrival and his questions about the locks a promising sign, though his precision made her wary enough to ask what he feared. She has told him about the locksmith and Bernard's private log, and she now trusts him with the estate's more delicate history.",
+  "message": 547,
+  "before": null,
+  "after": "Jezebel finds Julian's early arrival and his questions about the locks a promising sign, though his precision made her wary enough to ask what he feared. She has told him about the locksmith and Bernard's private log, and she now trusts him with the estate's more delicate history.",
+  "cut": 549
+ },
+ {
+  "card": "Carla",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "Carla has taken Julian on as her principal and treats his safety as her top priority. She respects that he keeps control of his own phone and passcode, and she expects him to follow her lead on security while she follows his on the approach to Jezebel.",
+  "text": "Carla has taken Julian on as her principal and treats his safety as her top priority. She respects that he keeps control of his own phone and passcode, and she expects him to follow her lead on security while she follows his on the approach to Jezebel. She approves of his choice to let Tomas read the codicil from paper rather than hear it from Julian's mouth, and she will bring him the answer plainly whatever it is.",
+  "message": 608,
+  "before": "Carla has taken Julian on as her principal and treats his safety as her top priority. She respects that he keeps control of his own phone and passcode, and she expects him to follow her lead on security while she follows his on the approach to Jezebel.",
+  "after": "Carla has taken Julian on as her principal and treats his safety as her top priority. She respects that he keeps control of his own phone and passcode, and she expects him to follow her lead on security while she follows his on the approach to Jezebel. She approves of his choice to let Tomas read the codicil from paper rather than hear it from Julian's mouth, and she will bring him the answer plainly whatever it is.",
+  "cut": 615
+ },
+ {
+  "card": "Louise",
+  "field": "relationship",
+  "with": "Julian",
+  "replaces": "",
+  "text": "Louise finds Julian plain-spoken and easy to plan for; he asked for her own cooking and told her where he would be, and she means to keep the pot on and her book honest for him.",
+  "message": 617,
+  "before": null,
+  "after": "Louise finds Julian plain-spoken and easy to plan for; he asked for her own cooking and told her where he would be, and she means to keep the pot on and her book honest for him.",
+  "cut": 638
+ }
+]

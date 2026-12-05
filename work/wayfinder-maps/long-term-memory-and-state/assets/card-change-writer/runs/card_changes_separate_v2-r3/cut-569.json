@@ -1,0 +1,22 @@
+{
+ "first": 549,
+ "last": 568,
+ "failed": null,
+ "tries": 2,
+ "prompt_tokens": 13836,
+ "completion_tokens": 166,
+ "answer": "{\"changes\": []}",
+ "failed_tries": [
+  {
+   "failed": "change 1: the passage is not in Jezebel's line toward Julian: \"Julian: Jezebel finds Julian's caution about the master key sensible rather than\"",
+   "finish_reason": "stop",
+   "prompt_tokens": 6918,
+   "completion_tokens": 160,
+   "answer": "{\"changes\": [{\"card\": \"Jezebel\", \"field\": \"relationship\", \"with\": \"Julian\", \"replaces\": \"Julian: Jezebel finds Julian's caution about the master key sensible rather than greedy, and she is unsettled that his questions have made her doubt the handoff she has run for years. She wants to help him find the truth without letting the estate's trust in her be shaken.\", \"text\": \"Julian: Jezebel finds Julian's caution sensible rather than greedy, and she has thrown her weight behind his search for the truth \u2014 opening Bernard's study, the ledger, and the bank to him. She wants to help him find the truth without letting the estate's trust in her be shaken.\", \"message\": 560}]}"
+  }
+ ],
+ "changes": [],
+ "dropped": [],
+ "entries": [],
+ "cut": 569
+}
