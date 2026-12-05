@@ -8,7 +8,8 @@ use crate::application::prompting::token_budget::TokenBudget;
 use crate::application::prompting::{
     AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, ReservedCut,
 };
-use crate::domain::model::character::PersonaCard;
+use crate::domain::model::agent::Cast;
+use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::map::Room;
@@ -43,6 +44,45 @@ pub struct NarrationValues<'a> {
     pub tail: &'a Tail,
     /// The memory entries of the active Swipes before the Job's place.
     pub memory_entries: &'a MemoryEntries,
+}
+
+/// The owned records of one narration, loaded in one step. The cut that the step
+/// reserves, its story memory writer calls and its narrator call read the same load.
+pub struct NarrationLoad {
+    pub world: Arc<WorldCard>,
+    pub narrative_perspective: NarrativePerspective,
+    pub narrative_tense: NarrativeTense,
+    pub room: Room,
+    pub all_characters: Vec<CharacterCard>,
+    pub characters_present: Vec<CharacterCard>,
+    pub persona: Arc<PersonaCard>,
+    pub history: Vec<StoryRow>,
+    pub tail: Tail,
+    pub memory_entries: MemoryEntries,
+}
+
+impl NarrationLoad {
+    pub fn values<'a>(&'a self, input: Option<&'a str>) -> NarrationValues<'a> {
+        NarrationValues {
+            world: &self.world,
+            narrative_perspective: self.narrative_perspective,
+            narrative_tense: self.narrative_tense,
+            room: &self.room,
+            characters: CharacterContext {
+                all_characters: &self.all_characters,
+                characters_present: &self.characters_present,
+            },
+            persona: &self.persona,
+            history: &self.history,
+            input,
+            tail: &self.tail,
+            memory_entries: &self.memory_entries,
+        }
+    }
+
+    pub fn cast(&self) -> Cast {
+        Cast::new(&self.persona.sheet.name, &self.all_characters)
+    }
 }
 
 pub struct Narrator {

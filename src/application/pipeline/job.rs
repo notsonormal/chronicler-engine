@@ -16,15 +16,13 @@ use crate::application::generation::gate::{
 };
 use crate::application::autoplay::pause::AutoplayPause;
 use crate::application::generation::job_tasks::JobTasks;
-use crate::application::narration::narrator::{NarrationValues, Narrator};
+use crate::application::narration::narrator::{NarrationLoad, NarrationValues, Narrator};
 use crate::application::prompting::token_budget::{
     TokenBudget, MEMORY_WRITER_ANSWER_TOKENS, MEMORY_WRITER_CALL_TOKENS,
 };
-use crate::application::prompting::CharacterContext;
 use crate::domain::model::agent::{
     AgentSettings, Cast, HookInput, Kind, StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
 };
-use crate::domain::model::character::CharacterCard;
 use crate::domain::model::game::{Game, GameId};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{GenerationOrder, JobPlan, JobRequest, OptionsRun, Place};
@@ -32,7 +30,7 @@ use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
-use crate::domain::model::settings::AppSettings;
+use crate::domain::model::settings::{AppSettings, NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
@@ -262,57 +260,29 @@ impl Job {
             self.presets
                 .chosen_preset(&game, order.generation.preset_type()),
         )?;
-        let bundle = self.world_bundle()?;
-        let start = self.start_state(order)?;
-        let room = start
-            .room(&bundle.map)
-            .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))?;
-        let tail = self.tail()?;
-        let before = match order.place {
-            Place::NewMessage => None,
-            Place::NewSwipeOnLast => Some(tail.last.id),
-        };
-        let history = self.window_before(before, STORY_LIMIT)?;
         let call = self.call_plan(&settings, order.generation.preset_type(), &preset)?;
-        let memory_entries = self.memory_entries_before(before)?;
-
-        let all_characters: Vec<CharacterCard> = bundle.characters.values().cloned().collect();
-        let planned = NarrationValues {
-            world: &bundle.world,
-            narrative_perspective: game.narrative_perspective,
-            narrative_tense: game.narrative_tense,
-            room,
-            characters: CharacterContext {
-                all_characters: &all_characters,
-                characters_present: &start.scene.characters_present,
-            },
-            persona: &bundle.persona,
-            history: &history,
-            input,
-            tail: &tail,
-            memory_entries: &memory_entries,
-        };
+        let load = self.load_narration(order, game.narrative_perspective, game.narrative_tense)?;
+        let planned = load.values(input);
 
         let reserved = self
             .narrator
             .reserve_cut(&order.generation, &planned, &preset, call.budget);
         let leaving_calls = LeavingMessages::writer_calls(
-            &history,
+            &load.history,
             reserved.entry_tokens(),
             reserved.cut(),
-            &memory_entries,
+            &load.memory_entries,
             MEMORY_WRITER_CALL_TOKENS,
         );
-        let cast = Cast::new(&bundle.persona.sheet.name, &all_characters);
         let written = self.write_story_memory(
             order.kind(),
             &settings,
             &leaving_calls,
-            memory_entries.last(),
-            &cast,
+            load.memory_entries.last(),
+            &load.cast(),
         )?;
 
-        let shown = memory_entries.with_written(&written);
+        let shown = load.memory_entries.with_written(&written);
         let narrated = self.narrator.narrate(
             &order.generation,
             &NarrationValues {
@@ -325,6 +295,39 @@ impl Job {
             &reserved,
         )?;
         Ok((narrated.text, written))
+    }
+
+    fn load_narration(
+        &self,
+        order: &GenerationOrder,
+        narrative_perspective: NarrativePerspective,
+        narrative_tense: NarrativeTense,
+    ) -> Result<NarrationLoad, JobFailure> {
+        let bundle = self.world_bundle()?;
+        let start = self.start_state(order)?;
+        let room = start
+            .room(&bundle.map)
+            .cloned()
+            .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))?;
+        let tail = self.tail()?;
+        let before = match order.place {
+            Place::NewMessage => None,
+            Place::NewSwipeOnLast => Some(tail.last.id),
+        };
+        let history = self.window_before(before, STORY_LIMIT)?;
+        let memory_entries = self.memory_entries_before(before)?;
+        Ok(NarrationLoad {
+            world: bundle.world,
+            narrative_perspective,
+            narrative_tense,
+            room,
+            all_characters: bundle.characters.into_values().collect(),
+            characters_present: start.scene.characters_present,
+            persona: bundle.persona,
+            history,
+            tail,
+            memory_entries,
+        })
     }
 
     /// The writer is best effort: a Connection that cannot make the call settings writes
