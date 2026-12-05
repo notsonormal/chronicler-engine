@@ -26,12 +26,14 @@ import contextlib
 import json
 import re
 import sqlite3
+import statistics
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Callable, NamedTuple
@@ -1072,6 +1074,158 @@ def read_story(pack):
     return story
 
 
+# The kinds of story call that the wait lines name, in the order the pack lists them.
+STORY_CALL_LABELS = {
+    "narration": "Narration",
+    "impersonate": "Impersonate",
+    "event-narration": "Event Narration",
+}
+WRITER_FIRST_MESSAGE = re.compile(r"<Messages>\s*\[#(\d+)\b")
+
+
+@dataclass
+class Turn:
+    """One story call and the writer calls of its Job before it. `wait` runs from the end of
+    the newest call outside its Job to the end of the story call; `writer_time` to the end
+    of its last writer call."""
+
+    story_call: dict
+    backup_calls: list
+    wait: float | None
+    writer_time: float | None
+    cut: bool
+
+
+@dataclass
+class WriteAhead:
+    """The writer calls that the Job of `after` made once its story entry was saved, and how
+    long they held the Game after the Job's last other call."""
+
+    after: dict
+    calls: list
+    hold: float
+
+
+@dataclass
+class Waits:
+    turns: list
+    write_aheads: list
+
+
+def seconds_between(earlier, later):
+    return (
+        datetime.fromisoformat(later["created_at"])
+        - datetime.fromisoformat(earlier["created_at"])
+    ).total_seconds()
+
+
+def written_owner(call, owner_of_first):
+    """The story entry whose Swipe holds the memory entries that a writer call wrote, found
+    by the first Message of its prompt. A failed call wrote none."""
+    if call["error_message"]:
+        return None
+    match = WRITER_FIRST_MESSAGE.search(call["user_prompt"])
+    return owner_of_first.get(int(match.group(1))) if match else None
+
+
+def history_start(call):
+    held = (call["cover"] or {}).get("held")
+    return min(held) if held else None
+
+
+def read_waits(calls, story):
+    """Split each run of writer calls between the Job before it and the story call after it,
+    and time each story call from the newest call outside its Job.
+
+    A writer call whose entries belong to the story entry before the run is a write ahead of
+    the Job before. Any other writer call, a failed one included, counts in the Job of the
+    story call after the run, which is the worst case for the write ahead. A run that no
+    story call follows, such as one at the end of the trial, is all write ahead. A Job holds
+    the Game, so the next Job starts only after the write ahead ends.
+    """
+    owner_of_first = {
+        memory_entry["from"]: entry["id"]
+        for entry in story
+        for memory_entry in story_memory_of(entry)
+    }
+    turns, write_aheads, writers = [], [], []
+    previous, previous_start = None, None
+    for index, call in enumerate(calls + [None]):
+        if call is not None and call["kind"] == "memory":
+            writers.append(index)
+            continue
+        is_story = call is not None and call["kind"] in STORY_KINDS
+        if previous is None:
+            ahead = []
+        elif is_story:
+            ahead = [
+                found
+                for found in writers
+                if written_owner(calls[found], owner_of_first) == previous["owner"]
+            ]
+        else:
+            ahead = writers
+        if ahead:
+            write_aheads.append(
+                WriteAhead(
+                    previous,
+                    [calls[found] for found in ahead],
+                    seconds_between(calls[ahead[0] - 1], calls[ahead[-1]]),
+                )
+            )
+        if is_story:
+            backup = [found for found in writers if found not in ahead]
+            job = set(backup) | {index}
+            before = next(
+                (found for found in range(index - 1, -1, -1) if found not in job), None
+            )
+            start = history_start(call)
+            history_moved = None not in (start, previous_start) and start > previous_start
+            turns.append(
+                Turn(
+                    call,
+                    [calls[found] for found in backup],
+                    None if before is None else seconds_between(calls[before], call),
+                    None
+                    if before is None or not backup
+                    else seconds_between(calls[before], calls[backup[-1]]),
+                    bool(backup) or history_moved,
+                )
+            )
+            previous, previous_start = call, start
+        writers = []
+    return Waits(turns, write_aheads)
+
+
+def middle(values):
+    return statistics.median(values) if values else None
+
+
+def wait_summary(waits):
+    """The waits of each kind of story call, which the pack and `compare` show."""
+    summary = {}
+    for kind in STORY_CALL_LABELS:
+        turns = [turn for turn in waits.turns if turn.story_call["kind"] == kind]
+        write_aheads = [found for found in waits.write_aheads if found.after["kind"] == kind]
+        if not turns and not write_aheads:
+            continue
+        cut = [turn.wait for turn in turns if turn.cut and turn.wait is not None]
+        other = [turn.wait for turn in turns if not turn.cut and turn.wait is not None]
+        holds = [found.hold for found in write_aheads]
+        summary[kind] = {
+            "turns": len(turns),
+            "other_median": middle(other),
+            "cut_turns": sum(1 for turn in turns if turn.cut),
+            "cut_median": middle(cut),
+            "cut_largest": max(cut, default=None),
+            "backup_calls": sum(len(turn.backup_calls) for turn in turns),
+            "write_ahead_calls": sum(len(found.calls) for found in write_aheads),
+            "hold_median": middle(holds),
+            "hold_largest": max(holds, default=None),
+        }
+    return summary
+
+
 @dataclass
 class PackData:
     folder: Path
@@ -1082,6 +1236,7 @@ class PackData:
     by_entry: dict
     trailing: list
     kinds: dict
+    waits: Waits
 
     @property
     def tokens_in(self):
@@ -1142,11 +1297,19 @@ def load_pack(folder):
         call["cover"] = (
             history_cover(call, before) if call["kind"] in STORY_KINDS else None
         )
-        owner = owner_entry(call, story)
-        (by_entry[owner] if owner is not None else trailing).append(call)
+        call["owner"] = owner_entry(call, story)
+        (by_entry[call["owner"]] if call["owner"] is not None else trailing).append(call)
         call["file"] = f'calls/{call["id"]:05d}-{call["kind"]}.md'
     return PackData(
-        folder, setup, story, run, calls, by_entry, trailing, kind_totals(calls)
+        folder,
+        setup,
+        story,
+        run,
+        calls,
+        by_entry,
+        trailing,
+        kind_totals(calls),
+        read_waits(calls, story),
     )
 
 
@@ -1323,6 +1486,79 @@ def failure_and_cut_lines(pack):
     return lines
 
 
+def seconds_text(value):
+    return "-" if value is None else f"{value:.2f} s"
+
+
+def writer_count_text(calls):
+    failed = sum(1 for call in calls if call["error_message"])
+    if not failed:
+        return str(len(calls))
+    if failed == len(calls):
+        return f'{len(calls)} ({"both" if failed == 2 else "all"} failed)'
+    return f"{len(calls)} ({failed} failed)"
+
+
+def call_link(call):
+    return f'[{call["id"]}]({call["file"]})'
+
+
+def wait_lines(pack):
+    """The wait of each kind of story call, each cut turn, and the hold of each write ahead."""
+    waits = pack.waits
+    lines = [
+        "### Wait\n",
+        "A wait runs from the end of the newest call outside the Job to the end of its story "
+        "call. The page shows the entry within its 1 s poll after that. The writer calls of a "
+        "Job come right before its story call. A writer call whose entries belong to the story "
+        "entry before is the write ahead of the Job before, and its hold runs from that Job's "
+        "last other call to its last writer call. A failed writer call counts in the Job after "
+        "it. A cut turn has writer calls in its Job, or a history that starts later than the "
+        "story call before.\n",
+        "| Kind of Job | Turns | Other turns, median | Cut turns | Cut wait, median | "
+        "Cut wait, largest | Backup writer calls | Write-ahead calls | Write-ahead hold, "
+        "median | Write-ahead hold, largest |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for kind, row in wait_summary(waits).items():
+        lines.append(
+            f'| {STORY_CALL_LABELS[kind]} | {row["turns"]} | {seconds_text(row["other_median"])} | '
+            f'{row["cut_turns"]} | {seconds_text(row["cut_median"])} | '
+            f'{seconds_text(row["cut_largest"])} | {row["backup_calls"]} | '
+            f'{row["write_ahead_calls"]} | {seconds_text(row["hold_median"])} | '
+            f'{seconds_text(row["hold_largest"])} |'
+        )
+    lines.append("")
+    cut_turns = [turn for turn in waits.turns if turn.cut]
+    if cut_turns:
+        lines.append(
+            "| Story call | Kind of Job | Writer calls before it | Writer time | Wait |\n"
+            "|---|---|---|---|---|"
+        )
+        lines.extend(
+            f'| {call_link(turn.story_call)} | {STORY_CALL_LABELS[turn.story_call["kind"]]} | '
+            f"{writer_count_text(turn.backup_calls)} | {seconds_text(turn.writer_time)} | "
+            f"{seconds_text(turn.wait)} |"
+            for turn in cut_turns
+        )
+    else:
+        lines.append("- No turn cut its history in this trial.")
+    lines.append("")
+    if waits.write_aheads:
+        lines.append(
+            "| After story call | Kind of Job | Write-ahead calls | Hold |\n|---|---|---|---|"
+        )
+        lines.extend(
+            f'| {call_link(found.after)} | {STORY_CALL_LABELS[found.after["kind"]]} | '
+            f"{writer_count_text(found.calls)} | {seconds_text(found.hold)} |"
+            for found in waits.write_aheads
+        )
+    else:
+        lines.append("- No write ahead in this trial.")
+    lines.append("")
+    return lines
+
+
 def call_line(call):
     usage = call["usage"]
     cover = ""
@@ -1393,6 +1629,7 @@ def write_pack_markdown(pack):
     lines += setup_lines(pack)
     lines += summary_lines(pack)
     lines += failure_and_cut_lines(pack)
+    lines += wait_lines(pack)
     lines += story_lines(pack)
     (pack.folder / "pack.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -1410,6 +1647,7 @@ def write_summary(pack):
         "kinds": pack.kinds,
         "failed": len(pack.failed_calls),
         "first_cut_call": first_cut["id"] if first_cut else None,
+        "waits": wait_summary(pack.waits),
         "words_narration": [
             words(entry["text"])
             for entry in pack.story
@@ -1470,6 +1708,35 @@ def compare_packs(packs, out):
     row("First history cut (call)", lambda s: s["first_cut_call"] or "none")
     row("Narration words (median)", lambda s: median_of(s["words_narration"]))
     row("Input words (median)", lambda s: median_of(s["words_input"]))
+    kinds = [kind for kind in STORY_CALL_LABELS if any(kind in s["waits"] for s in sums)]
+    for kind in kinds:
+        label = STORY_CALL_LABELS[kind]
+
+        def of_kind(text, kind=kind):
+            return lambda s: text(s["waits"][kind]) if kind in s["waits"] else "-"
+
+        row(
+            f"Wait of the other turns, {label} (median)",
+            of_kind(lambda waits: seconds_text(waits["other_median"])),
+        )
+        row(
+            f"Wait of the cut turns, {label} (median / largest)",
+            of_kind(
+                lambda waits: f'{seconds_text(waits["cut_median"])} / '
+                f'{seconds_text(waits["cut_largest"])}'
+            ),
+        )
+        row(
+            f"Writer calls, {label} (backup / write ahead)",
+            of_kind(lambda waits: f'{waits["backup_calls"]} / {waits["write_ahead_calls"]}'),
+        )
+        row(
+            f"Write-ahead hold, {label} (median / largest)",
+            of_kind(
+                lambda waits: f'{seconds_text(waits["hold_median"])} / '
+                f'{seconds_text(waits["hold_largest"])}'
+            ),
+        )
     lines.append("\n## Story, entry by entry\n")
     longest = max(len(story) for story in stories)
     for index in range(longest):

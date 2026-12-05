@@ -1416,5 +1416,258 @@ class PackOfNewRowsTests(unittest.TestCase):
         self.assertEqual(re.findall(r"^## (.*)$", text, re.M), ["System", "User", "Answer"])
 
 
+
+# The end stamps of calls 2829 to 2838 of the ticket 17 check trial, the first cut of that
+# story: two writer calls that failed before an Impersonate, then two before a Narration.
+TICKET_17_STAMPS = {
+    "narration": "2026-11-22T18:47:29.391692574+00:00",
+    "quantifier": "2026-11-22T18:47:30.675027346+00:00",
+    "failed writer": "2026-11-22T18:47:41.014964607+00:00",
+    "failed writer again": "2026-11-22T18:47:52.315113224+00:00",
+    "impersonate": "2026-11-22T18:47:57.126505673+00:00",
+    "impersonate quantifier": "2026-11-22T18:47:59.056040597+00:00",
+    "writer": "2026-11-22T18:48:11.991283463+00:00",
+    "second writer": "2026-11-22T18:48:15.805009463+00:00",
+    "next narration": "2026-11-22T18:48:19.497758815+00:00",
+}
+
+SECOND_INPUT = "Julian climbs the steps and knocks."
+SECOND_REPLY = "A maid opens the door and lets him in."
+
+
+def writer_call(call_id, first_message, created, error=None):
+    """A story memory writer call whose prompt starts its Messages at `first_message`."""
+    call = stored_call(
+        call_id,
+        "memory",
+        payload=payload_of(
+            ("system", "You write the scene entries of the memory of an interactive story."),
+            (
+                "user",
+                "<PreviousEntry>\n[#1-#1] Day 1, evening. The gate.\n</PreviousEntry>\n\n"
+                f"These are the story Messages #{first_message} to #{first_message}.\n\n"
+                f"<Messages>\n[#{first_message} Narration]\nThe lamps are lit.\n</Messages>",
+            ),
+        ),
+        answer='{"entries": []}',
+        created=created,
+    )
+    call["error_message"] = error
+    return call
+
+
+def judged(call_id, text, created):
+    return stored_call(
+        call_id,
+        "quantifier",
+        payload=payload_of(("user", f"<LatestMessage>\n{text}\n</LatestMessage>")),
+        created=created,
+    )
+
+
+def told(call_id, text, created, system="rules", history=None):
+    """A narrator call whose answer became the entry of `text`; `history` holds the texts
+    its history sends."""
+    messages = [("system", system)]
+    if history is not None:
+        block = "\n\n".join(history)
+        messages.append(("user", f"<ConversationHistory>\n{block}\n</ConversationHistory>"))
+    return stored_call(call_id, "narrator", payload=payload_of(*messages), answer=text, created=created)
+
+
+def with_written(entry, *first_messages):
+    """`entry` holding the memory entries written with its Swipe, one for each first Message."""
+    entry = dict(entry)
+    entry["memory_entries"] = [memory_entry(first, first) for first in first_messages]
+    return entry
+
+
+WAIT_STORY = [
+    story_entry(1, OPENING, "Narration"),
+    story_entry(2, FIRST_INPUT, "Input", impersonated=True),
+    story_entry(3, REPLY, "Narration"),
+    story_entry(4, SECOND_INPUT, "Input", impersonated=True),
+    story_entry(5, SECOND_REPLY, "Narration"),
+]
+
+
+class WaitTests(unittest.TestCase):
+    """The wait of each turn, read from a pack by the method of the write-ahead plan
+    (section 8 of `work/wayfinder-maps/long-term-memory-and-state/assets/write-ahead-build/plan.md`)."""
+
+    def load(self, calls, story):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        return trial.load_pack(write_pack_folder(directory.name, calls, story))
+
+    def backup_pack(self):
+        stamps = TICKET_17_STAMPS
+        story = WAIT_STORY[:4] + [with_written(WAIT_STORY[4], 1, 2)]
+        calls = [
+            told(10, REPLY, stamps["narration"]),
+            judged(11, REPLY, stamps["quantifier"]),
+            writer_call(12, 1, stamps["failed writer"], error="the answer was cut off"),
+            writer_call(13, 1, stamps["failed writer again"], error="the answer was cut off"),
+            told(14, SECOND_INPUT, stamps["impersonate"], system="You write as the player character."),
+            judged(15, SECOND_INPUT, stamps["impersonate quantifier"]),
+            writer_call(16, 1, stamps["writer"]),
+            writer_call(17, 2, stamps["second writer"]),
+            told(18, SECOND_REPLY, stamps["next narration"]),
+        ]
+        return self.load(calls, story)
+
+    def turn(self, pack, call_id):
+        return next(turn for turn in pack.waits.turns if turn.story_call["id"] == call_id)
+
+    def test_backup_writer_calls_count_in_the_wait_of_the_story_call_after_them(self):
+        pack = self.backup_pack()
+
+        impersonate, narration = self.turn(pack, 14), self.turn(pack, 18)
+
+        self.assertEqual(round(impersonate.wait, 2), 26.45)
+        self.assertEqual(round(impersonate.writer_time, 2), 21.64)
+        self.assertEqual([call["id"] for call in impersonate.backup_calls], [12, 13])
+        self.assertEqual(round(narration.wait, 2), 20.44)
+        self.assertEqual(round(narration.writer_time, 2), 16.75)
+        self.assertEqual([call["id"] for call in narration.backup_calls], [16, 17])
+        self.assertTrue(impersonate.cut and narration.cut)
+        self.assertEqual(pack.waits.write_aheads, [])
+
+    def test_the_first_story_call_of_a_pack_has_no_wait(self):
+        pack = self.backup_pack()
+
+        first_turn = self.turn(pack, 10)
+
+        self.assertIsNone(first_turn.wait, "no call comes before the first story call")
+        self.assertFalse(first_turn.cut)
+        self.assertIsNone(first_turn.writer_time)
+
+    def test_a_writer_call_whose_entries_belong_to_the_story_entry_before_is_a_write_ahead(self):
+        story = WAIT_STORY[:2] + [with_written(WAIT_STORY[2], 1)] + [
+            with_written(WAIT_STORY[3], 2),
+            WAIT_STORY[4],
+        ]
+        calls = [
+            told(10, REPLY, "2026-12-05T10:00:00.000Z"),
+            judged(11, REPLY, "2026-12-05T10:00:01.500Z"),
+            writer_call(12, 1, "2026-12-05T10:00:15.250Z"),
+            writer_call(13, 2, "2026-12-05T10:00:20.000Z"),
+            told(14, SECOND_INPUT, "2026-12-05T10:00:24.000Z", system="You write as the player character."),
+        ]
+
+        pack = self.load(calls, story)
+
+        [write_ahead] = pack.waits.write_aheads
+        self.assertEqual(write_ahead.after["id"], 10)
+        self.assertEqual(write_ahead.after["kind"], "narration")
+        self.assertEqual([call["id"] for call in write_ahead.calls], [12])
+        self.assertEqual(write_ahead.hold, 13.75)
+        impersonate = self.turn(pack, 14)
+        self.assertEqual([call["id"] for call in impersonate.backup_calls], [13])
+        self.assertEqual(impersonate.wait, 8.75, "the Job starts when the write ahead ends")
+        self.assertEqual(impersonate.writer_time, 4.75)
+
+    def test_a_failed_writer_call_counts_in_the_job_of_the_story_call_after_it(self):
+        story = WAIT_STORY[:2] + [with_written(WAIT_STORY[2], 1)] + WAIT_STORY[3:]
+        calls = [
+            told(10, REPLY, "2026-12-05T10:00:00.000Z"),
+            judged(11, REPLY, "2026-12-05T10:00:01.500Z"),
+            writer_call(12, 1, "2026-12-05T10:00:15.250Z"),
+            writer_call(13, 2, "2026-12-05T10:00:20.000Z", error="timed out"),
+            told(14, SECOND_INPUT, "2026-12-05T10:00:24.000Z", system="You write as the player character."),
+        ]
+
+        pack = self.load(calls, story)
+
+        self.assertEqual([call["id"] for call in pack.waits.write_aheads[0].calls], [12])
+        self.assertEqual([call["id"] for call in self.turn(pack, 14).backup_calls], [13])
+
+    def test_a_turn_whose_history_starts_later_is_a_cut_turn_with_no_writer_call(self):
+        calls = [
+            told(10, REPLY, "2026-12-05T10:00:03.000Z", history=[OPENING, FIRST_INPUT]),
+            judged(11, REPLY, "2026-12-05T10:00:04.000Z"),
+            told(
+                12,
+                SECOND_INPUT,
+                "2026-12-05T10:00:05.000Z",
+                system="You write as the player character.",
+                history=[FIRST_INPUT, REPLY],
+            ),
+            judged(13, SECOND_INPUT, "2026-12-05T10:00:06.000Z"),
+            told(14, SECOND_REPLY, "2026-12-05T10:00:09.000Z", history=[FIRST_INPUT, REPLY, SECOND_INPUT]),
+        ]
+
+        pack = self.load(calls, WAIT_STORY)
+
+        self.assertTrue(self.turn(pack, 12).cut, "its history starts at #2, the one before at #1")
+        self.assertEqual(self.turn(pack, 12).backup_calls, [])
+        self.assertFalse(self.turn(pack, 14).cut, "its history starts at #2 too")
+
+    def test_the_median_of_two_cut_waits_lies_between_them(self):
+        narration = {"kind": "narration"}
+        waits = trial.Waits(
+            [
+                trial.Turn(narration, [], 26.66, None, True),
+                trial.Turn(narration, [], 18.88, None, True),
+            ],
+            [],
+        )
+
+        self.assertAlmostEqual(trial.wait_summary(waits)["narration"]["cut_median"], 22.77)
+
+    def test_the_pack_shows_each_cut_turn_and_the_waits_of_each_kind_of_job(self):
+        pack = self.backup_pack()
+
+        text = "\n".join(trial.wait_lines(pack))
+
+        self.assertIn(
+            "| [14](calls/00014-impersonate.md) | Impersonate | 2 (both failed) | 21.64 s | 26.45 s |",
+            text,
+        )
+        self.assertIn("| [18](calls/00018-narration.md) | Narration | 2 | 16.75 s | 20.44 s |", text)
+        self.assertIn("| Impersonate | 1 | - | 1 | 26.45 s | 26.45 s | 2 | 0 | - | - |", text)
+        self.assertIn("No write ahead in this trial.", text)
+
+    def test_the_pack_lists_the_hold_of_each_write_ahead(self):
+        story = WAIT_STORY[:2] + [with_written(WAIT_STORY[2], 1)] + WAIT_STORY[3:]
+        calls = [
+            told(10, REPLY, "2026-12-05T10:00:00.000Z"),
+            judged(11, REPLY, "2026-12-05T10:00:01.500Z"),
+            writer_call(12, 1, "2026-12-05T10:00:15.250Z"),
+            told(14, SECOND_INPUT, "2026-12-05T10:00:19.000Z", system="You write as the player character."),
+        ]
+
+        text = "\n".join(trial.wait_lines(self.load(calls, story)))
+
+        self.assertIn("| [10](calls/00010-narration.md) | Narration | 1 | 13.75 s |", text)
+        self.assertIn("| Narration | 1 | - | 0 | - | - | 0 | 1 | 13.75 s | 13.75 s |", text)
+
+    def test_compare_puts_the_waits_of_two_packs_side_by_side(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        reference = trial.wait_summary(self.backup_pack().waits)
+        check = {
+            "narration": {**reference["narration"], "cut_median": 4.1, "cut_largest": 4.6},
+        }
+        folders = []
+        for name, waits in (("reference", reference), ("check", check)):
+            folder = Path(directory.name) / name
+            folder.mkdir()
+            summary = {
+                "cycles": 1, "entries": 5, "seconds": 60, "tokens_in": 1, "tokens_out": 1,
+                "cached": 0, "failed": 0, "first_cut_call": None, "words_narration": [],
+                "words_input": [], "waits": waits,
+            }
+            (folder / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+            (folder / "story.json").write_text("[]", encoding="utf-8")
+            folders.append(folder)
+
+        text = trial.compare_packs(folders, Path(directory.name) / "compare.md").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("| Wait of the cut turns, Narration (median / largest) | 20.44 s / 20.44 s | 4.10 s / 4.60 s |", text)
+        self.assertIn("| Wait of the cut turns, Impersonate (median / largest) | 26.45 s / 26.45 s | - |", text)
+
 if __name__ == "__main__":
     unittest.main()
