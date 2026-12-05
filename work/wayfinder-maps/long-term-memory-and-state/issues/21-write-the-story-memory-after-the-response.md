@@ -1,7 +1,7 @@
 # Write the story memory after the response, while the player reads
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -32,3 +32,25 @@ The coordinator recommended against a writer in the background that does not kee
 - **The check.** One trial as in the map Notes ("The outside check"). It also reports the wait from Send to the visible Narration on the turns with a cut, against the reference trial.
 
 ## Answer
+
+Built as the commits after `79f5f5f1`, on top of `long-term-memory-2`, with the recommended design: a write ahead in the same Job ([plan](../assets/write-ahead-build/plan.md)). After an after-plan review and its fixes, every gate step and the browser tier passed on the final tree (1,846 integration, 239 guardrail and 44 browser tests, 0 failed). The check trial passed on the wait and on the cache. By count alone, its judge rule failed on three fault kinds, and none of them traces to the write ahead.
+
+**The four points of the Context.**
+1. **The Swipe of an entry written ahead.** It belongs to the Swipe of the last text the Job saved (`JobWriter::save_memory_entries`), and each writer call saves its entries at once. A Retry of that Narration makes a new Swipe, which shows none of them, and its own Job writes ahead again. A switch back shows them again (46.21).
+2. **The entries a call shows.** A call shows an entry once the first Message of the entry has left its history (`MemoryEntries::shown_before`). A call whose history fits its space shows no block, even with entries written ahead. So the block, and the cached prefix before the history, change only at a cut (46.20).
+3. **The size of the stand-in.** The plan of the next cut gives a Narration of a new Input a stand-in Input of 300 tokens (`STAND_IN_INPUT_TOKENS`). The Persona Inputs of the trials were shorter. A longer typed Input leaves the rest of the cut to the writer before the narrator call, which stays as the backup (46.19). The write ahead plans each next narrator call (a Narration of a new Input and an Impersonate, or a Continue) and writes for the one whose cut drops the most Messages.
+4. **The new write step.** The write ahead runs last in `Job::run`, after a text saved with no failure line. Its writer calls take `JobWriter::step(Step::WritingStoryMemory)` and save under the Job id check. `/verify-gate` got the action `TheWriteAheadPlans` and the diagram `stop_during_the_write_ahead`. Every config holds, the model mutants are caught, and the hashes are recorded. A stop during a write-ahead call that then fails ends the Job as Done, because no later hold sees the stop. No entry lands, and an Autoplay run sees the stop at its next accept.
+
+**What the player sees (owner, 2026-12-04).** Send is disabled and says "Writing memory…", and the status display says "Writing the story memory...". A line under the newest entry of the story log says "Writing the story memory…" until the write ends (39.18, 39.19, 46.18, browser 30.27). The other story controls (Edit, Delete, Retry, the swipe arrows, Retrigger) render enabled during a plain Job, as before this change, and a press answers that the Game is busy. They render disabled only while an Autoplay run holds the Game. The owner's words asked for Send. A greyed story log during every Job is a separate change.
+
+**The check trial** ([report](../assets/write-ahead-build/trial-report.md), [compare](../assets/write-ahead-build/compare.md)). One 100-Cycle trial of `redmist_julian` at 16,000 tokens on each side, played at the same time.
+- **The wait.** The cut turns waited 5.07 s (Narration, 4 turns) and 4.16 s (Impersonate, 2 turns), median, against 22.40 s and 21.12 s in the reference. The other turns waited about 4.2 s on both sides.
+- **The hold.** The write ahead held the Game for 11.00 to 20.06 s after each of the 6 Narrations, 16.23 s median. Autoplay gains no time: the wall times were 1246 s and 1270 s.
+- **The calls.** Each side cut 6 times. The check made 10 write-ahead calls and no writer call before a narrator call, and no failed call.
+- **The cache.** The Narrator-role calls were 85.3 % cached, against 85.5 % in the reference.
+- **The judges.** By count, the check story has more faults of kinds 1, 3 and 7, so the plan's judge rule fails on them. The reading of section 7 finds none of them caused by the write ahead. One trial for each side cannot show the quality cost, so this point stays with the judged check trial of the map.
+- **Before the block fix.** The trial ran before a review fix: one check call before the first cut showed a block with the opening alone. The fix removed it, so the trial's prompts were, if anything, further from the reference than the build's.
+
+**Left open.**
+- Typed Inputs. Autoplay types no Input, so no trial shows how often a typed Input passes the stand-in. Nor does one show the small write-ahead calls that the plan's phase 3 finding expects for short Inputs. The optional probe of section 8 of the plan costs a few paid calls.
+- The entries are long on both sides (161 and 185 words median against the prompt's 150). The writer prompt did not change. It belongs to the limits in the fog.
