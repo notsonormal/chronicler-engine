@@ -821,10 +821,29 @@ fn sent_with_memory(case: NarrationCase, preset: &PromptPreset, budget: TokenBud
     prompt_of(&model)
 }
 
+/// A short opening, then three Narrations of about 300 tokens each, past a history
+/// space of 400 tokens. The block shows the opening first, so a long opening would
+/// take the room of the entries.
+fn history_past_its_space(fixture: &Fixture) -> (Vec<StoryRow>, TokenBudget) {
+    let mut history = fixture.history.clone();
+    history.extend((2..=4).map(|id| StoryRow {
+        id,
+        text: "The rain drums on the shutters of the inn. ".repeat(28),
+        message_type: MessageType::Narration,
+        ..default_story_row(MessageType::Narration)
+    }));
+    let budget = TokenBudget {
+        max_history_tokens: 400,
+        ..TokenBudget::fallback()
+    };
+    (history, budget)
+}
+
 #[test]
 fn test_every_generation_shows_the_story_memory() {
     let fixture = Fixture::new();
     let entries = scenes(1);
+    let (history, budget) = history_past_its_space(&fixture);
     for generation in [
         Generation::Narration { guide: None },
         Generation::Impersonate { direction: None },
@@ -832,11 +851,11 @@ fn test_every_generation_shows_the_story_memory() {
         Generation::Event(event_record()),
     ] {
         let case = fixture
-            .case_for(generation, &fixture.history, Some(TYPED_INPUT))
+            .case_for(generation, &history, Some(TYPED_INPUT))
             .with_memory_entries(&entries);
         let kind = case.generation.kind();
 
-        let call = sent_with_memory(case, &preset(), TokenBudget::fallback());
+        let call = sent_with_memory(case, &preset(), budget);
 
         assert!(
             call.parts[1].text.contains("<MemoryEntries>")
