@@ -27,7 +27,7 @@ Given the page is loaded and idle
 And the Narrator has not answered
 When the client submits the command "wait"
 Then #status-display text is not "Ready" within 500ms
-And #status-display text contains the label of the Job's step, "Generating narration..."
+And #status-display text contains the label of the Job's step, "Generating narration…"
 ```
 
 #### Scenario 16.9: Primary button locks and unlocks with the screen after confirming a preview

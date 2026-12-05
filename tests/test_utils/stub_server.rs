@@ -115,7 +115,7 @@ fn story_log_html(entries: &[StoryRow], busy: Option<&Busy>) -> String {
     NarrationLogTemplate::new(
         &window,
         true,
-        busy.is_some_and(Busy::is_autoplay),
+        busy.is_some_and(Busy::story_is_view_only),
         busy.is_some_and(Busy::writes_story_memory),
     )
     .render()

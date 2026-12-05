@@ -548,7 +548,7 @@ async fn test_a_budget_of_the_maximum_starts_a_run() {
     );
     assert_status(
         &app,
-        "Autoplay: cycle 1/100 Generating narration...",
+        "Autoplay: cycle 1/100 Generating narration…",
         "100 is the largest budget",
     )
     .await;
@@ -573,7 +573,7 @@ async fn test_a_start_with_no_cycles_field_runs_with_a_budget_of_ten() {
     );
     assert_status(
         &app,
-        "Autoplay: cycle 1/10 Generating narration...",
+        "Autoplay: cycle 1/10 Generating narration…",
         "the default budget is 10",
     )
     .await;
@@ -756,7 +756,7 @@ async fn test_the_status_load_answers_with_the_progress_while_a_run_holds_the_ga
     assert!(impersonate_narrator.wait_started(1000));
     assert_status(
         &app,
-        "Autoplay: cycle 1/2 Generating narration...",
+        "Autoplay: cycle 1/2 Generating narration…",
         "the Impersonate Job of cycle 1",
     )
     .await;
@@ -766,7 +766,7 @@ async fn test_the_status_load_answers_with_the_progress_while_a_run_holds_the_ga
     assert!(impersonate_analysis.wait_started(1000));
     assert_status(
         &app,
-        "Autoplay: cycle 1/2 Quantifying...",
+        "Autoplay: cycle 1/2 Quantifying…",
         "the analysis of cycle 1",
     )
     .await;
@@ -776,7 +776,7 @@ async fn test_the_status_load_answers_with_the_progress_while_a_run_holds_the_ga
     assert!(continue_narrator.wait_started(1000));
     assert_status(
         &app,
-        "Autoplay: cycle 1/2 Generating narration...",
+        "Autoplay: cycle 1/2 Generating narration…",
         "the Continue Job of cycle 1",
     )
     .await;
@@ -786,7 +786,7 @@ async fn test_the_status_load_answers_with_the_progress_while_a_run_holds_the_ga
     assert!(second_impersonate.wait_started(1000));
     assert_status(
         &app,
-        "Autoplay: cycle 2/2 Generating narration...",
+        "Autoplay: cycle 2/2 Generating narration…",
         "the Impersonate Job of cycle 2",
     )
     .await;
@@ -975,7 +975,7 @@ async fn test_the_end_of_a_stopped_run_does_not_release_the_run_that_started_aft
 
     assert_status(
         &app,
-        "Autoplay: cycle 1/1 Generating narration...",
+        "Autoplay: cycle 1/1 Generating narration…",
         "run B still holds the Game after run A ended",
     )
     .await;
@@ -1172,7 +1172,7 @@ async fn test_an_action_after_a_stop_between_two_jobs_keeps_the_game_when_the_st
     );
     assert_status(
         &app,
-        "Generating narration...",
+        "Generating narration…",
         "the Job of the Action still holds the Game",
     )
     .await;

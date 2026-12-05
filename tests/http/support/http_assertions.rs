@@ -273,3 +273,44 @@ pub async fn assert_a_stale_message_is_refused(uri: &str, sentence: &str) {
     );
     assert_eq!(story(), before, "the refused request wrote nothing");
 }
+
+pub fn button_tags_with_class(html: &str, class: &str) -> Vec<String> {
+    html.split("<button")
+        .skip(1)
+        .filter_map(|rest| rest.split('>').next())
+        .filter(|tag| tag.contains(class))
+        .map(|tag| tag.to_string())
+        .collect()
+}
+
+/// The Edit, Delete, Previous swipe and Retry buttons of a story log, by kind.
+pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
+    let swipe_buttons = |label: &str| -> Vec<String> {
+        button_tags_with_class(story_log, "swipe-btn")
+            .into_iter()
+            .filter(|tag| tag.contains(&format!("aria-label=\"{label}\"")))
+            .collect()
+    };
+    vec![
+        ("Edit", button_tags_with_class(story_log, "edit-btn")),
+        ("Delete", button_tags_with_class(story_log, "delete-btn")),
+        ("Previous swipe", swipe_buttons("Previous swipe")),
+        ("Retry", swipe_buttons("Retry")),
+    ]
+}
+
+pub fn assert_controls(controls: &[(&'static str, Vec<String>)], disabled: bool, label: &str) {
+    for (kind, tags) in controls {
+        assert!(
+            !tags.is_empty(),
+            "{label}: the story log offers a {kind} control"
+        );
+        for tag in tags {
+            assert_eq!(
+                tag.contains(" disabled"),
+                disabled,
+                "{label}: {kind}: {tag}"
+            );
+        }
+    }
+}

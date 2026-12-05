@@ -39,7 +39,7 @@ async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_sto
     .await;
     assert_eq!(
         status_display_text(&page).await,
-        "Autoplay: cycle 2/10 Generating narration..."
+        "Autoplay: cycle 2/10 Generating narration…"
     );
     assert!(
         is_visible(&page, "#stop-btn").await,

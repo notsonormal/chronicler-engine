@@ -272,9 +272,24 @@ impl Busy {
         matches!(self, Self::Autoplay { .. })
     }
 
-    /// The writer before the narrator call and the write ahead run under this one step.
+    /// The writer before the narrator call or the write ahead.
     pub fn writes_story_memory(&self) -> bool {
-        matches!(self.step(), Some(Step::WritingStoryMemory))
+        matches!(
+            self.step(),
+            Some(Step::WritingStoryMemory | Step::WritingAhead)
+        )
+    }
+
+    /// The story-changing controls of the story log render disabled. An Autoplay run
+    /// writes the story by itself. The write ahead runs after the Job's text is on
+    /// screen, where an enabled control would only meet a busy refusal; the other steps
+    /// of a plain Job leave the player in control (autoplay.md 41.18).
+    pub fn story_is_view_only(&self) -> bool {
+        self.is_autoplay() || self.writes_ahead()
+    }
+
+    pub fn writes_ahead(&self) -> bool {
+        matches!(self.step(), Some(Step::WritingAhead))
     }
 }
 

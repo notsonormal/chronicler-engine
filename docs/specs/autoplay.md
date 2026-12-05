@@ -143,7 +143,7 @@ Then the response status is 400
 And the Game is idle
 
 When the client POST /autoplay with cycles=100
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/100 Generating narration..." while the first Job is at its narrator call
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/100 Generating narration…" while the first Job is at its narrator call
 
 Given a Game whose Job is held at its narrator call
 When the client POST /autoplay with cycles=0
@@ -156,7 +156,7 @@ And that Job goes on
 ```gherkin
 Given a Game with no Job
 When the client POST /autoplay with no cycles field
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/10 Generating narration..." while the first Job is at its narrator call
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/10 Generating narration…" while the first Job is at its narrator call
 ```
 
 #### Scenario 41.11: While a run holds the Game, every story write is refused, also between two Jobs
@@ -196,11 +196,11 @@ Then the Game's posture is the new one
 ```gherkin
 Given a run with cycles=2 on a Game
 When a Job of the first cycle is at its narrator call
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/2 Generating narration..."
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/2 Generating narration…"
 When the Continue Job of the first cycle is at its narrator call
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/2 Generating narration..."
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/2 Generating narration…"
 When the Impersonate Job of the second cycle is at its narrator call
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 2/2 Generating narration..."
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 2/2 Generating narration…"
 
 Given a run between its first Job and its second Job
 When the client requests GET /screen?parts=status-display, GET /debug/is_busy and GET /debug/state
@@ -260,7 +260,7 @@ And the Game is idle
 
 #### Scenario 41.18: While a run holds the Game, the story log and the options dock render their story-changing controls disabled
 
-While a plain Job runs, the story log and the config controls render enabled (the server still refuses a story write as busy), and the options dock renders disabled. While an Autoplay run holds the Game, the story log, the dock and the config controls render disabled. The reason (owner, Q4): a plain Job is short and the player stays in control of it. An Autoplay run is long and writes the story by itself, so the Game is view-only. This rule covers Scenarios 41.18 to 41.22.
+While a plain Job runs, the story log and the config controls render enabled (the server still refuses a story write as busy), and the options dock renders disabled. The write ahead at the end of a plain Job is the exception: the story log renders disabled, as Scenario 46.18 states. While an Autoplay run holds the Game, the story log, the dock and the config controls render disabled. The reason (owner, Q4): a plain Job is short and the player stays in control of it. An Autoplay run is long and writes the story by itself, so the Game is view-only. This rule covers Scenarios 41.18 to 41.22.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active

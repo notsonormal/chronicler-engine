@@ -590,9 +590,9 @@ body {
     padding: 8px var(--spacing-md);
     cursor: pointer;
     height: var(--input-height);
-    /* The label grows to "Generating…" or "Writing memory…" while a Job runs; the input must
-       not narrow with it, and the label must not wrap. */
-    width: 188px;
+    /* The label grows to "Generating…" while a Job runs; the input must not narrow with
+       it, and the label must not wrap. */
+    width: 150px;
     white-space: nowrap;
     font-family: inherit;
     font-size: var(--font-size-base);

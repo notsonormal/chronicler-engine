@@ -112,7 +112,7 @@ impl AppState {
         NarrationLogTemplate::new(
             &window.entries,
             window.retrigger_allowed,
-            busy.as_ref().is_some_and(Busy::is_autoplay),
+            busy.as_ref().is_some_and(Busy::story_is_view_only),
             busy.as_ref().is_some_and(Busy::writes_story_memory),
         )
         .render()

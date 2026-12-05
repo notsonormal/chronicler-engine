@@ -22,7 +22,10 @@ use crate::support::app_wiring::{
     pad_story, padded_story_app_over, story_connection, story_near_a_cut_app,
     INPUT_SHORTER_THAN_THE_STAND_IN, NEAR_A_CUT_NARRATION,
 };
-use crate::support::http_assertions::{assert_story_log_ends_with_message, story_memory_line_of};
+use crate::support::http_assertions::{
+    assert_controls, assert_story_log_ends_with_message, story_changing_controls,
+    story_memory_line_of,
+};
 use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{
     fetch_busy_status, fetch_part, fetch_status_label, post_action, post_empty, post_form,
@@ -1158,6 +1161,14 @@ async fn test_a_narration_before_a_cut_writes_the_entries_after_it_is_saved() {
     }
 }
 
+/// The Narration of the write ahead has one Swipe, so its Previous swipe control is
+/// disabled whatever the Game does.
+fn edit_delete_and_retry(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
+    let mut controls = story_changing_controls(story_log);
+    controls.retain(|(kind, _)| *kind != "Previous swipe");
+    controls
+}
+
 // [docs/specs/story_memory.md] SCENARIO: 46.18
 #[tokio::test]
 async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_game_is_busy() {
@@ -1191,14 +1202,19 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
         Some("Writing the story memory…"),
         "the story log ends with the story memory line, under the Narration: {log}"
     );
+    assert_controls(
+        &edit_delete_and_retry(&log),
+        true,
+        "the write ahead holds the Game",
+    );
     let send = fetch_part(&story.app, "send-control").await;
     assert!(
-        send.contains("Writing memory…") && send.contains(" disabled"),
-        "Send renders disabled and names the write: {send}"
+        send.contains(" Send<") && send.contains(" disabled") && !send.contains("icon-spin"),
+        "Send renders disabled with its own label and no spinner: {send}"
     );
     assert_eq!(
         fetch_status_label(&story.app).await,
-        "Writing the story memory...",
+        "Writing the story memory…",
         "the status display names the write"
     );
     assert_eq!(
@@ -1214,9 +1230,10 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
         !log.contains("story-memory-line"),
         "the line leaves once the Game is idle: {log}"
     );
+    assert_controls(&edit_delete_and_retry(&log), false, "the write ahead ended");
     let send = fetch_part(&story.app, "send-control").await;
     assert!(
-        send.contains("Send") && !send.contains(" disabled"),
+        send.contains(" Send<") && !send.contains(" disabled"),
         "Send renders enabled again: {send}"
     );
 }

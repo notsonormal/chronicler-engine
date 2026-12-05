@@ -431,7 +431,7 @@ async fn test_story_log_shows_the_text_while_the_analysis_holds_the_job() {
 
     assert_eq!(
         fetch_status_label(&app).await,
-        "Quantifying...",
+        "Quantifying…",
         "the status names the step the held call runs in"
     );
     let log = fetch_part(&app, "story-log").await;

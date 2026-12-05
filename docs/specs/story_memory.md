@@ -245,7 +245,9 @@ Then the model receives no story memory writer call before the narrator call
 And the narrator's prompt holds the memory entry in <MemoryEntries> and none of the Messages it covers
 ```
 
-#### Scenario 46.18: While the write ahead runs, the story log shows the Narration, three places name the write, and the Game is busy
+#### Scenario 46.18: While the write ahead runs, the story log shows the Narration, two places name the write, and the Game is busy
+
+The player waits for nothing during the write ahead, so it stays quiet. Send keeps its label. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
 
 ```gherkin
 Given the Game of Scenario 46.17
@@ -253,12 +255,14 @@ And a model held at the story memory writer call after the Narration
 When the client sends POST /action with command="look"
 Then the story log shows the Narration
 And the story log ends with .story-memory-line under the Narration, which says "Writing the story memory…"
-And Send renders disabled with the label "Writing memory…"
-And the status display answers "Writing the story memory..."
+And every Edit, Delete and Retry control of the story log carries the `disabled` attribute
+And Send renders disabled with the label "Send" and no spinning icon
+And the status display answers "Writing the story memory…"
 And a second POST /action is refused with 409
 When the writer answers
 Then the Game is idle
 And the story log holds no .story-memory-line
+And no Edit, Delete or Retry control carries the `disabled` attribute
 And Send renders enabled with the label "Send"
 ```
 

@@ -169,10 +169,7 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
         .unwrap();
     assert_eq!(idle.3, "Send", "an idle Game labels the button Send");
 
-    for (step, label) in [
-        (Step::Narrating, "Generating…"),
-        (Step::WritingStoryMemory, "Writing memory…"),
-    ] {
+    for (step, label) in [(Step::Narrating, "Generating…")] {
         stub.status_handle().set(StubStatus::Step(step));
         ask_once(&page).await;
         let busy: (f64, f64, f64, String) = page

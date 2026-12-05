@@ -9,52 +9,15 @@ use super::{
     end_paused_run, pause_before_first_job, pause_between_two_jobs, FIRST_INPUT, FIRST_NARRATION,
     SECOND_NARRATION,
 };
-use crate::support::http_assertions::{assert_action_controls, ActionControls};
+use crate::support::http_assertions::{
+    assert_action_controls, assert_controls, button_tags_with_class, story_changing_controls,
+    ActionControls,
+};
 use crate::support::app_wiring::{app_after_an_impersonate_with_a_failed_event, app_with_script};
 use crate::support::http_fixtures::{create_game_from, seed_offered_set, story_of_game};
 use crate::support::http_requests::{
     fetch_part, post_action, post_empty, wait_settled, post_on_last_message,
 };
-
-fn button_tags_with_class(html: &str, class: &str) -> Vec<String> {
-    html.split("<button")
-        .skip(1)
-        .filter_map(|rest| rest.split('>').next())
-        .filter(|tag| tag.contains(class))
-        .map(|tag| tag.to_string())
-        .collect()
-}
-
-fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
-    let swipe_buttons = |label: &str| -> Vec<String> {
-        button_tags_with_class(story_log, "swipe-btn")
-            .into_iter()
-            .filter(|tag| tag.contains(&format!("aria-label=\"{label}\"")))
-            .collect()
-    };
-    vec![
-        ("Edit", button_tags_with_class(story_log, "edit-btn")),
-        ("Delete", button_tags_with_class(story_log, "delete-btn")),
-        ("Previous swipe", swipe_buttons("Previous swipe")),
-        ("Retry", swipe_buttons("Retry")),
-    ]
-}
-
-fn assert_controls(controls: &[(&'static str, Vec<String>)], disabled: bool, label: &str) {
-    for (kind, tags) in controls {
-        assert!(
-            !tags.is_empty(),
-            "{label}: the story log offers a {kind} control"
-        );
-        for tag in tags {
-            assert_eq!(
-                tag.contains(" disabled"),
-                disabled,
-                "{label}: {kind}: {tag}"
-            );
-        }
-    }
-}
 
 /// The story of a run paused between two Jobs ends on the Impersonate Input, which has
 /// one Swipe: its Previous swipe control is disabled whatever the run does.

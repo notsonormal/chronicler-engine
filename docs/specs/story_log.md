@@ -103,7 +103,7 @@ And the story log still holds every Message of the Job
 Given a Game whose Job is held at the analysis call of a Narration
 When the client GET /screen?parts=story-log
 Then the rendered log holds the Narration's text
-And the client GET /screen?parts=status-display answers the status "thinking" with the label "Quantifying..."
+And the client GET /screen?parts=status-display answers the status "thinking" with the label "Quantifying…"
 ```
 
 #### Scenario 8.9: An edit of a Message that does not exist answers 400

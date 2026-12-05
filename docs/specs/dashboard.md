@@ -19,15 +19,15 @@ The answer is one element. Its `data-status` attribute holds the machine state: 
 ```gherkin
 Given a Game whose Job is at the narrator call of a Narration
 When the client requests GET /screen?parts=status-display
-Then the template of status-display is a status element with data-status "thinking" and the label "Generating narration..."
+Then the template of status-display is a status element with data-status "thinking" and the label "Generating narration…"
 
 Given a Game whose Job is at its analysis
 When the client requests GET /screen?parts=status-display
-Then the template of status-display is a status element with data-status "thinking" and the label "Quantifying..."
+Then the template of status-display is a status element with data-status "thinking" and the label "Quantifying…"
 
 Given a Game whose Job is at a story memory writer call
 When the client requests GET /screen?parts=status-display
-Then the template of status-display is a status element with data-status "thinking" and the label "Writing the story memory..."
+Then the template of status-display is a status element with data-status "thinking" and the label "Writing the story memory…"
 
 Given a Game with no Job and a failure line
 When the client requests GET /screen?parts=status-display
@@ -76,16 +76,16 @@ Then the Game holds exactly the records of that row
 
 Examples:
 | Kind of Job | Model call | Status while held | Records of the Game after the stop |
-| Narration | the narrator call | Generating narration... | the Input of the Job, and no Narration |
-| Narration | the analysis call | Quantifying... | the Input of the Job and the Narration, with no room on the Narration and no event Narration |
-| Narration | the Options call | Generating options... | the Input of the Job, the Narration, and the room the Narration arrived in |
-| Narration at a history cut | the story memory writer calls | Writing the story memory... | the Input of the Job, and no Narration |
-| Narration before a history cut | the story memory writer call after the Narration | Writing the story memory... | the Input of the Job, the Narration and the room it arrived in, and no memory entry of the held call |
-| Impersonate | the narrator call | Generating narration... | no Message of the Job |
-| Impersonate | the analysis call | Quantifying... | the Input of the Job and no Narration |
-| Retry of a typed Input | the narrator call | Generating narration... | the Messages of the story before the Retry |
-| event Narration | the event narrator call | Generating event... | the Narration that fired the Trigger, and no event Narration |
-| event Narration | the analysis call | Quantifying... | the Input of the Job, the Narration that fired the Trigger and the event Narration, with the one-shot Trigger fired in the state of the event Narration |
+| Narration | the narrator call | Generating narration… | the Input of the Job, and no Narration |
+| Narration | the analysis call | Quantifying… | the Input of the Job and the Narration, with no room on the Narration and no event Narration |
+| Narration | the Options call | Generating options… | the Input of the Job, the Narration, and the room the Narration arrived in |
+| Narration at a history cut | the story memory writer calls | Writing the story memory… | the Input of the Job, and no Narration |
+| Narration before a history cut | the story memory writer call after the Narration | Writing the story memory… | the Input of the Job, the Narration and the room it arrived in, and no memory entry of the held call |
+| Impersonate | the narrator call | Generating narration… | no Message of the Job |
+| Impersonate | the analysis call | Quantifying… | the Input of the Job and no Narration |
+| Retry of a typed Input | the narrator call | Generating narration… | the Messages of the story before the Retry |
+| event Narration | the event narrator call | Generating event… | the Narration that fired the Trigger, and no event Narration |
+| event Narration | the analysis call | Quantifying… | the Input of the Job, the Narration that fired the Trigger and the event Narration, with the one-shot Trigger fired in the state of the event Narration |
 
 A stop inside a transaction is not observable: a transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
 ```
@@ -234,12 +234,14 @@ Then the stop answers "reset"
 And the status display answers Ready
 ```
 
-#### Scenario 39.18: While a story memory writer call runs, Send renders disabled with the label "Writing memory…"
+#### Scenario 39.18: While the writer before the narrator call runs, Send renders disabled with the label "Generating…"
+
+The Narration is still to come, so Send reads as it does at every other step that comes before the Narration. During the write ahead the Narration is on screen, and Send keeps its label "Send" (Scenario 46.18).
 
 ```gherkin
 Given a Game whose Job is at a story memory writer call before its narrator call
 When the client requests GET /screen?parts=send-control
-Then #submit-btn carries the disabled attribute and the label "Writing memory…"
+Then #submit-btn carries the disabled attribute and the label "Generating…"
 And #submit-btn shows the spinning icon (.icon-spin)
 
 When the client stops the Job

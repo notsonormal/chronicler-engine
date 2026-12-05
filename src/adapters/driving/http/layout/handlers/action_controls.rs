@@ -9,16 +9,17 @@ use crate::domain::model::game::GameId;
 const SEND_LABEL: &str =
     r##"<svg class="icon" aria-hidden="true"><use href="#i-send"></use></svg> Send"##;
 const GENERATING_LABEL: &str = r##"<svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"></use></svg> Generating…"##;
-const WRITING_MEMORY_LABEL: &str = r##"<svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"></use></svg> Writing memory…"##;
 const AUTOPLAY_LABEL: &str =
     r##"<svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg> Autoplay"##;
 const STOP_BUTTON: &str = r##"<button type="button" id="stop-btn" hx-post="/status/reset-busy" hx-swap="none"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg> Stop</button>"##;
 
 /// `#command-form` lives in the shell, outside this fragment, so the button names it
-/// through `form`.
+/// through `form`. During the write ahead the Narration is already on screen and the
+/// player waits for nothing, so Send keeps its own label; the story memory line alone
+/// names the write.
 pub fn send_control_answer(busy: Option<&Busy>) -> String {
     let (disabled, label) = match busy {
-        Some(busy) if busy.writes_story_memory() => (" disabled", WRITING_MEMORY_LABEL),
+        Some(busy) if busy.writes_ahead() => (" disabled", SEND_LABEL),
         Some(_) => (" disabled", GENERATING_LABEL),
         None => ("", SEND_LABEL),
     };

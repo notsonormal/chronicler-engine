@@ -656,7 +656,7 @@ async fn check_the_action_area_shows_its_own_state_until_the_status_display_show
     );
     assert_eq!(
         status_display_text(&page).await,
-        "Generating narration...",
+        "Generating narration…",
         "the status display shows the label of the Job's step"
     );
     let (disabled, label) = read_submit_button(&page).await;

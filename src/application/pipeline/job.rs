@@ -76,6 +76,17 @@ enum EntriesLand {
     InSavedSwipe(SwipeAt),
 }
 
+impl EntriesLand {
+    /// Only the write ahead saves into a Swipe the Job already saved, so the land names
+    /// which of the two writers runs.
+    fn step(&self) -> Step {
+        match self {
+            Self::WithTheText => Step::WritingStoryMemory,
+            Self::InSavedSwipe(_) => Step::WritingAhead,
+        }
+    }
+}
+
 #[derive(Default)]
 struct SavedTexts {
     narration: bool,
@@ -402,7 +413,7 @@ impl Job {
     ) -> Result<Vec<MemoryEntry>, JobFailure> {
         let mut written: Vec<MemoryEntry> = Vec::new();
         for leaving in leaving_calls {
-            self.writer.step(Step::WritingStoryMemory)?;
+            self.writer.step(land.step())?;
             let hook_input =
                 StoryMemoryHookInput::new(written.last().or(previous_entry), cast, *leaving);
             match self.story_memory_writer.run(&hook_input, call) {

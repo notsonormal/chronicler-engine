@@ -507,7 +507,7 @@ TheOptionsAreSaved(j) ==
 \* the Game and the settings, the plan of each next call and the choice of the largest
 \* drop, all outside every hold. `calls` is the branch where that drop takes Messages
 \* that no memory entry covers and the Narration Connection gives call settings: the
-\* action then also covers the hold of `JobWriter::step(Step::WritingStoryMemory)` before
+\* action then also covers the hold of `JobWriter::step(Step::WritingAhead)` before
 \* the first writer call of `Job::run_writer_calls`, because only reads sit between. The
 \* other branch makes no hold and goes to the end of the Job with no failure: no Message
 \* to write, no call settings, or a failed read or plan, which `Job::write_ahead` logs.
@@ -562,7 +562,7 @@ TheWriteAheadSaveFails(j) ==
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide /\ GhostsSame
 
-\* `Job::run_writer_calls` in the write ahead: the `JobWriter::step(Step::WritingStoryMemory)`
+\* `Job::run_writer_calls` in the write ahead: the `JobWriter::step(Step::WritingAhead)`
 \* hold before each later writer call.
 TheNextWriteAheadCallStarts(j) ==
   /\ job[j].pc = "aheadnext"

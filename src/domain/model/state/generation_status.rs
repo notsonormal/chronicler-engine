@@ -227,8 +227,12 @@ impl GenerationFailure {
 pub enum Step {
     /// Narrator LLM writing the Narration.
     Narrating,
-    /// The story memory writer writing the memory entries of the Messages that leave.
+    /// The story memory writer writing the memory entries of the Messages that leave,
+    /// before the narrator call.
     WritingStoryMemory,
+    /// The write ahead: the story memory writer writing the memory entries of the next
+    /// planned history cut, after the Job saved its text.
+    WritingAhead,
     /// Quantifier LLM evaluating which Characters are present, and movement.
     Quantifying,
     /// Event-generation LLM producing derived side effects.

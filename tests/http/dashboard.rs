@@ -47,7 +47,7 @@ async fn test_busy_status_answers_from_live_registry() {
     );
     assert_eq!(
         fetch_busy_status(&app).await,
-        r#"<span class="status thinking" data-status="thinking">Generating narration...</span>"#,
+        r#"<span class="status thinking" data-status="thinking">Generating narration…</span>"#,
         "a Job at its narrator call answers the label of its step"
     );
     hold.release();
@@ -72,7 +72,7 @@ async fn test_busy_status_answers_from_live_registry() {
     );
     assert_eq!(
         fetch_busy_status(&app).await,
-        r#"<span class="status thinking" data-status="thinking">Quantifying...</span>"#,
+        r#"<span class="status thinking" data-status="thinking">Quantifying…</span>"#,
         "a Job at its analysis answers the label of its step"
     );
     hold.release();
@@ -84,7 +84,7 @@ async fn test_busy_status_answers_from_live_registry() {
     let held = HeldAtTheStoryMemoryWriter::start().await;
     assert_eq!(
         fetch_busy_status(&held.app).await,
-        r#"<span class="status thinking" data-status="thinking">Writing the story memory...</span>"#,
+        r#"<span class="status thinking" data-status="thinking">Writing the story memory…</span>"#,
         "a Job at a story memory writer call answers the label of its step"
     );
     held.stop().await;
@@ -309,7 +309,7 @@ async fn stop_dock_read_fails() {
     );
     assert_eq!(
         fetch_status_label(&app).await,
-        "Generating narration...",
+        "Generating narration…",
         "the Job keeps running: the status still names its step"
     );
 
@@ -566,20 +566,19 @@ impl HeldAtTheStoryMemoryWriter {
     }
 }
 
-const WRITING_MEMORY_LABEL: &str = "Writing memory…";
 const STORY_MEMORY_LINE: &str = "Writing the story memory…";
 
 // [docs/specs/dashboard.md] SCENARIO: 39.18
 #[tokio::test]
-async fn test_while_a_story_memory_writer_call_runs_send_renders_the_writing_memory_label() {
+async fn test_while_the_writer_before_the_narrator_call_runs_send_renders_generating() {
     let held = HeldAtTheStoryMemoryWriter::start().await;
 
     let during = fetch_action_controls(&held.app).await;
 
     assert_action_controls(&during, true, true, false, "a writer call runs");
     assert!(
-        during.send.contains(WRITING_MEMORY_LABEL) && !during.send.contains("Generating"),
-        "Send names the write of the story memory: {}",
+        during.send.contains("Generating…"),
+        "Send reads Generating… while the Narration is still to come: {}",
         during.send
     );
     assert!(
@@ -592,7 +591,7 @@ async fn test_while_a_story_memory_writer_call_runs_send_renders_the_writing_mem
     let after = fetch_action_controls(&held.app).await;
     assert_action_controls(&after, false, false, false, "the Job was stopped");
     assert!(
-        after.send.contains("Send") && !after.send.contains(WRITING_MEMORY_LABEL),
+        after.send.contains("Send") && !after.send.contains("Generating…"),
         "Send is labelled Send again: {}",
         after.send
     );
