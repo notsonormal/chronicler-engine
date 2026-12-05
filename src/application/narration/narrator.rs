@@ -4,9 +4,7 @@
 use std::sync::Arc;
 
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::prompting::token_budget::{
-    TokenBudget, CHARS_PER_TOKEN, NEXT_INPUT_RESERVE_TOKENS,
-};
+use crate::application::prompting::token_budget::{TokenBudget, CHARS_PER_TOKEN, STAND_IN_INPUT_TOKENS};
 use crate::application::prompting::{
     AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, ReservedCut,
 };
@@ -90,7 +88,7 @@ impl NarrationLoad {
             kind: MessageKind::TypedInput,
             message_type: MessageType::Input,
             timestamp: chrono::Utc::now(),
-            text: "x".repeat(NEXT_INPUT_RESERVE_TOKENS * CHARS_PER_TOKEN),
+            text: "x".repeat(STAND_IN_INPUT_TOKENS * CHARS_PER_TOKEN),
             event_header: None,
             swipe_count: 1,
             active_swipe_index: 0,

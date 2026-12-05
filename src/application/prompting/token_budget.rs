@@ -92,7 +92,7 @@ pub const MEMORY_WRITER_ANSWER_TOKENS: u32 = 2_000;
 
 /// Longer than the Persona Inputs of the trials, and far under a quarter of the history space,
 /// so the write ahead does not plan a cut on every turn.
-pub const NEXT_INPUT_RESERVE_TOKENS: usize = 300;
+pub const STAND_IN_INPUT_TOKENS: usize = 300;
 
 pub fn estimate_tokens(text: &str) -> usize {
     text.chars().count().div_ceil(CHARS_PER_TOKEN)

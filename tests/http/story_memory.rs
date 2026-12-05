@@ -7,7 +7,7 @@ use chronicler_engine::adapters::driving::http::AppState;
 use axum::http::StatusCode;
 use chronicler_engine::application::prompting::token_budget::{
     estimate_tokens, MESSAGE_OVERHEAD_TOKENS, MEMORY_WRITER_ANSWER_TOKENS, CHARS_PER_TOKEN,
-    MEMORY_WRITER_CALL_TOKENS, NEXT_INPUT_RESERVE_TOKENS,
+    MEMORY_WRITER_CALL_TOKENS, STAND_IN_INPUT_TOKENS,
 };
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
@@ -20,7 +20,7 @@ use chronicler_engine::test_support::{
 
 use crate::support::app_wiring::{
     pad_story, padded_story_app_over, story_connection, story_near_a_cut_app,
-    INPUT_WITHIN_THE_RESERVE, NEAR_A_CUT_NARRATION,
+    INPUT_SHORTER_THAN_THE_STAND_IN, NEAR_A_CUT_NARRATION,
 };
 use crate::support::http_assertions::{assert_story_log_ends_with_message, story_memory_line_of};
 use crate::support::http_fixtures::story_of;
@@ -71,7 +71,7 @@ const ONE_CUT: Shape = Shape {
 /// one writer call before its narrator call, and its Job writes nothing ahead.
 const NEXT_CUT_PADDING: usize = 50;
 
-const INPUT_PAST_THE_RESERVE: &str = "I stand up so that the whole room can hear me, \
+const INPUT_LONGER_THAN_THE_STAND_IN: &str = "I stand up so that the whole room can hear me, \
 and I tell the caravan master that his drivers will not take the wagons into the marsh \
 tonight, whatever he pays them. I remind him that the bridge at Harrow fell two nights ago, \
 that the flood has not gone down since, and that the smuggler path was never meant for \
@@ -1075,20 +1075,20 @@ async fn test_the_event_narration_call_shows_the_story_memory() {
 fn assert_the_inputs_hold_their_sizes() {
     let tokens = |text: &str| estimate_tokens(text) + MESSAGE_OVERHEAD_TOKENS;
     assert!(
-        tokens(INPUT_WITHIN_THE_RESERVE) < NEXT_INPUT_RESERVE_TOKENS,
-        "the Input within the reserve is under the stand-in"
+        tokens(INPUT_SHORTER_THAN_THE_STAND_IN) < STAND_IN_INPUT_TOKENS,
+        "the shorter Input is under the stand-in"
     );
     assert!(
-        tokens(INPUT_PAST_THE_RESERVE) > NEXT_INPUT_RESERVE_TOKENS,
-        "the Input past the reserve is over the stand-in"
+        tokens(INPUT_LONGER_THAN_THE_STAND_IN) > STAND_IN_INPUT_TOKENS,
+        "the longer Input is over the stand-in"
     );
 }
 
 /// As long as the stand-in, so the next cut is the one the write ahead planned.
-fn input_as_long_as_the_reserve() -> String {
-    INPUT_PAST_THE_RESERVE
+fn input_as_long_as_the_stand_in() -> String {
+    INPUT_LONGER_THAN_THE_STAND_IN
         .chars()
-        .take(NEXT_INPUT_RESERVE_TOKENS * CHARS_PER_TOKEN)
+        .take(STAND_IN_INPUT_TOKENS * CHARS_PER_TOKEN)
         .collect()
 }
 
@@ -1133,7 +1133,9 @@ async fn test_a_narration_before_a_cut_writes_the_entries_after_it_is_saved() {
         !written.is_empty() && story.read().ids().starts_with(&written),
         "the writer's prompt holds the oldest Messages of the story: {written:?}"
     );
-    let calls = story.calls_of_action(&input_as_long_as_the_reserve()).await;
+    let calls = story
+        .calls_of_action(&input_as_long_as_the_stand_in())
+        .await;
     assert!(
         writer_calls_before_the_narration(&calls).is_empty(),
         "no writer call before the narrator call: {:?}",
@@ -1221,7 +1223,8 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
 
 // [docs/specs/story_memory.md] SCENARIO: 46.19
 #[tokio::test]
-async fn test_an_input_past_the_reserve_leaves_the_rest_to_the_writer_before_the_narration() {
+async fn test_an_input_longer_than_the_stand_in_leaves_the_rest_to_the_writer_before_the_narration()
+{
     assert_the_inputs_hold_their_sizes();
     let story = StoryApp::near_a_cut(
         ScriptedModel::new()
@@ -1233,7 +1236,7 @@ async fn test_an_input_past_the_reserve_leaves_the_rest_to_the_writer_before_the
     let written = look_writes_ahead(&story).await;
     let covered = *written.last().expect("the write ahead holds Messages");
 
-    let calls = story.calls_of_action(INPUT_PAST_THE_RESERVE).await;
+    let calls = story.calls_of_action(INPUT_LONGER_THAN_THE_STAND_IN).await;
 
     let writers = writer_calls_before_the_narration(&calls);
     assert_eq!(writers.len(), 1, "one writer call before the narrator call");
@@ -1286,7 +1289,7 @@ async fn test_an_entry_whose_messages_are_all_in_the_history_stays_out_of_the_pr
         "a story with no cut yet has no block"
     );
     edit_history_space(&story, 6_000).await;
-    let narrowed = story.calls_of_action(INPUT_WITHIN_THE_RESERVE).await;
+    let narrowed = story.calls_of_action(INPUT_SHORTER_THAN_THE_STAND_IN).await;
     assert!(
         narrator_block(&of_role(&narrowed, Role::Narrator))
             .is_some_and(|block| block.contains(FIRST_ENTRY)),
@@ -1338,7 +1341,7 @@ async fn test_a_retry_does_not_show_the_entries_written_ahead_for_the_retried_na
     assert_eq!(index, 0, "the switch goes back to the first Swipe");
     let switched = post_empty(&story.app, &format!("/message/{message}/swipe/{index}")).await;
     assert!(switched.status().is_success(), "the switch answers");
-    let next = story.calls_of_action(INPUT_WITHIN_THE_RESERVE).await;
+    let next = story.calls_of_action(INPUT_SHORTER_THAN_THE_STAND_IN).await;
     let block = narrator_block(&of_role(&next, Role::Narrator)).expect("a story memory block");
     assert!(
         block.contains(FIRST_ENTRY),
@@ -1385,7 +1388,7 @@ async fn test_a_failed_write_ahead_keeps_the_narration_and_leaves_the_rest_to_th
     assert_banner_names_the_story_memory(&story).await;
     let failed = story.transcribed_ids(&of_role(&calls, Role::StoryMemory));
 
-    let next = story.calls_of_action(INPUT_WITHIN_THE_RESERVE).await;
+    let next = story.calls_of_action(INPUT_SHORTER_THAN_THE_STAND_IN).await;
 
     let writers = writer_calls_before_the_narration(&next);
     assert_eq!(writers.len(), 1, "one writer call before the narrator call");
@@ -1401,7 +1404,7 @@ async fn test_a_failed_write_ahead_keeps_the_narration_and_leaves_the_rest_to_th
 async fn test_the_job_of_an_impersonate_writes_ahead_for_the_narration_that_answers_it() {
     let story = StoryApp::near_a_cut(
         ScriptedModel::new()
-            .narration(INPUT_PAST_THE_RESERVE)
+            .narration(INPUT_LONGER_THAN_THE_STAND_IN)
             .after_narration(analysis_report(&[], None))
             .story_memory(scene(FIRST_ENTRY))
             .turn("The room falls silent."),

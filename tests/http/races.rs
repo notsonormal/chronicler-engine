@@ -18,7 +18,7 @@ use chronicler_engine::test_support::{
 
 use crate::support::app_wiring::{
     app_with_model, app_with_script, story_at_a_cut_app, story_near_a_cut_app,
-    INPUT_WITHIN_THE_RESERVE, NEAR_A_CUT_NARRATION, TALE_OF_THE_INN_ENTRIES,
+    INPUT_SHORTER_THAN_THE_STAND_IN, NEAR_A_CUT_NARRATION, TALE_OF_THE_INN_ENTRIES,
 };
 use crate::support::http_assertions::{assert_still_thinking, llm_call_count, STILL_THINKING};
 use crate::support::http_fixtures::{
@@ -1344,7 +1344,7 @@ async fn assert_story_log_after_stop(row: &StopRow, label: &str, start: &StopJob
 /// would start after them, with that entry as its previous entry.
 async fn assert_the_held_writer_call_left_no_memory_entry(start: &StopJob, label: &str) {
     assert!(
-        post_action(&start.app, INPUT_WITHIN_THE_RESERVE)
+        post_action(&start.app, INPUT_SHORTER_THAN_THE_STAND_IN)
             .await
             .status()
             .is_success()

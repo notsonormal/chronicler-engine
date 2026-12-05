@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use crate::application::narration::narrator::NarrationLoad;
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, CHARS_PER_TOKEN, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
-    NEXT_INPUT_RESERVE_TOKENS, SAFETY_MARGIN_TOKENS,
+    STAND_IN_INPUT_TOKENS, SAFETY_MARGIN_TOKENS,
 };
 use crate::application::prompting::{AssembledPrompt, CharacterContext, PromptAssembler, PromptContext};
 use crate::domain::model::character::{CharacterSheet, CharacterCard, PersonaCard, Relationship};
@@ -1867,7 +1867,7 @@ proptest! {
             text: TYPED_INPUT
                 .chars()
                 .cycle()
-                .take(NEXT_INPUT_RESERVE_TOKENS * CHARS_PER_TOKEN)
+                .take(STAND_IN_INPUT_TOKENS * CHARS_PER_TOKEN)
                 .collect(),
             ..stand_in.clone()
         };

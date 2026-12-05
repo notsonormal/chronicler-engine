@@ -275,7 +275,7 @@ spits and the stranger listens.";
 
 /// A Player Input under the stand-in of the write ahead, and long enough that it passes
 /// the history space of a story near a cut after `NEAR_A_CUT_NARRATION`.
-pub const INPUT_WITHIN_THE_RESERVE: &str = "I keep my voice low and tell Mara that I will \
+pub const INPUT_SHORTER_THAN_THE_STAND_IN: &str = "I keep my voice low and tell Mara that I will \
 not leave the caravan to the marsh road without a guide. I ask her who still knows the \
 smuggler path, how deep the water stands this time of year, and whether the stranger by the \
 fire came in from the north before the bridge fell. I push the coins back across the table \
@@ -287,7 +287,7 @@ it is not, we take the marsh path together and nobody walks it alone. I finish m
 look once at the stranger, and ask Mara whether she trusts him.";
 
 /// A story that fits a history space of 6,000 tokens with the next Input in it.
-/// `NEAR_A_CUT_NARRATION` then brings it so near the space that `INPUT_WITHIN_THE_RESERVE`
+/// `NEAR_A_CUT_NARRATION` then brings it so near the space that `INPUT_SHORTER_THAN_THE_STAND_IN`
 /// passes it. The window is wide, so the history size of the Connection alone sets the
 /// space.
 pub fn story_near_a_cut_app(
