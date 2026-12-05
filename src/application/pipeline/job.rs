@@ -1,6 +1,8 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 //! The Job: the plan of one request, its generations, and the steps of a generation
 
+use std::borrow::Cow;
+use std::cmp::Reverse;
 use std::sync::Arc;
 
 use tracing::instrument;
@@ -286,7 +288,9 @@ impl Job {
     ) -> Result<(String, Vec<MemoryEntry>), JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-        let (preset, call) = self.preset_and_plan(&settings, order.generation.preset_type())?;
+        let preset_type = order.generation.preset_type();
+        let (preset, call) =
+            self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
         let load = self.load_narration(order, game.narrative_perspective, game.narrative_tense)?;
         let planned = load.values(input);
 
@@ -464,33 +468,37 @@ impl Job {
             game.narrative_tense,
         )?;
 
-        let mut largest_drop: Option<ReservedCut> = None;
-        for next in candidates {
-            let generation = next.order_after(&tail).generation;
-            let (preset, call) = self.preset_and_plan(&settings, next.preset_type())?;
-            let reserved = if next.takes_a_new_input() {
-                let stand_in = NarrationLoad::stand_in_input(tail.last.id + 1);
-                let mut history = load.history.clone();
-                history.push(stand_in.clone());
-                let planned = NarrationValues {
-                    history: &history,
-                    input: Some(&stand_in.text),
-                    ..load.values(None)
-                };
-                self.narrator
-                    .reserve_cut(&generation, &planned, &preset, call.budget)
-            } else {
-                self.narrator
-                    .reserve_cut(&generation, &load.values(None), &preset, call.budget)
+        let plan_the_cut = |next: NextCall| -> Result<ReservedCut, JobFailure> {
+            let preset_type = next.preset_type();
+            let (preset, call) =
+                self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
+            let stand_in = next
+                .takes_a_new_input()
+                .then(|| NarrationLoad::stand_in_input(load.tail.last.id + 1));
+            let history: Cow<[StoryRow]> = match &stand_in {
+                Some(row) => {
+                    Cow::Owned([load.history.as_slice(), std::slice::from_ref(row)].concat())
+                }
+                None => Cow::Borrowed(&load.history),
             };
-            let drops_more = largest_drop
-                .as_ref()
-                .is_none_or(|kept| kept.cut().kept_from() < reserved.cut().kept_from());
-            if drops_more {
-                largest_drop = Some(reserved);
-            }
-        }
-        let Some(reserved) = largest_drop else {
+            let planned = NarrationValues {
+                history: &history,
+                input: stand_in.as_ref().map(|row| row.text.as_str()),
+                ..load.values(None)
+            };
+            Ok(self
+                .narrator
+                .reserve_cut(&next.generation(), &planned, &preset, call.budget))
+        };
+        let plans = candidates
+            .iter()
+            .map(|next| plan_the_cut(*next))
+            .collect::<Result<Vec<_>, _>>()?;
+        // `min_by_key` keeps the first of equal keys, so a tie goes to the first candidate.
+        let Some(reserved) = plans
+            .into_iter()
+            .min_by_key(|plan| Reverse(plan.cut().kept_from()))
+        else {
             return Ok(());
         };
 
@@ -710,16 +718,14 @@ impl Job {
         )
     }
 
+    /// The caller passes the preset id of the Game row it read, so one step reads one row.
     fn preset_and_plan(
         &self,
         settings: &AppSettings,
+        preset_id: &str,
         preset_type: PresetType,
     ) -> Result<(PromptPreset, CallPlan), JobFailure> {
-        let game = self.game_row()?;
-        let preset = Self::read(
-            Record::Preset,
-            self.presets.chosen_preset(&game, preset_type),
-        )?;
+        let preset = Self::read(Record::Preset, self.presets.require_preset(preset_id))?;
         let call = self.call_plan(settings, preset_type, &preset)?;
         Ok((preset, call))
     }
@@ -750,8 +756,10 @@ impl Job {
     }
 
     fn hook_settings(&self, preset_type: PresetType) -> Result<AgentSettings, JobFailure> {
+        let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-        let (preset, plan) = self.preset_and_plan(&settings, preset_type)?;
+        let (preset, plan) =
+            self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
         Ok(AgentSettings {
             preset: Some(preset.assemble_text(&[], None)),
             call: plan.settings,

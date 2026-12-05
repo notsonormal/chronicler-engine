@@ -6,7 +6,6 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::application::errors::ApplicationError;
 use crate::error::Result;
-use crate::domain::model::game::Game;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::utils::name_is_available;
@@ -62,9 +61,9 @@ impl PromptPresetService {
             .map_err(ApplicationError::from_engine_error)
     }
 
-    /// The preset a Game picks for a call of `preset_type`. A missing preset is an error.
-    pub fn chosen_preset(&self, game: &Game, preset_type: PresetType) -> Result<PromptPreset> {
-        let id = game.active_preset_id(preset_type);
+    /// A missing preset is an error: a Game names its preset by an id that no check keeps
+    /// alive.
+    pub fn require_preset(&self, id: &str) -> Result<PromptPreset> {
         self.storage
             .get_preset(id)?
             .ok_or_else(|| EngineError::PresetNotFound(id.to_string()))

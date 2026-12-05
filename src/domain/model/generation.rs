@@ -65,6 +65,14 @@ impl GenerationOrder {
         self.generation.kind()
     }
 
+    pub fn new_message_after(tail: &Tail, generation: Generation) -> Self {
+        Self {
+            generation,
+            place: Place::NewMessage,
+            start: tail.current_at(),
+        }
+    }
+
     pub fn event_after(saved: SwipeAt, record: EventRecord) -> Self {
         Self {
             generation: Generation::Event(record),
@@ -79,6 +87,7 @@ impl GenerationOrder {
         !matches!(self.generation, Generation::InputRetry)
     }
 
+    /// The one home of the Message kind, type, maker, stored inputs and event header.
     pub fn write(&self, text: String, start: &SwipeState) -> NewSwipe {
         match &self.generation {
             Generation::Narration { guide } => NewSwipe {
@@ -190,14 +199,10 @@ impl NextCall {
     }
 
     pub fn order_after(self, tail: &Tail) -> GenerationOrder {
-        GenerationOrder {
-            generation: self.generation(),
-            place: Place::NewMessage,
-            start: tail.current_at(),
-        }
+        GenerationOrder::new_message_after(tail, self.generation())
     }
 
-    fn generation(self) -> Generation {
+    pub fn generation(self) -> Generation {
         match self {
             Self::Impersonate => Generation::Impersonate { direction: None },
             Self::NarrationOfANewInput | Self::Continue => Generation::Narration { guide: None },
@@ -330,15 +335,9 @@ impl JobPlan {
         generation: Generation,
         input: Option<String>,
     ) -> Result<Self, PlanError> {
-        let start = tail
-            .map(Tail::current_at)
-            .ok_or(PlanError::Missing(Record::Story))?;
+        let tail = tail.ok_or(PlanError::Missing(Record::Story))?;
         Ok(Self::of_one(
-            GenerationOrder {
-                generation,
-                place: Place::NewMessage,
-                start,
-            },
+            GenerationOrder::new_message_after(tail, generation),
             input,
         ))
     }
