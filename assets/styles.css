@@ -1713,6 +1713,8 @@ body:has(#status-display [data-status="thinking"], #status-display [data-status=
     min-width: 0;
 }
 
+/* The form's inline error takes a row of its own, so the area grows to hold it
+   instead of overflowing its fixed height over the story log. */
 .action-area:has(#command-form [data-error-slot]:not([hidden])) {
     height: auto;
     min-height: var(--action-area-height);
@@ -1987,6 +1989,8 @@ input[type="checkbox"]:focus {
     margin-bottom: var(--spacing-md);
 }
 
+/* The disclosure blocks end the record, so their trailing gaps would read as an
+   empty region above the Close control. */
 .llm-message-prompts .llm-message-prompt-details:last-child,
 .llm-message-raw details:last-child {
     margin-bottom: 0;

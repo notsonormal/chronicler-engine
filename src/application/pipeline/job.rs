@@ -235,6 +235,8 @@ impl Job {
         })
     }
 
+    /// Every step goes through here, so a step cannot forget its status name. The
+    /// Options run belongs to no generation, so it names no kind.
     #[instrument(
         skip(self, run),
         fields(game = %self.writer.game(), job = self.writer.job_id(), kind = ?kind, step = ?step)

@@ -90,8 +90,8 @@ pub const MEMORY_WRITER_CALL_TOKENS: usize = 4_000;
 
 pub const MEMORY_WRITER_ANSWER_TOKENS: u32 = 2_000;
 
-/// Covers every Persona Input measured so far (largest about 278 tokens) and stays far under a
-/// quarter of the history space, so the write ahead does not plan a cut on every turn.
+/// Longer than the Persona Inputs of the trials, and far under a quarter of the history space,
+/// so the write ahead does not plan a cut on every turn.
 pub const NEXT_INPUT_RESERVE_TOKENS: usize = 300;
 
 pub fn estimate_tokens(text: &str) -> usize {
