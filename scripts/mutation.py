@@ -31,8 +31,8 @@ Every cargo build call takes the machine-wide build slot (``scripts/build_slot.p
 ``cargo`` shim, so a run never compiles at the same time as another build. The test run of a mutant
 takes no slot: it runs the binaries of its build and cannot compile (``cargo_shim``). A slot wait
 counts against the mutant timeout, which is why the timeout is long. Only the run uses its
-worktree's target dir, one mutant after the other, so nothing can relink a binary under a test run. The run records live outside the checkout
-(``scripts/mutation_runs.py``). The standing exclusions and the accepted survivors are in
+worktree's target dir, one mutant after the other, so nothing can relink a binary under a test
+run. The run records live outside the checkout (``scripts/mutation_runs.py``). The standing exclusions and the accepted survivors are in
 ``.config/mutation.toml`` of the checkout this script lives in (``scripts/mutation_config.py``).
 
 Run standalone, ``python scripts/mutation.py`` takes the checkout of the working directory as the
