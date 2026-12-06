@@ -19,7 +19,7 @@ What happens when a person deletes a Character or a Persona that saved Games use
   - A deleted seeded record stays deleted after a restart ([08](08-task-a-deleted-seeded-record-stays-deleted.md)).
 - **Scenarios to test the answer on:**
   - A person deletes a Character that is present in the current state of a running Game.
-  - A person deletes a Character that one Game's card changes hold (when [Build the card changes](../../long-term-memory-and-state/issues/27-build-card-changes.md) exists).
+  - A person deletes a Character that one Game's card changes hold (when [Build the card changes](11-task-build-card-changes.md) exists).
   - A person deletes the Persona of a saved Game.
   - A Retry of an old turn that had the deleted Character present.
 

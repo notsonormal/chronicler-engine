@@ -12,7 +12,7 @@ What do the Character and Persona card formats of SillyTavern and Marinara Engin
 
 - **Why** (owner, charting round 1, Q2). Import and export of cards are in the fog of this map. This research decides whether they graduate. Adding them widens the destination, so the owner decides.
 - `VISION.md`: players of those apps should find the same kind of play here, with the same words.
-- Chronicler card fields: `data/schemas/character.schema.json`, and the fields after [Build the card structure](../../long-term-memory-and-state/issues/26-build-card-structure.md) (`secrets` added, `summary` removed).
+- Chronicler card fields: `data/schemas/character.schema.json`, and the fields after [Build the card structure](10-task-build-card-structure.md) (`secrets` added, `summary` removed).
 - Use primary sources: the format specs and the source code of the two apps. Use the `/research` skill. A clone for research goes in `/tmp/research/<name>/`.
 
 ## Output

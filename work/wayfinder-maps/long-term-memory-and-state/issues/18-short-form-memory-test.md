@@ -65,4 +65,4 @@ Measured 2026-12-04. The measurement is in [the short form, measured](../assets/
 - **The seven lost facts (known).** High holds 7 of 7. Medium holds 6 and one in part: the drawer was opened, but not that the desk was oak. Neither form gives the day of a fact.
 - **The trade for the owner.** At the same space, the short form at high holds about 1.6 times the Cycles of the scene entries, and loses the details of each scene and the story day. This test shows every item, so it cannot say which matters more once the oldest items leave the prompt.
 - **No follow-up ticket** for a story memory type that the owner can choose, because neither frequency is within noise.
-- **The owner's choice (2026-12-05).** After reading this Answer, the owner chose to offer the short form as a second type anyway. The follow-up is [Decide the story memory type a person chooses](23-memory-type-a-person-chooses.md).
+- **The owner's choice (2026-12-05).** After reading this Answer, the owner chose to offer the short form as a second type anyway. The follow-up is [Decide the story memory type a person chooses](../../../issues/pending/62-question-memory-type-a-person-chooses.md).

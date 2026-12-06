@@ -14,7 +14,7 @@ Build the answers of [Decide the stored shape of the Swipe state](01-grilling-st
 - Behaviour to keep: a database of today reads back with every Game; each Swipe keeps the Characters present of its own generation (no ghost state); the prompt lists the Characters present in id order with their card text.
 - The fence from the uncomplect audit: a guardrail row that allows no `CharacterCard` under `src/domain/model/state/`.
 - A migration is a new entry at the end of `MIGRATION_STEPS` (`src/adapters/driven/storage/utils/plumbing.rs`).
-- [Build the card changes](../../long-term-memory-and-state/issues/27-build-card-changes.md) waits for this ticket.
+- [Build the card changes](11-task-build-card-changes.md) waits for this ticket.
 
 ## Done when
 

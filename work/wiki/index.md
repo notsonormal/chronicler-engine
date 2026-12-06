@@ -4,7 +4,7 @@ The one wiki of this repo. An effort page under `efforts/` ties together the map
 
 ## Efforts
 
-- [Long-term memory](efforts/long-term-memory.md): the maps, issues and branch of the memory work, and its turning points.
+- [Long-term memory](efforts/long-term-memory.md): the maps, issues and branch of the memory work, and its turning points, up to the close of its map on 2026-12-06.
 - [Test quality](efforts/test-quality.md): the maps of the test and quality tool work, open and closed, and its turning points.
 - [Build and test speed](efforts/build-and-test-speed.md): the issues that keep `python build.py` quick, with the outcome of each.
 - [State charts and state machines](efforts/state-charts.md): the four maps of the gate's TLA+ model, the `verify-gate` skill and the other implicit state machines, and where each stood on 2026-12-05.

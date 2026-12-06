@@ -38,4 +38,4 @@ Decided on 2026-12-05 by the owner, after reading the [prototype](../assets/memo
   - A keep and an edit are refused while the Game is busy, like every other change. A keep that would fill the space with kept entries alone is refused.
   - A Game that is not the active one shows its memory read only.
 - **The scroll-back stays separate (owner).** The owner asked whether one message history, as in a visual novel's backlog, should hold both the Messages and the memory entries. The owner kept the Memory tab. A later scroll-back ([the seed](../../../issues/pending/19-story-scroll-back.md)) could show each entry as a header above the Messages it covers, because an entry covers a fixed range.
-- **The build** is [Build the memory view](22-build-memory-view.md).
+- **The build** is [Build the memory view](../../../issues/pending/61-feature-build-memory-view.md).

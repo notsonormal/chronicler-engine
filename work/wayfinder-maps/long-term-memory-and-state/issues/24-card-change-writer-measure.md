@@ -41,7 +41,7 @@ An asset with the changes of each cut, the cards after the last cut, the failed 
 
 **The owner's two questions on the card (2026-12-05).**
 - *Do lines between other Characters change too?* Yes, the design of ticket 07 covers how she stands toward each person. In these runs the writer changed none of them (known). Inferred: Julian takes part in every scene of story A, so few scenes change how two other Characters stand.
-- *The cache.* A change lands at a history cut, where the memory block and the start of the history change anyway. Today the full cards of the Characters present sit after the history, in the last part, so a change there costs no cache. Once [the card structure build](26-build-card-structure.md) puts the cards before the history, the cut's cache break starts at the changed card, at most a few thousand tokens earlier, once per cut (inferred from the layer order of `prompt_system.md`).
+- *The cache.* A change lands at a history cut, where the memory block and the start of the history change anyway. Today the full cards of the Characters present sit after the history, in the last part, so a change there costs no cache. Once [the card structure build](../../character-and-persona-editor/issues/10-task-build-card-structure.md) puts the cards before the history, the cut's cache break starts at the changed card, at most a few thousand tokens earlier, once per cut (inferred from the layer order of `prompt_system.md`).
 
 **The facts the build needs beyond ticket 07** (crew, shown to the owner and left as proposed):
 - A change applies where its passage is, even when the writer names the wrong field. Round 1 lost Louise's goal this way.
@@ -51,4 +51,4 @@ An asset with the changes of each cut, the cards after the last cut, the failed 
 - A change shows only from the call that makes its cut, by the hold-back rule of the memory entries ([21](21-write-the-story-memory-after-the-response.md), Answer): it shows once its Message has left the history. So the cards before the history change only at a cut.
 - The build's check trial reads the cards after each cut for these faults.
 
-**Next.** [Build the card changes](27-build-card-changes.md), after the card structure build.
+**Next.** [Build the card changes](../../character-and-persona-editor/issues/11-task-build-card-changes.md), after the card structure build.

@@ -1,6 +1,6 @@
 # The grilling of the story memory type: design tree, facts and round 1
 
-Source: [Decide the story memory type a person chooses](../issues/23-memory-type-a-person-chooses.md). A crewmate prepared this on 2026-12-05 at `b2c37c3f`. It is not the answer. The coordinator asks the owner, and the next session starts from this file.
+Source: [Decide the story memory type a person chooses](../../../issues/pending/62-question-memory-type-a-person-chooses.md). A crewmate prepared this on 2026-12-05 at `b2c37c3f`. It is not the answer. The coordinator asks the owner, and the next session starts from this file.
 
 Labels: **known** (read in the code, the data or a stored record at `b2c37c3f`), **inferred** (follows from known facts), **guessed** (no evidence).
 
@@ -14,7 +14,7 @@ These need no question.
 - The memory principle holds for both types (map Notes, "The memory in principle"). Each item is written once from the Messages that leave at a history cut, and it never changes. No item is rewritten from an earlier item. The opening Narration stays in the prompt, word for word. The oldest item leaves the prompt when the list passes its space, and it stays stored. Each item is tied to the Swipe whose Job wrote it, and the list keeps its previous value when a writer call fails.
 - A form that combines or shortens old summaries is out of scope ([18](../issues/18-short-form-memory-test.md), "Not in scope").
 - The writer runs after the response, in the write ahead of [21](../issues/21-write-the-story-memory-after-the-response.md). The writer before the narrator call stays as the backup. The story controls are greyed out while it runs, and three places say "Writing the story memory" ([the write-ahead plan](write-ahead-build/plan.md), section 9).
-- The Memory tab of [19](../issues/19-memory-view.md): an edit is a new version beside the writer's item, a kept item counts in the list's space, and the edit and the keep go with the item's Swipe. Its build is [22](../issues/22-build-memory-view.md).
+- The Memory tab of [19](../issues/19-memory-view.md): an edit is a new version beside the writer's item, a kept item counts in the list's space, and the edit and the keep go with the item's Swipe. Its build is [22](../../../issues/pending/61-feature-build-memory-view.md).
 - The player's story stays whole. A memory goes to the model only, and a person sees it in the Memory tab (map Notes).
 - A card changes only from a scene that the Character took part in. The memory entries of the same Messages name who took part (`took_part`) ([07](../issues/07-card-change.md), Answer, Q6).
 
@@ -78,7 +78,7 @@ The list gets half the history space (`LayerRenderer::cut_of`, `src/application/
 - **known** The entries are rows of `memory_entries`: `swipe_id` with `ON DELETE CASCADE`, `position`, `from_message`, `to_message`, `story_time`, `place`, `took_part`, `others`, `what_happened`, each `NOT NULL` (`plumbing.rs:1022-1040`). The narrator reads the entries of the active Swipes before the Job's place, so Retry, swipe switch and delete need no code of their own ([17](../issues/17-build-scene-entries.md), Answer).
 - **known** `<StoryMemory>` holds `<Opening>` and `<MemoryEntries>` under one head line (`render_story_memory_layer`, `src/application/prompting/builders/story_memory.rs:49-67`). The Impersonate call shows the same block ([17](../issues/17-build-scene-entries.md), Answer, "One failed call").
 - **known** The write ahead of [21](../issues/21-write-the-story-memory-after-the-response.md) is not built at `b2c37c3f`. Its plan shows an item once the first Message of the item has left the history (`MemoryEntries::shown_before`, [plan](write-ahead-build/plan.md), point 2). That rule reads only `from`, which a summary also has (inferred).
-- **known** The memory view of [22](../issues/22-build-memory-view.md) is not built either. It builds after 21.
+- **known** The memory view of [22](../../../issues/pending/61-feature-build-memory-view.md) is not built either. It builds after 21.
 
 ### The parts that read the memory entries
 

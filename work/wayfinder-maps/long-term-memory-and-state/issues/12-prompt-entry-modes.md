@@ -99,7 +99,7 @@ Resolved with the owner in two rounds on 2026-12-05, then the probe arms of roun
 
 **The relationship text.** The card block shows the author's `static` sentence, as every probe arm did. Today's prompt shows the two-word `dynamic` label instead (Context). The build settles what becomes of `dynamic`, beside the card changes of [07](07-card-change.md).
 
-**The check trial.** All five Redmist Characters stay always on (owner, Q6). The trial then cannot test the keyed mode, so the keyed mode gets its own probe, which also settles how a judge counts a stand-in Character (T14 and T15): [Probe the keyed mode of a Character](25-keyed-mode-probe.md).
+**The check trial.** All five Redmist Characters stay always on (owner, Q6). The trial then cannot test the keyed mode, so the keyed mode gets its own probe, which also settles how a judge counts a stand-in Character (T14 and T15): [Probe the keyed mode of a Character](../../character-and-persona-editor/issues/09-prototype-keyed-mode-probe.md).
 
-**The build** of the card structure of [10](10-card-structure.md) with this ticket's view of each call and the secrets wording is [Build the card structure and the view of each call](26-build-card-structure.md). The keyed mode and the lore entries build after the keyed-mode probe.
+**The build** of the card structure of [10](10-card-structure.md) with this ticket's view of each call and the secrets wording is [Build the card structure and the view of each call](../../character-and-persona-editor/issues/10-task-build-card-structure.md). The keyed mode and the lore entries build after the keyed-mode probe.
 
