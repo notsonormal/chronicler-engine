@@ -76,6 +76,6 @@ Resolved on 2026-11-11, with the owner. The ticket chooses no candidates on pape
 - The memory test cannot score a record of who was present, and it cannot score the "does not know" side.
 - The test's cut points come from story A (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1`): 5 cuts, the first at entry #611 (Cycle 44). The "5 or 6 cuts, the first at about Cycle 41" of the Context come from `tmp/ltm09/redmist_julian/trial-1`.
 
-**A tool fix.** The move of the work records to `work/` broke `memory_test.py` and `card_probe.py` (the repo root lookup). Fixed on 2026-11-11 ([wiki](../../../wiki/work-record-tools-after-the-move.md)).
+**A tool fix.** The move of the work records to `work/` broke `memory_test.py` and `card_probe.py` (the repo root lookup). Fixed on 2026-11-11.
 
 **New tickets.** [Find where the base story memory attaches in the engine](13-base-memory-seam.md) and [Build the base story memory](14-build-base-story-memory.md).

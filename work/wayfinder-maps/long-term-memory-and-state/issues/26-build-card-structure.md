@@ -17,6 +17,7 @@ Build the minimal card form of [Decide the structure of a Character card and who
 - **The relationship text.** The card block shows the author's `static` sentence. Today `Relationship::display_text` shows the two-word `dynamic` label when it is set, and every Redmist line sets it. The build settles what becomes of `dynamic`, beside the card changes of [07](07-card-change.md).
 - **The order.** It starts after [21](21-write-the-story-memory-after-the-response.md) is merged, because both change the prompt assembly. A change of the prompt seams needs their seam cases, and a change of `job.rs` or `gate.rs` runs `/verify-gate`.
 - **The check.** A 100-Cycle trial of `redmist_julian` against a reference on the same base, judged for the entry faults and the who-knows-what faults of the baseline. The trial uses the OpenCode Go key, so it needs the owner's yes.
+- **The editor of Characters and Personas.** [Characters and Personas in the dashboard](../../character-and-persona-editor/map.md) builds its editor on today's card fields. If the editor exists when this ticket runs, this ticket adds `secrets` and removes `summary` in the editor too.
 - **Docs.** The prompt system docs, the data schema of the cards and `CONTEXT.md` (the term "secrets" when its code lands).
 
 ## Output

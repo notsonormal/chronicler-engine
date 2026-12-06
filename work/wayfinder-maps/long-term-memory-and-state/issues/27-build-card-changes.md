@@ -14,6 +14,7 @@ Build the card changes of one Game: the writer inside the memory writer's call a
 - **The measurement and the owner's go** ([Measure the card change writer on a stored story](24-card-change-writer-measure.md), Answer). The joint call, its faults, the facts the build needs beyond ticket 07, and the hold-back rule for a change.
 - **The card form** ([Build the card structure and the view of each call](26-build-card-structure.md)). It fixes the fields a change can replace, the `secrets` field and where the cards sit in each call. This build waits for it.
 - **The write ahead** ([Write the story memory after the response](21-write-the-story-memory-after-the-response.md), Answer). The memory writer runs after the response, and an entry shows once its first Message has left the history.
+- **The stored shape of a Game's cards.** [Characters and Personas in the dashboard](../../character-and-persona-editor/map.md) decides that a Swipe state stores Character ids, not cards, and gives each Trigger a stable id. This build waits for [its build task](../../character-and-persona-editor/issues/03-task-build-the-stored-shape-and-trigger-ids.md).
 - **The tool.** [`card_changes.py`](../assets/card_changes.py) and its tests in [`card-change-writer/`](../assets/card-change-writer) hold the apply rules and the two-try rule as measured.
 - **The view.** The view of the card changes in the dashboard is a separate prototype, with `/impeccable`.
 

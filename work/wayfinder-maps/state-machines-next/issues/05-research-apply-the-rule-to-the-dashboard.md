@@ -1,7 +1,7 @@
 # Apply the rule to the dashboard
 
 Type: research
-Status: claimed
+Status: resolved
 Blocked by: 01, 02
 
 ## Question
@@ -56,3 +56,17 @@ Scan 2 labelled these inferred or unsure. Ticket 02 did not prove them.
 - A review sketch of each machine whose disposition is not "leave it": a Mermaid state diagram in `assets/05-sketches.md`, drawn from the code as it is today. Mark each arrow that the disposition adds or removes. Ticket 06 shows the owner these sketches, so the owner can check each machine against intent. A sketch is a review aid, not a doc: it never goes into `docs/`.
 - The behaviour questions: the three above, checked again, plus any new ones. Each one names its machine and its file:line.
 - Each plain defect goes to `work/issues/pending/` as a ticket.
+
+## Answer
+
+Resolved 2026-11-09; the status was set on 2026-12-05. Details: [`assets/05-dispositions.md`](../assets/05-dispositions.md) and [`assets/05-sketches.md`](../assets/05-sketches.md).
+
+The rule applied to G1 to G15. No machine is "leave it".
+
+- **Explicit in the code: G1 and G4.** G1 is the one `sendPending` flag (defect [18](../../../issues/pending/18-bug-a-refused-request-ends-the-pending-state-of-an-accepted-send.md)). G4: a request that ends after its node is detached never releases its hold (run with htmx 1.9.10).
+- **Model-based test: fourteen machines**, under the literal reading of "two or more places". G3 has one writer.
+- **TLA+ model: eight machines.** Seven in a new `verify-screen` skill (G1, G2, G3, G4, G6, G8, G12), and G5 as an extension of `verify-gate`. The refresh rules also earn a TLA+ model: they have parts that run at the same time and a client-visible order difference (Scenarios 44.27, 16.56, and the restart wait of 44.40), and the model replaces `dashboard.md:85-97`.
+- **Generated diagram: eight machines.**
+- **Behaviour questions for ticket 06:** questions 2, 4 and 5 are kept, and 6 is new.
+- **Defects filed:** [17](../../../issues/pending/17-bug-dashboard-doc-omits-forget-points-priority-and-client-state.md) and [18](../../../issues/pending/18-bug-a-refused-request-ends-the-pending-state-of-an-accepted-send.md) (numbered 30 and 31 in the asset, before the move of the work records).
+- **Open for ticket 06:** the threshold for "place", and the home of the refresh TLA+ model.

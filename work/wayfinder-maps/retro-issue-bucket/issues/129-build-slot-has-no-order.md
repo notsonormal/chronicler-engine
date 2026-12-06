@@ -1,7 +1,7 @@
 # A day-long mutation run keeps the build slot, and a build loop waits up to 20 minutes for each step
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -24,3 +24,7 @@ Source: `/retro` 2026-11-29 of [issue 28](../../../issues/closed/28-chore-fix-th
 - **A.** A queue: a waiter writes a ticket file, and the slot goes to the oldest ticket (fair order).
 - **B.** A priority: a step that runs with a background label (`CHRONICLER_BUILD_SLOT_BACKGROUND=1`) yields while any other build waits.
 - **C.** No code: a long background run starts only when the owner says no agent works, and `ENVIRONMENT.md` says so.
+
+## Answer
+
+On 2026-12-06 the owner chose option A, a fair order. It is built in [issue 55](../../../issues/ready/55-the-build-slot-serves-its-waiters-in-order.md). The same day, [issue 54](../../../issues/ready/54-test-runs-leave-the-build-slot.md) took test runs out of the slot, which shortens each hold of a mutation run.
