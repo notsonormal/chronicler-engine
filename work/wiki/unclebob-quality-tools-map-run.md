@@ -34,7 +34,7 @@ The dated log of the chief-of-staff sessions that work through the map [Uncle Bo
 - The same run showed that ticket 23's premise was wrong: the old guard's error was one token of rounding for every part of the prompt, not one per dropped Message, so with short Messages it kept 9 where 58 fit. Ticket 23 reasoned from the code without measuring. The owner judged that a miss of a few Messages does not matter in play, and chose a binary search for the one counting rule (option 2 of two: close or search).
 - The owner's question "isn't it FIFO?" showed that the coordinator's report spoke of "finding the drop count" without first saying what a drop is (the history cut, before the story memory writer summarises). Lead with the domain picture before the cost figures.
 - The spec review found the one cost regression the coordinator had missed: the search ran on every call, not only when the guard was needed. A first `fits` call on the cut as it is fixed it (0.7–1.0 ms when nothing drops).
-- Retro: comment pass `5e927af6` left a doc comment opening with an orphan "It" and deleted a caller rule; added as evidence to retro bucket [126](../wayfinder-maps/retro-issue-bucket/issues/126-comment-rewrite-drops-a-reason-unlisted.md).
+- Retro: comment pass `5e927af6` left a doc comment opening with an orphan "It" and deleted a caller rule; added as evidence to retro bucket ticket 126 (closed 2026-12-05; its gist is in [Decisions so far](../wayfinder-maps/retro-issue-bucket/map.md#decisions-so-far)).
 
 ## 2026-12-03
 
