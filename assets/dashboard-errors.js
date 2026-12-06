@@ -200,16 +200,24 @@ function closeAllErrorPopovers() {
     .forEach(closeErrorPopover);
 }
 
+const POPOVER_MARGIN = 8;
+const POPOVER_GAP = 6;
+
+// The popover is shown before this runs, so its width is known. A toggle near
+// the right edge of the window must not push the popover off the screen.
 function positionErrorPopover(popover, toggle) {
   const rect = toggle.getBoundingClientRect();
-  popover.style.left = Math.max(8, rect.left) + "px";
+  const rightmost = window.innerWidth - popover.offsetWidth - POPOVER_MARGIN;
+  popover.style.left = Math.max(POPOVER_MARGIN, Math.min(rect.left, rightmost)) + "px";
   const spaceBelow = window.innerHeight - rect.bottom;
   if (spaceBelow < 220) {
-    popover.style.bottom = window.innerHeight - rect.top + 6 + "px";
+    popover.style.bottom = window.innerHeight - rect.top + POPOVER_GAP + "px";
     popover.style.top = "";
+    popover.style.maxHeight = "min(320px, " + (rect.top - POPOVER_GAP - POPOVER_MARGIN) + "px)";
   } else {
-    popover.style.top = rect.bottom + 6 + "px";
+    popover.style.top = rect.bottom + POPOVER_GAP + "px";
     popover.style.bottom = "";
+    popover.style.maxHeight = "min(320px, " + (spaceBelow - POPOVER_GAP - POPOVER_MARGIN) + "px)";
   }
 }
 

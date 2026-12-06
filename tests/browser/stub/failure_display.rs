@@ -719,6 +719,37 @@ async fn check_generation_error_clamps_to_one_line_with_popover(
         .unwrap();
     assert!(open, "Details should open the anchored disclosure");
     assert_eq!(raw, raw_shown, "the disclosure shows the raw text");
+    let (toggle_left, popover_left, popover_right, popover_top, popover_bottom, width, height) =
+        page.evaluate::<(), (f64, f64, f64, f64, f64, f64, f64)>(
+            r#"() => {
+                const toggle = document.querySelector('#status-display .error-details-toggle');
+                const popover = document.getElementById('status-error-popover');
+                const t = toggle.getBoundingClientRect();
+                const p = popover.getBoundingClientRect();
+                return [t.left, p.left, p.right, p.top, p.bottom,
+                        window.innerWidth, window.innerHeight];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        toggle_left + (popover_right - popover_left) > width,
+        "the toggle must sit closer to the right edge than the disclosure is wide for this \
+         check to mean anything (toggle at {toggle_left}px, disclosure {}px wide, window \
+         {width}px)",
+        popover_right - popover_left
+    );
+    assert!(
+        popover_left >= 0.0 && popover_right <= width,
+        "the disclosure must lie inside the window horizontally ({popover_left}px to \
+         {popover_right}px in a {width}px window)"
+    );
+    assert!(
+        popover_top >= 0.0 && popover_bottom <= height,
+        "the disclosure must lie inside the window vertically ({popover_top}px to \
+         {popover_bottom}px in a {height}px window)"
+    );
 
     page.keyboard().press("Escape", None).await.unwrap();
     let closed: bool = page
