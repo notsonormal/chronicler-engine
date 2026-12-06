@@ -1,0 +1,48 @@
+{
+    "overworld": {
+        "id": "death_flag",
+        "name": "Death Flag: Your Family's Full of Villains",
+        "regions": [
+            {
+                "id": "reg_royal_capital",
+                "name": "Royal Capital",
+                "rooms": [
+                    {
+                        "id": "dungeon",
+                        "name": "Estate Dungeon",
+                        "description": "The dungeon of the Blackwood Estate in the Royal Capital. It is cool and dim, and it has a heavy door.",
+                        "exits": {
+                            "up": "estate"
+                        },
+                        "navigation_description": "You can go up to the Blackwood Estate.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "estate",
+                        "name": "Blackwood Estate",
+                        "description": "The Blackwood Estate in the Royal Capital.",
+                        "exits": {
+                            "down": "dungeon",
+                            "north": "academy"
+                        },
+                        "navigation_description": "You can go down to the dungeon or north to the Royal Academy.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "academy",
+                        "name": "Royal Academy",
+                        "description": "The Royal Academy in the Royal Capital. The Blackwood name opens doors here: the finest dormitory, the best tutors and access to the restricted sections of the academy library.",
+                        "exits": {
+                            "south": "estate"
+                        },
+                        "navigation_description": "You can go south to the Blackwood Estate.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            }
+        ]
+    }
+}
