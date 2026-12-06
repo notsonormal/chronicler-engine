@@ -67,18 +67,29 @@ async fn test_delete_game_handler_active_game() {
 // [docs/specs/games.md] SCENARIO: 19.3
 #[tokio::test]
 async fn test_delete_game_handler_unknown_id_is_idempotent() {
-    let app = TestAppBuilder::default_app();
+    let (app, state, _storage, other_id) = two_game_app();
+    let active_id = active_game_of(&state);
 
     let req = Request::builder()
         .uri("/games/99999999/delete")
         .method(http::Method::POST)
         .body(Body::empty())
         .unwrap();
-    let response = app.oneshot(req).await.unwrap();
+    let response = app.clone().oneshot(req).await.unwrap();
     assert_eq!(
         response.status(),
         StatusCode::OK,
         "Deleting an unknown game id should succeed idempotently"
+    );
+    let panel = fetch_part(&app, "games").await;
+    assert!(
+        panel.contains(&format!("data-id=\"{other_id}\"")),
+        "a delete of an unknown id leaves the saved game {other_id} listed: {panel}"
+    );
+    assert_eq!(
+        active_game_of(&state),
+        active_id,
+        "a delete of an unknown id leaves the active Game as it was"
     );
 }
 

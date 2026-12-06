@@ -189,6 +189,11 @@ async fn test_world_posture_unknown_world_returns_bad_request_http() {
         http::StatusCode::BAD_REQUEST,
         "an unknown world key must be a 400"
     );
+    let body = response_body(resp).await;
+    assert!(
+        body.contains("absent_world") && body.contains("not found"),
+        "the refusal names the unknown World key, got: {body:?}"
+    );
 }
 
 // [docs/specs/worlds.md] SCENARIO: 25.5
@@ -216,6 +221,11 @@ async fn test_world_posture_storage_failure_returns_500_http() {
         resp.status(),
         http::StatusCode::INTERNAL_SERVER_ERROR,
         "a storage failure must surface as a 500"
+    );
+    let body = response_body(resp).await;
+    assert!(
+        body.contains("update_world posture failure"),
+        "the error fragment must name the storage failure, got: {body:?}"
     );
 }
 
@@ -251,8 +261,6 @@ async fn test_world_update_options_toggle_checkbox_grammar_http() {
     );
 }
 
-// The form is a plain server render, so a GET observes the rendered posture
-// selects; the quarantine covers only the not-found path.
 // [docs/specs/worlds.md] SCENARIO: 25.6
 #[tokio::test]
 async fn test_world_edit_form_renders_posture_selects_http() {
@@ -323,8 +331,6 @@ async fn test_world_edit_form_renders_posture_selects_http() {
     );
 }
 
-// The world list is a plain server render; a GET observes the pluralised
-// game count directly, with no browser round-trip.
 // [docs/specs/worlds.md] SCENARIO: 25.8
 #[tokio::test]
 async fn test_worlds_fragment_pluralises_game_count_http() {
@@ -416,9 +422,8 @@ async fn test_world_create_existing_key_is_refused_http() {
     );
 }
 
-// A storage failure is not a client refusal: the create handler answers the
-// shared error fragment with a 500, so the client reports it in the notice
-// rather than swapping it into the panel it describes.
+// The 500 status makes the client report the failure in the notice instead of
+// swapping it into the panel it describes.
 // [docs/specs/worlds.md] SCENARIO: 25.9
 #[tokio::test]
 async fn test_world_create_storage_failure_renders_error_fragment_http() {
@@ -648,15 +653,11 @@ async fn test_world_update_of_a_gone_world_names_the_typed_name_http() {
     );
 }
 
-/// The field of a World form that holds text that is not JSON.
 enum BrokenField {
-    /// The map field holds text that is not JSON.
     Map,
-    /// The Scenarios field holds text that is not JSON.
     Scenarios,
 }
 
-/// A World form whose map or Scenarios field holds text that is not JSON.
 fn world_form_with_broken(field: BrokenField) -> String {
     let broken = "{broken".to_string();
     let valid_map = serde_json::to_string(&TestMap::single_room("start")).expect("map serializes");
@@ -779,8 +780,6 @@ async fn test_world_row_shows_a_shortened_description_http() {
     );
 }
 
-/// A World form with the fields these tests vary: the rules text and the room
-/// image. `image` `None` leaves the field out of the form.
 fn world_form_with(key: &str, rules: &str, image: Option<&str>) -> String {
     let mut pairs = vec![
         ("key", key.to_string()),
@@ -802,7 +801,6 @@ fn world_form_with(key: &str, rules: &str, image: Option<&str>) -> String {
     serde_urlencoded::to_string(pairs).expect("world form body serializes")
 }
 
-/// The World with `key` as the application reads it back.
 fn world_read(
     state: &chronicler_engine::adapters::driving::http::AppState,
     key: &str,

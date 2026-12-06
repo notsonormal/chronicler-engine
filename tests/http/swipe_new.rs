@@ -21,7 +21,7 @@ use crate::support::http_assertions::{
 use crate::support::http_fixtures::{break_start_room, room_header_of, story_of};
 use crate::support::http_requests::{
     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, post_empty,
-    post_form, wait_settled, post_on_last_message,
+    post_form, wait_settled, post_on_last_message, response_body,
 };
 
 fn story_log_counts(state: &AppState) -> (usize, usize) {
@@ -53,9 +53,6 @@ async fn app_with_an_event_that_meets_gabriella() -> (axum::Router, AppState, u6
             "room2",
         )])
         .build();
-    // Consumed in call order: the Action's narration and its post-generation
-    // analysis, the event's narration and its own reconciliation, then the
-    // event retry's pair.
     let model = Arc::new(
         ScriptedModel::new()
             .narration("You walk into the next room.")
@@ -141,7 +138,6 @@ async fn test_retry_reruns_quantifier_moves_player_http() {
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .build();
-    // The retry's own generation reports the movement; the first Action's does not.
     let model = ScriptedModel::new()
         .turn("You walk around.")
         .narration("You enter room2.")
@@ -278,11 +274,9 @@ async fn test_retry_reevaluates_triggers_http() {
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![shopkeeper])
         .build();
-    // room_characters defaults to ["character_1"]; the shopkeeper is not in any room's
-    // Character list (their trigger is room-gated), so no trigger fires on action 1.
+    // room_characters defaults to ["character_1"]; the shopkeeper's trigger is
+    // room-gated, so none fires on action 1.
 
-    // The retry's generation moves the player into room2, which fires the
-    // room-gated trigger; the event's own reconciliation reports nobody new.
     let model = ScriptedModel::new()
         .turn("You walk around.")
         .narration("You enter room2.")
@@ -413,8 +407,6 @@ async fn test_event_retry_replaces_event_narration_with_new_swipe_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
     use chronicler_engine::test_support::TestCharacter;
 
-    // The Action moves into "room2" and meets Gabriella, whose room-scoped Trigger
-    // fires, so the story ends on an event Narration.
     let character = TestCharacter::with_room_scoped_trigger(
         "gabriella",
         "Gabriella",
@@ -486,9 +478,8 @@ async fn test_event_retry_does_not_move_the_player_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
     use chronicler_engine::test_support::TestCharacter;
 
-    // The Action moves into "room2" and fires Gabriella's Trigger. The retry's own
-    // analysis names "room_1" as a tripwire: an event generation applies no
-    // movement, so a movement-applying pass would move the player back.
+    // The retry's analysis names "room_1" as a tripwire: an event generation
+    // applies no movement.
     let character = TestCharacter::with_room_scoped_trigger(
         "gabriella",
         "Gabriella",
@@ -661,9 +652,6 @@ async fn test_event_retry_after_a_deleted_action_keeps_its_own_trigger_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
     use chronicler_engine::test_support::TestCharacter;
 
-    // Two Characters, each with its own Trigger: `character_1`'s fires on the first
-    // Action, and Gabriella's room-scoped one fires when the later Action moves
-    // the player into "room2".
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![
@@ -853,8 +841,7 @@ async fn test_event_retry_keeps_the_room_name_off_the_event_swipe_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 11.2
 #[tokio::test]
 async fn test_retry_no_game_context_returns_400_http() {
-    // No Game in storage and no active-Game pointer: the `CurrentGame`
-    // extractor answers the 400 before the handler runs.
+    // The `CurrentGame` extractor answers the 400 before the handler runs.
     let app = TestAppBuilder::default_test()
         .storage(Arc::new(empty_sqlite_storage()))
         .skip_seeding(true)
@@ -871,6 +858,11 @@ async fn test_retry_no_game_context_returns_400_http() {
         response.status(),
         StatusCode::BAD_REQUEST,
         "Should fail when game context is missing"
+    );
+    let body = response_body(response).await;
+    assert!(
+        body.contains("No active game"),
+        "the refusal names the missing Game, got: {body}"
     );
 }
 
@@ -993,8 +985,6 @@ async fn test_event_retry_trigger_narration_failure_sets_failed_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
     use chronicler_engine::test_support::TestCharacter;
 
-    // The Action fires character_1's Trigger and its continuation lands; the retry's
-    // event narration then fails, so the event's reconciliation never runs.
     let character = TestCharacter::with_times_met_trigger(
         "character_1",
         "Test Character",
@@ -1066,8 +1056,7 @@ async fn test_event_retry_trigger_narration_failure_sets_failed_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 11.9
 #[tokio::test]
 async fn test_failed_retry_does_not_roll_the_movement_back_http() {
-    // The settled Action moved the player; the redo starts from the state before
-    // that movement, and its narrator call fails, so the movement stays.
+    // The redo starts from the state before the settled Action moved the player.
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .build();
@@ -1120,9 +1109,6 @@ async fn test_retry_that_wrote_its_narration_keeps_that_world_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
     use chronicler_engine::test_support::TestCharacter;
 
-    // The Action stays in "room_1". The redo's narration lands and its analysis
-    // moves the player into "room2", which fires the room-scoped Trigger, whose
-    // narration then fails: the redo's own world is the one to keep.
     let character = TestCharacter::with_room_scoped_trigger(
         "shopkeeper",
         "Shopkeeper Sarah",
@@ -1217,8 +1203,6 @@ async fn test_retry_concurrent_generation_returns_still_thinking_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 22.1
 #[tokio::test]
 async fn test_retry_re_impersonate_generates_input_swipe_http() {
-    // The player's own Message is an Impersonate Input; the redo runs the analysis,
-    // which moves the player into "room2".
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .build();
@@ -1329,8 +1313,7 @@ async fn test_retry_of_a_bare_impersonate_runs_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 22.2
 #[tokio::test]
 async fn test_retry_typed_input_generates_input_swipe_http() {
-    // The Action's own Narration is deleted, so the story ends on its typed Input.
-    // A Retry of a typed Input narrates only: it runs no analysis.
+    // A Retry of a typed Input only narrates, so the script holds no analysis for it.
     let data = TestDataBuilder::default_test().build();
     let model = ScriptedModel::new()
         .narration("You walk forward.")
@@ -1447,10 +1430,8 @@ async fn test_retry_re_impersonate_preserves_record_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 22.4
 #[tokio::test]
 async fn test_retry_re_impersonate_uses_current_preset_content_http() {
+    // The preset update below must reach the storage the app reads, so the test keeps it.
     let app_storage = Arc::new(empty_sqlite_storage());
-    // The recorder persists every call into the storage the app reads its
-    // LLM messages from; .storage() hands the builder that same instance, so the
-    // preset update below hits the wired storage, not an orphan.
     let (app, state, app_storage) = app_with_model_and_storage(
         Arc::clone(&app_storage),
         Arc::new(
@@ -1475,8 +1456,6 @@ async fn test_retry_re_impersonate_uses_current_preset_content_http() {
         "the impersonate turn should complete"
     );
 
-    // Same id, new configuration: if the redo still pinned the old preset, the
-    // marker would never reach the prompt.
     let marker = "MARKER-IMPERSONATE-PRESET-V2";
     {
         let mut preset = state
@@ -1538,7 +1517,6 @@ async fn test_guided_retry_shows_the_room_its_redo_arrives_in_http() {
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .build();
-    // Consumed in call order: the moving Action, the guided generation, then the redo.
     let model = ScriptedModel::new()
         .narration("You walk north.")
         .after_narration(analysis_report(&[], Some("room2")))

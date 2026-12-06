@@ -107,8 +107,11 @@ And the response body mentions "Cannot delete the active game"
 #### Scenario 19.3: Deleting an unknown game id returns success (idempotent)
 
 ```gherkin
+Given two created games, one of them active
 When the client POST /games/99999999/delete
 Then the response status is "200 OK"
+And a GET /screen?parts=games still lists the game that is not active
+And the active game is unchanged
 ```
 
 #### Scenario 19.4: A delete answers nothing, and the Games list shows the empty state once the last saved game is gone
@@ -204,7 +207,7 @@ Given #game-posture-controls is rendered for the active game
 When the client POST /games/{game_id}/posture with narrative_perspective="third" and narrative_tense="present"
 Then the response status is "200 OK"
 And the response body is empty
-And game_catalogue.current_game() reports tense "present" and perspective "third"
+And the active Game is stored with tense "present" and perspective "third"
 And a GET /screen?parts=games renders the narrative_tense select with "present" selected
 And it renders the narrative_perspective select with "third" selected
 ```

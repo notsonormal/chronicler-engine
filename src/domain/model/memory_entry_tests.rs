@@ -24,32 +24,3 @@ fn test_an_entry_whose_messages_are_all_kept_is_held_back() {
 
     assert_eq!(shown.entries(), &[entry(1, 4)]);
 }
-
-#[test]
-fn test_an_entry_whose_first_message_left_shows_while_its_last_is_kept() {
-    let list = entries_covering(&[(1, 4), (5, 9)]);
-
-    let shown = list.shown_before(Some(7));
-
-    assert_eq!(shown.entries(), &[entry(1, 4), entry(5, 9)]);
-}
-
-#[test]
-fn test_with_no_kept_message_every_entry_shows() {
-    let list = entries_covering(&[(1, 4), (5, 9)]);
-
-    assert_eq!(list.shown_before(None), list);
-}
-
-#[test]
-fn test_the_shown_entries_keep_their_order() {
-    let list = entries_covering(&[(1, 2), (3, 4), (5, 6), (7, 9)]);
-
-    let shown = list.shown_before(Some(6));
-
-    assert_eq!(
-        shown.entries(),
-        &[entry(1, 2), entry(3, 4), entry(5, 6)],
-        "oldest first, and the entry that spans the first kept Message stays last"
-    );
-}

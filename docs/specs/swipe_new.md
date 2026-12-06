@@ -193,6 +193,7 @@ Then the story log shows no room on the event Narration
 Given no game exists in storage
 When the client sends POST /swipe/new
 Then the response is 400 Bad Request
+And the response body mentions "No active game"
 ```
 
 #### Scenario 11.5: Retry LLM failure sets Failed

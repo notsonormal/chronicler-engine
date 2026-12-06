@@ -107,6 +107,7 @@ And the story-log fragment still offers the `.retrigger-btn` control on that Nar
 Given no game exists in storage
 When the client sends POST /retrigger
 Then the response is 400 Bad Request
+And the response body mentions "No active game"
 ```
 
 ### Concurrency

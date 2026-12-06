@@ -3,7 +3,6 @@ use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::domain::model::dock::OptionsFailure;
 use chronicler_engine::domain::model::game::{GameId, NewGame};
 use chronicler_engine::domain::model::message::{Maker, Message, Swipe, SwipeAt};
-use chronicler_engine::domain::model::memory_entry::MemoryEntry;
 use chronicler_engine::domain::model::state::message_types::{MessageKind, MessageType};
 use chronicler_engine::domain::model::state::movement::MovementState;
 use chronicler_engine::domain::model::state::scene_state::SceneState;
@@ -44,7 +43,6 @@ fn narration_swipe(text: &str, state: SwipeState) -> Swipe {
     Swipe::new(text, Maker::Narrator, state)
 }
 
-/// The Message row only: its Swipes are written one by one.
 fn narration_message(text: &str) -> Message {
     Message::new(MessageType::Narration, MessageKind::Narration, swipe(text))
 }
@@ -317,54 +315,5 @@ fn a_dock_stored_in_the_notice_column_still_loads() {
             reason: "the model wrote no option".to_string(),
             raw: "a raw text".to_string(),
         })
-    );
-}
-
-fn memory_entry(from: u64, to: u64, place: &str) -> MemoryEntry {
-    MemoryEntry {
-        from,
-        to,
-        time: "Late evening".to_string(),
-        place: place.to_string(),
-        took_part: vec!["Mara".to_string(), "Julian".to_string()],
-        others: vec!["The porter".to_string()],
-        what_happened: format!("What happened at {place}."),
-    }
-}
-
-fn write_memory_entries(storage: &Storage, game: GameId, at: SwipeAt, entries: &[MemoryEntry]) {
-    storage
-        .transaction(game, tx_token(), |tx| tx.insert_memory_entries(at, entries))
-        .expect("the memory entry unit should succeed");
-}
-
-fn read_memory_entries(storage: &Storage, game: GameId, before: Option<u64>) -> Vec<MemoryEntry> {
-    storage
-        .stories()
-        .memory_entries(game, before)
-        .expect("the memory entry read should succeed")
-        .entries()
-        .to_vec()
-}
-
-#[test]
-fn the_memory_entries_appended_to_a_saved_swipe_read_back_after_its_own() {
-    let storage = chronicler_engine::test_support::empty_sqlite_storage();
-    let (game_id, message) = game_with_message(&storage, "Story", "text", "room1");
-    let at = SwipeAt { message, swipe: 0 };
-    let entries = [
-        memory_entry(1, 2, "The gate"),
-        memory_entry(3, 4, "The hall"),
-        memory_entry(5, 7, "The cellar"),
-        memory_entry(8, 9, "The tower"),
-    ];
-    write_memory_entries(&storage, game_id, at, &entries[..2]);
-    write_memory_entries(&storage, game_id, at, &entries[2..3]);
-    write_memory_entries(&storage, game_id, at, &entries[3..]);
-
-    assert_eq!(
-        read_memory_entries(&storage, game_id, None),
-        entries,
-        "each append comes back whole, after the entries written before it"
     );
 }

@@ -48,6 +48,8 @@ Status: open
 - [Task: delete the dead-code survivors](./issues/26-task-delete-dead-code-survivors.md) — 2026-12-05: 12 removed, committed as `21ee22a1`; migration steps 15, 17, 18, 21 retired by carrying their numbers in the step before (`version_after`), so every stored version migrates.
 - [Task: accept the known survivors](./issues/27-task-accept-known-survivors.md) — 2026-12-05: 3 `[[exclude]]` and 17 `[[accepted]]` entries, committed with 26; the ticket 20 survivors now show only the (deleted) dead-code rows.
 - [Task: apply the spec-first test rule](./issues/29-task-apply-the-spec-first-test-rule.md) — 2026-12-05: rule 2 and six exception functions in `tests/STRATEGY.md`; 919 non-spec tests deleted, 905 remain; committed as `d259b339`. Spec-test checks graduated to [ticket 30](./issues/30-task-check-the-flagged-spec-tests.md).
+- [Task: check the 34 flagged spec tests](./issues/30-task-check-the-flagged-spec-tests.md) — 2026-12-06: 26 pass, 8 strengthened, 0 merges (twins are separate refusals or routes); six scenarios and 12 exact-body sentences of `prompt_presets.md` brought in line with their tests, owner-approved.
+- [Task: apply the spec-first test rule to the write-ahead tests](./issues/31-task-apply-the-rule-to-the-write-ahead-tests.md) — 2026-12-06: 3 kept (two as the only catchers of three survivors, one for `reserve_cut`), 8 deleted; proved by runs `20261205-210944-all` and `20261206-003955-all`.
 
 ## Not yet specified
 

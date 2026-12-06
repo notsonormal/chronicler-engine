@@ -77,7 +77,7 @@ And the form has an error slot for that type and a Cancel control that closes th
 Given a fresh app state
 When the client GET /fragment/prompt-presets/new?type=bogus
 Then the response is a 400
-And the response body is `<div class="error-message">Invalid preset type</div>`
+And the response body is `<div class="error-message">The form was not opened: Invalid preset type.</div>`
 ```
 
 ### GET /fragment/prompt-presets/{id}/edit — edit form
@@ -103,7 +103,7 @@ And the body contains a "Cancel" button that closes the dialog
 Given a fresh app state
 When the client GET /fragment/prompt-presets/does-not-exist/edit
 Then the response is a 404
-And the response body is `<div class="error-message">Preset not found</div>`
+And the response body is `<div class="error-message">The form was not opened: Preset not found.</div>`
 ```
 
 #### Scenario 21.6: Edit form for a default preset answers 400
@@ -112,7 +112,7 @@ And the response body is `<div class="error-message">Preset not found</div>`
 Given a fresh app state with a seeded default system preset
 When the client GET /fragment/prompt-presets/{default_id}/edit
 Then the response is a 400
-And the response body is `<div class="error-message">Cannot edit default presets</div>`
+And the response body is `<div class="error-message">The form was not opened: Cannot edit default presets.</div>`
 ```
 
 ### GET /fragment/prompt-presets/{id}/view — view form
@@ -135,7 +135,7 @@ And the body contains a "Close" button that closes the dialog
 Given a fresh app state
 When the client GET /fragment/prompt-presets/does-not-exist/view
 Then the response is a 404
-And the response body is `<div class="error-message">Preset not found</div>`
+And the response body is `<div class="error-message">The form was not opened: Preset not found.</div>`
 ```
 
 ### POST /prompt-presets — create
@@ -168,15 +168,17 @@ And the body contains the preview text "Quantify this scene."
 Given a fresh app state
 When the client POST /prompt-presets with name="Bad Type" and instructions="Test." and preset_type="invalid"
 Then the response is a 400
-And the response body is `<div class="error-message">Invalid preset type</div>`
+And the response body is `<div class="error-message">The preset was not saved: Invalid preset type.</div>`
 ```
 
 #### Scenario 21.12: Create with a missing required field returns 422
 
 ```gherkin
 Given a fresh app state
-When the client POST /prompt-presets with a form body that omits preset_type
-Then the response is 422 Unprocessable Entity (axum Form rejection)
+When the client POST /prompt-presets with name="Missing Type" and instructions="Test." and no preset_type
+Then the response is 422 Unprocessable Entity
+And the response body names the missing field preset_type
+And a following GET /screen?parts=prompt-presets does not list "Missing Type"
 ```
 
 #### Scenario 21.13: Create reports a save failure in the response body
@@ -276,7 +278,7 @@ And a following GET /screen?parts=prompt-presets does not list the preset
 Given a fresh app state
 When the client POST /prompt-presets/does-not-exist/delete
 Then the response is a 400
-And the response body is `<div class="error-message">Preset not found</div>`
+And the response body is `<div class="error-message">The preset was not deleted: Preset not found.</div>`
 ```
 
 #### Scenario 21.20: Delete a default preset returns an error fragment
@@ -285,7 +287,7 @@ And the response body is `<div class="error-message">Preset not found</div>`
 Given a fresh app state with a seeded default system preset
 When the client POST /prompt-presets/{default_id}/delete
 Then the response is a 400
-And the response body is `<div class="error-message">Cannot delete default presets</div>`
+And the response body is `<div class="error-message">The preset &quot;Default Test System&quot; was not deleted: Cannot delete default presets.</div>`
 ```
 
 #### Scenario 21.37: Delete a preset referenced as a mode default answers 400
@@ -322,11 +324,11 @@ Given a fresh app state with a non-default system preset
 And one Game whose system preset is that preset
 When the client POST /prompt-presets/{id}/delete
 Then the response is a 400
-And the response body is `<div class="error-message">Cannot delete preset used by 1 game</div>`
+And the response body is `<div class="error-message">The preset &quot;Game Ref&quot; was not deleted: Cannot delete preset used by 1 game.</div>`
 When a second Game takes that preset as its system preset
 And the client POST /prompt-presets/{id}/delete
 Then the response is a 400
-And the response body is `<div class="error-message">Cannot delete preset used by 2 games</div>`
+And the response body is `<div class="error-message">The preset &quot;Game Ref&quot; was not deleted: Cannot delete preset used by 2 games.</div>`
 And the preset is not deleted
 ```
 
@@ -347,7 +349,7 @@ And a following GET /screen?parts=prompt-presets contains the copy name "Origina
 Given a fresh app state
 When the client POST /prompt-presets/does-not-exist/duplicate
 Then the response is a 400
-And the response body is `<div class="error-message">Preset not found</div>`
+And the response body is `<div class="error-message">The preset was not duplicated: Preset not found.</div>`
 ```
 
 ### POST /prompt-presets/{id}/activate — activate
@@ -380,7 +382,7 @@ When the client POST /prompt-presets/{id}/activate?mode=interactive_fiction
 Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets contains an "Active · Interactive Fiction" badge in that preset's card-badges
 And the Interactive Fiction bundle's system slot holds that preset's id
-And activating the same preset without the mode parameter answers a 400 with `<div class="error-message">Preset not allowed for novel mode</div>`
+And activating the same preset without the mode parameter answers a 400 with `<div class="error-message">The preset &quot;IF Only&quot; was not activated: Preset not allowed for novel mode.</div>`
 ```
 
 #### Scenario 21.26: Panel gates activation buttons by allowed_modes
@@ -398,7 +400,7 @@ And that preset's card does not contain a "Set Active (Novel)" button
 Given a fresh app state
 When the client POST /prompt-presets/does-not-exist/activate
 Then the response is a 400
-And the response body is `<div class="error-message">Preset not found</div>`
+And the response body is `<div class="error-message">The preset was not activated: Preset not found.</div>`
 ```
 
 #### Scenario 21.27: Duplicate → edit-form flags → save toggles per-mode activation

@@ -828,8 +828,8 @@ fn kept_history_tokens(prompt: &AssembledPrompt) -> usize {
         .sum()
 }
 
-/// Read from the prompt of an empty history, so it matches the cut's own space only
-/// within `ROOM_MEASURE_TOLERANCE_TOKENS`.
+/// Read from the prompt of an empty history, so it matches the cut's own space only within
+/// `ROOM_MEASURE_TOLERANCE_TOKENS`.
 fn unreserved_history_space(fixture: &Fixture, budget: TokenBudget) -> usize {
     let prompt = assemble_under(fixture, &fixture.context(&[], ""), &preset(), budget)
         .expect("the prompt fits its window");
@@ -1118,41 +1118,6 @@ fn test_the_history_space_keeps_room_for_the_story_memory_once_the_history_passe
         first_kept_entry(&cut_without),
         first_kept_entry(&cut_with),
         "a history past its space keeps the room whether the list exists yet or not"
-    );
-}
-
-#[test]
-fn test_the_story_memory_holds_back_an_entry_whose_first_message_is_kept() {
-    let fixture = Fixture::new();
-    let history = fixture.history_of(2000);
-    let input = "I look around.";
-    let budget = history_size(CUTTING_HISTORY_TOKENS);
-    let scene = innkeeper_scene();
-    let context = fixture.context(&history, input).with_memory_entries(&scene);
-    let first_kept = PromptAssembler
-        .reserve_cut(&context, &preset(), &fixture.global_rules, budget)
-        .cut()
-        .kept_from() as u64;
-    assert!(
-        4 < first_kept,
-        "the cut drops the innkeeper scene's Messages: {first_kept}"
-    );
-    const KEPT_SCENE: &str = "Mara and Orin split the last of the bread by the fire.";
-    let entries = MemoryEntries::new(vec![
-        memory_entry(1, 4, INNKEEPER_PROMISE),
-        memory_entry(first_kept, first_kept + 3, KEPT_SCENE),
-    ]);
-
-    let prompt = assembled_remembering(&fixture, &history, input, &entries, budget);
-
-    let block = story_memory_block(&prompt);
-    assert!(
-        block.contains(INNKEEPER_PROMISE),
-        "an entry whose first Message left the history shows: {block}"
-    );
-    assert!(
-        !block.contains(KEPT_SCENE),
-        "an entry whose first Message is still in the history is held back: {block}"
     );
 }
 

@@ -57,9 +57,8 @@ fn empty_post_request(uri: &str) -> Request<Body> {
         .unwrap()
 }
 
-/// The id of the single preset with `name`, read through the preset module
-/// rather than scraped from rendered HTML — the panel is a text blob and a name
-/// match against it can hit a truncated or escaped form.
+/// Read through the preset module, not scraped from the panel: a name match
+/// against the panel's text can hit a truncated or escaped form.
 fn preset_id_by_name(presets: &PromptPresetService, name: &str) -> String {
     use chronicler_engine::domain::model::prompt_preset::PresetType;
     for preset_type in [
@@ -76,14 +75,11 @@ fn preset_id_by_name(presets: &PromptPresetService, name: &str) -> String {
     panic!("no preset named {name:?} in the preset library");
 }
 
-/// A saved change answers nothing, and the panel shows it: this asserts the
-/// empty 200 and reads the panel that the next load renders.
 async fn panel_after(app: &axum::Router, response: axum::response::Response) -> String {
     assert_answers_nothing(response).await;
     fetch_part(app, "prompt-presets").await
 }
 
-/// One preset's card as the panel renders it.
 async fn card_in_panel(app: &axum::Router, preset_id: &str) -> String {
     let panel = fetch_part(app, "prompt-presets").await;
     preset_card_slice(&panel, preset_id).to_string()
@@ -103,9 +99,8 @@ fn extract_first_preset_id(body: &str) -> String {
     body[id_start..delete_pos].to_string()
 }
 
-/// HTML slice covering one preset's card. Cards carry no data-id, so the
-/// slice is located via the always-rendered duplicate URL and bounded by the
-/// next card (or the end of the body).
+/// Cards carry no data-id, so the slice is located via the always-rendered
+/// duplicate URL.
 fn preset_card_slice<'a>(body: &'a str, preset_id: &str) -> &'a str {
     let anchor = format!(r#"hx-post="/prompt-presets/{preset_id}/duplicate""#);
     preset_card_html_slice(body, &anchor)
@@ -438,6 +433,16 @@ async fn test_create_preset_missing_type_returns_422() {
     )
     .await;
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = body_text(response).await;
+    assert!(
+        body.contains("preset_type"),
+        "the form rejection names the missing field: {body}"
+    );
+    let panel = fetch_part(&app, "prompt-presets").await;
+    assert!(
+        !panel.contains("Missing Type"),
+        "the rejected preset must not be stored: {panel}"
+    );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.13
@@ -968,9 +973,7 @@ async fn test_activate_system_preset_renders_active_badge() {
         .await
         .unwrap();
     let body = panel_after(&app, response).await;
-    // Scope both assertions to the activated preset's card: the panel holds
-    // several presets, and a panel-wide check can pass or fail on an
-    // unrelated preset's badge or buttons.
+    // A check over the whole panel could pass on another preset's badge.
     let card = preset_card_slice(&body, &preset_id);
     assert!(
         card.contains("Active · Novel"),
@@ -1002,7 +1005,7 @@ async fn test_activate_missing_preset_returns_error() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.26
+// [docs/specs/prompt_presets.md] SCENARIO: 21.25
 #[tokio::test]
 async fn test_activate_refuses_preset_not_allowed_for_mode() {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
@@ -1024,7 +1027,6 @@ async fn test_activate_refuses_preset_not_allowed_for_mode() {
         .storage(Arc::clone(&storage))
         .build();
 
-    // No mode param resolves to Novel, which the preset does not allow.
     let response = app
         .oneshot(empty_post_request("/prompt-presets/if-only/activate"))
         .await
@@ -1060,8 +1062,6 @@ async fn test_activate_if_only_preset_via_if_mode_populates_if_bundle() {
         .build_service();
     let app = build_router(app_state.clone());
 
-    // Captured before activation: equality (not inequality) proves IF activation
-    // leaves the Novel bundle's system slot untouched.
     let novel_before = app_state
         .settings_service
         .get_settings()
@@ -1323,7 +1323,10 @@ async fn test_create_preset_case_and_space_variant_is_refused() {
         "a case-and-space variant must be refused"
     );
     let body = body_text(second).await;
-    assert!(body.contains("already exists"), "body: {body}");
+    assert!(
+        body.contains("A system preset named") && body.contains("already exists"),
+        "the refusal says a system preset with that name already exists: {body}"
+    );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.31
@@ -1610,8 +1613,8 @@ async fn test_update_preset_storage_failure_answers_non_2xx_and_keeps_the_preset
     );
 }
 
-/// A preset of `preset_type` that asks for more tokens than every ceiling, so the
-/// ceiling decides the response length of the call.
+/// Its `max_tokens` exceeds every ceiling in these tests, so the ceiling sets the
+/// response length.
 fn preset_with_parameters(
     id: &str,
     name: &str,
@@ -1639,7 +1642,6 @@ fn connection_with_ceiling(id: &str, model: &str, ceiling: u32) -> LlmConnection
     }
 }
 
-/// Points the Game at both seeded presets, so the Job reads them.
 fn choose_presets(storage: &Storage, state: &AppState) {
     let mut game = storage
         .get_game(active_game_of(state).0)

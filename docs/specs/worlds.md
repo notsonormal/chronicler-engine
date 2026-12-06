@@ -79,9 +79,9 @@ When the client POST /worlds/{key}/posture with an invalid narrator_mode
 Then the response is a 400 carrying an error fragment
 And the stored world is mutated not at all
 When the client POST /worlds/{key}/posture for an unknown key
-Then the response is a 400
+Then the response is a 400 whose body names the unknown key and says the World was not found
 When the storage rejects the world update
-Then the response is a 500
+Then the response is a 500 whose body names the storage failure
 ```
 
 #### Scenario 25.6: The world edit form renders the posture selects with the stored values

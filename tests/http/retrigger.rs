@@ -21,7 +21,7 @@ use crate::support::http_assertions::{
 use crate::support::http_fixtures::{story_of, OFFERED_SET};
 use crate::support::http_requests::{
     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, wait_settled,
-    post_on_last_message, fetch_part,
+    post_on_last_message, fetch_part, response_body,
 };
 
 fn story_log_holds_event_narration(state: &AppState) -> bool {
@@ -230,7 +230,6 @@ async fn test_retrigger_on_an_impersonate_input_runs_http() {
 // [docs/specs/retrigger.md] SCENARIO: 14.1
 #[tokio::test]
 async fn test_retrigger_no_event_record_returns_400_http() {
-    // A fresh Game's opening Narration holds no event record.
     let (app, state) = TestAppBuilder::default_test().build_with_state();
     let before = story_of(&state);
 
@@ -255,10 +254,8 @@ async fn test_retrigger_no_event_record_returns_400_http() {
 // [docs/specs/retrigger.md] SCENARIO: 14.3
 #[tokio::test]
 async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
-    // The first Action's Trigger fires and its continuation fails, so its Narration
-    // keeps the event record. The second Action's typed Input copies that state,
-    // and its own Narration is deleted: the story ends on a typed Input whose state
-    // holds an event record.
+    // A typed Input copies the state of the Narration before it, so deleting the
+    // second Narration leaves an Input whose state holds the event record.
     let character = TestCharacter::with_times_met_trigger(
         "character_1",
         "Test Character",
@@ -319,8 +316,6 @@ async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
 // [docs/specs/retrigger.md] SCENARIO: 14.4
 #[tokio::test]
 async fn test_retrigger_last_message_is_event_continuation_returns_400_http() {
-    // The Action fires its Trigger and the event Narration lands, so the story ends
-    // on an event Narration.
     let character = TestCharacter::with_times_met_trigger(
         "character_1",
         "Test Character",
@@ -362,8 +357,6 @@ async fn test_retrigger_last_message_is_event_continuation_returns_400_http() {
 // [docs/specs/retrigger.md] SCENARIO: 14.5
 #[tokio::test]
 async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
-    // The Action's Trigger fires but its continuation fails, leaving the trigger
-    // context; the retrigger's continuation then fails too.
     let character = TestCharacter::with_times_met_trigger(
         "character_1",
         "Test Character",
@@ -436,8 +429,7 @@ async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
 // [docs/specs/retrigger.md] SCENARIO: 14.6
 #[tokio::test]
 async fn test_retrigger_no_game_context_returns_400_http() {
-    // No Game in storage and no active-Game pointer: the `CurrentGame`
-    // extractor answers the 400 before the handler runs.
+    // The `CurrentGame` extractor answers the 400 before the handler runs.
     let app = TestAppBuilder::default_test()
         .storage(Arc::new(empty_sqlite_storage()))
         .skip_seeding(true)
@@ -455,12 +447,16 @@ async fn test_retrigger_no_game_context_returns_400_http() {
         StatusCode::BAD_REQUEST,
         "Should fail when game context is missing"
     );
+    let body = response_body(response).await;
+    assert!(
+        body.contains("No active game"),
+        "the refusal names the missing Game, got: {body}"
+    );
 }
 
 // [docs/specs/retrigger.md] SCENARIO: 15.1
 #[tokio::test]
 async fn test_retrigger_concurrent_generation_returns_still_thinking_http() {
-    // The held Options refresh is the busy state retrigger meets.
     let model = Arc::new(ScriptedModel::new().options(OFFERED_SET));
     let hold = model.hold(Role::Options);
     let (app, state) = TestAppBuilder::default_test()

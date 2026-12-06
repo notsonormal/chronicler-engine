@@ -31,8 +31,7 @@ async fn get_body(app: &axum::Router, uri: &str) -> String {
     body_text(response).await
 }
 
-/// Added ids start with `conn-`; the seeded fixture connections carry
-/// author-chosen ids.
+/// Added Connections get a `conn-` id; the seeded ones carry author-chosen ids.
 fn added_connection_id(panel: &str) -> String {
     let prefix = "hx-get=\"/fragment/connections/";
     let marker = format!("{prefix}conn-");
@@ -44,8 +43,7 @@ fn added_connection_id(panel: &str) -> String {
     panel[start..end].to_string()
 }
 
-/// Rows carry no data-id, so the slice is anchored on the connection's own edit
-/// link and ends at the next row.
+/// Rows carry no data-id, so the slice is anchored on the connection's own edit link.
 fn connection_row<'a>(panel: &'a str, id: &str) -> &'a str {
     let anchor = format!(r#"hx-get="/fragment/connections/{id}/edit"#);
     card_html_slice(panel, "connection-row", &anchor)
@@ -658,7 +656,10 @@ async fn test_connection_add_case_and_space_variant_is_refused() {
         "a case-and-space variant must be refused"
     );
     let body = body_text(second).await;
-    assert!(body.contains("already exists"), "body: {body}");
+    assert!(
+        body.contains("A connection named") && body.contains("already exists"),
+        "the refusal says a connection with that name already exists: {body}"
+    );
 }
 
 // [docs/specs/settings.md] SCENARIO: 20.11
@@ -915,8 +916,7 @@ async fn test_connection_add_with_an_invalid_form_names_the_typed_name() {
     );
 }
 
-/// One Mock connection serving both roles, so the production graph can resolve
-/// its eager boot check.
+/// The production graph's eager boot check needs a Connection for both roles.
 fn single_mock_settings(id: &str, model: &str) -> AppSettings {
     AppSettings {
         connections: vec![mock_connection(id, model)],
@@ -926,8 +926,6 @@ fn single_mock_settings(id: &str, model: &str) -> AppSettings {
     }
 }
 
-/// A provider that fails every call, so a connection test can exercise the
-/// failure shape without a network dependency.
 fn failing_connection_test_factory() -> ProviderFactory {
     Arc::new(|_config: &LlmConnection| {
         Arc::new(MockBackend::new().with_fail()) as Arc<dyn LlmProvider>
@@ -1068,8 +1066,6 @@ async fn test_form_connection_test_uses_the_typed_values_before_save() {
     assert_eq!(stored.connections[0].id, "saved-conn");
 }
 
-/// A storage with one World and one Persona and the default presets, so a Game
-/// can be created through the route and its Job can resolve every preset.
 fn storage_with_a_world_a_persona_and_presets() -> Arc<Storage> {
     let storage = Arc::new(empty_sqlite_storage());
     storage
@@ -1083,8 +1079,8 @@ fn storage_with_a_world_a_persona_and_presets() -> Arc<Storage> {
     storage
 }
 
-/// Two Mock Connections: the roles use `mock-a`, and the slot under test names
-/// `slot-conn`, so the recorded model names the Connection that served the call.
+/// Each Connection has its own model name, so the recorded model names the Connection that
+/// served the call.
 fn slot_settings(options: Option<&str>, impersonate: Option<&str>) -> AppSettings {
     AppSettings {
         connections: vec![
@@ -1105,7 +1101,6 @@ async fn create_the_game(app: &axum::Router, state: &AppState) {
     assert!(wait_settled(state, 2000).await, "the create should settle");
 }
 
-/// The model of the newest recorded call whose agent name is `agent_name`.
 fn recorded_model_of(state: &AppState, agent_name: &str) -> String {
     state
         .game_view_query
