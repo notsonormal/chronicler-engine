@@ -287,7 +287,6 @@ class RunPlan:
 
 
 def prepare_run_plan(config: MutationConfig, worktree: Path, selection: Selection, output: Path) -> RunPlan:
-    """Lists the plan as cargo-mutants will run it, and refuses it unless it tests exactly the selection."""
     plan = RunPlan.of(selection)
     plan.write_left_out(output)
     planned = {mutant.name for mutant in list_mutants(worktree, listing_command(config, plan.args, output))}

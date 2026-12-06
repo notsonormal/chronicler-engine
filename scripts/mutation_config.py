@@ -85,7 +85,7 @@ class AcceptedSurvivor:
 
 @dataclass(frozen=True)
 class Mutant:
-    """One cargo-mutants mutant. ``function`` is empty for a mutant outside any function."""
+    """``function`` is empty for a mutant outside any function."""
 
     name: str
     file: str
