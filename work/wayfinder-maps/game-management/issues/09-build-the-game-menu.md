@@ -1,7 +1,7 @@
 # Build the Game menu on the Game tab
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 04, 08
 
 ## Question
