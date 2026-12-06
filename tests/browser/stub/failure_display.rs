@@ -9,8 +9,8 @@ use playwright_rs::Viewport;
 
 use super::*;
 use super::support::{
-    StubRunner, active_element_is, ask_once_without_waiting, eval_string, read_banner,
-    read_command_input, start_current,
+    StubRunner, active_element_is, ask_once_without_waiting, eval_string, open_settings,
+    read_banner, read_command_input, start_current,
 };
 
 /// A failed request swaps nothing on its 500, and the form is submitted directly so the
@@ -274,27 +274,27 @@ async fn check_failed_action_renders_in_the_notice(page: playwright_rs::Page, _s
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.25
 async fn check_failed_request_does_not_raise_unreachable_banner(
     page: playwright_rs::Page,
-    _stub: StubServer,
+    stub: StubServer,
 ) {
-    open_games_tab(&page).await;
-    wait_for_element_children(&page, "#game-posture-controls select", 1).await;
+    open_settings(&page).await;
+    stub.save_handle().set_role_saves_failing(true);
     let stashed = page
         .evaluate::<(), bool>(
             r#"() => {
-                    window.__postureBefore = document.getElementById('game-posture-controls');
-                    return !!window.__postureBefore;
+                    window.__rolesBefore = document.getElementById('role-select-quantifier');
+                    return !!window.__rolesBefore;
                 }"#,
             None,
         )
         .await
         .unwrap();
-    assert!(stashed, "the posture controls should be loaded");
+    assert!(stashed, "the role selects should be loaded");
 
     page.evaluate::<(), ()>(
         r#"() => {
-                const select = document.querySelector(
-                    '#game-posture-controls select[name="narrative_tense"]');
-                select.value = 'present';
+                const select = document.getElementById('role-select-quantifier');
+                const other = Array.from(select.options).find((option) => option.value !== select.value);
+                select.value = other.value;
                 select.dispatchEvent(new Event('change', { bubbles: true }));
             }"#,
         None,
@@ -302,20 +302,15 @@ async fn check_failed_request_does_not_raise_unreachable_banner(
     .await
     .unwrap();
 
-    wait_for_error_disclosure(
-        &page,
-        "#notice",
-        "a failed posture save shows in the notice",
-    )
-    .await;
+    wait_for_error_disclosure(&page, "#notice", "a failed role save shows in the notice").await;
     let (slot_visible, slot_message, slot_raw) = read_error_disclosure(&page, "#notice").await;
     assert!(slot_visible, "a failed request must report in the notice");
     assert_eq!(
-        slot_message, "The change was not saved.",
+        slot_message, "The Quantifier was not changed.",
         "the notice carries the sentence that the server wrote"
     );
     assert!(
-        slot_raw.contains("Failed to save posture"),
+        slot_raw.contains("Stub role save failure"),
         "the server's own text belongs in the disclosure, got {slot_raw:?}"
     );
 
@@ -328,8 +323,8 @@ async fn check_failed_request_does_not_raise_unreachable_banner(
     let part_kept = page
         .evaluate::<(), bool>(
             r#"() => {
-                    const now = document.getElementById('game-posture-controls');
-                    return !!now && now === window.__postureBefore;
+                    const now = document.getElementById('role-select-quantifier');
+                    return !!now && now === window.__rolesBefore;
                 }"#,
             None,
         )

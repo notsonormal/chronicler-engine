@@ -83,11 +83,8 @@ And no number of GET /changes moved after any of them
 Given two Games, the first one active
 When the client saves one of these, each on a fresh server:
 | Save                                              | Numbers that move |
-| POST /games/:id/rename of the active Game        | games             |
-| POST /games/:id/posture                           | games             |
-| POST /games/:id/mode with the other mode          | games             |
-| POST /games/:id/presets                           | games             |
-| POST /games/:id/settings                          | games             |
+| POST /games/:id/settings of the active Game      | games             |
+| POST /games/:id/settings of the second Game      | games             |
 | POST /games/:id/delete of the second Game         | games             |
 Then the response status is 200
 And exactly the numbers of its row moved
@@ -159,7 +156,7 @@ And exactly the numbers of its row moved
 Given an active Game
 When the client sends one of these saves, and the write behind it fails:
 | Save                              |
-| POST /games/:id/rename            |
+| POST /games/:id/settings          |
 | POST /settings/text-check         |
 | POST /prompt-presets              |
 | POST /prompt-presets/:id/activate |
@@ -251,7 +248,7 @@ Then the `revision` of the two answers is the same
 
 When the client saves one of these in turn, reading GET /changes before and after each:
 | Save                                          |
-| POST /games/:id/rename with a new name        |
+| POST /games/:id/settings with a new name      |
 | POST /reset                                   |
 | POST /connections/add                         |
 Then the `revision` after each save is greater than the `revision` before it

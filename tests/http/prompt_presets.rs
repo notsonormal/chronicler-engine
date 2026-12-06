@@ -845,7 +845,7 @@ async fn test_delete_preset_storage_failure_answers_non_2xx_and_keeps_the_preset
 // [docs/specs/prompt_presets.md] SCENARIO: 21.40
 #[tokio::test]
 async fn test_delete_refuses_a_preset_that_a_game_uses_and_names_the_count() {
-    use chronicler_engine::domain::model::game::{Game, PresetSelection};
+    use chronicler_engine::domain::model::game::{Game, GameSettings, PresetSelection};
 
     let _guard = SettingsTestGuard::new();
     let (app, state, _storage, other_id) = two_game_app();
@@ -856,13 +856,15 @@ async fn test_delete_refuses_a_preset_that_a_game_uses_and_names_the_count() {
     let use_preset = |game: &Game| {
         state
             .game_catalogue
-            .set_preset_selection(
+            .save_game_settings(
                 game.id,
-                PresetSelection {
-                    system_id: "game_ref".to_string(),
-                    quantifier_id: game.active_quantifier_prompt_preset_id.clone(),
-                    impersonate_id: game.active_impersonate_prompt_preset_id.clone(),
-                    options_id: game.active_options_prompt_preset_id.clone(),
+                &game.display_name,
+                GameSettings {
+                    presets: PresetSelection {
+                        system_id: "game_ref".to_string(),
+                        ..PresetSelection::of_game(game)
+                    },
+                    ..GameSettings::of_game(game)
                 },
             )
             .expect("the Game takes the preset");

@@ -8,10 +8,11 @@ use crate::application::games::active::ActiveGame;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
 use crate::domain::model::character::PersonaCard;
 use crate::domain::model::game::{
-    DisplayName, Game, GameId, GameSettings, GameSettingsChange, NewGame, PresetSelection,
+    DisplayName, Game, GameId, GameSettings, GameSettingsSave, GameSettingsDefaults, NewGame,
+    PresetSelection,
 };
 use crate::domain::model::saved_games_page::{SavedGamesPage, SAVED_GAMES_PAGE_SIZE};
-use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::utils::game_name::generate_game_name;
 use crate::adapters::driven::storage::Storage;
 use crate::application::generation::gate::{GameWriter, NotAccepted};
@@ -59,7 +60,9 @@ impl GameCatalogue {
             .iter()
             .map(|g| g.name.clone())
             .collect();
-        let world_settings = self.settings_of_world(&world_with_map)?;
+        let world_settings = self
+            .settings_defaults()?
+            .of_world(&world_with_map.world_card);
         let settings = match settings {
             Some(chosen) => {
                 self.check_presets(
@@ -103,16 +106,6 @@ impl GameCatalogue {
 
         pointer.set(GameId(id))?;
         Ok(())
-    }
-
-    /// Display names may collide: the generated `name` is the unique key.
-    pub fn rename_game(&self, id: u64, display_name: &str) -> Result<Game, ApplicationError> {
-        let display_name = Self::required_display_name(display_name)?;
-        let mut game = self.require_game(id)?;
-        self.storage
-            .update_game_display_name(id, display_name.as_str())?;
-        game.display_name = display_name.into_string();
-        Ok(game)
     }
 
     pub fn delete_game(&self, id: u64) -> Result<(), ApplicationError> {
@@ -174,65 +167,6 @@ impl GameCatalogue {
         self.storage.get_game(id.0).map_err(Into::into)
     }
 
-    pub fn set_posture(
-        &self,
-        id: u64,
-        perspective: NarrativePerspective,
-        tense: NarrativeTense,
-    ) -> Result<Game, ApplicationError> {
-        let game = self.require_game(id)?;
-        self.write_game_settings(game, GameSettingsChange::Posture { perspective, tense })
-    }
-
-    pub fn switch_mode(&self, id: u64, mode: NarratorMode) -> Result<Game, ApplicationError> {
-        let game = self.require_game(id)?;
-        if game.narrator_mode == mode {
-            return Ok(game);
-        }
-
-        let bundle = {
-            let settings = self.storage.get_settings()?;
-            settings.mode_preset_registry.bundle_for(mode)
-        };
-
-        let other_default = match mode {
-            NarratorMode::Novel => NarratorMode::InteractiveFiction,
-            NarratorMode::InteractiveFiction => NarratorMode::Novel,
-        }
-        .default_perspective();
-        let perspective = if game.narrative_perspective == other_default {
-            mode.default_perspective()
-        } else {
-            game.narrative_perspective
-        };
-
-        self.write_game_settings(
-            game,
-            GameSettingsChange::Mode {
-                mode,
-                system_id: bundle.system_prompt_preset_id,
-                quantifier_id: bundle.quantifier_prompt_preset_id,
-                impersonate_id: bundle.impersonate_prompt_preset_id,
-                perspective,
-            },
-        )
-    }
-
-    pub fn set_preset_selection(
-        &self,
-        id: u64,
-        selection: PresetSelection,
-    ) -> Result<Game, ApplicationError> {
-        let game = self.require_game(id)?;
-        self.check_presets(
-            game.narrator_mode,
-            &PresetSelection::of_game(&game),
-            game.narrator_mode,
-            &selection,
-        )?;
-        self.write_game_settings(game, GameSettingsChange::Presets(selection))
-    }
-
     /// Writes the Display name and every Game setting of the form. A Mode change refills no
     /// preset and nudges no Perspective, because the form shows the values it saves.
     pub fn save_game_settings(
@@ -251,7 +185,7 @@ impl GameCatalogue {
         )?;
         self.write_game_settings(
             game,
-            GameSettingsChange::DisplayNameAndSettings {
+            GameSettingsSave {
                 display_name,
                 settings,
             },
@@ -294,16 +228,15 @@ impl GameCatalogue {
         Ok(())
     }
 
-    /// Also writes the Display name for `DisplayNameAndSettings`. The returned Game equals
-    /// the Game the write leaves.
+    /// The returned Game equals the Game the write leaves.
     fn write_game_settings(
         &self,
         mut game: Game,
-        change: GameSettingsChange,
+        save: GameSettingsSave,
     ) -> Result<Game, ApplicationError> {
         self.game_writer
-            .save_game_settings(GameId(game.id), &change)?;
-        change.apply_to(&mut game);
+            .save_game_settings(GameId(game.id), &save)?;
+        save.apply_to(&mut game);
         Ok(game)
     }
 
@@ -379,14 +312,10 @@ impl GameCatalogue {
         }
     }
 
-    fn settings_of_world(&self, world: &WorldWithMap) -> Result<GameSettings, ApplicationError> {
+    pub fn settings_defaults(&self) -> Result<GameSettingsDefaults, ApplicationError> {
         let app_settings = self.storage.get_settings()?;
-        let bundle = app_settings
-            .mode_preset_registry
-            .bundle_for(world.world_card.narrator_mode);
-        Ok(GameSettings::from_world(
-            &world.world_card,
-            bundle,
+        Ok(GameSettingsDefaults::new(
+            app_settings.mode_preset_registry,
             app_settings.active_options_prompt_preset_id,
         ))
     }

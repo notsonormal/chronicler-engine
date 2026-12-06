@@ -8,6 +8,7 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::test_support::{active_game_of, empty_sqlite_storage, TestAppBuilder};
 
 use crate::support::app_wiring::two_game_app;
+use crate::support::http_fixtures::rename_body;
 use crate::support::http_requests::{post_form, response_body, templates_of};
 use crate::SettingsTestGuard;
 
@@ -183,8 +184,8 @@ async fn test_a_screen_carries_the_revision_of_the_changes_route_and_a_write_mov
 
     let renamed = post_form(
         &app,
-        &format!("/games/{active}/rename"),
-        "display_name=Renamed+Realm",
+        &format!("/games/{active}/settings"),
+        &rename_body(&state, active, "Renamed Realm"),
     )
     .await;
     assert_eq!(renamed.status(), StatusCode::OK);

@@ -34,22 +34,33 @@ async fn story_controls_all(page: &playwright_rs::Page, disabled: bool) -> bool 
     .unwrap()
 }
 
-async fn game_settings_selects_all(page: &playwright_rs::Page, disabled: bool) -> bool {
-    let ids: Vec<String> = GAME_SETTINGS_SELECT_IDS
-        .iter()
-        .map(|id| id.to_string())
-        .collect();
-    page.evaluate::<Vec<String>, bool>(
-        &format!(
-            r#"(ids) => ids.every((id) => {{
-                const select = document.getElementById(id);
-                return !!select && select.disabled === {disabled};
-            }})"#
-        ),
-        Some(&ids),
-    )
-    .await
-    .unwrap()
+const ACTIVE_GAME_SETTINGS: &str = ".game-item.active [id^=\"game-settings-open-\"]";
+
+async fn game_settings_save_state(page: &playwright_rs::Page) -> (bool, String) {
+    click_and_settle(page, ACTIVE_GAME_SETTINGS, "#edit-dialog-body").await;
+    let state = page
+        .evaluate::<(), (bool, String)>(
+            r#"() => {
+                const save = document.querySelector('#edit-dialog .game-settings-form button[type=submit]');
+                const reason = document.getElementById('game-settings-held');
+                return [!!save && save.disabled, reason ? reason.textContent.trim() : ''];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    page.locator("#edit-dialog [data-close-dialog]")
+        .await
+        .click(None) // settle-guard-exempt: Cancel carries no hx attribute.
+        .await
+        .unwrap();
+    wait_for("Cancel closes the dialog", || async {
+        page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
+            .await
+            .unwrap()
+    })
+    .await;
+    state
 }
 
 async fn show_tab(page: &playwright_rs::Page, tab: &str) {
@@ -131,7 +142,8 @@ async fn test_the_autoplay_control_starts_a_run_with_the_default_budget() {
 
 // [docs/specs/browser_autoplay.md] SCENARIO: 42.3
 #[tokio::test]
-async fn test_while_a_run_holds_the_game_the_story_changing_controls_are_disabled_until_stop() {
+async fn test_while_a_run_holds_the_game_the_story_changing_controls_and_the_settings_save_are_disabled_until_stop()
+ {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,
@@ -146,11 +158,14 @@ async fn test_while_a_run_holds_the_game_the_story_changing_controls_are_disable
             // The Games panel is in a section that is hidden, so it loads when
             // the section opens, and renders what the run holds by then.
             open_games_tab(&page).await;
-            wait_for(
-                "the Games panel renders its Game settings controls disabled",
-                || async { game_settings_selects_all(&page, true).await },
-            )
-            .await;
+            assert_eq!(
+                game_settings_save_state(&page).await,
+                (
+                    true,
+                    "An Autoplay run is playing this Game. Stop it to save.".to_string()
+                ),
+                "the Save of the Game settings is disabled, and the dialog says why"
+            );
             show_tab(&page, "game").await;
 
             click_and_settle(&page, "#stop-btn", "#status-display")
@@ -165,11 +180,11 @@ async fn test_while_a_run_holds_the_game_the_story_changing_controls_are_disable
             })
             .await;
             show_tab(&page, "games").await;
-            wait_for(
-                "the Games panel renders its Game settings controls enabled",
-                || async { game_settings_selects_all(&page, false).await },
-            )
-            .await;
+            assert_eq!(
+                game_settings_save_state(&page).await,
+                (false, String::new()),
+                "after Stop the Save of the Game settings is enabled, with no reason line"
+            );
         },
     )
     .await;

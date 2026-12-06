@@ -70,16 +70,16 @@ export const scenarios = {
       "AJobStartsAGeneration(2, FALSE)",
     ],
   },
-  "config-write-during-a-job": {
-    title: "A config write passes while a plain Job runs",
-    says: "A config write lands only when no Autoplay run holds the Game.",
-    rule: "RunRefusesConfig",
-    spec: "autoplay.md 41.20",
-    constants: { MaxJobs: "1", Env: '{"plain", "config"}' },
+  "settings-write-during-a-job": {
+    title: "A Save of the Game settings passes while a plain Job runs",
+    says: "A Save of the Game settings lands only when no Autoplay run holds the Game.",
+    rule: "RunRefusesGameSettings",
+    spec: "actions.md 6.4",
+    constants: { MaxJobs: "1", Env: '{"plain", "settings"}' },
     steps: [
       'YouStartAJob(1, "action")',
       "AJobStartsAGeneration(1, FALSE)",
-      "YouChangeTheConfig(1)",
+      "YouSaveTheGameSettings(1)",
       "TheNarratorAnswers(1)",
       "TheTextIsSaved(1)",
     ],

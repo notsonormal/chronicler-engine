@@ -65,7 +65,6 @@ pub enum StorageCall {
     StoriesWindow,
     TouchGameUpdatedAt,
     Transaction,
-    UpdateGameDisplayName,
     UpdateSettings,
     UpdateWorld,
 }

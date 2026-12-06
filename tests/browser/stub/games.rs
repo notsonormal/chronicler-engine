@@ -3,7 +3,8 @@ use std::time::Duration;
 use chronicler_engine::domain::model::change::ChangeKind;
 
 use super::support::{
-    ask_once_without_waiting, hold_screen_loads, release_screen_loads, start_current,
+    ask_once_without_waiting, CANCEL_DIALOG, dialog_is_open, eval_string, hold_screen_loads,
+    record_requests_to, recorded_requests, release_screen_loads, start_current,
     wait_for_held_screen_load, wait_until_focused,
 };
 use super::*;
@@ -260,6 +261,248 @@ async fn check_next_on_the_last_page_keeps_keyboard_focus_and_does_nothing(
     );
 }
 
+const GAME_SETTINGS_FORM_STATE: &str = r#"() => {
+    const form = document.querySelector('#edit-dialog .game-settings-form form');
+    if (!form) return 'no Game settings form';
+    const value = (name) => {
+        const field = form.elements[name];
+        if (!field) return null;
+        return field.type === 'checkbox' ? field.checked : field.value;
+    };
+    const shown = (name) => Array.from(form.elements[name].options)
+        .filter((option) => !option.hidden).map((option) => option.value);
+    return JSON.stringify({
+        display_name: value('display_name'),
+        persona_key: value('persona_key'),
+        narrator_mode: value('narrator_mode'),
+        narrative_perspective: value('narrative_perspective'),
+        narrative_tense: value('narrative_tense'),
+        options_always_on: value('options_always_on'),
+        system_preset_id: value('system_preset_id'),
+        quantifier_preset_id: value('quantifier_preset_id'),
+        impersonate_preset_id: value('impersonate_preset_id'),
+        options_preset_id: value('options_preset_id'),
+        system_shown: shown('system_preset_id'),
+        quantifier_shown: shown('quantifier_preset_id'),
+        impersonate_shown: shown('impersonate_preset_id'),
+    });
+}"#;
+
+async fn game_settings_form_state(page: &playwright_rs::Page) -> serde_json::Value {
+    let text = eval_string(page, GAME_SETTINGS_FORM_STATE).await;
+    serde_json::from_str(&text).unwrap_or_else(|_| panic!("the form state reads: {text}"))
+}
+
+async fn choose_in_game_settings_form(page: &playwright_rs::Page, name: &str, value: &str) {
+    page.evaluate::<(String, String), ()>(
+        r#"([name, value]) => {
+            const select = document.querySelector('#edit-dialog .game-settings-form form').elements[name];
+            select.value = value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }"#,
+        Some(&(name.to_string(), value.to_string())),
+    )
+    .await
+    .unwrap();
+}
+
+async fn open_game_settings_dialog(page: &playwright_rs::Page, opener: &str) {
+    open_games_tab(page).await;
+    click_and_settle(page, opener, "#edit-dialog-body").await;
+    assert!(
+        dialog_is_open(page).await,
+        "{opener} opens the Game settings dialog"
+    );
+}
+
+fn world_defaults(world: &str) -> serde_json::Value {
+    match world {
+        "test" => serde_json::json!({
+            "narrator_mode": "interactive_fiction",
+            "narrative_perspective": "third",
+            "narrative_tense": "present",
+            "options_always_on": true,
+            "system_preset_id": "system_if_default",
+            "quantifier_preset_id": "quantifier_if_default",
+            "impersonate_preset_id": "impersonate_if_default",
+            "options_preset_id": "options_default",
+            "system_shown": ["system_if_default", "system_both"],
+            "quantifier_shown": ["quantifier_default", "quantifier_both", "quantifier_if_default"],
+            "impersonate_shown": ["impersonate_default", "impersonate_both", "impersonate_if_default"],
+        }),
+        _ => serde_json::json!({
+            "narrator_mode": "novel",
+            "narrative_perspective": "second",
+            "narrative_tense": "past",
+            "options_always_on": false,
+            "system_preset_id": "system_default",
+            "quantifier_preset_id": "quantifier_default",
+            "impersonate_preset_id": "impersonate_default",
+            "options_preset_id": "options_default",
+            "system_shown": ["system_default", "system_both"],
+            "quantifier_shown": ["quantifier_default", "quantifier_both", "quantifier_novel_only"],
+            "impersonate_shown": ["impersonate_default", "impersonate_both"],
+        }),
+    }
+}
+
+fn assert_shows(state: &serde_json::Value, expected: &serde_json::Value, when: &str) {
+    for (field, value) in expected.as_object().expect("an object of fields") {
+        assert_eq!(&state[field], value, "{when}: the field {field}");
+    }
+}
+
+// [docs/specs/browser_games.md] SCENARIO: 27.14
+async fn check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_new_world(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    start_current(&page).await;
+    open_game_settings_dialog(&page, "#game-new-open").await;
+    assert_shows(
+        &game_settings_form_state(&page).await,
+        &world_defaults("redmist_estate"),
+        "the form opens with the first World",
+    );
+    page.evaluate::<(), ()>(
+        r#"() => {
+            const form = document.querySelector('#edit-dialog .game-settings-form form');
+            form.elements.display_name.value = 'A typed name';
+            form.elements.persona_key.value = 'test_player';
+            form.elements.persona_key.dispatchEvent(new Event('change', { bubbles: true }));
+        }"#,
+        None,
+    )
+    .await
+    .unwrap();
+    // Presets that are the default of neither World, so each World change must replace them.
+    choose_in_game_settings_form(&page, "quantifier_preset_id", "quantifier_both").await;
+    choose_in_game_settings_form(&page, "options_preset_id", "options_two").await;
+
+    choose_in_game_settings_form(&page, "world_key", "test").await;
+    let state = game_settings_form_state(&page).await;
+    assert_shows(&state, &world_defaults("test"), "after the second World");
+    assert_eq!(
+        state["display_name"], "A typed name",
+        "the typed name stays"
+    );
+    assert_eq!(
+        state["persona_key"], "test_player",
+        "the chosen Persona stays"
+    );
+
+    choose_in_game_settings_form(&page, "quantifier_preset_id", "quantifier_both").await;
+    choose_in_game_settings_form(&page, "options_preset_id", "options_two").await;
+    choose_in_game_settings_form(&page, "world_key", "redmist_estate").await;
+    assert_shows(
+        &game_settings_form_state(&page).await,
+        &world_defaults("redmist_estate"),
+        "after the first World again",
+    );
+    assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
+}
+
+// [docs/specs/browser_games.md] SCENARIO: 27.15
+async fn check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_sets_the_default_perspective(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    start_current(&page).await;
+    open_game_settings_dialog(&page, "#game-settings-open-2").await;
+    assert_shows(
+        &game_settings_form_state(&page).await,
+        &serde_json::json!({
+            "narrator_mode": "novel",
+            "narrative_perspective": "third",
+            "narrative_tense": "present",
+            "system_preset_id": "system_both",
+            "quantifier_preset_id": "quantifier_both",
+            "impersonate_preset_id": "impersonate_both",
+            "options_preset_id": "options_two",
+        }),
+        "the form opens with the Game settings of the Game",
+    );
+
+    choose_in_game_settings_form(&page, "narrator_mode", "interactive_fiction").await;
+    assert_shows(
+        &game_settings_form_state(&page).await,
+        &serde_json::json!({
+            "narrative_perspective": "second",
+            "narrative_tense": "present",
+            "system_preset_id": "system_if_default",
+            "quantifier_preset_id": "quantifier_if_default",
+            "impersonate_preset_id": "impersonate_if_default",
+            "options_preset_id": "options_two",
+            "system_shown": ["system_if_default", "system_both"],
+            "quantifier_shown": ["quantifier_default", "quantifier_both", "quantifier_if_default"],
+            "impersonate_shown": ["impersonate_default", "impersonate_both", "impersonate_if_default"],
+        }),
+        "after Interactive Fiction",
+    );
+
+    choose_in_game_settings_form(&page, "narrator_mode", "novel").await;
+    assert_shows(
+        &game_settings_form_state(&page).await,
+        &serde_json::json!({
+            "narrative_perspective": "third",
+            "system_preset_id": "system_default",
+            "quantifier_preset_id": "quantifier_default",
+            "impersonate_preset_id": "impersonate_default",
+            "system_shown": ["system_default", "system_both"],
+            "quantifier_shown": ["quantifier_default", "quantifier_both", "quantifier_novel_only"],
+            "impersonate_shown": ["impersonate_default", "impersonate_both"],
+        }),
+        "after Novel again",
+    );
+    assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
+}
+
+// [docs/specs/browser_games.md] SCENARIO: 27.16
+async fn check_the_game_settings_dialog_sends_no_save_with_an_empty_display_name(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    start_current(&page).await;
+    open_game_settings_dialog(&page, "#game-settings-open-2").await;
+    record_requests_to(&page, "/games/2/settings").await;
+    assert_eq!(
+        eval_string(
+            &page,
+            r#"() => {
+                const form = document.querySelector('#edit-dialog .game-settings-form form');
+                form.elements.display_name.value = '';
+                let submitted = false;
+                let refused = false;
+                form.addEventListener('submit', () => { submitted = true; }, { once: true });
+                form.addEventListener('invalid', () => { refused = true; }, { capture: true, once: true });
+                form.querySelector('button[type=submit]').click();
+                if (form.checkValidity()) return 'the form accepts an empty Display name';
+                if (!refused) return 'the browser did not refuse the empty Display name';
+                if (submitted) return 'the form fired a submit event';
+                return '';
+            }"#
+        )
+        .await,
+        ""
+    );
+    assert_eq!(
+        recorded_requests(&page).await,
+        Vec::<String>::new(),
+        "an empty Display name sends no Save"
+    );
+    assert!(
+        dialog_is_open(&page).await
+            && eval_string(
+                &page,
+                "() => document.querySelector('#edit-dialog .game-settings-form') ? '' : 'no form'"
+            )
+            .await
+            .is_empty(),
+        "the dialog stays open with the Game settings form"
+    );
+    assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
+}
+
 #[tokio::test]
 async fn run_games_checks() {
     let mut runner = StubRunner::launch().await;
@@ -291,6 +534,24 @@ async fn run_games_checks() {
         .run(
             StubActionOutcome::Pending,
             check_next_on_the_last_page_keeps_keyboard_focus_and_does_nothing,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_new_world,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_sets_the_default_perspective,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_game_settings_dialog_sends_no_save_with_an_empty_display_name,
         )
         .await;
     runner.finish().await;

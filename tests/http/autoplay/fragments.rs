@@ -8,13 +8,13 @@ use super::{
     SECOND_NARRATION,
 };
 use crate::support::http_assertions::{
-    assert_action_controls, assert_controls, button_tags_with_class, story_changing_controls,
-    ActionControls,
+    assert_action_controls, assert_controls, button_tags_with_class, opening_tag_of_id,
+    story_changing_controls, ActionControls,
 };
 use crate::support::app_wiring::{app_after_an_impersonate_with_a_failed_event, app_with_script};
 use crate::support::http_fixtures::{create_game_from, seed_offered_set, story_of_game};
 use crate::support::http_requests::{
-    fetch_part, post_action, post_empty, wait_settled, post_on_last_message,
+    fetch_body, fetch_part, post_action, post_empty, wait_settled, post_on_last_message,
 };
 
 /// The story of a run paused between two Jobs ends on the Impersonate Input, which has
@@ -295,34 +295,61 @@ async fn test_the_games_fragment_marks_a_game_that_a_run_holds() {
     );
 }
 
-fn assert_settings_selects(games_panel: &str, disabled: bool, label: &str) {
-    for id in crate::test_utils::GAME_SETTINGS_SELECT_IDS {
-        let marker = format!("id=\"{id}\"");
-        let start = games_panel
-            .find(&marker)
-            .unwrap_or_else(|| panic!("{label}: the panel renders #{id}"));
-        let tag = games_panel[start..]
-            .split('>')
-            .next()
-            .expect("the select tag ends");
-        assert_eq!(tag.contains(" disabled"), disabled, "{label}: #{id}");
+const HELD_REASON: &str = "An Autoplay run is playing this Game. Stop it to save.";
+
+fn assert_settings_form(form: &str, held: bool, label: &str) {
+    let save = form
+        .split("<button")
+        .skip(1)
+        .find(|button| button.contains(r#"type="submit""#))
+        .unwrap_or_else(|| panic!("{label}: the form renders its Save control: {form}"));
+    let save_tag = save.split('>').next().expect("the Save tag ends");
+    assert_eq!(
+        save_tag.contains(" disabled"),
+        held,
+        "{label}: Save: {save_tag}"
+    );
+    assert_eq!(
+        form.contains("game-settings-held") && form.contains(HELD_REASON),
+        held,
+        "{label}: the reason line: {form}"
+    );
+    for id in [
+        "game-settings-name",
+        "game-settings-mode",
+        "game-settings-perspective",
+        "game-settings-tense",
+        "game-settings-options-always-on",
+        "game-settings-system",
+        "game-settings-quantifier",
+        "game-settings-impersonate",
+        "game-settings-options",
+    ] {
+        let tag = opening_tag_of_id(form, id)
+            .unwrap_or_else(|| panic!("{label}: the form renders #{id}: {form}"));
+        assert!(
+            !tag.contains(" disabled"),
+            "{label}: #{id} stays enabled: {tag}"
+        );
     }
 }
 
 // [docs/specs/autoplay.md] SCENARIO: 41.20
 #[tokio::test]
-async fn test_while_a_run_holds_the_game_its_game_settings_controls_render_disabled() {
+async fn test_while_a_run_holds_the_game_its_game_settings_form_renders_save_disabled_with_the_reason()
+ {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT));
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
     let game = active_game_of(&state);
+    let form_uri = format!("/fragment/games/{}/settings", game.0);
 
     let pause = pause_between_two_jobs(&app, &state, game).await;
-    let during = fetch_part(&app, "games").await;
-    assert_settings_selects(&during, true, "a run holds the Game");
+    let during = fetch_body(&app, &form_uri).await;
+    assert_settings_form(&during, true, "a run holds the Game");
 
     end_paused_run(&app, &state, game, &pause).await;
-    let after = fetch_part(&app, "games").await;
-    assert_settings_selects(&after, false, "after the stop");
+    let after = fetch_body(&app, &form_uri).await;
+    assert_settings_form(&after, false, "after the stop");
 }
 
 async fn fetch_action_controls(app: &axum::Router) -> ActionControls {

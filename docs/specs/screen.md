@@ -3,7 +3,7 @@
 Endpoints:
 - `GET /screen?parts=<names>` and `GET /screen?parts=<names>&games_page=<n>`
 - every `POST` route
-- the `GET` routes that open a dialog, for a record that is gone: `GET /fragment/games/:id/rename`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`
+- the `GET` routes that open a dialog, for a record that is gone: `GET /fragment/games/:id/settings`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`
 - the Game-bound `POST` routes: `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /history/:id`, `POST /history/delete` and `POST /status/reset-busy`
 - the Game-bound `GET` route: `GET /debug/is_busy`
 
@@ -31,14 +31,14 @@ And each later answer, a refusal with 409, carries X-Revision
 
 ```gherkin
 Given an active Game and a second saved Game
-When the client POST /games/:id/rename for the active Game with a new name
+When the client POST /games/:id/settings for the active Game with a new Display name
 Then the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
 
 When the client POST /games/:id/switch for the active Game
 Then the response status is 200
 And the X-Revision of the answer equals the `server:revision` that GET /changes answered before the request
 
-When the client POST /games/:id/rename with an empty name
+When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 And the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
 ```
@@ -147,7 +147,7 @@ Then the response status is 200
 Given an active Game and a second saved Game
 When the client GET /screen?parts=header
 Then the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
-When the client POST /games/:id/rename for the active Game with a new name
+When the client POST /games/:id/settings for the active Game with a new Display name
 And the client GET /screen?parts=header
 Then the revision of the new X-Revision is higher than the earlier one
 And the template of the header holds the new name
@@ -221,13 +221,13 @@ And no body calls the failure a configuration error
 
 ```gherkin
 Given an engine with an active Game and a second saved Game
-When the client POST /games/:id/rename with an empty name
+When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 
 When the client POST /history/:id for a Message that does not exist
 Then the response is a 400
 
-When the client GET /fragment/games/:id/rename, GET /fragment/prompt-presets/:id/edit and GET /fragment/prompt-presets/:id/view for a record that does not exist
+When the client GET /fragment/games/:id/settings, GET /fragment/prompt-presets/:id/edit and GET /fragment/prompt-presets/:id/view for a record that does not exist
 Then each response is a 404
 
 When the client POST /reset with the header X-Chronicler-Game set to the id of the second Game
@@ -259,10 +259,6 @@ And the first line of each body is "The Game is busy, so <the words of the route
 And the second line of each body is "Still thinking..."
 
 Given an Autoplay run holds the Game
-When the client POST /games/:id/mode, /games/:id/posture and /games/:id/presets for that Game
-Then each response status is 409
-And the first line of each body is "The Game is busy, so the change was not saved."
-And the second line of each body is "Still thinking..."
 When the client POST /games/:id/settings for that Game
 Then the response status is 409
 And the first line of the body is "The Game is busy, so the Game settings were not saved."
@@ -273,9 +269,9 @@ And the second line of the body is "Still thinking..."
 
 ```gherkin
 Given an engine with an active Game and a second saved Game
-When the client POST /games/:id/rename with an empty name
+When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
-And the body is one line, "The Game was not renamed: The Display name cannot be empty."
+And the body is one line, "The Game settings were not saved: The Display name cannot be empty."
 
 When the client POST /games/:id/delete for the active Game
 Then the response is a 400
@@ -285,7 +281,7 @@ When the client POST /history/:id for a Message that does not exist
 Then the first line of the body is "The edit was not saved: Message not found."
 And the sentence names no item
 
-When the client GET /fragment/games/:id/rename for a Game that does not exist
+When the client GET /fragment/games/:id/settings for a Game that does not exist
 Then the response is a 404
 And the first line of the body is "The form was not opened: Game not found."
 
@@ -294,9 +290,9 @@ Then the response is a 500
 And the first line of the body is `The preset "Fail <b>" was not saved.`, with the name as escaped text
 And the second line of the body holds the text of the failure
 
-When the client POST /games/abc/rename
+When the client POST /games/abc/settings
 Then the response is a 400
-And the first line of the body is "The Game was not renamed."
+And the first line of the body is "The Game settings were not saved."
 And the second line of the body holds the text of the rejection
 ```
 
@@ -316,14 +312,14 @@ And the story log still holds every Message
 Given an engine with an active Game
 When the client sends each route of the words table a request that the route does not take: GET to each POST route, and POST to each GET opener and to GET /debug/is_busy
 Then each response is a 405
-And the body is one line, the sentence of that route: for example "The Game was not renamed." for /games/{id}/rename, "The Action was not sent." for /action and "The form was not opened." for /fragment/games/new
+And the body is one line, the sentence of that route: for example "The Game settings were not saved." for /games/{id}/settings, "The Action was not sent." for /action and "The form was not opened." for /fragment/games/new
 ```
 
 #### Scenario 45.22: The second line of a failed answer holds only the engine's text
 
 ```gherkin
 Given an engine whose storage fails one call at a time
-When the client sends the text-check save, the LLM record opener, the preset View opener, the preset Duplicate, the preset Activate, the Rename opener, the New Game opener, the World Edit opener, the World update and the World posture save, each with the call that it needs failing
+When the client sends the text-check save, the LLM record opener, the preset View opener, the preset Duplicate, the preset Activate, the Game settings opener, the New Game opener, the World Edit opener, the World update and the World posture save, each with the call that it needs failing
 Then each response is a 500
 And the second line of each body is the text of the engine error and nothing more
 ```
@@ -343,7 +339,7 @@ And the story log still holds every Message
 
 ```gherkin
 Given an engine with an active Game
-When the client POST /history/delete and /games/{id}/rename with a body and no Content-Type header
+When the client POST /history/delete and /games/{id}/settings with a body and no Content-Type header
 Then each response is a 415
 And the first line of each body is the sentence of its route
 And the second line holds the text of the rejection, which names Content-Type

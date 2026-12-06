@@ -190,9 +190,9 @@ class RecordingServer:
             return self.refuse[path]
         if path == "/games":
             self.conn.execute(
-                """insert into games (world_name, world_key, name, created_at,
-                                      updated_at)
-                   values ('Redmist', 'redmist_estate', 'Trial 2',
+                """insert into games (world_name, world_key, name, display_name,
+                                      created_at, updated_at)
+                   values ('Redmist', 'redmist_estate', 'Trial 2', 'Redmist 2',
                            '2026-10-31T00:00:01Z', '2026-10-31T00:00:01Z')"""
             )
         return 200, ""
@@ -284,17 +284,14 @@ class ApplySetupTests(unittest.TestCase):
                     {"world_key": "redmist_estate", "persona_key": "julian"},
                     {},
                 ),
-                ("POST", "/games/2/mode", {"narrator_mode": "novel"}, header),
                 (
                     "POST",
-                    "/games/2/posture",
-                    {"narrative_perspective": "third", "narrative_tense": "past"},
-                    header,
-                ),
-                (
-                    "POST",
-                    "/games/2/presets",
+                    "/games/2/settings",
                     {
+                        "display_name": "Redmist 2",
+                        "narrator_mode": "novel",
+                        "narrative_perspective": "third",
+                        "narrative_tense": "past",
                         "system_preset_id": "system_default",
                         "quantifier_preset_id": "quantifier_default",
                         "impersonate_preset_id": "impersonate_default",
@@ -308,12 +305,12 @@ class ApplySetupTests(unittest.TestCase):
     def test_a_refused_route_stops_the_setup_and_names_the_answer(self):
         conn = make_db()
         server = RecordingServer(
-            conn, refuse={"/games/2/presets": (400, "<p>the mode forbids it</p>")}
+            conn, refuse={"/games/2/settings": (400, "<p>the mode forbids it</p>")}
         )
         with tempfile.TemporaryDirectory() as directory:
             setup = trial.load_setup(write_setup(directory))
             with self.assertRaisesRegex(
-                trial.TrialError, r"POST /games/2/presets answered 400: <p>the mode"
+                trial.TrialError, r"POST /games/2/settings answered 400: <p>the mode"
             ):
                 trial.apply_setup(probe_client(server), setup, conn)
 

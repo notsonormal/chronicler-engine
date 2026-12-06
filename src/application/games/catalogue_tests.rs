@@ -4,7 +4,7 @@ use crate::application::games::active::ActiveGame;
 use crate::domain::model::game::GameId;
 use crate::application::games::catalogue::GameCatalogue;
 use crate::adapters::driven::storage::Storage;
-use crate::domain::model::game::PresetSelection;
+use crate::domain::model::game::{GameSettings, PresetSelection};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::utils::settings_defaults;
@@ -156,7 +156,7 @@ fn seed_library(storage: &Storage) {
 }
 
 #[test]
-fn test_set_preset_selection_ignores_an_options_presets_allowed_modes() {
+fn test_save_game_settings_ignores_an_options_presets_allowed_modes() {
     let (catalogue, storage, _world_key, _persona_key) = seeded_catalogue();
     let id = catalogue.active_game_id().expect("an active game").0;
     seed_library(storage.as_ref());
@@ -177,40 +177,25 @@ fn test_set_preset_selection_ignores_an_options_presets_allowed_modes() {
 
     // One settings-level slot serves both modes, so an IF game may hold an
     // options preset whose allowed_modes name only Novel.
-    catalogue
-        .switch_mode(id, NarratorMode::InteractiveFiction)
-        .unwrap();
+    let stored = catalogue
+        .game(GameId(id))
+        .unwrap()
+        .expect("the Game exists");
     let game = catalogue
-        .set_preset_selection(
+        .save_game_settings(
             id,
-            PresetSelection::new(
-                "system_if_default",
-                "quantifier_default",
-                "impersonate_default",
-                "options_novel_only",
-            ),
+            &stored.display_name,
+            GameSettings {
+                narrator_mode: NarratorMode::InteractiveFiction,
+                presets: PresetSelection::new(
+                    "system_if_default",
+                    "quantifier_default",
+                    "impersonate_default",
+                    "options_novel_only",
+                ),
+                ..GameSettings::of_game(&stored)
+            },
         )
-        .expect("an options preset's allowed_modes must not gate the selection");
+        .expect("an options preset's allowed_modes must not gate the save");
     assert_eq!(game.active_options_prompt_preset_id, "options_novel_only");
-}
-
-#[test]
-fn test_set_preset_selection_accepts_unchanged_stored_ids() {
-    let (catalogue, _storage, _world_key, _persona_key) = seeded_catalogue();
-    let id = catalogue.active_game_id().expect("an active game").0;
-
-    // No library seeds: the game's default bundle ids are not stored presets.
-    // Saving the form unchanged must still succeed (no-op slots).
-    let game = catalogue
-        .set_preset_selection(
-            id,
-            PresetSelection::new(
-                "system_default",
-                "quantifier_default",
-                "impersonate_default",
-                "options_default",
-            ),
-        )
-        .expect("unchanged stored ids must pass without a library");
-    assert_eq!(game.active_system_prompt_preset_id, "system_default");
 }

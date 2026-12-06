@@ -737,9 +737,9 @@ A failure with no lead and a refusal with both lines are pinned there too.
 #### Scenario 16.73: A refused dialog form reports in the notice, and an invalid answer of a form with typed input reports in that form
 
 ```gherkin
-Given the Rename dialog of a Game is open with a typed name
+Given the Game settings dialog of a Game is open with a typed name
 When the client saves the form and the engine refuses it with 409
-Then #notice shows "The Game is busy, so the Game was not renamed." with only the second line in Details
+Then #notice shows "The Game is busy, so the Game settings were not saved." with only the second line in Details
 And that is the only report on the page, and the banner is not raised
 And the dialog stays open with its draft, and its status line repeats the sentence
 
@@ -752,7 +752,7 @@ Then #autoplay-form's slot shows "The Autoplay run did not start: <the engine's 
 And #notice stays empty, and the typed cycles stay
 ```
 
-No engine route answers a dialog form with 409 today. The first block guards the case for a future route.
+The Save of the Game settings answers 409 while an Autoplay run holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md`), so the first block is the fallback for a run that starts while the dialog is open.
 
 #### Scenario 16.74: A notice stays until the next request, until a failing screen load works again, or until Close
 

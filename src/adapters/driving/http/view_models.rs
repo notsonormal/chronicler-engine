@@ -6,7 +6,6 @@ use crate::domain::model::dock::OptionsFailure;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
-use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::settings::{NarratorMode, ReasoningEffort};
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
@@ -18,7 +17,7 @@ use crate::adapters::driving::http::utils::view_models::{markdown_to_html, Image
 pub struct SafeHtml(String);
 
 impl SafeHtml {
-    /// Wrap already-escaped markup so an Askama template renders it verbatim.
+    /// The caller has already escaped the markup: Askama renders it verbatim.
     pub(crate) fn new(html: String) -> Self {
         Self(html)
     }
@@ -37,7 +36,7 @@ pub struct SelectOptionView {
 
 impl SelectOptionView {
     pub fn narrator_modes(selected: NarratorMode) -> Vec<Self> {
-        [NarratorMode::Novel, NarratorMode::InteractiveFiction]
+        NarratorMode::ALL
             .into_iter()
             .map(|mode| Self {
                 value: mode.as_str().to_string(),
@@ -82,46 +81,6 @@ impl SelectOptionView {
             ReasoningEffort::XHigh => "Extra high",
             ReasoningEffort::Max => "Max",
         }
-    }
-
-    /// Picker options for one preset slot. A stored selection comes back even when
-    /// its preset is disallowed or gone, so the browser never silently substitutes
-    /// another preset.
-    pub fn presets(presets: &[PromptPreset], mode: NarratorMode, selected_id: &str) -> Vec<Self> {
-        Self::from_presets(
-            presets
-                .iter()
-                .filter(|p| p.allows(mode) || p.id == selected_id),
-            selected_id,
-        )
-    }
-
-    pub fn every_preset(presets: &[PromptPreset], selected_id: &str) -> Vec<Self> {
-        Self::from_presets(presets.iter(), selected_id)
-    }
-
-    fn from_presets<'a>(
-        presets: impl Iterator<Item = &'a PromptPreset>,
-        selected_id: &str,
-    ) -> Vec<Self> {
-        let mut options: Vec<Self> = presets
-            .map(|p| Self {
-                value: p.id.clone(),
-                label: p.name.clone(),
-                selected: p.id == selected_id,
-            })
-            .collect();
-        if !options.iter().any(|o| o.value == selected_id) {
-            options.insert(
-                0,
-                Self {
-                    value: selected_id.to_string(),
-                    label: format!("(missing) {selected_id}"),
-                    selected: true,
-                },
-            );
-        }
-        options
     }
 }
 
@@ -202,8 +161,6 @@ impl PreviewIssueView {
     }
 }
 
-/// One row of the LLM Messages list: the header of an attempt, with no text of its
-/// prompts or its response.
 #[derive(Debug, Clone)]
 pub struct LlmMessageRowView {
     pub id: i64,

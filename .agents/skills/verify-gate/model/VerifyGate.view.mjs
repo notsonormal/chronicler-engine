@@ -46,7 +46,7 @@ const labels = {
   TheSwitchSetsThePointer: "the switch moves the pointer",
   YouEditAMessage: "you edit a Message",
   YouSwitchOrDeleteASwipe: "you switch a Swipe or delete the last Message",
-  YouChangeTheConfig: "you change the config",
+  YouSaveTheGameSettings: "you save the Game settings",
   AJobStartsAGeneration: "the Job starts its narrator call or its story memory writer call",
   TheMemoryWriterAnswers: "the story memory writer answers",
   TheMemoryWriterFails: "the story memory writer call fails",

@@ -16,7 +16,7 @@ use chronicler_engine::domain::model::prompt_preset::PresetType;
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, configured_runner, empty_sqlite_storage, ScriptedModel,
-    TestMap, TestCharacter, TestPromptPreset,
+    TestMap, TestCharacter,
 };
 
 use super::{
@@ -658,14 +658,8 @@ async fn test_while_a_run_holds_the_game_every_story_write_is_refused_between_tw
 async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_and_the_game_settings_stay()
  {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT));
-    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    let (app, state, _storage) = app_with_script(Arc::clone(&model));
     let game = active_game_of(&state);
-    storage
-        .save_preset(&TestPromptPreset::system(
-            "system_second",
-            "SecondPresetMarker",
-        ))
-        .expect("the second preset seeds");
     let before = state
         .game_catalogue
         .active_game()
@@ -683,54 +677,32 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
         NarrativeTense::Present => NarrativeTense::Past,
         NarrativeTense::Past => NarrativeTense::Present,
     };
-    let posture_body = format!(
-        "narrative_perspective={}&narrative_tense={}",
-        other_perspective.as_str(),
-        other_tense.as_str()
-    );
-
     let pause = pause_between_two_jobs(&app, &state, game).await;
 
-    let refused = [
-        post_form(
-            &app,
-            &format!("/games/{}/mode", game.0),
-            &format!("narrator_mode={}", other_mode.as_str()),
-        )
-        .await,
-        post_form(&app, &format!("/games/{}/posture", game.0), &posture_body).await,
-        post_form(
-            &app,
-            &format!("/games/{}/presets", game.0),
-            &format!(
-                "system_preset_id=system_second&quantifier_preset_id={}&impersonate_preset_id={}&options_preset_id={}",
-                before.active_quantifier_prompt_preset_id,
-                before.active_impersonate_prompt_preset_id,
-                before.active_options_prompt_preset_id,
-            ),
-        )
-        .await,
-        post_form(
-            &app,
-            &format!("/games/{}/settings", game.0),
-            &game_settings_body(
-                "A name the run refuses",
-                &GameSettings {
-                    narrator_mode: other_mode,
-                    presets: PresetSelection {
-                        system_id: default_preset_id(PresetType::System, other_mode).to_string(),
-                        ..GameSettings::of_game(&before).presets
-                    },
-                    ..GameSettings::of_game(&before)
+    let refused = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            "A name the run refuses",
+            &GameSettings {
+                narrator_mode: other_mode,
+                narrative_perspective: other_perspective,
+                narrative_tense: other_tense,
+                presets: PresetSelection {
+                    system_id: default_preset_id(PresetType::System, other_mode).to_string(),
+                    quantifier_id: default_preset_id(PresetType::Quantifier, other_mode)
+                        .to_string(),
+                    impersonate_id: default_preset_id(PresetType::Impersonate, other_mode)
+                        .to_string(),
+                    ..GameSettings::of_game(&before).presets
                 },
-            ),
-        )
-        .await,
-    ];
-    for response in refused {
-        assert_eq!(response.status(), StatusCode::CONFLICT);
-        assert_still_thinking(&response_body(response).await);
-    }
+                ..GameSettings::of_game(&before)
+            },
+        ),
+    )
+    .await;
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_still_thinking(&response_body(refused).await);
     let during = state
         .game_catalogue
         .active_game()
@@ -738,11 +710,23 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
         .expect("the active Game exists");
     assert_eq!(
         during, before,
-        "the refused writes leave the Display name and the Game settings as they were"
+        "the refused Save leaves the Display name and the Game settings as they were"
     );
 
     end_paused_run(&app, &state, game, &pause).await;
-    let accepted = post_form(&app, &format!("/games/{}/posture", game.0), &posture_body).await;
+    let accepted = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            "A name after the run",
+            &GameSettings {
+                narrative_perspective: other_perspective,
+                narrative_tense: other_tense,
+                ..GameSettings::of_game(&before)
+            },
+        ),
+    )
+    .await;
     assert!(accepted.status().is_success());
     let after = state
         .game_catalogue
@@ -750,9 +734,13 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
         .expect("the Game reads back")
         .expect("the active Game exists");
     assert_eq!(
-        (after.narrative_perspective, after.narrative_tense),
-        (other_perspective, other_tense),
-        "the posture write lands once the run is gone"
+        (
+            after.display_name.as_str(),
+            after.narrative_perspective,
+            after.narrative_tense
+        ),
+        ("A name after the run", other_perspective, other_tense),
+        "the Save lands once the run is gone"
     );
 }
 

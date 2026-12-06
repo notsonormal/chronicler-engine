@@ -11,14 +11,16 @@ use axum::{
 use crate::adapters::driving::http::AppState;
 use crate::application::errors::ApplicationError;
 use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
-use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
+use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
 
-use crate::adapters::driving::http::games::templates::games::{
-    GamePostureTemplate, GameRenameFormTemplate, GamesPagerView, GamesPanelTemplate,
-    NewGameFormTemplate, PersonaRowView,
+use crate::adapters::driving::http::games::templates::game_settings::{
+    GameSettingsFormKind, GameSettingsFormTemplate, NoWorldTemplate, PersonaChoiceView,
+    PresetLibraries, WorldChoiceView,
 };
+use crate::adapters::driving::http::games::templates::games::{GamesPagerView, GamesPanelTemplate};
 use crate::adapters::driving::http::utils::fragment::render_response;
 use crate::adapters::driving::http::utils::error::{AnswerPolicy, not_found_answer, answer_for_error};
 use crate::adapters::driving::http::utils::response::ok;
@@ -41,12 +43,6 @@ pub fn render_games_panel(
         .saved_games_page(active_id, requested_page)
         .map_err(ApplicationError::into_engine_error)?;
 
-    let posture_html = match &active_game {
-        Some(game) => posture_controls_html(state, game)
-            .map_err(|e| EngineError::Template(format!("Template error: {e}")))?,
-        None => String::new(),
-    };
-
     let view_of = |game: Game| {
         let run_held = state.game_view_query.autoplay_holds(GameId(game.id));
         game_to_view(game, run_held)
@@ -64,38 +60,95 @@ pub fn render_games_panel(
         saved_games,
         pager: GamesPagerView::new(saved.page, saved.page_count),
         worlds,
-        posture_html,
     }
     .render()
     .map_err(|e| EngineError::Template(format!("Template error: {e}")))
 }
 
-fn persona_rows(state: &AppState) -> Vec<PersonaRowView> {
+fn persona_choices(state: &AppState) -> Vec<PersonaChoiceView> {
     match state.persona_catalogue.list_personas() {
-        Ok(p) => p,
+        Ok(personas) => personas,
         Err(e) => {
             tracing::warn!("Failed to load personas: {e}");
             Vec::new()
         }
     }
     .into_iter()
-    .map(|p| PersonaRowView {
-        key: p.key,
-        name: p.sheet.name,
+    .map(|persona| PersonaChoiceView {
+        key: persona.key,
+        name: persona.sheet.name,
+        description: persona.sheet.description,
     })
     .collect()
 }
 
-pub async fn rename_game_form_handler(
+fn preset_libraries(state: &AppState) -> Result<PresetLibraries, ApplicationError> {
+    let presets = &state.prompt_preset_service;
+    Ok(PresetLibraries {
+        system: presets.list_presets(PresetType::System)?,
+        quantifier: presets.list_presets(PresetType::Quantifier)?,
+        impersonate: presets.list_presets(PresetType::Impersonate)?,
+        options: presets.list_presets(PresetType::Options)?,
+    })
+}
+
+fn game_settings_form(
+    state: &AppState,
+    game: Game,
+) -> Result<GameSettingsFormTemplate, ApplicationError> {
+    let libraries = preset_libraries(state)?;
+    let defaults = state.game_catalogue.settings_defaults()?;
+    let held = state.game_view_query.autoplay_holds(GameId(game.id));
+    let settings = GameSettings::of_game(&game);
+    let kind = GameSettingsFormKind::Edit {
+        game_id: game.id,
+        world_name: game.world_name,
+        persona_name: game.persona_name,
+        held,
+    };
+    Ok(GameSettingsFormTemplate::new(
+        kind,
+        game.display_name,
+        &settings,
+        &libraries,
+        &defaults,
+    ))
+}
+
+fn new_game_form(
+    state: &AppState,
+    worlds: &[WorldCard],
+    first: &WorldCard,
+) -> Result<GameSettingsFormTemplate, ApplicationError> {
+    let libraries = preset_libraries(state)?;
+    let defaults = state.game_catalogue.settings_defaults()?;
+    let kind = GameSettingsFormKind::New {
+        worlds: worlds
+            .iter()
+            .map(|world| WorldChoiceView::new(world, &defaults))
+            .collect(),
+        personas: persona_choices(state),
+    };
+    Ok(GameSettingsFormTemplate::new(
+        kind,
+        String::new(),
+        &defaults.of_world(first),
+        &libraries,
+        &defaults,
+    ))
+}
+
+pub async fn game_settings_form_handler(
     State(state): State<AppState>,
     Path(id): Path<u64>,
 ) -> Response<axum::body::Body> {
-    match state.game_catalogue.game(GameId(id)) {
-        Ok(Some(game)) => render_response(&GameRenameFormTemplate {
-            id: game.id,
-            display_name: game.display_name,
-        }),
-        Ok(None) => not_found_answer("Game not found"),
+    let game = match state.game_catalogue.game(GameId(id)) {
+        Ok(Some(game)) => game,
+        Ok(None) => return not_found_answer("Game not found"),
+        Err(e) => return answer_for_error(e, None, AnswerPolicy::EngineText),
+    };
+    match game_settings_form(&state, game) {
+        Ok(template) => render_response(&template),
         Err(e) => answer_for_error(e, None, AnswerPolicy::EngineText),
     }
 }
@@ -105,10 +158,13 @@ pub async fn new_game_form_handler(State(state): State<AppState>) -> Response<ax
         Ok(worlds) => worlds,
         Err(e) => return answer_for_error(e, None, AnswerPolicy::EngineText),
     };
-    render_response(&NewGameFormTemplate {
-        worlds,
-        personas: persona_rows(&state),
-    })
+    let Some(first) = worlds.first() else {
+        return render_response(&NoWorldTemplate);
+    };
+    match new_game_form(&state, &worlds, first) {
+        Ok(template) => render_response(&template),
+        Err(e) => answer_for_error(e, None, AnswerPolicy::EngineText),
+    }
 }
 
 /// A browser posts the "Generate options after each narration" checkbox only when it is checked.
@@ -228,20 +284,6 @@ pub async fn switch_game_handler(State(state): State<AppState>, Path(id): Path<u
     }
 }
 
-#[derive(Debug, serde::Deserialize)]
-pub struct RenameGameForm {
-    pub display_name: String,
-}
-
-pub async fn rename_game_handler(
-    State(state): State<AppState>,
-    Path(id): Path<u64>,
-    Form(form): Form<RenameGameForm>,
-) -> Result<Response, ApplicationError> {
-    state.game_catalogue.rename_game(id, &form.display_name)?;
-    Ok(ok(""))
-}
-
 pub async fn delete_game_handler(State(state): State<AppState>, Path(id): Path<u64>) -> Response {
     match state.game_catalogue.delete_game(id) {
         Ok(()) => ok(""),
@@ -274,114 +316,11 @@ pub async fn save_game_settings_handler(
     game_settings_save_result(result)
 }
 
-#[derive(Debug, serde::Deserialize)]
-pub struct GameModeForm {
-    pub narrator_mode: String,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct GamePostureForm {
-    pub narrative_perspective: String,
-    pub narrative_tense: String,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct GamePresetsForm {
-    pub system_preset_id: String,
-    pub quantifier_preset_id: String,
-    pub impersonate_preset_id: String,
-    pub options_preset_id: String,
-}
-
-pub async fn switch_game_mode_handler(
-    State(state): State<AppState>,
-    Path(id): Path<u64>,
-    Form(form): Form<GameModeForm>,
-) -> Response {
-    let mode = NarratorMode::from_str(&form.narrator_mode);
-    let game = match mode {
-        Ok(mode) => state.game_catalogue.switch_mode(id, mode),
-        Err(e) => Err(ApplicationError::validation(e)),
-    };
-    game_settings_save_result(game)
-}
-
-pub async fn update_game_posture_handler(
-    State(state): State<AppState>,
-    Path(id): Path<u64>,
-    Form(form): Form<GamePostureForm>,
-) -> Response {
-    let perspective = NarrativePerspective::from_str(&form.narrative_perspective);
-    let tense = NarrativeTense::from_str(&form.narrative_tense);
-    let result = match (perspective, tense) {
-        (Ok(perspective), Ok(tense)) => state.game_catalogue.set_posture(id, perspective, tense),
-        (Err(e), _) | (_, Err(e)) => Err(ApplicationError::validation(e)),
-    };
-    game_settings_save_result(result)
-}
-
-pub async fn update_game_presets_handler(
-    State(state): State<AppState>,
-    Path(id): Path<u64>,
-    Form(form): Form<GamePresetsForm>,
-) -> Response {
-    let result = state.game_catalogue.set_preset_selection(
-        id,
-        PresetSelection::new(
-            form.system_preset_id,
-            form.quantifier_preset_id,
-            form.impersonate_preset_id,
-            form.options_preset_id,
-        ),
-    );
-    game_settings_save_result(result)
-}
-
-/// A saved setting answers nothing, because the Games panel loads the new value. A refusal
-/// answers a non-2xx error fragment, which the notice reports.
+/// A saved setting answers nothing, because the Games panel loads the new value.
+/// A refusal answers a non-2xx error fragment, which the notice reports.
 fn game_settings_save_result(result: Result<Game, ApplicationError>) -> Response {
     match result {
         Ok(_) => ok(""),
         Err(e) => answer_for_error(e, None, AnswerPolicy::EngineText),
     }
-}
-
-/// The posture controls still render on a preset-load failure, because the
-/// auto-saves depend on them.
-fn posture_controls_html(state: &AppState, game: &Game) -> askama::Result<String> {
-    let (libraries, preset_load_error) = match load_preset_libraries(state) {
-        Ok(libraries) => (libraries, None),
-        Err(e) => (Default::default(), Some(e.to_string())),
-    };
-    let [system, quantifier, impersonate, options] = libraries;
-
-    let view_only = state.game_view_query.autoplay_holds(GameId(game.id));
-    let mut template = GamePostureTemplate::from_game(
-        game,
-        &system,
-        &quantifier,
-        &impersonate,
-        &options,
-        view_only,
-    );
-    template.preset_load_error = preset_load_error;
-    template.render()
-}
-
-/// The order matches the library parameters of [`GamePostureTemplate::from_game`].
-const PRESET_PICKER_TYPES: [PresetType; 4] = [
-    PresetType::System,
-    PresetType::Quantifier,
-    PresetType::Impersonate,
-    PresetType::Options,
-];
-
-fn load_preset_libraries(
-    state: &AppState,
-) -> Result<[Vec<PromptPreset>; PRESET_PICKER_TYPES.len()], EngineError> {
-    let mut libraries: [Vec<PromptPreset>; PRESET_PICKER_TYPES.len()] = Default::default();
-    for (slot, preset_type) in libraries.iter_mut().zip(PRESET_PICKER_TYPES) {
-        *slot = state.prompt_preset_service.list_presets(preset_type)?;
-    }
-    Ok(libraries)
 }

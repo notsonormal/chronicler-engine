@@ -106,7 +106,7 @@ worked examples of its questions and the rules of the two browser tiers.
 
 | Question asked | Answer | Tier | Example |
 |---|---|---|---|
-| Is the outcome a domain outcome? | yes | 1 | A GET of `/screen?parts=games` asserts that the stored posture renders selected and that the auto-save routes are present (games.md 20.8). |
+| Is the outcome a domain outcome? | yes | 1 | A GET of `/fragment/games/{id}/settings` asserts that the stored Game settings render selected (games.md 20.37). |
 | Would a fake server change the behaviour? | no | 2 | The palette is a document-level `input` listener on the shipped shell. This test needs only the shell, `assets/index.html` (browser_slash_menu.md 31.1). |
 | Would a fake server change the behaviour? | no | 2 | `showEditForm` and `cancelEdit` are client JS acting on the canned entry's structural elements (browser_story_log.md 30.2). |
 | Would a fake server change the behaviour? | yes | 3 | The select's `change` must reach the server, and a reload must show the persisted tense (browser_worlds.md 29.2). |

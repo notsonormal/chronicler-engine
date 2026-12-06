@@ -6,7 +6,7 @@ The Autoplay control sits beside the command form. It holds a budget field `#aut
 
 The start button takes clicks while the action area is Checking or shows a preview, because the Game is idle then. The budget field is enabled while a plain Job runs.
 
-While an Autoplay run holds the Game, the Game is view-only. The status display shows the progress of the run, and the action area offers `#stop-btn` in place of the command form and the Autoplay control. The story-changing controls of the story log and the Game settings controls of the Games panel are disabled. Reading, scrolling and switching to another Game stay open.
+While an Autoplay run holds the Game, the Game is view-only. The status display shows the progress of the run, and the action area offers `#stop-btn` in place of the command form and the Autoplay control. The story-changing controls of the story log are disabled. The Game settings dialog of the Game opens, but its Save control is disabled and the dialog says why. Reading, scrolling and switching to another Game stay open.
 
 ## Scenarios
 
@@ -38,21 +38,24 @@ And #stop-btn is not visible
 And the command input, the Send button and #autoplay-btn are visible and enabled
 ```
 
-#### Scenario 42.3: While a run holds the Game, the controls that change the story are disabled, and Stop enables them again
+#### Scenario 42.3: A run disables the story controls and the Save of the Game settings until Stop
 
 ```gherkin
 Given a Game whose story log holds an Input and a Narration after the opening Narration
 And a run that holds the Game, and its first Job waits for the model
 Then the Edit, Delete and Retry controls of the story log are disabled
-When the client opens the Games tab
-Then the Narrator Mode, Perspective, Tense and preset selects of the Games panel are disabled
+When the client opens the Games tab and presses the Settings control of the active Game
+Then the Save control of the Game settings dialog is disabled
+And the dialog shows "An Autoplay run is playing this Game. Stop it to save."
+When the client presses Cancel
 
 When the client goes back to the Game tab and presses #stop-btn
 Then the status display shows "Ready"
 And the command input and the Send button are visible and enabled
 And the Edit, Delete and Retry controls of the story log are enabled
-When the client opens the Games tab
-Then the Narrator Mode, Perspective, Tense and preset selects of the Games panel are enabled
+When the client opens the Games tab and presses the Settings control of the active Game
+Then the Save control of the Game settings dialog is enabled
+And the dialog shows no reason line
 ```
 
 #### Scenario 42.4: The Games list marks a Game that a run holds, without a reload

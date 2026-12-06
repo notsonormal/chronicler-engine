@@ -79,28 +79,6 @@ impl Storage {
         })
     }
 
-    pub fn update_game_display_name(&self, id: u64, display_name: &str) -> Result<(), EngineError> {
-        self.with_backend_mut(
-            StorageCall::UpdateGameDisplayName,
-            |backend| match backend {
-                Backend::Sqlite { pool } => {
-                    let conn = pool.conn();
-                    let now = chrono::Utc::now().to_rfc3339();
-                    let affected = conn
-                        .execute(
-                            "UPDATE games SET display_name=?, updated_at=? WHERE id=?",
-                            rusqlite::params![display_name, &now, id as i64],
-                        )
-                        .db_context("Failed to update game display name")?;
-                    if affected == 0 {
-                        return Err(EngineError::GameNotFound(id));
-                    }
-                    Ok(())
-                }
-            },
-        )
-    }
-
     pub fn get_game(&self, id: u64) -> Result<Option<Game>, EngineError> {
         self.with_backend_mut(StorageCall::GetGame, |backend| match backend {
             Backend::Sqlite { pool } => {

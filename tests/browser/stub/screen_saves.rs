@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use super::dialog::{CANCEL_DIALOG, NEW_GAME_IS_INTACT, OPEN_NEW_GAME, OPEN_RENAME};
+use super::dialog::{NEW_GAME_IS_INTACT, OPEN_NEW_GAME, OPEN_RENAME};
 use super::support::{
-    eval_string, hold_screen_loads, open_section, recorded_requests, record_requests_to,
-    release_screen_loads, start_current, wait_for_held_screen_load, StubRunner,
+    eval_string, hold_screen_loads, CANCEL_DIALOG, open_section, recorded_requests,
+    record_requests_to, release_screen_loads, start_current, wait_for_held_screen_load, StubRunner,
 };
 use super::*;
 
@@ -42,14 +42,12 @@ async fn wait_until_dialog_says_saving(page: &playwright_rs::Page) {
     );
 }
 
-/// Opens the rename form, holds the screen loads, presses Save, and returns when
-/// the engine accepted the save and the load that shows it is held.
-async fn save_the_rename_form_with_the_load_held(page: &playwright_rs::Page) {
+async fn save_the_game_settings_form_with_the_load_held(page: &playwright_rs::Page) {
     start_current(page).await;
     open_section(page, "games", ".games-panel").await;
     assert_eq!(eval_string(page, OPEN_RENAME).await, "");
     hold_screen_loads(page).await;
-    page.evaluate::<(), ()>(PRESS_SAVE_IN_RENAME_DIALOG, None)
+    page.evaluate::<(), ()>(PRESS_SAVE_IN_GAME_SETTINGS_DIALOG, None)
         .await
         .unwrap();
     wait_for_held_screen_load(page).await;
@@ -61,7 +59,7 @@ async fn check_a_save_that_the_screen_shows_late_does_not_close_another_dialog(
     page: playwright_rs::Page,
     _stub: StubServer,
 ) {
-    save_the_rename_form_with_the_load_held(&page).await;
+    save_the_game_settings_form_with_the_load_held(&page).await;
 
     page.keyboard().press("Escape", None).await.unwrap();
     wait_until_dialog_closed(&page, "Escape closes the dialog that says Saving…").await;
@@ -95,9 +93,9 @@ async fn check_a_second_save_while_the_dialog_says_saving_sends_no_request(
     start_current(&page).await;
     open_section(&page, "games", ".games-panel").await;
     assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
-    record_requests_to(&page, "/games/2/rename").await;
+    record_requests_to(&page, "/games/2/settings").await;
     hold_screen_loads(&page).await;
-    page.evaluate::<(), ()>(PRESS_SAVE_IN_RENAME_DIALOG, None)
+    page.evaluate::<(), ()>(PRESS_SAVE_IN_GAME_SETTINGS_DIALOG, None)
         .await
         .unwrap();
     wait_for_held_screen_load(&page).await;
@@ -107,8 +105,8 @@ async fn check_a_second_save_while_the_dialog_says_saving_sends_no_request(
     // the page is enough to see whether a second one went out.
     page.evaluate::<(), ()>(
         r#"async () => {
-            document.querySelector('#edit-dialog .game-rename-form form button[type=submit]').click();
-            document.querySelector('#edit-dialog .game-rename-form form').requestSubmit();
+            document.querySelector('#edit-dialog .game-settings-form form button[type=submit]').click();
+            document.querySelector('#edit-dialog .game-settings-form form').requestSubmit();
             await new Promise((resolve) => setTimeout(resolve, 150));
         }"#,
         None,
@@ -117,7 +115,7 @@ async fn check_a_second_save_while_the_dialog_says_saving_sends_no_request(
     .unwrap();
     assert_eq!(
         recorded_requests(&page).await,
-        vec!["POST /games/2/rename".to_string()],
+        vec!["POST /games/2/settings".to_string()],
         "the engine receives the save once, whatever the client submits while the dialog says Saving…"
     );
 
@@ -131,7 +129,7 @@ async fn check_a_restart_before_the_load_of_a_save_closes_the_dialog(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
-    save_the_rename_form_with_the_load_held(&page).await;
+    save_the_game_settings_form_with_the_load_held(&page).await;
 
     stub.changes_handle().set_server("stub-server-restarted");
     release_screen_loads(&page).await;
@@ -158,7 +156,7 @@ async fn check_a_save_followed_by_a_failed_load_keeps_the_dialog_at_saving_until
     stub: StubServer,
 ) {
     let changes = stub.changes_handle();
-    save_the_rename_form_with_the_load_held(&page).await;
+    save_the_game_settings_form_with_the_load_held(&page).await;
 
     changes.set_loads_failing(true);
     release_screen_loads(&page).await;
@@ -197,8 +195,8 @@ async fn check_a_save_followed_by_a_failed_load_keeps_the_dialog_at_saving_until
 pub(super) const DIALOG_STATUS: &str =
     "() => document.getElementById('edit-dialog-status').textContent.trim()";
 
-pub(super) const PRESS_SAVE_IN_RENAME_DIALOG: &str = r#"() => {
-    document.querySelector('#edit-dialog .game-rename-form form button[type=submit]').click();
+pub(super) const PRESS_SAVE_IN_GAME_SETTINGS_DIALOG: &str = r#"() => {
+    document.querySelector('#edit-dialog .game-settings-form form button[type=submit]').click();
 }"#;
 
 // [docs/specs/browser_screen.md] SCENARIO: 44.34
@@ -211,7 +209,7 @@ async fn check_the_dialog_says_saving_until_the_screen_shows_the_save(
     assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
     hold_screen_loads(&page).await;
 
-    page.evaluate::<(), ()>(PRESS_SAVE_IN_RENAME_DIALOG, None)
+    page.evaluate::<(), ()>(PRESS_SAVE_IN_GAME_SETTINGS_DIALOG, None)
         .await
         .unwrap();
     wait_for_held_screen_load(&page).await;

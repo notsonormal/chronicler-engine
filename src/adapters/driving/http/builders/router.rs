@@ -103,24 +103,8 @@ pub fn build_router(app_state: AppState) -> Router {
             post(games::handlers::switch_game_handler),
         )
         .route(
-            "/games/:id/rename",
-            post(games::handlers::rename_game_handler),
-        )
-        .route(
             "/games/:id/delete",
             post(games::handlers::delete_game_handler),
-        )
-        .route(
-            "/games/:id/mode",
-            post(games::handlers::switch_game_mode_handler),
-        )
-        .route(
-            "/games/:id/posture",
-            post(games::handlers::update_game_posture_handler),
-        )
-        .route(
-            "/games/:id/presets",
-            post(games::handlers::update_game_presets_handler),
         )
         .route(
             "/games/:id/settings",
@@ -131,8 +115,8 @@ pub fn build_router(app_state: AppState) -> Router {
             get(games::handlers::new_game_form_handler),
         )
         .route(
-            "/fragment/games/:id/rename",
-            get(games::handlers::rename_game_form_handler),
+            "/fragment/games/:id/settings",
+            get(games::handlers::game_settings_form_handler),
         )
         .route("/worlds", post(worlds::handlers::create_world_handler))
         .route("/worlds/:key", post(worlds::handlers::update_world_handler))

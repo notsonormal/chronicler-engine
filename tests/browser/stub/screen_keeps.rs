@@ -424,42 +424,44 @@ async fn check_a_load_keeps_the_engaged_state_of_each_part(
     assert_engaged_state_survives(&page, &changes, &SUBTAB_ENGAGED).await;
 }
 
-const TYPE_TENSE: &str = r#"async () => {
-    const select = document.querySelector('#game-posture-controls select[name="narrative_tense"]');
+/// The select saves on change. The script returns the value it shows once the save has ended.
+const CHOOSE_THE_OTHER_QUANTIFIER: &str = r#"async () => {
+    const select = document.getElementById('role-select-quantifier');
+    const other = Array.from(select.options).find((option) => option.value !== select.value);
     const ended = new Promise((resolve) =>
         select.addEventListener('htmx:afterRequest', resolve, { once: true }));
-    select.value = 'present';
+    select.value = other.value;
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await ended;
     await new Promise((resolve) => setTimeout(resolve, 0));
     return select.value;
 }"#;
 
-const SAVE_TENSE_UNCHANGED: &str = r#"async () => {
-    const select = document.querySelector('#game-posture-controls select[name="narrative_tense"]');
-    const ended = new Promise((resolve) =>
-        select.addEventListener('htmx:afterRequest', resolve, { once: true }));
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    await ended;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    return select.value;
+const STORED_QUANTIFIER: &str = r#"() => {
+    const option = document.querySelector('#role-select-quantifier option[selected]');
+    return option ? option.value : '';
 }"#;
 
 // [docs/specs/browser_screen.md] SCENARIO: 44.18
 async fn check_a_control_that_saves_on_change_goes_back_to_its_rendered_value_when_the_save_fails(
     page: playwright_rs::Page,
-    _stub: StubServer,
+    stub: StubServer,
 ) {
     start_current(&page).await;
-    open_section(&page, "games", ".games-panel").await;
+    open_section(&page, "settings", ".settings-panel").await;
+    stub.save_handle().set_role_saves_failing(true);
 
+    let stored = eval_string(&page, STORED_QUANTIFIER).await;
     assert_eq!(
-        eval_string(&page, TYPE_TENSE).await,
-        "past",
-        "the Tense select must show the rendered value again"
+        eval_string(&page, CHOOSE_THE_OTHER_QUANTIFIER).await,
+        stored,
+        "the Quantifier select must show the rendered value again"
     );
     let (shown, line, _) = read_error_disclosure(&page, NOTICE).await;
-    assert!(shown && line == "The change was not saved.", "got {line:?}");
+    assert!(
+        shown && line == "The Quantifier was not changed.",
+        "got {line:?}"
+    );
     ask_once(&page).await;
 }
 
@@ -467,24 +469,26 @@ async fn check_a_control_that_saves_on_change_goes_back_to_its_rendered_value_wh
 async fn check_a_load_keeps_the_notice_of_a_request(page: playwright_rs::Page, stub: StubServer) {
     let changes = stub.changes_handle();
     start_current(&page).await;
-    open_section(&page, "games", ".games-panel").await;
+    open_section(&page, "settings", ".settings-panel").await;
+    stub.save_handle().set_role_saves_failing(true);
 
-    eval_string(&page, TYPE_TENSE).await;
+    eval_string(&page, CHOOSE_THE_OTHER_QUANTIFIER).await;
     let (shown, _, raw) = read_error_disclosure(&page, NOTICE).await;
     assert!(shown, "the failed save must report in the notice");
 
-    let before = changes.loads("games");
-    changes.bump(ChangeKind::GAMES);
+    let before = changes.loads("settings");
+    changes.bump(ChangeKind::SETTINGS);
     ask_once(&page).await;
-    assert_eq!(changes.loads("games"), before + 1, "the panel loads");
+    assert_eq!(changes.loads("settings"), before + 1, "the panel loads");
     let (still_shown, _, still_raw) = read_error_disclosure(&page, NOTICE).await;
     assert!(still_shown, "a load must keep the notice of a request");
     assert_eq!(still_raw, raw);
 
-    stub.games_handle().set_posture_saves_succeed(true);
-    eval_string(&page, SAVE_TENSE_UNCHANGED).await;
+    stub.save_handle().set_role_saves_failing(false);
+    eval_string(&page, CHOOSE_THE_OTHER_QUANTIFIER).await;
     let (shown, _, _) = read_error_disclosure(&page, NOTICE).await;
     assert!(!shown, "the next request clears the notice");
+    ask_once(&page).await;
 }
 
 #[tokio::test]

@@ -35,6 +35,12 @@ document.body.addEventListener("htmx:afterSwap", function (evt) {
   if (!editDialog.open) editDialog.showModal();
   renderDialogStatus();
   focusInto(editDialogBody);
+  // An opener such as Rename asks for the whole text of the first field, so typing replaces it.
+  const field = document.activeElement;
+  if (request && request.elt && request.elt.hasAttribute("data-select-text") && field
+      && editDialogBody.contains(field) && typeof field.select === "function") {
+    field.select();
+  }
 });
 
 // The dialog is modal, so an answer that comes from a control outside it was sent

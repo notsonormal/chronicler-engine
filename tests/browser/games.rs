@@ -1,94 +1,369 @@
+use std::time::Duration;
+
 use super::*;
 
-/// The browser-only question: does the `change` event on a posture select
-/// inside the loaded Games part reach the server. The fragment render is
-/// covered at HTTP (`tests/http/games_fragment.rs` SCENARIO 20.8).
-// [docs/specs/browser_games.md] SCENARIO: 27.1
+const WAIT: Duration = Duration::from_secs(10);
+const ACTIVE_GAME_SETTINGS: &str = r#".game-item.active [id^="game-settings-open-"]"#;
+
+async fn create_presets_named(page: &playwright_rs::Page, prefix: &str) {
+    let created = page
+        .evaluate::<String, bool>(
+            r#"async (prefix) => {
+                const answers = [];
+                for (const [type, label] of [['system', 'System'], ['quantifier', 'Quantifier'],
+                        ['impersonate', 'Impersonate'], ['options', 'Options']]) {
+                    const body = new URLSearchParams({
+                        name: `${prefix} ${label}`,
+                        instructions: 'Made by a Game settings check.',
+                        preset_type: type,
+                        allowed_mode_novel: 'true',
+                        allowed_mode_if: 'true',
+                    });
+                    answers.push(await fetch('/prompt-presets', { method: 'POST', body }));
+                }
+                return answers.every((answer) => answer.ok);
+            }"#,
+            Some(&prefix.to_string()),
+        )
+        .await
+        .unwrap();
+    assert!(created, "the presets named {prefix:?} are created");
+}
+
+async fn open_dialog_with(page: &playwright_rs::Page, opener: &str) {
+    click_and_settle(page, opener, "#edit-dialog-body").await;
+    assert!(
+        page.evaluate::<(), bool>(
+            "() => document.getElementById('edit-dialog').open && !!document.querySelector('#edit-dialog .game-settings-form')",
+            None,
+        )
+        .await
+        .unwrap(),
+        "the edit dialog shows the Game settings form"
+    );
+}
+
+/// A preset is named by the text of its option.
+#[derive(serde::Serialize)]
+struct FormValues<'a> {
+    display_name: &'a str,
+    narrator_mode: &'a str,
+    narrative_perspective: &'a str,
+    narrative_tense: &'a str,
+    options_always_on: bool,
+    presets: [&'a str; 4],
+}
+
+/// Fills the form the way the player does: the Narrator Mode first, because its change
+/// sets the Perspective and the presets, then the other fields. It opens "Advanced"
+/// with its summary before it chooses the presets.
+const FILL_FORM: &str = r#"(values) => {
+    const form = document.querySelector('#edit-dialog .game-settings-form form');
+    const choose = (name, value) => {
+        const select = form.elements[name];
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true })); // settle-guard-exempt: the fields of the form carry no hx attribute.
+    };
+    form.elements.display_name.value = values.display_name;
+    choose('narrator_mode', values.narrator_mode);
+    choose('narrative_perspective', values.narrative_perspective);
+    choose('narrative_tense', values.narrative_tense);
+    const toggle = form.elements.options_always_on;
+    if (toggle.checked !== values.options_always_on) toggle.click(); // settle-guard-exempt: the checkbox carries no hx attribute.
+    const advanced = form.querySelector('details.game-settings-advanced');
+    if (!advanced.open) advanced.querySelector('summary').click(); // settle-guard-exempt: the summary carries no hx attribute.
+    const names = ['system_preset_id', 'quantifier_preset_id', 'impersonate_preset_id', 'options_preset_id'];
+    for (const [index, name] of names.entries()) {
+        const option = Array.from(form.elements[name].options)
+            .find((each) => each.textContent.trim() === values.presets[index]);
+        if (!option) return `no ${name} option is named ${values.presets[index]}`;
+        choose(name, option.value);
+    }
+    return '';
+}"#;
+
+const READ_FORM: &str = r#"() => {
+    const form = document.querySelector('#edit-dialog .game-settings-form form');
+    const label = (name) => form.elements[name].selectedOptions[0].textContent.trim();
+    return JSON.stringify({
+        display_name: form.elements.display_name.value,
+        narrator_mode: form.elements.narrator_mode.value,
+        narrative_perspective: form.elements.narrative_perspective.value,
+        narrative_tense: form.elements.narrative_tense.value,
+        options_always_on: form.elements.options_always_on.checked,
+        presets: ['system_preset_id', 'quantifier_preset_id', 'impersonate_preset_id', 'options_preset_id'].map(label),
+    });
+}"#;
+
+async fn read_form(page: &playwright_rs::Page) -> serde_json::Value {
+    let text = page.evaluate::<(), String>(READ_FORM, None).await.unwrap();
+    serde_json::from_str(&text).expect("the form reads as JSON")
+}
+
+async fn fill_form(page: &playwright_rs::Page, values: &FormValues<'_>) {
+    let filled = page
+        .evaluate::<FormValues<'_>, String>(FILL_FORM, Some(values))
+        .await
+        .unwrap();
+    assert_eq!(filled, "", "the form takes the values");
+    assert_eq!(
+        read_form(page).await,
+        serde_json::to_value(values).unwrap(),
+        "the form shows the typed values before the Save"
+    );
+}
+
+/// The dialog closes only when the engine accepted the Save and the screen shows it.
+async fn submit_and_wait_for_the_dialog_to_close(page: &playwright_rs::Page) {
+    page.locator("#edit-dialog .game-settings-form button[type=submit]")
+        .await
+        .click(None) // settle-guard-exempt: the Save swaps nothing; the check waits for the dialog to close.
+        .await
+        .unwrap();
+    let closed = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
+        page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
+            .await
+            .unwrap()
+    })
+    .await;
+    assert!(closed, "an accepted Save closes the dialog");
+}
+
+async fn header_name(page: &playwright_rs::Page) -> String {
+    page.evaluate::<(), String>(
+        "() => { const name = document.querySelector('#header .game-name'); return name ? name.textContent.trim() : ''; }",
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn wait_for_header_name(page: &playwright_rs::Page, name: &str) {
+    let shown = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
+        header_name(page).await == name
+    })
+    .await;
+    assert!(shown, "the header shows the Display name {name:?}");
+}
+
+async fn dialog_title(page: &playwright_rs::Page) -> String {
+    page.evaluate::<(), String>(
+        "() => document.getElementById('edit-dialog-title').textContent.trim()",
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn fixed_world_and_persona(page: &playwright_rs::Page) -> (Vec<String>, bool) {
+    page.evaluate::<(), (Vec<String>, bool)>(
+        r#"() => {
+            const form = document.querySelector('#edit-dialog .game-settings-form');
+            const fixed = Array.from(form.querySelectorAll('.game-settings-fixed'))
+                .map((each) => each.textContent.trim());
+            const selects = !!form.querySelector('select[name="world_key"], select[name="persona_key"]');
+            return [fixed, selects];
+        }"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn cancel_dialog(page: &playwright_rs::Page) {
+    page.locator("#edit-dialog [data-close-dialog]")
+        .await
+        .click(None) // settle-guard-exempt: Cancel carries no hx attribute.
+        .await
+        .unwrap();
+}
+
+// [docs/specs/browser_games.md] SCENARIO: 27.12
 #[tokio::test]
-async fn test_games_posture_change_reaches_server() {
+async fn test_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes_each_changed_value()
+ {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,
         TEST_PERSONA,
         |page, _port| async move {
+            create_presets_named(&page, "First").await;
+            create_presets_named(&page, "Second").await;
             open_games_tab(&page).await;
 
-            // The save answers nothing: the games number moves, and the Games
-            // panel is the part whose load shows the saved value.
-            select_option_and_settle(
-                &page,
-                r#"#game-posture-controls select[name="narrative_tense"]"#,
-                "present",
-                ".games-panel",
-            )
-            .await;
+            // A first Save moves the Game away from the defaults of its World.
+            let first = FormValues {
+                display_name: "The First Road",
+                narrator_mode: "interactive_fiction",
+                narrative_perspective: "third",
+                narrative_tense: "present",
+                options_always_on: true,
+                presets: ["First System", "First Quantifier", "First Impersonate", "First Options"],
+            };
+            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+            fill_form(&page, &first).await;
+            submit_and_wait_for_the_dialog_to_close(&page).await;
+            wait_for_header_name(&page, first.display_name).await;
 
-            // Reload so the Games part renders from the persisted game.
-            page.reload(None)
-                .await
-                .expect("reload after the posture change");
-            open_games_tab(&page).await;
-            let selected: String = page
-                .evaluate::<(), String>(
-                    r#"(() => {
-                        const sel = document.querySelector('#game-posture-controls select[name="narrative_tense"]');
-                        return sel ? sel.value : '';
-                    })()"#,
+            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+            assert_eq!(dialog_title(&page).await, "Game settings");
+            let (fixed, has_selects) = fixed_world_and_persona(&page).await;
+            assert_eq!(fixed.len(), 2, "the World and the Persona show as text, got {fixed:?}");
+            assert!(!has_selects, "the form of a Game has no World select and no Persona select");
+            assert!(
+                page.evaluate::<(), bool>(
+                    "() => !document.querySelector('#edit-dialog details.game-settings-advanced').open",
                     None,
                 )
                 .await
-                .unwrap_or_default();
-            assert_eq!(
-                selected, "present",
-                "the tense change must reach the server: the re-rendered fragment should show the persisted tense"
+                .unwrap(),
+                "the Advanced section opens closed"
             );
+            assert_eq!(
+                read_form(&page).await,
+                serde_json::to_value(&first).unwrap(),
+                "the form shows the Game settings of the Game"
+            );
+
+            let second = FormValues {
+                display_name: "The Second Road",
+                narrator_mode: "novel",
+                narrative_perspective: "second",
+                narrative_tense: "past",
+                options_always_on: false,
+                presets: ["Second System", "Second Quantifier", "Second Impersonate", "Second Options"],
+            };
+            fill_form(&page, &second).await;
+            submit_and_wait_for_the_dialog_to_close(&page).await;
+            wait_for_header_name(&page, second.display_name).await;
+
+            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+            assert_eq!(
+                read_form(&page).await,
+                serde_json::to_value(&second).unwrap(),
+                "the Save wrote each changed value"
+            );
+            cancel_dialog(&page).await;
         },
     )
     .await;
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.2
+// [docs/specs/browser_games.md] SCENARIO: 27.13
 #[tokio::test]
-async fn test_games_posture_change_keeps_focus_on_the_select() {
+async fn test_start_new_game_makes_the_active_game_with_the_typed_name_and_the_chosen_game_settings()
+ {
+    with_test_page(
+        CONFIG_PATH,
+        TEST_WORLD,
+        TEST_PERSONA,
+        |page, _port| async move {
+            create_presets_named(&page, "Chosen").await;
+            open_games_tab(&page).await;
+
+            open_dialog_with(&page, "#game-new-open").await;
+            assert_eq!(dialog_title(&page).await, "New Game");
+            // The last World and the last Persona, so the choice is not the default one
+            // when there are several.
+            let (world, persona) = page
+                .evaluate::<(), (String, String)>(
+                    r#"() => {
+                        const form = document.querySelector('#edit-dialog .game-settings-form form');
+                        if (form.elements.display_name.value !== '') return ['', 'the Display name field is not empty'];
+                        const choose = (select) => {
+                            select.selectedIndex = select.options.length - 1;
+                            select.dispatchEvent(new Event('change', { bubbles: true })); // settle-guard-exempt: the selects of the form carry no hx attribute.
+                            return select.selectedOptions[0].textContent.trim();
+                        };
+                        return [choose(form.elements.world_key), choose(form.elements.persona_key)];
+                    }"#,
+                    None,
+                )
+                .await
+                .unwrap();
+            assert!(!world.is_empty(), "the New Game form opens: {persona}");
+
+            // The Perspective cannot differ from both the World's and the Mode's default
+            // here; 17.6 and 20.68 check that a create and a Save keep a chosen Perspective.
+            let chosen = FormValues {
+                display_name: "A Chosen Start",
+                narrator_mode: "interactive_fiction",
+                narrative_perspective: "second",
+                narrative_tense: "present",
+                options_always_on: true,
+                presets: ["Chosen System", "Chosen Quantifier", "Chosen Impersonate", "Chosen Options"],
+            };
+            fill_form(&page, &chosen).await;
+            submit_and_wait_for_the_dialog_to_close(&page).await;
+            wait_for_header_name(&page, chosen.display_name).await;
+
+            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+            let (fixed, _) = fixed_world_and_persona(&page).await;
+            assert_eq!(fixed, vec![world, persona], "the Game has the chosen World and Persona");
+            assert_eq!(
+                read_form(&page).await,
+                serde_json::to_value(&chosen).unwrap(),
+                "the Game has the chosen Game settings"
+            );
+            cancel_dialog(&page).await;
+        },
+    )
+    .await;
+}
+
+// [docs/specs/browser_games.md] SCENARIO: 27.17
+#[tokio::test]
+async fn test_start_new_game_with_an_empty_display_name_makes_the_active_game_with_the_generated_name()
+ {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,
         TEST_PERSONA,
         |page, _port| async move {
             open_games_tab(&page).await;
+            let previous = header_name(&page).await;
 
-            let selector = r#"#game-posture-controls select[name="narrative_tense"]"#;
-            page.locator(selector).await.focus().await.unwrap();
-            page.evaluate::<String, ()>(
-                r#"(selector) => { window.__tenseSelect = document.querySelector(selector); }"#,
-                Some(&selector.to_string()),
-            )
-            .await
-            .unwrap();
+            open_dialog_with(&page, "#game-new-open").await;
+            let (name, world) = page
+                .evaluate::<(), (String, String)>(
+                    r#"() => {
+                        const form = document.querySelector('#edit-dialog .game-settings-form form');
+                        return [form.elements.display_name.value,
+                            form.elements.world_key.selectedOptions[0].textContent.trim()];
+                    }"#,
+                    None,
+                )
+                .await
+                .unwrap();
+            assert_eq!(name, "", "the New Game form opens with an empty Display name");
+            submit_and_wait_for_the_dialog_to_close(&page).await;
 
-            select_option_and_settle(&page, selector, "present", ".games-panel").await;
-
-            let kept = wait_for_condition_async(
-                std::time::Duration::from_secs(2),
-                std::time::Duration::from_millis(25),
-                || async {
-                    page.evaluate::<String, bool>(
-                        r#"(selector) => {
-                            const el = document.querySelector(selector);
-                            return !!el && el === window.__tenseSelect
-                                && el.value === 'present' && document.activeElement === el;
-                        }"#,
-                        Some(&selector.to_string()),
-                    )
-                    .await
-                    .unwrap_or(false)
-                },
-            )
+            let changed = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
+                header_name(&page).await != previous
+            })
             .await;
+            assert!(changed, "the header shows the new active Game, not {previous:?}");
+            let shown = header_name(&page).await;
+            let generated = shown
+                .strip_prefix(&format!("{world} — "))
+                .unwrap_or_else(|| panic!("the Display name {shown:?} starts with the World name {world:?}"));
+            let (date, number) = generated
+                .split_once(" (")
+                .unwrap_or_else(|| panic!("the Display name {shown:?} ends with a number"));
+            chrono::NaiveDate::parse_from_str(date, "%d %b %Y")
+                .unwrap_or_else(|_| panic!("the Display name {shown:?} holds a date, got {date:?}"));
             assert!(
-                kept,
-                "the posture select must stay the same element, showing the saved value, with focus, across the Games panel load"
+                number.strip_suffix(')').is_some_and(|digits| digits.parse::<u32>().is_ok()),
+                "the Display name {shown:?} ends with a number"
             );
+
+            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+            assert_eq!(
+                read_form(&page).await["display_name"],
+                shown,
+                "the Game settings form shows the generated Display name"
+            );
+            cancel_dialog(&page).await;
         },
     )
     .await;

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::game::GameSettings;
 use chronicler_engine::test_support::active_game_of;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -23,7 +24,9 @@ use chronicler_engine::test_support::{empty_sqlite_storage, set_game_settings_ro
 use crate::SettingsTestGuard;
 use crate::support::app_wiring::{app_with_model, app_with_model_and_storage};
 use crate::support::http_assertions::status_error_message;
-use crate::support::http_fixtures::{break_start_room, corrupt_start_state, story_of};
+use crate::support::http_fixtures::{
+    active_game, break_start_room, corrupt_start_state, game_settings_body, story_of,
+};
 use crate::support::http_requests::{
     post_action, post_form, wait_for_jobs, wait_settled, fetch_part, fetch_busy_status,
     fetch_status_label,
@@ -420,10 +423,11 @@ async fn test_a_failed_request_is_not_a_failed_load() {
         .build_with_state();
     let id = active_game_of(&state);
 
+    let game = active_game(&state);
     let response = post_form(
         &app,
-        &format!("/games/{id}/posture"),
-        "narrative_perspective=second&narrative_tense=present",
+        &format!("/games/{id}/settings"),
+        &game_settings_body(&game.display_name, &GameSettings::of_game(&game)),
     )
     .await;
     assert_eq!(
@@ -905,8 +909,8 @@ async fn job_read_names_record_accept_start_state() {
     );
 }
 
-/// The Game picks a preset that the library does not hold. A delete through the
-/// service is refused while a Game uses the preset, so the row is written directly.
+/// A delete through the service is refused while a Game uses the preset, so the row is
+/// written directly.
 fn game_picks_a_missing_preset(
     storage: &chronicler_engine::adapters::driven::storage::Storage,
     state: &chronicler_engine::adapters::driving::http::AppState,

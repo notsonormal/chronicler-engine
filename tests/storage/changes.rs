@@ -1,7 +1,9 @@
 use chronicler_engine::adapters::driven::storage::{Storage, Tx, TxWrite};
 use chronicler_engine::domain::model::change::{ChangeKind, ChangeVersions};
 use chronicler_engine::domain::model::dock::{DockRecord, OptionsFailure};
-use chronicler_engine::domain::model::game::{GameSettingsChange, GameId, NewGame};
+use chronicler_engine::domain::model::game::{
+    DisplayName, GameId, GameSettings, GameSettingsSave, NewGame,
+};
 use chronicler_engine::domain::model::message::SwipeAt;
 use chronicler_engine::domain::model::memory_entry::MemoryEntry;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense};
@@ -99,9 +101,14 @@ fn commit_alone(storage: &Storage, game: GameId, message: u64, write: TxWrite) {
         TxWrite::SetSwipeState => unit(&|tx| tx.set_swipe_state(at, &dummy_swipe("x").state)),
         TxWrite::SetGameFailure => unit(&|tx| tx.set_game_failure(None)),
         TxWrite::SetGameSettings => unit(&|tx| {
-            tx.set_game_settings(&GameSettingsChange::Posture {
-                perspective: NarrativePerspective::Second,
-                tense: NarrativeTense::Present,
+            let settings = GameSettings {
+                narrative_perspective: NarrativePerspective::Second,
+                narrative_tense: NarrativeTense::Present,
+                ..new_game("Settings").settings
+            };
+            tx.set_game_settings(&GameSettingsSave {
+                display_name: DisplayName::parse("Renamed").expect("a Display name"),
+                settings,
             })
         }),
         TxWrite::PutDock => unit(&|tx| tx.put_dock(&DockRecord::default())),

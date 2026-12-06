@@ -2,10 +2,9 @@
 
 Endpoints:
 - `GET /fragment/games/new`
-- `GET /fragment/games/:id/rename`
+- `GET /fragment/games/:id/settings`
 - `POST /games`
 - `POST /games/:id/switch`
-- `POST /games/:id/rename`
 - `POST /games/:id/settings`
 - `POST /games/:id/delete`
 
@@ -204,31 +203,6 @@ And the Job ends
 Then the status display answers Ready
 ```
 
-### Rename
-
-#### Scenario 17.4: Renaming a game answers nothing and sets its display name, shown in the header and the Games tab
-
-```gherkin
-Given a seeded world with key "test" and an active game
-When the client POST /games/{active_id}/rename with display_name="The Long Road"
-Then the response status is "200 OK"
-And the response body is empty
-And the response has no "HX-Refresh" header
-And the active game's display name is "The Long Road"
-And the active game's stable name is unchanged
-And a GET /screen?parts=header renders "The Long Road" as the game name
-And a GET /screen?parts=games renders "The Long Road" as the active game name
-```
-
-#### Scenario 17.5: Renaming a game to a blank display name is rejected
-
-```gherkin
-Given a seeded world with key "test" and an active game
-When the client POST /games/{active_id}/rename with display_name="   "
-Then the response status is "400 BAD_REQUEST"
-And the response body mentions "The Display name cannot be empty"
-```
-
 ### Game settings
 
 #### Scenario 20.62: A Save of the Game settings writes the Display name and every Game setting and answers nothing
@@ -329,93 +303,7 @@ And its Perspective is "third", not the default Perspective of Interactive Ficti
 And its four active presets are the four sent presets, not the presets of the Interactive Fiction mode
 ```
 
-### Per-game posture, mode, and presets
-
-#### Scenario 20.4: A posture auto-save that fails storage surfaces a 500 error fragment
-
-```gherkin
-Given #game-posture-controls is rendered for the active game
-And the storage rejects Game settings writes
-When the client POST /games/{game_id}/posture with a valid posture row
-Then the response status is "500 INTERNAL_SERVER_ERROR"
-And the response body is an error fragment naming the storage failure
-```
-
-#### Scenario 20.5: A presets auto-save that fails storage surfaces a 500 error fragment
-
-```gherkin
-Given the per-game preset picker is rendered for the active game
-And the storage rejects Game settings writes
-When the client POST /games/{game_id}/presets with a valid preset selection
-Then the response status is "500 INTERNAL_SERVER_ERROR"
-And the response body is an error fragment naming the storage failure
-```
-
-#### Scenario 20.6: A mode switch that fails storage surfaces a 500 error fragment
-
-```gherkin
-Given the active game is in Novel mode
-And the storage rejects Game settings writes
-When the client POST /games/{game_id}/mode with narrator_mode="interactive_fiction"
-Then the response status is "500 INTERNAL_SERVER_ERROR"
-And the response body is an error fragment naming the storage failure
-```
-
-#### Scenario 20.7: A perspective or tense auto-save answers nothing and the fragment renders the new value selected
-
-```gherkin
-Given #game-posture-controls is rendered for the active game
-When the client POST /games/{game_id}/posture with narrative_perspective="third" and narrative_tense="present"
-Then the response status is "200 OK"
-And the response body is empty
-And the active Game is stored with tense "present" and perspective "third"
-And a GET /screen?parts=games renders the narrative_tense select with "present" selected
-And it renders the narrative_perspective select with "third" selected
-```
-
-#### Scenario 20.8: The games fragment renders the posture controls for the active game
-
-```gherkin
-Given a seeded world with key "test" and an active game in Novel mode (Third person, Past)
-When the client GET /screen?parts=games
-Then the response status is "200 OK"
-And the body contains id="game-posture-controls"
-And the narrator_mode select renders "novel" selected
-And the narrative_perspective select renders "third" selected
-And the narrative_tense select renders "past" selected
-And the system_preset_id, quantifier_preset_id, impersonate_preset_id, and options_preset_id selects are rendered
-And the selects auto-save to /games/{active_game_id}/mode, /posture, and /presets
-```
-
-#### Scenario 20.11: The per-game Options selector persists the chosen Options preset
-
-```gherkin
-Given #game-posture-controls is rendered for the active game
-When the client POST /games/{game_id}/presets with options_preset_id set to a different Options preset
-Then the response status is "200 OK"
-And the response body is empty
-And the active game's Options preset is the chosen one
-And a GET /screen?parts=games renders the Options select with that Options preset selected
-```
-
-#### Scenario 20.61: The System, Quantifier and Impersonate pickers list the presets that allow the Game's mode and keep the selected one
-
-```gherkin
-Given an active Game in Novel mode
-And, for each of the System, Quantifier and Impersonate types, a preset that allows only Novel, a preset that allows only Interactive Fiction, and a preset that allows both modes
-When the Game selects the preset that allows both modes and the client GET /screen?parts=games
-Then the picker of that type lists the preset that allows only Novel and the preset that allows both modes
-And it does not list the preset that allows only Interactive Fiction
-And only the preset that allows both modes is selected
-And no option reads "(missing)"
-When the Game selects the preset that allows only Interactive Fiction and the client GET /screen?parts=games
-Then the picker of that type lists that preset, selected
-And it lists the preset that allows only Novel and the preset that allows both modes, not selected
-When the Game selects a preset id that no stored preset has and the client GET /screen?parts=games
-Then the first option of the picker reads "(missing) {id}" and is selected
-And the picker lists the preset that allows only Novel and the preset that allows both modes after it, not selected
-And it does not list the preset that allows only Interactive Fiction
-```
+### Games fragment
 
 #### Scenario 20.9: The games fragment lists only the games other than the active one
 
@@ -437,16 +325,6 @@ And the Saved Games section lists the second game
 And the Saved Games section does not list the active game
 ```
 
-#### Scenario 20.12: A Game settings auto-save with a value the engine rejects answers 400 with the reason
-
-```gherkin
-Given #game-posture-controls is rendered for the active game
-When the client POST /games/{game_id}/mode with narrator_mode="no_such_mode"
-Then the response status is "400 BAD_REQUEST"
-And the response body is an error fragment naming the rejected value
-And the active game's Narrator Mode is unchanged
-```
-
 #### Scenario 20.13: The games fragment is the content of the Games panel, with a stable id on every Game row
 
 ```gherkin
@@ -455,42 +333,53 @@ When the client GET /screen?parts=games
 Then the response status is "200 OK"
 And the body does not hold an element with the class "games-panel"
 And the active game row and the row of the second game each carry the id "game-row-{game_id}"
-And each Game row has a Rename control that loads `/fragment/games/{game_id}/rename` into `#edit-dialog-body`
+And each Game row has a Rename control and a Settings control that load `/fragment/games/{game_id}/settings` into `#edit-dialog-body`
 And the fragment has a New Game control that loads `/fragment/games/new` into `#edit-dialog-body`
-And the fragment holds no form that waits for a Save and no disclosure
+And the fragment holds no form that waits for a Save, no disclosure and no Narrator Mode, Perspective, Tense or preset select
 ```
 
-#### Scenario 20.37: The Rename form is a dialog fragment with the Game's display name
+#### Scenario 20.37: The Game settings form of a Game shows its Display name, its World and Persona as text, and its Game settings
 
 ```gherkin
-Given a seeded Game with the display name "The Long Road"
-When the client GET /fragment/games/{game_id}/rename
+Given a seeded World in Novel mode with perspective "second", tense "past" and "Generate options after each narration" off
+And a seeded Game of that World with the display name "The Long Road", in Interactive Fiction mode with perspective "third", tense "present", "Generate options after each narration" on, and four presets that are not the presets of either Narrator Mode
+When the client GET /fragment/games/{game_id}/settings
 Then the response status is "200 OK"
-And the body is a dialog form (`data-dialog-form`) with the title `edit-dialog-title`
-And the body has a form that posts to /games/{game_id}/rename
-And the form has a display_name field holding "The Long Road"
-And the form has an error slot and a Cancel control that closes the dialog
+And the body is a dialog form (`data-dialog-form`) titled "Game settings" with the title `edit-dialog-title`
+And the body has a form that posts to /games/{game_id}/settings
+And the form has a required display_name field holding "The Long Road"
+And it shows the name of the Game's World and the name of its Persona as text, with no world_key and no persona_key field
+And the narrator_mode select has "interactive_fiction" selected, the narrative_perspective select "third" and the narrative_tense select "present"
+And the options_always_on checkbox is checked
+And a closed details element (`game-settings-advanced`) holds the four preset selects, each with the Game's preset selected
+And the form has an error slot, a Save control and a Cancel control that closes the dialog
 ```
 
-#### Scenario 20.38: The Rename form of an unknown Game answers 404
+#### Scenario 20.38: The Game settings form of an unknown Game answers 404
 
 ```gherkin
 Given a fresh app state
-When the client GET /fragment/games/9999/rename
+When the client GET /fragment/games/9999/settings
 Then the response status is "404 NOT_FOUND"
 And the body is an error fragment that names the missing Game
 ```
 
-#### Scenario 20.39: The New Game form lists the Worlds and the Personas
+#### Scenario 20.39: The New Game form lists the Worlds and the Personas and starts from the Game settings of the first World
 
 ```gherkin
-Given a seeded world with key "test" and a persona with key "test_player"
+Given a seeded world with key "test" in Novel mode with perspective "second", tense "present" and "Generate options after each narration" on, and a persona with key "test_player"
+And the active Game is in Interactive Fiction mode with perspective "third", tense "past" and "Generate options after each narration" off
+And the Novel mode has a System, a Quantifier and an Impersonate preset, and an Options preset is active, that are not the presets of the active Game or of Interactive Fiction
 When the client GET /fragment/games/new
 Then the response status is "200 OK"
-And the body is a dialog form (`data-dialog-form`) with the title `edit-dialog-title`
+And the body is a dialog form (`data-dialog-form`) titled "New Game" with the title `edit-dialog-title`
 And the body has a form that posts to /games
-And the form has a World select with the option "test" and a Persona select with the option "test_player"
-And the form has an error slot and a Cancel control that closes the dialog
+And the form has an empty display_name field that is not required
+And it has a World select with the option "test" and a Persona select with the option "test_player"
+And the narrator_mode select has "novel" selected, the narrative_perspective select "second" and the narrative_tense select "present"
+And the options_always_on checkbox is checked
+And the System, Quantifier and Impersonate selects have the presets of the Novel mode selected, and the Options select the active Options preset
+And the form has an error slot, a Start New Game control and a Cancel control that closes the dialog
 ```
 
 #### Scenario 20.40: The New Game form has no form when no World exists
@@ -501,6 +390,48 @@ When the client GET /fragment/games/new
 Then the response status is "200 OK"
 And the body says that no World is available
 And the body has no form
+```
+
+#### Scenario 20.61: The preset selects tag each preset with its Narrator Modes and hide the presets that the Game's mode does not allow
+
+```gherkin
+Given an active Game in Novel mode
+And, for each of the System, Quantifier and Impersonate types, a preset that allows only Novel, a preset that allows only Interactive Fiction, and a preset that allows both modes
+And a second Options preset
+When the Game selects the preset that allows both modes and the client GET /fragment/games/{game_id}/settings
+Then the select of that type lists the three presets, and each option names the Narrator Modes that its preset allows
+And the option of the preset that allows only Interactive Fiction is hidden, and the other two are not
+And only the preset that allows both modes is selected
+And no option reads "(missing)"
+When the Game selects the preset that allows only Interactive Fiction and the client GET /fragment/games/{game_id}/settings
+Then that preset is selected and not hidden, and its option names Novel, the Narrator Mode of the Game, as well
+When the Game selects a preset id that no stored preset has and the client GET /fragment/games/{game_id}/settings
+Then the first option of the select reads "(missing) {id}", is selected and names only Novel
+And the Options select lists both Options presets, and none of its options is hidden
+```
+
+#### Scenario 20.69: The Game settings form carries the defaults that a World change and a Narrator Mode change set
+
+```gherkin
+Given a seeded world with key "test" in Novel mode with perspective "second", tense "past" and "Generate options after each narration" off
+And a seeded world with key "if_world" in Interactive Fiction mode with perspective "third", tense "present" and "Generate options after each narration" on
+And a Novel mode and an Interactive Fiction mode whose System, Quantifier and Impersonate presets differ from each other and from the presets of the active Game
+When the client GET /fragment/games/new
+Then the option of each World carries the Game settings that a Game of that World starts with: its Narrator Mode, Perspective, Tense and "Generate options after each narration", the presets of its Narrator Mode and the active Options preset
+And the form carries, for each Narrator Mode, its System, Quantifier and Impersonate presets and its default Perspective
+When the client GET /fragment/games/{game_id}/settings
+Then the form carries the same defaults of each Narrator Mode
+```
+
+#### Scenario 20.70: The Game settings form answers an error when the presets cannot be read
+
+```gherkin
+Given an active Game
+And the storage cannot read the prompt presets
+When the client GET /fragment/games/{game_id}/settings
+And the client GET /fragment/games/new
+Then each response status is "500 INTERNAL_SERVER_ERROR"
+And each response body is an error fragment naming the failure
 ```
 
 ### Pages of saved Games
@@ -536,7 +467,7 @@ And the Previous control is enabled and goes to page 1
 
 ```gherkin
 Given an active Game and 51 saved Games, where the oldest is on page 2
-When the client POST /games/{oldest_id}/rename with display_name="Renamed Oldest"
+When the client POST /games/{oldest_id}/settings with display_name="Renamed Oldest" and its Game settings
 And the client GET /screen?parts=games
 Then the first Game of the Saved Games section is "Renamed Oldest"
 When the client GET /screen?parts=games&games_page=2

@@ -492,31 +492,22 @@ def connection_requests(setup):
     ]
 
 
-def game_setup_requests(setup, game_id):
-    """The mode goes first: it rewrites the preset bundle that the presets route then sets."""
-    return [
-        TrialRequest(
-            "POST", f"/games/{game_id}/mode", {"narrator_mode": setup["mode"]}
-        ),
-        TrialRequest(
-            "POST",
-            f"/games/{game_id}/posture",
-            {
-                "narrative_perspective": setup["perspective"],
-                "narrative_tense": setup["tense"],
-            },
-        ),
-        TrialRequest(
-            "POST",
-            f"/games/{game_id}/presets",
-            {
-                "system_preset_id": setup["presets"]["system"],
-                "quantifier_preset_id": setup["presets"]["quantifier"],
-                "impersonate_preset_id": setup["presets"]["impersonate"],
-                "options_preset_id": setup["presets"]["options"],
-            },
-        ),
-    ]
+def game_setup_requests(setup, game):
+    """One Save of the Game settings. The Save stores exactly what it sends, so it
+    carries the Game's own Display name and options toggle, which the trial keeps."""
+    fields = {
+        "display_name": game["display_name"],
+        "narrator_mode": setup["mode"],
+        "narrative_perspective": setup["perspective"],
+        "narrative_tense": setup["tense"],
+        "system_preset_id": setup["presets"]["system"],
+        "quantifier_preset_id": setup["presets"]["quantifier"],
+        "impersonate_preset_id": setup["presets"]["impersonate"],
+        "options_preset_id": setup["presets"]["options"],
+    }
+    if game["options_always_on"]:
+        fields["options_always_on"] = "true"
+    return [TrialRequest("POST", f"/games/{game['id']}/settings", fields)]
 
 
 def game_header(game_id):
@@ -542,7 +533,8 @@ def apply_setup(client, setup, conn):
             "POST /games answered 200, but the newest Game id did not rise"
         )
     bound = client.for_game(game_id)
-    for request in game_setup_requests(setup, game_id):
+    game = rows(conn, "select * from games where id = ?", (game_id,))[0]
+    for request in game_setup_requests(setup, game):
         bound.send(request)
     return bound
 

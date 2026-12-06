@@ -452,6 +452,19 @@ pub(super) async fn install_story_load_counter(page: &playwright_rs::Page) {
 
 pub(super) const NOTICE: &str = "#notice";
 
+pub(super) const CANCEL_DIALOG: &str = r#"async () => {
+    const dialog = document.getElementById('edit-dialog');
+    if (!dialog.open) return 'the dialog is not open';
+    const closed = new Promise((resolve) =>
+        dialog.addEventListener('close', resolve, { once: true }));
+    dialog.querySelector('[data-close-dialog]').click();
+    await closed;
+    await window.__waitForScreen();
+    if (dialog.open) return 'the dialog is still open';
+    return document.getElementById('edit-dialog-body').children.length === 0
+        ? '' : 'the dialog body still holds the form';
+}"#;
+
 /// Waits until `slot` shows the refusal of a busy Game, and checks that its line
 /// names the busy Game and its details carry the engine's answer. `shows` is the
 /// failure message of the wait.

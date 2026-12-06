@@ -59,7 +59,6 @@ pub fn seed_chosen_presets(state: &AppState) -> PresetSelection {
     )
 }
 
-/// A System preset named "Novel Only System" that allows only Novel.
 pub fn save_novel_only_system_preset(state: &AppState) {
     let mut novel_only = TestPromptPreset::system("system_novel_only", "Novel Only System");
     novel_only.allowed_modes = vec![NarratorMode::Novel];
@@ -197,6 +196,17 @@ pub fn game_settings_body(display_name: &str, settings: &GameSettings) -> String
     let mut fields = vec![("display_name", display_name.to_string())];
     fields.extend(game_settings_fields(settings));
     serde_urlencoded::to_string(fields).expect("the Game settings form serializes")
+}
+
+/// The Save of the Game settings that changes only the Display name: the form
+/// carries the stored Game settings of the Game unchanged.
+pub fn rename_body(state: &AppState, game_id: u64, display_name: &str) -> String {
+    let game = state
+        .game_catalogue
+        .game(GameId(game_id))
+        .expect("the Game reads back")
+        .expect("the Game exists");
+    game_settings_body(display_name, &GameSettings::of_game(&game))
 }
 
 /// Posture fields and the options toggle are appended by callers, so each

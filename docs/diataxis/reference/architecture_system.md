@@ -38,7 +38,7 @@ Each part owns one thing and writes only what its row names.
 | `Narrator` (`narration/narrator.rs`) | The assembly and the model call of one Narration | Nothing. It returns text. |
 | `AgentRunner` and the Agents | The hooks and the value each hook returns | Nothing. An Agent returns values. |
 | `AutoplayRun` (`autoplay/driver.rs`) | One Autoplay run: its budget, its cycles and its cycle rule | Its holder and its progress only, through `GameWriter`. Its Jobs write through their own `JobWriter`. |
-| `GameCatalogue` | The lifecycle of Games, and `ActiveGame` | `ActiveGame`, and the Rename of the Display name, which it writes directly. The Save of the Game settings writes the Display name through `GameWriter` together with the Game settings. The other Game settings writes, create, reset and delete go through `GameWriter`. |
+| `GameCatalogue` | The lifecycle of Games, and `ActiveGame` | `ActiveGame`. Create, the Save of the Game settings (the Display name with the Game settings), reset and delete go through `GameWriter`. |
 | `GameViewQuery` | The read-side views, the status rule, and the read of the change counters for `GET /changes` | Nothing |
 | `PromptPresetService` | The preset a Game uses for the Narrator and for each hook, and the rules of a preset save, edit and delete. | Preset rows, through `Storage` |
 | `Storage` | The records on disk, the backend mutex, the change counters, and the read handles `stories()` and `docks()` | Its own tables. It writes a Game's story records only inside a `Tx`. It raises a change counter after a successful call or commit. |

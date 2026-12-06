@@ -9,7 +9,6 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::utils::answer_words::ANSWER_WORDS;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameSettings;
-use chronicler_engine::domain::model::settings::{NarrativePerspective, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::error::{EngineError, InternalError};
 use chronicler_engine::test_support::{
@@ -18,7 +17,7 @@ use chronicler_engine::test_support::{
 
 use crate::screen::{game_bound_rows, GAME_BOUND_READS, GAME_HEADER, STALE_GAME_LINE};
 use crate::support::app_wiring::{app_with_model, two_game_app};
-use crate::support::http_fixtures::{game_settings_body, story_of, world_form_body};
+use crate::support::http_fixtures::{game_settings_body, rename_body, story_of, world_form_body};
 use crate::support::http_requests::{
     fetch_answer, get_with_headers, post_action, post_form, post_form_with_headers, response_body,
     wait_for_jobs, wait_settled,
@@ -58,7 +57,12 @@ async fn test_each_kind_of_failed_request_answers_its_status_and_one_body() {
     let (app, state, _storage, second) = two_game_app();
     let active = active_game_of(&state).0;
 
-    let invalid_value = post_form(&app, &format!("/games/{active}/rename"), "display_name=").await;
+    let invalid_value = post_form(
+        &app,
+        &format!("/games/{active}/settings"),
+        &rename_body(&state, active, ""),
+    )
+    .await;
     assert_eq!(
         invalid_value.status(),
         StatusCode::BAD_REQUEST,
@@ -76,7 +80,7 @@ async fn test_each_kind_of_failed_request_answers_its_status_and_one_body() {
     assert!(text.contains("Message not found"), "{text}");
 
     for uri in [
-        "/fragment/games/999999/rename",
+        "/fragment/games/999999/settings",
         "/fragment/prompt-presets/no-such-preset/edit",
         "/fragment/prompt-presets/no-such-preset/view",
     ] {
@@ -232,7 +236,7 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_re
 
 // [docs/specs/screen.md] SCENARIO: 45.17
 #[tokio::test]
-async fn test_a_busy_refusal_names_what_was_not_done_on_each_game_settings_save_during_an_autoplay_run()
+async fn test_a_busy_refusal_names_what_was_not_done_on_the_game_settings_save_during_an_autoplay_run()
  {
     let (run_app, run_state, _storage, _second) = two_game_app();
     let game = active_game_of(&run_state);
@@ -252,55 +256,6 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_each_game_settings_save_
         .active_game()
         .expect("the Game reads back")
         .expect("the active Game exists");
-    let other_mode = match before.narrator_mode {
-        NarratorMode::Novel => NarratorMode::InteractiveFiction,
-        NarratorMode::InteractiveFiction => NarratorMode::Novel,
-    };
-    let other_perspective = match before.narrative_perspective {
-        NarrativePerspective::Second => NarrativePerspective::Third,
-        NarrativePerspective::Third => NarrativePerspective::Second,
-    };
-    let game_settings_writes = [
-        (
-            "/games/:id/mode",
-            format!("narrator_mode={}", other_mode.as_str()),
-        ),
-        (
-            "/games/:id/posture",
-            format!(
-                "narrative_perspective={}&narrative_tense={}",
-                other_perspective.as_str(),
-                before.narrative_tense.as_str()
-            ),
-        ),
-        (
-            "/games/:id/presets",
-            format!(
-                "system_preset_id={}&quantifier_preset_id={}&impersonate_preset_id={}&options_preset_id={}",
-                before.active_system_prompt_preset_id,
-                before.active_quantifier_prompt_preset_id,
-                before.active_impersonate_prompt_preset_id,
-                before.active_options_prompt_preset_id,
-            ),
-        ),
-    ];
-    for (route, body) in game_settings_writes {
-        let uri = route.replace(":id", &game.0.to_string());
-        let response = post_form(&run_app, &uri, &body).await;
-        assert_eq!(
-            response.status(),
-            StatusCode::CONFLICT,
-            "{route} while the run holds the Game"
-        );
-        assert_eq!(
-            error_lines_of(route, &response_body(response).await),
-            [
-                "The Game is busy, so the change was not saved.".to_string(),
-                "Still thinking...".to_string()
-            ],
-            "{route} while the run holds the Game"
-        );
-    }
     let save = post_form(
         &run_app,
         &format!("/games/{}/settings", game.0),
@@ -331,11 +286,16 @@ async fn test_the_first_line_of_a_failed_answer_says_what_was_not_done() {
     let (app, state, _storage, _second) = two_game_app();
     let active = active_game_of(&state).0;
 
-    let invalid_value = post_form(&app, &format!("/games/{active}/rename"), "display_name=").await;
+    let invalid_value = post_form(
+        &app,
+        &format!("/games/{active}/settings"),
+        &rename_body(&state, active, ""),
+    )
+    .await;
     assert_eq!(invalid_value.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
         error_lines_of("an invalid value", &response_body(invalid_value).await),
-        ["The Game was not renamed: The Display name cannot be empty."],
+        ["The Game settings were not saved: The Display name cannot be empty."],
         "an invalid answer keeps the engine's message in its one line"
     );
 
@@ -363,7 +323,7 @@ async fn test_the_first_line_of_a_failed_answer_says_what_was_not_done() {
         "a Message request names no item"
     );
 
-    let (status, body) = fetch_answer(&app, "/fragment/games/999999/rename").await;
+    let (status, body) = fetch_answer(&app, "/fragment/games/999999/settings").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(
         error_lines_of("an opener", &body),
@@ -396,11 +356,11 @@ async fn test_the_first_line_of_a_failed_answer_says_what_was_not_done() {
         "the engine's text is the second line: {lines:?}"
     );
 
-    let rejected = post_form(&app, "/games/abc/rename", "display_name=Renamed").await;
+    let rejected = post_form(&app, "/games/abc/settings", "display_name=Renamed").await;
     assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
     let lines = error_lines_of("a rejection", &response_body(rejected).await);
     assert_eq!(
-        lines[0], "The Game was not renamed.",
+        lines[0], "The Game settings were not saved.",
         "an answer that no constructor built also gets the words of its route"
     );
     assert!(
@@ -473,29 +433,9 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The Game was not switched.",
     ),
     (
-        "/games/:id/rename",
-        "/games/1/rename",
-        "The Game was not renamed.",
-    ),
-    (
         "/games/:id/delete",
         "/games/1/delete",
         "The Game was not deleted.",
-    ),
-    (
-        "/games/:id/mode",
-        "/games/1/mode",
-        "The change was not saved.",
-    ),
-    (
-        "/games/:id/posture",
-        "/games/1/posture",
-        "The change was not saved.",
-    ),
-    (
-        "/games/:id/presets",
-        "/games/1/presets",
-        "The change was not saved.",
     ),
     (
         "/games/:id/settings",
@@ -585,8 +525,8 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The form was not opened.",
     ),
     (
-        "/fragment/games/:id/rename",
-        "/fragment/games/1/rename",
+        "/fragment/games/:id/settings",
+        "/fragment/games/1/settings",
         "The form was not opened.",
     ),
     (
@@ -745,9 +685,9 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             call: StorageCall::UpdateSettings,
         },
         HoldCase {
-            label: "the Rename opener",
+            label: "the Game settings opener",
             method: Method::GET,
-            uri: "/fragment/games/1/rename",
+            uri: "/fragment/games/1/settings",
             form: "",
             call: StorageCall::GetGame,
         },
@@ -863,8 +803,8 @@ async fn test_a_form_post_with_no_content_type_answers_415_with_the_words_of_its
             "The Message was not deleted.",
         ),
         (
-            format!("/games/{active}/rename"),
-            "The Game was not renamed.",
+            format!("/games/{active}/settings"),
+            "The Game settings were not saved.",
         ),
     ] {
         let request = Request::builder()

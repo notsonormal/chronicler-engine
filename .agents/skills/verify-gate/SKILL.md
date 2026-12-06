@@ -1,6 +1,6 @@
 ---
 name: verify-gate
-description: "Model-check the generation gate and generate its diagrams in docs/diataxis/reference/diagrams/. It covers the busy registry, the Job id check, the Autoplay holder, stop, reset, delete, the active pointer and the config write. Use after a change to src/application/generation/gate.rs, src/application/pipeline/job.rs, src/application/autoplay/driver.rs, src/application/games/catalogue.rs or src/application/games/active.rs, or to a gate sentence of docs/specs/ or docs/diataxis/reference/game_flow.md."
+description: "Model-check the generation gate and generate its diagrams in docs/diataxis/reference/diagrams/. It covers the busy registry, the Job id check, the Autoplay holder, stop, reset, delete, the active pointer and the Game settings write. Use after a change to src/application/generation/gate.rs, src/application/pipeline/job.rs, src/application/autoplay/driver.rs, src/application/games/catalogue.rs or src/application/games/active.rs, or to a gate sentence of docs/specs/ or docs/diataxis/reference/game_flow.md."
 ---
 
 # Verify the gate
@@ -20,7 +20,7 @@ The gate lets one holder at a time write the records of a Game. A holder is a Jo
 
 ## A change the model does not describe
 
-A listed function can change in a way that the model has no step for. Examples are the values that `GameCatalogue::create_game` and `reset` put into the new Game. Read `model/VerifyGate.tla` and the action table of *The model*. If the changed lines touch none of what the model describes (the busy registry, the Job id check, the Autoplay holder, a stop, a reset or a delete, the active pointer, the config write), do not run `check.py`. It checks the model, not the code, and the model did not change, so a pass proves nothing. Run `python scripts/verify_coverage.py record --function <name>` for each changed function, and state the judgement in the report: which lines changed and why the model has no step for them. When one changed line touches a modelled step, or you cannot tell, take the full path (*Update the model after a code change*).
+A listed function can change in a way that the model has no step for. Examples are the values that `GameCatalogue::create_game` and `reset` put into the new Game. Read `model/VerifyGate.tla` and the action table of *The model*. If the changed lines touch none of what the model describes (the busy registry, the Job id check, the Autoplay holder, a stop, a reset or a delete, the active pointer, the Game settings write), do not run `check.py`. It checks the model, not the code, and the model did not change, so a pass proves nothing. Run `python scripts/verify_coverage.py record --function <name>` for each changed function, and state the judgement in the report: which lines changed and why the model has no step for them. When one changed line touches a modelled step, or you cannot tell, take the full path (*Update the model after a code change*).
 
 ## Run it
 
@@ -92,7 +92,7 @@ For the upkeep after changes that skipped this skill (merges, many commits), use
 | `YouSwitchTheGame`, `TheSwitchSetsThePointer` | `GameCatalogue::switch_game`: `ActiveGame::lock` and the Game read, then `PointerHold::set` (the touch and the move) |
 | `YouEditAMessage` | `GameWriter::edit` |
 | `YouSwitchOrDeleteASwipe` | `GameWriter::switch_swipe`, `GameWriter::delete_last`, with `clear_failure_and_put_dock` |
-| `YouChangeTheConfig` | `GameWriter::save_game_settings` (from `GameCatalogue::write_game_settings`) |
+| `YouSaveTheGameSettings` | `GameWriter::save_game_settings` (from `GameCatalogue::write_game_settings`) |
 | `AJobStartsAGeneration` | `Job::run_step` and `JobWriter::step` before the narrator call; for the first generation of an Action, also `JobWriter::save_input`; when Messages that the story memory does not cover are outside the history (the `cuts` parameter of the action: a history cut, not the ghost variable `cut` of a stop), also the first `JobWriter::step(Step::WritingStoryMemory)` hold of `Job::run_writer_calls` |
 | `TheMemoryWriterAnswers`, `TheMemoryWriterFails` | one story memory writer call of `Job::run_writer_calls`, outside every hold. A failed call ends the run of writer calls: the Job keeps the earlier memory entries and goes on. A Narration Connection that `Job::story_memory_call` cannot read makes no writer call and no `WritingStoryMemory` hold: it is the branch of `AJobStartsAGeneration` where `cuts` is false |
 | `TheNextMemoryCallStarts` | the `JobWriter::step(Step::WritingStoryMemory)` hold before each later writer call of `Job::run_writer_calls`. A cut can need several writer calls, one after the other |
@@ -129,7 +129,7 @@ Every write of a Job goes through `Own(j)`, the job id check of `JobWriter::hold
 | `NextJobKeepsHolder` | dashboard.md 39.5: "the story log holds the Input and the Narration of the second Job" | `job-drop-without-id-check` |
 | `RunHoldsItsGame` | autoplay.md: "The run holds its Game from its start until it ends, also between two Jobs."; 41.17; 41.27 | `job-drop-removes-the-run`, `run-end-without-run-check` |
 | `StoppedRunStartsNoJob` | autoplay.md 41.6: "And no further Job of the run starts"; 41.26 | `accept-without-run-check` |
-| `RunRefusesConfig` | autoplay.md 41.12: "While a run holds the Game, the Game settings writes are refused and the Game settings stay" | `config-write-during-a-run` |
+| `RunRefusesGameSettings` | autoplay.md 41.12: "While a run holds the Game, a Save of the Game settings is refused and the Game settings stay" | `settings-write-during-a-run` |
 | `RunEndReasons` | autoplay.md: "A run ends for one of these reasons: ..."; story_memory.md 46.5: "a model whose story memory writer call fails ... Then the Narration is saved"; story_memory.md 46.22: "Then the Narration is saved And the Game is idle" | `moved-job-ends-as-failure`, `memory-writer-failure-fails-the-job`, `write-ahead-call-failure-fails-the-job`, `write-ahead-save-failure-fails-the-job`, `write-ahead-read-failure-fails-the-job` |
 | `BudgetBound` | autoplay.md: "The **budget** is the number of cycles" | `budget-checked-too-late` |
 | `RunFailureLineStays` | autoplay.md 41.4 and 41.23: "the status display answers with the failure line" | `not-accepted-without-failure-line` |
@@ -144,10 +144,10 @@ TLC stops at the first break, so each mutant names the rules that can break firs
 
 | Config | Scope |
 |---|---|
-| `jobs` | 1 Game, 2 plain Jobs (Action or Options), stop, reset, the story writes, the config write |
-| `runs` | 1 Game, 1 run with a budget of 2 cycles, stop, the story writes, the config write |
+| `jobs` | 1 Game, 2 plain Jobs (Action or Options), stop, reset, the story writes, the Game settings write |
+| `runs` | 1 Game, 1 run with a budget of 2 cycles, stop, the story writes, the Game settings write |
 | `two-runs` | 1 Game, 2 runs with a budget of 1 cycle, stop |
-| `run-and-jobs` | 1 Game, 1 run and plain Jobs, 2 Jobs in all, stop, the story writes, the config write |
+| `run-and-jobs` | 1 Game, 1 run and plain Jobs, 2 Jobs in all, stop, the story writes, the Game settings write |
 | `games` | 2 Games, 1 plain Job, reset, delete, a switch of the active Game |
 | `games-run` | 2 Games, 1 run, reset, delete, a switch of the active Game |
 | `delete-race` | 2 Games and no Job: delete, switch, create, reset, each under the outer lock |
@@ -163,7 +163,7 @@ The model leaves out:
 - That a stopped Job makes no further model call. `TheNextMemoryCallStarts`, `TheNarrationStepReturns` and `TheNextWriteAheadCallStarts` end a Job that a stop cut during a story memory writer call, before its next model call. No spec sentence promises this, and each later write checks the Job id, so no rule reads it and no mutant can remove it.
 - That a Job always ends (actions.md I.1). TLC checks that no state is stuck, but no rule checks that each Job reaches its end.
 - The story content. The model keeps only the type of the last Message, which is what `AutoplayRun::decide` and the plan read. So no rule counts the writes of one Swipe state.
-- The config. The model keeps no config variable, so `YouChangeTheConfig` changes no variable. It is a step that changes nothing, and TLC finds no new state for it. The same holds for `YouEditAMessage`, which writes only the story content. Both actions stay in the model for their guard: the busy check (`BusyRefusesStory`) and the refusal during a run (`RunRefusesConfig`). The one write of a story action that the model keeps is the clear of the failure line and of the Options failure in `YouSwitchOrDeleteASwipe` (`SwipeClearsFailures`).
+- The Game settings. The model keeps no Game settings variable, so `YouSaveTheGameSettings` changes no variable. It is a step that changes nothing, and TLC finds no new state for it. The same holds for `YouEditAMessage`, which writes only the story content. Both actions stay in the model for their guard: the busy check (`BusyRefusesStory`) and the refusal during a run (`RunRefusesGameSettings`). The one write of a story action that the model keeps is the clear of the failure line and of the Options failure in `YouSwitchOrDeleteASwipe` (`SwipeClearsFailures`).
 - A restart of the server. The busy registry lives in memory only, so a restart loses every holder.
 
 The model has the branch of `accept_for_autoplay` that answers `NotAccepted::StillThinking`, where the run's own Job is in flight. TLC never reaches it, as the code comment says.

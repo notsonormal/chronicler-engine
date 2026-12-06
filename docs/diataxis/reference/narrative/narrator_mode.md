@@ -20,7 +20,7 @@ The system preset of each mode has its own role, instructions and output format.
 
 ## Posture
 
-Posture is the per-game narration stance: narrative perspective and narrative tense. A mode switch is a separate write. Posture lives on the World template. A create copies it into the Game. The player can edit it per game.
+Posture is the per-game narration stance: narrative perspective and narrative tense. Posture lives on the World template. A create without Game settings copies it into the Game. One Save of the Game settings writes the Narrator Mode, the Perspective, the Tense and the presets together.
 
 ## Preset Selection
 
@@ -28,7 +28,7 @@ Two mechanisms decide which prompt presets a mode uses:
 
 | Mechanism | Question it answers | Where it lives |
 |---|---|---|
-| Mode preset registry | Which preset is the *default* for a mode. A create and a mode switch read it. | Settings (one JSON list of per-mode bundles) |
+| Mode preset registry | Which preset is the *default* for a mode. A create without Game settings and the render of the Game settings form read it. | Settings (one JSON list of per-mode bundles) |
 | Allowed modes | Which modes may *select* a preset at all | Each preset carries its own `allowed_modes` list |
 
-Allowed modes gate only the selection surfaces: the preset picker and activation. The narrate path uses the preset ids a Game already stores as they are.
+The preset selects of the Game settings form hide the presets that the Mode does not allow. A create or a Save refuses a preset that the Mode does not allow. The narrate path uses the preset ids a Game already stores as they are.

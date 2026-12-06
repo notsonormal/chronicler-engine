@@ -3,7 +3,9 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 
 use chronicler_engine::adapters::driving::http::AppState;
-use chronicler_engine::domain::model::game::{Game, GameId, PresetSelection};
+use chronicler_engine::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
+use chronicler_engine::domain::model::prompt_preset::PresetType;
+use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::world::WorldCard;
@@ -163,10 +165,6 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
     assert!(created.status().is_success(), "the Game should be created");
     let id = active_game_of(&state);
 
-    state
-        .game_catalogue
-        .rename_game(id.0, "The Long Road")
-        .expect("rename");
     for preset in [
         TestPromptPreset::system("system_custom", "Custom System"),
         TestPromptPreset::quantifier("quantifier_custom", "Custom Quantifier"),
@@ -178,27 +176,27 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
             .save_preset(&preset)
             .expect("save a custom preset");
     }
+    let mode_default_system_preset_id =
+        default_preset_id(PresetType::System, NarratorMode::InteractiveFiction);
     state
         .game_catalogue
-        .switch_mode(id.0, NarratorMode::InteractiveFiction)
-        .expect("switch the mode");
-    state
-        .game_catalogue
-        .set_posture(id.0, NarrativePerspective::Second, NarrativeTense::Present)
-        .expect("set the posture");
-    let mode_default_system_preset_id = game_of(&state, id).active_system_prompt_preset_id;
-    state
-        .game_catalogue
-        .set_preset_selection(
+        .save_game_settings(
             id.0,
-            PresetSelection::new(
-                "system_custom".to_string(),
-                "quantifier_custom".to_string(),
-                "impersonate_custom".to_string(),
-                "options_custom".to_string(),
-            ),
+            "The Long Road",
+            GameSettings {
+                narrator_mode: NarratorMode::InteractiveFiction,
+                narrative_perspective: NarrativePerspective::Second,
+                narrative_tense: NarrativeTense::Present,
+                presets: PresetSelection::new(
+                    "system_custom",
+                    "quantifier_custom",
+                    "impersonate_custom",
+                    "options_custom",
+                ),
+                options_always_on: true,
+            },
         )
-        .expect("select the custom presets");
+        .expect("save the Game settings");
     let before = game_of(&state, id);
     assert_ne!(before.narrator_mode, world.narrator_mode, "test setup");
     assert_ne!(before.narrative_tense, world.narrative_tense, "test setup");

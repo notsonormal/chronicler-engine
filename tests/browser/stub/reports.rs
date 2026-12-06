@@ -139,8 +139,8 @@ async fn check_the_close_control_of_the_notice_hides_it(
     );
 }
 
-async fn save_rename_dialog(page: &playwright_rs::Page) {
-    page.locator("#edit-dialog .game-rename-form form button[type=submit]")
+async fn save_game_settings_dialog(page: &playwright_rs::Page) {
+    page.locator("#edit-dialog .game-settings-form form button[type=submit]")
         .await
         .click(None)
         .await
@@ -172,12 +172,12 @@ async fn check_a_dialog_form_that_the_engine_refuses_reports_in_the_notice_and_s
     start_current(&page).await;
     open_section(&page, "games", ".games-panel").await;
     assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
-    stub.games_handle().set_rename_refused(true);
-    save_rename_dialog(&page).await;
+    stub.games_handle().set_game_settings_saves_refused(true);
+    save_game_settings_dialog(&page).await;
 
     assert_reported_in_the_notice(
         &page,
-        "The Game is busy, so the Game was not renamed.",
+        "The Game is busy, so the Game settings were not saved.",
         "Still thinking...",
         "a refused dialog form",
     )
@@ -188,7 +188,7 @@ async fn check_a_dialog_form_that_the_engine_refuses_reports_in_the_notice_and_s
     );
     assert_eq!(
         dialog_status(&page).await,
-        "The Game is busy, so the Game was not renamed.",
+        "The Game is busy, so the Game settings were not saved.",
         "the dialog repeats the summary in its status line"
     );
     assert_eq!(
@@ -470,13 +470,14 @@ async fn check_no_answer_raises_the_banner_and_no_slot_or_notice_holds_a_report(
     assert_unreachable_and_nothing_else(&page, "a row button").await;
     restart_and_wait_for_the_banner_to_clear(&page, &lifecycle, "a row button").await;
 
-    open_section(&page, "games", ".games-panel").await;
+    open_section(&page, "settings", ".settings-panel").await;
     let lifecycle = stop_engine(&stub).await;
     eval_string(
         &page,
         r#"() => {
-            const select = document.querySelector('#game-posture-controls select[name="narrative_tense"]');
-            select.value = 'present';
+            const select = document.getElementById('role-select-quantifier');
+            const other = Array.from(select.options).find((option) => option.value !== select.value);
+            select.value = other.value;
             select.dispatchEvent(new Event('change', { bubbles: true }));
             return '';
         }"#,
@@ -485,9 +486,11 @@ async fn check_no_answer_raises_the_banner_and_no_slot_or_notice_holds_a_report(
     assert_unreachable_and_nothing_else(&page, "a save-on-change select").await;
     restart_and_wait_for_the_banner_to_clear(&page, &lifecycle, "a save-on-change select").await;
 
+    open_section(&page, "games", ".games-panel").await;
+
     assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
     let lifecycle = stop_engine(&stub).await;
-    save_rename_dialog(&page).await;
+    save_game_settings_dialog(&page).await;
     assert_unreachable_and_nothing_else(&page, "a dialog form").await;
     assert!(dialog_is_open(&page).await, "the dialog stays open");
     assert!(

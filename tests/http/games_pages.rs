@@ -1,16 +1,22 @@
 use axum::http::StatusCode;
 
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
+use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::test_support::{seed_game_row, test_new_game, TestAppBuilder};
 
+use crate::support::http_fixtures::rename_body;
 use crate::support::http_requests::{fetch_answer, post_form};
 use crate::test_utils::{panel_section_html_slice, part_of_screen};
 
 const PAGE_SIZE: usize = 50;
 
-/// An app with an active Game and `saved` more Games named "Saga 01", "Saga 02", ...
-/// The oldest is "Saga 01": each row is written after the one before it.
+/// The oldest saved Game is "Saga 01": each row is written after the one before it.
 fn app_with_saved_games(saved: usize) -> (axum::Router, Vec<u64>) {
+    let (state, ids) = state_with_saved_games(saved);
+    (build_router(state), ids)
+}
+
+fn state_with_saved_games(saved: usize) -> (AppState, Vec<u64>) {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
     let active = state
         .game_catalogue
@@ -32,7 +38,7 @@ fn app_with_saved_games(saved: usize) -> (axum::Router, Vec<u64>) {
             .0
         })
         .collect();
-    (build_router(state), ids)
+    (state, ids)
 }
 
 fn games_part(screen: &str) -> &str {
@@ -51,7 +57,6 @@ fn saved_names(part: &str) -> Vec<String> {
         .collect()
 }
 
-/// The opening tag of the first element whose class list holds `class`.
 fn tag_with_class<'a>(html: &'a str, class: &str) -> &'a str {
     let at = html
         .find(class)
@@ -141,7 +146,8 @@ async fn test_the_last_page_lists_the_games_that_remain_and_offers_the_previous_
 // [docs/specs/games.md] SCENARIO: 20.43
 #[tokio::test]
 async fn test_a_game_moves_to_the_first_page_when_a_write_updates_it() {
-    let (app, ids) = app_with_saved_games(PAGE_SIZE + 1);
+    let (state, ids) = state_with_saved_games(PAGE_SIZE + 1);
+    let app = build_router(state.clone());
     let oldest = ids[0];
     assert_eq!(
         saved_names(&games_page(&app, "&games_page=2").await),
@@ -150,8 +156,8 @@ async fn test_a_game_moves_to_the_first_page_when_a_write_updates_it() {
 
     let response = post_form(
         &app,
-        &format!("/games/{oldest}/rename"),
-        "display_name=Renamed+Oldest",
+        &format!("/games/{oldest}/settings"),
+        &rename_body(&state, oldest, "Renamed Oldest"),
     )
     .await;
     assert_eq!(response.status(), StatusCode::OK);

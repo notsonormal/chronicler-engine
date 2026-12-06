@@ -93,7 +93,6 @@ impl StubChangesHandle {
             .unwrap_or(0)
     }
 
-    /// The parts that each `GET /screen` named, in arrival order.
     pub fn screen_requests(&self) -> Vec<Vec<String>> {
         self.state
             .screen_requests
@@ -124,32 +123,22 @@ pub struct StubGamesHandle {
 }
 
 impl StubGamesHandle {
-    /// The Game posture save fails until armed, so the tests that drive a failed
-    /// save keep their outcome.
-    pub fn set_posture_saves_succeed(&self, succeeds: bool) {
+    pub fn set_game_settings_saves_failing(&self, failing: bool) {
         self.state
             .games
             .lock()
             .expect("stub games lock poisoned")
-            .posture_saves_succeed = succeeds;
+            .settings_saves_failing = failing;
     }
 
-    pub fn set_rename_failing(&self, failing: bool) {
+    /// The Save of the Game settings answers 409, as when an Autoplay run starts while
+    /// the dialog is open.
+    pub fn set_game_settings_saves_refused(&self, refused: bool) {
         self.state
             .games
             .lock()
             .expect("stub games lock poisoned")
-            .rename_failing = failing;
-    }
-
-    /// The engine has no route that refuses a rename, so this is the way to see a page take
-    /// a refusal from a dialog form.
-    pub fn set_rename_refused(&self, refused: bool) {
-        self.state
-            .games
-            .lock()
-            .expect("stub games lock poisoned")
-            .rename_refused = refused;
+            .settings_saves_refused = refused;
     }
 
     /// The saved Games are `count` Games named "Saga 01", "Saga 02", ..., listed in
@@ -299,6 +288,13 @@ impl StubSaveHandle {
         self.state
             .role_saves_keep_stored_value
             .store(keeps, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// A role save answers 500 and the engine keeps the value it had.
+    pub fn set_role_saves_failing(&self, failing: bool) {
+        self.state
+            .role_saves_failing
+            .store(failing, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// A role save commits and moves its number at once, but its answer waits

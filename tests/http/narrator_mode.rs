@@ -2,13 +2,18 @@ use chronicler_engine::test_support::active_game_of;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::application::ports::llm_provider::AGENT_NARRATOR;
 use chronicler_engine::domain::model::state::message_types::MessageType;
-use chronicler_engine::test_support::{sent_system_text, sent_user_text, ScriptedModel, TestMap};
+use chronicler_engine::test_support::{
+    sent_system_text, sent_user_text, set_game_settings_row, ScriptedModel, TestMap,
+    TestPromptPreset,
+};
+use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
+use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
+use chronicler_engine::domain::model::settings::{NarrativePerspective, NarratorMode};
+use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 
 use crate::support::app_wiring::app_with_script;
-use crate::support::http_fixtures::{if_world, story_of};
-use crate::support::http_requests::{
-    assert_answers_nothing, post_action, post_form, wait_settled, fetch_part,
-};
+use crate::support::http_fixtures::{active_game, game_settings_body, if_world, story_of};
+use crate::support::http_requests::{post_action, post_form, wait_settled};
 
 fn narrator_prompts(state: &AppState) -> Vec<(String, String)> {
     state
@@ -86,12 +91,15 @@ async fn test_if_world_game_inherits_posture_and_bundle_http() {
 // [docs/specs/narrator_mode.md] SCENARIO: 23.2
 #[tokio::test]
 async fn test_mode_switch_retargets_system_preset_http() {
-    let (app, state, _storage) = app_with_script(
+    let (app, state, storage) = app_with_script(
         ScriptedModel::new()
             .turn("You look around.")
             .turn("You look around again."),
     );
     let game_id = active_game_of(&state);
+    let mut game = active_game(&state);
+    game.narrative_perspective = NarrativePerspective::Second;
+    set_game_settings_row(&storage, &game);
 
     let resp = post_action(&app, "look").await;
     assert!(resp.status().is_success());
@@ -104,109 +112,63 @@ async fn test_mode_switch_retargets_system_preset_http() {
         "the Novel game must narrate with the Novel preset before the switch"
     );
 
+    let novel_game = active_game(&state);
+    let interactive = NarratorMode::InteractiveFiction;
+    let preset = |preset_type| default_preset_id(preset_type, interactive).to_string();
+    // A System preset of Interactive Fiction that is not its default, and the Perspective
+    // that is not its default either: only a narration that reads the Game's own values
+    // carries them.
+    state
+        .prompt_preset_service
+        .save_preset(&PromptPreset {
+            allowed_modes: vec![interactive],
+            writing_style: Some(
+                "{{narrative_perspective}}-person limited perspective.".to_string(),
+            ),
+            ..TestPromptPreset::system("saved_if_system", "Saved interactive fiction narrator")
+        })
+        .expect("test setup: the System preset saves");
+    let switched = GameSettings {
+        narrator_mode: interactive,
+        narrative_perspective: NarrativePerspective::Third,
+        presets: PresetSelection {
+            system_id: "saved_if_system".to_string(),
+            quantifier_id: preset(PresetType::Quantifier),
+            impersonate_id: preset(PresetType::Impersonate),
+            ..GameSettings::of_game(&novel_game).presets
+        },
+        ..GameSettings::of_game(&novel_game)
+    };
     let resp = post_form(
         &app,
-        &format!("/games/{game_id}/mode"),
-        "narrator_mode=interactive_fiction",
+        &format!("/games/{game_id}/settings"),
+        &game_settings_body(&novel_game.display_name, &switched),
     )
     .await;
-    assert!(resp.status().is_success(), "mode switch should succeed");
+    assert!(resp.status().is_success(), "the Save should succeed");
 
     let resp = post_action(&app, "look").await;
     assert!(resp.status().is_success());
     assert!(wait_settled(&state, 1000).await);
 
-    let (last_system, _) = narrator_prompts(&state)
+    let (last_system, last_user) = narrator_prompts(&state)
         .pop()
         .expect("the switched-mode narration must record a prompt");
     assert!(
-        last_system.contains(if_prompt_marker()),
-        "the switched game must narrate with the IF preset: {last_system}"
+        last_system.contains("Saved interactive fiction narrator"),
+        "the switched game must narrate with the saved System preset: {last_system}"
+    );
+    assert!(
+        !last_system.contains(if_prompt_marker()),
+        "the default System preset of Interactive Fiction is not the saved one: {last_system}"
     );
     assert!(
         !last_system.contains(novel_prompt_marker()),
         "the Novel preset must be gone after the switch: {last_system}"
     );
-}
-
-// [docs/specs/narrator_mode.md] SCENARIO: 23.3
-#[tokio::test]
-async fn test_mode_switch_renders_if_bundle_and_nudges_perspective_http() {
-    let (app, state, _storage) = app_with_script(ScriptedModel::new().turn("You look around."));
-    let game_id = active_game_of(&state);
-
-    let resp = post_form(
-        &app,
-        &format!("/games/{game_id}/mode"),
-        "narrator_mode=interactive_fiction",
-    )
-    .await;
-    assert_answers_nothing(resp).await;
-    let html = fetch_part(&app, "games").await;
     assert!(
-        html.contains(r#"value="second" selected"#),
-        "the nudge must select second person: {html}"
-    );
-    assert!(
-        html.contains(r#"value="system_if_default" selected"#),
-        "the system preset picker must show the IF bundle preset: {html}"
-    );
-
-    let resp = post_action(&app, "look").await;
-    assert!(resp.status().is_success());
-    assert!(wait_settled(&state, 1000).await);
-    let (last_system, last_user) = narrator_prompts(&state)
-        .pop()
-        .expect("the post-switch narration must record a prompt");
-    assert!(
-        last_system.contains(if_prompt_marker()),
-        "the post-switch narration must use the IF preset: {last_system}"
-    );
-    assert!(
-        last_user.contains("second-person limited perspective"),
-        "the nudged perspective must reach the prompt: {last_user}"
-    );
-}
-
-// [docs/specs/narrator_mode.md] SCENARIO: 23.4
-#[tokio::test]
-async fn test_deliberate_perspective_survives_mode_switch_http() {
-    let (app, state, _storage) = app_with_script(ScriptedModel::new().turn("You look around."));
-    let game_id = active_game_of(&state);
-
-    let resp = post_form(
-        &app,
-        &format!("/games/{game_id}/posture"),
-        "narrative_perspective=second&narrative_tense=past",
-    )
-    .await;
-    assert!(
-        resp.status().is_success(),
-        "posture auto-save should succeed"
-    );
-
-    let resp = post_form(
-        &app,
-        &format!("/games/{game_id}/mode"),
-        "narrator_mode=interactive_fiction",
-    )
-    .await;
-    assert!(resp.status().is_success());
-    let html = fetch_part(&app, "games").await;
-    assert!(
-        html.contains(r#"value="second" selected"#),
-        "the deliberate perspective must survive the switch: {html}"
-    );
-
-    let resp = post_action(&app, "look").await;
-    assert!(resp.status().is_success());
-    assert!(wait_settled(&state, 1000).await);
-    let (_, last_user) = narrator_prompts(&state)
-        .pop()
-        .expect("the post-switch narration must record a prompt");
-    assert!(
-        last_user.contains("second-person limited perspective"),
-        "the prompt must still resolve to the deliberate perspective: {last_user}"
+        last_user.contains("third-person limited perspective"),
+        "the saved perspective must reach the prompt: {last_user}"
     );
 }
 

@@ -185,7 +185,7 @@ pub async fn open_worlds_tab(page: &playwright_rs::Page) {
 
 pub async fn open_games_tab(page: &playwright_rs::Page) {
     open_tab(page, "games", ".games-panel").await;
-    wait_until_visible(page, "#game-posture-controls", Duration::from_millis(5000)).await;
+    wait_until_visible(page, "#game-new-open", Duration::from_millis(5000)).await;
 }
 
 pub async fn open_prompt_presets_tab(page: &playwright_rs::Page) {
@@ -255,8 +255,7 @@ pub async fn select_option_and_await_saved(
     );
 }
 
-/// Click a control that closes the edit dialog in the browser, and wait until the
-/// dialog is closed. Closing sends no request, so no htmx settle follows.
+/// Closing sends no request, so no htmx settle follows.
 pub async fn click_and_close_dialog(page: &playwright_rs::Page, selector: &str) {
     page.locator(selector)
         .await
@@ -437,8 +436,7 @@ pub async fn read_error_disclosure(
     .unwrap()
 }
 
-/// Waits until `selector` shows an error disclosure. `shows` is the failure
-/// message of the wait.
+/// `shows` is the failure message of the wait.
 pub async fn wait_for_error_disclosure(page: &playwright_rs::Page, selector: &str, shows: &str) {
     assert!(
         wait_for_condition_async(

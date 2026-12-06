@@ -9,8 +9,7 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride, Tx
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::change::{ChangeKind, EngineKind, GameKind};
-use chronicler_engine::domain::model::game::{GameId, GameSettings};
-use chronicler_engine::domain::model::settings::NarratorMode;
+use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
     active_game_of, empty_sqlite_storage, tx_token, ScriptedModel, TestAppBuilder, TestMap,
@@ -19,7 +18,7 @@ use chronicler_engine::domain::model::message::{Maker, Swipe, SwipeAt};
 
 use crate::support::app_wiring::{app_with_model, app_with_script, two_game_app};
 use crate::support::http_fixtures::{
-    active_game, append_narrations, create_game_from, game_settings_body, story_of, world_form_body,
+    append_narrations, create_game_from, rename_body, story_of, world_form_body,
 };
 use crate::support::http_requests::{
     post_action, post_form, post_on_last_message, response_body, wait_for_jobs, wait_settled,
@@ -191,8 +190,8 @@ async fn test_the_server_id_is_the_same_in_one_server_and_differs_between_two() 
     let first = fetch_changes(&app).await;
     let rename = post_form(
         &app,
-        &format!("/games/{}/rename", active_game_of(&state).0),
-        "display_name=Renamed",
+        &format!("/games/{}/settings", active_game_of(&state).0),
+        &rename_body(&state, active_game_of(&state).0, "Renamed"),
     )
     .await;
     assert_eq!(rename.status(), StatusCode::OK);
@@ -246,35 +245,18 @@ async fn test_a_read_moves_no_number() {
 // [docs/specs/changes.md] SCENARIO: 43.4
 #[tokio::test]
 async fn test_a_save_of_a_game_moves_the_games_list_only() {
-    for row in ["rename", "posture", "mode", "presets", "settings", "delete"] {
+    for row in ["active settings", "second settings", "delete"] {
         let (app, state, _storage, second) = two_game_app();
         let active = active_game_of(&state).0;
-        let mode = active_game(&state).narrator_mode;
         let (uri, body) = match row {
-            "rename" => (format!("/games/{active}/rename"), "display_name=Renamed".to_string()),
-            "posture" => (
-                format!("/games/{active}/posture"),
-                "narrative_perspective=second&narrative_tense=past".to_string(),
+            "active settings" => (
+                format!("/games/{active}/settings"),
+                rename_body(&state, active, "Renamed"),
             ),
-            "mode" => (
-                format!("/games/{active}/mode"),
-                match mode {
-                    NarratorMode::Novel => "narrator_mode=interactive_fiction",
-                    NarratorMode::InteractiveFiction => "narrator_mode=novel",
-                }
-                .to_string(),
+            "second settings" => (
+                format!("/games/{second}/settings"),
+                rename_body(&state, second, "Renamed"),
             ),
-            "presets" => (
-                format!("/games/{active}/presets"),
-                "system_preset_id=system_default&quantifier_preset_id=quantifier_default&impersonate_preset_id=impersonate_default&options_preset_id=options_default".to_string(),
-            ),
-            "settings" => {
-                let game = active_game(&state);
-                (
-                    format!("/games/{active}/settings"),
-                    game_settings_body("Renamed", &GameSettings::of_game(&game)),
-                )
-            }
             _ => (format!("/games/{second}/delete"), String::new()),
         };
         assert_save_moves(&app, &uri, &body, &["games"], row).await;
@@ -520,37 +502,41 @@ async fn test_a_save_that_fails_moves_no_number() {
         };
         let (call, uri, body) = match row {
             "rename" => (
-                StorageCall::UpdateGameDisplayName,
-                format!("/games/{active}/rename"),
-                "display_name=Renamed".to_string(),
+                FailingWrite::Tx(TxWrite::SetGameSettings),
+                format!("/games/{active}/settings"),
+                rename_body(&state, active, "Renamed"),
             ),
             "text check" => (
-                StorageCall::UpdateSettings,
+                FailingWrite::Call(StorageCall::UpdateSettings),
                 "/settings/text-check".to_string(),
                 "check_mode=spell&enable_auto_check=true".to_string(),
             ),
             "preset create" => (
-                StorageCall::SavePreset,
+                FailingWrite::Call(StorageCall::SavePreset),
                 "/prompt-presets".to_string(),
                 "name=Probe&instructions=Probe.&preset_type=system".to_string(),
             ),
             "preset activate" => (
-                StorageCall::UpdateSettings,
+                FailingWrite::Call(StorageCall::UpdateSettings),
                 "/prompt-presets/system_default/activate".to_string(),
                 String::new(),
             ),
             "world create" => (
-                StorageCall::CreateWorld,
+                FailingWrite::Call(StorageCall::CreateWorld),
                 "/worlds".to_string(),
                 world_form_body(&created_world, &TestMap::single_room("start")),
             ),
             _ => (
-                StorageCall::DeleteWorld,
+                FailingWrite::Call(StorageCall::DeleteWorld),
                 "/worlds/test/delete".to_string(),
                 String::new(),
             ),
         };
-        failures.set(call, TestOverride::internal("the write fails"));
+        let failure = TestOverride::internal("the write fails");
+        match call {
+            FailingWrite::Call(call) => failures.set(call, failure),
+            FailingWrite::Tx(write) => failures.set_write(write, failure),
+        }
 
         let before = fetch_changes(&app).await;
         let response = post_form(&app, &uri, &body).await;
@@ -561,6 +547,11 @@ async fn test_a_save_that_fails_moves_no_number() {
         );
         assert_moved(&before, &fetch_changes(&app).await, &[], row);
     }
+}
+
+enum FailingWrite {
+    Call(StorageCall),
+    Tx(TxWrite),
 }
 
 // [docs/specs/changes.md] SCENARIO: 43.10
@@ -810,8 +801,8 @@ async fn test_the_revision_goes_up_with_every_number_that_moves_and_stays_with_n
     for (label, uri, body) in [
         (
             "a rename",
-            format!("/games/{active}/rename"),
-            "display_name=Renamed".to_string(),
+            format!("/games/{active}/settings"),
+            rename_body(&state, active, "Renamed"),
         ),
         ("a reset", "/reset".to_string(), String::new()),
         (

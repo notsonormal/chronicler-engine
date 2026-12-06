@@ -204,29 +204,30 @@ And the `games` part holds no content
 #### Scenario 44.17: A save that fails keeps the dialog open with its typed values
 
 ```gherkin
-Given the rename form of a saved Game is open in the edit dialog, with a changed name
+Given the Game settings form of a saved Game is open in the edit dialog, with a changed name, a changed Narrator Mode, and a changed Quantifier preset and Options preset
 When the client presses Save and the engine answers 500
-Then #notice shows "The Game was not renamed."
+Then #notice shows "The Game settings were not saved."
 And the dialog status line repeats that sentence
 And the dialog is still open with the same form, the changed name and focus
+And the form keeps the changed Narrator Mode, the Perspective that the Mode set, and the changed presets
 ```
 
 #### Scenario 44.18: A control that saves on change goes back to its rendered value when the save fails
 
 ```gherkin
-Given the Tense select of #game-posture-controls shows "past"
-When the client changes it to "present", and the engine answers 500
-Then the Tense select shows "past" again
-And #notice shows "The change was not saved."
+Given the Quantifier role select of the Settings tab shows the stored connection
+When the client changes it to another connection, and the engine answers 500
+Then the select shows the stored connection again
+And #notice shows "The Quantifier was not changed."
 ```
 
 #### Scenario 44.19: A load keeps the notice of a request
 
 ```gherkin
-Given the `games` part is open
+Given the `settings` part is open
 And a failed request shows its report in #notice
 When the revision moves, and the page asks
-Then the `games` part loads
+Then the `settings` part loads
 And #notice still shows the same report
 When the client sends the next request
 Then #notice is hidden
@@ -244,12 +245,12 @@ When the client cancels the dialog
 Then Cancel sent no request
 ```
 
-#### Scenario 44.21: A World form in the dialog survives a Game rename
+#### Scenario 44.21: A World form in the dialog survives a Save of the Game settings
 
 ```gherkin
 Given the `worlds` part is open
 And the World edit form is open in the edit dialog, with a changed name and focus
-When a Game is renamed, so the revision moves, and the page asks
+When the Game settings of a Game are saved, so the revision moves, and the page asks
 Then the form is the same element, with its changed name and focus
 And the `worlds` part loads exactly once
 When the client cancels the dialog
@@ -366,7 +367,7 @@ Then the button shows the new text
 #### Scenario 44.34: The dialog says Saving until the screen shows the save
 
 ```gherkin
-Given the rename form of a saved Game is open in the edit dialog
+Given the Game settings form of a saved Game is open in the edit dialog
 And a screen load is held
 When the client presses Save and the engine accepts the save
 Then the dialog says "Saving…" and stays open
@@ -399,7 +400,7 @@ Then the Text Check sub-tab is the chosen one, although the `settings` part was 
 #### Scenario 44.37: A save that the screen shows late does not close another dialog
 
 ```gherkin
-Given the rename form is open in the edit dialog, and a screen load is held
+Given the Game settings form is open in the edit dialog, and a screen load is held
 When the client presses Save, and the dialog says "Saving…"
 And the client presses Escape, opens the New Game form, and chooses a World and a Persona
 And the held load ends, and the screen shows the save
@@ -409,7 +410,7 @@ Then the New Game dialog is still open, with its form and its choice
 #### Scenario 44.38: A second Save while the dialog says Saving sends no request
 
 ```gherkin
-Given the rename form is open in the edit dialog, and a screen load is held
+Given the Game settings form is open in the edit dialog, and a screen load is held
 When the client presses Save, and the dialog says "Saving…"
 And the client submits the form again, by the Save control and by the keyboard
 Then the engine received the save once
@@ -458,7 +459,7 @@ Then #notice is empty
 #### Scenario 44.42: A restart of the engine before the load of a save closes the dialog
 
 ```gherkin
-Given the rename form is open in the edit dialog, and a screen load is held
+Given the Game settings form is open in the edit dialog, and a screen load is held
 When the client presses Save, and the dialog says "Saving…"
 And the engine restarts with another server id, and the held load ends
 Then the stamp of the page names the new server
@@ -468,7 +469,7 @@ And the dialog closes
 #### Scenario 44.43: A save followed by a failed screen load keeps the dialog at Saving until the next good load
 
 ```gherkin
-Given the rename form is open in the edit dialog, and a screen load is held
+Given the Game settings form is open in the edit dialog, and a screen load is held
 When the client presses Save, and the held load answers with a failure
 Then #notice names GET /screen
 And the dialog says "Saving…" and names the failure, and stays open

@@ -2,8 +2,7 @@
 
 Endpoints:
 - `POST /games`
-- `POST /games/:id/posture`
-- `POST /games/:id/mode`
+- `POST /games/:id/settings`
 - `POST /action`
 
 ## Scenarios
@@ -24,36 +23,18 @@ And the story log contains one Input entry with text "open the door" and at leas
 
 ### Mode switching
 
-#### Scenario 23.2: Switching a Novel game to Interactive Fiction retargets the system preset
+#### Scenario 23.2: A Save that switches a Novel game to Interactive Fiction narrates with the saved System preset and Perspective
 
 ```gherkin
-Given an active game in Novel mode
+Given an active game in Novel mode with perspective "second"
 And a completed narration whose recorded system prompt carries the Novel system preset
-When the client POST /games/{game_id}/mode with narrator_mode="interactive_fiction"
+And a System preset that allows Interactive Fiction and is not the System preset of the Interactive Fiction mode
+When the client POST /games/{game_id}/settings with narrator_mode="interactive_fiction", narrative_perspective="third" and that System preset
 And the client POST /action with command="look"
 And the Game is no longer busy
-Then the new narration's recorded system prompt carries the Interactive Fiction system preset
-And it no longer carries the Novel system preset
-```
-
-#### Scenario 23.3: The mode switch answers nothing, and the Games fragment shows the IF bundle and the nudged perspective
-
-```gherkin
-Given an active game in Novel mode with perspective "third"
-When the client POST /games/{game_id}/mode with narrator_mode="interactive_fiction"
-Then the response status is "200 OK" and its body is empty
-And a GET /screen?parts=games renders the posture controls with narrative_perspective "second" selected (the nudge)
-And the system_preset_id select shows the Interactive Fiction bundle's system preset selected
-And the user messages of the next narration call resolve the perspective macro to "second" (posture macros render into the post-history splice of the last user message, not the system message)
-```
-
-#### Scenario 23.4: A deliberately-set perspective survives a mode switch
-
-```gherkin
-Given an active game in Novel mode whose perspective was set to "second" through the posture auto-save
-When the client POST /games/{game_id}/mode with narrator_mode="interactive_fiction"
-Then a GET /screen?parts=games renders the posture controls with narrative_perspective "second" selected
-And the user messages of the next narration call still resolve the perspective macro to "second"
+Then the new narration's recorded system prompt carries that System preset
+And it carries neither the Novel system preset nor the System preset of the Interactive Fiction mode
+And the user messages of the narration call resolve the perspective macro to "third"
 ```
 
 ### Steering availability

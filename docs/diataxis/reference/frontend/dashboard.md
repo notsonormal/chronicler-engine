@@ -112,7 +112,7 @@ The edit dialog is one modal dialog of the shell (`#edit-dialog`), outside every
 
 - the connection forms (Add and Edit)
 - the Test result of a saved connection
-- the Game Rename and New Game forms
+- the Game settings form, for New Game and for the Game settings of a Game
 - the preset Add, Edit and View forms
 - the World Create and Edit forms with their posture selects
 - the record of an LLM message
@@ -209,8 +209,10 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 - **Settings** — the LLM connections and the role that each one serves (Narrator, Quantifier) on the Connections sub-tab, and the text-check settings on the Text Check sub-tab.
 - **Prompt Presets** — the prompt presets of each type. A card shows a short preview, and the full preset opens in the edit dialog.
 - **Worlds** — the Worlds with a shortened description. The full World opens in the edit dialog.
-- **Games** — the active Game, the New Game control, and the saved Games of every World, in pages. A Game has a stable generated name and a renameable display name.
+- **Games** — the active Game, the New Game control, and the saved Games of every World, in pages. A Game has a stable generated name and a Display name.
 - **LLM Messages** — the record of each LLM call that a role makes, failed calls included. A row shows the header of the call, and the full record opens in the edit dialog.
+
+The server renders the Game settings form with the defaults of each World and each Narrator Mode, and with the Modes that allow each preset. `assets/dashboard-game-settings.js` applies these values to the fields when the World or the Narrator Mode changes. It selects the defaults and hides the presets that the Mode does not allow. It keeps a stored preset that storage lacks as a "(missing)" option.
 
 ## Supported Viewports
 

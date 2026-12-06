@@ -77,11 +77,22 @@ pub fn status_error_message(fragment: &str) -> &str {
     rest.split("</pre>").next().unwrap_or(rest)
 }
 
-fn attribute_value(opening_tag: &str, name: &str) -> Option<String> {
+/// The value of one attribute of an opening tag, with the entities of the
+/// templates decoded.
+pub fn attribute_value(opening_tag: &str, name: &str) -> Option<String> {
     let marker = format!(" {name}=\"");
     let start = opening_tag.find(&marker)? + marker.len();
     let length = opening_tag[start..].find('"')?;
-    Some(opening_tag[start..start + length].to_string())
+    Some(unescape(&opening_tag[start..start + length]))
+}
+
+fn unescape(text: &str) -> String {
+    text.replace("&quot;", "\"")
+        .replace("&#34;", "\"")
+        .replace("&#39;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
 }
 
 fn opening_tag_end(markup: &str) -> usize {

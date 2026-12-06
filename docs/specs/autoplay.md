@@ -3,6 +3,8 @@
 Endpoints:
 - `POST /autoplay` (the start, with the form field `cycles`)
 - `POST /status/reset-busy` (the stop)
+- `POST /games/:id/settings` (the Save of the Game settings, refused while a run holds the Game)
+- `GET /fragment/games/:id/settings` (the Game settings form)
 - `GET /screen?parts=status-display` (the status display)
 
 An Autoplay **run** plays the Persona by itself. It starts ordinary Jobs one after the other: an `/impersonate` Job, then a Continue Job that answers the Input the first one wrote. The run holds its Game from its start until it ends, also between two Jobs. When the budget or an accept that cannot read a record ends the run, that accept lets go of the Game.
@@ -174,22 +176,19 @@ And each response body carries "Still thinking..."
 And the story log is as it was when the pause began
 ```
 
-#### Scenario 41.12: While a run holds the Game, the Game settings writes are refused and the Game settings stay
+#### Scenario 41.12: While a run holds the Game, a Save of the Game settings is refused and the Game settings stay
 
 ```gherkin
 Given a Game with a Display name, a Narrator Mode, a posture and four preset selections
 And a run between its first Job and its second Job
-When the client POST /games/:id/mode with the other mode
-And the client POST /games/:id/posture with another perspective and tense
-And the client POST /games/:id/presets with another system preset
-And the client POST /games/:id/settings with another Display name and the other mode
-Then each response status is 409
-And each response body carries "Still thinking..."
+When the client POST /games/:id/settings with another Display name, another Perspective and Tense, and the other mode
+Then the response status is 409
+And the response body carries "Still thinking..."
 And the Game's Display name and Game settings are as they were
 When the client POST /status/reset-busy
 And the run comes to its next Job
-And the client POST /games/:id/posture with another perspective and tense
-Then the Game's posture is the new one
+And the client POST /games/:id/settings with another Display name, another Perspective and Tense
+Then the Game's Display name, Perspective and Tense are the new ones
 ```
 
 #### Scenario 41.13: The status display answers with the progress while a run holds the Game
@@ -299,16 +298,19 @@ When the client GET /screen?parts=games
 Then the item of the active Game carries a `.run-badge`
 ```
 
-#### Scenario 41.20: While a run holds the Game, its Game settings controls render disabled
+#### Scenario 41.20: While a run holds the Game, its Game settings form renders Save disabled with the reason
 
 ```gherkin
-Given a run that holds the Game before its first Job on the active Game
-When the client GET /screen?parts=games
-Then the Narrator Mode, Perspective, Tense and four preset selects of the active Game carry the `disabled` attribute
+Given a run between its first Job and its second Job on the active Game
+When the client GET /fragment/games/{game_id}/settings
+Then the Save control of the form carries the `disabled` attribute
+And the form shows "An Autoplay run is playing this Game. Stop it to save." (`game-settings-held`)
+And the Display name field and the Game settings fields are not disabled
 
 When the client POST /status/reset-busy
-And the client GET /screen?parts=games
-Then none of those selects carries the `disabled` attribute
+And the client GET /fragment/games/{game_id}/settings
+Then the Save control does not carry the `disabled` attribute
+And the form shows no `game-settings-held` line
 ```
 
 #### Scenario 41.21: A Trigger that fires in an Impersonate Job answers the Input and ends the cycle

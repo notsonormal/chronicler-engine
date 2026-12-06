@@ -34,6 +34,9 @@ pub enum NarratorMode {
 }
 
 impl NarratorMode {
+    /// Every Narrator Mode, in the order the dashboard lists them.
+    pub const ALL: [Self; 2] = [Self::Novel, Self::InteractiveFiction];
+
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Novel => "novel",
@@ -41,8 +44,8 @@ impl NarratorMode {
         }
     }
 
-    /// The label the dashboard renders for this mode: the mode select's option
-    /// text, the allowed-mode checkbox, and the preset badges all derive from it.
+    /// The mode select's option text, the allowed-mode checkbox and the preset badges all
+    /// derive from this label.
     pub fn display_label(&self) -> &'static str {
         match self {
             Self::Novel => "Novel",
@@ -188,14 +191,10 @@ impl Default for ModePresetRegistry {
 }
 
 impl ModePresetRegistry {
-    /// The stored bundle for `mode`, or `None` when the list has no entry for
-    /// it.
     pub fn stored_bundle(&self, mode: NarratorMode) -> Option<&ModePresetBundle> {
         self.0.iter().find(|bundle| bundle.mode == mode)
     }
 
-    /// The bundle for `mode`, or the constructed default when the list has
-    /// no entry for it.
     pub fn bundle_for(&self, mode: NarratorMode) -> ModePresetBundle {
         self.stored_bundle(mode)
             .cloned()

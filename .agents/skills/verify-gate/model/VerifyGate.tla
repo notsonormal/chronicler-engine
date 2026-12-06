@@ -1,7 +1,7 @@
 ---- MODULE VerifyGate ----
 \* The gate of the Chronicler Engine, made from the code: the busy registry, the
 \* Job id check, the Autoplay holder, stop, reset, delete, the active pointer, the
-\* story writes and the config write.
+\* story writes and the Game settings write.
 \*
 \* Each action names the code function it mirrors. One action is one hold of
 \* `BusyRegistry::hold` (src/application/generation/gate.rs), or one step outside
@@ -57,12 +57,12 @@ VARIABLES
   cutRuns,      \* the runs whose holder a stop, a reset or a delete removed
   late,         \* a write of a cut Job landed
   storyBusy,    \* a story write or a Job start landed while the Game had a holder
-  cfgRun,       \* a config write landed while a run held the Game
+  settingsRun,  \* a Game settings write landed while a run held the Game
   badAccept,    \* a cut run accepted a Job
   deletedActive \* a delete removed the active Game
 
 vars == <<exists, fresh, active, pointerBy, holder, failLine, optFail, last, nextJob, nextRun, job, run,
-          pending, cut, cutRuns, late, storyBusy, cfgRun, badAccept, deletedActive>>
+          pending, cut, cutRuns, late, storyBusy, settingsRun, badAccept, deletedActive>>
 
 Idle == [kind |-> "none", job |-> NoJob, run |-> 0, done |-> 0]
 NoJobState == [g |-> 0, run |-> 0, kind |-> "none", pc |-> "idle", gen |-> "first",
@@ -98,7 +98,7 @@ Init ==
   /\ cutRuns = {}
   /\ late = FALSE
   /\ storyBusy = FALSE
-  /\ cfgRun = FALSE
+  /\ settingsRun = FALSE
   /\ badAccept = FALSE
   /\ deletedActive = FALSE
 
@@ -131,7 +131,7 @@ Moved(j) == job' = [job EXCEPT ![j] = Done(@, "moved")]
 TakePointer(who) == pointerBy = "none" /\ pointerBy' = who
 DropPointer(who) == pointerBy' = IF pointerBy = who THEN "none" ELSE pointerBy
 
-GhostsSame == UNCHANGED <<cut, cutRuns, late, storyBusy, cfgRun, badAccept, deletedActive>>
+GhostsSame == UNCHANGED <<cut, cutRuns, late, storyBusy, settingsRun, badAccept, deletedActive>>
 JobSide == UNCHANGED <<exists, fresh, active, pointerBy, pending, nextRun, run>>
 
 -----------------------------------------------------------------------------
@@ -154,7 +154,7 @@ YouStartAJob(g, k) ==
                   !.opt = IF k = "options" THEN "ondemand" ELSE "after"]]
   /\ nextJob' = nextJob + 1
   /\ UNCHANGED <<exists, fresh, active, pointerBy, optFail, last, nextRun, run, pending,
-                 cut, cutRuns, late, cfgRun, badAccept, deletedActive>>
+                 cut, cutRuns, late, settingsRun, badAccept, deletedActive>>
 
 \* `GameWriter::accept`, the branch where the story read or a record check fails:
 \* `not_accepted_with_failure` writes the failure line, and no entry is made.
@@ -178,7 +178,7 @@ YouStartAutoplay(g) ==
   /\ run' = [run EXCEPT ![nextRun] = [NoRunState EXCEPT !.g = g, !.pc = "accept"]]
   /\ nextRun' = nextRun + 1
   /\ UNCHANGED <<exists, fresh, active, pointerBy, failLine, optFail, last, nextJob, job, pending,
-                 cut, cutRuns, late, cfgRun, badAccept, deletedActive>>
+                 cut, cutRuns, late, settingsRun, badAccept, deletedActive>>
 
 \* `GameWriter::stop`: the dock read goes first, then the holder goes, and one
 \* transaction clears the failure line and the Options failure.
@@ -191,7 +191,7 @@ YouPressStop(g) ==
   /\ optFail' = [optFail EXCEPT ![g] = 0]
   /\ CutOf(g)
   /\ UNCHANGED <<exists, fresh, active, pointerBy, last, nextJob, nextRun, job, run, pending,
-                 late, storyBusy, cfgRun, badAccept, deletedActive>>
+                 late, storyBusy, settingsRun, badAccept, deletedActive>>
 
 \* `GameCatalogue::reset`: it takes the outer lock, then `GameWriter::replace` in one
 \* hold creates the new Game, removes the old holder and deletes the old Game.
@@ -208,7 +208,7 @@ YouResetTheGame(n) ==
        /\ CutOf(g)
   /\ pending' = [pending EXCEPT !.reset = n]
   /\ UNCHANGED <<active, failLine, optFail, last, nextJob, nextRun, job, run,
-                 late, storyBusy, cfgRun, badAccept, deletedActive>>
+                 late, storyBusy, settingsRun, badAccept, deletedActive>>
 
 \* `GameCatalogue::reset`, its last line: `PointerHold::set_new`, then the lock drops.
 TheResetMovesThePointer ==
@@ -265,7 +265,7 @@ TheDeleteRemovesTheGame(g) ==
   /\ DropPointer("delete")
   /\ pending' = [pending EXCEPT !.delete = @ \ {g}]
   /\ UNCHANGED <<fresh, active, failLine, optFail, last, nextJob, nextRun, job, run,
-                 late, storyBusy, cfgRun, badAccept>>
+                 late, storyBusy, settingsRun, badAccept>>
 
 \* `GameCatalogue::switch_game`, its first lines: it takes the outer lock, then reads the
 \* Game. A Game that is not found, or that is already active, changes nothing.
@@ -298,7 +298,7 @@ YouEditAMessage(g) ==
   /\ holder[g].kind = "none"                         \* `require_idle`
   /\ storyBusy' = (storyBusy \/ holder[g].kind # "none")
   /\ UNCHANGED <<exists, fresh, active, pointerBy, holder, failLine, optFail, last, nextJob, nextRun,
-                 job, run, pending, cut, cutRuns, late, cfgRun, badAccept, deletedActive>>
+                 job, run, pending, cut, cutRuns, late, settingsRun, badAccept, deletedActive>>
 
 \* `GameWriter::switch_swipe` and `GameWriter::delete_last`: the busy check, the
 \* write, and `clear_failure_and_put_dock` (the failure line and the Options failure go).
@@ -310,16 +310,16 @@ YouSwitchOrDeleteASwipe(g) ==
   /\ failLine' = [failLine EXCEPT ![g] = 0]
   /\ optFail' = [optFail EXCEPT ![g] = 0]
   /\ UNCHANGED <<exists, fresh, active, pointerBy, holder, last, nextJob, nextRun, job, run, pending,
-                 cut, cutRuns, late, cfgRun, badAccept, deletedActive>>
+                 cut, cutRuns, late, settingsRun, badAccept, deletedActive>>
 
-\* `GameWriter::save_game_settings` (catalogue.rs `set_posture`, `switch_mode`,
-\* `set_preset_selection`, `save_game_settings`): refused while an Autoplay run holds the Game. On an idle
-\* Game it changes no variable, because the model leaves out the config (SKILL.md, Scope).
-YouChangeTheConfig(g) ==
-  /\ "config" \in Env
+\* `GameWriter::save_game_settings` (from catalogue.rs `write_game_settings`): refused while an Autoplay
+\* run holds the Game. On an idle Game it changes no variable, because the model leaves out the
+\* Game settings (SKILL.md, Scope).
+YouSaveTheGameSettings(g) ==
+  /\ "settings" \in Env
   /\ g \in exists
   /\ holder[g].kind # "run"
-  /\ cfgRun' = (cfgRun \/ holder[g].kind = "run")
+  /\ settingsRun' = (settingsRun \/ holder[g].kind = "run")
   /\ UNCHANGED <<exists, fresh, active, pointerBy, holder, failLine, optFail, last, nextJob, nextRun,
                  job, run, pending, cut, cutRuns, late, storyBusy, badAccept, deletedActive>>
 
@@ -350,7 +350,7 @@ AJobStartsAGeneration(j, cuts) ==
             /\ UNCHANGED <<last, late>>
   /\ UNCHANGED <<holder, failLine, optFail, nextJob>>
   /\ JobSide
-  /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
 
 \* `Job::write_story_memory`: one story memory writer call, outside every hold. It
 \* writes no record: its memory entries go to the next writer call, the narrator call
@@ -421,7 +421,7 @@ TheTextIsSaved(j) ==
                /\ UNCHANGED <<last, optFail, late>>
   /\ UNCHANGED <<holder, failLine, nextJob>>
   /\ JobSide
-  /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
 
 \* `run_step(Step::Quantifying)`: the `JobWriter::step` hold before the analysis call.
 TheAnalysisStarts(j) ==
@@ -451,7 +451,7 @@ TheStateIsSaved(j, fires) ==
             /\ UNCHANGED late
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide
-  /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
 
 \* `Job::run` after its generations: `OptionsRun::follows`, and the toggle that
 \* `options_enabled` reads. After the Options step, a Job with no failure that saved a
@@ -501,7 +501,7 @@ TheOptionsAreSaved(j) ==
             /\ UNCHANGED <<optFail, late>>
   /\ UNCHANGED <<holder, failLine, last, nextJob>>
   /\ JobSide
-  /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
 
 \* `Job::write_ahead`, the last part of `Job::run` before `end`: the reads of the story,
 \* the Game and the settings, the plan of each next call and the choice of the largest
@@ -552,7 +552,7 @@ TheWriteAheadIsSaved(j, more) ==
             /\ UNCHANGED late
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide
-  /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
 
 \* `JobWriter::save_memory_entries` whose transaction fails: the hold answers a failure
 \* line, and `Job::write_ahead` logs it and ends the write ahead with no failure.
@@ -581,7 +581,7 @@ TheFailureLineIsSaved(j) ==
             /\ UNCHANGED <<failLine, late>>
   /\ UNCHANGED <<holder, optFail, last, nextJob>>
   /\ JobSide
-  /\ UNCHANGED <<cut, cutRuns, storyBusy, cfgRun, badAccept, deletedActive>>
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
 
 \* `impl Drop for JobWriter`: the entry goes only while it holds this Job's id. A plain
 \* Job's holder goes with it; a run's holder stays, with no Job.
@@ -639,7 +639,7 @@ TheRunAccepts(r, readOk) ==
             /\ run' = [run EXCEPT ![r].pc = "job", ![r].done = d, ![r].job = j]
             /\ badAccept' = (badAccept \/ r \in cutRuns)
   /\ UNCHANGED <<exists, fresh, active, pointerBy, optFail, last, nextRun, pending,
-                 cut, cutRuns, late, storyBusy, cfgRun, deletedActive>>
+                 cut, cutRuns, late, storyBusy, settingsRun, deletedActive>>
 
 \* `Job::run_accepted` returns its `JobEnd` to the loop.
 TheRunSeesItsJobEnd(r) ==
@@ -697,7 +697,7 @@ Next ==
   \/ \E g \in AllGames : TheSwitchSetsThePointer(g)
   \/ \E g \in AllGames : YouEditAMessage(g)
   \/ \E g \in AllGames : YouSwitchOrDeleteASwipe(g)
-  \/ \E g \in AllGames : YouChangeTheConfig(g)
+  \/ \E g \in AllGames : YouSaveTheGameSettings(g)
   \/ \E j \in JobIds :
        \/ \E cuts \in BOOLEAN : AJobStartsAGeneration(j, cuts)
        \/ \E more \in BOOLEAN : TheMemoryWriterAnswers(j, more)
@@ -771,8 +771,9 @@ RunHoldsItsGame ==
 \* autoplay.md 41.6, 41.7 and 41.26: "And no further Job of the run starts", "Then no Job of run A starts".
 StoppedRunStartsNoJob == ~badAccept
 
-\* autoplay.md 41.12: "the config writes are refused and the config stays".
-RunRefusesConfig == ~cfgRun
+\* autoplay.md 41.12: "While a run holds the Game, a Save of the Game settings is refused and the Game
+\* settings stay".
+RunRefusesGameSettings == ~settingsRun
 
 \* autoplay.md intro: "A run ends for one of these reasons: ... A failed Options run
 \* and a fallback of the Quantifier do not stop it." story_memory.md 46.5: "And a model

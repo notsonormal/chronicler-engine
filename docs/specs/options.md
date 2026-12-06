@@ -3,7 +3,6 @@
 Endpoints:
 - `POST /action`
 - `GET /screen?parts=options-dock`
-- `POST /games/{game_id}/mode`
 - `POST /games/{game_id}/settings`
 
 ## Scenarios
@@ -258,12 +257,12 @@ And the Game is no longer busy
 Then the dock renders the generated option set
 ```
 
-#### Scenario 24.19: A narrator-mode switch leaves the offered set alone
+#### Scenario 24.19: A Save of the Game settings that switches the Narrator Mode leaves the offered set alone
 
 ```gherkin
 Given an active game in Novel mode whose offered set is set A
 And an options agent whose next response yields set B
-When the client POST /games/{game_id}/mode with narrator_mode="interactive_fiction"
+When the client POST /games/{game_id}/settings with narrator_mode="interactive_fiction" and the presets of the Interactive Fiction mode
 Then the offered set still holds set A
 ```
 

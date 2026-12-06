@@ -1,79 +1,24 @@
 use axum::{body::Body, http::Request, http::StatusCode};
 use tower::util::ServiceExt;
 
-use chronicler_engine::adapters::driven::storage::Storage;
+use chronicler_engine::adapters::driven::storage::{Storage, StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
+use chronicler_engine::domain::model::game::GameSettings;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-use chronicler_engine::domain::model::settings::NarratorMode;
-use chronicler_engine::test_support::{active_game_of, set_game_settings_row, TestAppBuilder};
+use chronicler_engine::domain::model::settings::{
+    AppSettings, ModePresetBundle, NarrativePerspective, NarrativeTense, NarratorMode,
+};
+use chronicler_engine::domain::model::world::WorldCard;
+use chronicler_engine::test_support::{
+    active_game_of, empty_sqlite_storage, set_game_settings_row, TestAppBuilder, TestDataBuilder,
+    TestMap, TestWorld,
+};
 
-use crate::support::http_assertions::assert_option_selected;
-use crate::support::http_requests::{fetch_body, response_body, fetch_part};
+use crate::support::html_select::{options_of_select, OptionTag};
+use crate::support::http_assertions::{attribute_value, opening_tag_of_id};
+use crate::support::http_fixtures::{active_game, if_world};
+use crate::support::http_requests::{fetch_answer, fetch_body, response_body, fetch_part};
 use crate::test_utils::panel_section_html_slice;
-
-// The fragment is a plain server render, so a GET observes the rendered
-// posture controls directly, without a browser round-trip.
-// [docs/specs/games.md] SCENARIO: 20.8
-#[tokio::test]
-async fn test_games_fragment_renders_posture_controls_http() {
-    let (app, state) = TestAppBuilder::default_test().build_with_state();
-    let game_id = active_game_of(&state);
-
-    let html = fetch_part(&app, "games").await;
-
-    assert!(
-        html.contains(r#"id="game-posture-controls""#),
-        "the fragment must render the posture controls: {html}"
-    );
-
-    assert_option_selected(
-        &html,
-        "novel",
-        "the active game's Novel mode must render selected",
-    );
-    assert_option_selected(
-        &html,
-        "third",
-        "the active game's Third-person perspective must render selected",
-    );
-    assert_option_selected(
-        &html,
-        "past",
-        "the active game's Past tense must render selected",
-    );
-
-    for name in [
-        "narrator_mode",
-        "narrative_perspective",
-        "narrative_tense",
-        "system_preset_id",
-        "quantifier_preset_id",
-        "impersonate_preset_id",
-        "options_preset_id",
-    ] {
-        assert!(
-            html.contains(&format!(r#"<select name="{name}""#)),
-            "the {name} select must be rendered: {html}"
-        );
-    }
-    assert!(
-        html.contains(&format!(r#"hx-post="/games/{game_id}/mode""#)),
-        "the mode select must auto-save to this game: {html}"
-    );
-    assert!(
-        html.contains(&format!(r#"hx-post="/games/{game_id}/posture""#)),
-        "the posture selects must auto-save to this game: {html}"
-    );
-    assert!(
-        html.contains(&format!(r#"hx-post="/games/{game_id}/presets""#)),
-        "the preset pickers must auto-save to this game: {html}"
-    );
-
-    assert!(
-        !html.contains("Presets unavailable"),
-        "the preset pickers must render without a load error: {html}"
-    );
-}
 
 // [docs/specs/games.md] SCENARIO: 20.9
 #[tokio::test]
@@ -177,121 +122,28 @@ async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
             html.contains(&format!(r#"id="game-row-{id}""#)),
             "the row of game {id} must carry its stable id: {html}"
         );
-    }
-    for id in [active.id, second] {
-        assert!(
-            html.contains(&format!(
-                r##"hx-get="/fragment/games/{id}/rename" hx-target="#edit-dialog-body""##
-            )),
-            "the row of game {id} must have a Rename control that opens the dialog: {html}"
-        );
+        for opener in [
+            format!("game-rename-open-{id}"),
+            format!("game-settings-open-{id}"),
+        ] {
+            let tag = opening_tag_of_id(&html, &opener)
+                .unwrap_or_else(|| panic!("the row of game {id} has #{opener}: {html}"));
+            assert!(
+                tag.contains(&format!(
+                    r##"hx-get="/fragment/games/{id}/settings" hx-target="#edit-dialog-body""##
+                )),
+                "#{opener} opens the Game settings form of game {id} in the dialog: {tag}"
+            );
+        }
     }
     assert!(
         html.contains(r##"hx-get="/fragment/games/new" hx-target="#edit-dialog-body""##),
         "the fragment must have a New Game control that opens the dialog: {html}"
     );
     assert!(
-        !html.contains("<details")
-            && !html.contains(r#"name="display_name""#)
-            && !html.contains(r#"id="new-game-world""#),
-        "the fragment must hold no disclosure and no form that waits for a Save: {html}"
+        !html.contains("<details") && !html.contains("<form") && !html.contains("<select"),
+        "the fragment must hold no disclosure, no form and no Game settings select: {html}"
     );
-}
-
-// [docs/specs/games.md] SCENARIO: 20.37
-#[tokio::test]
-async fn test_rename_form_is_a_dialog_fragment_with_the_display_name() {
-    let (app, state) = TestAppBuilder::default_test().build_with_state();
-    let game_id = active_game_of(&state);
-    state
-        .game_catalogue
-        .rename_game(game_id.0, "The Long Road")
-        .expect("rename the seeded game");
-
-    let html = fetch_body(&app, &format!("/fragment/games/{}/rename", game_id.0)).await;
-
-    assert!(
-        html.contains("data-dialog-form") && html.contains(r#"id="edit-dialog-title""#),
-        "the form is a dialog form with the title that names the dialog: {html}"
-    );
-    assert!(
-        html.contains(&format!(r#"hx-post="/games/{}/rename""#, game_id.0)),
-        "the form posts to the rename route: {html}"
-    );
-    assert!(
-        html.contains(r#"name="display_name" value="The Long Road""#),
-        "the field holds the display name: {html}"
-    );
-    assert!(
-        html.contains("data-error-slot=") && html.contains("data-close-dialog"),
-        "the form has an error slot and a Cancel control that closes the dialog: {html}"
-    );
-}
-
-// [docs/specs/games.md] SCENARIO: 20.38
-#[tokio::test]
-async fn test_rename_form_of_an_unknown_game_is_refused() {
-    let app = TestAppBuilder::default_app();
-
-    let response = app
-        .oneshot(
-            Request::builder()
-                .uri("/fragment/games/9999/rename")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    let body = response_body(response).await;
-    assert!(
-        body.contains("error-message") && body.contains("Game not found"),
-        "the refusal names the missing Game: {body}"
-    );
-}
-
-// [docs/specs/games.md] SCENARIO: 20.39
-#[tokio::test]
-async fn test_new_game_form_lists_the_worlds_and_the_personas() {
-    let app = TestAppBuilder::default_app();
-
-    let html = fetch_body(&app, "/fragment/games/new").await;
-
-    assert!(
-        html.contains("data-dialog-form") && html.contains(r#"id="edit-dialog-title""#),
-        "the form is a dialog form with the title that names the dialog: {html}"
-    );
-    assert!(
-        html.contains(r#"hx-post="/games""#),
-        "the form posts to the create route: {html}"
-    );
-    assert!(
-        html.contains(r#"<option value="test""#),
-        "the World select lists the seeded World: {html}"
-    );
-    assert!(
-        html.contains(r#"<option value="test_player""#),
-        "the Persona select lists the seeded Persona: {html}"
-    );
-    assert!(
-        html.contains("data-error-slot=") && html.contains("data-close-dialog"),
-        "the form has an error slot and a Cancel control that closes the dialog: {html}"
-    );
-}
-
-// [docs/specs/games.md] SCENARIO: 20.40
-#[tokio::test]
-async fn test_new_game_form_has_no_form_when_no_world_exists() {
-    let app = TestAppBuilder::default_test().skip_seeding(true).build();
-
-    let html = fetch_body(&app, "/fragment/games/new").await;
-
-    assert!(
-        html.contains("No worlds available"),
-        "the body says that no World is available: {html}"
-    );
-    assert!(!html.contains("<form"), "the body has no form: {html}");
 }
 
 fn picker_preset(
@@ -309,27 +161,21 @@ fn picker_preset(
     }
 }
 
-/// The options of the select with this id: (value, label, selected), in order.
-fn options_of_select(html: &str, select_id: &str) -> Vec<(String, String, bool)> {
-    let start = html
-        .find(&format!(r#"id="{select_id}""#))
-        .unwrap_or_else(|| panic!("the select {select_id} must render: {html}"));
-    let select = &html[start..];
-    let select = &select[..select.find("</select>").expect("the select closes")];
-    select
-        .split("<option value=\"")
-        .skip(1)
-        .map(|option| {
-            let (value, rest) = option.split_once('"').expect("the option has a value");
-            let (attributes, rest) = rest.split_once('>').expect("the option tag closes");
-            let label = rest.split_once("</option>").expect("the option closes").0;
-            (
-                value.to_string(),
-                label.to_string(),
-                attributes.contains("selected"),
-            )
-        })
-        .collect()
+const BOTH_MODES: [NarratorMode; 2] = [NarratorMode::Novel, NarratorMode::InteractiveFiction];
+
+fn option_of(options: &[OptionTag], id: &str) -> Option<OptionTag> {
+    options.iter().find(|option| option.value == id).cloned()
+}
+
+fn selected_value(html: &str, select_id: &str) -> String {
+    let options = options_of_select(html, select_id);
+    let selected: Vec<_> = options.iter().filter(|option| option.selected()).collect();
+    assert_eq!(
+        selected.len(),
+        1,
+        "{select_id} selects one option: {options:?}"
+    );
+    selected[0].value.clone()
 }
 
 fn select_in_stored_game(
@@ -346,108 +192,625 @@ fn select_in_stored_game(
     set_game_settings_row(storage, &game);
 }
 
-fn listed_selected(options: &[(String, String, bool)], id: &str) -> Option<bool> {
-    options
-        .iter()
-        .find(|(value, _, _)| value == id)
-        .map(|(_, _, selected)| *selected)
+fn save_presets(
+    state: &chronicler_engine::adapters::driving::http::AppState,
+    presets: &[(PresetType, &str, &[NarratorMode])],
+) {
+    for (preset_type, id, modes) in presets {
+        state
+            .prompt_preset_service
+            .save_preset(&picker_preset(*preset_type, id, modes.to_vec()))
+            .expect("save the preset");
+    }
+}
+
+// [docs/specs/games.md] SCENARIO: 20.37
+#[tokio::test]
+async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_game_settings_http() {
+    let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
+    // The Game's Perspective, Tense, Narrator Mode and "Generate options after each
+    // narration" each differ from its World's, and its Perspective from the default
+    // Perspective of its Narrator Mode too.
+    let stored_world = active_game(&state).world_key;
+    storage
+        .seed_world(
+            &WorldCard {
+                key: stored_world,
+                narrator_mode: NarratorMode::Novel,
+                narrative_perspective: NarrativePerspective::Second,
+                narrative_tense: NarrativeTense::Past,
+                options_always_on: false,
+                ..TestWorld::minimal()
+            },
+            &TestMap::single_room("start"),
+        )
+        .expect("test setup: the World of the Game seeds");
+    save_presets(
+        &state,
+        &[
+            (PresetType::System, "own_system", &BOTH_MODES),
+            (PresetType::Quantifier, "own_quantifier", &BOTH_MODES),
+            (PresetType::Impersonate, "own_impersonate", &BOTH_MODES),
+            (PresetType::Options, "own_options", &[]),
+        ],
+    );
+    let mut game = state
+        .game_catalogue
+        .active_game()
+        .expect("the active game must load")
+        .expect("the fixture seeds an active game");
+    game.display_name = "The Long Road".to_string();
+    game.narrator_mode = NarratorMode::InteractiveFiction;
+    game.narrative_perspective = NarrativePerspective::Third;
+    game.narrative_tense = NarrativeTense::Present;
+    game.options_always_on = true;
+    for (preset_type, id) in [
+        (PresetType::System, "own_system"),
+        (PresetType::Quantifier, "own_quantifier"),
+        (PresetType::Impersonate, "own_impersonate"),
+        (PresetType::Options, "own_options"),
+    ] {
+        game.set_active_preset_id(preset_type, id.to_string());
+    }
+    set_game_settings_row(&storage, &game);
+    let app = build_router(state);
+
+    let html = fetch_body(&app, &format!("/fragment/games/{}/settings", game.id)).await;
+
+    assert!(
+        html.contains("data-dialog-form")
+            && html.contains(r#"<h2 id="edit-dialog-title">Game settings</h2>"#),
+        "the form is a dialog form titled Game settings: {html}"
+    );
+    assert!(
+        html.contains(&format!(r#"hx-post="/games/{}/settings""#, game.id)),
+        "the form posts to the Save of the Game settings: {html}"
+    );
+    let name = opening_tag_of_id(&html, "game-settings-name").expect("the name field renders");
+    assert!(
+        name.contains(r#"name="display_name""#)
+            && name.contains(r#"value="The Long Road""#)
+            && name.contains(" required"),
+        "the name field holds the Display name and is required: {name}"
+    );
+    assert!(
+        html.contains(&game.world_name) && html.contains(&game.persona_name),
+        "the form shows the World and the Persona of the Game: {html}"
+    );
+    assert!(
+        !html.contains(r#"name="world_key""#) && !html.contains(r#"name="persona_key""#),
+        "the World and the Persona are text, not fields: {html}"
+    );
+    for (select_id, value) in [
+        ("game-settings-mode", "interactive_fiction"),
+        ("game-settings-perspective", "third"),
+        ("game-settings-tense", "present"),
+        ("game-settings-system", "own_system"),
+        ("game-settings-quantifier", "own_quantifier"),
+        ("game-settings-impersonate", "own_impersonate"),
+        ("game-settings-options", "own_options"),
+    ] {
+        assert_eq!(selected_value(&html, select_id), value, "{select_id}");
+    }
+    let options_always_on =
+        opening_tag_of_id(&html, "game-settings-options-always-on").expect("the checkbox renders");
+    assert!(
+        options_always_on.contains(r#"name="options_always_on""#)
+            && options_always_on.contains(r#"value="true""#)
+            && options_always_on.contains(" checked"),
+        "the checkbox shows the Game's setting: {options_always_on}"
+    );
+    let advanced_start = html
+        .find(r#"<details class="game-settings-advanced""#)
+        .unwrap_or_else(|| panic!("the presets sit in the Advanced details: {html}"));
+    let advanced = &html[advanced_start..];
+    let advanced_tag = &advanced[..advanced.find('>').unwrap()];
+    assert!(
+        !advanced_tag.contains(" open"),
+        "Advanced is closed: {advanced_tag}"
+    );
+    let advanced = &advanced[..advanced.find("</details>").unwrap()];
+    for name in [
+        "system_preset_id",
+        "quantifier_preset_id",
+        "impersonate_preset_id",
+        "options_preset_id",
+    ] {
+        assert!(
+            advanced.contains(&format!(r#"name="{name}""#)),
+            "Advanced holds {name}: {advanced}"
+        );
+    }
+    assert!(
+        html.contains("data-error-slot=")
+            && html.contains(r#"<button type="submit" class="btn-primary">Save</button>"#)
+            && html.contains("data-close-dialog"),
+        "the form has an error slot, a Save control and a Cancel control: {html}"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.38
+#[tokio::test]
+async fn test_the_game_settings_form_of_an_unknown_game_is_refused() {
+    let app = TestAppBuilder::default_app();
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/fragment/games/9999/settings")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let body = response_body(response).await;
+    assert!(
+        body.contains("error-message") && body.contains("Game not found"),
+        "the refusal names the missing Game: {body}"
+    );
+}
+
+fn world_with_its_own_settings() -> WorldCard {
+    let base = TestDataBuilder::default_test().build();
+    WorldCard {
+        narrator_mode: NarratorMode::Novel,
+        narrative_perspective: NarrativePerspective::Second,
+        narrative_tense: NarrativeTense::Present,
+        options_always_on: true,
+        ..(*base.world).clone()
+    }
+}
+
+/// A Novel mode with its own System, Quantifier and Impersonate presets, and an active
+/// Options preset, that are not the presets of the active Game or of Interactive Fiction.
+fn settings_with_novel_mode_presets() -> AppSettings {
+    let mut settings = AppSettings::default();
+    settings.mode_preset_registry.set_bundle(ModePresetBundle {
+        mode: NarratorMode::Novel,
+        system_prompt_preset_id: "system_novel_choice".to_string(),
+        quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
+        impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
+    });
+    settings.active_options_prompt_preset_id = "options_choice".to_string();
+    settings
+}
+
+fn save_novel_mode_presets(state: &chronicler_engine::adapters::driving::http::AppState) {
+    save_presets(
+        state,
+        &[
+            (
+                PresetType::System,
+                "system_novel_choice",
+                &[NarratorMode::Novel],
+            ),
+            (
+                PresetType::Quantifier,
+                "quantifier_novel_choice",
+                &BOTH_MODES,
+            ),
+            (
+                PresetType::Impersonate,
+                "impersonate_novel_choice",
+                &BOTH_MODES,
+            ),
+            (PresetType::Options, "options_choice", &[]),
+        ],
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.39
+#[tokio::test]
+async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_the_first_world_http()
+{
+    let (state, storage) = TestAppBuilder::with_data(
+        TestDataBuilder::default_test()
+            .world(world_with_its_own_settings())
+            .build(),
+    )
+    .settings(settings_with_novel_mode_presets())
+    .build_service_with_storage();
+    let app = build_router(state.clone());
+    save_novel_mode_presets(&state);
+    let mut stored_game = active_game(&state);
+    stored_game.narrator_mode = NarratorMode::InteractiveFiction;
+    stored_game.narrative_perspective = NarrativePerspective::Third;
+    stored_game.narrative_tense = NarrativeTense::Past;
+    stored_game.options_always_on = false;
+    set_game_settings_row(&storage, &stored_game);
+    let settings = state.settings().expect("read the settings");
+    let novel = settings
+        .mode_preset_registry
+        .bundle_for(NarratorMode::Novel);
+    let game_presets = GameSettings::of_game(&active_game(&state)).presets;
+    for (new_game, active_game) in [
+        (&novel.system_prompt_preset_id, &game_presets.system_id),
+        (
+            &novel.quantifier_prompt_preset_id,
+            &game_presets.quantifier_id,
+        ),
+        (
+            &novel.impersonate_prompt_preset_id,
+            &game_presets.impersonate_id,
+        ),
+        (
+            &settings.active_options_prompt_preset_id,
+            &game_presets.options_id,
+        ),
+    ] {
+        assert_ne!(
+            new_game, active_game,
+            "test setup: the active Game has other presets"
+        );
+    }
+
+    let html = fetch_body(&app, "/fragment/games/new").await;
+
+    assert!(
+        html.contains("data-dialog-form")
+            && html.contains(r#"<h2 id="edit-dialog-title">New Game</h2>"#),
+        "the form is a dialog form titled New Game: {html}"
+    );
+    assert!(
+        html.contains(r#"hx-post="/games""#),
+        "the form posts to the create route: {html}"
+    );
+    let name = opening_tag_of_id(&html, "game-settings-name").expect("the name field renders");
+    assert!(
+        name.contains(r#"name="display_name""#)
+            && !name.contains("value=")
+            && !name.contains(" required"),
+        "the name field is empty and not required: {name}"
+    );
+    assert!(
+        option_of(&options_of_select(&html, "game-settings-world"), "test").is_some(),
+        "the World select lists the seeded World: {html}"
+    );
+    assert!(
+        option_of(
+            &options_of_select(&html, "game-settings-persona"),
+            "test_player"
+        )
+        .is_some(),
+        "the Persona select lists the seeded Persona: {html}"
+    );
+    for (select_id, value) in [
+        ("game-settings-mode", "novel".to_string()),
+        ("game-settings-perspective", "second".to_string()),
+        ("game-settings-tense", "present".to_string()),
+        (
+            "game-settings-system",
+            novel.system_prompt_preset_id.clone(),
+        ),
+        (
+            "game-settings-quantifier",
+            novel.quantifier_prompt_preset_id.clone(),
+        ),
+        (
+            "game-settings-impersonate",
+            novel.impersonate_prompt_preset_id.clone(),
+        ),
+        (
+            "game-settings-options",
+            settings.active_options_prompt_preset_id.clone(),
+        ),
+    ] {
+        assert_eq!(selected_value(&html, select_id), value, "{select_id}");
+    }
+    assert!(
+        opening_tag_of_id(&html, "game-settings-options-always-on")
+            .expect("the checkbox renders")
+            .contains(" checked"),
+        "the checkbox shows the World's setting: {html}"
+    );
+    assert!(
+        html.contains("data-error-slot=")
+            && html
+                .contains(r#"<button type="submit" class="btn-primary">Start New Game</button>"#)
+            && html.contains("data-close-dialog"),
+        "the form has an error slot, a Start New Game control and a Cancel control: {html}"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.40
+#[tokio::test]
+async fn test_new_game_form_has_no_form_when_no_world_exists() {
+    let app = TestAppBuilder::default_test().skip_seeding(true).build();
+
+    let html = fetch_body(&app, "/fragment/games/new").await;
+
+    assert!(
+        html.contains("No worlds available"),
+        "the body says that no World is available: {html}"
+    );
+    assert!(!html.contains("<form"), "the body has no form: {html}");
 }
 
 // [docs/specs/games.md] SCENARIO: 20.61
 #[tokio::test]
-async fn test_the_preset_pickers_list_the_presets_of_the_mode_and_keep_the_selected_one_http() {
+async fn test_the_preset_selects_name_the_modes_hide_the_others_and_keep_the_games_preset_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
     let app = build_router(state.clone());
-    let pickers = [
-        (PresetType::System, "game-system-preset"),
-        (PresetType::Quantifier, "game-quantifier-preset"),
-        (PresetType::Impersonate, "game-impersonate-preset"),
+    let game_id = active_game_of(&state).0;
+    let form_uri = format!("/fragment/games/{game_id}/settings");
+    save_presets(&state, &[(PresetType::Options, "options_second", &[])]);
+    let selects = [
+        (PresetType::System, "game-settings-system"),
+        (PresetType::Quantifier, "game-settings-quantifier"),
+        (PresetType::Impersonate, "game-settings-impersonate"),
     ];
-    for (preset_type, select_id) in pickers {
+    for (preset_type, select_id) in selects {
         let id = |kind: &str| format!("{select_id}_{kind}");
         let (novel_only, if_only, both_modes) = (id("novel_only"), id("if_only"), id("both_modes"));
-        for (preset_id, modes) in [
-            (&novel_only, vec![NarratorMode::Novel]),
-            (&if_only, vec![NarratorMode::InteractiveFiction]),
-            (
-                &both_modes,
-                vec![NarratorMode::Novel, NarratorMode::InteractiveFiction],
-            ),
-        ] {
-            state
-                .prompt_preset_service
-                .save_preset(&picker_preset(preset_type, preset_id, modes))
-                .expect("save the preset");
-        }
+        save_presets(
+            &state,
+            &[
+                (preset_type, &novel_only, &[NarratorMode::Novel]),
+                (preset_type, &if_only, &[NarratorMode::InteractiveFiction]),
+                (preset_type, &both_modes, &BOTH_MODES),
+            ],
+        );
 
         select_in_stored_game(&state, &storage, preset_type, &both_modes);
-        let options = options_of_select(&fetch_part(&app, "games").await, select_id);
+        let options = options_of_select(&fetch_body(&app, &form_uri).await, select_id);
+        let novel_option =
+            option_of(&options, &novel_only).expect("the Novel-only preset is listed");
+        let if_option = option_of(&options, &if_only).expect("the IF-only preset is listed");
+        let both_option =
+            option_of(&options, &both_modes).expect("the preset of both modes is listed");
+        assert_eq!(novel_option.modes(), ["novel"], "{select_id}: {options:?}");
         assert_eq!(
-            listed_selected(&options, &novel_only),
-            Some(false),
-            "{select_id} lists the Novel-only preset: {options:?}"
+            if_option.modes(),
+            ["interactive_fiction"],
+            "{select_id}: {options:?}"
         );
         assert_eq!(
-            listed_selected(&options, &both_modes),
-            Some(true),
-            "{select_id} selects the preset of both modes: {options:?}"
+            both_option.modes(),
+            ["novel", "interactive_fiction"],
+            "{select_id}: {options:?}"
         );
-        assert_eq!(
-            listed_selected(&options, &if_only),
-            None,
-            "{select_id} hides the Interactive-Fiction-only preset: {options:?}"
+        assert!(
+            if_option.hidden(),
+            "{select_id} hides the IF-only preset: {options:?}"
         );
+        assert!(
+            !novel_option.hidden() && !both_option.hidden(),
+            "{select_id} shows the presets that Novel allows: {options:?}"
+        );
+        assert!(both_option.selected(), "{select_id}: {options:?}");
         assert_eq!(
-            options.iter().filter(|(_, _, selected)| *selected).count(),
+            options.iter().filter(|option| option.selected()).count(),
             1,
             "{select_id} selects one option: {options:?}"
         );
         assert!(
             options
                 .iter()
-                .all(|(_, label, _)| !label.contains("(missing)")),
+                .all(|option| !option.label.contains("(missing)")),
             "{select_id} shows no missing entry for a stored selection: {options:?}"
         );
 
         select_in_stored_game(&state, &storage, preset_type, &if_only);
-        let options = options_of_select(&fetch_part(&app, "games").await, select_id);
-        assert_eq!(
-            listed_selected(&options, &if_only),
-            Some(true),
+        let options = options_of_select(&fetch_body(&app, &form_uri).await, select_id);
+        let if_option = option_of(&options, &if_only).expect("the IF-only preset is listed");
+        assert!(
+            if_option.selected() && !if_option.hidden(),
             "{select_id} keeps a selected preset that the mode does not allow: {options:?}"
         );
         assert_eq!(
-            listed_selected(&options, &novel_only),
-            Some(false),
-            "{select_id} lists the Novel-only preset unselected: {options:?}"
-        );
-        assert_eq!(
-            listed_selected(&options, &both_modes),
-            Some(false),
-            "{select_id} lists the preset of both modes unselected: {options:?}"
+            if_option.modes(),
+            ["novel", "interactive_fiction"],
+            "{select_id}: the Game's own preset names the Game's mode as well: {options:?}"
         );
 
         select_in_stored_game(&state, &storage, preset_type, "gone");
-        let options = options_of_select(&fetch_part(&app, "games").await, select_id);
+        let options = options_of_select(&fetch_body(&app, &form_uri).await, select_id);
+        let first = options.first().expect("the select has options");
         assert_eq!(
-            options.first(),
-            Some(&("gone".to_string(), "(missing) gone".to_string(), true)),
+            (first.value.as_str(), first.label.as_str(), first.selected()),
+            ("gone", "(missing) gone", true),
             "{select_id} puts the missing selection first, selected: {options:?}"
         );
-        assert_eq!(
-            listed_selected(&options, &novel_only),
-            Some(false),
-            "{select_id} lists the Novel-only preset after it: {options:?}"
+        assert_eq!(first.modes(), ["novel"], "{select_id}: {options:?}");
+    }
+    let options = options_of_select(&fetch_body(&app, &form_uri).await, "game-settings-options");
+    let listed: Vec<_> = options.iter().map(|option| option.value.as_str()).collect();
+    assert!(
+        listed.contains(&"options_default") && listed.contains(&"options_second"),
+        "the Options select lists every Options preset: {options:?}"
+    );
+    assert!(
+        options
+            .iter()
+            .all(|option| !option.hidden() && option.modes().is_empty()),
+        "the Options select names no mode and hides no preset: {options:?}"
+    );
+}
+
+fn json_attribute(tag: &str, name: &str) -> serde_json::Value {
+    let text = attribute_value(tag, name).unwrap_or_else(|| panic!("{tag} carries {name}"));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name} is JSON ({e}): {text}"))
+}
+
+fn form_tag(html: &str) -> String {
+    let start = html
+        .find("<form")
+        .unwrap_or_else(|| panic!("a form renders: {html}"));
+    html[start..start + html[start..].find('>').unwrap() + 1].to_string()
+}
+
+// [docs/specs/games.md] SCENARIO: 20.69
+#[tokio::test]
+async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() {
+    let mut settings = AppSettings::default();
+    settings.mode_preset_registry.set_bundle(ModePresetBundle {
+        mode: NarratorMode::InteractiveFiction,
+        system_prompt_preset_id: "system_if_default".to_string(),
+        quantifier_prompt_preset_id: "quantifier_if_choice".to_string(),
+        impersonate_prompt_preset_id: "impersonate_if_choice".to_string(),
+    });
+    settings.mode_preset_registry.set_bundle(ModePresetBundle {
+        mode: NarratorMode::Novel,
+        system_prompt_preset_id: "system_novel_choice".to_string(),
+        quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
+        impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
+    });
+    settings.active_options_prompt_preset_id = "options_choice".to_string();
+    let (state, storage) = TestAppBuilder::default_test()
+        .settings(settings.clone())
+        .build_service_with_storage();
+    // Each World has a Perspective that is not the default of its Narrator Mode, and
+    // Tense and "Generate options after each narration" values that the other World lacks.
+    storage
+        .seed_world(
+            &WorldCard {
+                narrative_perspective: NarrativePerspective::Third,
+                options_always_on: true,
+                ..if_world()
+            },
+            &TestMap::single_room("start"),
+        )
+        .expect("seed the IF world");
+    storage
+        .seed_world(
+            &WorldCard {
+                narrator_mode: NarratorMode::Novel,
+                narrative_perspective: NarrativePerspective::Second,
+                narrative_tense: NarrativeTense::Past,
+                options_always_on: false,
+                ..TestWorld::minimal()
+            },
+            &TestMap::single_room("start"),
+        )
+        .expect("seed the Novel world");
+    let app = build_router(state.clone());
+    let novel = settings
+        .mode_preset_registry
+        .bundle_for(NarratorMode::Novel);
+    let interactive = settings
+        .mode_preset_registry
+        .bundle_for(NarratorMode::InteractiveFiction);
+    let game_presets = GameSettings::of_game(&active_game(&state)).presets;
+    for (preset_id, game_preset_id) in [
+        (&novel.system_prompt_preset_id, &game_presets.system_id),
+        (
+            &novel.quantifier_prompt_preset_id,
+            &game_presets.quantifier_id,
+        ),
+        (
+            &novel.impersonate_prompt_preset_id,
+            &game_presets.impersonate_id,
+        ),
+        (
+            &interactive.quantifier_prompt_preset_id,
+            &game_presets.quantifier_id,
+        ),
+        (
+            &interactive.impersonate_prompt_preset_id,
+            &game_presets.impersonate_id,
+        ),
+    ] {
+        assert_ne!(
+            preset_id, game_preset_id,
+            "test setup: no preset is the Game's"
         );
+    }
+    assert_ne!(
+        novel.quantifier_prompt_preset_id,
+        interactive.quantifier_prompt_preset_id
+    );
+
+    let html = fetch_body(&app, "/fragment/games/new").await;
+
+    let worlds = options_of_select(&html, "game-settings-world");
+    let if_option = option_of(&worlds, "if_world").expect("the IF World is listed");
+    assert_eq!(
+        json_attribute(&if_option.tag, "data-settings"),
+        serde_json::json!({
+            "narrator_mode": "interactive_fiction",
+            "narrative_perspective": "third",
+            "narrative_tense": "present",
+            "options_always_on": true,
+            "system_preset_id": interactive.system_prompt_preset_id,
+            "quantifier_preset_id": interactive.quantifier_prompt_preset_id,
+            "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
+            "options_preset_id": "options_choice",
+        }),
+        "the IF World carries its Game settings"
+    );
+    let test_option = option_of(&worlds, "test").expect("the test World is listed");
+    assert_eq!(
+        json_attribute(&test_option.tag, "data-settings"),
+        serde_json::json!({
+            "narrator_mode": "novel",
+            "narrative_perspective": "second",
+            "narrative_tense": "past",
+            "options_always_on": false,
+            "system_preset_id": novel.system_prompt_preset_id,
+            "quantifier_preset_id": novel.quantifier_prompt_preset_id,
+            "impersonate_preset_id": novel.impersonate_prompt_preset_id,
+            "options_preset_id": "options_choice",
+        }),
+        "the Novel World carries its Game settings"
+    );
+    let mode_defaults = serde_json::json!({
+        "novel": {
+            "narrative_perspective": "third",
+            "system_preset_id": novel.system_prompt_preset_id,
+            "quantifier_preset_id": novel.quantifier_prompt_preset_id,
+            "impersonate_preset_id": novel.impersonate_prompt_preset_id,
+        },
+        "interactive_fiction": {
+            "narrative_perspective": "second",
+            "system_preset_id": interactive.system_prompt_preset_id,
+            "quantifier_preset_id": interactive.quantifier_prompt_preset_id,
+            "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
+        },
+    });
+    assert_eq!(
+        json_attribute(&form_tag(&html), "data-mode-defaults"),
+        mode_defaults,
+        "the New Game form carries the defaults of each mode"
+    );
+
+    let game_id = active_game_of(&state).0;
+    let edit = fetch_body(&app, &format!("/fragment/games/{game_id}/settings")).await;
+    assert_eq!(
+        json_attribute(&form_tag(&edit), "data-mode-defaults"),
+        mode_defaults,
+        "the Game settings form carries the defaults of each mode"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.70
+#[tokio::test]
+async fn test_the_game_settings_form_answers_an_error_when_the_presets_cannot_be_read_http() {
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let storage = std::sync::Arc::new(storage);
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(std::sync::Arc::clone(&storage))
+        .build_with_state();
+    failures.set(
+        StorageCall::ListPresets,
+        TestOverride::internal("list_presets failure"),
+    );
+    let game_id = active_game_of(&state).0;
+
+    for uri in [
+        format!("/fragment/games/{game_id}/settings"),
+        "/fragment/games/new".to_string(),
+    ] {
+        let (status, body) = fetch_answer(&app, &uri).await;
         assert_eq!(
-            listed_selected(&options, &both_modes),
-            Some(false),
-            "{select_id} lists the preset of both modes after it: {options:?}"
+            status,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "GET {uri}: {body}"
         );
-        assert_eq!(
-            listed_selected(&options, &if_only),
-            None,
-            "{select_id} hides the Interactive-Fiction-only preset: {options:?}"
+        assert!(
+            body.contains("error-message") && body.contains("list_presets failure"),
+            "GET {uri} names the failure: {body}"
         );
     }
 }

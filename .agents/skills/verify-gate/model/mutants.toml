@@ -206,10 +206,10 @@ old = '''h2 == IF ours THEN [holder EXCEPT ![g] = Idle] ELSE holder'''
 new = '''h2 == holder'''
 
 [[mutant]]
-name = "config-write-during-a-run"
+name = "settings-write-during-a-run"
 code = "GameWriter::save_game_settings refuses nothing"
 config = "runs"
-breaks = ["RunRefusesConfig"]
+breaks = ["RunRefusesGameSettings"]
 old = '''
   /\ holder[g].kind # "run"
 '''

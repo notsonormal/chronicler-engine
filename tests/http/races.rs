@@ -6,7 +6,7 @@ use tokio::sync::Barrier;
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
-use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::game::{GameId, GameSettings, PresetSelection};
 use chronicler_engine::domain::model::message::Message;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
@@ -20,7 +20,7 @@ use crate::support::app_wiring::{
 };
 use crate::support::http_assertions::{assert_still_thinking, llm_call_count, STILL_THINKING};
 use crate::support::http_fixtures::{
-    create_game_from, room_header_of, story_of, story_of_game, OFFERED_SET,
+    create_game_from, game_settings_body, room_header_of, story_of, story_of_game, OFFERED_SET,
 };
 use crate::support::http_requests::{
     fetch_status_label, post_action, post_empty, post_form, response_body, wait_for_jobs,
@@ -624,12 +624,16 @@ async fn test_the_event_narration_call_uses_the_preset_active_when_it_runs() {
     let game_row = storage.require_game(game.0).expect("the Game reads back");
     let changed = post_form(
         &app,
-        &format!("/games/{}/presets", game.0),
-        &format!(
-            "system_preset_id=system_second&quantifier_preset_id={}&impersonate_preset_id={}&options_preset_id={}",
-            game_row.active_quantifier_prompt_preset_id,
-            game_row.active_impersonate_prompt_preset_id,
-            game_row.active_options_prompt_preset_id,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            &game_row.display_name,
+            &GameSettings {
+                presets: PresetSelection {
+                    system_id: "system_second".to_string(),
+                    ..GameSettings::of_game(&game_row).presets
+                },
+                ..GameSettings::of_game(&game_row)
+            },
         ),
     )
     .await;

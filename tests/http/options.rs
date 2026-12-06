@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
-use chronicler_engine::domain::model::game::GameSettings;
+use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
+use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::test_support::active_game_of;
 use chronicler_engine::adapters::driven::storage::{TestOverride, TxWrite};
 use chronicler_engine::domain::model::prompt_preset::PresetType;
@@ -1002,13 +1003,28 @@ async fn test_mode_switch_keeps_offered_set_http() {
         "the setup must install set A"
     );
 
+    let novel_game = active_game(&state);
+    let interactive = NarratorMode::InteractiveFiction;
+    let preset = |preset_type| default_preset_id(preset_type, interactive).to_string();
     let resp = post_form(
         &app,
-        &format!("/games/{game_id}/mode"),
-        "narrator_mode=interactive_fiction",
+        &format!("/games/{game_id}/settings"),
+        &game_settings_body(
+            &novel_game.display_name,
+            &GameSettings {
+                narrator_mode: interactive,
+                presets: PresetSelection {
+                    system_id: preset(PresetType::System),
+                    quantifier_id: preset(PresetType::Quantifier),
+                    impersonate_id: preset(PresetType::Impersonate),
+                    ..GameSettings::of_game(&novel_game).presets
+                },
+                ..GameSettings::of_game(&novel_game)
+            },
+        ),
     )
     .await;
-    assert!(resp.status().is_success(), "mode switch should succeed");
+    assert!(resp.status().is_success(), "the Save should succeed");
     let switched = state
         .game_catalogue
         .active_game()

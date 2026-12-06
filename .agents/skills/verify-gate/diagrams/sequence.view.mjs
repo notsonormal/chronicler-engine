@@ -166,13 +166,13 @@ export const message = (action, from, to) => {
           over: "G",
         },
       ];
-    case "YouChangeTheConfig":
+    case "YouSaveTheGameSettings":
       return [
-        { call: "change the config", from: "You", to: "G" },
+        { call: "save the Game settings", from: "You", to: "G" },
         {
-          note: to.cfgRun
-            ? "an Autoplay run holds the Game, and the config write lands"
-            : "no Autoplay run holds the Game, so the config write lands",
+          note: to.settingsRun
+            ? "an Autoplay run holds the Game, and the Save of the Game settings lands"
+            : "no Autoplay run holds the Game, so the Save of the Game settings lands",
           over: "G",
         },
       ];

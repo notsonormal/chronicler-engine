@@ -135,9 +135,7 @@ impl ChangeCounters {
             StorageCall::SaveSettings | StorageCall::SeedSettings | StorageCall::UpdateSettings => {
                 &[EngineKind::Settings]
             }
-            StorageCall::SeedGameRow
-            | StorageCall::TouchGameUpdatedAt
-            | StorageCall::UpdateGameDisplayName => &[EngineKind::Games],
+            StorageCall::SeedGameRow | StorageCall::TouchGameUpdatedAt => &[EngineKind::Games],
             StorageCall::CountGamesUsingPreset
             | StorageCall::CountSavedGames
             | StorageCall::DocksGet

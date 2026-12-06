@@ -152,92 +152,111 @@
     background: var(--color-tint-red);
 }
 
-.new-game-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
+#edit-dialog:has(.game-settings-form) {
+    width: min(92vw, 600px);
 }
 
-.new-game-form .form-row {
-    display: flex;
-    gap: var(--spacing-sm);
-    align-items: stretch;
+.game-settings-form h2 {
+    font-size: 1.15em;
+    font-weight: 600;
+    margin-bottom: var(--spacing-md);
 }
 
-.new-game-form .form-row label {
-    align-self: center;
-    color: var(--color-text-muted);
-    white-space: nowrap;
+#edit-dialog .game-settings-form .form-group {
+    margin-bottom: var(--spacing-md);
+    min-width: 0;
 }
 
-.new-game-form select {
-    flex: 1;
-    padding: 8px 12px;
-    background: var(--color-bg-primary);
-    color: var(--color-text-primary);
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    font-size: var(--font-size-base);
-    font-family: inherit;
-}
-
-.new-game-form select:focus {
-    outline: none;
-    border-color: var(--color-accent-ok);
-    box-shadow: var(--shadow-focus-ring);
-}
-
-.posture-override {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 8px 12px;
-    border-top: 1px solid var(--color-border);
-}
-
-.posture-override .posture-row,
-.posture-override .preset-picker-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    align-items: center;
-}
-
-.posture-override label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--font-size-small, 0.85em);
-    color: var(--color-text-muted);
-}
-
-.posture-override select {
-    background: var(--color-bg-primary);
-    color: var(--color-text-primary);
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    padding: 2px 6px;
-    font-family: inherit;
-}
-
-.posture-status {
-    color: var(--color-accent-ok);
-}
-
-.game-rename-form form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
-}
-
-.game-rename-form input {
+.game-settings-form .form-group input[type="text"],
+.game-settings-form .form-group select {
     width: 100%;
-    background: var(--color-bg-primary);
+}
+
+.game-settings-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--spacing-md);
+}
+
+.game-settings-label {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
+.game-settings-fixed {
+    padding: var(--spacing-sm) 0;
     color: var(--color-text-primary);
-    border: 1px solid var(--color-border);
+}
+
+.game-settings-hint,
+.game-settings-description {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+    line-height: 1.45;
+    max-width: 72ch;
+}
+
+.game-settings-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.game-settings-description:empty {
+    display: none;
+}
+
+.game-settings-fixed-hint {
+    margin: calc(-1 * var(--spacing-sm)) 0 var(--spacing-md);
+}
+
+.game-settings-check {
+    margin-bottom: var(--spacing-md);
+}
+
+.game-settings-advanced {
+    margin-bottom: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--spacing-sm);
+}
+
+.game-settings-advanced summary {
+    cursor: pointer;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    padding: 4px 0;
+}
+
+.game-settings-advanced summary:hover {
+    color: var(--color-text-primary);
+}
+
+.game-settings-advanced summary:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus-ring);
     border-radius: 4px;
-    padding: 4px 6px;
-    font-family: inherit;
+}
+
+.game-settings-advanced[open] summary {
+    margin-bottom: var(--spacing-sm);
+}
+
+.game-settings-held {
+    font-size: var(--font-size-small);
+    color: var(--color-text-primary);
+    margin-bottom: var(--spacing-sm);
+}
+
+.game-settings-form .form-actions {
+    display: flex;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+}
+
+.game-settings-form .form-actions button {
+    font-size: var(--font-size-base);
+    padding: 8px 20px;
 }
 
 .games-pager {

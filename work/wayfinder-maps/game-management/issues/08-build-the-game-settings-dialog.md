@@ -1,7 +1,7 @@
 # Build the Game settings dialog
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 04, 07
 
 ## Question

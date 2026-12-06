@@ -13,7 +13,7 @@ use chronicler_engine::test_support::{active_game_of, ScriptedModel, TestAppBuil
 use crate::answer_words::error_lines_of;
 use crate::support::app_wiring::{app_with_model, two_game_app};
 use crate::support::http_assertions::assert_still_thinking;
-use crate::support::http_fixtures::story_of;
+use crate::support::http_fixtures::{rename_body, story_of};
 use crate::support::http_requests::{
     get_with_headers, post_action, post_form, post_form_with_headers, response_body, wait_settled,
 };
@@ -62,8 +62,6 @@ fn revision_header_of(response: &axum::response::Response<Body>, label: &str) ->
     stamp
 }
 
-/// The path of each `POST` route in the router source, in the form the router
-/// writes it (`/games/:id/rename`).
 fn post_routes_of_router() -> BTreeSet<String> {
     let source = include_str!("../../src/adapters/driving/http/builders/router.rs");
     source
@@ -116,26 +114,6 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             "/history/:id",
             format!("/history/{message}"),
             "text=Edited".into(),
-        ),
-        (
-            "/games/:id/rename",
-            format!("/games/{active}/rename"),
-            "display_name=Renamed".into(),
-        ),
-        (
-            "/games/:id/mode",
-            format!("/games/{active}/mode"),
-            "narrator_mode=novel".into(),
-        ),
-        (
-            "/games/:id/posture",
-            format!("/games/{active}/posture"),
-            "narrative_perspective=second&narrative_tense=past".into(),
-        ),
-        (
-            "/games/:id/presets",
-            format!("/games/{active}/presets"),
-            String::new(),
         ),
         (
             "/games/:id/settings",
@@ -301,8 +279,8 @@ async fn test_the_revision_stamp_of_an_answer_is_the_stamp_after_its_write() {
 
     let response = post_form(
         &app,
-        &format!("/games/{active}/rename"),
-        "display_name=Renamed",
+        &format!("/games/{active}/settings"),
+        &rename_body(&state, active, "Renamed"),
     )
     .await;
     assert!(response.status().is_success());
@@ -322,7 +300,12 @@ async fn test_the_revision_stamp_of_an_answer_is_the_stamp_after_its_write() {
         "a request that wrote nothing answers the current stamp"
     );
 
-    let invalid = post_form(&app, &format!("/games/{second}/rename"), "display_name=").await;
+    let invalid = post_form(
+        &app,
+        &format!("/games/{second}/settings"),
+        &rename_body(&state, second, ""),
+    )
+    .await;
     assert!(!invalid.status().is_success(), "an empty name answers 400");
     assert_eq!(
         revision_header_of(&invalid, "an invalid rename"),
@@ -371,7 +354,6 @@ async fn test_a_busy_refusal_answers_409_with_the_wait_line_and_writes_nothing()
 /// The Game-bound `GET` routes: a read of the active Game that the Game layer also checks.
 pub(crate) const GAME_BOUND_READS: [&str; 1] = ["/debug/is_busy"];
 
-/// The Game-bound routes: every `POST` route whose handler acts on the active Game.
 pub(crate) fn game_bound_rows(message: u64) -> Vec<(&'static str, String, String)> {
     let named = format!("message={message}");
     let row =

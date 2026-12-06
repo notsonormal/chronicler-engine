@@ -30,9 +30,12 @@ use chronicler_engine::adapters::driving::http::prompt_presets::templates::{
 use chronicler_engine::adapters::driving::http::worlds::templates::worlds::{
     WorldFormTemplate, WorldsPanelTemplate,
 };
+use chronicler_engine::adapters::driving::http::games::templates::game_settings::{
+    GameSettingsFormKind, GameSettingsFormTemplate, PersonaChoiceView, PresetLibraries,
+    WorldChoiceView,
+};
 use chronicler_engine::adapters::driving::http::games::templates::games::{
-    GamePostureTemplate, GameRenameFormTemplate, GameRowView, GamesPagerView, GamesPanelTemplate,
-    NewGameFormTemplate, PersonaRowView,
+    GameRowView, GamesPagerView, GamesPanelTemplate,
 };
 use chronicler_engine::domain::model::saved_games_page::{SavedGamesPage, SAVED_GAMES_PAGE_SIZE};
 use chronicler_engine::adapters::driving::http::settings::handlers::connection_test_failure_html;
@@ -56,11 +59,14 @@ use chronicler_engine::adapters::driving::http::utils::response::refused;
 use chronicler_engine::application::generation::gate::{AutoplayProgress, Busy};
 use chronicler_engine::application::games::view_query::RoleHealth;
 use chronicler_engine::domain::model::agent::Role;
-use chronicler_engine::domain::model::game::Game;
+use chronicler_engine::domain::model::game::{GameSettings, GameSettingsDefaults, PresetSelection};
 use chronicler_engine::domain::model::llm_message::LlmMessage;
 use chronicler_engine::domain::model::message::Maker;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, NarratorMode};
+use chronicler_engine::domain::model::settings::{
+    AppSettings, LlmConnection, ModePresetBundle, ModePresetRegistry, NarrativePerspective,
+    NarrativeTense, NarratorMode,
+};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::domain::model::state::generation_status::{
     GenerationFailure, GenerationFailureKind, Step,
@@ -185,27 +191,6 @@ fn llm_messages_html(count: usize) -> String {
 fn games_html(games: &StubGames, requested_page: u64) -> String {
     use askama::Template;
 
-    let preset = |id: &str| TestPromptPreset::system(id, "Default");
-    let game = Game {
-        id: 1,
-        persona_name: "Test Player".to_string(),
-        narrator_mode: NarratorMode::Novel,
-        active_system_prompt_preset_id: "system_default".to_string(),
-        active_quantifier_prompt_preset_id: "quantifier_default".to_string(),
-        active_impersonate_prompt_preset_id: "impersonate_default".to_string(),
-        active_options_prompt_preset_id: "options_default".to_string(),
-        ..Game::default()
-    };
-    let posture = GamePostureTemplate::from_game(
-        &game,
-        &[preset("system_default")],
-        &[preset("quantifier_default")],
-        &[preset("impersonate_default")],
-        &[TestPromptPreset::options("options_default", "Default")],
-        false,
-    )
-    .render()
-    .expect("render the posture controls");
     let row = |id: u64, display_name: &str| GameRowView {
         id,
         display_name: display_name.to_string(),
@@ -226,7 +211,6 @@ fn games_html(games: &StubGames, requested_page: u64) -> String {
             .collect(),
         pager: GamesPagerView::new(page, SavedGamesPage::page_count_of(total)),
         worlds: new_game_worlds(),
-        posture_html: posture,
     }
     .render()
     .expect("render the Games panel")
@@ -239,23 +223,185 @@ fn new_game_worlds() -> Vec<WorldCard> {
         description: description.to_string(),
         ..WorldCard::default()
     };
+    // The two Worlds differ in every Game setting that a World sets. Each Perspective is
+    // the default Perspective of the other World's Narrator Mode, so a World change shows
+    // the World's Perspective and not the Mode's.
     vec![
-        world("redmist_estate", "Redmist Estate", "A coastal estate."),
-        world("test", "Test Realm", "A small testing kingdom for UI tests"),
+        WorldCard {
+            narrator_mode: NarratorMode::Novel,
+            narrative_perspective: NarrativePerspective::Second,
+            narrative_tense: NarrativeTense::Past,
+            options_always_on: false,
+            ..world("redmist_estate", "Redmist Estate", "A coastal estate.")
+        },
+        WorldCard {
+            narrator_mode: NarratorMode::InteractiveFiction,
+            narrative_perspective: NarrativePerspective::Third,
+            narrative_tense: NarrativeTense::Present,
+            options_always_on: true,
+            ..world("test", "Test Realm", "A small testing kingdom for UI tests")
+        },
     ]
 }
 
-fn new_game_personas() -> Vec<PersonaRowView> {
+fn new_game_personas() -> Vec<PersonaChoiceView> {
+    let persona = |key: &str, name: &str| PersonaChoiceView {
+        key: key.to_string(),
+        name: name.to_string(),
+        description: String::new(),
+    };
     vec![
-        PersonaRowView {
-            key: "julian".to_string(),
-            name: "Julian".to_string(),
-        },
-        PersonaRowView {
-            key: "test_player".to_string(),
-            name: "Test Player".to_string(),
-        },
+        persona("julian", "Julian"),
+        persona("test_player", "Test Player"),
     ]
+}
+
+/// The presets that the Game settings form lists. Beside the defaults of each Narrator
+/// Mode, each select has presets that allow both Narrator Modes, and the System,
+/// Quantifier and Impersonate selects have one preset that only one Narrator Mode allows.
+/// Interactive Fiction has its own System, Quantifier and Impersonate presets.
+fn game_settings_libraries() -> PresetLibraries {
+    use NarratorMode::{InteractiveFiction, Novel};
+    let preset =
+        |id: &str, name: &str, preset_type: PresetType, modes: &[NarratorMode]| PromptPreset {
+            allowed_modes: modes.to_vec(),
+            ..default_preset(id, name, preset_type, Novel)
+        };
+    PresetLibraries {
+        system: vec![
+            preset(
+                "system_default",
+                "Novel System",
+                PresetType::System,
+                &[Novel],
+            ),
+            preset(
+                "system_if_default",
+                "IF System",
+                PresetType::System,
+                &[InteractiveFiction],
+            ),
+            preset(
+                "system_both",
+                "Shared System",
+                PresetType::System,
+                &[Novel, InteractiveFiction],
+            ),
+        ],
+        quantifier: vec![
+            preset(
+                "quantifier_default",
+                "Default Quantifier",
+                PresetType::Quantifier,
+                &[Novel, InteractiveFiction],
+            ),
+            preset(
+                "quantifier_both",
+                "Shared Quantifier",
+                PresetType::Quantifier,
+                &[Novel, InteractiveFiction],
+            ),
+            preset(
+                "quantifier_novel_only",
+                "Novel Quantifier",
+                PresetType::Quantifier,
+                &[Novel],
+            ),
+            preset(
+                "quantifier_if_default",
+                "IF Quantifier",
+                PresetType::Quantifier,
+                &[InteractiveFiction],
+            ),
+        ],
+        impersonate: vec![
+            preset(
+                "impersonate_default",
+                "Default Impersonate",
+                PresetType::Impersonate,
+                &[Novel, InteractiveFiction],
+            ),
+            preset(
+                "impersonate_both",
+                "Shared Impersonate",
+                PresetType::Impersonate,
+                &[Novel, InteractiveFiction],
+            ),
+            preset(
+                "impersonate_if_default",
+                "IF Impersonate",
+                PresetType::Impersonate,
+                &[InteractiveFiction],
+            ),
+        ],
+        options: vec![
+            TestPromptPreset::options("options_default", "Default"),
+            TestPromptPreset::options("options_two", "Second Options"),
+        ],
+    }
+}
+
+fn game_settings_defaults() -> GameSettingsDefaults {
+    let mut registry = ModePresetRegistry::default();
+    registry.set_bundle(ModePresetBundle {
+        mode: NarratorMode::InteractiveFiction,
+        system_prompt_preset_id: "system_if_default".to_string(),
+        quantifier_prompt_preset_id: "quantifier_if_default".to_string(),
+        impersonate_prompt_preset_id: "impersonate_if_default".to_string(),
+    });
+    GameSettingsDefaults::new(registry, "options_default".to_string())
+}
+
+/// The Game settings that the stub Games show in their form: Novel mode with its
+/// default Perspective, a Tense and presets that are not the defaults.
+fn stub_game_settings() -> GameSettings {
+    GameSettings {
+        narrator_mode: NarratorMode::Novel,
+        narrative_perspective: NarrativePerspective::Third,
+        narrative_tense: NarrativeTense::Present,
+        presets: PresetSelection::new(
+            "system_both".to_string(),
+            "quantifier_both".to_string(),
+            "impersonate_both".to_string(),
+            "options_two".to_string(),
+        ),
+        options_always_on: true,
+    }
+}
+
+fn game_settings_form_html(
+    kind: GameSettingsFormKind,
+    display_name: String,
+    settings: &GameSettings,
+) -> String {
+    use askama::Template;
+
+    GameSettingsFormTemplate::new(
+        kind,
+        display_name,
+        settings,
+        &game_settings_libraries(),
+        &game_settings_defaults(),
+    )
+    .render()
+    .expect("render the Game settings form")
+}
+
+fn new_game_form_html() -> String {
+    let defaults = game_settings_defaults();
+    let worlds = new_game_worlds();
+    let choices = worlds
+        .iter()
+        .map(|world| WorldChoiceView::new(world, &defaults))
+        .collect();
+    game_settings_form_html(
+        GameSettingsFormKind::New {
+            worlds: choices,
+            personas: new_game_personas(),
+        },
+        String::new(),
+        &defaults.of_world(&worlds[0]),
+    )
 }
 
 fn settings_html(settings: &AppSettings, degraded: bool) -> String {
@@ -554,6 +700,7 @@ struct StubState {
     saved_texts: std::sync::Mutex<Vec<String>>,
     connection_saves_succeed: std::sync::atomic::AtomicBool,
     role_saves_keep_stored_value: std::sync::atomic::AtomicBool,
+    role_saves_failing: std::sync::atomic::AtomicBool,
     role_save_answers_held: std::sync::atomic::AtomicBool,
     role_save_answer_permits: tokio::sync::Semaphore,
     story_writes_refused_as_busy: std::sync::atomic::AtomicBool,
@@ -587,9 +734,8 @@ struct StubState {
 struct StubGames {
     active_name: String,
     saved: Vec<(u64, String)>,
-    rename_failing: bool,
-    rename_refused: bool,
-    posture_saves_succeed: bool,
+    settings_saves_failing: bool,
+    settings_saves_refused: bool,
 }
 
 impl StubGames {
@@ -600,9 +746,8 @@ impl StubGames {
                 (2, "Test Realm — 17 Sep 2026 (2)".to_string()),
                 (3, "Test Realm — 17 Sep 2026 (3)".to_string()),
             ],
-            rename_failing: false,
-            rename_refused: false,
-            posture_saves_succeed: false,
+            settings_saves_failing: false,
+            settings_saves_refused: false,
         }
     }
 }
@@ -720,6 +865,7 @@ impl StubServer {
             saved_texts: std::sync::Mutex::new(Vec::new()),
             connection_saves_succeed: std::sync::atomic::AtomicBool::new(false),
             role_saves_keep_stored_value: std::sync::atomic::AtomicBool::new(false),
+            role_saves_failing: std::sync::atomic::AtomicBool::new(false),
             role_save_answers_held: std::sync::atomic::AtomicBool::new(false),
             role_save_answer_permits: tokio::sync::Semaphore::new(0),
             story_writes_refused_as_busy: std::sync::atomic::AtomicBool::new(false),
@@ -935,11 +1081,10 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/worlds/:key", post(save_world))
         .route("/worlds/:key/posture", post(save_world_posture))
         .route("/settings/text-check", post(save_text_check))
-        .route("/games/:id/posture", post(game_posture_save))
         // The real delete answers an empty body, so htmx removes the row the
         // control sits in.
         .route("/games/:id/delete", post(delete_game))
-        .route("/games/:id/rename", post(rename_game))
+        .route("/games/:id/settings", post(save_game_settings))
         .route("/games/:id/switch", post(switch_game))
         .route("/history/:id", post(save_message))
         // A 500 here fills the games row's own error slot, not the panel's.
@@ -994,7 +1139,10 @@ fn stub_router(state: Arc<StubState>) -> Router {
         )
         .route("/worlds/:key/edit", get(edit_world_form_fragment))
         .route("/fragment/games/new", get(new_game_form_fragment))
-        .route("/fragment/games/:id/rename", get(rename_game_form_fragment))
+        .route(
+            "/fragment/games/:id/settings",
+            get(game_settings_form_fragment),
+        )
         .nest_service("/assets", tower_http::services::ServeDir::new("assets"))
         .nest_service("/data", tower_http::services::ServeDir::new("data"))
         .layer(axum::middleware::from_fn_with_state(
@@ -1027,24 +1175,13 @@ async fn switch_game(
 }
 
 async fn new_game_form_fragment() -> Html<String> {
-    use askama::Template;
-
-    Html(
-        NewGameFormTemplate {
-            worlds: new_game_worlds(),
-            personas: new_game_personas(),
-        }
-        .render()
-        .expect("render the New Game form"),
-    )
+    Html(new_game_form_html())
 }
 
-async fn rename_game_form_fragment(
+async fn game_settings_form_fragment(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<u64>,
 ) -> Response<Body> {
-    use askama::Template;
-
     let games = state.games.lock().expect("stub games lock poisoned");
     let display_name = if id == 1 {
         Some(games.active_name.clone())
@@ -1056,11 +1193,16 @@ async fn rename_game_form_fragment(
             .map(|(_, name)| name.clone())
     };
     match display_name {
-        Some(display_name) => Html(
-            GameRenameFormTemplate { id, display_name }
-                .render()
-                .expect("render the Rename form"),
-        )
+        Some(display_name) => Html(game_settings_form_html(
+            GameSettingsFormKind::Edit {
+                game_id: id,
+                world_name: "Test Realm".to_string(),
+                persona_name: "Test Player".to_string(),
+                held: false,
+            },
+            display_name,
+            &stub_game_settings(),
+        ))
         .into_response(),
         None => not_found_answer("Game not found"),
     }
@@ -1112,22 +1254,22 @@ async fn delete_game(
 }
 
 #[derive(serde::Deserialize)]
-struct RenameForm {
+struct GameSettingsSaveForm {
     display_name: String,
 }
 
-async fn rename_game(
+async fn save_game_settings(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<u64>,
-    Form(form): Form<RenameForm>,
+    Form(form): Form<GameSettingsSaveForm>,
 ) -> Response<Body> {
     {
         let mut games = state.games.lock().expect("stub games lock poisoned");
-        if games.rename_refused {
+        if games.settings_saves_refused {
             return refused(RefusalKind::Busy);
         }
-        if games.rename_failing {
-            return failed_answer("Stub rename failure");
+        if games.settings_saves_failing {
+            return failed_answer("Stub Game settings failure");
         }
         if id == 1 {
             games.active_name = form.display_name;
@@ -1215,7 +1357,6 @@ fn story_log_entries_with_extra_oldest() -> Vec<StoryRow> {
     entries
 }
 
-/// The parts of the panels, which a failing panel load fails.
 const PANEL_PARTS: [&str; 4] = ["worlds", "games", "settings", "prompt-presets"];
 
 async fn request_answers_middleware(
@@ -1347,6 +1488,12 @@ async fn set_quantifier(
     State(state): State<Arc<StubState>>,
     Form(form): Form<HashMap<String, String>>,
 ) -> Response<Body> {
+    if state
+        .role_saves_failing
+        .load(std::sync::atomic::Ordering::SeqCst)
+    {
+        return failed_answer("Stub role save failure");
+    }
     let keeps = state
         .role_saves_keep_stored_value
         .load(std::sync::atomic::Ordering::SeqCst);
@@ -1676,18 +1823,6 @@ async fn action_send(
         StubActionOutcome::Pending => dispatched(&state),
         StubActionOutcome::Invalid => invalid_answer(INVALID_ACTION_MESSAGE),
     }
-}
-
-async fn game_posture_save(State(state): State<Arc<StubState>>) -> Response<Body> {
-    if state
-        .games
-        .lock()
-        .expect("stub games lock poisoned")
-        .posture_saves_succeed
-    {
-        return (StatusCode::OK, "").into_response();
-    }
-    failed_answer("Failed to save posture")
 }
 
 async fn retry_swipe(

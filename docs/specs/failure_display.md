@@ -2,6 +2,7 @@
 
 Endpoints:
 - `POST /action`
+- `POST /games/:id/settings`
 - `GET /screen?parts=header`
 - `GET /screen?parts=failure-banner`
 - `GET /screen?parts=settings`
@@ -92,8 +93,8 @@ And no response carries HX-Reswap
 #### Scenario 38.4: A failed request is not a failed load
 
 ```gherkin
-Given an active Game whose posture auto-save cannot be stored
-When the client posts the posture change
+Given an active Game whose Game settings cannot be stored
+When the client posts a Save of the Game settings
 Then the response is non-2xx
 And the failure text reaches the client for it to render on the surface of the request
 And the response does not ask the client to swap nothing
