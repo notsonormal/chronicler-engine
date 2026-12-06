@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import build
+from nextest_support import DEFAULT_BUILD_ANSWER
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "build_output"
 
@@ -66,9 +67,6 @@ def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
     return build.Ctx(gate_args(**args), env, [])
 
 
-BINARIES_METADATA = '{"rust-build-meta":{},"rust-binaries":{}}'
-
-
 def fake_subprocess(stdout="", stderr="", rc=0, junit=None, junit_path=None, build_answer=None, calls=None):
     """The answer of a nextest step's build (``cargo nextest list``) is ``build_answer``, a
     ``CompletedProcess``-like (rc, stdout, stderr) triple; by default a green build that prints the
@@ -80,7 +78,7 @@ def fake_subprocess(stdout="", stderr="", rc=0, junit=None, junit_path=None, bui
         if calls is not None:
             calls.append(cmd)
         if "cargo nextest list" in cmd:
-            build_rc, build_stdout, build_stderr = build_answer or (0, BINARIES_METADATA + "\n", "")
+            build_rc, build_stdout, build_stderr = build_answer or DEFAULT_BUILD_ANSWER
             return subprocess.CompletedProcess(cmd, build_rc, build_stdout, build_stderr)
         if junit is not None:
             junit_path.parent.mkdir(parents=True, exist_ok=True)

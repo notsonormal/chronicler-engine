@@ -59,11 +59,12 @@ Concurrent builds:
 
 Cargo compile steps queue on a machine-wide lock (``scripts/build_slot.py``), so builds from
 different checkouts run one at a time. A nextest step holds it for its build only, and runs the
-built test binaries after it lets the lock go (``scripts/nextest_reuse.py``). A second lock, one per
+built test binaries after it lets the lock go (``scripts/nextest_reuse.py``). The coverage step
+(``cargo llvm-cov nextest``) holds it for its whole run. A second lock, one per
 checkout, keeps the cargo steps of one checkout apart until each test run ends
 (``scripts/checkout_lock.py``). A cold target dir is seeded from a warm sibling
 (``scripts/target_seed.py``); cargo links with the toolchain's lld (``scripts/lld-linker.sh``).
-The lock does not cover ``cargo fmt``, the Python checks or ``cargo llvm-cov report``.
+Neither lock covers ``cargo fmt``, the Python checks or ``cargo llvm-cov report``.
 A step waits up to 30 minutes for the machine-wide lock, then runs anyway. It waits for the
 checkout lock as long as it takes.
 Each script's docstring lists its ``CHRONICLER_*`` switches. Each checkout builds into its own
@@ -863,8 +864,8 @@ class _Run(NamedTuple):
     rc: int
     text: str
     errors: list[str]
-    elapsed: float = 0.0
-    binaries_metadata: str | None = None
+    elapsed: float
+    binaries_metadata: str | None
 
 
 def _run_command(cmd: str, env: dict, note: str = "") -> _Run:
@@ -913,8 +914,11 @@ def _reuses_build(step: Step) -> bool:
     return bool(step.profile) and step.cmd.startswith(_NEXTEST_RUN)
 
 
+def _timings_note(step: Step) -> str:
+    return "  (with --test-timings)" if step.timings else ""
+
+
 def _run_nextest(step: Step, ctx: Ctx) -> _Run:
-    """The build holds the build slot; the run of the built binaries does not, and cannot compile."""
     build_args, run_args = nextest_reuse.split_run_args(shlex.split(step.cmd)[3:])
     metadata_path = _binaries_metadata_path(step.profile)
     metadata_path.unlink(missing_ok=True)
@@ -929,13 +933,13 @@ def _run_nextest(step: Step, ctx: Ctx) -> _Run:
     metadata_path.write_text(build.binaries_metadata, encoding="utf-8")
     run_cmd = shlex.join(["cargo", *nextest_reuse.reuse_run_args(run_args, metadata_path)])
     log_status(f"Test run outside the build slot. {build_slot.describe_status()}")
-    run = _run_command(run_cmd, ctx.env, "  (with --test-timings)" if step.timings else "")
+    run = _run_command(run_cmd, ctx.env, _timings_note(step))
     return run._replace(text=f"{build.text}\n{run.text}", errors=build.errors, elapsed=build.elapsed + run.elapsed)
 
 
 def _run_whole(step: Step, ctx: Ctx) -> _Run:
     with _cargo_slot(step.cmd, step.label, ctx):
-        return _run_command(step.cmd, ctx.env, "  (with --test-timings)" if step.timings else "")
+        return _run_command(step.cmd, ctx.env, _timings_note(step))
 
 
 @contextlib.contextmanager

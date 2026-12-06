@@ -43,7 +43,7 @@ Pick the cheapest step that proves the change. The steps, from the cheapest to t
 - `browser`: the browser (Playwright) tests only.
 - No step: the full gate. It rewrites tracked files: fmt, and the generated `http_routes.md`.
 
-`run` starts the dev server. `mutants start` runs mutation testing and is never a gate. Run it on all production code only when the owner asks. Read `ENVIRONMENT.md` when a build is slow, waits for the build slot, or runs out of memory.
+`run` starts the dev server. `mutants start` runs mutation testing and is never a gate. Run it on all production code only when the owner asks. Read `ENVIRONMENT.md` when a build is slow, waits for the build slot or the checkout lock, or runs out of memory.
 
 ## Work records
 

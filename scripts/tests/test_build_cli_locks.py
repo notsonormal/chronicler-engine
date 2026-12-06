@@ -19,7 +19,8 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build  # noqa: E402
-from build_cli_support import BINARIES_METADATA, fixture, make_ctx  # noqa: E402
+from build_cli_support import fixture, make_ctx  # noqa: E402
+from nextest_support import BINARIES_METADATA, DEFAULT_BUILD_ANSWER  # noqa: E402
 
 
 def _held(lock: Path) -> bool:
@@ -46,7 +47,7 @@ class StepLockTests(unittest.TestCase):
                 return subprocess.CompletedProcess(cmd, 1, "", "")
             self.calls.append((cmd, _held(build.build_slot.lock_path()), _held(self.checkout_lock)))
             if "cargo nextest list" in cmd:
-                build_rc, stdout, stderr = build_answer or (0, BINARIES_METADATA + "\n", "")
+                build_rc, stdout, stderr = build_answer or DEFAULT_BUILD_ANSWER
                 return subprocess.CompletedProcess(cmd, build_rc, stdout, stderr)
             return subprocess.CompletedProcess(cmd, rc, "     Summary [ 1.0s] 4 tests run: 4 passed\n", None)
 

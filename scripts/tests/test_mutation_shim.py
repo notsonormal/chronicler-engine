@@ -16,10 +16,11 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import build_slot  # noqa: E402
 import mutation  # noqa: E402
-
-METADATA = '{"rust-build-meta":{},"rust-binaries":{}}'
+from nextest_support import BINARIES_METADATA  # noqa: E402
 
 _FAKE_CARGO = """#!{python}
 import fcntl, json, os, sys
@@ -50,7 +51,7 @@ class CargoShimTests(unittest.TestCase):
         lock = self.dir / "slot.lock"
         lock.touch()
         fake = self.dir / "cargo"
-        fake.write_text(_FAKE_CARGO.format(python=sys.executable, lock_env=build_slot.LOCK_ENV, metadata=METADATA))
+        fake.write_text(_FAKE_CARGO.format(python=sys.executable, lock_env=build_slot.LOCK_ENV, metadata=BINARIES_METADATA))
         fake.chmod(0o755)
         self.metadata = self.dir / mutation.BINARIES_METADATA_FILE
         self.cargo_log = self.dir / mutation.CARGO_LOG_FILE
@@ -93,21 +94,27 @@ class CargoShimTests(unittest.TestCase):
                 },
             ],
         )
-        self.assertEqual(self.metadata.read_text().strip(), METADATA)
+        self.assertEqual(self.metadata.read_text().strip(), BINARIES_METADATA)
         log = self.cargo_log.read_text()
         self.assertIn("test run starts outside the slot; Build slot: free.", log)
         self.assertIn("slot=outside", log)
 
-    def test_a_failed_build_leaves_no_metadata_and_the_test_run_refuses_to_compile(self):
-        self.metadata.write_text(METADATA)
+    def test_a_failed_build_leaves_no_metadata_file_of_an_earlier_mutant(self):
+        self.metadata.write_text(BINARIES_METADATA)
         os.environ["FAKE_CARGO_RC"] = "101"
         os.environ["FAKE_CARGO_NO_METADATA"] = "1"
         self.assertEqual(mutation.cargo_shim(BUILD), 101)
         self.assertFalse(self.metadata.exists())
+
+    def test_a_test_run_with_no_metadata_runs_whole_under_the_slot_instead_of_failing(self):
         os.environ["FAKE_CARGO_RC"] = "0"
-        self.assertEqual(mutation.cargo_shim(TEST), 2)
-        self.assertEqual(len(self.calls()), 1)
-        self.assertIn("ERROR: no binaries metadata", self.cargo_log.read_text())
+        self.assertEqual(mutation.cargo_shim(TEST), 0)
+        self.assertEqual(self.calls(), [{"args": TEST, "slot_held": True}])
+        self.assertIn("WARN: no binaries metadata", self.cargo_log.read_text())
+
+    def test_a_failing_test_run_with_no_metadata_keeps_its_exit_code(self):
+        os.environ["FAKE_CARGO_RC"] = "100"
+        self.assertEqual(mutation.cargo_shim(TEST), 100)
 
     def test_a_green_build_with_no_metadata_counts_as_failed(self):
         os.environ["FAKE_CARGO_NO_METADATA"] = "1"

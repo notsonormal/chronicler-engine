@@ -237,7 +237,7 @@ class RunStepTests(unittest.TestCase):
         ctx = make_ctx(self)
         printed = []
         with mock.patch.object(
-            build, "_run_command", return_value=build._Run(rc, "", [])
+            build, "_run_command", return_value=build._Run(rc, "", [], 0.0, None)
         ), mock.patch.object(
             build, "both_print", side_effect=lambda msg="": printed.append(msg)
         ):

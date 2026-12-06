@@ -1,7 +1,7 @@
 # Build environment
 
 Read this when a build or test run is slow, waits, or runs out of memory. `AGENTS.md` says how to
-run builds. Numbers are single runs from 2026-10-02 on a shared host, so treat gaps under 10 % as noise.
+run builds. Each number names the date it was measured. They are single runs on a shared host, so treat gaps under 10 % as noise.
 
 ## Limits
 
@@ -30,17 +30,15 @@ Each script's docstring has its details. These are the reasons and measurements 
   build that gave up waiting (`CHRONICLER_BUILD_SLOT_WAIT`), or that runs with the slot disabled,
   holds no flock. So `--status` reports free while it compiles.
 - **Test runs outside the slot** (`scripts/nextest_reuse.py`): a nextest step of `build.py` and the
-  test run of a mutant hold the slot for their build only. The run of the built binaries adds
-  0.07–0.24 GiB, against 1.0 GiB for a small rebuild (measured 2026-12-06). It reuses the binaries
-  metadata of its build, so it cannot compile. The log line `Test run outside the build slot.`
-  (or `test run starts outside the slot` in a mutation run's `cargo.log`) gives the slot's state
-  when the run starts. A test run uses 3 threads on the 3-CPU quota, so a compile that overlaps
-  it runs slower. This is inferred, not measured, and accepted, because the compile no longer
-  waits for the whole test run.
-- **Checkout lock** (`scripts/checkout_lock.py`): the cargo steps of one checkout still run one at
+  test run of a mutant hold the slot for their build only. The coverage step
+  (`cargo llvm-cov nextest`) holds it for its whole run, because cargo couples its build and run.
+  The run of the built binaries adds 0.07–0.24 GiB, against 1.0 GiB for a small rebuild (measured
+  2026-12-06). A test run uses 3 threads on the 3-CPU quota, so a compile that overlaps it runs
+  slower. This is inferred, not measured. It is accepted, because otherwise the compile waits for
+  the whole test run.
+- **Checkout lock** (`scripts/checkout_lock.py`): the cargo steps of one checkout run one at
   a time, test runs included. A build would relink the binaries that a test run starts, and
-  nextest has one JUnit report path per checkout. A second agent in the same checkout waits
-  on `Waiting for the checkout lock`. Two agents in two worktrees do not.
+  nextest has one JUnit report path per checkout and profile.
 - **Target seeding** (`scripts/target_seed.py`): a cold target dir copies dependency artifacts from
   another target dir of the shared root with the same build signature. A seeded new-worktree gate
   took 344 s, against 728 s unseeded.
@@ -92,6 +90,7 @@ The `guardrails` column is the architecture and guardrails binaries together. Th
 | Signal | Meaning |
 |---|---|
 | `Waiting for the build slot` | Another checkout holds the slot. This is normal. |
+| `Test run outside the build slot` (a mutation run's `cargo.log` says `test run starts outside the slot`) | The test run of built binaries started and holds no slot. The line says whether another checkout holds the slot at that moment. |
 | `Waiting for the checkout lock` | Another `build.py` cargo step of this checkout is running, maybe its test run. Use a worktree to run in parallel. |
 | `Target seeding: no warm sibling ...` | This dir builds from scratch. The line names up to three rejected warm dirs and why each was rejected. |
 | `oom_kill` rising | Builds exceeded the memory limit. |

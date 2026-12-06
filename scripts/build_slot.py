@@ -3,7 +3,8 @@
 Overlapping builds overrun the container's memory cap. A run of test binaries that are already
 built takes no slot, because it needs a small part of a build's memory (``ENVIRONMENT.md``). So a
 nextest step of ``build.py`` and a mutant of a mutation run hold the slot for their build only
-(``scripts/nextest_reuse.py``). The ``flock`` is released by the kernel when the holder dies.
+(``scripts/nextest_reuse.py``). The coverage step (``cargo llvm-cov nextest``) holds it for its
+whole run. The ``flock`` is released by the kernel when the holder dies.
 It fails open: a lock error, or ``CHRONICLER_BUILD_SLOT_WAIT`` seconds (default
 1800, per step), runs the step anyway. ``CHRONICLER_BUILD_SLOT=0`` disables it.
 
@@ -136,7 +137,7 @@ def describe_status() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Machine-wide build slot (one heavy step at a time).")
+    parser = argparse.ArgumentParser(description="Machine-wide build slot (one cargo compile at a time).")
     parser.add_argument("--status", action="store_true", help="Report free/held without taking the slot.")
     args = parser.parse_args(argv)
     if not args.status:

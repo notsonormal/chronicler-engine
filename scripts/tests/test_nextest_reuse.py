@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -59,6 +61,70 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(
             nextest_reuse.reuse_run_args(["--fail-fast"], Path("/m.json")),
             ["nextest", "run", "--binaries-metadata", "/m.json", "--fail-fast"],
+        )
+
+
+_CARGO_OPTION_HEADINGS = frozenset(
+    {
+        "Package selection:",
+        "Target selection:",
+        "Feature selection:",
+        "Compilation options:",
+        "Manifest options:",
+        "Other Cargo options:",
+    }
+)
+_OPTION_LINE = re.compile(r"^ {2,6}(?:(-[A-Za-z])(?:, | |$))?(--[a-z][a-z-]*)?")
+
+
+def _cargo_options_in_nextest_help(help_text: str) -> set[str]:
+    """The option names listed under nextest's cargo-option headings."""
+    names: set[str] = set()
+    in_cargo_section = False
+    for line in help_text.splitlines():
+        if line and not line.startswith(" "):
+            in_cargo_section = line in _CARGO_OPTION_HEADINGS
+        elif in_cargo_section and line.lstrip().startswith("-"):
+            match = _OPTION_LINE.match(line)
+            names.update(name for name in match.groups() if name)
+    return names
+
+
+def _nextest_run_help() -> str | None:
+    try:
+        done = subprocess.run(["cargo", "nextest", "run", "--help"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+class OptionTableTests(unittest.TestCase):
+    def test_the_build_table_has_every_cargo_option_that_nextest_lists(self):
+        help_text = _nextest_run_help()
+        if help_text is None:
+            self.skipTest("cargo-nextest is not installed, so its help cannot be read")
+        listed = _cargo_options_in_nextest_help(help_text)
+        self.assertGreater(len(listed), 20, "the parser found too few cargo options; has the help layout changed?")
+        known = nextest_reuse._CARGO_FLAGS | nextest_reuse._CARGO_OPTIONS
+        self.assertEqual(sorted(listed - known), [])
+
+    def test_the_parser_reads_long_names_short_names_and_skips_other_headings(self):
+        help_text = (
+            "Package selection:\n"
+            "  -p, --package <PACKAGES>\n"
+            "          Package to test\n"
+            "\n"
+            "      --workspace\n"
+            "\n"
+            "Other Cargo options:\n"
+            "      --cargo-quiet...\n"
+            "  -Z <FLAG>\n"
+            "\n"
+            "Runner options:\n"
+            "      --no-run\n"
+        )
+        self.assertEqual(
+            _cargo_options_in_nextest_help(help_text), {"-p", "--package", "--workspace", "--cargo-quiet", "-Z"}
         )
 
 

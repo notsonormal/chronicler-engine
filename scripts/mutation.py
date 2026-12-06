@@ -29,11 +29,13 @@ A run works in the ``mutants`` worktree (``scripts/mutation_worktree.py``), chec
 run's commit. The run record names that commit, and the caller's HEAD when it is a snapshot.
 Every cargo build call takes the machine-wide build slot (``scripts/build_slot.py``) through a
 ``cargo`` shim, so a run never compiles at the same time as another build. The test run of a mutant
-takes no slot: it runs the binaries of its build and cannot compile (``cargo_shim``). A slot wait
+takes no slot: it runs the binaries of its build and cannot compile (``cargo_shim``). A test run
+with no build before it runs whole under the slot. A slot wait
 counts against the mutant timeout, which is why the timeout is long. Only the run uses its
 worktree's target dir, one mutant after the other, so nothing can relink a binary under a test
-run. The run records live outside the checkout (``scripts/mutation_runs.py``). The standing exclusions and the accepted survivors are in
-``.config/mutation.toml`` of the checkout this script lives in (``scripts/mutation_config.py``).
+run. The run records live outside the checkout (``scripts/mutation_runs.py``). The standing
+exclusions and the accepted survivors are in ``.config/mutation.toml`` of the checkout this script
+lives in (``scripts/mutation_config.py``).
 
 Run standalone, ``python scripts/mutation.py`` takes the checkout of the working directory as the
 caller. Only ``build.py`` adds the lld linker variable, so set it yourself in that case.
@@ -316,13 +318,13 @@ def cargo_shim(args: list[str]) -> int:
     return _slotted(real, args, args, log)[0]
 
 
-def _slotted(real: str, cmd_args: list[str], logged: list[str], log, capture: bool = False) -> tuple[int, str]:
+def _slotted(real: str, cmd_args: list[str], display_args: list[str], log, capture: bool = False) -> tuple[int, str]:
     label = f"mutants {os.environ.get(RUN_LABEL_ENV, '')}".strip()
     start = time.monotonic()
     with build_slot.hold(label, echo=lambda m: log("slot: " + m)) as acquired:
         waited = time.monotonic() - start
         rc, stdout = _run_child([real, *cmd_args], capture)
-        log(f"slot={acquired} wait={waited:.1f}s run={time.monotonic() - start - waited:.1f}s rc={rc} {' '.join(logged)[:140]}")
+        log(f"slot={acquired} wait={waited:.1f}s run={time.monotonic() - start - waited:.1f}s rc={rc} {' '.join(display_args)[:140]}")
     return rc, stdout
 
 
@@ -344,8 +346,8 @@ def _build_test_binaries(real: str, args: list[str], metadata: Path, log) -> int
 
 def _run_test_binaries(real: str, args: list[str], metadata: Path, log) -> int:
     if not metadata.is_file():
-        log(f"ERROR: no binaries metadata at {metadata}; the test run would have to compile, so it did not run.")
-        return 2
+        log(f"WARN: no binaries metadata at {metadata}; the test run builds and runs whole under the slot.")
+        return _slotted(real, args, args, log)[0]
     _, run_args = nextest_reuse.split_run_args(args[2:])
     log(f"test run starts outside the slot; {build_slot.describe_status()}")
     start = time.monotonic()
