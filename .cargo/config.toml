@@ -1,8 +1,9 @@
 # Cargo build configuration for Chronicler Engine
 # Optimized release builds
 
-# sccache lets worktree builds reuse compiled dependencies (AGENTS.md,
-# "Concurrent Builds"). The wrapper falls back to plain rustc when sccache is
+# sccache lets worktree builds reuse compiled dependencies (ENVIRONMENT.md).
+# The linker (lld) is not set here: build.py sets it through
+# CARGO_TARGET_<host>_LINKER (ENVIRONMENT.md, "lld linker"). The wrapper falls back to plain rustc when sccache is
 # not installed, so this config stays portable.
 [build]
 rustc-wrapper = "scripts/sccache-wrapper.sh"

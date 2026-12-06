@@ -36,3 +36,7 @@ Source: `/retro` 2026-11-08, the coordinator session of statechart-models ticket
 - **known** Four full or `--no-browser` gates failed at Vale on new spec text, in four sessions: implementer 1 at 21:23 (`screen.md` I.6, over 25 words), implementer 2 at 21:45 (`screen.md` I.7), the code-review fixer at 21:53 (I.7 again, and a `storage.md` paragraph of more than six sentences), and the coordinator at 22:09 (`reset.md` I.1). Each fix was a one-sentence split, then a gate run again.
 - **known** The coordinator's brief to "Apply review fixes" (`01a2483d`) changed four docs and asked only for `clippy` and `test-pattern`. Vale did not run on those edits until the coordinator's full gate failed on them.
 - **inferred** Option D (`validate-docs` also runs Vale), or Vale in `clippy`, would have caught all four in the session that wrote the sentence.
+
+## Comments
+
+- 2026-12-06, recurrence: the issue 54 implementer (session `01a24b51-b662`) first learned in `--no-browser` that its `ENVIRONMENT.md` sentence was over 25 words; the issue 55 implementer hit a Vale semicolon error the same way.

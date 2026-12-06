@@ -22,3 +22,7 @@ Source: `/retro` 2026-12-06 of the chief-of-staff session `01a2474f`.
 - **A.** A script, for example `scripts/move_issue.py close <ticket>`, that deletes a map ticket and rewrites each link to it as plain text with the ticket number, or refuses while links remain.
 - **B.** One line in the map's Notes: run `python build.py validate-work-records` before you commit a closed ticket.
 - **C.** No change: the gate step already catches it.
+
+## Comments
+
+- 2026-12-06, retro of the build-slot effort (coordinator session `01a248cb`): the work-records check failed three times on `work/wiki/unclebob-quality-tools-map-run.md`, an uncommitted page of another session with a link to a missing asset. Each time the coordinator had to judge by hand that the failure was not its own. Option: the report marks a failing file whose changes the current session did not make (for example, uncommitted and not in the session's diff).

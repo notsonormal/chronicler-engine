@@ -58,6 +58,8 @@ A change of status is a move to another folder. Move the file with the script, w
 python scripts/move_issue.py <NN> <pending|ready|in-progress|closed>
 ```
 
+An issue built on a branch moves on that branch, so `main` and the branch never hold it in two folders.
+
 A move by hand leaves broken links, and the gate step `validate-work-records` fails.
 
 ## When a skill says "publish to the issue tracker"
