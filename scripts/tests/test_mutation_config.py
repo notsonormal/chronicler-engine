@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import sys
 import unittest
 from pathlib import Path
@@ -14,9 +13,20 @@ from mutation_config import (  # noqa: E402
     Mutant,
     file_glob_matches,
     load_config,
-    mutant_name_regex,
     parse_config,
 )
+
+EXCLUSIONS = """
+[[exclude]]
+file = "**/*_tests.rs"
+reason = "tests"
+[[exclude]]
+function = "AutoplayRun::log_cycles"
+reason = "log only"
+[[exclude]]
+function_pattern = "<impl Debug for .+>::fmt"
+reason = "debug output"
+"""
 
 ACCEPTED = """
 [[accepted]]
@@ -36,25 +46,8 @@ def outside_mutant(name: str) -> Mutant:
 
 
 class ParseConfigTests(unittest.TestCase):
-    def test_each_exclusion_kind_becomes_its_cargo_mutants_flag(self):
-        config = parse_config(
-            """
-            [[exclude]]
-            file = "**/*_tests.rs"
-            reason = "tests"
-            [[exclude]]
-            function = "Job::record_on_span"
-            reason = "log only"
-            [[exclude]]
-            function_pattern = "<impl Debug for .+>::fmt"
-            reason = "debug output"
-            """
-        )
-        args = config.cargo_mutants_args()
-        self.assertEqual(args[:2], ["--exclude", "**/*_tests.rs"])
-        self.assertEqual(args[2], "--exclude-re")
-        self.assertIn(re.escape("Job::record_on_span"), args[3])
-        self.assertIn("(?:<impl Debug for .+>::fmt)", args[5])
+    def test_only_the_file_exclusions_go_to_cargo_mutants(self):
+        self.assertEqual(parse_config(EXCLUSIONS).file_exclusion_args(), ["--exclude", "**/*_tests.rs"])
 
     def test_an_entry_without_a_reason_is_refused(self):
         for text in (
@@ -92,24 +85,32 @@ class ParseConfigTests(unittest.TestCase):
         self.assertFalse(config.excludes_file("src/error.rs"))
 
 
-class MutantNameRegexTests(unittest.TestCase):
+class ExclusionTests(unittest.TestCase):
     def setUp(self):
-        self.pattern = re.compile(mutant_name_regex(re.escape("AutoplayRun::log_cycles")))
+        self.config = parse_config(EXCLUSIONS)
 
-    def test_matches_a_whole_body_replacement_and_a_mutation_inside(self):
-        self.assertRegex(
-            "src/application/autoplay/driver.rs:80:9: replace AutoplayRun::log_cycles with ()", self.pattern
-        )
-        self.assertRegex(
-            "src/application/autoplay/driver.rs:81:20: replace + with - in AutoplayRun::log_cycles", self.pattern
-        )
+    def test_a_function_exclusion_drops_each_kind_of_mutant_of_that_function(self):
+        for name in (
+            "src/autoplay.rs:80:9: replace AutoplayRun::log_cycles with ()",
+            "src/autoplay.rs:81:20: replace + with - in AutoplayRun::log_cycles",
+            "src/autoplay.rs:82:13: delete field cycles from struct Line expression in AutoplayRun::log_cycles",
+        ):
+            with self.subTest(name=name):
+                self.assertTrue(self.config.excludes(mutant(name, "AutoplayRun::log_cycles")))
 
-    def test_does_not_match_a_function_whose_name_only_starts_alike(self):
-        self.assertNotRegex(
-            "src/application/autoplay/driver.rs:90:9: replace AutoplayRun::log_cycles_total -> u32 with 0",
-            self.pattern,
-        )
-        self.assertNotRegex("src/a.rs:1:1: replace + with - in AutoplayRun::log_cycles_total", self.pattern)
+    def test_a_function_exclusion_keeps_a_function_whose_name_only_starts_alike(self):
+        name = "src/autoplay.rs:90:9: replace AutoplayRun::log_cycles_total -> u32 with 0"
+        self.assertFalse(self.config.excludes(mutant(name, "AutoplayRun::log_cycles_total")))
+
+    def test_a_function_pattern_matches_the_whole_function_name(self):
+        debug = "src/a.rs:5:13: delete field id from struct Shown expression in <impl Debug for Job>::fmt"
+        self.assertTrue(self.config.excludes(mutant(debug, "<impl Debug for Job>::fmt")))
+        inner = "src/a.rs:9:9: replace helper -> u8 with 0"
+        self.assertFalse(self.config.excludes(mutant(inner, "<impl Debug for Job>::fmt::helper")))
+
+    def test_a_file_exclusion_drops_a_mutant_by_its_file_and_a_function_one_never_drops_an_outside_mutant(self):
+        self.assertTrue(self.config.excludes(mutant("src/a_tests.rs:1:1: replace t with ()", "t")))
+        self.assertFalse(self.config.excludes(outside_mutant("src/a.rs:81:17: replace < with ==")))
 
 
 class FileGlobTests(unittest.TestCase):

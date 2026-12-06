@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -17,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import mutation  # noqa: E402
 import mutation_runs  # noqa: E402
 import mutation_worktree  # noqa: E402
-from mutation_config import Mutant, parse_config  # noqa: E402
+from mutation_config import Mutant, file_glob_matches, parse_config  # noqa: E402
 
 CONFIG = parse_config(
     """
@@ -245,43 +244,150 @@ def listed(name: str, function: str | None) -> Mutant:
     return Mutant.from_cargo_mutants(entry)
 
 
-FILE_MUTANTS = [
-    "src/assembler.rs:10:9: replace LayerRenderer<'a>::cut_of -> ReservedCut with Default::default()",
-    "src/assembler.rs:12:53: replace && with || in LayerRenderer<'a>::cut_of",
-    "src/assembler.rs:17:56: replace / with % in LayerRenderer<'a>::cut_of",
-    "src/assembler.rs:30:9: replace LayerRenderer<'a>::cut_of_all -> usize with 0",
-    "src/assembler.rs:31:12: replace + with - in LayerRenderer<'a>::cut_with_reserve",
-    "src/other.rs:17:56: replace / with % in LayerRenderer<'a>::cut_of",
+CUT_OF = "LayerRenderer<'a>::cut_of"
+CUT_OF_DEFAULT = listed(
+    "src/assembler.rs:10:9: replace LayerRenderer<'a>::cut_of -> ReservedCut with Default::default()", CUT_OF
+)
+CUT_OF_AND_TO_OR = listed("src/assembler.rs:12:53: replace && with || in LayerRenderer<'a>::cut_of", CUT_OF)
+CUT_OF_DELETE_FIELD = listed(
+    "src/assembler.rs:14:13: delete field reserve from struct Cut expression in LayerRenderer<'a>::cut_of", CUT_OF
+)
+CUT_OF_ALL_ZERO = listed(
+    "src/assembler.rs:30:9: replace LayerRenderer<'a>::cut_of_all -> usize with 0", "LayerRenderer<'a>::cut_of_all"
+)
+CUT_OF_ALL_DELETE_FIELD = listed(
+    "src/assembler.rs:33:13: delete field total from struct Cut expression in LayerRenderer<'a>::cut_of_all",
+    "LayerRenderer<'a>::cut_of_all",
+)
+CUT_WITH_RESERVE_OUTSIDE_ANY_FUNCTION = listed(
+    "src/assembler.rs:40:12: replace + with - in LayerRenderer<'a>::cut_with_reserve", None
+)
+CUT_OF_IN_OTHER_FILE = listed("src/other.rs:17:56: replace / with % in LayerRenderer<'a>::cut_of", CUT_OF)
+EXCLUDED_GRAPH_DELETE_FIELD = listed(
+    "src/wiring.rs:203:13: delete field storage from struct JobDeps expression in build_app_graph_for_tests",
+    "build_app_graph_for_tests",
+)
+KEPT_GRAPH_DEFAULT = listed(
+    "src/wiring.rs:210:9: replace build_app_graph -> AppGraph with Default::default()", "build_app_graph"
+)
+TEST_FILE_CHECK = listed("src/wiring_tests.rs:5:9: replace check with ()", "check")
+UNIVERSE = [
+    CUT_OF_DEFAULT,
+    CUT_OF_AND_TO_OR,
+    CUT_OF_DELETE_FIELD,
+    CUT_OF_ALL_ZERO,
+    CUT_OF_ALL_DELETE_FIELD,
+    CUT_WITH_RESERVE_OUTSIDE_ANY_FUNCTION,
+    CUT_OF_IN_OTHER_FILE,
+    EXCLUDED_GRAPH_DELETE_FIELD,
+    KEPT_GRAPH_DEFAULT,
+    TEST_FILE_CHECK,
 ]
 
+EXCLUDING_CONFIG = parse_config(
+    """
+    [[exclude]]
+    file = "**/*_tests.rs"
+    reason = "tests"
+    [[exclude]]
+    function = "build_app_graph_for_tests"
+    reason = "test plumbing"
+    """
+)
 
-class ChangedFunctionTests(unittest.TestCase):
-    def selected(self, touched: list[dict]) -> list[str]:
-        args = mutation.changed_function_args(touched)
-        patterns = [re.compile(args[i + 1]) for i, arg in enumerate(args) if arg == "--re"]
-        files = [args[i + 1] for i, arg in enumerate(args) if arg == "--file"]
-        return [
-            name
-            for name in FILE_MUTANTS
-            if name.split(":")[0] in files and any(pattern.search(name) for pattern in patterns)
+
+def names(mutants: list[Mutant]) -> list[str]:
+    return [mutant.name for mutant in mutants]
+
+
+def args_after(cmd: list[str], flag: str) -> list[str]:
+    return [cmd[i + 1] for i, arg in enumerate(cmd) if arg == flag]
+
+
+class FakeCargoMutants:
+    """Lists ``UNIVERSE`` as cargo-mutants 27.1.0 does: ``--file``, ``--exclude``, ``--in-diff`` and
+    ``--iterate`` filter every mutant, and ``--re``/``--exclude-re`` would let "delete field" ones through.
+    It reads only ``previously_caught.txt`` of the output folder, not ``caught.txt`` or ``unviable.txt``."""
+
+    def __init__(self, changed_lines: dict[str, set[int]] | None = None, honours_iterate: bool = True):
+        self.changed_lines = changed_lines or {}
+        self.honours_iterate = honours_iterate
+        self.commands: list[list[str]] = []
+
+    def __call__(self, _worktree: Path, cmd: list[str]) -> list[Mutant]:
+        self.commands.append(cmd)
+        files, excluded = args_after(cmd, "--file"), args_after(cmd, "--exclude")
+        found = [
+            m for m in UNIVERSE
+            if (not files or any(file_glob_matches(glob, m.file) for glob in files))
+            and not any(file_glob_matches(glob, m.file) for glob in excluded)
         ]
+        if "--in-diff" in cmd:
+            found = [m for m in found if m.line in self.changed_lines.get(m.file, set())]
+        if "--iterate" in cmd and self.honours_iterate:
+            left_out = (Path(args_after(cmd, "--output")[0]) / mutation.LEFT_OUT_FILE).read_text().splitlines()
+            found = [m for m in found if m.name not in left_out]
+        return found
+
+
+class SelectionTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.output = Path(scratch.name)
+
+    def select(self, cargo: FakeCargoMutants, function_filter: list[str], in_diff: Path | None = None):
+        with mock.patch.object(mutation, "list_mutants", cargo):
+            selection = mutation.select_mutants(EXCLUDING_CONFIG, Path("/w"), [], function_filter, in_diff)
+            plan = mutation.prepare_run_plan(EXCLUDING_CONFIG, Path("/w"), selection, self.output)
+        return selection, plan
+
+    def test_a_function_selection_drops_the_delete_field_mutants_of_other_functions(self):
+        cargo = FakeCargoMutants()
+        selection, plan = self.select(cargo, [CUT_OF])
+        self.assertEqual(names(selection.mutants), names([CUT_OF_DEFAULT, CUT_OF_AND_TO_OR, CUT_OF_DELETE_FIELD, CUT_OF_IN_OTHER_FILE]))
+        self.assertEqual(args_after(plan.args, "--file"), ["src/assembler.rs", "src/other.rs"])
+        self.assertIn(CUT_OF_ALL_DELETE_FIELD.name, plan.left_out)
+        self.assertNotIn("--re", cargo.commands[-1])
+
+    def test_a_config_exclusion_drops_a_matching_delete_field_mutant(self):
+        selection, plan = self.select(FakeCargoMutants(), [])
+        self.assertNotIn(EXCLUDED_GRAPH_DELETE_FIELD.name, names(selection.mutants))
+        self.assertIn(KEPT_GRAPH_DEFAULT.name, names(selection.mutants))
+        self.assertIn(EXCLUDED_GRAPH_DELETE_FIELD.name, plan.left_out)
+        self.assertNotIn(TEST_FILE_CHECK.name, names(selection.mutants))
 
     def test_a_changed_line_selects_every_mutant_of_its_function_and_no_other(self):
-        touched = [listed(FILE_MUTANTS[1], "LayerRenderer<'a>::cut_of")]
-        self.assertEqual(self.selected(touched), FILE_MUTANTS[:3])
+        cargo = FakeCargoMutants(changed_lines={"src/assembler.rs": {12}})
+        selection, _plan = self.select(cargo, [], Path("/diff"))
+        self.assertEqual(selection.touched_functions, [f"src/assembler.rs: {CUT_OF}"])
+        self.assertEqual(names(selection.mutants), names([CUT_OF_DEFAULT, CUT_OF_AND_TO_OR, CUT_OF_DELETE_FIELD]))
+
+    def test_a_changed_line_in_an_excluded_function_touches_nothing(self):
+        cargo = FakeCargoMutants(changed_lines={"src/wiring.rs": {203}})
+        with mock.patch.object(mutation, "list_mutants", cargo):
+            selection = mutation.select_mutants(EXCLUDING_CONFIG, Path("/w"), [], [], Path("/diff"))
+        self.assertEqual((selection.touched_functions, selection.mutants), ([], []))
 
     def test_a_mutant_outside_any_function_is_kept_by_its_name(self):
-        touched = [listed("src/assembler.rs:31:12: replace + with - in LayerRenderer<'a>::cut_with_reserve", None)]
-        self.assertEqual(self.selected(touched), [FILE_MUTANTS[4]])
+        cargo = FakeCargoMutants(changed_lines={"src/assembler.rs": {40}})
+        selection, _plan = self.select(cargo, [], Path("/diff"))
+        self.assertEqual(names(selection.mutants), [CUT_WITH_RESERVE_OUTSIDE_ANY_FUNCTION.name])
 
+    def test_the_run_arguments_list_exactly_the_selection(self):
+        cargo = FakeCargoMutants()
+        selection, plan = self.select(cargo, [CUT_OF])
+        run = mutation.run_command(EXCLUDING_CONFIG, plan.args, self.output)
+        listing = mutation.listing_command(EXCLUDING_CONFIG, plan.args, self.output)
+        for flag in ("--file", "--exclude", "--output"):
+            self.assertEqual(args_after(run, flag), args_after(listing, flag))
+        self.assertIn("--iterate", run)
+        self.assertIn("--iterate", listing)
+        self.assertEqual(names(cargo(Path("/w"), run)), names(selection.mutants))
 
-class FunctionArgsTests(unittest.TestCase):
-    def test_a_named_function_selects_its_mutants_in_every_file_and_no_other(self):
-        args = mutation.function_args(["LayerRenderer<'a>::cut_of"])
-        patterns = [re.compile(args[i + 1]) for i, arg in enumerate(args) if arg == "--re"]
-        names = FILE_MUTANTS
-        selected = [name for name in names if any(pattern.search(name) for pattern in patterns)]
-        self.assertEqual(selected, names[:3] + names[5:])
+    def test_a_plan_that_cargo_mutants_would_run_wider_is_refused(self):
+        with self.assertRaisesRegex(mutation.MutationError, "would test 3 mutants outside the selection and skip 0"):
+            self.select(FakeCargoMutants(honours_iterate=False), [CUT_OF])
 
 
 def run_record(**changes) -> mutation_runs.RunRecord:
@@ -293,20 +399,6 @@ def run_record(**changes) -> mutation_runs.RunRecord:
 
 
 class RunRecordFieldTests(unittest.TestCase):
-    def test_a_full_run_selects_by_its_filter_and_leaves_the_changed_functions_empty(self):
-        with mock.patch.object(mutation, "list_mutants", return_value=[]) as lister:
-            selection = mutation.select_mutants(CONFIG, Path("/w"), [], ["Keep::it"], None)
-        self.assertEqual(selection.args, mutation.function_args(["Keep::it"]))
-        self.assertEqual(lister.call_count, 1)
-        self.assertEqual(selection.touched_functions, [])
-
-    def test_a_changed_run_selects_the_touched_functions_and_no_filter(self):
-        touched = [listed("src/a.rs:3:5: replace keep -> bool with true", "keep")]
-        with mock.patch.object(mutation, "list_mutants", return_value=touched):
-            selection = mutation.select_mutants(CONFIG, Path("/w"), [], [], Path("/diff"))
-        self.assertEqual(selection.touched_functions, ["src/a.rs: keep"])
-        self.assertEqual(selection.args, mutation.changed_function_args(touched))
-
     def test_the_list_names_the_filter_of_a_full_run_not_changed_functions(self):
         lines: list[str] = []
         mutation._print_list(lines.append, "commit aaaaaaaa", ["Keep::it", "drop"], [], [])
@@ -328,11 +420,11 @@ class RunRecordFieldTests(unittest.TestCase):
 
 class CommandTests(unittest.TestCase):
     def test_a_test_run_is_in_place_serial_and_slot_safe(self):
-        cmd = mutation.cargo_mutants_command(CONFIG, ["--file", "src/a.rs", "--re", "^x$"], Path("/r"))
+        cmd = mutation.run_command(CONFIG, ["--file", "src/a.rs", "--iterate"], Path("/r"))
         joined = " ".join(cmd)
         for part in (
             "--no-config --exclude **/*_tests.rs",
-            "--file src/a.rs --re ^x$",
+            "--file src/a.rs --iterate",
             "--in-place --test-tool nextest --no-shuffle",
             "--cargo-arg --lib --cargo-arg --test=storage",
             "--timeout 1800",
@@ -342,7 +434,7 @@ class CommandTests(unittest.TestCase):
         self.assertNotIn("--jobs", cmd)
 
     def test_a_list_writes_nothing(self):
-        cmd = mutation.cargo_mutants_command(CONFIG, [], None)
+        cmd = mutation.listing_command(CONFIG, [])
         self.assertEqual(cmd[-2:], ["--list", "--json"])
         self.assertNotIn("--in-place", cmd)
         self.assertNotIn("--output", cmd)

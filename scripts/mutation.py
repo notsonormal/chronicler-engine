@@ -15,6 +15,11 @@ Both forms test a snapshot commit of the caller's working tree (``snapshot_commi
 edits, deletions and every untracked file that git does not ignore, in any folder. The run tests
 the tree as it was at ``start``. An explicit ``--commit <sha>`` tests that commit instead.
 
+cargo-mutants 27.1.0 skips its name filters (``--re``, ``--exclude-re``) for "delete field"
+mutants. So this script applies the name rules to a listing itself and runs exactly that selection
+(``RunPlan``). Before it lists or starts, it refuses the plan unless cargo-mutants lists exactly the
+selection.
+
 ``start`` prepares the run and returns at once; the run goes on detached. ``status`` prints its
 progress and, once it ends, the survivors minus the accepted ones. ``stop`` ends it cleanly. One
 run at a time: ``start`` refuses while one is live.
@@ -48,7 +53,6 @@ import argparse
 import contextlib
 import json
 import os
-import re
 import shutil
 import signal
 import subprocess
@@ -63,7 +67,7 @@ import build_slot  # noqa: E402
 import nextest_reuse  # noqa: E402
 import target_dir  # noqa: E402
 import target_seed  # noqa: E402
-from mutation_config import ConfigError, MutationConfig, Mutant, load_config, mutant_name_regex  # noqa: E402
+from mutation_config import ConfigError, MutationConfig, Mutant, load_config  # noqa: E402
 from mutation_runs import (  # noqa: E402
     END_FILE,
     FORM_ALL,
@@ -187,28 +191,21 @@ def file_args(globs: list[str]) -> list[str]:
     return [arg for glob in globs for arg in ("--file", glob)]
 
 
-def function_args(functions: list[str]) -> list[str]:
-    return [arg for name in functions for arg in ("--re", mutant_name_regex(re.escape(name)))]
-
-
-def changed_function_args(touched: list[Mutant]) -> list[str]:
-    """``--in-diff`` lists only the mutants whose own span touches a changed line; this widens each to its whole function."""
-    patterns = set()
-    for mutant in touched:
-        if mutant.function:
-            patterns.add(mutant_name_regex(re.escape(mutant.function), re.escape(mutant.file)))
-        else:
-            patterns.add(f"^{re.escape(mutant.name)}$")
-    files = sorted({mutant.file for mutant in touched})
-    return file_args(files) + [arg for pattern in sorted(patterns) for arg in ("--re", pattern)]
-
-
-def cargo_mutants_command(config: MutationConfig, selection: list[str], output: Path | None) -> list[str]:
+def _cargo_mutants(config: MutationConfig, selection: list[str]) -> list[str]:
     cmd = [shutil.which("cargo-mutants") or "cargo-mutants", "mutants", "--no-config"]
-    cmd += config.cargo_mutants_args() + selection
-    if output is None:
-        return cmd + ["--list", "--json"]
-    cmd += ["--in-place", "--test-tool", "nextest", "--no-shuffle"]
+    return cmd + config.file_exclusion_args() + selection
+
+
+def listing_command(config: MutationConfig, selection: list[str], output: Path | None = None) -> list[str]:
+    """``output`` is the folder whose ``mutants.out/`` holds the left-out list of an ``--iterate`` selection."""
+    cmd = _cargo_mutants(config, selection)
+    if output is not None:
+        cmd += ["--output", str(output)]
+    return cmd + ["--list", "--json"]
+
+
+def run_command(config: MutationConfig, selection: list[str], output: Path) -> list[str]:
+    cmd = _cargo_mutants(config, selection) + ["--in-place", "--test-tool", "nextest", "--no-shuffle"]
     for target in TEST_TARGETS:
         cmd += ["--cargo-arg", target]
     cmd += ["--timeout", str(MUTANT_TIMEOUT_SECS), "--build-timeout", str(MUTANT_TIMEOUT_SECS)]
@@ -227,24 +224,85 @@ def list_mutants(worktree: Path, cmd: list[str]) -> list[Mutant]:
 
 @dataclass(frozen=True)
 class Selection:
-    args: list[str]
+    """``listed`` holds every mutant cargo-mutants lists in the files of ``mutants``: the selected ones, and the
+    ones the name rules removed (other functions, ``--function`` misses, the config's function exclusions)."""
+
     mutants: list[Mutant]
+    listed: list[Mutant]
     touched_functions: list[str]
 
 
 def select_mutants(
     config: MutationConfig, worktree: Path, files: list[str], function_filter: list[str], in_diff: Path | None
 ) -> Selection:
-    args = file_args(files)
+    """cargo-mutants filters by file only; the name rules (``--function``, the config's function exclusions) apply here."""
+    scope = file_args(files)
     if in_diff is None:
-        args += function_args(function_filter)
-        return Selection(args, list_mutants(worktree, cargo_mutants_command(config, args, None)), [])
-    touched = list_mutants(worktree, cargo_mutants_command(config, [*args, "--in-diff", str(in_diff)], None))
+        listed = list_mutants(worktree, listing_command(config, scope))
+        wanted = set(function_filter)
+        mutants = [m for m in listed if not config.excludes(m) and (not wanted or m.function in wanted)]
+        return Selection(mutants, listed, [])
+    in_changes = list_mutants(worktree, listing_command(config, [*scope, "--in-diff", str(in_diff)]))
+    touched = [mutant for mutant in in_changes if not config.excludes(mutant)]
     touched_functions = sorted({_function_label(mutant) for mutant in touched})
     if not touched:
         return Selection([], [], touched_functions)
-    args = changed_function_args(touched)
-    return Selection(args, list_mutants(worktree, cargo_mutants_command(config, args, None)), touched_functions)
+    listed = list_mutants(worktree, listing_command(config, file_args(sorted({m.file for m in touched}))))
+    mutants = [m for m in listed if not config.excludes(m) and _in_touched_function(m, touched)]
+    return Selection(mutants, listed, touched_functions)
+
+
+def _in_touched_function(mutant: Mutant, touched: list[Mutant]) -> bool:
+    """``--in-diff`` lists only the mutants whose own span touches a changed line; this widens each to its whole function."""
+    if mutant.function:
+        return any(t.function == mutant.function and t.file == mutant.file for t in touched)
+    return any(t.name == mutant.name for t in touched)
+
+
+LEFT_OUT_FILE = Path("mutants.out") / "previously_caught.txt"
+
+
+@dataclass(frozen=True)
+class RunPlan:
+    """The cargo-mutants arguments that test exactly a selection, and the names they must leave out.
+
+    cargo-mutants 27.1.0 applies ``--re`` and ``--exclude-re`` to every mutant but a "delete field"
+    one, and has no option to test a list of mutants. ``--iterate`` is its one exact filter by name:
+    it skips each mutant named in ``mutants.out/previously_caught.txt`` of the ``--output`` folder.
+    A run moves that file to ``mutants.out.old/`` and writes the same names in its new ``mutants.out/``.
+    cargo-mutants also reads ``caught.txt`` and ``unviable.txt`` from the output folder, so the run folder
+    must be new (it is: ``mkdir`` without ``exist_ok``). A resume or retry in the runner would have to clear them.
+    """
+
+    args: list[str]
+    left_out: list[str]
+
+    @classmethod
+    def of(cls, selection: Selection) -> RunPlan:
+        files = sorted({mutant.file for mutant in selection.mutants})
+        chosen = {mutant.name for mutant in selection.mutants}
+        left_out = sorted({m.name for m in selection.listed if m.file in files and m.name not in chosen})
+        return cls(file_args(files) + ["--iterate"], left_out)
+
+    def write_left_out(self, output: Path) -> None:
+        path = output / LEFT_OUT_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(f"{name}\n" for name in self.left_out))
+
+
+def prepare_run_plan(config: MutationConfig, worktree: Path, selection: Selection, output: Path) -> RunPlan:
+    plan = RunPlan.of(selection)
+    plan.write_left_out(output)
+    planned = {mutant.name for mutant in list_mutants(worktree, listing_command(config, plan.args, output))}
+    selected = {mutant.name for mutant in selection.mutants}
+    if planned != selected:
+        extra = sorted(planned - selected)
+        missing = sorted(selected - planned)
+        raise MutationError(
+            f"cargo-mutants would test {len(extra)} mutants outside the selection and skip {len(missing)} of it: "
+            + "; ".join((extra + missing)[:5])
+        )
+    return plan
 
 
 def _shim_launcher(run_dir: Path) -> Path:
@@ -438,6 +496,8 @@ def list_selection(args, scope: Scope, caller: Path, config: MutationConfig, ech
             with tempfile.TemporaryDirectory(prefix="mutation-list-") as scratch:
                 in_diff = _write_diff(Path(scratch), scope)
                 selection = select_mutants(config, worktree, args.file, args.function, in_diff)
+                if selection.mutants:
+                    prepare_run_plan(config, worktree, selection, Path(scratch))
         finally:
             with contextlib.suppress(Exception):
                 release_worktree(worktree, scope.commit, echo)
@@ -492,10 +552,11 @@ def start_run(args, scope: Scope, caller: Path, config: MutationConfig, linker_e
             _print_list(echo, record.commit_label(8), record.function_filter, record.touched_functions, [])
             echo("No run: the changes make no mutant.")
             return 0
+        plan = prepare_run_plan(config, worktree, selection, run_dir)
         record.mutants = len(selection.mutants)
         record.save(run_dir)
         env = run_environment(run_dir, record, linker_env)
-        write_json(run_dir / COMMAND_FILE, {"argv": cargo_mutants_command(config, selection.args, run_dir)})
+        write_json(run_dir / COMMAND_FILE, {"argv": run_command(config, plan.args, run_dir)})
         record.runner_pid = _spawn_runner(run_dir, store, record, lock_fd, env)
         runner_started = True
         record.save(run_dir)

@@ -73,7 +73,7 @@ Each run tests a snapshot commit of the caller's working tree as it was at `star
 
 **The config.** `.config/mutation.toml` holds the standing exclusions and the accepted survivors. Each entry carries a reason, and the command refuses an entry without one.
 
-- An `[[exclude]]` entry keeps cargo-mutants from making mutants of a file (`file`, a glob), a function (`function`, its exact name) or a set of functions (`function_pattern`, a regex). `.config/mutation.toml` lists the standing ones.
+- An `[[exclude]]` entry keeps the mutants of a file (`file`, a glob), a function (`function`, its exact name) or a set of functions (`function_pattern`, a regex) out of every listing and run. `.config/mutation.toml` lists the standing ones.
 - An `[[accepted]]` entry names one survivor by its file, function and mutation, without a line. The run still tests it, and `status` leaves it out of the survivor list. Accept a survivor when no test can tell it apart (an equivalent mutant), or when a test of it costs more than it protects. Say which in the reason.
 
 ## Document References

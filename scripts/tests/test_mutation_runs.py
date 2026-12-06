@@ -185,6 +185,15 @@ class StatusTests(unittest.TestCase):
         self.assertIn("  src/b.rs:4  slow: replace slow with ()", lines)
         self.assertFalse(any("keep" in line for line in lines))
 
+    def test_an_accepted_delete_field_survivor_counts_as_accepted(self):
+        mutation = "delete field input from struct NarrationValues expression in Job::plan"
+        config = parse_config(
+            f'[[accepted]]\nfile = "src/job.rs"\nfunction = "Job::plan"\nmutation = "{mutation}"\nreason = "equivalent"\n'
+        )
+        outcomes = {"outcomes": [outcome(f"src/job.rs:485:17: {mutation}", "Job::plan", "MissedMutant")]}
+        lines = mutation_runs.render_status(record(), "finished", outcomes, config, Path("/r/run"))
+        self.assertIn("Survivors: 0 (1 accepted, not listed)", lines)
+
     def test_the_total_is_the_listed_count_not_the_count_cargo_mutants_has_reached(self):
         partial = {"total_mutants": 1, "outcomes": OUTCOMES["outcomes"][:2]}
         lines = self.render("running", outcomes=partial, mutants=22)
