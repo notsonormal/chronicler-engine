@@ -372,6 +372,10 @@ def warning_lines(root: Path) -> list[str]:
     if lines:
         lines.append(f"The agent that changed a listed function runs {MAINTAIN_SKILL} before it ends its task.")
         lines.append(f"Then record the new hashes: {RECORD_COMMAND}")
+        lines.append(
+            "Short path: if the model (.agents/skills/verify-gate/) describes nothing the change touches,"
+            f" run `{RECORD_COMMAND} --function NAME` and state that judgement in the report."
+        )
     for manifest in sorted(root.glob(DIAGRAMS_GLOB)):
         if warning := diagram_warning(root, manifest):
             lines.append(warning)

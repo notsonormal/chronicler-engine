@@ -175,14 +175,16 @@ class CheckTests(unittest.TestCase):
         self.coverage.unlink()
         self.assertEqual(vc.warning_lines(self.root), [])
 
-    def test_the_warning_is_three_lines_that_name_the_functions_and_the_rule(self):
+    def test_the_warning_names_the_functions_the_rule_and_the_short_path(self):
         vc.record(self.root)
         self.edit_source("        2\n", "        3\n")
         lines = vc.warning_lines(self.root)
-        self.assertEqual(len(lines), 3)
+        self.assertEqual(len(lines), 4)
         self.assertEqual(lines[0], "WARNING verify-demo: the TLA+ model may not match the code (changed: Other::hold).")
         self.assertIn("/maintain-formal-verification-skill", lines[1])
         self.assertIn("scripts/verify_coverage.py record", lines[2])
+        self.assertIn("record --function NAME", lines[3])
+        self.assertIn("judgement in the report", lines[3])
 
     def test_a_long_list_of_names_is_cut(self):
         names = [f"n{i}" for i in range(7)]

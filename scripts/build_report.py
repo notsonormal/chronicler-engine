@@ -13,7 +13,8 @@
   tests and does not mark a test that leaked a process, so the Summary line and the
   ``LEAK``/``FLAKY`` result lines stay the source for both;
 - the ``cargo fmt --check -- -l`` output: one path per unformatted file; and the text of a
-  rustfmt syntax error (``error:`` header and ``-->`` location), because rustfmt has no JSON mode.
+  rustfmt syntax error (``error:`` header and ``-->`` location), because rustfmt has no JSON mode;
+- the Vale text report: the alerts of level ``error`` with their file, and the summary line.
 
 Every function is pure: it takes text or a path and returns plain values, so the tests feed
 it recorded output from ``scripts/tests/fixtures/build_output/``.
@@ -249,6 +250,50 @@ def text_errors(output: str) -> list[str]:
         if line not in errors:
             errors.append(line)
     return errors
+
+
+# One Vale alert, e.g. " 220:1  error  STE 6.3: this sentence has more than 25 words.  Chronicler.SentenceLength".
+_VALE_ALERT_RE = re.compile(r"^\s*(\d+:\d+)\s+(error|warning|suggestion)\s+(\S.*)$")
+_VALE_SUMMARY_RE = re.compile(r"^\s*[✖✔]\s")
+VALE_ERROR_LIMIT = 10
+
+
+def vale_failure_lines(text: str) -> list[str]:
+    """The ``error`` alerts of a Vale text report, each with its file, then the summary line.
+
+    Vale prints a file header, then one line per alert, then the summary. The step fails on an
+    ``error`` alert, and a ``warning`` can come after it, so the last lines of the report may
+    hold only the warning. An empty list means the text has no ``error`` alert (Vale missing
+    or crashed), so the caller shows the tail of the text instead.
+    """
+    errors: list[str] = []
+    summary = ""
+    current_file = ""
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if _VALE_SUMMARY_RE.match(line):
+            summary = line[:MESSAGE_LIMIT]
+        elif alert := _VALE_ALERT_RE.match(line):
+            if alert.group(2) == "error":
+                where = f"{current_file}:{alert.group(1)}" if current_file else alert.group(1)
+                errors.append(f"{where} error {alert.group(3)}"[:MESSAGE_LIMIT])
+        else:
+            current_file = _relative_path(line)
+    if not errors:
+        return []
+    shown = errors[:VALE_ERROR_LIMIT]
+    if len(errors) > VALE_ERROR_LIMIT:
+        shown.append(f"... {len(errors) - VALE_ERROR_LIMIT} more errors, see the log")
+    return shown + ([summary] if summary else [])
+
+
+def _relative_path(path: str) -> str:
+    try:
+        return os.path.relpath(path) if os.path.isabs(path) else path
+    except ValueError:  # another drive on Windows
+        return path
 
 
 def tail(text: str, count: int = 3) -> list[str]:

@@ -1,0 +1,8 @@
+
+ /work/docs/narrator_mode.md
+ 31:26  error  STE 6.3: this sentence has more than 25 words. Split it.  Chronicler.SentenceLength 
+
+ /work/docs/reset.md
+ 72:48  warning  Past-tense deletion history is Sediment (chronicler-docs-hygiene Phase 3). State current contract; don't narrate removal. See docs/AGENTS.md.  Chronicler.PastDeletion 
+
+✖ 1 error, 1 warning and 0 suggestions in 62 files.

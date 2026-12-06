@@ -236,6 +236,8 @@ def _coverage_cmd(filter_expr: str) -> str:
 OUTPUT_PLAIN = "plain"
 OUTPUT_RUSTFMT = "rustfmt"
 OUTPUT_RUSTFMT_CHECK = "rustfmt-check"
+# A Vale warning can print after the error that failed the step, so the last lines are not the cause.
+OUTPUT_VALE = "vale"
 
 
 class StepSpec(NamedTuple):
@@ -401,6 +403,7 @@ REGISTRY: dict[str, StepSpec] = {
                 "Lint docs/ and the root docs with Vale. The ASD-STE100 sentence-length,"
                 " paragraph-length and semicolon rules fail the step. Needs vale on PATH."
             ),
+            output=OUTPUT_VALE,
         ),
         StepSpec(
             "guardrails",
@@ -1004,13 +1007,14 @@ def _run_cmd_step(step: Step, ctx: Ctx, result: StepResult) -> None:
         result.failures = report.failures if report is not None else []
     if step.timings:
         _print_timing_report(report)
-    if step.output != OUTPUT_PLAIN:
+    if step.output in (OUTPUT_RUSTFMT, OUTPUT_RUSTFMT_CHECK):
         run.errors.extend(build_report.text_errors(run.text))
         result.compile_errors = run.errors
     if step.output == OUTPUT_RUSTFMT_CHECK and run.rc != 0 and not run.errors:
         result.tail = _unformatted_detail(run.text)
     elif run.rc != 0 and result.counts is None and not run.errors:
-        result.tail = build_report.tail(run.text)
+        vale_lines = build_report.vale_failure_lines(run.text) if step.output == OUTPUT_VALE else []
+        result.tail = vale_lines or build_report.tail(run.text)
 
 
 def _run_step(step: Step, ctx: Ctx) -> StepResult:

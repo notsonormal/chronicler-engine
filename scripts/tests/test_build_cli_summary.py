@@ -215,6 +215,22 @@ class RunStepReadsOutputTests(unittest.TestCase):
             result = build._run_step(step, self.ctx)
         self.assertEqual(result.tail, ["three", "four", "fix: python scripts/x.py"])
 
+    def test_a_failed_vale_step_keeps_its_error_when_a_warning_follows(self):
+        step = build.Step("Linting prose with Vale...", "python scripts/vale_lint.py --quiet", output=build.OUTPUT_VALE)
+        with fake_subprocess(stdout=fixture("vale_error_then_warning.txt"), rc=1), mock.patch.object(
+            build.build_report.os.path, "relpath", side_effect=lambda p: p[len("/work/") :]
+        ):
+            result = build._run_step(step, self.ctx)
+        self.assertEqual(len(result.tail), 2)
+        self.assertIn("docs/narrator_mode.md:31:26 error STE 6.3", result.tail[0])
+        self.assertTrue(result.tail[1].startswith("✖ 1 error, 1 warning"))
+
+    def test_a_failed_vale_step_without_an_error_alert_keeps_its_last_lines(self):
+        step = build.Step("Linting prose with Vale...", "python scripts/vale_lint.py --quiet", output=build.OUTPUT_VALE)
+        with fake_subprocess(stdout="vale: command not found\n", rc=2):
+            result = build._run_step(step, self.ctx)
+        self.assertEqual(result.tail, ["vale: command not found"])
+
     def test_unformatted_files_are_named_with_the_fix(self):
         step = build.Step(
             build._FORMAT_CHECK_LABEL, build._FORMAT_CHECK_CMD, output=build.OUTPUT_RUSTFMT_CHECK

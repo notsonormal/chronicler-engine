@@ -26,7 +26,7 @@ python build.py run -- --world redmist_estate --port 3001
 curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/   # 200 → reuse this probe server
 ```
 
-`build.py run` replaces itself with the server, so start it in the background (`nohup … &`) and poll the `curl` until it returns 200. The DB is `db/chronicler_3001.db`. When other agents edit the checkout, start the probe from its own worktree, so its code does not change between starts. Integration tests allocate ports 3010–3050 (`tests/test_config.json`), so keep the probe outside that band. A concurrent second probe needs its own port, which also gives it its own DB.
+`build.py run` replaces itself with the server, so start it in the background, alone in its own bash call, with its output in a file: `python build.py run -- --world redmist_estate --port 3001 > tmp/probe-3001.out 2>&1 &`. Do not wrap it in `nohup` or a subshell: the permission system asks for approval, and a sub-agent cannot give it. Poll the `curl` until it returns 200. The DB is `db/chronicler_3001.db`. When other agents edit the checkout, start the probe from its own worktree, so its code does not change between starts. Integration tests allocate ports 3010–3050 (`tests/test_config.json`), so keep the probe outside that band. A concurrent second probe needs its own port, which also gives it its own DB.
 
 Use the real connections the settings already hold. A turn costs less than a cent, and only a real provider shows real failure shapes (a reasoning-only reply, a 401, a truncated answer). Ollama does not run in this container, so a role on an Ollama connection fails on every turn. Treat that failure as expected, not as a finding.
 

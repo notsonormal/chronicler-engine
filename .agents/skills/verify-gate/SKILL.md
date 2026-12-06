@@ -15,8 +15,12 @@ The gate lets one holder at a time write the records of a Game. A holder is a Jo
 
 - A change touches a function that `coverage.toml` lists, or adds a function that reads or writes the busy state of a Game (`BusyRegistry`, `Holder`, `JobEntry`).
 - A change alters a gate scenario in `docs/specs/` (`dashboard.md` 39.x, `autoplay.md` 41.x, `actions.md` 3.x, `reset.md` 7.3, `games.md` 18.4 and 19.x, `options.md` 24.5, `story_memory.md` 46.5, 46.18, 46.22 and 46.24, `swipe_switch.md` 36.7).
-- The end of a `build.py` run shows `WARNING verify-gate: the TLA+ model may not match the code`. It names each listed function that differs from its hash in `coverage.toml`, has no hash, or is missing. The warning reads the files on disk, so uncommitted work counts. `python scripts/verify_coverage.py check` prints it alone. The agent that changed a listed function runs this skill, or `/maintain-formal-verification-skill`, before it ends its task.
+- The end of a `build.py` run shows `WARNING verify-gate: the TLA+ model may not match the code`. It names each listed function that differs from its hash in `coverage.toml`, has no hash, or is missing. The warning reads the files on disk, so uncommitted work counts. `python scripts/verify_coverage.py check` prints it alone. The agent that changed a listed function runs this skill, or `/maintain-formal-verification-skill`, before it ends its task. *A change the model does not describe* gives a shorter path.
 - The end of a `build.py` run shows `WARNING verify-gate: N of M diagrams are older than their inputs`, or `the skill has no generated diagram`. Run `check.py`: it checks every config, then writes the diagrams (*The diagrams*). The warning `diagrams.toml cannot be read` names the error in the manifest: fix the manifest first.
+
+## A change the model does not describe
+
+A listed function can change in a way that the model has no step for. Examples are the values that `GameCatalogue::create_game` and `reset` put into the new Game. Read `model/VerifyGate.tla` and the action table of *The model*. If the changed lines touch none of what the model describes (the busy registry, the Job id check, the Autoplay holder, a stop, a reset or a delete, the active pointer, the config write), do not run `check.py`. It checks the model, not the code, and the model did not change, so a pass proves nothing. Run `python scripts/verify_coverage.py record --function <name>` for each changed function, and state the judgement in the report: which lines changed and why the model has no step for them. When one changed line touches a modelled step, or you cannot tell, take the full path (*Update the model after a code change*).
 
 ## Run it
 

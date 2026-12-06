@@ -5,7 +5,8 @@ The fixtures in ``fixtures/build_output/`` come from a throwaway crate: ``junit_
 test; ``nextest_cancelled.stderr`` from a ``--fail-fast`` run; ``cargo_check_errors.json`` from
 ``cargo check --all-targets`` with one error in two targets and a warning;
 ``cargo_clippy_error.json`` from ``cargo clippy -- -D warnings``; ``fmt_list.txt`` from
-``cargo fmt --check -- -l``.
+``cargo fmt --check -- -l``; ``vale_error_then_warning.txt`` from ``vale --config=.vale.ini``
+with one error and, in a later file, one warning.
 """
 
 from __future__ import annotations
@@ -176,6 +177,33 @@ class TextErrorsTests(unittest.TestCase):
 
     def test_a_listed_path_is_not_an_error(self):
         self.assertEqual(build_report.text_errors(fixture("fmt_list.txt")), [])
+
+
+class ValeFailureLinesTests(unittest.TestCase):
+    def read(self, text: str) -> list[str]:
+        with mock.patch.object(build_report.os.path, "relpath", side_effect=lambda p: p[len("/work/") :]):
+            return build_report.vale_failure_lines(text)
+
+    def test_the_error_comes_before_the_warning_that_follows_it(self):
+        lines = self.read(fixture("vale_error_then_warning.txt"))
+        self.assertEqual(
+            lines,
+            [
+                "docs/narrator_mode.md:31:26 error STE 6.3: this sentence has more than 25 words. Split it."
+                "  Chronicler.SentenceLength",
+                "✖ 1 error, 1 warning and 0 suggestions in 62 files.",
+            ],
+        )
+
+    def test_a_report_with_only_warnings_has_no_failure_lines(self):
+        text = "\n /work/docs/a.md\n 3:1  warning  Sediment.  Chronicler.PastDeletion\n\n✖ 0 errors, 1 warning\n"
+        self.assertEqual(self.read(text), [])
+
+    def test_more_than_ten_errors_are_counted(self):
+        alerts = "".join(f" {n}:1  error  too long  Chronicler.SentenceLength\n" for n in range(1, 13))
+        lines = self.read(f"\n /work/docs/a.md\n{alerts}\n✖ 12 errors, 0 warnings\n")
+        self.assertEqual(len(lines), 12)
+        self.assertEqual(lines[10:], ["... 2 more errors, see the log", "✖ 12 errors, 0 warnings"])
 
 
 class TailTests(unittest.TestCase):
