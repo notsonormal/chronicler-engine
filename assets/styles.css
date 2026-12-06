@@ -769,6 +769,15 @@ body {
     overflow: hidden;
 }
 
+/* While Stop shows, the action input is hidden, so no width has to stay fixed:
+   the status takes the free space and "Autoplay: cycle 28/100 Generating
+   narration…" stays on one line. */
+.action-area:has(#stop-btn) #status-display,
+.action-area:has(#stop-btn) #action-status {
+    flex: 1 1 auto;
+    width: auto;
+}
+
 #action-status:empty {
     display: none;
 }
