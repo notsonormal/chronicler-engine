@@ -1,0 +1,70 @@
+# Map: Game management
+
+Labels: wayfinder:map
+Status: open
+
+## Destination
+
+From the Game tab, the player creates a Game with an optional name and all its Game settings, renames it and edits its Game settings in one dialog with Save and Cancel, switches to another Game, and resets it. Reset keeps the name and the Game settings. Create, switch and reset show the Game tab. The New Game dialog does not choose a test World by default. Each of these behaviours has a browser scenario in `docs/specs/browser_games.md`, enforced by `tests/browser/`. A new `/impeccable critique` of the Game tab no longer finds the three Game management findings of [the Game tab review](assets/game-tab-review/report.md) (P1-2, P1-3 and P2-1).
+
+## Notes
+
+- **Origin (owner, 2026-12-06).** The owner saw that the New Game dialog sets only the World and the Persona, and that a Game cannot be named at create. A review of the Game tab on 2026-12-06 confirmed both and found more: [the Game tab review](assets/game-tab-review/report.md), with its screenshots in `assets/game-tab-review/`. It ran at `055aeb3c`, in one context, not with the two isolated agents of the critique method, so its 21/40 score does not compare with other scores.
+- **Scope (owner, charting).** The review's groups A (one Game settings form for create and edit, and Reset) and B (manage the Game from the Game tab) are in. Its groups C to F are out (see Out of scope).
+- **The border with [Dashboard design](../dashboard-design/map.md) (owner, charting).** This map owns the Game-level controls on the Game tab and what the screen shows after a create, a switch or a reset. Dashboard design keeps the tab grouping, what a released player sees, and the visual style. This map uses the current look, and `DESIGN.md` restyles it later.
+- **Decided at charting (owner, 2026-12-06).**
+  - The map decides, then builds. A design ticket only decides. A kept decision gets a build ticket on this map. A build ticket changes behaviour test first, and ends with `/simple-after-plan` and the full `python build.py` with the browser tier.
+  - One Game settings form serves the create and the edit. It is a dialog with Save and Cancel, because `docs/diataxis/reference/frontend/dashboard.md` puts a form that waits for a Save in a dialog.
+  - The name at create is optional. An empty name gives the generated name, as today.
+  - Reset keeps the name and the Game settings. It replaces only the story.
+  - The Game settings form includes "Generate options after each narration" (`options_always_on`), with the World's value as its default, like Narrator Mode and the posture. As of `055aeb3c`, a Game copies the World's value at create (`src/application/games/catalogue.rs:294`), and nothing can change it afterwards.
+  - The Persona stays fixed after create. The owner wants it changeable in principle, but a later effort about Characters and Personas owns that.
+  - The first start keeps its auto-made Game. Only the default World of the New Game dialog changes.
+  - The owner picks the look of the Game menu from 2 or 3 screenshot versions (a prototype ticket).
+- **Probe server.** `/chronicler-ui-investigator`. A design session sends no Action: a turn costs money. Use a stub Connection where a turn is needed, as the review did.
+- **Skills.** `/grilling`, `/domain-modeling` (a name that reaches product copy is a `CONTEXT.md` decision), `/impeccable`, `/prototype`, `/chronicler-ui-investigator`, `/simple-after-plan`. Read `docs/diataxis/reference/frontend/dashboard.md` and `docs/specs/browser_games.md` first.
+
+## What already exists (checked at `055aeb3c`, plan review 2026-12-06)
+
+- **One home for the Game commands.** `GameCatalogue` in `src/application/games/catalogue.rs` holds `create_game`, `switch_game`, `rename_game`, `set_posture`, `switch_mode`, `set_preset_selection` and `reset`. Every setting change goes through `GameWriter::save_config` (`src/application/generation/gate.rs`) with one `ConfigChange` (`src/domain/model/game.rs`). A Save of the whole form fits one new `ConfigChange`, so it is one write.
+- **One builder for a new Game.** `GameCatalogue::new_game_request` builds `NewGame` from the World's defaults. `create_game` and `reset` both call it. A create with Game settings and a Reset that keeps them are two callers of one change: build `NewGame` from a given settings value.
+- **The Display name at create.** `NewGame` has no Display name. `NewGame::display_name` derives it from the generated name, and each storage backend writes it (`src/adapters/driven/storage/transaction.rs`). A name at create adds one optional field there.
+- **Switching Mode refills the presets.** `switch_mode` replaces the three mode-tagged presets with the Mode's bundle, and moves the Perspective when it was the old Mode's default. `set_preset_selection` refuses a preset that the Game's Mode does not allow. The form must apply these rules in the same order.
+- **"Generate options after each narration".** A Game copies `options_always_on` from the World at create. No `ConfigChange` variant, setter or route changes it afterwards. The World editor's label is in `src/adapters/driving/http/worlds/templates/worlds.rs:106`.
+- **Reset makes a new Game.** `GameWriter::replace` creates a new Game and deletes the old one, so the Game id changes. The generated name is new; only the Display name can be kept.
+- **The opening comes from the first Scenario.** `GameWriter::opening_message` uses `WorldCard::default_scenario`, which is the first Scenario. A Game does not store its Scenario. No shipped World has more than one Scenario (`redmist_estate`: `bodyguard_intro`; `test`: `test_intro`).
+- **The test World is shipped data.** `data/worlds/test` ("Test Realm") is also used by `src/test_support/fixtures.rs` and the browser stub server (`tests/test_utils/`), so moving it out of `data/` breaks tests.
+- **Corrections (ticket 01, 2026-12-06, at `3eb07c01`).** These supersede parts of the lines above, which stay as written. A config save raises the engine-wide `games` number, which moves the revision, so no new change kind is needed. There is one storage backend, so the Display name at create is one `INSERT`. `delete_preset` refuses a preset that a Game uses, so a stale preset needs a hand-edited database. `create_game` has a second caller, `src/bootstrap/init_game.rs:18`. `save_config` refuses only an Autoplay holder, not a single Job.
+- **Existing browser scenarios.** `docs/specs/browser_games.md` 27.4 to 27.7 cover the rename dialog and the New Game dialog. A change of those dialogs changes these scenarios.
+
+## Failure modes
+
+| Failure | Effect | Handling |
+|---|---|---|
+| The player saves the settings form while an Autoplay run holds the Game | `save_config` answers Still thinking | The form keeps its values and shows the reason, as the dashboard rule for a failed save says. Ticket 03 decides whether Save is disabled during a run |
+| The form changes the Mode and a preset in one Save | The chosen preset may not fit the new Mode | One write applies the Mode, then checks the presets against it, and refuses the whole Save with a reason |
+| A create with Game settings fails | The previous Game must stay active | `create_game` already moves the pointer only after the create lands; keep that order |
+| A Reset that keeps the settings meets a preset that was deleted since | The new Game would point at a missing preset | Only through a hand-edited database. Reset keeps the id and does not refuse, as `set_preset_selection` does for an unchanged id ([ticket 01](issues/01-find-the-server-changes.md)) |
+| The default World rule hides the test World | The browser stub tests pick a World by its place in the list | Ticket 05 checks `tests/test_utils/` before choosing the rule |
+
+## Decisions so far
+
+<!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
+
+- [Find the server changes for New Game, the Options setting and Reset](issues/01-find-the-server-changes.md) — one new `ConfigChange` for the whole form, one Save route replacing the mode, posture, presets and rename routes, `NewGame` gains an optional Display name, Reset reuses `new_game_request`; no gate change; seven product questions passed to the form ticket (2026-12-06, at `3eb07c01`).
+
+## Not yet specified
+
+- **The build tickets of the form and the menu.** They graduate after [Decide the contents of the Game settings form](issues/03-decide-the-game-settings-form.md) and [Choose the look of the Game menu and the settings dialog](issues/04-choose-the-game-menu-look.md): the server change for a create with Game settings, the dialog, the Game menu, and the Games tab after the change.
+- **The Game tab after a create, a switch or a reset.** Today the dashboard stays on the Games tab after a create. The rule is decided (show the Game tab); how it fits the screen loop graduates with the menu build.
+- **The final check.** A new `/impeccable critique` of the Game tab, once the last build ticket exists.
+
+## Out of scope
+
+- **Choosing the Scenario of a new Game** (owner, plan review 2026-12-06): no shipped World has more than one Scenario, and a Game does not store its Scenario, so Reset could not keep it without a new column. It returns when a World has more than one Scenario.
+- **Changing the Persona of a Game** (owner, charting): a later effort about Characters and Personas.
+- **Failed turns and Retry** (owner, charting): [issue 58](../../issues/pending/58-feature-a-failed-turn-gives-the-action-back.md).
+- **A first-run screen without an auto-made Game** (owner, charting): the first start keeps its auto-made Game.
+- **The multi-line Action input, a mark on a guided Narration and the dialog copy** (charting): Dashboard design tickets 07 and 11 and its copy pass.
+- **The hidden earlier Messages of the story log** (charting): issues 19 and 23.
+- **The phone layout** (charting): a later effort. No decision here may block it.

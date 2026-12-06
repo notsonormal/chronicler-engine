@@ -61,7 +61,7 @@ All six tabs of the dashboard follow one chosen direction and one `DESIGN.md`. E
 
 - **The layouts of the five other tabs.** They graduate after [Score the five other tabs](issues/02-score-the-other-tabs.md) and [Decide the navigation and what a released player sees](issues/09-navigation.md): one ticket per tab or per group of tabs, from their scores and their place in the navigation.
 - **Reader settings.** Both reference apps let the reader set the text width and size. After [Write `DESIGN.md`](issues/04-write-design-md.md), decide whether one fixed default is enough.
-- **The first view of a new Game, and help for a stranger.** The critique did not see a new Game with only the opening Narration, and it scored help at 1 of 4. The navigation decision shows where help and the first-run state belong.
+- **The first view of a new Game, and help for a stranger.** The critique did not see a new Game with only the opening Narration, and it scored help at 1 of 4. The navigation decision shows where help and the first-run state belong. On 2026-12-06 the owner kept the auto-made Game at first start, and [Game management](../game-management/map.md) owns the default World of the New Game dialog and the Game-level controls on the Game tab.
 - **A copy pass.** Player words for every label and message ("Enter an action…", "Retrigger Event", status lines), after the layouts settle (`/impeccable clarify`).
 - **The final check.** Re-run `/impeccable critique` on all six tabs with the fixed method, and run the test with a person (Notes). Both become tickets when the last build ticket exists.
 
