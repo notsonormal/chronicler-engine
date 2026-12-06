@@ -1,7 +1,7 @@
 # Decide the contents of the Game settings form
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -27,3 +27,16 @@ Done when the answer lists the fields, their order, their defaults and their edi
   3. An empty Display name in edit is refused ("The name cannot be empty"), as Rename does today. At create, an empty name still gives the generated name.
   4. During an Autoplay run the dialog opens, and Save is disabled with a short reason. A Save that the engine refuses (a run started while the dialog was open) keeps the values and shows the reason.
   5. A Mode change in the form shows only the presets that the new Mode allows and switches them to its defaults. The server still refuses a preset that the Mode does not allow.
+- 2026-12-06, grilling round 2 (owner):
+  6. A change of World in the create form sets every Game setting to the new World's defaults. The Display name stays.
+  7. The form shows the Display name, World, Persona, Narrator Mode, Perspective, Tense and "Generate options after each narration". The four presets are under a closed "Advanced" section, at create and in edit.
+  8. The create form shows the description of the chosen World and of the chosen Persona as text under each select, and updates it on a change. The tooltips go.
+
+## Answer
+
+2026-12-06, from the two grilling rounds above (owner).
+
+- **Fields, in order:** Display name; World and Persona (at create only; in edit they show as text, because the Persona is fixed after create and a Game keeps its World); Narrator Mode; Perspective; Tense; "Generate options after each narration"; then a closed "Advanced" section with the System, Quantifier, Impersonate and Options presets.
+- **Defaults:** at create, the Game settings come from the chosen World and the mode preset registry (`GameSettings::from_world`). A change of World sets them all again. In edit, the form shows the Game's own values.
+- **Edit rules:** the Display name cannot be empty in edit; at create an empty name gives the generated name. A Mode change limits the preset lists to the presets the Mode allows and switches them to its defaults; the server still refuses a preset the Mode does not allow. During an Autoplay run the dialog opens and Save is disabled with a reason; a refused Save keeps the values and shows the reason.
+- **The posture strip and the Rename dialog:** the dialog replaces both. The Games tab keeps the list of Games with Rename, Switch, Delete and Reset; Rename opens the dialog.

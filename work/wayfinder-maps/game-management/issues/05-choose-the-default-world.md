@@ -1,7 +1,7 @@
 # Choose the default World of the New Game dialog
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -97,3 +97,7 @@ The sentence I would write into the docs (a new line in `docs/diataxis/reference
 ### Question for the owner
 
 Should the New Game dialog list the World of the Game you are playing first, then every other World by name?
+
+## Comments
+
+- 2026-12-06, the owner chose rule B: the World of the active Game first, then the other Worlds by name. The Persona list is sorted by name, because it has the same fault. Built by [Build the default World and the list order](06-build-the-default-world-and-list-order.md).

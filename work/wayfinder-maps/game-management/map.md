@@ -55,11 +55,11 @@ From the Game tab, the player creates a Game with an optional name and all its G
 
 - [Find the server changes for New Game, the Options setting and Reset](issues/01-find-the-server-changes.md) — one new `ConfigChange` for the whole form, one Save route replacing the mode, posture, presets and rename routes, `NewGame` gains an optional Display name, Reset reuses `new_game_request`; no gate change; seven product questions passed to the form ticket (2026-12-06, at `3eb07c01`).
 - [Reset keeps the name and the Game settings](issues/02-reset-keeps-name-and-settings.md) — built: a Reset keeps the Display name and the Game settings; the code gained a `GameSettings` value that the form build reuses; `CONTEXT.md` gained **Game settings** (2026-12-06, branch `game-management`).
+- [Decide the contents of the Game settings form](issues/03-decide-the-game-settings-form.md) — fields and order, World defaults refilled on a World change, presets under "Advanced", no empty name in edit, Save disabled in an Autoplay run, Mode-limited preset lists; the dialog replaces the posture strip and the Rename dialog (owner, 2026-12-06).
+- [Choose the default World of the New Game dialog](issues/05-choose-the-default-world.md) — the active Game's World first, then by name; Personas by name (owner, 2026-12-06).
 
 ## Not yet specified
 
-- **The build tickets of the form and the menu.** They graduate after [Decide the contents of the Game settings form](issues/03-decide-the-game-settings-form.md) and [Choose the look of the Game menu and the settings dialog](issues/04-choose-the-game-menu-look.md): the server change for a create with Game settings, the dialog, the Game menu, and the Games tab after the change.
-- **The Game tab after a create, a switch or a reset.** Today the dashboard stays on the Games tab after a create. The rule is decided (show the Game tab); how it fits the screen loop graduates with the menu build.
 - **The final check.** A new `/impeccable critique` of the Game tab, once the last build ticket exists. The coordinator session runs it, starting its two isolated agents itself: a sub-agent cannot start sub-agents, so a delegated critique runs in one context and its score does not compare (retro, 2026-12-06; retro bucket ticket 99).
 
 ## Out of scope
