@@ -57,11 +57,15 @@ It never fails the build.
 
 Concurrent builds:
 
-Cargo compile and test steps queue on a machine-wide lock (``scripts/build_slot.py``), so builds
-from different checkouts run one at a time. A cold target dir is seeded from a warm sibling
+Cargo compile steps queue on a machine-wide lock (``scripts/build_slot.py``), so builds from
+different checkouts run one at a time. A nextest step holds it for its build only, and runs the
+built test binaries after it lets the lock go (``scripts/nextest_reuse.py``). A second lock, one per
+checkout, keeps the cargo steps of one checkout apart until each test run ends
+(``scripts/checkout_lock.py``). A cold target dir is seeded from a warm sibling
 (``scripts/target_seed.py``); cargo links with the toolchain's lld (``scripts/lld-linker.sh``).
 The lock does not cover ``cargo fmt``, the Python checks or ``cargo llvm-cov report``.
-A step waits up to 30 minutes for it, then runs anyway.
+A step waits up to 30 minutes for the machine-wide lock, then runs anyway. It waits for the
+checkout lock as long as it takes.
 Each script's docstring lists its ``CHRONICLER_*`` switches. Each checkout builds into its own
 target dir in a shared root outside every checkout (``scripts/target_dir.py``); a second build that
 must not share a checkout's files runs in its own worktree. A probe server that needs its own
@@ -115,8 +119,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
 import build_history  # noqa: E402
 import build_report  # noqa: E402
 import build_slot  # noqa: E402
+import checkout_lock  # noqa: E402
 import evidence  # noqa: E402
 import live_use  # noqa: E402
+import nextest_reuse  # noqa: E402
 import target_dir  # noqa: E402
 import target_seed  # noqa: E402
 import tmp_cleanup  # noqa: E402
@@ -841,7 +847,7 @@ def _cargo_slot(cmd: str, label: str, ctx: Ctx):
 # The flag goes right after the subcommand, so it lands before clippy's `--`.
 _JSON_OUTPUT_FLAGS = (
     (re.compile(r"^cargo (?:check|clippy|build)\b"), " --message-format json"),
-    (re.compile(r"^cargo (?:nextest run|llvm-cov nextest)\b"), " --cargo-message-format json"),
+    (re.compile(r"^cargo (?:nextest list|llvm-cov nextest)\b"), " --cargo-message-format json"),
 )
 
 
@@ -854,14 +860,19 @@ def _with_json_output(cmd: str) -> str | None:
 
 
 class _Run(NamedTuple):
+    """``binaries_metadata`` is the binaries list that a ``cargo nextest list`` build printed."""
+
     rc: int
     text: str
     errors: list[str]
+    elapsed: float = 0.0
+    binaries_metadata: str | None = None
 
 
 def _run_command(cmd: str, env: dict, note: str = "") -> _Run:
     structured = _with_json_output(cmd)
     both_print(f"$ {structured or cmd}{note}")
+    start = time.time()
     proc = subprocess.run(
         structured or cmd,
         shell=True,
@@ -873,23 +884,70 @@ def _run_command(cmd: str, env: dict, note: str = "") -> _Run:
         encoding="utf-8",
         errors="replace",
     )
+    elapsed = time.time() - start
+    metadata = None
     if structured:
-        cargo = build_report.read_cargo_stream(proc.stdout)
+        metadata, cargo_stdout = nextest_reuse.split_list_output(proc.stdout)
+        cargo = build_report.read_cargo_stream(cargo_stdout)
         text, errors = f"{cargo.text}\n{proc.stderr}", cargo.errors
     else:
         text, errors = proc.stdout, []
     _log_output(text)
-    return _Run(proc.returncode, text, errors)
+    return _Run(proc.returncode, text, errors, elapsed, metadata)
 
 
 # nextest writes its JUnit report into its store, which `.config/nextest.toml` puts in `logs/nextest`
-# of the workspace root whatever CARGO_TARGET_DIR says. The build slot serializes nextest steps, so
-# each deletes, runs and reads it alone; with the slot off, reports can mix.
+# of the workspace root whatever CARGO_TARGET_DIR says. The checkout lock serializes the nextest
+# steps of a checkout, so each deletes, runs and reads it alone.
 _NEXTEST_DIR = Path("logs") / "nextest"
 
 
 def _junit_path(profile: str) -> Path:
     return _NEXTEST_DIR / profile / "junit.xml"
+
+
+def _binaries_metadata_path(profile: str) -> Path:
+    return _NEXTEST_DIR / profile / "binaries-metadata.json"
+
+
+def _reuses_build(step: Step) -> bool:
+    """A coverage step stays whole under the slot: ``cargo llvm-cov`` sets up the instrumented build and run together."""
+    return bool(step.profile) and step.cmd.startswith(_NEXTEST_RUN)
+
+
+def _run_nextest(step: Step, ctx: Ctx) -> _Run:
+    """The build holds the build slot; the run of the built binaries does not, and cannot compile."""
+    build_args, run_args = nextest_reuse.split_run_args(shlex.split(step.cmd)[3:])
+    metadata_path = _binaries_metadata_path(step.profile)
+    metadata_path.unlink(missing_ok=True)
+    build_cmd = shlex.join(["cargo", *nextest_reuse.list_binaries_args(build_args)])
+    with _cargo_slot(build_cmd, step.label, ctx):
+        build = _run_command(build_cmd, ctx.env)
+    if build.rc != 0:
+        return build
+    if build.binaries_metadata is None:
+        return build._replace(rc=1, text=f"{build.text}\nThe build printed no binaries metadata.")
+    metadata_path.parent.mkdir(parents=True, exist_ok=True)
+    metadata_path.write_text(build.binaries_metadata, encoding="utf-8")
+    run_cmd = shlex.join(["cargo", *nextest_reuse.reuse_run_args(run_args, metadata_path)])
+    log_status(f"Test run outside the build slot. {build_slot.describe_status()}")
+    run = _run_command(run_cmd, ctx.env, "  (with --test-timings)" if step.timings else "")
+    return run._replace(text=f"{build.text}\n{run.text}", errors=build.errors, elapsed=build.elapsed + run.elapsed)
+
+
+def _run_whole(step: Step, ctx: Ctx) -> _Run:
+    with _cargo_slot(step.cmd, step.label, ctx):
+        return _run_command(step.cmd, ctx.env, "  (with --test-timings)" if step.timings else "")
+
+
+@contextlib.contextmanager
+def _checkout_lock(step: Step, ctx: Ctx):
+    if not build_slot.is_heavy(step.cmd):
+        yield
+        return
+    cargo_target_dir, _ = _target_paths(ctx.args)
+    with checkout_lock.hold(checkout_lock.lock_path(cargo_target_dir), step.label, both_print):
+        yield
 
 
 _FORMAT_CHECK_CMD = "cargo fmt --check -- -l"
@@ -909,8 +967,9 @@ def _run_cmd_step(step: Step, ctx: Ctx, result: StepResult) -> None:
     junit = _junit_path(step.profile) if step.profile else None
     if junit is not None:
         junit.unlink(missing_ok=True)
-    run = _run_command(step.cmd, ctx.env, "  (with --test-timings)" if step.timings else "")
+    run = _run_nextest(step, ctx) if _reuses_build(step) else _run_whole(step, ctx)
     result.rc = run.rc
+    result.elapsed = round(run.elapsed, 2)
     result.counts = build_report.parse_summary(run.text)
     result.leaks = build_report.find_leaks(run.text)
     result.compile_errors = run.errors
@@ -931,13 +990,13 @@ def _run_cmd_step(step: Step, ctx: Ctx, result: StepResult) -> None:
 
 def _run_step(step: Step, ctx: Ctx) -> StepResult:
     result = StepResult(step.label, report_only=step.report_only, tier=step.tier)
-    with _cargo_slot(step.cmd, step.label, ctx):
-        start = time.time()
+    with _checkout_lock(step, ctx):
         if step.action:
+            start = time.time()
             result.rc = step.action(ctx) or 0
+            result.elapsed = round(time.time() - start, 2)
         else:
             _run_cmd_step(step, ctx, result)
-        result.elapsed = round(time.time() - start, 2)
     if result.rc != 0 and step.report_only:
         both_print(
             f"    Warning: {step.label.rstrip('.')} did not complete (report-only step);"

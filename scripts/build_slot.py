@@ -1,7 +1,10 @@
-"""Machine-wide build slot: one cargo compile or test step at a time across all checkouts.
+"""Machine-wide build slot: one cargo compile at a time across all checkouts.
 
-Overlapping builds overrun the container's memory cap. The ``flock`` is released by the kernel when
-the holder dies. It fails open: a lock error, or ``CHRONICLER_BUILD_SLOT_WAIT`` seconds (default
+Overlapping builds overrun the container's memory cap. A run of test binaries that are already
+built takes no slot, because it needs a small part of a build's memory (``ENVIRONMENT.md``). So a
+nextest step of ``build.py`` and a mutant of a mutation run hold the slot for their build only
+(``scripts/nextest_reuse.py``). The ``flock`` is released by the kernel when the holder dies.
+It fails open: a lock error, or ``CHRONICLER_BUILD_SLOT_WAIT`` seconds (default
 1800, per step), runs the step anyway. ``CHRONICLER_BUILD_SLOT=0`` disables it.
 
 ``python scripts/build_slot.py --status`` reports whether the slot is free without taking it:
@@ -121,6 +124,16 @@ def slot_status(echo: Callable[[str], None] = print) -> int:
         handle.close()
     echo("Build slot: free.")
     return 0
+
+
+def describe_status() -> str:
+    """The ``--status`` verdict as one line, for the log of a test run that goes on outside the slot."""
+    lines: list[str] = []
+    try:
+        slot_status(echo=lines.append)
+    except Exception as exc:  # The line is evidence only; it must never stop a test run.
+        return f"Build slot status error: {exc}"
+    return " ".join(line.strip() for line in lines)
 
 
 def main(argv: list[str] | None = None) -> int:
