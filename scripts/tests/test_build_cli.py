@@ -113,6 +113,13 @@ class ParseArgsTests(unittest.TestCase):
         args = build.parse_args(["test-pattern", "x", "--test-target", "http"])
         self.assertEqual(args.test_target, "http")
 
+    def test_py_tests_names_default_to_empty(self):
+        self.assertEqual(build.parse_args(["py-tests"]).test_names, [])
+
+    def test_py_tests_collects_the_names(self):
+        args = build.parse_args(["py-tests", "scripts.tests.test_a", "scripts.tests.test_b"])
+        self.assertEqual(args.test_names, ["scripts.tests.test_a", "scripts.tests.test_b"])
+
     def test_duplicates_step_forwards_extra_args(self):
         args = build.parse_args(["duplicates", "--all"])
         self.assertTrue(args.duplicates_all)
@@ -478,6 +485,36 @@ class StepCommandTests(unittest.TestCase):
     def test_test_target_is_ignored_by_a_non_test_step(self):
         command = build._step_command(build.REGISTRY["clippy"], None, None, "http")
         self.assertEqual(command, build.REGISTRY["clippy"].cmd)
+
+
+class PyTestsSelectionTests(unittest.TestCase):
+    """`py-tests` runs unittest, and names narrow the run to those tests."""
+
+    @staticmethod
+    def command(argv):
+        (step,) = build._step_plan(build.parse_args(argv))
+        return step.cmd
+
+    def test_no_name_discovers_every_test(self):
+        self.assertEqual(
+            self.command(["py-tests"]), "python -m unittest discover scripts/tests -v"
+        )
+
+    def test_names_replace_discovery(self):
+        self.assertEqual(
+            self.command(["py-tests", "scripts.tests.test_build_slot", "scripts.tests.test_evidence"]),
+            "python -m unittest -v scripts.tests.test_build_slot scripts.tests.test_evidence",
+        )
+
+    def test_a_name_is_shell_quoted(self):
+        self.assertEqual(
+            self.command(["py-tests", "a b"]), "python -m unittest -v 'a b'"
+        )
+
+    def test_help_says_it_runs_unittest_and_how_to_name_a_test(self):
+        help_text = build.REGISTRY["py-tests"].help
+        self.assertIn("unittest", help_text)
+        self.assertIn("scripts.tests.test_build_slot", help_text)
 
 
 class FailModeTests(unittest.TestCase):

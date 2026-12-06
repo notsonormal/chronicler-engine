@@ -8,9 +8,12 @@ Run from the repo root via ``python -m unittest discover scripts/tests`` or via
 
 from __future__ import annotations
 
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / ".agents" / "skills" / "chronicler-comment-fixer" / "scripts"))
@@ -95,6 +98,48 @@ class FileSelectionTests(unittest.TestCase):
         self.assertIn("scripts/validate_docs.py", files)
         self.assertIn("assets/dashboard-panels.js", files)
         self.assertNotIn("assets/htmx.min.js", files)
+
+
+class BranchFilesTests(unittest.TestCase):
+    """`--branch BASE` lists what the branch changed since it left BASE, not what BASE gained later."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        self.git("init", "-b", "main")
+        self.commit("shared.py", "base_file = 1\n")
+        self.git("checkout", "-b", "feature")
+        self.commit("on_branch.py", "on_branch = 1\n")
+        self.git("checkout", "main")
+        self.commit("shared.py", "base_file = 99\n")
+        self.git("checkout", "feature")
+
+    def git(self, *args):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=self.repo, check=True, capture_output=True,
+        )
+
+    def commit(self, name, text):
+        (self.repo / name).write_text(text)
+        self.git("add", name)
+        self.git("commit", "-m", name)
+
+    def branch_files(self):
+        with mock.patch.object(cf, "WORKSPACE_ROOT", self.repo):
+            return sorted(f.name for f in cf.get_branch_files("main"))
+
+    def test_a_file_the_base_changed_after_the_branch_point_is_not_listed(self):
+        self.assertEqual(self.branch_files(), ["on_branch.py"])
+
+    def test_uncommitted_and_untracked_changes_are_listed(self):
+        (self.repo / "on_branch.py").write_text("on_branch = 2\n")
+        (self.repo / "shared.py").write_text("base_file = 2\n")
+        (self.repo / "untracked.py").write_text("x = 1\n")
+        self.assertEqual(
+            self.branch_files(), ["on_branch.py", "shared.py", "untracked.py"]
+        )
 
 
 if __name__ == "__main__":
