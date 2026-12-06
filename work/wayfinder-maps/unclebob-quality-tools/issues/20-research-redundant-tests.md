@@ -34,3 +34,7 @@ Asset: [20-redundant-tests.md](../assets/20-redundant-tests.md) (strong implemen
 - The mutation data alone overstates redundancy: most tests outside the smallest set still guard what mutants cannot express (spec scenarios, serde attributes, HTTP contracts, edge cases).
 - Side finding (scout): all 38 survivors are ticket-11 rows, none missing-test (15 low-value, 11 equivalent, 12 dead code); the one timeout is a hang that ticket 11 counted as caught.
 - Graduated: [25](./25-grilling-act-on-redundant-tests.md), [26](./26-task-delete-dead-code-survivors.md), [27](./27-task-accept-known-survivors.md).
+
+## Comments
+
+- 2026-12-06: `assets/20-run/exclusions.py` calls `cargo_mutants_args()`, which the delete-field filter fix removed; run it at `2c629fe0`.

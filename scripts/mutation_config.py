@@ -1,8 +1,8 @@
 """The mutation config: the standing exclusions and the accepted survivors of ``.config/mutation.toml``.
 
-A standing exclusion keeps the mutants of a file or a function out of every listing and run. An
-accepted survivor is one mutant that survives on purpose: the run still tests it, and
-``python build.py mutants status`` leaves it out of the survivor list. Each entry carries a
+A standing exclusion keeps the mutants of a file, a function or a set of functions out of every
+listing and run. An accepted survivor is one mutant that survives on purpose: the run still tests it,
+and ``python build.py mutants status`` leaves it out of the survivor list. Each entry carries a
 non-empty ``reason``, and the config is refused without one.
 
 An accepted survivor names its file, its function and its mutation (the text of the mutant name
@@ -63,9 +63,12 @@ class Exclusion:
     function: str | None = None
     function_pattern: str | None = None
 
+    def excludes_file(self, path: str) -> bool:
+        return self.file is not None and file_glob_matches(self.file, path)
+
     def excludes(self, mutant: Mutant) -> bool:
         if self.file is not None:
-            return file_glob_matches(self.file, mutant.file)
+            return self.excludes_file(mutant.file)
         if not mutant.function:
             return False
         if self.function is not None:
@@ -119,10 +122,7 @@ class MutationConfig:
         return any(exclusion.excludes(mutant) for exclusion in self.exclusions)
 
     def excludes_file(self, path: str) -> bool:
-        return any(
-            exclusion.file is not None and file_glob_matches(exclusion.file, path)
-            for exclusion in self.exclusions
-        )
+        return any(exclusion.excludes_file(path) for exclusion in self.exclusions)
 
     def is_accepted(self, mutant: Mutant) -> bool:
         return any(

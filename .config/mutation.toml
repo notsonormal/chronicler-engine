@@ -1,8 +1,8 @@
 # The mutation config of `python build.py mutants` (scripts/mutation.py, format in
 # scripts/mutation_config.py). Every entry needs a reason; the command refuses the file without one.
 #
-# [[exclude]]: no mutant is made here. A file glob, one function by its exact cargo-mutants name,
-# or a function_pattern regex over the whole function name.
+# [[exclude]]: the mutants here are kept out of every listing and run. A file glob, one function by
+# its exact cargo-mutants name, or a function_pattern regex over the whole function name.
 # [[accepted]]: one mutant that survives on purpose. The run still tests it; `mutants status`
 # leaves it out of the survivor list. Name its file, function and mutation, never a line.
 

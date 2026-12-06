@@ -16,8 +16,9 @@ edits, deletions and every untracked file that git does not ignore, in any folde
 the tree as it was at ``start``. An explicit ``--commit <sha>`` tests that commit instead.
 
 cargo-mutants 27.1.0 skips its name filters (``--re``, ``--exclude-re``) for "delete field"
-mutants, so the script applies the name rules to a listing itself and hands the run its selection
-as files plus an ``--iterate`` list of the mutants to leave out (``RunPlan``).
+mutants. So this script applies the name rules to a listing itself and runs exactly that selection
+(``RunPlan``). Before it lists or starts, it refuses the plan unless cargo-mutants lists exactly the
+selection.
 
 ``start`` prepares the run and returns at once; the run goes on detached. ``status`` prints its
 progress and, once it ends, the survivors minus the accepted ones. ``stop`` ends it cleanly. One
@@ -223,7 +224,8 @@ def list_mutants(worktree: Path, cmd: list[str]) -> list[Mutant]:
 
 @dataclass(frozen=True)
 class Selection:
-    """``listed`` holds every mutant cargo-mutants lists in the files of ``mutants``, and maybe more."""
+    """``listed`` holds every mutant cargo-mutants lists in the files of ``mutants``: the selected ones, and the
+    ones the name rules removed (other functions, ``--function`` misses, the config's function exclusions)."""
 
     mutants: list[Mutant]
     listed: list[Mutant]
@@ -268,6 +270,8 @@ class RunPlan:
     one, and has no option to test a list of mutants. ``--iterate`` is its one exact filter by name:
     it skips each mutant named in ``mutants.out/previously_caught.txt`` of the ``--output`` folder.
     A run moves that file to ``mutants.out.old/`` and writes the same names in its new ``mutants.out/``.
+    cargo-mutants also reads ``caught.txt`` and ``unviable.txt`` from the output folder, so the run folder
+    must be new (it is: ``mkdir`` without ``exist_ok``). A resume or retry in the runner would have to clear them.
     """
 
     args: list[str]
