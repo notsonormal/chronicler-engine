@@ -38,6 +38,7 @@ The code is the source of truth for how the tool works: the docstrings of `scrip
 - 2026-12-02: `--function` landed (`e2c6b811`). Tickets 14–18 wrote the missing tests, each proved by a scoped run; no production defect was found.
 - 2026-12-04: [ticket 20](../wayfinder-maps/unclebob-quality-tools/issues/20-research-redundant-tests.md) built a kill matrix of tests against mutants at `2c629fe0` to find redundant tests. It fed tickets 25 and 29 (spec tests first; 919 non-spec tests deleted on 2026-12-05, `d259b339`).
 - 2026-12-05: tickets 26 and 27 landed as `21ee22a1`: 12 dead-code survivors deleted, and the first exclude and accepted entries. `--list` during a live run landed the same day (`1f779cf0`, merged `c9e10c70`), beside the snapshot and after-plan decisions above.
+- 2026-12-06: the test run of a mutant left the build slot (`e312467a`, [issue 54](../issues/ready/54-test-runs-leave-the-build-slot.md)). The `cargo` shim turns a mutant's build into `cargo nextest list` under the slot. The test run then reuses the built binaries with `--binaries-metadata` outside the slot, so it cannot compile. A scoped run of 4 mutants (`20261206-124202-all`) ended normally while a second process held the slot during its test runs.
 
 ## Runs and their numbers
 
