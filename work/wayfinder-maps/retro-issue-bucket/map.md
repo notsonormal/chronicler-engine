@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 146.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 149.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does.
 
 ## Decisions so far
@@ -171,3 +171,6 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [141 — The verify-gate model reads the active Game where the code takes a Game id from the request](./issues/141-gate-model-hides-a-request-carried-game-id.md)
 - [142 — A "fails before the fix" run is made on a hand-reverted tree, and is reported as the old code](./issues/142-fails-before-run-on-a-hand-reverted-tree.md)
 - [143 — `mutants start` is refused while another run is live, and nothing starts the effort's run later](./issues/143-mutants-start-refused-and-no-later-start.md)
+- [147 — A test of many carried-over values was red on one value only, and two reviews each found part of the gap](./issues/147-carry-over-test-red-on-one-value-only.md)
+- [148 — The Failures block of a failed Vale step can show a warning and hide the error](./issues/148-vale-failures-block-shows-the-warning.md)
+- [149 — The `chronicler-ui-investigator` start recipe is denied in a sub-agent, and the skill has no free Connection for many turns](./issues/149-ui-investigator-recipe-denied-in-a-subagent.md)

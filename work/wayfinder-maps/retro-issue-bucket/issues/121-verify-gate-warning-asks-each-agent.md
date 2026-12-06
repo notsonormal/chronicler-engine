@@ -19,3 +19,14 @@ Source: `/retro` 2026-11-13, the long-term-memory-and-state session `01a1cc56` (
 
 - **A.** "before the commit"; the lead runs the skill once after the last fix round.
 - **B.** Nothing.
+
+## More evidence (2026-12-06): the warning has no branch for a change the model does not describe
+
+Source: `/retro` 2026-12-06 of the chief-of-staff session `01a24b6a`, Game management ticket 02 (a Reset keeps the Display name and the Game settings).
+
+- **known** The change touched only the values that `GameCatalogue::create_game` and `reset` put into the new Game. The TLA+ model covers holders, Game ids and the active pointer, not those values.
+- **known** The implementer (`01a24bb3-5d04`, 14:16) read the first 60 lines of `/maintain-formal-verification-skill` and grepped the model, judged "no effect", and ran `verify_coverage.py record`. It asked the coordinator to revert `coverage.toml` if a full pass was wanted.
+- **known** The code fixer (`01a24bc8`, 14:37) made the same judgement again and asked "Please confirm that skipping `check.py` is acceptable." The coordinator read `verify-gate/SKILL.md` (14:40) and agreed.
+- **known** The warning text (`scripts/verify_coverage.py:371-374`) names only the full skill, then `record`. `verify-gate/SKILL.md` says "a pass proves nothing until you have brought the model in line with the code", but it does not say what to do when the model needs no change.
+- **Option C.** The warning adds one branch: "If the change leaves every step that the model describes as it was (holders, Game ids, the active pointer, the busy state), record the hashes and say so in the report." The same sentence goes in `verify-gate/SKILL.md` *When to use it*.
+- Related to [127](127-gate-hash-changes-on-a-comment.md) (comment-only changes), which removes a different false alarm.

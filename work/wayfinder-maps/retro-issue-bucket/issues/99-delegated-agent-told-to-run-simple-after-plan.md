@@ -32,3 +32,13 @@ Source: `/retro` 2026-11-28, chief-of-staff session of the unclebob-quality-tool
 - **known** The `implementer` child of task 10 (session `b93a244b-…`) said: "I have no sub-agent tool in this session", and reviewed its own diff. The coordinator then ran `/code-review` itself.
 - **known** The `strong-implementer` children of tasks 08 and 09 did produce two-axis reports (`~/.local/share/chronicler-evidence/retro-issue-bucket/review/dup09/spec.out`). How they ran reviewers without `delegate` is not checked (guessed: one pass that wrote both axes). Either way the review was not independent of the author.
 - **inferred** The rule belongs with option C or D, and covers every skill that starts subagents, not only `/simple-after-plan`.
+
+## More evidence (2026-12-06)
+
+Source: `/retro` 2026-12-06 of the chief-of-staff session `01a24b6a` (Game management map).
+
+- **known** The delegation tool is now `pi-inline-subagents` (`.pi/settings.json`, `agent-extensions@v0.1.6`), not `.pi/extensions/delegate/`. Its README says: "It cannot start sub-agents: the `subagent` tool is excluded and this extension is not loaded in the child." The `reviewer` role also limits its tools to `read`, `ls`, `find`, `grep` and `bash` (`.pi/agents/reviewer.md`).
+- **known** The coordinator gave `/code-review` to a `reviewer` sub-agent (`01a24bc4`, 14:31). Its brief already said "if you cannot start sub-agents, run both axes yourself in sequence and say so". The reviewer did that. So the coordinator knew, and chose a review that is not independent of one context, where it could have started the two axis reviewers itself.
+- **known** The Game tab critique (`01a24b6c`) ran the Impeccable critique, whose steps call for two separate assessments, in one context. Its report starts "DEGRADED: single-context", and the coordinator told the owner that its 21/40 score "can't be compared with the earlier critique's 23/40".
+- **inferred** The Game management map's outside check is a new `/impeccable critique` of the Game tab. If a sub-agent runs it, that check is also single-context.
+- **inferred** Option C or D still fits. A third shape: each skill that starts sub-agents (`code-review`, `simple-after-plan`, the Impeccable critique) says at its top that it runs in a session that can start sub-agents, and that a coordinator runs it itself instead of delegating it.

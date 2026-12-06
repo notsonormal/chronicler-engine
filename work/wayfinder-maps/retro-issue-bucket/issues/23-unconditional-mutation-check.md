@@ -35,3 +35,7 @@ Should the check be unconditional in some cases?
 - **known** t12 (`549a889a`) copied `src/application/generation/gate.rs` to `tmp/gate.rs.bak`, ran two scratch mutants with `test-pattern` and restored the file. t11 (`6f1e3893`) wrote `/tmp/mut.py`, which wrote 5 mutants into `gate.rs` while t16 built in the same checkout.
 - **known** Neither agent held the build slot for the whole mutate, test and restore cycle. A build by another agent in that time compiles the mutant, and a killed shell leaves it in place. Both agents wrote the same harness again.
 - **Requirement for a mutation tool:** it takes the old text, the new text, the test pattern and the target. It holds the build slot for the cycle, restores the file in `finally`, and reads its own log.
+
+## Further evidence (2026-12-06, Game management ticket 02, coordinator `01a24b6a`)
+
+- **known** Two fixers wrote the same hand harness again: copy the file to `tmp/*.bak`, edit the code, run `test-pattern`, restore. The doc fixer (`01a24bc0`) did it on `catalogue.rs`, the code fixer (`01a24bc8`) on `game.rs`. Each proved that one assert of the scenario 7.6 test can fail. See [147](147-carry-over-test-red-on-one-value-only.md) for why the first red run did not prove it.
