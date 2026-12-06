@@ -53,4 +53,4 @@ Findings:
 
 ## Comments
 
-- 2026-12-06, owner: the out-of-memory kills came from pi instances that were started and never closed, because of how the owner connected to the machine. That cause is solved. The owner chose options A and C ([issue 54](../ready/54-test-runs-leave-the-build-slot.md), [issue 55](../ready/55-the-build-slot-serves-its-waiters-in-order.md)) and a study of fewer tests per mutant ([issue 56](../ready/56-run-fewer-tests-per-mutant.md)). Option B, mold and parallel mutants are dropped.
+- 2026-12-06, owner: the out-of-memory kills came from pi instances that were started and never closed, because of how the owner connected to the machine. That cause is solved. The owner chose options A and C ([issue 54](../in-progress/54-test-runs-leave-the-build-slot.md), [issue 55](../in-progress/55-the-build-slot-serves-its-waiters-in-order.md)) and a study of fewer tests per mutant ([issue 56](56-run-fewer-tests-per-mutant.md)). Option B, mold and parallel mutants are dropped.

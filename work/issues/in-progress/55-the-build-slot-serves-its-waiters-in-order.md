@@ -12,7 +12,7 @@ The machine-wide build slot (`scripts/build_slot.py`) goes to the build that has
 - Decided by the owner on 2026-12-06: fair order, option A of [retro 129](../../wayfinder-maps/retro-issue-bucket/issues/129-build-slot-has-no-order.md). That retro holds the evidence: waits of up to 1,171 s during a mutation run.
 - As of `cd2d40e3`, a waiter polls `flock(LOCK_EX | LOCK_NB)` every 0.5 s, and the first poll after a release wins.
 - [Issue 53](../closed/53-measure-build-memory-before-reshaping-the-build-slot.md) measured that two small rebuilds at once take as long as two in a row on 3 CPUs. So one holder stays; only the order changes.
-- [Issue 54](54-test-runs-leave-the-build-slot.md) removes test runs from the slot. The two issues are independent.
+- [Issue 54](../in-progress/54-test-runs-leave-the-build-slot.md) removes test runs from the slot. The two issues are independent.
 
 ## Points the build must settle
 
