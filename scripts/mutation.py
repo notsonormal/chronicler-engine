@@ -31,13 +31,12 @@ Every cargo build call takes the machine-wide build slot (``scripts/build_slot.p
 ``cargo`` shim, so a run never compiles at the same time as another build. Each call joins the end
 of the slot's line, so a build that already waits goes before the run's next mutant. The test run
 of a mutant takes no slot: it runs the binaries of its build and cannot compile (``cargo_shim``). A
-test run
-with no build before it runs whole under the slot. A slot wait
-counts against the mutant timeout, which is why the timeout is long. Only the run uses its
-worktree's target dir, one mutant after the other, so nothing can relink a binary under a test
-run. The run records live outside the checkout (``scripts/mutation_runs.py``). The standing
-exclusions and the accepted survivors are in ``.config/mutation.toml`` of the checkout this script
-lives in (``scripts/mutation_config.py``).
+test run with no build before it runs whole under the slot. A slot wait counts against the
+mutant timeout, which is why the timeout is long. Only the run uses its worktree's target dir,
+one mutant after the other, so nothing can relink a binary under a test run. The run records live
+outside the checkout (``scripts/mutation_runs.py``). The standing exclusions and the accepted
+survivors are in ``.config/mutation.toml`` of the checkout this script lives in
+(``scripts/mutation_config.py``).
 
 Run standalone, ``python scripts/mutation.py`` takes the checkout of the working directory as the
 caller. Only ``build.py`` adds the lld linker variable, so set it yourself in that case.
@@ -98,7 +97,7 @@ from mutation_worktree import (  # noqa: E402
 SCRIPT_CHECKOUT = Path(__file__).resolve().parents[1]
 # HEAD makes a forgotten --base give "No run" instead of a run over a whole branch.
 DEFAULT_BASE = "HEAD"
-# The llm binary is left out: its tests call a real provider and are ignored, so it catches no mutant (issue 56).
+# The llm binary is left out: its tests call a real provider and are ignored, so it catches no mutant.
 TEST_TARGETS = ("--lib", "--test=storage", "--test=bootstrap", "--test=http")
 MUTANT_TIMEOUT_SECS = 1800
 SLOT_WAIT_SECS = 7200
@@ -138,11 +137,7 @@ class Snapshot:
 
 
 def snapshot_commit(caller: Path) -> Snapshot:
-    """No ref names the commit: the run's worktree HEAD keeps it from git's garbage collection.
-
-    It stages into a copy of the caller's index, so the caller's index, refs and HEAD stay as they were.
-    A clean tree gives ``Snapshot(head, head)``.
-    """
+    """No ref names the commit: the run's worktree HEAD keeps it from git's garbage collection."""
     if git(caller, "ls-files", "-u").strip():
         raise MutationError("the working tree has unmerged files; finish the merge first")
     head = git(caller, "rev-parse", "HEAD").strip()
@@ -301,8 +296,7 @@ def cargo_shim(args: list[str]) -> int:
     """cargo-mutants builds a mutant with ``nextest run --no-run`` and tests it with ``nextest run``.
 
     The build becomes ``nextest list`` under the build slot, and its binaries metadata goes to a
-    file of the run. The test run reuses that file outside the slot, so it never compiles. Any
-    other cargo call runs as it is, under the slot.
+    file of the run. The test run reuses that file outside the slot, so it never compiles.
     """
     real = os.environ[REAL_CARGO_ENV]
     if not args or args[0] in _UNSLOTTED_CARGO:
@@ -404,7 +398,6 @@ class Scope:
 
 
 def resolve_scope(args, caller: Path, config: MutationConfig, echo) -> Scope | None:
-    """``None`` when there is nothing to test; the reason is echoed."""
     form = FORM_ALL if args.all else FORM_CHANGED
     snapshot_parent = None
     if args.commit is None:

@@ -59,7 +59,6 @@ def is_heavy(cmd: str) -> bool:
 
 
 def lock_path() -> Path:
-    """One lock file per user, shared by every worktree."""
     override = os.environ.get(LOCK_ENV)
     if override:
         return Path(override)
@@ -135,13 +134,7 @@ def _pid_is_alive(pid: object) -> bool:
 
 
 def slot_status(echo: Callable[[str], None] = print) -> int:
-    """Report whether the build slot is free without taking it; the process exit code.
-
-    The verdict comes from ``probe_shared_lock`` alone: a returned handle means no exclusive
-    holder, ``None`` means a live holder (the kernel drops the lock when the holder dies). The
-    ``.holder`` JSON and the tickets of the line never change the verdict; they only inform the
-    wording.
-    """
+    """The ``.holder`` JSON and the tickets only inform the wording; the flock alone decides the verdict."""
     lock = lock_path()
     verdict = _report_verdict(lock, probe_shared_lock(lock), echo)
     for line in _describe_waiters(lock):
@@ -168,7 +161,6 @@ def _report_verdict(lock: Path, handle, echo: Callable[[str], None]) -> int:
 
 
 def describe_status() -> str:
-    """The ``--status`` verdict as one line, for the log of a test run that goes on outside the slot."""
     lines: list[str] = []
     try:
         slot_status(echo=lines.append)

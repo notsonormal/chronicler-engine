@@ -90,7 +90,7 @@ def _remove_dead(line_dir: Path, suspects: list[Path]) -> None:
 
 
 class Ticket:
-    """A waiter's place in the line; the open fd keeps the flock that marks the waiter alive."""
+    """The open fd keeps the flock that marks the waiter alive."""
 
     def __init__(self, line_dir: Path, number: int, path: Path, fd: int):
         self.line_dir = line_dir
@@ -99,7 +99,7 @@ class Ticket:
         self._fd = fd
 
     def live_tickets_ahead(self) -> int:
-        """The count of live waiters that asked first; dead tickets seen on the way are removed."""
+        """Counts live waiters only; removes the dead tickets it meets."""
         ahead = 0
         dead: list[Path] = []
         for number, path in _tickets_in_order(self.line_dir):
@@ -124,7 +124,7 @@ class Ticket:
 
 
 def join(line_dir: Path, info: dict) -> Ticket:
-    """Take the next number; ``info`` (label, pid, cwd, since) is what ``waiters`` reports."""
+    """``info`` (label, pid, cwd, since) is what ``waiters`` reports."""
     line_dir.mkdir(exist_ok=True)
     with _issue_lock(line_dir):
         for leftover in line_dir.glob(f"{_PENDING_PREFIX}*"):
@@ -148,7 +148,7 @@ def join(line_dir: Path, info: dict) -> Ticket:
 
 
 def waiters(line_dir: Path) -> list[dict]:
-    """The live waiters in line order, read without joining or changing the line."""
+    """The live waiters in line order; reads only, so dead tickets stay."""
     if fcntl is None or not line_dir.is_dir():
         return []
     found = []

@@ -244,7 +244,6 @@ class StatusTests(unittest.TestCase):
         self.out: list[str] = []
 
     def _hold_exclusively(self):
-        """Take a real exclusive flock, as a live build does, and release it at cleanup."""
         fd = os.open(self.lock, os.O_RDWR | os.O_CREAT, 0o666)
         self.addCleanup(os.close, fd)
         build_slot.fcntl.flock(fd, build_slot.fcntl.LOCK_EX | build_slot.fcntl.LOCK_NB)
