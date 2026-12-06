@@ -27,4 +27,4 @@ Source: `/retro` 2026-11-29 of [issue 28](../../../issues/closed/28-chore-fix-th
 
 ## Answer
 
-On 2026-12-06 the owner chose option A, a fair order. It is built in [issue 55](../../../issues/in-progress/55-the-build-slot-serves-its-waiters-in-order.md). The same day, [issue 54](../../../issues/in-progress/54-test-runs-leave-the-build-slot.md) took test runs out of the slot, which shortens each hold of a mutation run.
+On 2026-12-06 the owner chose option A, a fair order. It is built in [issue 55](../../../issues/closed/55-the-build-slot-serves-its-waiters-in-order.md). The same day, [issue 54](../../../issues/closed/54-test-runs-leave-the-build-slot.md) took test runs out of the slot, which shortens each hold of a mutation run.
