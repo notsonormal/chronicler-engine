@@ -303,7 +303,7 @@ And its Perspective is "third", not the default Perspective of Interactive Ficti
 And its four active presets are the four sent presets, not the presets of the Interactive Fiction mode
 ```
 
-### Games fragment
+### Games fragment and Game forms
 
 #### Scenario 20.9: The games fragment lists only the games other than the active one
 
@@ -432,6 +432,31 @@ When the client GET /fragment/games/{game_id}/settings
 And the client GET /fragment/games/new
 Then each response status is "500 INTERNAL_SERVER_ERROR"
 And each response body is an error fragment naming the failure
+```
+
+#### Scenario 20.71: The New Game form lists the World of the active Game first and the other Worlds by name
+
+```gherkin
+Given a seeded World "Zulu World" in Novel mode, then a World "alpha World" in Novel mode, then a World "Mid World" in Interactive Fiction mode, and the active Game is a Game of that World
+When the client GET /fragment/games/new
+Then the World select lists first "Mid World", then the other Worlds by name, ignoring letter case: "alpha World", "Zulu World"
+And the narrator_mode select has "interactive_fiction" selected, the Narrator Mode of "Mid World"
+```
+
+#### Scenario 20.72: The New Game form lists the Worlds by name when no Game is active
+
+```gherkin
+Given a seeded World "Zulu World", then a World "Mid World", then a World "alpha World", and no Game
+When the client GET /fragment/games/new
+Then the World select lists the Worlds by name, ignoring letter case: "alpha World", "Mid World", "Zulu World"
+```
+
+#### Scenario 20.73: The New Game form lists the Personas by name
+
+```gherkin
+Given a seeded Persona "Mid Persona", then a Persona "Zulu Persona", then a Persona "alpha Persona"
+When the client GET /fragment/games/new
+Then the Persona select lists the Personas by name, ignoring letter case: "alpha Persona", "Mid Persona", "Zulu Persona"
 ```
 
 ### Pages of saved Games

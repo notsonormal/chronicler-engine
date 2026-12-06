@@ -3,11 +3,12 @@ use std::sync::Arc;
 use axum::http;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
+use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{TestAppBuilder, TestMap, empty_sqlite_storage};
 
-use crate::support::http_fixtures::world_form_body;
+use crate::support::http_fixtures::{world_form_body, world_with_key};
 use crate::support::http_requests::{
     assert_answers_nothing, fetch_body, post_form, post_form_with_hx, response_body, fetch_part,
 };
@@ -328,6 +329,32 @@ async fn test_world_edit_form_renders_posture_selects_http() {
     assert!(
         !html.contains("hx-target"),
         "the editor targets no element: its saves swap nothing: {html}"
+    );
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.23
+#[tokio::test]
+async fn test_the_world_list_shows_the_worlds_by_name_http() {
+    // `default_test` seeds "Test World" (key "test") first. The keys sort differently from
+    // the names, and "apple Orchard" sorts last in a case-sensitive order.
+    let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
+    for (key, name) in [("z_mist", "Mist Harbour"), ("a_apple", "apple Orchard")] {
+        storage
+            .seed_world(&world_with_key(key, name), &TestMap::single_room("start"))
+            .expect("seed a World");
+    }
+    let app = build_router(state);
+
+    let html = fetch_part(&app, "worlds").await;
+
+    let position_of = |key: &str| {
+        html.find(&format!(r#"id="world-{key}""#))
+            .unwrap_or_else(|| panic!("the list has a row for {key}: {html}"))
+    };
+    assert!(
+        position_of("a_apple") < position_of("z_mist")
+            && position_of("z_mist") < position_of("test"),
+        "the World rows are in name order: {html}"
     );
 }
 

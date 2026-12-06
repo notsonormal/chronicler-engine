@@ -205,3 +205,12 @@ And that Display name is the name of the chosen World, a date and a number
 When the client presses the Settings control of the active Game
 Then the Display name field shows the same Display name
 ```
+
+#### Scenario 27.18: The New Game dialog selects the World of the active Game
+
+```gherkin
+Given the active Game is a Game of a World that comes after another World by name
+When the client opens the Games tab and presses the New Game control
+Then the World select lists the World of the active Game first, and the other Worlds by name
+And the World select shows the World of the active Game as chosen
+```

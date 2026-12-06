@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
+use chronicler_engine::domain::model::character::PersonaCard;
 use chronicler_engine::domain::model::dock::DockRecord;
 use chronicler_engine::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use chronicler_engine::domain::model::message::{Maker, Message, Swipe, SwipeAt};
@@ -148,6 +149,25 @@ pub fn seeded_storage_with_initial_game() -> (Arc<Storage>, String, String, i64)
         player.key,
         initial_game_id.try_into().unwrap(),
     )
+}
+
+/// A World whose key and name are independent, so a test can make the key order differ from
+/// the name order.
+pub fn world_with_key(key: &str, name: &str) -> WorldCard {
+    WorldCard {
+        key: key.to_string(),
+        name: name.to_string(),
+        ..Default::default()
+    }
+}
+
+/// A Persona whose key and name are independent, so a test can make the key order differ from
+/// the name order.
+pub fn persona_with_key(key: &str, name: &str) -> PersonaCard {
+    PersonaCard {
+        key: key.to_string(),
+        ..TestPersona::named(name)
+    }
 }
 
 pub fn if_world() -> WorldCard {

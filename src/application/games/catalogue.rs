@@ -7,6 +7,7 @@ use crate::error::EngineError;
 use crate::application::games::active::ActiveGame;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
 use crate::domain::model::character::PersonaCard;
+use crate::domain::model::world::WorldCard;
 use crate::domain::model::game::{
     DisplayName, Game, GameId, GameSettings, GameSettingsSave, GameSettingsDefaults, NewGame,
     PresetSelection,
@@ -159,12 +160,20 @@ impl GameCatalogue {
         self.active_game.get()
     }
 
-    #[cfg(feature = "testing")]
     pub fn active_game(&self) -> Result<Option<Game>, ApplicationError> {
         let Some(id) = self.active_game.get() else {
             return Ok(None);
         };
         self.storage.get_game(id.0).map_err(Into::into)
+    }
+
+    /// The sort is stable, so the Worlds after the first keep the order by name of storage.
+    pub fn worlds_for_new_game(&self) -> Result<Vec<WorldCard>, ApplicationError> {
+        let mut worlds = self.storage.list_worlds()?;
+        if let Some(game) = self.active_game()? {
+            worlds.sort_by_key(|world| world.key != game.world_key);
+        }
+        Ok(worlds)
     }
 
     /// Writes the Display name and every Game setting of the form. A Mode change refills no

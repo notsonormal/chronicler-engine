@@ -40,7 +40,6 @@ impl WorldBundle {
         }
     }
 
-    /// What a hook reads of the World, with the Characters present in `state`.
     pub fn view<'a>(&'a self, state: &'a SwipeState) -> WorldView<'a> {
         WorldView {
             room: state.room(&self.map),
@@ -64,12 +63,13 @@ impl Storage {
         )
     }
 
+    /// By name, ignoring the case of A–Z (SQLite NOCASE). The key breaks a tie, because World names are not unique.
     pub fn list_worlds(&self) -> Result<Vec<WorldCard>, EngineError> {
         self.with_backend_mut(StorageCall::ListWorlds, |backend| match backend {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let mut stmt = conn
-                    .prepare(&Self::world_select_sql(""))
+                    .prepare(&Self::world_select_sql("ORDER BY name COLLATE NOCASE, key"))
                     .db_context("Failed to prepare the worlds query")?;
                 let rows = stmt
                     .query_map([], DbWorld::from_row)
@@ -124,8 +124,6 @@ impl Storage {
         })
     }
 
-    /// Write a world and its map, keeping the world row id (and so its
-    /// characters) when the key already exists and `mode` allows the update.
     fn write_world(
         backend: &mut Backend,
         world_card: &WorldCard,
@@ -150,9 +148,7 @@ impl Storage {
         }
     }
 
-    /// Insert the `worlds` row, or update it in place on a key conflict when
-    /// `mode` allows. Returns the surviving row id. In `Insert` mode the
-    /// `worlds.key UNIQUE` constraint is the authority for the refusal.
+    /// In `Insert` mode the `worlds.key UNIQUE` constraint is the authority for the refusal.
     fn write_world_row(
         conn: &rusqlite::Connection,
         world_card: &WorldCard,
@@ -378,8 +374,6 @@ const WORLD_COLUMNS: &[&str] = &[
     "options_always_on",
 ];
 
-/// Whether a write to the `worlds` table updates an existing key in place or
-/// refuses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum WorldWriteMode {
     /// Refuse a key that already exists (user-facing create).

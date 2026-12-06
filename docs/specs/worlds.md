@@ -219,6 +219,14 @@ Then the World's row shows the start of the description, cut at a word, with a c
 And the row does not show the end of the description
 ```
 
+#### Scenario 25.23: The World list shows the Worlds by name
+
+```gherkin
+Given a seeded World "Test World", then a World "Mist Harbour", then a World "apple Orchard"
+When the client GET /screen?parts=worlds
+Then the World rows list the Worlds by name, ignoring letter case: "apple Orchard", "Mist Harbour", "Test World"
+```
+
 ### World delete
 
 #### Scenario 25.10: The 400 of a World delete pluralises the game count

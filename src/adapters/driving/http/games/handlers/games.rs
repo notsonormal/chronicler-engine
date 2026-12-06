@@ -154,7 +154,7 @@ pub async fn game_settings_form_handler(
 }
 
 pub async fn new_game_form_handler(State(state): State<AppState>) -> Response<axum::body::Body> {
-    let worlds = match state.world_catalogue.list_worlds() {
+    let worlds = match state.game_catalogue.worlds_for_new_game() {
         Ok(worlds) => worlds,
         Err(e) => return answer_for_error(e, None, AnswerPolicy::EngineText),
     };

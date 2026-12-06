@@ -368,3 +368,46 @@ async fn test_start_new_game_with_an_empty_display_name_makes_the_active_game_wi
     )
     .await;
 }
+
+// [docs/specs/browser_games.md] SCENARIO: 27.18
+#[tokio::test]
+async fn test_the_new_game_dialog_selects_the_world_of_the_active_game() {
+    with_test_page(
+        CONFIG_PATH,
+        TEST_WORLD,
+        TEST_PERSONA,
+        |page, _port| async move {
+            open_games_tab(&page).await;
+            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+            let (fixed, _) = fixed_world_and_persona(&page).await;
+            let active_world = fixed[0].clone();
+            cancel_dialog(&page).await;
+
+            open_dialog_with(&page, "#game-new-open").await;
+            let (worlds, chosen) = page
+                .evaluate::<(), (Vec<String>, String)>(
+                    r#"() => {
+                        const select = document.querySelector('#edit-dialog .game-settings-form form').elements.world_key;
+                        return [Array.from(select.options).map((each) => each.textContent.trim()),
+                            select.selectedOptions[0].textContent.trim()];
+                    }"#,
+                    None,
+                )
+                .await
+                .unwrap();
+
+            let others = &worlds[1..];
+            let mut others_by_name = others.to_vec();
+            others_by_name.sort_by_key(|name| name.to_lowercase());
+            assert!(
+                others.iter().any(|name| name.to_lowercase() < active_world.to_lowercase()),
+                "the check needs a World that comes before the active Game's World by name: {worlds:?}"
+            );
+            assert_eq!(worlds[0], active_world, "the World of the active Game is first: {worlds:?}");
+            assert_eq!(others, others_by_name, "the other Worlds are by name");
+            assert_eq!(chosen, active_world, "the World of the active Game is chosen");
+            cancel_dialog(&page).await;
+        },
+    )
+    .await;
+}

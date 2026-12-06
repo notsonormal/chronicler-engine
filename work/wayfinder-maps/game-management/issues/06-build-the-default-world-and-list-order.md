@@ -1,7 +1,7 @@
 # Build the default World and the list order
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question

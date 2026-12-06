@@ -16,7 +16,7 @@ use chronicler_engine::test_support::{
 
 use crate::support::html_select::{options_of_select, OptionTag};
 use crate::support::http_assertions::{attribute_value, opening_tag_of_id};
-use crate::support::http_fixtures::{active_game, if_world};
+use crate::support::http_fixtures::{active_game, if_world, persona_with_key, world_with_key};
 use crate::support::http_requests::{fetch_answer, fetch_body, response_body, fetch_part};
 use crate::test_utils::panel_section_html_slice;
 
@@ -781,6 +781,100 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
         json_attribute(&form_tag(&edit), "data-mode-defaults"),
         mode_defaults,
         "the Game settings form carries the defaults of each mode"
+    );
+}
+
+fn labels_of(html: &str, select_id: &str) -> Vec<String> {
+    options_of_select(html, select_id)
+        .into_iter()
+        .map(|option| option.label)
+        .collect()
+}
+
+// [docs/specs/games.md] SCENARIO: 20.71
+#[tokio::test]
+async fn test_the_new_game_form_lists_the_active_games_world_first_then_the_others_by_name_http() {
+    // The active Game's World is seeded last, so neither the seeding order nor the name order
+    // puts it first. The keys sort differently from the names.
+    let storage = std::sync::Arc::new(empty_sqlite_storage());
+    for (key, name) in [("a_zulu", "Zulu World"), ("z_alpha", "alpha World")] {
+        storage
+            .seed_world(&world_with_key(key, name), &TestMap::single_room("start"))
+            .expect("seed a World");
+    }
+    let (state, _storage) = TestAppBuilder::with_data(
+        TestDataBuilder::default_test()
+            .world(WorldCard {
+                narrator_mode: NarratorMode::InteractiveFiction,
+                ..world_with_key("mid", "Mid World")
+            })
+            .build(),
+    )
+    .storage(storage)
+    .build_service_with_storage();
+    let app = build_router(state);
+
+    let html = fetch_body(&app, "/fragment/games/new").await;
+
+    assert_eq!(
+        labels_of(&html, "game-settings-world"),
+        ["Mid World", "alpha World", "Zulu World"]
+    );
+    assert_eq!(
+        selected_value(&html, "game-settings-mode"),
+        "interactive_fiction",
+        "the form starts from the Game settings of the active Game's World"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.72
+#[tokio::test]
+async fn test_the_new_game_form_lists_the_worlds_by_name_when_no_game_is_active_http() {
+    // The keys sort differently from the names.
+    let (state, storage) = TestAppBuilder::default_test()
+        .skip_seeding(true)
+        .build_service_with_storage();
+    for (key, name) in [
+        ("a_zulu", "Zulu World"),
+        ("mid", "Mid World"),
+        ("z_alpha", "alpha World"),
+    ] {
+        storage
+            .seed_world(&world_with_key(key, name), &TestMap::single_room("start"))
+            .expect("seed a World");
+    }
+    let app = build_router(state);
+
+    let html = fetch_body(&app, "/fragment/games/new").await;
+
+    assert_eq!(
+        labels_of(&html, "game-settings-world"),
+        ["alpha World", "Mid World", "Zulu World"]
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.73
+#[tokio::test]
+async fn test_the_new_game_form_lists_the_personas_by_name_http() {
+    // The keys sort differently from the names.
+    let (state, storage) = TestAppBuilder::with_data(
+        TestDataBuilder::default_test()
+            .persona(persona_with_key("mid", "Mid Persona"))
+            .build(),
+    )
+    .build_service_with_storage();
+    for (key, name) in [("a_zulu", "Zulu Persona"), ("z_alpha", "alpha Persona")] {
+        storage
+            .seed_persona(key, &persona_with_key(key, name))
+            .expect("seed a Persona");
+    }
+    let app = build_router(state);
+
+    let html = fetch_body(&app, "/fragment/games/new").await;
+
+    assert_eq!(
+        labels_of(&html, "game-settings-persona"),
+        ["alpha Persona", "Mid Persona", "Zulu Persona"]
     );
 }
 

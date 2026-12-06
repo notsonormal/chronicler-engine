@@ -8,11 +8,12 @@ use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::adapters::driven::storage::models::persona::DbPersona;
 
 impl Storage {
+    /// By name, ignoring the case of A–Z (SQLite NOCASE). The key breaks a tie, because Persona names are not unique.
     pub fn list_personas(&self) -> Result<Vec<PersonaCard>, EngineError> {
         self.with_backend_mut(StorageCall::ListPersonas, |backend| match backend {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
-                let mut stmt = conn.prepare("SELECT id, key, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory FROM personas")
+                let mut stmt = conn.prepare("SELECT id, key, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory FROM personas ORDER BY name COLLATE NOCASE, key")
                     .db_context("Failed to prepare the personas query")?;
                 let rows = stmt
                     .query_map([], DbPersona::from_row)
