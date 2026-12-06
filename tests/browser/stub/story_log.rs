@@ -508,6 +508,88 @@ async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
     );
 }
 
+const AUTHOR_IMAGES_PROBE: &str = r#"(() => {
+    const block = document.querySelector('#story-log .world-description');
+    const blockText = block && block.querySelector('.world-description-text');
+    const blockImage = blockText && blockText.querySelector('img');
+    const text = document.querySelector('#entry-1 .text');
+    const image = text && text.querySelector('img');
+    const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const ready = !!(blockImage && blockImage.complete && blockImage.naturalWidth
+        && image && image.complete && image.naturalWidth);
+    if (!ready) return { ready: false, block_open: false, block_width_gap: -1,
+        width_gap: -1, height: 0, limit: 0, shape_kept: false };
+    const box = image.getBoundingClientRect();
+    const ratio = image.naturalWidth / image.naturalHeight;
+    return {
+        ready,
+        block_open: block.open,
+        block_width_gap: Math.abs(blockText.clientWidth - blockImage.getBoundingClientRect().width),
+        width_gap: Math.abs(text.getBoundingClientRect().width - box.width),
+        height: box.height,
+        limit: 28 * rootFont,
+        shape_kept: ['contain', 'scale-down'].includes(getComputedStyle(image).objectFit)
+            || Math.abs(box.width / box.height - ratio) < 0.01,
+    };
+})()"#;
+
+#[derive(serde::Deserialize)]
+struct AuthorImages {
+    ready: bool,
+    block_open: bool,
+    block_width_gap: f64,
+    width_gap: f64,
+    height: f64,
+    limit: f64,
+    shape_kept: bool,
+}
+
+async fn read_author_images(page: &playwright_rs::Page) -> AuthorImages {
+    page.evaluate::<(), AuthorImages>(AUTHOR_IMAGES_PROBE, None)
+        .await
+        .unwrap()
+}
+
+// The size is DOM layout, which no HTTP test sees.
+// [docs/specs/browser_story_log.md] SCENARIO: 30.28
+async fn check_author_images_fill_the_column_under_the_height_limit(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    stub.story_log_handle().set_author_images(true);
+    load_screen_now(&page).await;
+    let loaded = wait_for_condition_async(
+        Duration::from_secs(8),
+        Duration::from_millis(50),
+        || async { read_author_images(&page).await.ready },
+    )
+    .await;
+    assert!(loaded, "the load must show both images");
+
+    let images = read_author_images(&page).await;
+    assert!(images.block_open, "the World description block is open");
+    assert!(
+        images.block_width_gap <= 1.0,
+        "the description image is as wide as its text, gap {} px",
+        images.block_width_gap
+    );
+    assert!(
+        images.width_gap <= 1.0,
+        "the opening image is as wide as its text, gap {} px",
+        images.width_gap
+    );
+    assert!(
+        images.height <= images.limit + 0.5,
+        "the opening image stays under the height limit: {} px over {} px",
+        images.height,
+        images.limit
+    );
+    assert!(
+        images.shape_kept,
+        "the opening image keeps the shape of the picture"
+    );
+}
+
 #[tokio::test]
 async fn run_story_log_checks() {
     let mut runner = StubRunner::launch().await;
@@ -557,6 +639,12 @@ async fn run_story_log_checks() {
         .run(
             StubActionOutcome::Pending,
             check_load_that_adds_the_story_memory_line_follows_the_bottom,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_author_images_fill_the_column_under_the_height_limit,
         )
         .await;
     runner.finish().await;

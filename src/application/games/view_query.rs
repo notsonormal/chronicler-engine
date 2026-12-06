@@ -16,6 +16,7 @@ use crate::domain::model::message::Message;
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationStatus};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::story_window::{StoryWindow, StoryWindowEntry};
+use crate::domain::model::utils::opening::shown_world_description;
 use crate::error::EngineError;
 
 const STORY_WINDOW_SIZE: usize = 50;
@@ -160,6 +161,7 @@ impl GameViewQuery {
             return Ok(StoryWindow {
                 entries: Vec::new(),
                 retrigger_allowed: read.retrigger_allowed,
+                world_description: None,
             });
         }
         let game = self.storage.require_game(game_id.0)?;
@@ -169,6 +171,10 @@ impl GameViewQuery {
             .iter()
             .map(|(_, state)| state.room(&world.map).map(|room| room.name.clone()))
             .collect();
+        let world_description = read
+            .holds_the_first_message
+            .then(|| shown_world_description(&world.world_card, &game.persona_name))
+            .flatten();
         let entries = read
             .entries
             .into_iter()
@@ -178,6 +184,7 @@ impl GameViewQuery {
         Ok(StoryWindow {
             entries,
             retrigger_allowed: read.retrigger_allowed,
+            world_description,
         })
     }
 

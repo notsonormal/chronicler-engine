@@ -7,6 +7,10 @@ use crate::domain::model::state::message_types::StoryRow;
 pub struct StoryWindow {
     pub entries: Vec<StoryWindowEntry>,
     pub retrigger_allowed: bool,
+    /// The World description that the window shows above the opening Narration,
+    /// with its template variables filled. It is absent when the opening has left
+    /// the window, and when the description is empty.
+    pub world_description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

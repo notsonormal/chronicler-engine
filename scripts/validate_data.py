@@ -1,6 +1,7 @@
 """Validate JSON data files against schemas and check cross-file references."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -49,6 +50,25 @@ def missing_scenario_characters(scenarios, chars_dir):
             if not character_file.exists():
                 missing.append((scenario.get("id"), character_id, character_file))
     return missing
+
+
+# A line that holds only a Markdown image: the form the World schema documents.
+IMAGE_LINE = re.compile(r"^\s*!\[([^\]]*)\]\(([^\s()]+)\)\s*$")
+REMOTE_ADDRESS_PREFIXES = ("http://", "https://")
+
+
+def image_line_paths(text):
+    """The path of each image line in an author text."""
+    return [match.group(2) for match in map(IMAGE_LINE.match, text.splitlines()) if match]
+
+
+def check_image_lines(base_dir, text, context):
+    """A local image line must name a file that exists. A remote address is not checked."""
+    errors = 0
+    for path in image_line_paths(text or ""):
+        if not path.startswith(REMOTE_ADDRESS_PREFIXES):
+            errors += check_asset(base_dir, path, context)
+    return errors
 
 
 def check_asset(base_dir, asset_path, context):
@@ -134,6 +154,13 @@ def validate_all():
             errors += 1
 
         errors += check_asset(base_dir, world_data.get("default_room_image"), f"{world_file}")
+        errors += check_image_lines(
+            base_dir, world_data.get("description"), f"{world_file} description"
+        )
+        for scenario in scenarios:
+            errors += check_image_lines(
+                base_dir, scenario.get("text"), f"{world_file} Scenario {scenario.get('id')} text"
+            )
 
         chars_dir_name = world_data.get("characters_dir", world_id)
         chars_dir = data_dir / "characters" / chars_dir_name

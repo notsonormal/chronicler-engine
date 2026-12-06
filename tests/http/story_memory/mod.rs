@@ -12,6 +12,7 @@ use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::message::Message;
 use chronicler_engine::domain::model::settings::LlmConnection;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
+use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
     analysis_report, empty_sqlite_storage, ModelCall, ScriptedModel, TestCharacter, TestDataBuilder,
 };
@@ -1029,4 +1030,48 @@ async fn test_the_event_narration_call_shows_the_story_memory() {
         "the event Narration call's prompt holds the memory entry: {}",
         event.user_prompt()
     );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.26
+#[tokio::test]
+async fn test_the_writer_and_the_opening_block_read_the_opening_without_its_images() {
+    let base = TestDataBuilder::default_test().build();
+    let mut scenario = base.world.scenarios[0].clone();
+    scenario.text =
+        "You wake by the gate.\n\n![The gate](data/images/test/gate.png)\n\nThe smith waves."
+            .to_string();
+    let world = WorldCard {
+        scenarios: vec![scenario],
+        ..(*base.world).clone()
+    };
+    let model = Arc::new(
+        ScriptedModel::new()
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("You look around."),
+    );
+    let connection = LlmConnection {
+        max_history_tokens: ONE_CUT.history,
+        ..story_connection(Some(ONE_CUT.window))
+    };
+    let (app, state, storage, game) = padded_story_app_over(
+        Arc::clone(&model),
+        connection,
+        TestDataBuilder::default_test().world(world).build(),
+        empty_sqlite_storage(),
+        ONE_CUT.padding,
+    );
+    let story = StoryApp::of(model, app, state, storage, game);
+
+    let calls = story.calls_of_action("look").await;
+
+    let writer = of_role(&calls, Role::StoryMemory).user_prompt();
+    let block = narrator_block(&of_role(&calls, Role::Narrator)).expect("a story memory block");
+    let opening = between(&block, "<Opening>", "</Opening>").expect("the block holds the opening");
+    for (place, text) in [
+        ("the writer's prompt", writer.as_str()),
+        ("<Opening>", opening),
+    ] {
+        assert_in_order(text, &["You wake by the gate.", "The smith waves."]);
+        assert!(!text.contains("!["), "{place} holds no image line: {text}");
+    }
 }

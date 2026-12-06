@@ -301,3 +301,14 @@ When the status display shows Ready, and the story log loads
 Then #story-log holds no .story-memory-line
 And the entries are the ones it showed before
 ```
+
+#### Scenario 30.28: An image of the World's author fills the text column and stays under the height limit
+
+```gherkin
+Given an opening Narration whose first line is an image line of a tall picture
+And a World description that holds an image line of a wide picture
+When the story log loads
+Then the .world-description block is open, and its image is as wide as its text
+And the opening image is as wide as the text of its entry
+And the opening image is no taller than the height limit, and it keeps the shape of the picture
+```

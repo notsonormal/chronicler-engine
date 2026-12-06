@@ -1,12 +1,60 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
-use pulldown_cmark::{CowStr, Event, Options, Parser, html};
+use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, TagEnd, html};
 
-pub(crate) fn markdown_to_html(text: &str) -> String {
-    let parser =
-        Parser::new_ext(text, Options::ENABLE_SMART_PUNCTUATION).flat_map(sanitize_markdown_event);
+/// Which images a rendered text shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ImagesShown {
+    /// The text of the World's author: every image shows, a local path or a remote address.
+    All,
+    /// Any other text: no image shows.
+    None,
+}
+
+impl ImagesShown {
+    fn shows(self) -> bool {
+        self == Self::All
+    }
+}
+
+/// An image that does not show leaves nothing: no alt text, and no empty paragraph
+/// where it stood alone on its line.
+pub(crate) fn markdown_to_html(text: &str, images: ImagesShown) -> String {
+    let mut image_shown: Option<bool> = None;
+    let mut events: Vec<Event<'static>> = Vec::new();
+    for event in Parser::new_ext(text, Options::ENABLE_SMART_PUNCTUATION) {
+        match (&event, image_shown) {
+            (Event::Start(Tag::Image { .. }), _) => {
+                let shown = images.shows();
+                image_shown = Some(shown);
+                if shown {
+                    events.push(event.into_static());
+                }
+            }
+            (Event::End(TagEnd::Image), Some(shown)) => {
+                image_shown = None;
+                if shown {
+                    events.push(event.into_static());
+                }
+            }
+            // The alt text of an image is plain text: no quote tags inside it.
+            (_, Some(true)) => events.push(event.into_static()),
+            (_, Some(false)) => {}
+            (Event::End(TagEnd::Paragraph), None) => {
+                while matches!(events.last(), Some(Event::SoftBreak)) {
+                    events.pop();
+                }
+                if matches!(events.last(), Some(Event::Start(Tag::Paragraph))) {
+                    events.pop();
+                } else {
+                    events.push(event.into_static());
+                }
+            }
+            (_, None) => events.extend(sanitize_markdown_event(event)),
+        }
+    }
     let mut html_output = String::new();
-    html::push_html(&mut html_output, parser);
+    html::push_html(&mut html_output, events.into_iter());
     html_output
 }
 

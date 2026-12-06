@@ -49,5 +49,31 @@ class ScenarioCharacterTests(unittest.TestCase):
         self.assertEqual(vd.missing_scenario_characters([{"id": "s1"}], self.chars_dir), [])
 
 
+class ImageLineTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.base_dir = Path(self._tmp.name)
+        (self.base_dir / "data" / "images").mkdir(parents=True)
+        (self.base_dir / "data" / "images" / "home.png").write_bytes(b"")
+
+    def test_only_a_line_that_holds_one_image_is_an_image_line(self) -> None:
+        text = "Intro\n\n![Home](data/images/home.png)\n\nA ![cat](data/images/cat.png) inline."
+        self.assertEqual(vd.image_line_paths(text), ["data/images/home.png"])
+
+    def test_an_image_line_whose_file_exists_passes(self) -> None:
+        self.assertEqual(
+            vd.check_image_lines(self.base_dir, "![Home](data/images/home.png)", "ctx"), 0
+        )
+
+    def test_a_local_image_line_whose_file_is_missing_fails(self) -> None:
+        text = "![Gone](data/images/gone.png)\n![Up](assets/gone.png)"
+        self.assertEqual(vd.check_image_lines(self.base_dir, text, "ctx"), 2)
+
+    def test_a_remote_image_line_is_not_checked(self) -> None:
+        text = "![Remote](https://example.com/a.png)\n![Plain](http://example.com/b.png)"
+        self.assertEqual(vd.check_image_lines(self.base_dir, text, "ctx"), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

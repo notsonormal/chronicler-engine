@@ -16,7 +16,7 @@ Every World shows its description to the player when a Game starts, as a collaps
 ## Decided (owner, 2026-12-06)
 
 - **No hidden part of the description for now.** The owner asked whether some World facts should reach the narrator without being shown, as a kept `global_rules`. Both shipped Worlds work with everything shown: Redmist's rule lines are facts Julian learns in the first scenes, and the protagonist of `death_flag` remembers the games in the opening. Secrets of one person go into the Character card (the [Characters and Personas map](../../wayfinder-maps/character-and-persona-editor/map.md)). A hidden World field, under a clear name and rendered in `<WorldLore>`, can come when a World needs it.
-- [Issue 60](60-chore-merge-global-rules-into-the-world-description.md) stays as decided: one description, which the narrator reads in full and the player can now read too.
+- [Issue 60](../pending/60-chore-merge-global-rules-into-the-world-description.md) stays as decided: one description, which the narrator reads in full and the player can now read too.
 
 ## Decided (plan review, 2026-12-06)
 
@@ -27,7 +27,7 @@ Every World shows its description to the player when a Game starts, as a collaps
 
 ## Decided (owner, plan review answers, 2026-12-06)
 
-1. **The block sits at the top of the story log.** It leaves the screen with the opening Narration once the story log holds more than 50 entries (`STORY_WINDOW_SIZE`, `src/application/games/view_query.rs`; [issue 19](19-story-scroll-back.md)). The Worlds tab keeps the full text. Chosen over a strip that is always there and a control in the Game header.
+1. **The block sits at the top of the story log.** It leaves the screen with the opening Narration once the story log holds more than 50 entries (`STORY_WINDOW_SIZE`, `src/application/games/view_query.rs`; [issue 19](../pending/19-story-scroll-back.md)). The Worlds tab keeps the full text. Chosen over a strip that is always there and a control in the Game header.
 2. **The block is open by default**, so the player reads it first, as the card's front page.
 
 ## What already exists
@@ -60,3 +60,7 @@ Every World shows its description to the player when a Game starts, as a collaps
 - A new Game of any World shows the World description, rendered as Markdown with its template variables filled.
 - The description is not stored as a Message and does not change the prompt.
 - `docs/diataxis/reference/frontend/dashboard.md` and `docs/specs/story_log.md` describe the block.
+
+## Comments
+
+- 2026-12-06: Built together with [issue 64](64-feature-images-in-the-story-text.md). The block is as wide as the opening Narration under it (85% of the story log). The owner then took the card's teaser out of the `death_flag` description, because the narrator reads the description on every call, so that block now shows only the World's facts.

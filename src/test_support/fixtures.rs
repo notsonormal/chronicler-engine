@@ -528,9 +528,9 @@ pub fn dummy_message(text: &str) -> Message {
 /// The kind follows the type; no generation writes a System Message, so that type takes the
 /// Narration kind.
 pub fn default_story_row(message_type: MessageType) -> StoryRow {
-    let kind = match message_type {
-        MessageType::Input => MessageKind::TypedInput,
-        MessageType::Narration | MessageType::System => MessageKind::Narration,
+    let (kind, maker) = match message_type {
+        MessageType::Input => (MessageKind::TypedInput, Maker::Player),
+        MessageType::Narration | MessageType::System => (MessageKind::Narration, Maker::Narrator),
     };
     StoryRow {
         id: 0,
@@ -538,6 +538,7 @@ pub fn default_story_row(message_type: MessageType) -> StoryRow {
         message_type,
         timestamp: chrono::Utc::now(),
         text: String::new(),
+        maker,
         event_header: None,
         swipe_count: 1,
         active_swipe_index: 0,

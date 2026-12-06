@@ -3,6 +3,31 @@
 use once_cell::sync::Lazy;
 use regex::Regex;
 
+use crate::domain::model::prompt_part::PromptPart;
+
+/// The prompt with no Markdown image in any part: the model cannot see a picture.
+/// Every model call passes here, so no reader of a World description or a story
+/// text takes the images out itself.
+pub fn sanitize_prompt(prompt: &[PromptPart]) -> Vec<PromptPart> {
+    prompt
+        .iter()
+        .map(|part| PromptPart {
+            role: part.role,
+            text: without_images(&part.text),
+        })
+        .collect()
+}
+
+/// The blank lines after an image go with it, so an image line between two
+/// paragraphs leaves one blank line between them.
+#[allow(clippy::expect_used)]
+fn without_images(text: &str) -> String {
+    static RE_IMAGE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"!\[[^\]\n]*\]\([^\s()]+\)[ \t]*(\r?\n[ \t]*)*").expect("valid regex")
+    });
+    RE_IMAGE.replace_all(text, "").into_owned()
+}
+
 #[allow(clippy::expect_used)]
 pub fn sanitize_llm_output(text: &str) -> String {
     static RE_LEADING_CHANNEL: Lazy<Regex> =

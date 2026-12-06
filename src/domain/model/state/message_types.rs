@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::event_record::EventRecord;
+use crate::domain::model::message::Maker;
 
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -34,7 +35,18 @@ pub struct StoryRow {
     pub message_type: MessageType,
     pub timestamp: DateTime<Utc>,
     pub text: String,
+    /// Who made the active Swipe.
+    pub maker: Maker,
     pub event_header: Option<String>,
     pub swipe_count: usize,
     pub active_swipe_index: usize,
+}
+
+impl StoryRow {
+    /// Only the text that the World's author wrote shows its images. So a model or a
+    /// player cannot make the browser fetch an image, and a Retry of the opening,
+    /// which the narrator writes, shows none.
+    pub fn shows_images(&self) -> bool {
+        self.maker == Maker::WorldOpening
+    }
 }

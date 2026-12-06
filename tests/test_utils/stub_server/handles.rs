@@ -206,6 +206,14 @@ pub struct StubStoryLogHandle {
 }
 
 impl StubStoryLogHandle {
+    /// The opening shows a tall image, and the World description shows above it.
+    pub fn set_author_images(&self, shown: bool) {
+        self.state
+            .author_images
+            .store(shown, std::sync::atomic::Ordering::SeqCst);
+        self.state.bump(&[ChangeKind::STORY]);
+    }
+
     pub fn set_extra_oldest(&self, present: bool) {
         self.state
             .extra_oldest

@@ -19,7 +19,7 @@ use chronicler_engine::test_support::{
     TestAppBuilder, TestData, TestDataBuilder, TestMap, TestCharacter, TestPersona,
 };
 
-use crate::support::http_fixtures::{append_narrations, seeded_storage_with_initial_game};
+use crate::support::http_fixtures::{append_narrations, seeded_storage_with_initial_game, story_of};
 use crate::support::http_requests::{post_action, wait_settled};
 
 pub fn app_with_model(model: Arc<ScriptedModel>) -> (axum::Router, AppState) {
@@ -68,6 +68,20 @@ pub fn app_with_model_and_storage(
     )
 }
 
+/// The Game of `data`, with every Agent wired to `model`.
+pub fn app_with_data_and_script(
+    data: TestData,
+    model: Arc<ScriptedModel>,
+) -> (axum::Router, AppState, Arc<Storage>) {
+    app_over_data(
+        data,
+        Arc::new(empty_sqlite_storage()),
+        model,
+        AppSettings::default(),
+        configured_runner,
+    )
+}
+
 fn app_over_data(
     data: TestData,
     storage: Arc<Storage>,
@@ -84,6 +98,19 @@ fn app_over_data(
         .settings(settings)
         .build_with_state();
     (app, state, storage)
+}
+
+/// A Game whose story holds 53 Messages: its opening and 52 padded Narrations.
+pub fn story_of_53_messages_app() -> (axum::Router, AppState) {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    append_narrations(&storage, active_game_of(&state), 52, |index| {
+        format!("Padded Narration {index}.")
+    });
+    assert_eq!(story_of(&state).len(), 53, "the story holds 53 Messages");
+    (app, state)
 }
 
 pub fn app_with_production_graph(settings: AppSettings) -> (axum::Router, AppState, Arc<Storage>) {

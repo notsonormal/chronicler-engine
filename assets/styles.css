@@ -368,6 +368,57 @@ body {
     color: var(--color-accent-yellow);
 }
 
+/* An image of the World's author fills the text column, as on the card's own page,
+   and a tall one keeps the paragraphs around it on screen. */
+.log-entry .text img,
+.world-description-text img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 28rem;
+    object-fit: contain;
+    margin: var(--spacing-sm) 0;
+}
+
+/* As wide as the opening Narration under it. */
+.world-description {
+    max-width: 85%;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-log-narration);
+}
+
+.world-description summary {
+    font-size: var(--font-size-small);
+    color: var(--color-accent-green-bright);
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.world-description-text {
+    margin-top: var(--spacing-sm);
+    font-size: var(--font-size-base);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.world-description-text p,
+.world-description-text ul {
+    margin-bottom: var(--spacing-sm);
+}
+
+.world-description-text ul {
+    padding-left: 1.5em;
+}
+
+.world-description-text q {
+    color: var(--color-accent-orange);
+    font-style: italic;
+}
+
 .log-entry.input .text {
     color: var(--color-text-primary);
 }

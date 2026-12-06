@@ -98,8 +98,8 @@ function visibleParts() {
   });
 }
 
-// The server never renders view-state attributes, so a morph would erase them
-// unless `data-keep` lists them.
+// The server renders a view-state attribute at most as the first value of a new
+// element, so a morph would overwrite the player's value unless `data-keep` lists it.
 Idiomorph.defaults.callbacks.beforeAttributeUpdated = function (
   attributeName,
   node,

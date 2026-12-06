@@ -38,4 +38,4 @@ A lorebook (entries that a keyword switches on, as SillyTavern's World Info) is 
 
 ## Comments
 
-- 2026-12-06: The owner asked whether a hidden part of the World (a kept `global_rules`) is needed once the player can read the description. Decided no for now: [issue 63](63-feature-show-the-world-description-when-a-game-starts.md) records why. This issue stays as decided.
+- 2026-12-06: The owner asked whether a hidden part of the World (a kept `global_rules`) is needed once the player can read the description. Decided no for now: [issue 63](../closed/63-feature-show-the-world-description-when-a-game-starts.md) records why. This issue stays as decided.

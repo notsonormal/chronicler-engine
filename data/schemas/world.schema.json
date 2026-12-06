@@ -14,7 +14,7 @@
     },
     "description": {
       "type": "string",
-      "description": "Lore or description of the world"
+      "description": "Lore or description of the world, in Markdown. The narrator reads it in full on every call, and a new Game shows it above the opening Narration. A line that holds only `![alt](<path or https address>)` shows that image to the player and never reaches a prompt."
     },
     "global_rules": {
       "type": "array",
@@ -41,7 +41,10 @@
           "name": { "type": "string" },
           "description": { "type": "string" },
           "starting_room_id": { "type": "string", "default": "start" },
-          "text": { "type": "string" },
+          "text": {
+            "type": "string",
+            "description": "The opening Narration of a Game, in Markdown. A line that holds only `![alt](<path or https address>)` shows that image to the player and never reaches a prompt."
+          },
           "characters": {
             "description": "The ids of the Characters present at the start. Older World files use the key `npcs`, which the engine still reads.",
             "type": "array",

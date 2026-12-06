@@ -9,6 +9,8 @@ The engine assembles a structured prompt for every Game Master call from an acti
 
 The call carries a list of prompt parts. Each prompt part has a role and a text, and it goes to the model as one chat message. The system part holds XML-sectioned instructions. The history goes as one prompt part for each entry. The user parts carry the XML-wrapped game data and the player's input.
 
+No prompt part holds a Markdown image. The LLM call recorder takes every image out of each prompt part before it sends the call, for every Role. The blank lines after an image go with it. So `<WorldLore>`, the history, `<Opening>` and the Agent prompts get the World description and the story text with no image (see Dashboard). The record of the LLM message shows the prompt as the model got it. The history cut counts the tokens of the text before the images come out, so its count errs high by the size of the images.
+
 ## Layered Prompt Architecture
 
 The prompt is a sequence of nine layers mapped from SillyTavern's Prompt Manager. Layers 2, 7 and 8 can be absent. Layer 2 (`<Persona>`) is dropped on an Impersonate generation. Persona data then reaches the prompt through the impersonate preset's template macros. Layer 8 (`<Guide>`) renders only on a Guided Generation.
@@ -104,7 +106,7 @@ When the Agent's parser refuses an answer, the LLM message stores the parser's e
 
 ## Prompt Injection Sanitization
 
-The assembler passes the `<PlayerInput>` layer through `sanitize_for_prompt`, which replaces each non-empty `{{…}}` pattern with `[FILTERED]`. History entries go to the model unchanged. In a Narration call, the current Input is the last history entry, and the call has no `<PlayerInput>` layer. So the filter does not touch that Input.
+The assembler passes the `<PlayerInput>` layer through `sanitize_for_prompt`, which replaces each non-empty `{{…}}` pattern with `[FILTERED]`. History entries go to the model unchanged, except that their images come out (see Overview). In a Narration call, the current Input is the last history entry, and the call has no `<PlayerInput>` layer. So the filter does not touch that Input.
 
 ## Context Templates
 
@@ -128,3 +130,4 @@ An Options preset can set `option_count`, the number of Options. The count must 
 
 - [`../../explanation/prompt_system_design.md`](../../explanation/prompt_system_design.md) — why the prompt system is shaped this way: system/user separation, two-tier Character cards, the history cut, and the layer order for the provider cache.
 - [`narration_system.md`](narration_system.md) — the prompt rules of each kind of generation.
+- [`../frontend/dashboard.md`](../frontend/dashboard.md) — the image lines of a Scenario text and a World description, and where they show.

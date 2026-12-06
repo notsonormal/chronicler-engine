@@ -213,3 +213,78 @@ And the client POST /history/delete with the field message set to the id of a Me
 Then each response is 409 carrying the "Still thinking..." line
 And the story log still holds every Message of the Job
 ```
+
+### The World description and the images
+
+The World description shows above the opening Narration. It is no Message. An image shows only in the text that the World's author wrote: the World description and the opening Narration that the World made. An image line is a line that holds only a Markdown image.
+
+#### Scenario 8.19: A new Game shows the World description above the opening Narration, and the prompt does not change
+
+```gherkin
+Given a World whose description is Markdown that holds "{{user}}" and a list
+And a new Game of that World
+When the client GET /screen?parts=story-log
+Then the response holds an open .world-description block before the first .log-entry
+And the block shows the description as Markdown, with the Persona name in place of "{{user}}"
+And the story holds only the opening Narration
+When the client POST /action with command="look"
+Then the narrator's prompt holds the description once, in <WorldLore>
+And the history of the narrator's prompt holds the opening Narration and the Input only
+```
+
+#### Scenario 8.20: A World with an empty description shows no description block
+
+```gherkin
+Given a World whose description is empty
+And a new Game of that World
+When the client GET /screen?parts=story-log
+Then the response holds the opening Narration
+And the response holds no .world-description block
+```
+
+#### Scenario 8.21: The World description leaves the story log with the opening Narration
+
+```gherkin
+Given a Game whose story holds 53 Messages
+When the client GET /screen?parts=story-log
+Then the response renders exactly 50 .log-entry
+And the response holds no .world-description block
+```
+
+#### Scenario 8.22: The opening Narration and the World description show every image, local or remote
+
+```gherkin
+Given a World whose Scenario text holds an image line with a local path and an image line with a remote address
+And whose description holds an image line with a local path and an image line with a remote address
+And a new Game of that World
+When the client GET /screen?parts=story-log
+Then the opening .log-entry shows the local image and the remote image, each with its alt text
+And the .world-description block shows its local image and its remote image
+```
+
+#### Scenario 8.23: A Narration, an Input and a Retry of the opening show no image
+
+```gherkin
+Given a Game whose story holds only its opening Narration
+And a model whose Narration of the Retry holds an image line with a local path and an image line with a remote address
+When the client POST /swipe/new on the opening Narration
+Then the story log shows no image
+Given a model whose Narration holds an image line with a local path and an image line with a remote address
+When the client POST /action with a command that holds an image line with a local path and an image line with a remote address
+Then the story log shows no image in the Input and none in the Narration
+And the story log shows no empty paragraph where an image line stood
+```
+
+#### Scenario 8.24: No image line of the opening Narration or the World description reaches a prompt
+
+```gherkin
+Given a World whose description and Scenario text hold image lines
+And a new Game of that World
+When the client POST /action with command="look"
+Then the narrator's prompt holds the text of the description in <WorldLore> and no image line
+And its history holds the text of the opening Narration and no image line
+And the Quantifier's prompt holds no image line
+When the client POST /action with command="/options"
+Then the Options prompt holds the text of the opening Narration and no image line
+And the record of each LLM message holds no image line
+```

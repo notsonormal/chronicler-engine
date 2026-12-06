@@ -6,16 +6,17 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, empty_sqlite_storage, ScriptedModel, TestAppBuilder,
-    TestDataBuilder, TestCharacter,
+    analysis_report, ScriptedModel, TestAppBuilder, TestDataBuilder, TestCharacter,
 };
 
-use crate::support::app_wiring::{app_after_an_impersonate_with_a_failed_event, app_with_script};
+use crate::support::app_wiring::{
+    app_after_an_impersonate_with_a_failed_event, app_with_script, story_of_53_messages_app,
+};
 use crate::support::http_assertions::{
     assert_a_stale_message_is_refused, icon_buttons_without_matching_name,
     svgs_not_hidden_from_assistive_technology,
 };
-use crate::support::http_fixtures::{append_narrations, story_of};
+use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{
     fetch_status_label, assert_answers_nothing, post_action, post_empty, post_form, response_body,
     wait_settled, post_on_last_message, fetch_part,
@@ -242,22 +243,6 @@ fn log_entries(body: &str) -> Vec<(u64, &str)> {
         .collect()
 }
 
-/// A Game whose story holds 53 Messages: its opening and 52 padded Narrations.
-fn long_story_app() -> (
-    axum::Router,
-    chronicler_engine::adapters::driving::http::AppState,
-) {
-    let storage = Arc::new(empty_sqlite_storage());
-    let (app, state) = TestAppBuilder::default_test()
-        .storage(Arc::clone(&storage))
-        .build_with_state();
-    append_narrations(&storage, active_game_of(&state), 52, |index| {
-        format!("Padded Narration {index}.")
-    });
-    assert_eq!(story_of(&state).len(), 53, "the story holds 53 Messages");
-    (app, state)
-}
-
 // [docs/specs/story_log.md] SCENARIO: 8.17
 #[tokio::test]
 async fn test_a_delete_that_names_a_message_that_is_not_the_last_is_refused() {
@@ -271,7 +256,7 @@ async fn test_a_delete_that_names_a_message_that_is_not_the_last_is_refused() {
 // [docs/specs/story_log.md] SCENARIO: 8.11
 #[tokio::test]
 async fn test_the_story_log_of_a_long_story_ends_at_the_last_message() {
-    let (app, state) = long_story_app();
+    let (app, state) = story_of_53_messages_app();
     let story = story_of(&state);
 
     let body = fetch_part(&app, "story-log").await;
@@ -306,7 +291,7 @@ async fn test_the_story_log_of_a_long_story_ends_at_the_last_message() {
 // [docs/specs/story_log.md] SCENARIO: 8.12
 #[tokio::test]
 async fn test_delete_last_in_a_long_story_removes_the_entry_the_player_sees() {
-    let (app, state) = long_story_app();
+    let (app, state) = story_of_53_messages_app();
     let story = story_of(&state);
     let before = fetch_part(&app, "story-log").await;
     assert_eq!(log_entries(&before).len(), 50);
@@ -448,7 +433,7 @@ async fn test_story_log_shows_the_text_while_the_analysis_holds_the_job() {
 // [docs/specs/story_log.md] SCENARIO: 8.13
 #[tokio::test]
 async fn test_in_a_long_story_the_oldest_entry_shows_its_room() {
-    let (app, _state) = long_story_app();
+    let (app, _state) = story_of_53_messages_app();
 
     let body = fetch_part(&app, "story-log").await;
 

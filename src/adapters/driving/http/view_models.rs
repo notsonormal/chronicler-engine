@@ -12,7 +12,7 @@ use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::application::ports::text_checker::CheckResult;
 use crate::adapters::driving::http::utils::template_helpers::truncated_preview;
-use crate::adapters::driving::http::utils::view_models::markdown_to_html;
+use crate::adapters::driving::http::utils::view_models::{markdown_to_html, ImagesShown};
 
 #[derive(Debug, Clone)]
 pub struct SafeHtml(String);
@@ -150,7 +150,12 @@ pub struct StoryRowView {
 impl From<&StoryWindowEntry> for StoryRowView {
     fn from(window_entry: &StoryWindowEntry) -> Self {
         let entry = &window_entry.row;
-        let parsed_text = markdown_to_html(&entry.text);
+        let images = if entry.shows_images() {
+            ImagesShown::All
+        } else {
+            ImagesShown::None
+        };
+        let parsed_text = markdown_to_html(&entry.text, images);
         let active = entry.active_swipe_index;
         let count = entry.swipe_count;
         Self {

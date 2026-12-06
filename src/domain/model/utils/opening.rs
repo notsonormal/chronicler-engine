@@ -19,3 +19,10 @@ pub fn opening_message(world: &WorldCard, persona_name: &str, state: SwipeState)
     let swipe = Swipe::new(text, Maker::WorldOpening, state);
     Message::new(MessageType::Narration, MessageKind::Narration, swipe)
 }
+
+/// The World description as the player reads it above the opening Narration, with
+/// the same template variables as the opening. An empty description shows nothing.
+pub fn shown_world_description(world: &WorldCard, persona_name: &str) -> Option<String> {
+    let description = TemplateVars::new(persona_name).render(&world.description);
+    (!description.trim().is_empty()).then_some(description)
+}

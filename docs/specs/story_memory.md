@@ -352,3 +352,14 @@ When the save works again and the client sends POST /action with an Input shorte
 Then the story memory writer is called before the narrator
 And its prompt starts at the first Message of the call whose entries failed to save
 ```
+
+### The images of the opening Narration
+
+#### Scenario 46.26: The story memory writer and the `<Opening>` read the opening Narration without its image lines
+
+```gherkin
+Given a cut story whose opening Narration holds an image line between two paragraphs
+When the client sends POST /action with command="look"
+Then the story memory writer's prompt holds both paragraphs of the opening Narration and no image line
+And the narrator's <Opening> holds both paragraphs and no image line
+```

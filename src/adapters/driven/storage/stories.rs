@@ -5,7 +5,7 @@ use crate::adapters::driven::storage::models::swipe::DbSwipe;
 use crate::adapters::driven::storage::utils::{parse_datetime, require_message_of_game};
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::domain::model::game::GameId;
-use crate::domain::model::message::{Message, SwipeAt};
+use crate::domain::model::message::{Maker, Message, SwipeAt};
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
@@ -17,15 +17,17 @@ use crate::error::{DatabaseContext, EngineError, InternalError};
 pub const STORY_LIMIT: usize = i32::MAX as usize;
 
 const ENTRY_COLUMNS: &str = "m.id, m.message_type, m.kind, m.timestamp, COALESCE(s.text, ''), s.event_header, \
-     (SELECT COUNT(*) FROM message_swipes WHERE message_id = m.id), m.active_swipe_index";
+     (SELECT COUNT(*) FROM message_swipes WHERE message_id = m.id), m.active_swipe_index, s.maker";
 // The index of the column after `ENTRY_COLUMNS`: keep it equal to the columns that `story_row` reads.
-const ENTRY_COLUMN_COUNT: usize = 8;
+const ENTRY_COLUMN_COUNT: usize = 9;
 const ENTRY_FROM: &str = "FROM messages m \
      LEFT JOIN message_swipes s ON s.message_id = m.id AND s.swipe_index = m.active_swipe_index";
 
 pub struct StoryWindowRead {
     pub entries: Vec<(StoryRow, SwipeState)>,
     pub retrigger_allowed: bool,
+    /// The entries start at the first Message of the story.
+    pub holds_the_first_message: bool,
 }
 
 pub struct StoryReads<'a> {
@@ -56,11 +58,14 @@ impl StoryReads<'_> {
                 Backend::Sqlite { pool } => {
                     let conn = pool.conn();
                     let entries = Self::window_entries_of(&conn, game, limit)?;
-                    let retrigger_allowed =
-                        Self::read_tail(&conn, game)?.is_some_and(|tail| tail.retrigger_allowed());
+                    let tail = Self::read_tail(&conn, game)?;
+                    let retrigger_allowed = tail.as_ref().is_some_and(Tail::retrigger_allowed);
+                    let holds_the_first_message =
+                        tail.is_some_and(|tail| tail.count == entries.len());
                     Ok(StoryWindowRead {
                         entries,
                         retrigger_allowed,
+                        holds_the_first_message,
                     })
                 }
             })
@@ -325,6 +330,19 @@ impl StoryReads<'_> {
             event_header: row.get(5)?,
             swipe_count: row.get::<_, i64>(6)? as usize,
             active_swipe_index: row.get::<_, i64>(7)? as usize,
+            maker: Self::maker_of(row, 8)?,
+        })
+    }
+
+    /// A Message with no Swipe has no maker either: that broken record fails here.
+    fn maker_of(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Maker> {
+        let maker_json: String = row.get(column)?;
+        serde_json::from_str(&maker_json).map_err(|e| {
+            rusqlite::Error::FromSqlConversionFailure(
+                column,
+                rusqlite::types::Type::Text,
+                Box::new(e),
+            )
         })
     }
 

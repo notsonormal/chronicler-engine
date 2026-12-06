@@ -58,6 +58,7 @@ use chronicler_engine::application::games::view_query::RoleHealth;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::Game;
 use chronicler_engine::domain::model::llm_message::LlmMessage;
+use chronicler_engine::domain::model::message::Maker;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
@@ -101,16 +102,31 @@ fn failure_banner_html_for(degraded: bool) -> String {
 
 const NARRATIVE_TEXT: &str = "Welcome to the Test World, Test Player! This is a simple scenario for testing the starting scenarios feature. Feel free to explore and test the game engine.\n\nThe tavern around you is warm and inviting. Wooden beams stretch across the ceiling, and a crackling fire in the hearth casts dancing shadows on the walls. The smell of fresh bread and mulled cider fills the air.\n\nBehind the bar, the bartender wipes down a mug and glances your way. \"First time in the Test Realm?\" he asks with a knowing smile. \"Don't worry, everyone here is friendly. Mostly.\"\n\nA merchant in the corner adjusts her pack and catches your eye. \"If you're heading north to the village square, mind the cobblestones. They get slippery after dark,\" she advises.\n\nYou take a moment to gather your bearings. The road ahead promises adventure, but for now, the warmth of the tavern offers a brief respite.";
 
-fn story_log_html(entries: &[StoryRow], busy: Option<&Busy>) -> String {
+/// A tall picture, so the height limit of a story image shows at any column width.
+const TALL_IMAGE: &str = "data/images/carla.png";
+const WIDE_IMAGE: &str = "data/images/death_flag/estate.png";
+
+fn story_log_html(
+    entries: &[StoryRow],
+    busy: Option<&Busy>,
+    world_description: Option<String>,
+) -> String {
     use askama::Template;
     use chronicler_engine::adapters::driving::http::templates::NarrationLogTemplate;
+    use chronicler_engine::domain::model::game::GameId;
+    use chronicler_engine::domain::model::story_window::StoryWindow;
     use chronicler_engine::test_support::fixtures::window_entries;
 
     let mut window = window_entries(entries);
     if let Some(opening) = window.iter_mut().find(|entry| entry.row.id == 1) {
         opening.room_header = Some("Test Tavern".to_string());
     }
-    NarrationLogTemplate::new(&window, true, busy)
+    let window = StoryWindow {
+        entries: window,
+        retrigger_allowed: true,
+        world_description,
+    };
+    NarrationLogTemplate::new(&window, GameId(1), busy)
         .render()
         .expect("render story log")
 }
@@ -532,6 +548,7 @@ struct StubState {
     dock_options_alt: std::sync::atomic::AtomicBool,
     newest_narration: std::sync::Mutex<Option<String>>,
     extra_oldest: std::sync::atomic::AtomicBool,
+    author_images: std::sync::atomic::AtomicBool,
     save_succeeds: std::sync::atomic::AtomicBool,
     save_invalid: std::sync::atomic::AtomicBool,
     saved_texts: std::sync::Mutex<Vec<String>>,
@@ -697,6 +714,7 @@ impl StubServer {
             dock_options_alt: std::sync::atomic::AtomicBool::new(false),
             newest_narration: std::sync::Mutex::new(None),
             extra_oldest: std::sync::atomic::AtomicBool::new(false),
+            author_images: std::sync::atomic::AtomicBool::new(false),
             save_succeeds: std::sync::atomic::AtomicBool::new(false),
             save_invalid: std::sync::atomic::AtomicBool::new(false),
             saved_texts: std::sync::Mutex::new(Vec::new()),
@@ -1122,9 +1140,14 @@ async fn rename_game(
 }
 
 async fn story_log_fragment(State(state): State<Arc<StubState>>) -> Html<String> {
+    let world_description = state
+        .author_images
+        .load(std::sync::atomic::Ordering::SeqCst)
+        .then(|| format!("The Test Realm lies north of the sea.\n\n![The estate]({WIDE_IMAGE})"));
     Html(story_log_html(
         &story_entries(&state),
         stub_busy(&state).as_ref(),
+        world_description,
     ))
 }
 
@@ -1141,6 +1164,9 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
     } else {
         default_story_log_entries()
     };
+    if state.author_images.load(SeqCst) {
+        show_an_image_in_the_opening(&mut entries);
+    }
     if let Some(text) = state
         .newest_narration
         .lock()
@@ -1164,6 +1190,14 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
 fn refuse_unless_last_message(state: &StubState, named: u64) -> Option<Response<Body>> {
     let last = story_entries(state).last().map(|entry| entry.id);
     (last != Some(named)).then(|| refused(RefusalKind::LastMessageChanged))
+}
+
+/// The World made the opening, so its image line shows.
+fn show_an_image_in_the_opening(entries: &mut [StoryRow]) {
+    if let Some(opening) = entries.iter_mut().find(|entry| entry.id == 1) {
+        opening.maker = Maker::WorldOpening;
+        opening.text = format!("![The bartender]({TALL_IMAGE})\n\n{}", opening.text);
+    }
 }
 
 fn story_log_entries_with_extra_oldest() -> Vec<StoryRow> {
@@ -1436,6 +1470,7 @@ async fn switch_swipe(State(state): State<Arc<StubState>>) -> Response<Body> {
     Html(story_log_html(
         &restored_swipe_entries(),
         stub_busy(&state).as_ref(),
+        None,
     ))
     .into_response()
 }

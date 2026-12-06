@@ -132,7 +132,7 @@ A save that was sent before Escape still applies, because closing the dialog doe
 | `data-poll-ms` | On `<html>`: the interval of the ask. |
 | `data-ask-timeout-ms` | On `<html>`: the time limit of an ask and of a load. It is absent in the shell, and the script holds the default. |
 | `data-screen-busy` | On `<html>`: an ask or a load is in flight. |
-| `data-keep` | On any element: the attributes that a load keeps. They hold view state, and the server never sets them. |
+| `data-keep` | On any element: the attributes that a load keeps. They hold view state. The server sets them only as the first value of a new element, as the `open` of the World description block. |
 | `data-editing` | On the story-log entry in edit: a load skips it. |
 | `data-editing-entry` | On the root of the story log while an entry is in edit: CSS and a click guard lock the controls of the edit. |
 | `data-autosave` | On a form that saves on change: a failed save returns its fields to the rendered values. |
@@ -183,6 +183,24 @@ Role health shows in three places: the failure banner, the Settings role rows, a
 Each story-log entry is one Message. Edit sits on every entry, as its last action. The last entry alone carries Retrigger and Delete, before Edit. So Edit keeps its place when a new entry arrives.
 
 A swipe switch makes the target Swipe active, so every part shows the Swipe state of that Swipe. Only the last Message shows swipe controls. Retry adds a new swipe to it. Retrigger runs the stored event record's trigger narration again, as a new event Message.
+
+The World description shows at the top of the story log, above the opening Narration. It shows in a `<details>` block (`.world-description`) that is open when it first shows. It is not a Message. It leaves the story log when the story window no longer holds the first Message. A World with an empty description shows no block.
+
+The block renders the description in Markdown, with the template variables filled for the Persona of the Game. Its id names the Game. `data-keep="open"` keeps the player's open or closed choice through a load. This is the one view-state attribute that the server renders: its first value is open.
+
+### Images in the Story Text
+
+The World's author puts an image into a Scenario text or the World description as a line that holds only a Markdown image:
+
+```markdown
+![Alt text](data/images/<world>/<file>.png)
+```
+
+The image shows at the full width of the text column, with a height limit. Only two texts show images: the World description block, and a Swipe that the World made at create, which is the opening Narration. The text of a model or a player never shows an image. So a model cannot make the browser fetch an image, and a Retry of the opening shows none.
+
+Author text shows every image: a local path, or a remote `http://` or `https://` address. A remote image makes the browser fetch it from that host. `validate-data` checks that each image line of a shipped World with a local path names a file that exists, and does not check a remote address. The World edit form checks neither.
+
+No image line reaches a prompt: the model cannot see the picture.
 
 ## Management Panels
 
