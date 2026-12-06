@@ -28,8 +28,10 @@ and does not take the build slot.
 A run works in the ``mutants`` worktree (``scripts/mutation_worktree.py``), checked out at the
 run's commit. The run record names that commit, and the caller's HEAD when it is a snapshot.
 Every cargo build call takes the machine-wide build slot (``scripts/build_slot.py``) through a
-``cargo`` shim, so a run never compiles at the same time as another build. The test run of a mutant
-takes no slot: it runs the binaries of its build and cannot compile (``cargo_shim``). A test run
+``cargo`` shim, so a run never compiles at the same time as another build. Each call joins the end
+of the slot's line, so a build that already waits goes before the run's next mutant. The test run
+of a mutant takes no slot: it runs the binaries of its build and cannot compile (``cargo_shim``). A
+test run
 with no build before it runs whole under the slot. A slot wait
 counts against the mutant timeout, which is why the timeout is long. Only the run uses its
 worktree's target dir, one mutant after the other, so nothing can relink a binary under a test

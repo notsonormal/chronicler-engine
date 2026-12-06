@@ -29,6 +29,17 @@ with build_slot.hold("holder-label", lambda m: None) as got:
     time.sleep(60)
 """
 
+_WAITER = """
+import sys, time
+sys.path.insert(0, {scripts!r})
+import build_slot
+build_slot.POLL_SECS = {poll_secs!r}
+with build_slot.hold({label!r}, lambda m: None) as got:
+    with open({record!r}, "a") as fh:
+        fh.write({label!r} + (" got" if got else " failed") + "\\n")
+    time.sleep({hold_secs!r})
+"""
+
 
 class IsHeavyTests(unittest.TestCase):
     def test_cargo_compile_and_test_commands_are_heavy(self):
@@ -71,6 +82,84 @@ class SlotTests(unittest.TestCase):
         self.addCleanup(lambda: (proc.kill(), proc.wait(), proc.stdout.close()))
         self.assertEqual(proc.stdout.readline().strip(), "ready")
         return proc
+
+    def _line(self) -> list[dict]:
+        return build_slot.build_slot_line.waiters(build_slot._line_dir(self.lock))
+
+    def _wait_for_line_length(self, length: int) -> None:
+        deadline = time.monotonic() + 10
+        while len(self._line()) != length:
+            self.assertLess(time.monotonic(), deadline, f"the line never reached {length} waiters")
+            time.sleep(0.02)
+
+    def _spawn_waiter(
+        self, label: str, record: Path, hold_secs: float = 0.2, poll_secs: float = 0.05
+    ) -> subprocess.Popen:
+        """The waiter is in line when this returns, so waiters spawned one after another ask in order."""
+        joined = len(self._line())
+        script = _WAITER.format(
+            scripts=str(SCRIPTS), label=label, record=str(record), hold_secs=hold_secs, poll_secs=poll_secs
+        )
+        env = {key: value for key, value in os.environ.items() if key != build_slot.HELD_ENV}
+        proc = subprocess.Popen([sys.executable, "-c", script], env=env)
+        self.addCleanup(lambda: (proc.kill(), proc.wait()))
+        self._wait_for_line_length(joined + 1)
+        return proc
+
+    def test_three_waiters_get_the_slot_in_the_order_they_asked(self):
+        holder = self._spawn_holder()
+        record = Path(self.tmp.name) / "order.txt"
+        # A later waiter polls faster, so without the line it would win the free slot first.
+        waiters = [
+            self._spawn_waiter(label, record, poll_secs=poll)
+            for label, poll in (("first", 0.4), ("second", 0.1), ("third", 0.02))
+        ]
+        holder.kill()
+        for proc in waiters:
+            self.assertEqual(proc.wait(timeout=20), 0)
+        self.assertEqual(record.read_text().splitlines(), ["first got", "second got", "third got"])
+        self.assertEqual(self._line(), [])
+
+    def test_a_holder_that_asks_again_goes_behind_the_waiter(self):
+        record = Path(self.tmp.name) / "order.txt"
+        with build_slot.hold("repeat", self.messages.append):
+            waiter = self._spawn_waiter("waiter", record, hold_secs=0.5)
+        with mock.patch.object(build_slot, "POLL_SECS", 0.05):
+            with build_slot.hold("repeat", self.messages.append) as got:
+                self.assertTrue(got)
+                self.assertEqual(record.read_text().splitlines(), ["waiter got"])
+        self.assertEqual(waiter.wait(timeout=10), 0)
+
+    def test_a_killed_waiter_is_skipped(self):
+        holder = self._spawn_holder()
+        record = Path(self.tmp.name) / "order.txt"
+        dead = self._spawn_waiter("dead", record)
+        alive = self._spawn_waiter("alive", record)
+        dead.send_signal(signal.SIGKILL)
+        dead.wait()
+        holder.kill()
+        self.assertEqual(alive.wait(timeout=10), 0)
+        self.assertEqual(record.read_text().splitlines(), ["alive got"])
+        tickets = list(build_slot._line_dir(self.lock).glob("ticket-*"))
+        self.assertEqual(tickets, [], "the dead waiter's ticket was removed")
+
+    def test_waiter_behind_a_live_waiter_fails_open_after_the_wait_limit_and_leaves_the_line(self):
+        self._spawn_holder()
+        self._spawn_waiter("ahead", Path(self.tmp.name) / "order.txt")
+        os.environ[build_slot.WAIT_ENV] = "0.5"
+        with mock.patch.object(build_slot, "POLL_SECS", 0.05):
+            with build_slot.hold("behind", self.messages.append) as got:
+                self.assertFalse(got)
+                self.assertEqual([info["label"] for info in self._line()], ["ahead"])
+        joined = "\n".join(self.messages)
+        self.assertIn("1 ahead in line", joined)
+        self.assertIn("running without it", joined)
+
+    def test_a_failed_line_still_takes_the_slot_without_a_place_in_line(self):
+        with mock.patch.object(build_slot.build_slot_line, "join", side_effect=OSError("no line")):
+            with build_slot.hold("x", self.messages.append) as got:
+                self.assertTrue(got)
+        self.assertIn("waiting without a place in line", "\n".join(self.messages))
 
     def test_uncontended_acquire_and_release(self):
         with build_slot.hold("x", self.messages.append) as got:
@@ -194,6 +283,25 @@ class StatusTests(unittest.TestCase):
         self._write_holder(self._dead_pid(), "ghost")
         self.assertEqual(build_slot.slot_status(self.out.append), 1)
         self.assertIn("flock held by an unrecorded process", "\n".join(self.out))
+
+    def test_status_lists_the_waiters_in_line_order(self):
+        self._hold_exclusively()
+        self._write_holder(os.getpid(), "live-holder")
+        line_dir = build_slot._line_dir(self.lock)
+        for label in ("first-waiter", "second-waiter"):
+            ticket = build_slot.build_slot_line.join(line_dir, build_slot._process_info(label))
+            self.addCleanup(ticket.leave)
+        self.assertEqual(build_slot.slot_status(self.out.append), 1)
+        self.assertEqual(self.out[1], "Waiting in line: 2.")
+        self.assertIn("1. 'first-waiter'", self.out[2])
+        self.assertIn("2. 'second-waiter'", self.out[3])
+
+    def test_status_leaves_out_a_dead_waiter(self):
+        line_dir = build_slot._line_dir(self.lock)
+        ticket = build_slot.build_slot_line.join(line_dir, build_slot._process_info("gone"))
+        os.close(ticket._fd)  # the flock goes, as when the waiter dies; the file stays
+        self.assertEqual(build_slot.slot_status(self.out.append), 0)
+        self.assertEqual(self.out, ["Build slot: free."])
 
     def test_missing_holder_still_reports_held(self):
         self._hold_exclusively()

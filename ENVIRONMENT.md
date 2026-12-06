@@ -26,9 +26,13 @@ run builds. Each number names the date it was measured. They are single runs on 
 Each script's docstring has its details. These are the reasons and measurements the code can't show.
 
 - **Build slot** (`scripts/build_slot.py`): one cargo compile runs at a time, because overlapping
-  builds exceed the memory limit. Check the slot with `python scripts/build_slot.py --status`. A
-  build that gave up waiting (`CHRONICLER_BUILD_SLOT_WAIT`), or that runs with the slot disabled,
-  holds no flock. So `--status` reports free while it compiles.
+  builds exceed the memory limit. Check the slot with `python scripts/build_slot.py --status`. It
+  also lists the waiters in line. A build that gave up waiting (`CHRONICLER_BUILD_SLOT_WAIT`), or
+  that runs with the slot disabled, holds no flock. So `--status` reports free while it compiles.
+- **Waiters in order** (`scripts/build_slot_line.py`): the slot serves its waiters in the order in
+  which they asked, across checkouts. So a mutation run, which takes the slot again for each
+  mutant, waits its turn behind a build that already waits. A waiter that dies is skipped. A
+  checkout whose `build_slot.py` is older than the line can still take a free slot first.
 - **Test runs outside the slot** (`scripts/nextest_reuse.py`): a nextest step of `build.py` and the
   test run of a mutant hold the slot for their build only. The coverage step
   (`cargo llvm-cov nextest`) holds it for its whole run, because cargo couples its build and run.
@@ -89,7 +93,7 @@ The `guardrails` column is the architecture and guardrails binaries together. Th
 
 | Signal | Meaning |
 |---|---|
-| `Waiting for the build slot` | Another checkout holds the slot. This is normal. |
+| `Waiting for the build slot (N ahead in line; ...)` | Another checkout holds the slot, and N builds asked before this one. This is normal. |
 | `Test run outside the build slot` (a mutation run's `cargo.log` says `test run starts outside the slot`) | The test run of built binaries started and holds no slot. The line says whether another checkout holds the slot at that moment. |
 | `Waiting for the checkout lock` | Another `build.py` cargo step of this checkout is running, maybe its test run. Use a worktree to run in parallel. |
 | `Target seeding: no warm sibling ...` | This dir builds from scratch. The line names up to three rejected warm dirs and why each was rejected. |
