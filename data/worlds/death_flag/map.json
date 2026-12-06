@@ -16,7 +16,7 @@
                         },
                         "navigation_description": "You can go up to the Blackwood Estate.",
                         "items": [],
-                        "image_path": null
+                        "image_path": "data/images/death_flag/dungeon.png"
                     },
                     {
                         "id": "estate",
@@ -28,7 +28,7 @@
                         },
                         "navigation_description": "You can go down to the dungeon or north to the Royal Academy.",
                         "items": [],
-                        "image_path": null
+                        "image_path": "data/images/death_flag/estate.png"
                     },
                     {
                         "id": "academy",
@@ -39,7 +39,7 @@
                         },
                         "navigation_description": "You can go south to the Blackwood Estate.",
                         "items": [],
-                        "image_path": null
+                        "image_path": "data/images/death_flag/academy.png"
                     }
                 ]
             }

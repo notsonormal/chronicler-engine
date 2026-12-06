@@ -12,7 +12,7 @@
         }
     ],
     "inventory": [],
-    "profile_image": null,
-    "headshot_image": null,
+    "profile_image": "data/images/death_flag/elizabeth.png",
+    "headshot_image": "data/images/death_flag/elizabeth_headshot.png",
     "summary": "{{user}}'s 41-year-old mother, with long silver-white hair, light blue eyes and a kind smile. Loving and affectionate, she babies her children. Had Lucian raise the duchy tax by 12% to fund her hanging gardens."
 }

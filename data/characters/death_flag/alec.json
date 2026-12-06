@@ -12,7 +12,7 @@
         }
     ],
     "inventory": [],
-    "profile_image": null,
-    "headshot_image": null,
+    "profile_image": "data/images/death_flag/alec.png",
+    "headshot_image": "data/images/death_flag/alec_headshot.png",
     "summary": "An 18-year-old Ancient Swordplay scholarship student and the hero of 'Sacred Emblem', with wild black hair and golden eyes. Hot-headed and good-hearted."
 }

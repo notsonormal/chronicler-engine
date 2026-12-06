@@ -5,7 +5,7 @@
     "global_rules": [],
     "map_file": "map.json",
     "characters_dir": "death_flag",
-    "default_room_image": null,
+    "default_room_image": "data/images/death_flag/estate.png",
     "scenarios": [
         {
             "id": "dungeon",

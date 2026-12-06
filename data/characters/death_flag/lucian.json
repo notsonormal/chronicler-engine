@@ -12,7 +12,7 @@
         }
     ],
     "inventory": [],
-    "profile_image": null,
-    "headshot_image": null,
+    "profile_image": "data/images/death_flag/lucian.png",
+    "headshot_image": "data/images/death_flag/lucian_headshot.png",
     "summary": "{{user}}'s 45-year-old father, the duke of the Blackwood duchy, with slicked back blonde hair and green eyes. Cold, capable and stern but considerate. He gives his children wise, amoral advice."
 }
