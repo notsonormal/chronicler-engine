@@ -1,6 +1,6 @@
 """The mutation config: the standing exclusions and the accepted survivors of ``.config/mutation.toml``.
 
-A standing exclusion keeps cargo-mutants from making mutants in a file or a function at all. An
+A standing exclusion keeps the mutants of a file or a function out of every listing and run. An
 accepted survivor is one mutant that survives on purpose: the run still tests it, and
 ``python build.py mutants status`` leaves it out of the survivor list. Each entry carries a
 non-empty ``reason``, and the config is refused without one.
@@ -20,7 +20,7 @@ The format::
     reason = "..."
 
     [[exclude]]
-    function_pattern = '<impl (std::fmt::)?Debug for .+>::fmt'  # a regex over the whole name
+    function_pattern = '<impl (std::fmt::)?Debug for .+>::fmt'  # a regex over the whole function name
     reason = "..."
 
     [[accepted]]
@@ -63,15 +63,14 @@ class Exclusion:
     function: str | None = None
     function_pattern: str | None = None
 
-    def function_regex(self) -> str | None:
-        if self.function is not None:
-            return re.escape(self.function)
-        return self.function_pattern
-
-    def cargo_mutants_args(self) -> list[str]:
+    def excludes(self, mutant: Mutant) -> bool:
         if self.file is not None:
-            return ["--exclude", self.file]
-        return ["--exclude-re", mutant_name_regex(self.function_regex())]
+            return file_glob_matches(self.file, mutant.file)
+        if not mutant.function:
+            return False
+        if self.function is not None:
+            return mutant.function == self.function
+        return re.fullmatch(self.function_pattern, mutant.function) is not None
 
 
 @dataclass(frozen=True)
@@ -112,8 +111,12 @@ class MutationConfig:
     exclusions: tuple[Exclusion, ...]
     accepted: tuple[AcceptedSurvivor, ...]
 
-    def cargo_mutants_args(self) -> list[str]:
-        return [arg for exclusion in self.exclusions for arg in exclusion.cargo_mutants_args()]
+    def file_exclusion_args(self) -> list[str]:
+        """Only the file exclusions go to cargo-mutants: its name filters miss some mutants (see ``scripts/mutation.py``)."""
+        return [arg for exclusion in self.exclusions if exclusion.file is not None for arg in ("--exclude", exclusion.file)]
+
+    def excludes(self, mutant: Mutant) -> bool:
+        return any(exclusion.excludes(mutant) for exclusion in self.exclusions)
 
     def excludes_file(self, path: str) -> bool:
         return any(
@@ -128,16 +131,6 @@ class MutationConfig:
             and entry.mutation == mutant.mutation
             for entry in self.accepted
         )
-
-
-def mutant_name_regex(function_regex: str, file_regex: str = "[^:]+") -> str:
-    """A regex over a whole cargo-mutants name that matches the mutants of the named functions.
-
-    cargo-mutants names a function in one of two places: ``replace <function> [-> <type>] with
-    <value>`` for a whole-body replacement, and ``... in <function>`` for every other mutation.
-    """
-    function = f"(?:{function_regex})"
-    return rf"^{file_regex}:\d+:\d+: (?:replace {function}(?: -> .*)? with .*|.* in {function})$"
 
 
 def file_glob_matches(glob: str, path: str) -> bool:
