@@ -1,7 +1,7 @@
 # Choose the look of the Game menu and the settings dialog
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 03
 
 ## Question
