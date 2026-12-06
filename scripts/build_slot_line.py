@@ -3,19 +3,33 @@
 A waiter joins the line with a ticket, a file ``ticket-<number>.json`` in the line directory. The
 waiter holds an exclusive ``flock`` on its ticket until it leaves the line, so a ticket whose flock
 is free belongs to a dead waiter and counts as gone. A waiter may try the slot's lock only when no
-live ticket has a smaller number. It leaves the line as soon as it holds the slot or gives up.
+live ticket has a smaller number. It leaves the line as soon as it holds the slot or gives up. A
+waiter whose process is stopped (Ctrl-Z, ``SIGSTOP``) still holds its flock, but it cannot take the
+slot, so a ticket of a stopped waiter does not count as ahead. A dead waiter is skipped, and an
+older checkout's ``build_slot.py`` does not join the line at all. That checkout can still take a
+free slot first.
 
 Race analysis:
 
-- Numbers: a waiter takes ``issue.lock`` in the line directory, reads the highest ticket number,
-  and publishes the next one. So two waiters never share a number, and a later waiter always gets
-  a higher number than every live waiter.
+- Numbers: a waiter takes ``numbering.lock`` in the line directory, reads the highest ticket
+  number, and publishes the next one. So two waiters never share a number, and a later waiter
+  always gets a higher number than every live waiter.
+- The numbering lock: a waiter polls it without blocking until its own wait limit. So a stopped
+  process that holds the lock cannot keep a waiter from failing open. If ``join`` runs out of time,
+  the waiter waits without a place in line. If the removal of dead tickets runs out of time, the
+  waiter skips the removal and the next poll finds the same tickets again.
 - No unlocked ticket is ever visible: the waiter writes and locks a ``pending-*`` file, then renames
-  it to its ticket name. A ``pending-*`` file seen under ``issue.lock`` belongs to a waiter that
+  it to its ticket name. A ``pending-*`` file seen under ``numbering.lock`` belongs to a waiter that
   died before the rename, and it is removed.
-- Dead tickets: a waiter that sees a free flock takes ``issue.lock``, checks the flock again, and
+- Dead tickets: a waiter that sees a free flock takes ``numbering.lock``, checks the flock again, and
   only then removes the ticket. A number is published only under that lock too, so the removal
   never hits a live ticket that took the same number.
+- Stopped waiters: a waiter skips a live ticket ahead of it whose process state in
+  ``/proc/<pid>/stat`` is ``T`` or ``t``, and it never deletes that ticket, because the waiter is
+  still live. Without ``/proc`` nothing is skipped. When the stopped waiter resumes, it counts only
+  the tickets with a smaller number than its own. The waiters that skipped it may be polling the
+  slot's lock too, so it races them for the free slot, and the order between them is lost. The
+  one-holder rule is unaffected, because the slot's own flock decides who holds the slot.
 - The holder: it leaves the line when it takes the slot, so the next waiter is first and tries the
   slot's lock until the holder releases it. A later waiter cannot try before it.
 - A caller that does not use the line (an older checkout) can still take a free slot first. That
@@ -28,6 +42,7 @@ import contextlib
 import json
 import os
 import re
+import time
 import uuid
 from pathlib import Path
 from typing import Iterator
@@ -37,7 +52,9 @@ try:
 except ImportError:  # Windows has no fcntl; the slot, and so its line, is a no-op there.
     fcntl = None
 
-ISSUE_LOCK_FILE = "issue.lock"
+NUMBERING_LOCK_FILE = "numbering.lock"
+_NUMBERING_POLL_SECS = 0.01
+_STOPPED_STATES = {"T", "t"}
 _TICKET_NAME = re.compile(r"^ticket-(\d+)\.json$")
 _PENDING_PREFIX = "pending-"
 
@@ -71,35 +88,70 @@ def _waiter_is_alive(ticket: Path) -> bool | None:
     return False
 
 
-@contextlib.contextmanager
-def _issue_lock(line_dir: Path) -> Iterator[None]:
-    fd = os.open(line_dir / ISSUE_LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o666)
+def _process_is_stopped(pid: object) -> bool:
+    """False without ``/proc`` (not Linux) and for a process that is gone."""
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        stat = Path(f"/proc/{int(pid)}/stat").read_text()  # type: ignore[arg-type]
+    except (OSError, TypeError, ValueError):
+        return False
+    # The command name sits in parentheses and may hold spaces or parentheses, so cut at the last one.
+    state = stat.rpartition(")")[2].split()
+    return bool(state) and state[0] in _STOPPED_STATES
+
+
+def _waiter_is_stopped(ticket: Path) -> bool:
+    try:
+        info = json.loads(ticket.read_text())
+    except (OSError, ValueError):
+        return False
+    return isinstance(info, dict) and _process_is_stopped(info.get("pid"))
+
+
+class NumberingLockTimeout(OSError):
+    pass
+
+
+@contextlib.contextmanager
+def _numbering_lock(line_dir: Path, deadline: float) -> Iterator[None]:
+    """Polls instead of blocking: a stopped process that holds the lock must not stop a waiter from failing open."""
+    fd = os.open(line_dir / NUMBERING_LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o666)
+    try:
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise NumberingLockTimeout("the numbering lock of the line stayed taken") from None
+                time.sleep(_NUMBERING_POLL_SECS)
         yield
     finally:
         os.close(fd)
 
 
-def _remove_dead(line_dir: Path, suspects: list[Path]) -> None:
-    with _issue_lock(line_dir):
-        for ticket in suspects:
-            if _waiter_is_alive(ticket) is False:
-                with contextlib.suppress(FileNotFoundError):
-                    ticket.unlink()
+def _remove_dead(line_dir: Path, suspects: list[Path], deadline: float) -> None:
+    try:
+        with _numbering_lock(line_dir, deadline):
+            for ticket in suspects:
+                if _waiter_is_alive(ticket) is False:
+                    with contextlib.suppress(FileNotFoundError):
+                        ticket.unlink()
+    except NumberingLockTimeout:
+        return  # The next poll meets the same dead tickets again.
 
 
 class Ticket:
     """The open fd keeps the flock that marks the waiter alive."""
 
-    def __init__(self, line_dir: Path, number: int, path: Path, fd: int):
+    def __init__(self, line_dir: Path, number: int, path: Path, fd: int, deadline: float):
         self.line_dir = line_dir
         self.number = number
         self.path = path
         self._fd = fd
+        self._deadline = deadline
 
     def live_tickets_ahead(self) -> int:
-        """Counts live waiters only; removes the dead tickets it meets."""
+        """Counts live, running waiters only; removes the dead tickets it meets."""
         ahead = 0
         dead: list[Path] = []
         for number, path in _tickets_in_order(self.line_dir):
@@ -107,11 +159,12 @@ class Ticket:
                 break
             alive = _waiter_is_alive(path)
             if alive:
-                ahead += 1
+                if not _waiter_is_stopped(path):
+                    ahead += 1
             elif alive is False:
                 dead.append(path)
         if dead:
-            _remove_dead(self.line_dir, dead)
+            _remove_dead(self.line_dir, dead, self._deadline)
         return ahead
 
     def leave(self) -> None:
@@ -123,10 +176,16 @@ class Ticket:
             os.close(self._fd)
 
 
-def join(line_dir: Path, info: dict) -> Ticket:
-    """``info`` (label, pid, cwd, since) is what ``waiters`` reports."""
+def join(line_dir: Path, info: dict, wait_secs: float) -> Ticket:
+    """``info`` (label, cwd, since) is what ``waiters`` reports; the ticket adds the pid of this process.
+
+    Raises ``NumberingLockTimeout`` when the numbering lock stays taken for ``wait_secs``, which is
+    also the time the ticket allows itself later to remove dead tickets.
+    """
+    deadline = time.monotonic() + wait_secs
+    info = {**info, "pid": os.getpid()}
     line_dir.mkdir(exist_ok=True)
-    with _issue_lock(line_dir):
+    with _numbering_lock(line_dir, deadline):
         for leftover in line_dir.glob(f"{_PENDING_PREFIX}*"):
             with contextlib.suppress(FileNotFoundError):
                 leftover.unlink()
@@ -144,7 +203,7 @@ def join(line_dir: Path, info: dict) -> Ticket:
             with contextlib.suppress(OSError):
                 pending.unlink()
             raise
-    return Ticket(line_dir, number, path, fd)
+    return Ticket(line_dir, number, path, fd, deadline)
 
 
 def waiters(line_dir: Path) -> list[dict]:

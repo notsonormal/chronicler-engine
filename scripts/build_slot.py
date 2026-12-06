@@ -9,15 +9,14 @@ whole run. The ``flock`` is released by the kernel when the holder dies.
 Waiters get the slot in the order in which they asked, across processes and checkouts: each waiter
 holds a ticket in the slot's line (``scripts/build_slot_line.py``, which has the race analysis).
 So a run of many short holds, such as a mutation run, takes its turn behind a build that already
-waits. A waiter that dies leaves a ticket with a free ``flock``, and the line skips it. If the line
-itself fails, the waiter warns and waits for the slot without a place in line.
+waits. If joining the line fails, the waiter warns and waits for the slot without a place in line.
 
 It fails open: a lock error, or ``CHRONICLER_BUILD_SLOT_WAIT`` seconds (default
 1800, per step), runs the step anyway. ``CHRONICLER_BUILD_SLOT=0`` disables it.
 
 ``python scripts/build_slot.py --status`` reports whether the slot is free without taking it:
 exit 0 free, 1 held, 2 error. It also lists the waiters in line. The verdict comes from the flock
-alone; the sibling ``.holder`` JSON and the tickets are informational only.
+alone. The sibling ``.holder`` JSON and the tickets do not change it.
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import IO, Callable, Iterator
 
 try:
     import fcntl
@@ -142,7 +141,7 @@ def slot_status(echo: Callable[[str], None] = print) -> int:
     return verdict
 
 
-def _report_verdict(lock: Path, handle, echo: Callable[[str], None]) -> int:
+def _report_verdict(lock: Path, handle: IO | None, echo: Callable[[str], None]) -> int:
     if handle is None:
         holder = _describe_holder(lock)
         info = _read_holder_info(lock)
@@ -201,7 +200,7 @@ def _enabled() -> bool:
 
 def _join_line(lock: Path, label: str, echo: Callable[[str], None]) -> build_slot_line.Ticket | None:
     try:
-        return build_slot_line.join(_line_dir(lock), _process_info(label))
+        return build_slot_line.join(_line_dir(lock), _process_info(label), _wait_limit())
     except Exception as exc:
         echo(f"WARNING: the build slot line failed ({exc}); waiting without a place in line.")
         return None
