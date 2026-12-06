@@ -24,3 +24,11 @@ Source: `/retro` 2026-11-13, the long-term-memory-and-state session `01a1cc56` (
 ## Recurrence (2026-11-30, unclebob ticket 22, implementer session `7634d3a3`)
 
 - **known** The `strong-implementer` run took 142.7 minutes of wall time. 129.6 of them (91 %) were one stop at the Anthropic limit, from 00:01:22 to 02:11:00. The work itself took about 13 minutes: 5.4 minutes of builds and 7.7 minutes of turns.
+
+## Recurrence (2026-12-06, Game management map, coordinator `01a24b6a`)
+
+- **known** Two stops at the Anthropic limit, about 3 hours 20 minutes of wall time in total:
+  - 15:25 to 17:01 (96 minutes): the ticket 07 builder (`01a24bef-f8fb`, `strong-implementer`, Opus) and the ticket 04 prototype (`01a24bef-f926`, `implementer`, Sonnet), which ran at the same time. The prototype's work took about 6 minutes before the stop and 2 minutes after it.
+  - 20:17 to 22:01 (103 minutes): the ticket 08 code-review fixer (`01a24cf2-7937`, `implementer`, Sonnet). Its work took about 19 minutes.
+- **known** Each session shows four 429 `rate_limit_error` replies, then a `rate-limit-wait` message when the window reset.
+- **inferred** This is the largest time cost of the effort. The build, review and fix work of tickets 07 and 08 took less time than the two stops.

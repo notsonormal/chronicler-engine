@@ -39,3 +39,7 @@ Should the check be unconditional in some cases?
 ## Further evidence (2026-12-06, Game management ticket 02, coordinator `01a24b6a`)
 
 - **known** Two fixers wrote the same hand harness again: copy the file to `tmp/*.bak`, edit the code, run `test-pattern`, restore. The doc fixer (`01a24bc0`) did it on `catalogue.rs`, the code fixer (`01a24bc8`) on `game.rs`. Each proved that one assert of the scenario 7.6 test can fail. See [147](147-carry-over-test-red-on-one-value-only.md) for why the first red run did not prove it.
+
+## Further evidence (2026-12-06, Game management ticket 08, builder `01a24c9a-6267`)
+
+- **known** The builder wrote the harness again as `tmp/mutate.py`: 9 mutations, each run against its tests, with the file restored after each run. It is the third hand-written harness on this map in one day. See [147](147-carry-over-test-red-on-one-value-only.md), option F, for why one mutation for each group of values was too coarse.

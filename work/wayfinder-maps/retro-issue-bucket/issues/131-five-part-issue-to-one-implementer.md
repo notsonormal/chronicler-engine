@@ -23,3 +23,10 @@ Source: `/retro` 2026-11-29, the chief-of-staff session of [issue 45](../../../i
 - **A.** A rule in `/simple-after-plan` or the chief-of-staff skill: an issue with more than about three independent parts goes out in slices, one commit each.
 - **B.** The plan review (`/improve-ai-plan`) proposes the slices, and the issue lists them.
 - **C.** Nothing: one run cost less coordination than five, and the result held.
+
+## Recurrence (2026-12-06, Game management ticket 08, builder `01a24c9a-6267`)
+
+- **known** Ticket 08 "Build the Game settings dialog" went to one `strong-implementer` with six parts: the dialog, the removal of the settings strip and the Rename dialog, the removal of four routes with their specs and tests, the rename of the gate model words through `/verify-gate`, a mutation proof for each group of values, and screenshots.
+- **known** The run took 65 minutes and 389 turns, and cost $18.54. Its context was compacted 4 times, each at about 200k tokens (18:31, 18:40, 18:49, 19:09). The tool results held 1.3 million characters.
+- **known** The gate passed. But the document review found 20 problems, among them 9 scenarios whose Then could not fail. The code review found 12 more items.
+- **inferred** The mutation proof, the step that guards the test values, ran at 19:11, after the fourth compaction. The builder found its earlier work with `recall`. See [147](147-carry-over-test-red-on-one-value-only.md).

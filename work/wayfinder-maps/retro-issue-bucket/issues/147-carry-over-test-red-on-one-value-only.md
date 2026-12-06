@@ -26,3 +26,22 @@ Source: `/retro` 2026-12-06 of the chief-of-staff session `01a24b6a` (Game manag
 - **B.** The red run of a test with several outcome asserts shows each assert fail once: one mutation per Then line, made with a mutation tool. This needs the tool of [23](23-unconditional-mutation-check.md).
 - **C.** Both.
 - **D.** Nothing: two reviews found it before the commit.
+
+## Recurrence (2026-12-06, Game management tickets 07 and 08, coordinator `01a24b6a`)
+
+The rule was in both build briefs, and the tests still had values that could not fail. So a rule in the brief does not hold. The cause is in the test data, and a mutation for each group of values does not find it.
+
+- **known** The ticket 07 brief asked for a mutation proof "for at least the presets and `options_always_on`". The builder (`01a24bef-f8fb`) ran 7 mutations. The document review (`01a24c5f-a11e`, findings 4 and 5) then found two Thens of 17.7 that could not fail: the Perspective, and the Quantifier and Impersonate presets. The Spec reviewer (`01a24c69-a027`, finding (c)1) found the Perspective of 20.62.
+- **known** The ticket 08 brief (coordinator entry 366) said: "the test values must differ from the World default, the Mode's preset set and the stored value, and you prove it with a temporary mutation per value group". The builder (`01a24c9a-6267`) ran 9 group mutations, and a test caught each. The document review (`01a24cd6-8e4b`, findings 8–15 and 17) still found 9 scenarios with a Then that could not fail: 20.37, 20.39, 20.69, 20.61, 27.12, 27.13, 27.14, 27.15 and 23.2. The Spec reviewer (`01a24cef-72bc`) found that the Mode of 20.39 was still equal to the active Game's Mode after the fix.
+- **known** A group mutation fails at its first assert, which is the cause of this ticket again, one level up. Example: mutation D, "a Mode change keeps the presets", failed at 27.15 on the System preset. The Quantifier and Impersonate asserts after it could not fail.
+- **known** Two facts of the data cause most cases, and each test meets them again:
+  - Both Narrator Modes share the Quantifier and Impersonate defaults: `src/domain/model/utils/settings_defaults.rs:63` and the migration at `src/adapters/driven/storage/utils/plumbing.rs:527`. The test fixtures take these defaults.
+  - `NarrativePerspective` has two values (`src/domain/model/settings.rs:223`), and each is the default of one Mode (`settings.rs:63-68`). So no single Perspective differs from both the World default and the Mode default when those two differ. A test needs two steps, as 27.12 got after the fix. The same fact made the coordinator's rule "move the Perspective only when it was the old Mode's default" impossible to test. The builder and the document review both said so, and the rule became "set the new Mode's default".
+- **known** The ticket 08 document fixer (`01a24cdf-9aaf`) gave the stub server's Interactive Fiction Mode its own Quantifier and Impersonate presets (`quantifier_if_default`, `impersonate_if_default` in `tests/test_utils/stub_server.rs`). It also gave the stub Worlds different default Perspectives. That fixes the browser stub only. The HTTP fixtures still take the shared defaults.
+- **inferred** The ticket 08 builder did its mutation step at 19:11, after its fourth compaction (see [131](131-five-part-issue-to-one-implementer.md)). It found its own earlier work with `recall`.
+- **known** The rule worked once. The builder's mutation C showed that 27.14 typed a Tense equal to the new World's default, and the builder fixed it.
+
+### Further options from this recurrence
+
+- **E. Data that differs by construction.** One test fixture for the Game settings, used by the HTTP tests and the stub server. Each Narrator Mode has its own System, Quantifier and Impersonate presets. The World's Mode, Perspective, Tense and options setting differ from the struct defaults. Then a builder gets values that can fail without a check. The Perspective still needs two steps.
+- **F. One mutation for each asserted value, not for each group.** A brief and the reviewer ask that each value a Then names has its own mutation that fails on that value's assert. This depends on the tool of [23](23-unconditional-mutation-check.md).

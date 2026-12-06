@@ -22,3 +22,14 @@ Source: `/retro` 2026-12-06 of the chief-of-staff session `01a2474f`. This ticke
 - **A.** The fixer's report lists each part-2 deletion with its quote, so the coordinator checks them in one read.
 - **B.** The comment pass deletes nothing in part 2; it only marks candidates, and the standards review decides.
 - **C.** No change: the standards review catches the cuts, and its cost is small.
+
+## Recurrence (2026-12-06, Game management tickets 07 and 08, coordinator `01a24b6a`)
+
+Two more passes cut reasons. One pass ran with a brief that forbade it in plain words. The fixer quoted each reason as decision 126 asks, and the quote made each wrong deletion quick to find. But the quote did not stop the wrong judgement.
+
+- **known** Ticket 07, comment fixer `01a24c5f-a0fc`: 22 deletions. Its "Quotes for deleted reasons" section listed 5. One was `gate.rs:178`, "The busy state is memory only, so its change counters are raised here", with the reason "the `raise_busy_changes` call in `hold` carries it". The coordinator restored it: the call shows what happens, not why. The Standards reviewer (`01a24c69-9ff9`) found 3 more: the `Numbers` lock doc, the `Tx` doc, and `NewGame.chosen_display_name`. The code fixer restored them. That is 4 of 22 deletions, about 1 in 5.
+- **known** Ticket 08, comment fixer `01a24cd6-8e2f`. The brief (coordinator entry 382) said: "Do NOT delete a comment that states a reason, an ordering or lock rule, a hidden coupling, or why a value is chosen — even when the code 'shows' what happens". The fixer deleted 33 comments and cut 8 sentences. The coordinator restored 5 comments and 1 sentence: the Rename opener in `dashboard-dialog.js`, the Mode label coupling in `settings.rs`, the refusal path in `handlers/games.rs`, the dialog-close helper in `tests/browser/games.rs`, and a test step that says why the test saves twice. That is 6 of 41, about 1 in 7.
+- **known** Each wrong deletion had the same reason: "the name X carries it", or "the call shows it". The name or the call shows the subject or the mechanism, not the reason. Decision 126 already put this test into KEEP part 2.
+- **known** Option A of this ticket (a full list of deletions in the report) took place in both passes. The coordinator read each list once and found 7 of the 10 restorations.
+- **unknown** Whether ticket 02's pass cut a reason. The coordinator accepted all 10 deletions, and neither review of ticket 02 flagged one.
+- **inferred** A plain prohibition in the brief changed nothing: the ticket 08 rate is close to the ticket 07 rate. This points away from more rule text, toward option B, or toward keeping option A as a fixed step for the coordinator.
