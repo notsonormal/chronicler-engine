@@ -2,13 +2,22 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 
+use chronicler_engine::adapters::driving::http::AppState;
+use chronicler_engine::domain::model::game::{Game, GameId, PresetSelection};
+use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use chronicler_engine::domain::model::state::message_types::MessageType;
-use chronicler_engine::test_support::{active_game_of, empty_sqlite_storage, ScriptedModel};
+use chronicler_engine::domain::model::world::WorldCard;
+use chronicler_engine::test_support::{
+    active_game_of, empty_sqlite_storage, set_game_config_row, ScriptedModel, TestMap,
+    TestPromptPreset,
+};
 use chronicler_engine::TestAppBuilder;
 
+use crate::support::http_assertions::button_tags_with_class;
 use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{
-    assert_answers_nothing, post_action, post_empty, response_body, wait_settled,
+    assert_answers_nothing, fetch_part, post_action, post_empty, post_form, response_body,
+    wait_settled,
 };
 
 // [docs/specs/reset.md] SCENARIO: 7.1
@@ -116,5 +125,186 @@ async fn test_reset_answers_nothing_and_makes_a_new_game_active_http() {
         active_game_of(&state),
         before,
         "the reset makes a new Game active"
+    );
+}
+
+fn game_of(state: &AppState, id: GameId) -> Game {
+    state
+        .game_catalogue
+        .game(id)
+        .expect("read the Game")
+        .expect("the Game exists")
+}
+
+// [docs/specs/reset.md] SCENARIO: 7.6
+#[tokio::test]
+async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    let world = WorldCard {
+        key: "kept_settings_world".to_string(),
+        name: "Kept Settings World".to_string(),
+        description: "A world whose defaults the Game moves away from.".to_string(),
+        options_always_on: true,
+        ..Default::default()
+    };
+    storage
+        .seed_world(&world, &TestMap::single_room("start"))
+        .expect("seed the world");
+    let persona_key = game_of(&state, active_game_of(&state)).persona_key;
+    let created = post_form(
+        &app,
+        "/games",
+        &format!("world_key=kept_settings_world&persona_key={persona_key}"),
+    )
+    .await;
+    assert!(created.status().is_success(), "the Game should be created");
+    let id = active_game_of(&state);
+
+    state
+        .game_catalogue
+        .rename_game(id.0, "The Long Road")
+        .expect("rename");
+    for preset in [
+        TestPromptPreset::system("system_custom", "Custom System"),
+        TestPromptPreset::quantifier("quantifier_custom", "Custom Quantifier"),
+        TestPromptPreset::impersonate("impersonate_custom", "Custom Impersonate"),
+        TestPromptPreset::options("options_custom", "Custom Options"),
+    ] {
+        state
+            .prompt_preset_service
+            .save_preset(&preset)
+            .expect("save a custom preset");
+    }
+    state
+        .game_catalogue
+        .switch_mode(id.0, NarratorMode::InteractiveFiction)
+        .expect("switch the mode");
+    state
+        .game_catalogue
+        .set_posture(id.0, NarrativePerspective::Second, NarrativeTense::Present)
+        .expect("set the posture");
+    let mode_default_system_preset_id = game_of(&state, id).active_system_prompt_preset_id;
+    state
+        .game_catalogue
+        .set_preset_selection(
+            id.0,
+            PresetSelection::new(
+                "system_custom".to_string(),
+                "quantifier_custom".to_string(),
+                "impersonate_custom".to_string(),
+                "options_custom".to_string(),
+            ),
+        )
+        .expect("select the custom presets");
+    let before = game_of(&state, id);
+    assert_ne!(before.narrator_mode, world.narrator_mode, "test setup");
+    assert_ne!(before.narrative_tense, world.narrative_tense, "test setup");
+    assert_ne!(
+        before.narrative_perspective, world.narrative_perspective,
+        "test setup"
+    );
+    assert_ne!(
+        mode_default_system_preset_id, "system_custom",
+        "test setup: the Mode's default System preset differs from the chosen one"
+    );
+    assert_eq!(before.active_system_prompt_preset_id, "system_custom");
+    assert_eq!(
+        before.active_quantifier_prompt_preset_id,
+        "quantifier_custom"
+    );
+    assert_eq!(
+        before.active_impersonate_prompt_preset_id,
+        "impersonate_custom"
+    );
+    assert_eq!(before.active_options_prompt_preset_id, "options_custom");
+    storage
+        .seed_world(
+            &WorldCard {
+                options_always_on: false,
+                ..world.clone()
+            },
+            &TestMap::single_room("start"),
+        )
+        .expect("the World's default moves away from the Game's value");
+
+    let resp = post_empty(&app, "/reset").await;
+    assert!(resp.status().is_success());
+
+    let after_id = active_game_of(&state);
+    assert_ne!(after_id, id, "a reset makes a new Game");
+    let after = game_of(&state, after_id);
+    assert_eq!(after.display_name, "The Long Road");
+    assert_eq!(after.narrator_mode, before.narrator_mode);
+    assert_eq!(after.narrative_perspective, before.narrative_perspective);
+    assert_eq!(after.narrative_tense, before.narrative_tense);
+    assert_eq!(after.active_system_prompt_preset_id, "system_custom");
+    assert_eq!(
+        after.active_quantifier_prompt_preset_id,
+        "quantifier_custom"
+    );
+    assert_eq!(
+        after.active_impersonate_prompt_preset_id,
+        "impersonate_custom"
+    );
+    assert_eq!(after.active_options_prompt_preset_id, "options_custom");
+    assert!(
+        after.options_always_on,
+        "the Game keeps its own value, not the World's"
+    );
+    let story = story_of(&state);
+    assert_eq!(
+        story.len(),
+        1,
+        "the new Game holds only its opening: {story:?}"
+    );
+    assert_eq!(story[0].message_type, MessageType::Narration);
+}
+
+// [docs/specs/reset.md] SCENARIO: 7.7
+#[tokio::test]
+async fn test_reset_keeps_a_preset_that_is_not_in_storage_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    let id = active_game_of(&state);
+    let mut stale = game_of(&state, id);
+    stale.active_system_prompt_preset_id = "preset_that_is_gone".to_string();
+    set_game_config_row(&storage, &stale);
+    assert!(
+        state
+            .prompt_preset_service
+            .get_preset("preset_that_is_gone")
+            .expect("read the preset")
+            .is_none(),
+        "test setup: the preset is not in storage"
+    );
+
+    let resp = post_empty(&app, "/reset").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    let after_id = active_game_of(&state);
+    assert_ne!(after_id, id, "a reset makes a new Game");
+    let after = game_of(&state, after_id);
+    assert_eq!(after.active_system_prompt_preset_id, "preset_that_is_gone");
+}
+
+// [docs/specs/reset.md] SCENARIO: 7.8
+#[tokio::test]
+async fn test_reset_confirm_says_what_a_reset_keeps_and_removes_http() {
+    let (app, _state) = TestAppBuilder::default_test().build_with_state();
+
+    let html = fetch_part(&app, "games").await;
+
+    let resets = button_tags_with_class(&html, "btn-reset-small");
+    assert_eq!(resets.len(), 1, "one Reset control: {html}");
+    let confirm = r#"hx-confirm="Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept.""#;
+    assert!(
+        resets[0].contains(confirm),
+        "the Reset control asks first and says what a reset removes and keeps: {}",
+        resets[0]
     );
 }

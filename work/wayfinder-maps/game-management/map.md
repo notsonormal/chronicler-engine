@@ -21,6 +21,7 @@ From the Game tab, the player creates a Game with an optional name and all its G
   - The Persona stays fixed after create. The owner wants it changeable in principle, but a later effort about Characters and Personas owns that.
   - The first start keeps its auto-made Game. Only the default World of the New Game dialog changes.
   - The owner picks the look of the Game menu from 2 or 3 screenshot versions (a prototype ticket).
+- **One branch (owner, 2026-12-06).** All work of this map, the ticket answers and the map edits included, lands on the branch `game-management`, made from `main` at `89e9b4a5`, in the worktree `/workspace/worktrees/chronicler-engine/game-management`. Rebase on `main` often. The branch merges at the end of the map.
 - **Probe server.** `/chronicler-ui-investigator`. A design session sends no Action: a turn costs money. Use a stub Connection where a turn is needed, as the review did.
 - **Skills.** `/grilling`, `/domain-modeling` (a name that reaches product copy is a `CONTEXT.md` decision), `/impeccable`, `/prototype`, `/chronicler-ui-investigator`, `/simple-after-plan`. Read `docs/diataxis/reference/frontend/dashboard.md` and `docs/specs/browser_games.md` first.
 
@@ -35,6 +36,7 @@ From the Game tab, the player creates a Game with an optional name and all its G
 - **The opening comes from the first Scenario.** `GameWriter::opening_message` uses `WorldCard::default_scenario`, which is the first Scenario. A Game does not store its Scenario. No shipped World has more than one Scenario (`redmist_estate`: `bodyguard_intro`; `test`: `test_intro`).
 - **The test World is shipped data.** `data/worlds/test` ("Test Realm") is also used by `src/test_support/fixtures.rs` and the browser stub server (`tests/test_utils/`), so moving it out of `data/` breaks tests.
 - **Corrections (ticket 01, 2026-12-06, at `3eb07c01`).** These supersede parts of the lines above, which stay as written. A config save raises the engine-wide `games` number, which moves the revision, so no new change kind is needed. There is one storage backend, so the Display name at create is one `INSERT`. `delete_preset` refuses a preset that a Game uses, so a stale preset needs a hand-edited database. `create_game` has a second caller, `src/bootstrap/init_game.rs:18`. `save_config` refuses only an Autoplay holder, not a single Job.
+- **Correction (ticket 05, 2026-12-06, at `89e9b4a5`).** This supersedes the test-World line above, which stays as written. Moving `data/worlds/test` out of `data/` breaks no test: the test suite and the browser stub build their own test World in code. Only a developer's `--world test` breaks. The New Game dialog has no default rule: `list_worlds` and `list_personas` have no `ORDER BY`, so the order follows the order the folder was read in.
 - **Existing browser scenarios.** `docs/specs/browser_games.md` 27.4 to 27.7 cover the rename dialog and the New Game dialog. A change of those dialogs changes these scenarios.
 
 ## Failure modes
@@ -52,12 +54,13 @@ From the Game tab, the player creates a Game with an optional name and all its G
 <!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
 - [Find the server changes for New Game, the Options setting and Reset](issues/01-find-the-server-changes.md) — one new `ConfigChange` for the whole form, one Save route replacing the mode, posture, presets and rename routes, `NewGame` gains an optional Display name, Reset reuses `new_game_request`; no gate change; seven product questions passed to the form ticket (2026-12-06, at `3eb07c01`).
+- [Reset keeps the name and the Game settings](issues/02-reset-keeps-name-and-settings.md) — built: a Reset keeps the Display name and the Game settings; the code gained a `GameSettings` value that the form build reuses; `CONTEXT.md` gained **Game settings** (2026-12-06, branch `game-management`).
 
 ## Not yet specified
 
 - **The build tickets of the form and the menu.** They graduate after [Decide the contents of the Game settings form](issues/03-decide-the-game-settings-form.md) and [Choose the look of the Game menu and the settings dialog](issues/04-choose-the-game-menu-look.md): the server change for a create with Game settings, the dialog, the Game menu, and the Games tab after the change.
 - **The Game tab after a create, a switch or a reset.** Today the dashboard stays on the Games tab after a create. The rule is decided (show the Game tab); how it fits the screen loop graduates with the menu build.
-- **The final check.** A new `/impeccable critique` of the Game tab, once the last build ticket exists.
+- **The final check.** A new `/impeccable critique` of the Game tab, once the last build ticket exists. The coordinator session runs it, starting its two isolated agents itself: a sub-agent cannot start sub-agents, so a delegated critique runs in one context and its score does not compare (retro, 2026-12-06; retro bucket ticket 99).
 
 ## Out of scope
 

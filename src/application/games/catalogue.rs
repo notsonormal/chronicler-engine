@@ -7,7 +7,7 @@ use crate::error::EngineError;
 use crate::application::games::active::ActiveGame;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
 use crate::domain::model::character::PersonaCard;
-use crate::domain::model::game::{ConfigChange, Game, GameId, NewGame, PresetSelection};
+use crate::domain::model::game::{ConfigChange, Game, GameId, GameSettings, NewGame, PresetSelection};
 use crate::domain::model::saved_games_page::{SavedGamesPage, SAVED_GAMES_PAGE_SIZE};
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use crate::domain::model::utils::game_name::generate_game_name;
@@ -52,8 +52,15 @@ impl GameCatalogue {
             .map(|g| g.name.clone())
             .collect();
         let name = generate_game_name(&world_with_map.world_card.name, &existing_names);
-        let request =
-            self.new_game_request(&world_with_map, &player, world_key, persona_key, name)?;
+        let request = Self::new_game_request(
+            &world_with_map,
+            &player,
+            world_key,
+            persona_key,
+            name,
+            self.settings_of_world(&world_with_map)?,
+            None,
+        );
 
         // The pointer moves only after the create landed, so a failed create leaves the
         // previous Game active.
@@ -250,8 +257,15 @@ impl GameCatalogue {
             .collect();
 
         let new_name = generate_game_name(&world_with_map.world_card.name, &existing_names);
-        let request =
-            self.new_game_request(&world_with_map, &player, &world_key, &persona_key, new_name)?;
+        let request = Self::new_game_request(
+            &world_with_map,
+            &player,
+            &world_key,
+            &persona_key,
+            new_name,
+            GameSettings::of_game(&game),
+            Some(game.display_name.clone()),
+        );
         let mut pointer = self.active_game.lock();
         // A switch or a create since the request read `current_id` chose another Game; the
         // reset must neither rebuild it nor move the pointer away from it.
@@ -266,32 +280,34 @@ impl GameCatalogue {
     }
 
     fn new_game_request(
-        &self,
         world: &WorldWithMap,
         persona: &PersonaCard,
         world_key: &str,
         persona_key: &str,
         name: String,
-    ) -> Result<NewGame, ApplicationError> {
-        let world_card = &world.world_card;
-        let settings = self.storage.get_settings()?;
-        let bundle = settings
-            .mode_preset_registry
-            .bundle_for(world_card.narrator_mode);
-        Ok(NewGame {
-            world_name: world_card.name.clone(),
+        settings: GameSettings,
+        chosen_display_name: Option<String>,
+    ) -> NewGame {
+        NewGame {
+            world_name: world.world_card.name.clone(),
             world_key: world_key.to_string(),
             persona_key: persona_key.to_string(),
             persona_name: persona.sheet.name.clone(),
             name,
-            narrator_mode: world_card.narrator_mode,
-            narrative_perspective: world_card.narrative_perspective,
-            narrative_tense: world_card.narrative_tense,
-            system_prompt_preset_id: bundle.system_prompt_preset_id,
-            quantifier_prompt_preset_id: bundle.quantifier_prompt_preset_id,
-            impersonate_prompt_preset_id: bundle.impersonate_prompt_preset_id,
-            options_prompt_preset_id: settings.active_options_prompt_preset_id.clone(),
-            options_always_on: world_card.options_always_on,
-        })
+            chosen_display_name,
+            settings,
+        }
+    }
+
+    fn settings_of_world(&self, world: &WorldWithMap) -> Result<GameSettings, ApplicationError> {
+        let app_settings = self.storage.get_settings()?;
+        let bundle = app_settings
+            .mode_preset_registry
+            .bundle_for(world.world_card.narrator_mode);
+        Ok(GameSettings::from_world(
+            &world.world_card,
+            bundle,
+            app_settings.active_options_prompt_preset_id,
+        ))
     }
 }

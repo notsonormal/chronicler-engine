@@ -15,7 +15,6 @@ pub struct GameRowView {
     pub run_held: bool,
 }
 
-/// The pager of the saved Games. A list of one page has none.
 pub struct GamesPagerView {
     pub page: u64,
     pub page_count: u64,
@@ -60,7 +59,7 @@ pub struct PersonaRowView {
         </div>
         <div class="game-actions">
             {{ rename_button(game.id) }}
-            <button class="btn-reset-small" hx-post="/reset" hx-confirm="Reset the current game? All progress will be lost." hx-swap="none" title="Reset game" aria-label="Reset game"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg></button>
+            <button class="btn-reset-small" hx-post="/reset" hx-confirm="Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept." hx-swap="none" title="Reset game" aria-label="Reset game"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg></button>
         </div>
     </div>
     {{ posture_html|safe }}

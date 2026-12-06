@@ -16,6 +16,10 @@ _Avoid_: Session, match, playthrough, "run" (a run is an Autoplay run)
 The name of a Game that the player sees and can change, distinct from its stable generated name.
 _Avoid_: Title, label, nickname
 
+**Game settings**:
+The settings of one Game that the player can change: its Narrator Mode, Perspective, Tense, presets and "Generate options after each narration".
+_Avoid_: Game config, configuration
+
 **World**:
 A static, authored template: its map of Rooms, its Characters, its Triggers and its Scenarios. Many Games can share one World.
 _Avoid_: Setting, environment

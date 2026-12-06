@@ -1,7 +1,7 @@
 # Decide the contents of the Game settings form
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
@@ -18,3 +18,12 @@ Which fields does the one Game settings form hold, in which order, which default
 - Use `/grilling` and `/domain-modeling`.
 
 Done when the answer lists the fields, their order, their defaults and their edit rules, and the fate of the posture strip.
+
+## Comments
+
+- 2026-12-06, grilling round 1 (owner):
+  1. The dialog replaces the auto-save strip on the Games tab. The Games tab keeps the list of Games with Rename, Switch, Delete and Reset.
+  2. The dialog replaces the Rename dialog. The Display name is its first field; a Rename control opens the dialog.
+  3. An empty Display name in edit is refused ("The name cannot be empty"), as Rename does today. At create, an empty name still gives the generated name.
+  4. During an Autoplay run the dialog opens, and Save is disabled with a short reason. A Save that the engine refuses (a run started while the dialog was open) keeps the values and shows the reason.
+  5. A Mode change in the form shows only the presets that the new Mode allows and switches them to its defaults. The server still refuses a preset that the Mode does not allow.

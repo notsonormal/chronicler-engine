@@ -250,6 +250,20 @@ impl TestPromptPreset {
         }
     }
 
+    pub fn quantifier(id: &str, name: &str) -> PromptPreset {
+        PromptPreset {
+            preset_type: PresetType::Quantifier,
+            ..Self::system(id, name)
+        }
+    }
+
+    pub fn impersonate(id: &str, name: &str) -> PromptPreset {
+        PromptPreset {
+            preset_type: PresetType::Impersonate,
+            ..Self::system(id, name)
+        }
+    }
+
     pub fn options(id: &str, name: &str) -> PromptPreset {
         PromptPreset {
             id: id.to_string(),
@@ -436,7 +450,6 @@ pub fn sqlite_storage() -> Result<Storage, crate::error::EngineError> {
     Ok(Storage::new_sqlite(pool))
 }
 
-/// The defaults of a Game with no World to inherit from.
 pub fn test_new_game(
     world_name: &str,
     world_key: &str,
@@ -450,19 +463,23 @@ pub fn test_new_game(
         persona_key: persona_key.to_string(),
         persona_name: persona_name.to_string(),
         name: name.to_string(),
-        narrator_mode: NarratorMode::Novel,
-        narrative_perspective: NarrativePerspective::Third,
-        narrative_tense: NarrativeTense::Past,
-        system_prompt_preset_id: "system_default".to_string(),
-        quantifier_prompt_preset_id: "quantifier_default".to_string(),
-        impersonate_prompt_preset_id: "impersonate_default".to_string(),
-        options_prompt_preset_id: "options_default".to_string(),
-        options_always_on: false,
+        chosen_display_name: None,
+        settings: crate::domain::model::game::GameSettings {
+            narrator_mode: NarratorMode::Novel,
+            narrative_perspective: NarrativePerspective::Third,
+            narrative_tense: NarrativeTense::Past,
+            presets: crate::domain::model::game::PresetSelection::new(
+                "system_default",
+                "quantifier_default",
+                "impersonate_default",
+                "options_default",
+            ),
+            options_always_on: false,
+        },
     }
 }
 
-/// Written whole and off any unit, as `seed_default_game_row` does: a seeded Game holds no
-/// opening Narration.
+/// Written off any unit, as `seed_default_game_row` does, so a seeded Game holds no opening Narration.
 pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::NewGame) -> GameId {
     storage
         .with_backend_mut(StorageCall::SeedGameRow, |backend| match backend {
@@ -474,7 +491,6 @@ pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::Ne
         .expect("test setup: the Game row must land")
 }
 
-/// Test setup only: a running engine writes the config through `GameWriter::save_config`.
 /// `options_always_on` is not a config route's column, so it is not written.
 pub fn set_game_config_row(storage: &Storage, config: &crate::domain::model::game::Game) {
     use crate::domain::model::game::{ConfigChange, PresetSelection};
@@ -525,8 +541,7 @@ pub fn dummy_message(text: &str) -> Message {
     )
 }
 
-/// The kind follows the type; no generation writes a System Message, so that type takes the
-/// Narration kind.
+/// No generation writes a System Message, so that type takes the Narration kind.
 pub fn default_story_row(message_type: MessageType) -> StoryRow {
     let (kind, maker) = match message_type {
         MessageType::Input => (MessageKind::TypedInput, Maker::Player),
@@ -596,7 +611,6 @@ pub fn make_test_recorder_with_storage(
     Arc::new(LlmCallRecorder::new(provider, save_fn))
 }
 
-/// The block includes both tags.
 pub fn prompt_block(prompt: &str, open: &str, close: &str) -> String {
     let start = prompt.find(open);
     assert!(start.is_some(), "the {open} block renders: {prompt}");

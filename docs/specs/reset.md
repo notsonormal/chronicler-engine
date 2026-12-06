@@ -1,6 +1,8 @@
 # Feature Spec: Reset
 
-Endpoint: `POST /reset`
+Endpoints:
+- `POST /reset`
+- `GET /screen?parts=games` (the Reset control)
 
 ## Scenarios
 
@@ -55,6 +57,38 @@ Then the response status is "200 OK"
 And the response body is empty
 And the response has no "HX-Refresh" header
 And the active Game is a new Game
+```
+
+#### Scenario 7.6: A reset keeps the Display name and the Game settings
+
+```gherkin
+Given a Game with a Display name, a Narrator Mode, a Perspective, a Tense, four active presets and "Generate options after each narration" that all differ from the values a create from its World would give
+When the client POST /reset
+Then the active Game is a new Game
+And its Display name is the Display name of the Game it replaced
+And its Narrator Mode, Perspective, Tense and four active presets are those of the Game it replaced
+And its "Generate options after each narration" setting is that of the Game it replaced
+```
+
+#### Scenario 7.7: A reset keeps a preset that is not in storage
+
+```gherkin
+Given a Game whose System preset no longer exists
+When the client POST /reset
+Then the response status is "200 OK"
+And the active Game is a new Game
+And its System preset is the System preset of the Game it replaced
+```
+
+#### Scenario 7.8: The Reset confirm says what a reset keeps and what it removes
+
+```gherkin
+Given an active Game
+When the client GET /screen?parts=games
+Then the Reset control asks for a confirmation
+And the confirmation says that the story so far is deleted
+And the confirmation says that the story starts again from the opening
+And the confirmation says that the Display name and the Game settings are kept
 ```
 
 ## Properties

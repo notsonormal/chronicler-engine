@@ -69,8 +69,8 @@ Narration slot, and records its calls under its own Role.
 
 Options are pre-written Actions that the engine offers while a Game is idle.
 The offered set of the Options agent lives in the Game's dock record, apart from
-the story. The always-on toggle is a setting of the Game, inherited from its
-World at creation. One agent and one offered set serve both narrator modes.
+the story. "Generate options after each narration" is a setting of the Game. A create
+copies it from the World, and a reset keeps it. One agent and one offered set serve both narrator modes.
 
 ## Answer shapes
 

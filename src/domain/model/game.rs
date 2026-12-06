@@ -4,9 +4,12 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::domain::model::prompt_preset::PresetType;
-use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+use crate::domain::model::settings::{
+    ModePresetBundle, NarrativePerspective, NarrativeTense, NarratorMode,
+};
 use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::utils::game_name::default_display_name;
+use crate::domain::model::world::WorldCard;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -26,7 +29,7 @@ pub struct Game {
     pub persona_key: String,
     pub persona_name: String,
     pub name: String,
-    /// The Display name the player sees; Display names may collide, unlike the unique `name`.
+    /// Display names may collide, unlike the unique `name`.
     pub display_name: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -86,7 +89,6 @@ impl PresetSelection {
         }
     }
 
-    /// Pairs each slot with its type, so a rule can cover every type in one pass.
     pub fn slots(&self) -> [(PresetType, &str); 4] {
         [
             (PresetType::System, self.system_id.as_str()),
@@ -120,8 +122,7 @@ pub enum ConfigChange {
 }
 
 impl ConfigChange {
-    /// Sets on `game` the fields this change writes, so the Game a caller renders
-    /// is the Game the save leaves.
+    /// Keeps the Game a caller renders equal to the Game the save leaves.
     pub fn apply_to(&self, game: &mut Game) {
         match self {
             Self::Posture { perspective, tense } => {
@@ -150,29 +151,73 @@ impl ConfigChange {
     }
 }
 
+/// The settings of one Game that a reset carries over. The Display name is not one of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameSettings {
+    pub narrator_mode: NarratorMode,
+    pub narrative_perspective: NarrativePerspective,
+    pub narrative_tense: NarrativeTense,
+    pub presets: PresetSelection,
+    pub options_always_on: bool,
+}
+
+impl GameSettings {
+    /// The settings a create gives: the World's defaults, the preset ids of its Mode's bundle,
+    /// and the Settings' options preset.
+    pub fn from_world(
+        world_card: &WorldCard,
+        bundle: ModePresetBundle,
+        options_preset_id: String,
+    ) -> Self {
+        Self {
+            narrator_mode: world_card.narrator_mode,
+            narrative_perspective: world_card.narrative_perspective,
+            narrative_tense: world_card.narrative_tense,
+            presets: PresetSelection::new(
+                bundle.system_prompt_preset_id,
+                bundle.quantifier_prompt_preset_id,
+                bundle.impersonate_prompt_preset_id,
+                options_preset_id,
+            ),
+            options_always_on: world_card.options_always_on,
+        }
+    }
+
+    /// The preset ids are copied as they are, without a check against storage, as
+    /// `set_preset_selection` does for an unchanged id: a reset must not fail on a preset
+    /// that was deleted after the Game chose it.
+    pub fn of_game(game: &Game) -> Self {
+        Self {
+            narrator_mode: game.narrator_mode,
+            narrative_perspective: game.narrative_perspective,
+            narrative_tense: game.narrative_tense,
+            presets: PresetSelection::new(
+                game.active_system_prompt_preset_id.clone(),
+                game.active_quantifier_prompt_preset_id.clone(),
+                game.active_impersonate_prompt_preset_id.clone(),
+                game.active_options_prompt_preset_id.clone(),
+            ),
+            options_always_on: game.options_always_on,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct NewGame {
     pub world_name: String,
     pub world_key: String,
     pub persona_key: String,
     pub persona_name: String,
-    /// The stable generated name. The stored display name is derived from it
-    /// when the row is written; a rename is the only other way to set it.
     pub name: String,
-    pub narrator_mode: NarratorMode,
-    pub narrative_perspective: NarrativePerspective,
-    pub narrative_tense: NarrativeTense,
-    pub system_prompt_preset_id: String,
-    pub quantifier_prompt_preset_id: String,
-    pub impersonate_prompt_preset_id: String,
-    pub options_prompt_preset_id: String,
-    pub options_always_on: bool,
+    /// `None` derives the Display name from `name`.
+    pub chosen_display_name: Option<String>,
+    pub settings: GameSettings,
 }
 
 impl NewGame {
-    /// The Display name written with the row. Every storage backend reads it, so the
-    /// naming rule has one home.
     pub fn display_name(&self) -> String {
-        default_display_name(&self.name)
+        self.chosen_display_name
+            .clone()
+            .unwrap_or_else(|| default_display_name(&self.name))
     }
 }
