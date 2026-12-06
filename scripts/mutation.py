@@ -392,8 +392,6 @@ def _spawn_runner(run_dir: Path, store: RunStore, record: RunRecord, lock_fd: in
 
 @dataclass(frozen=True)
 class Scope:
-    """What the caller asked to test: the commit, and for the changed form the changes since the base."""
-
     form: str
     commit: str
     snapshot_parent: str | None

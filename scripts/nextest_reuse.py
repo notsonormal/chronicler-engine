@@ -143,7 +143,6 @@ def list_binaries_args(build_args: list[str]) -> list[str]:
 
 
 def reuse_run_args(run_args: list[str], metadata: Path) -> list[str]:
-    """The cargo arguments of the run of the binaries that ``metadata`` names."""
     return ["nextest", "run", BINARIES_METADATA, str(metadata), *run_args]
 
 

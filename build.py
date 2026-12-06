@@ -754,9 +754,7 @@ def is_target_locked(cargo_target_dir: Path) -> bool:
 
 @dataclass
 class StepResult:
-    """``fatal`` marks the failure that stops the run. ``tail`` holds the cause of a failed step
-    that is not a nextest run and has no compile error: its last output lines.
-    """
+    """``tail`` holds the cause of a failed step that is not a nextest run and has no compile error: its last output lines."""
 
     label: str
     rc: int = 0
@@ -777,9 +775,9 @@ class StepResult:
 
 class Step(NamedTuple):
     """A step with neither ``cmd`` nor ``action`` is a counted marker. ``check=False`` lets the run
-    go on after a failure, which still fails the exit code. ``report_only`` makes a failure a
-    warning. ``tier`` names the journal column of a step that runs a whole test tier. ``profile``
-    is the nextest profile whose JUnit report the run leaves (empty for any other step).
+    go on after a failure, which still fails the exit code. ``tier`` names the journal column of a
+    step that runs a whole test tier. ``profile`` is the nextest profile whose JUnit report the run
+    leaves (empty for any other step).
     """
 
     label: str
@@ -1540,7 +1538,6 @@ def main(argv=None) -> tuple[int, list[str] | None]:
             browser_skipped = bool(args.no_browser)
             run_gate(args, results)
     except SystemExit as e:
-        # Keep the code of a failed precondition (toolchain, busy port) for the finally block.
         exit_code = int(e.code) if e.code is not None else 1
         raise
     finally:

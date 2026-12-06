@@ -62,7 +62,6 @@ def _holder_path(lock: Path) -> Path:
 
 
 def _read_holder_info(lock: Path) -> dict | None:
-    """The sibling ``.holder`` JSON, or None when it is missing, unreadable or not a mapping."""
     try:
         info = json.loads(_holder_path(lock).read_text())
     except Exception:
@@ -137,7 +136,6 @@ def describe_status() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Entry point: ``--status`` prints the verdict and returns the exit code."""
     parser = argparse.ArgumentParser(description="Machine-wide build slot (one heavy step at a time).")
     parser.add_argument("--status", action="store_true", help="Report free/held without taking the slot.")
     args = parser.parse_args(argv)
