@@ -96,7 +96,8 @@ from mutation_worktree import (  # noqa: E402
 SCRIPT_CHECKOUT = Path(__file__).resolve().parents[1]
 # HEAD makes a forgotten --base give "No run" instead of a run over a whole branch.
 DEFAULT_BASE = "HEAD"
-TEST_TARGETS = ("--lib", "--test=storage", "--test=bootstrap", "--test=http", "--test=llm")
+# The llm binary is left out: its tests call a real provider and are ignored, so it catches no mutant (issue 56).
+TEST_TARGETS = ("--lib", "--test=storage", "--test=bootstrap", "--test=http")
 MUTANT_TIMEOUT_SECS = 1800
 SLOT_WAIT_SECS = 7200
 STOP_GRACE_SECS = 60
