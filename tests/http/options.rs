@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::game::GameSettings;
 use chronicler_engine::test_support::active_game_of;
 use chronicler_engine::adapters::driven::storage::{TestOverride, TxWrite};
 use chronicler_engine::domain::model::prompt_preset::PresetType;
@@ -10,15 +11,17 @@ use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
     analysis_report, configured_runner, configured_runner_without, empty_sqlite_storage,
-    set_game_config_row, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap, TestPromptPreset,
-    TestWorld,
+    set_game_settings_row, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+    TestPromptPreset, TestWorld,
 };
 
 use crate::support::app_wiring::{
     app_with_model_and_storage, app_with_script, app_with_script_and_agents,
 };
 use crate::support::http_assertions::{defined_icons, referenced_icons, status_error_message};
-use crate::support::http_fixtures::{if_world, seed_offered_set, story_of};
+use crate::support::http_fixtures::{
+    active_game, game_settings_body, if_world, seed_offered_set, story_of,
+};
 use crate::support::http_requests::{
     fetch_body, fetch_busy_status, post_action, post_action_check, post_empty, post_form,
     wait_for_jobs, wait_settled, fetch_part,
@@ -120,7 +123,7 @@ async fn test_the_options_preset_sets_how_many_options_the_dock_offers_http() {
         .expect("the Game row reads back")
         .expect("the Game exists");
     game.set_active_preset_id(PresetType::Options, "options_two".to_string());
-    set_game_config_row(&storage, &game);
+    set_game_settings_row(&storage, &game);
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(
         wait_settled(&state, 1000).await,
@@ -359,6 +362,74 @@ async fn test_always_on_generates_after_narration_turn_http() {
         dock.contains("Search the desk"),
         "the always-on turn-end set must render: {dock}"
     );
+}
+
+async fn save_options_always_on(app: &axum::Router, state: &AppState, options_always_on: bool) {
+    let game = active_game(state);
+    let mut settings = GameSettings::of_game(&game);
+    settings.options_always_on = options_always_on;
+    let resp = post_form(
+        app,
+        &format!("/games/{}/settings", game.id),
+        &game_settings_body(&game.display_name, &settings),
+    )
+    .await;
+    assert!(
+        resp.status().is_success(),
+        "the Save of the Game settings should succeed"
+    );
+}
+
+// [docs/specs/options.md] SCENARIO: 24.29
+#[tokio::test]
+async fn test_turning_on_options_in_the_game_settings_generates_options_after_the_next_narration_http()
+ {
+    let (app, state, _storage) =
+        app_with_script(ScriptedModel::new().turn("You look around.").options(SET_A));
+    assert!(
+        !active_game(&state).options_always_on,
+        "test setup: the Game's \"Generate options after each narration\" is off"
+    );
+
+    save_options_always_on(&app, &state, true).await;
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 1000).await,
+        "the narration turn should complete"
+    );
+
+    assert_eq!(current_options(&state), set_a_options());
+    let dock = fetch_part(&app, "options-dock").await;
+    assert!(dock.contains("Search the desk"), "{dock}");
+}
+
+// [docs/specs/options.md] SCENARIO: 24.30
+#[tokio::test]
+async fn test_turning_off_options_in_the_game_settings_stops_the_options_call_http() {
+    let model = Arc::new(ScriptedModel::new().turn("You look around."));
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    storage
+        .seed_world(&always_on_world(), &TestMap::single_room("start"))
+        .expect("seed always-on world");
+    create_game(&app, "always_on_world").await;
+    assert!(
+        active_game(&state).options_always_on,
+        "test setup: the Game copied the World's toggle"
+    );
+
+    save_options_always_on(&app, &state, false).await;
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 1000).await,
+        "the narration turn should complete"
+    );
+
+    assert!(
+        model.calls().iter().all(|call| call.role != Role::Options),
+        "no Options call follows the narration"
+    );
+    let dock = fetch_part(&app, "options-dock").await;
+    assert!(!dock.contains("options-strip"), "{dock}");
 }
 
 // Set B is next in the mock response queue: a new Options run would overwrite set A with it.

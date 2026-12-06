@@ -8,7 +8,7 @@ use chronicler_engine::domain::model::settings::{NarrativePerspective, Narrative
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
-    active_game_of, empty_sqlite_storage, set_game_config_row, ScriptedModel, TestMap,
+    active_game_of, empty_sqlite_storage, set_game_settings_row, ScriptedModel, TestMap,
     TestPromptPreset,
 };
 use chronicler_engine::TestAppBuilder;
@@ -273,7 +273,7 @@ async fn test_reset_keeps_a_preset_that_is_not_in_storage_http() {
     let id = active_game_of(&state);
     let mut stale = game_of(&state, id);
     stale.active_system_prompt_preset_id = "preset_that_is_gone".to_string();
-    set_game_config_row(&storage, &stale);
+    set_game_settings_row(&storage, &stale);
     assert!(
         state
             .prompt_preset_service

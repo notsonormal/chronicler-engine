@@ -4,6 +4,7 @@ Endpoints:
 - `POST /action`
 - `GET /screen?parts=options-dock`
 - `POST /games/{game_id}/mode`
+- `POST /games/{game_id}/settings`
 
 ## Scenarios
 
@@ -99,6 +100,27 @@ When the client POST /games creates a game from that world (the toggle is inheri
 And the client POST /action with command="look"
 And the Game is no longer busy
 Then the dock renders a fresh option set without any /options command
+```
+
+#### Scenario 24.29: Turning on "Generate options after each narration" in the Game settings generates options after the next narration
+
+```gherkin
+Given a Game whose "Generate options after each narration" is off
+When the client POST /games/{game_id}/settings with the Game's own settings and options_always_on="true"
+And the client POST /action with command="look"
+And the Game is no longer busy
+Then the dock renders a fresh option set without any /options command
+```
+
+#### Scenario 24.30: Turning off "Generate options after each narration" in the Game settings stops the Options call after a narration
+
+```gherkin
+Given a Game created from a World with the always-on toggle on
+When the client POST /games/{game_id}/settings with the Game's own settings and no options_always_on field
+And the client POST /action with command="look"
+And the Game is no longer busy
+Then the model received no Options call
+And the dock renders no options strip
 ```
 
 #### Scenario 24.15: An impersonate message leaves the offered set unchanged

@@ -64,7 +64,7 @@ pub(crate) fn with_game_header_check(router: Router<AppState>) -> Router<AppStat
     router.route_layer(middleware::from_fn(refuse_stale_game))
 }
 
-/// `read_active_game_once` stays innermost: every route layer and handler needs its read of
+/// `read_active_game_once` must be innermost: every route layer and handler needs its read of
 /// the active Game.
 pub(crate) fn with_request_layers(
     router: Router<AppState>,
@@ -121,6 +121,10 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/games/:id/presets",
             post(games::handlers::update_game_presets_handler),
+        )
+        .route(
+            "/games/:id/settings",
+            post(games::handlers::save_game_settings_handler),
         )
         .route(
             "/fragment/games/new",

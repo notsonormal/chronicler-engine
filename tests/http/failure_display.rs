@@ -18,7 +18,7 @@ use chronicler_engine::test_support::fixtures::llm_message;
 use chronicler_engine::test_support::{
     analysis_report, configured_runner, test_connection, ScriptedModel, TestAppBuilder,
 };
-use chronicler_engine::test_support::{empty_sqlite_storage, set_game_config_row};
+use chronicler_engine::test_support::{empty_sqlite_storage, set_game_settings_row};
 
 use crate::SettingsTestGuard;
 use crate::support::app_wiring::{app_with_model, app_with_model_and_storage};
@@ -411,8 +411,8 @@ async fn test_spent_token_budget_clamps_with_its_own_line() {
 async fn test_a_failed_request_is_not_a_failed_load() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     failures.set_write(
-        TxWrite::SetGameConfig,
-        TestOverride::internal("update_game_config failure"),
+        TxWrite::SetGameSettings,
+        TestOverride::internal("update_game_settings failure"),
     );
     let storage = Arc::new(storage);
     let (app, state) = TestAppBuilder::default_test()
@@ -440,7 +440,7 @@ async fn test_a_failed_request_is_not_a_failed_load() {
         .unwrap();
     let body_str = String::from_utf8_lossy(&body);
     assert!(
-        body_str.contains("update_game_config failure"),
+        body_str.contains("update_game_settings failure"),
         "the failure text must reach the client: {body_str}"
     );
 }
@@ -917,7 +917,7 @@ fn game_picks_a_missing_preset(
         .expect("the Game row reads back")
         .expect("the Game exists");
     game.set_active_preset_id(preset_type, "preset_that_is_gone".to_string());
-    set_game_config_row(storage, &game);
+    set_game_settings_row(storage, &game);
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 38.16

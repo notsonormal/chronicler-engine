@@ -92,7 +92,7 @@ For the upkeep after changes that skipped this skill (merges, many commits), use
 | `YouSwitchTheGame`, `TheSwitchSetsThePointer` | `GameCatalogue::switch_game`: `ActiveGame::lock` and the Game read, then `PointerHold::set` (the touch and the move) |
 | `YouEditAMessage` | `GameWriter::edit` |
 | `YouSwitchOrDeleteASwipe` | `GameWriter::switch_swipe`, `GameWriter::delete_last`, with `clear_failure_and_put_dock` |
-| `YouChangeTheConfig` | `GameWriter::save_config` (from `GameCatalogue::save_config`) |
+| `YouChangeTheConfig` | `GameWriter::save_game_settings` (from `GameCatalogue::write_game_settings`) |
 | `AJobStartsAGeneration` | `Job::run_step` and `JobWriter::step` before the narrator call; for the first generation of an Action, also `JobWriter::save_input`; when Messages that the story memory does not cover are outside the history (the `cuts` parameter of the action: a history cut, not the ghost variable `cut` of a stop), also the first `JobWriter::step(Step::WritingStoryMemory)` hold of `Job::run_writer_calls` |
 | `TheMemoryWriterAnswers`, `TheMemoryWriterFails` | one story memory writer call of `Job::run_writer_calls`, outside every hold. A failed call ends the run of writer calls: the Job keeps the earlier memory entries and goes on. A Narration Connection that `Job::story_memory_call` cannot read makes no writer call and no `WritingStoryMemory` hold: it is the branch of `AJobStartsAGeneration` where `cuts` is false |
 | `TheNextMemoryCallStarts` | the `JobWriter::step(Step::WritingStoryMemory)` hold before each later writer call of `Job::run_writer_calls`. A cut can need several writer calls, one after the other |
@@ -129,7 +129,7 @@ Every write of a Job goes through `Own(j)`, the job id check of `JobWriter::hold
 | `NextJobKeepsHolder` | dashboard.md 39.5: "the story log holds the Input and the Narration of the second Job" | `job-drop-without-id-check` |
 | `RunHoldsItsGame` | autoplay.md: "The run holds its Game from its start until it ends, also between two Jobs."; 41.17; 41.27 | `job-drop-removes-the-run`, `run-end-without-run-check` |
 | `StoppedRunStartsNoJob` | autoplay.md 41.6: "And no further Job of the run starts"; 41.26 | `accept-without-run-check` |
-| `RunRefusesConfig` | autoplay.md 41.12: "the config writes are refused and the config stays" | `config-write-during-a-run` |
+| `RunRefusesConfig` | autoplay.md 41.12: "While a run holds the Game, the Game settings writes are refused and the Game settings stay" | `config-write-during-a-run` |
 | `RunEndReasons` | autoplay.md: "A run ends for one of these reasons: ..."; story_memory.md 46.5: "a model whose story memory writer call fails ... Then the Narration is saved"; story_memory.md 46.22: "Then the Narration is saved And the Game is idle" | `moved-job-ends-as-failure`, `memory-writer-failure-fails-the-job`, `write-ahead-call-failure-fails-the-job`, `write-ahead-save-failure-fails-the-job`, `write-ahead-read-failure-fails-the-job` |
 | `BudgetBound` | autoplay.md: "The **budget** is the number of cycles" | `budget-checked-too-late` |
 | `RunFailureLineStays` | autoplay.md 41.4 and 41.23: "the status display answers with the failure line" | `not-accepted-without-failure-line` |

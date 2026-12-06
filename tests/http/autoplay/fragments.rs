@@ -295,8 +295,8 @@ async fn test_the_games_fragment_marks_a_game_that_a_run_holds() {
     );
 }
 
-fn assert_config_selects(games_panel: &str, disabled: bool, label: &str) {
-    for id in crate::test_utils::GAME_CONFIG_SELECT_IDS {
+fn assert_settings_selects(games_panel: &str, disabled: bool, label: &str) {
+    for id in crate::test_utils::GAME_SETTINGS_SELECT_IDS {
         let marker = format!("id=\"{id}\"");
         let start = games_panel
             .find(&marker)
@@ -311,18 +311,18 @@ fn assert_config_selects(games_panel: &str, disabled: bool, label: &str) {
 
 // [docs/specs/autoplay.md] SCENARIO: 41.20
 #[tokio::test]
-async fn test_while_a_run_holds_the_game_its_config_controls_render_disabled() {
+async fn test_while_a_run_holds_the_game_its_game_settings_controls_render_disabled() {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT));
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
     let game = active_game_of(&state);
 
     let pause = pause_between_two_jobs(&app, &state, game).await;
     let during = fetch_part(&app, "games").await;
-    assert_config_selects(&during, true, "a run holds the Game");
+    assert_settings_selects(&during, true, "a run holds the Game");
 
     end_paused_run(&app, &state, game, &pause).await;
     let after = fetch_part(&app, "games").await;
-    assert_config_selects(&after, false, "after the stop");
+    assert_settings_selects(&after, false, "after the stop");
 }
 
 async fn fetch_action_controls(app: &axum::Router) -> ActionControls {

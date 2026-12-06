@@ -6,7 +6,7 @@ use crate::adapters::driven::storage::write_guard::WriteGuard;
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::domain::model::change::ChangeKind;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
-use crate::domain::model::game::{ConfigChange, GameId, NewGame};
+use crate::domain::model::game::{GameSettingsChange, GameId, NewGame};
 use crate::domain::model::message::{Message, Swipe, SwipeAt};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::GenerationFailure;
@@ -26,7 +26,7 @@ pub enum TxWrite {
     SetSwipeState,
     InsertMemoryEntries,
     SetGameFailure,
-    SetGameConfig,
+    SetGameSettings,
     PutDock,
     PutOptionsFailure,
 }
@@ -280,16 +280,16 @@ impl<'a> Tx<'a> {
         })
     }
 
-    pub fn set_game_config(&mut self, change: &ConfigChange) -> Result<(), EngineError> {
-        self.write(TxWrite::SetGameConfig, |conn, game| {
+    pub fn set_game_settings(&mut self, change: &GameSettingsChange) -> Result<(), EngineError> {
+        self.write(TxWrite::SetGameSettings, |conn, game| {
             let now = chrono::Utc::now().to_rfc3339();
             let id = game.0 as i64;
             let affected = match change {
-                ConfigChange::Posture { perspective, tense } => conn.execute(
+                GameSettingsChange::Posture { perspective, tense } => conn.execute(
                     "UPDATE games SET narrative_perspective=?, narrative_tense=?, updated_at=? WHERE id=?",
                     rusqlite::params![perspective.as_str(), tense.as_str(), &now, id],
                 ),
-                ConfigChange::Mode {
+                GameSettingsChange::Mode {
                     mode,
                     system_id,
                     quantifier_id,
@@ -307,7 +307,7 @@ impl<'a> Tx<'a> {
                         id,
                     ],
                 ),
-                ConfigChange::Presets(selection) => conn.execute(
+                GameSettingsChange::Presets(selection) => conn.execute(
                     "UPDATE games SET active_system_prompt_preset_id=?, active_quantifier_prompt_preset_id=?, active_impersonate_prompt_preset_id=?, active_options_prompt_preset_id=?, updated_at=? WHERE id=?",
                     rusqlite::params![
                         selection.system_id,
@@ -318,8 +318,27 @@ impl<'a> Tx<'a> {
                         id,
                     ],
                 ),
+                GameSettingsChange::DisplayNameAndSettings {
+                    display_name,
+                    settings,
+                } => conn.execute(
+                    "UPDATE games SET display_name=?, narrator_mode=?, narrative_perspective=?, narrative_tense=?, active_system_prompt_preset_id=?, active_quantifier_prompt_preset_id=?, active_impersonate_prompt_preset_id=?, active_options_prompt_preset_id=?, options_always_on=?, updated_at=? WHERE id=?",
+                    rusqlite::params![
+                        display_name.as_str(),
+                        settings.narrator_mode.as_str(),
+                        settings.narrative_perspective.as_str(),
+                        settings.narrative_tense.as_str(),
+                        settings.presets.system_id,
+                        settings.presets.quantifier_id,
+                        settings.presets.impersonate_id,
+                        settings.presets.options_id,
+                        settings.options_always_on as i64,
+                        &now,
+                        id,
+                    ],
+                ),
             }
-            .db_context("Failed to update game config")?;
+            .db_context("Failed to update the Game settings")?;
             if affected == 0 {
                 return Err(EngineError::GameNotFound(game.0));
             }

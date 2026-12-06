@@ -174,17 +174,18 @@ And each response body carries "Still thinking..."
 And the story log is as it was when the pause began
 ```
 
-#### Scenario 41.12: While a run holds the Game, the config writes are refused and the config stays
+#### Scenario 41.12: While a run holds the Game, the Game settings writes are refused and the Game settings stay
 
 ```gherkin
-Given a Game with a Narrator Mode, a posture and four preset selections
+Given a Game with a Display name, a Narrator Mode, a posture and four preset selections
 And a run between its first Job and its second Job
 When the client POST /games/:id/mode with the other mode
 And the client POST /games/:id/posture with another perspective and tense
 And the client POST /games/:id/presets with another system preset
+And the client POST /games/:id/settings with another Display name and the other mode
 Then each response status is 409
 And each response body carries "Still thinking..."
-And the Game's config is as it was
+And the Game's Display name and Game settings are as they were
 When the client POST /status/reset-busy
 And the run comes to its next Job
 And the client POST /games/:id/posture with another perspective and tense
@@ -260,7 +261,7 @@ And the Game is idle
 
 #### Scenario 41.18: While a run holds the Game, the story log and the options dock render their story-changing controls disabled
 
-While a plain Job runs, the story log and the config controls render enabled (the server still refuses a story write as busy), and the options dock renders disabled. The write ahead at the end of a plain Job is the exception: the story log renders disabled, as Scenario 46.18 states. While an Autoplay run holds the Game, the story log, the dock and the config controls render disabled. The reason (owner, Q4): a plain Job is short and the player stays in control of it. An Autoplay run is long and writes the story by itself, so the Game is view-only. This rule covers Scenarios 41.18 to 41.22.
+While a plain Job runs, the story log and the Game settings controls render enabled (the server still refuses a story write as busy), and the options dock renders disabled. The write ahead at the end of a plain Job is the exception: the story log renders disabled, as Scenario 46.18 states. While an Autoplay run holds the Game, the story log, the dock and the Game settings controls render disabled. The reason (owner, Q4): a plain Job is short and the player stays in control of it. An Autoplay run is long and writes the story by itself, so the Game is view-only. This rule covers Scenarios 41.18 to 41.22.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active
@@ -298,7 +299,7 @@ When the client GET /screen?parts=games
 Then the item of the active Game carries a `.run-badge`
 ```
 
-#### Scenario 41.20: While a run holds the Game, its config controls render disabled
+#### Scenario 41.20: While a run holds the Game, its Game settings controls render disabled
 
 ```gherkin
 Given a run that holds the Game before its first Job on the active Game

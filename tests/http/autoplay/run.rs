@@ -11,6 +11,9 @@ use chronicler_engine::domain::model::settings::{NarrativePerspective, Narrative
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::domain::model::world::WorldCard;
+use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
+use chronicler_engine::domain::model::prompt_preset::PresetType;
+use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, configured_runner, empty_sqlite_storage, ScriptedModel,
     TestMap, TestCharacter, TestPromptPreset,
@@ -25,7 +28,7 @@ use crate::support::app_wiring::{
     app_with_a_triggered_character, app_with_model_and_storage, app_with_script,
 };
 use crate::support::http_assertions::assert_still_thinking;
-use crate::support::http_fixtures::{create_game_from, story_of_game};
+use crate::support::http_fixtures::{create_game_from, game_settings_body, story_of_game};
 use crate::support::http_requests::{
     assert_answers_nothing, fetch_body, fetch_busy_status, post_action, post_empty, post_form,
     response_body, wait_for_jobs, wait_for_jobs_running_at_most, wait_settled,
@@ -652,7 +655,8 @@ async fn test_while_a_run_holds_the_game_every_story_write_is_refused_between_tw
 
 // [docs/specs/autoplay.md] SCENARIO: 41.12
 #[tokio::test]
-async fn test_while_a_run_holds_the_game_the_config_writes_are_refused_and_the_config_stays() {
+async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_and_the_game_settings_stay()
+ {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT));
     let (app, state, storage) = app_with_script(Arc::clone(&model));
     let game = active_game_of(&state);
@@ -706,6 +710,22 @@ async fn test_while_a_run_holds_the_game_the_config_writes_are_refused_and_the_c
             ),
         )
         .await,
+        post_form(
+            &app,
+            &format!("/games/{}/settings", game.0),
+            &game_settings_body(
+                "A name the run refuses",
+                &GameSettings {
+                    narrator_mode: other_mode,
+                    presets: PresetSelection {
+                        system_id: default_preset_id(PresetType::System, other_mode).to_string(),
+                        ..GameSettings::of_game(&before).presets
+                    },
+                    ..GameSettings::of_game(&before)
+                },
+            ),
+        )
+        .await,
     ];
     for response in refused {
         assert_eq!(response.status(), StatusCode::CONFLICT);
@@ -718,7 +738,7 @@ async fn test_while_a_run_holds_the_game_the_config_writes_are_refused_and_the_c
         .expect("the active Game exists");
     assert_eq!(
         during, before,
-        "the refused writes leave the Game's config as it was"
+        "the refused writes leave the Display name and the Game settings as they were"
     );
 
     end_paused_run(&app, &state, game, &pause).await;

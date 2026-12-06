@@ -5,7 +5,7 @@ use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::NarratorMode;
-use chronicler_engine::test_support::{active_game_of, set_game_config_row, TestAppBuilder};
+use chronicler_engine::test_support::{active_game_of, set_game_settings_row, TestAppBuilder};
 
 use crate::support::http_assertions::assert_option_selected;
 use crate::support::http_requests::{fetch_body, response_body, fetch_part};
@@ -343,10 +343,9 @@ fn select_in_stored_game(
         .expect("the Game row reads back")
         .expect("the Game exists");
     game.set_active_preset_id(preset_type, id.to_string());
-    set_game_config_row(storage, &game);
+    set_game_settings_row(storage, &game);
 }
 
-/// Whether the option is listed, and if so whether it is selected.
 fn listed_selected(options: &[(String, String, bool)], id: &str) -> Option<bool> {
     options
         .iter()

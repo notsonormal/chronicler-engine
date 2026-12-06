@@ -491,35 +491,18 @@ pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::Ne
         .expect("test setup: the Game row must land")
 }
 
-/// `options_always_on` is not a config route's column, so it is not written.
-pub fn set_game_config_row(storage: &Storage, config: &crate::domain::model::game::Game) {
-    use crate::domain::model::game::{ConfigChange, PresetSelection};
-    let changes = [
-        ConfigChange::Mode {
-            mode: config.narrator_mode,
-            system_id: config.active_system_prompt_preset_id.clone(),
-            quantifier_id: config.active_quantifier_prompt_preset_id.clone(),
-            impersonate_id: config.active_impersonate_prompt_preset_id.clone(),
-            perspective: config.narrative_perspective,
-        },
-        ConfigChange::Posture {
-            perspective: config.narrative_perspective,
-            tense: config.narrative_tense,
-        },
-        ConfigChange::Presets(PresetSelection::new(
-            config.active_system_prompt_preset_id.clone(),
-            config.active_quantifier_prompt_preset_id.clone(),
-            config.active_impersonate_prompt_preset_id.clone(),
-            config.active_options_prompt_preset_id.clone(),
-        )),
-    ];
+pub fn set_game_settings_row(storage: &Storage, game: &crate::domain::model::game::Game) {
+    use crate::domain::model::game::{DisplayName, GameSettings, GameSettingsChange};
+    let change = GameSettingsChange::DisplayNameAndSettings {
+        display_name: DisplayName::parse(&game.display_name)
+            .expect("test setup: the Game has a Display name"),
+        settings: GameSettings::of_game(game),
+    };
     storage
-        .transaction(GameId(config.id), TxToken::new(), |tx| {
-            changes
-                .iter()
-                .try_for_each(|change| tx.set_game_config(change))
+        .transaction(GameId(game.id), TxToken::new(), |tx| {
+            tx.set_game_settings(&change)
         })
-        .expect("test setup: the Game config must land");
+        .expect("test setup: the Game settings must land");
 }
 
 pub fn empty_sqlite_storage() -> Storage {

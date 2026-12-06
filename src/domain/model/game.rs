@@ -64,6 +64,38 @@ impl Game {
             PresetType::Options => self.active_options_prompt_preset_id = id,
         }
     }
+
+    fn set_posture(&mut self, perspective: NarrativePerspective, tense: NarrativeTense) {
+        self.narrative_perspective = perspective;
+        self.narrative_tense = tense;
+    }
+
+    fn set_presets(&mut self, selection: &PresetSelection) {
+        for (preset_type, id) in selection.slots() {
+            self.set_active_preset_id(preset_type, id.to_string());
+        }
+    }
+}
+
+/// The one rule for a Display name: surrounding whitespace is cut, and a blank text is no
+/// name. A form that requires a name refuses `None`; a form that may leave it out takes
+/// `None` as "no name chosen".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DisplayName(String);
+
+impl DisplayName {
+    pub fn parse(text: &str) -> Option<Self> {
+        let trimmed = text.trim();
+        (!trimmed.is_empty()).then(|| Self(trimmed.to_string()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn into_string(self) -> String {
+        self.0
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,6 +121,15 @@ impl PresetSelection {
         }
     }
 
+    pub fn of_game(game: &Game) -> Self {
+        Self::new(
+            game.active_system_prompt_preset_id.clone(),
+            game.active_quantifier_prompt_preset_id.clone(),
+            game.active_impersonate_prompt_preset_id.clone(),
+            game.active_options_prompt_preset_id.clone(),
+        )
+    }
+
     pub fn slots(&self) -> [(PresetType, &str); 4] {
         [
             (PresetType::System, self.system_id.as_str()),
@@ -99,10 +140,10 @@ impl PresetSelection {
     }
 }
 
-/// One config write of a Game: it names the columns it changes, and a save writes
-/// only those, so two writes of different kinds cannot lose each other's update.
+/// A save writes only the columns its variant names, so two writes of different kinds
+/// cannot lose each other's update.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ConfigChange {
+pub enum GameSettingsChange {
     /// Perspective and tense; the mode and the presets stay.
     Posture {
         perspective: NarrativePerspective,
@@ -119,16 +160,18 @@ pub enum ConfigChange {
     },
     /// The four preset slots; the mode and the posture stay.
     Presets(PresetSelection),
+    /// The Save of the Game settings form: the Display name and every Game setting.
+    DisplayNameAndSettings {
+        display_name: DisplayName,
+        settings: GameSettings,
+    },
 }
 
-impl ConfigChange {
+impl GameSettingsChange {
     /// Keeps the Game a caller renders equal to the Game the save leaves.
     pub fn apply_to(&self, game: &mut Game) {
         match self {
-            Self::Posture { perspective, tense } => {
-                game.narrative_perspective = *perspective;
-                game.narrative_tense = *tense;
-            }
+            Self::Posture { perspective, tense } => game.set_posture(*perspective, *tense),
             Self::Mode {
                 mode,
                 system_id,
@@ -142,16 +185,22 @@ impl ConfigChange {
                 game.active_impersonate_prompt_preset_id = impersonate_id.clone();
                 game.narrative_perspective = *perspective;
             }
-            Self::Presets(selection) => {
-                for (preset_type, id) in selection.slots() {
-                    game.set_active_preset_id(preset_type, id.to_string());
-                }
+            Self::Presets(selection) => game.set_presets(selection),
+            Self::DisplayNameAndSettings {
+                display_name,
+                settings,
+            } => {
+                game.display_name = display_name.as_str().to_string();
+                game.narrator_mode = settings.narrator_mode;
+                game.set_posture(settings.narrative_perspective, settings.narrative_tense);
+                game.set_presets(&settings.presets);
+                game.options_always_on = settings.options_always_on;
             }
         }
     }
 }
 
-/// The settings of one Game that a reset carries over. The Display name is not one of them.
+/// The settings of one Game that a reset carries over.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameSettings {
     pub narrator_mode: NarratorMode,
@@ -162,8 +211,6 @@ pub struct GameSettings {
 }
 
 impl GameSettings {
-    /// The settings a create gives: the World's defaults, the preset ids of its Mode's bundle,
-    /// and the Settings' options preset.
     pub fn from_world(
         world_card: &WorldCard,
         bundle: ModePresetBundle,
@@ -191,12 +238,7 @@ impl GameSettings {
             narrator_mode: game.narrator_mode,
             narrative_perspective: game.narrative_perspective,
             narrative_tense: game.narrative_tense,
-            presets: PresetSelection::new(
-                game.active_system_prompt_preset_id.clone(),
-                game.active_quantifier_prompt_preset_id.clone(),
-                game.active_impersonate_prompt_preset_id.clone(),
-                game.active_options_prompt_preset_id.clone(),
-            ),
+            presets: PresetSelection::of_game(game),
             options_always_on: game.options_always_on,
         }
     }

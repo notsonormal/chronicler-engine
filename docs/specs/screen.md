@@ -263,6 +263,10 @@ When the client POST /games/:id/mode, /games/:id/posture and /games/:id/presets 
 Then each response status is 409
 And the first line of each body is "The Game is busy, so the change was not saved."
 And the second line of each body is "Still thinking..."
+When the client POST /games/:id/settings for that Game
+Then the response status is 409
+And the first line of the body is "The Game is busy, so the Game settings were not saved."
+And the second line of the body is "Still thinking..."
 ```
 
 #### Scenario 45.19: The first line of a failed answer says what was not done
@@ -271,7 +275,7 @@ And the second line of each body is "Still thinking..."
 Given an engine with an active Game and a second saved Game
 When the client POST /games/:id/rename with an empty name
 Then the response is a 400
-And the body is one line, "The Game was not renamed: Display name cannot be empty."
+And the body is one line, "The Game was not renamed: The Display name cannot be empty."
 
 When the client POST /games/:id/delete for the active Game
 Then the response is a 400

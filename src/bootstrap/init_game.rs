@@ -15,7 +15,7 @@ pub(crate) fn resolve_game_id(
             Ok(game_id)
         }
         None => {
-            let id = catalogue.create_game(world_key, persona_key)?;
+            let id = catalogue.create_game(world_key, persona_key, None, None)?;
             tracing::info!("Created new game (id={id}) with persona '{persona_key}'");
             Ok(GameId(id))
         }

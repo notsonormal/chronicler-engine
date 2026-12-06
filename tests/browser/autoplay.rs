@@ -34,8 +34,8 @@ async fn story_controls_all(page: &playwright_rs::Page, disabled: bool) -> bool 
     .unwrap()
 }
 
-async fn config_selects_all(page: &playwright_rs::Page, disabled: bool) -> bool {
-    let ids: Vec<String> = GAME_CONFIG_SELECT_IDS
+async fn game_settings_selects_all(page: &playwright_rs::Page, disabled: bool) -> bool {
+    let ids: Vec<String> = GAME_SETTINGS_SELECT_IDS
         .iter()
         .map(|id| id.to_string())
         .collect();
@@ -147,8 +147,8 @@ async fn test_while_a_run_holds_the_game_the_story_changing_controls_are_disable
             // the section opens, and renders what the run holds by then.
             open_games_tab(&page).await;
             wait_for(
-                "the Games panel renders its config controls disabled",
-                || async { config_selects_all(&page, true).await },
+                "the Games panel renders its Game settings controls disabled",
+                || async { game_settings_selects_all(&page, true).await },
             )
             .await;
             show_tab(&page, "game").await;
@@ -166,8 +166,8 @@ async fn test_while_a_run_holds_the_game_the_story_changing_controls_are_disable
             .await;
             show_tab(&page, "games").await;
             wait_for(
-                "the Games panel renders its config controls enabled",
-                || async { config_selects_all(&page, false).await },
+                "the Games panel renders its Game settings controls enabled",
+                || async { game_settings_selects_all(&page, false).await },
             )
             .await;
         },

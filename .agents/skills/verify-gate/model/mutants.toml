@@ -207,7 +207,7 @@ new = '''h2 == holder'''
 
 [[mutant]]
 name = "config-write-during-a-run"
-code = "GameWriter::save_config refuses nothing"
+code = "GameWriter::save_game_settings refuses nothing"
 config = "runs"
 breaks = ["RunRefusesConfig"]
 old = '''

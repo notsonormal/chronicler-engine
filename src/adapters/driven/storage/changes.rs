@@ -46,8 +46,8 @@ impl Numbers {
     }
 }
 
-/// Memory only. `Storage` owns one, and a restart makes a new server id, so a
-/// client that holds old numbers sees the restart and loads everything again.
+/// A restart makes a new server id, so a client that holds old numbers sees the
+/// restart and loads everything again.
 pub struct ChangeCounters {
     server: String,
     numbers: Mutex<Numbers>,
@@ -61,7 +61,6 @@ impl ChangeCounters {
         }
     }
 
-    /// A Game with no raise yet reads as zeros, and the read makes no entry.
     pub fn versions(&self, game: Option<GameId>) -> ChangeVersions {
         let numbers = self.numbers();
         ChangeVersions {
@@ -79,7 +78,6 @@ impl ChangeCounters {
         }
     }
 
-    /// Raises the Game kinds of one Game.
     pub fn raise_game(&self, game: GameId, kinds: &[GameKind]) {
         let mut numbers = self.numbers();
         for &kind in kinds {
@@ -88,7 +86,6 @@ impl ChangeCounters {
         Self::log(Some(game), kinds);
     }
 
-    /// Raises engine-wide kinds.
     pub fn raise_engine(&self, kinds: &[EngineKind]) {
         let mut numbers = self.numbers();
         for &kind in kinds {
@@ -97,8 +94,6 @@ impl ChangeCounters {
         Self::log(None, kinds);
     }
 
-    /// Raises the kinds of one committed unit, all under one lock: a Game kind goes to
-    /// the Game the unit serves.
     pub(crate) fn raise_unit(&self, game: GameId, kinds: &[ChangeKind]) {
         let mut numbers = self.numbers();
         for &kind in kinds {
@@ -116,8 +111,7 @@ impl ChangeCounters {
         }
     }
 
-    /// A deleted Game keeps no numbers. The Game's own deletion ends its holder, so no
-    /// later raise names it.
+    /// The Game's deletion ends its holder, so no later raise names it again.
     pub fn forget_game(&self, game: GameId) {
         self.numbers().per_game.remove(&game);
     }
@@ -126,9 +120,8 @@ impl ChangeCounters {
         self.numbers.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// The engine kinds a successful call raises. A read raises none. `SeedPersona`
-    /// writes, but no kind counts Personas, so it raises none. A transaction raises its
-    /// own kinds at its commit.
+    /// `SeedPersona` writes, but no kind counts Personas. A transaction raises its own
+    /// kinds at its commit.
     #[deny(clippy::wildcard_enum_match_arm)]
     pub(crate) fn kinds_of_call(call: StorageCall) -> &'static [EngineKind] {
         match call {
@@ -175,8 +168,8 @@ impl ChangeCounters {
         }
     }
 
-    /// A new or a removed Message also raises the Games list, which orders the Games by
-    /// their newest Message.
+    /// The Games list orders the Games by their newest Message, so a Message insert or
+    /// delete raises it too.
     #[deny(clippy::wildcard_enum_match_arm)]
     pub(crate) fn kinds_of_write(write: TxWrite) -> &'static [ChangeKind] {
         match write {
@@ -190,7 +183,7 @@ impl ChangeCounters {
             | TxWrite::SetActiveSwipe => &[ChangeKind::STORY],
             TxWrite::PutDock | TxWrite::PutOptionsFailure => &[ChangeKind::OPTIONS],
             TxWrite::SetGameFailure => &[ChangeKind::BUSY_STATE],
-            TxWrite::InsertGame | TxWrite::DeleteGame | TxWrite::SetGameConfig => {
+            TxWrite::InsertGame | TxWrite::DeleteGame | TxWrite::SetGameSettings => {
                 &[ChangeKind::GAMES]
             }
         }

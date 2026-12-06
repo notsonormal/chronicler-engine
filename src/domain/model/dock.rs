@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Held apart from the Game record, because the config routes write that record
+/// Held apart from the Game record, because the Game settings routes write that record
 /// with no busy check.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DockRecord {

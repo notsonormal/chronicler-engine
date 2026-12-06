@@ -6,6 +6,7 @@ Endpoints:
 - `POST /games`
 - `POST /games/:id/switch`
 - `POST /games/:id/rename`
+- `POST /games/:id/settings`
 - `POST /games/:id/delete`
 
 ## Scenarios
@@ -40,6 +41,66 @@ Given a seeded world with key "test"
 When the client POST /games with "world_key=test&persona_key=no_such_persona"
 Then the response status is "400 BAD_REQUEST"
 And the response body mentions "Persona not found"
+```
+
+#### Scenario 17.6: A create with a Display name and Game settings makes a Game with those values
+
+```gherkin
+Given a seeded World in Novel mode with perspective "second", tense "past" and "Generate options after each narration" off
+And a System, a Quantifier, an Impersonate and an Options preset that are neither the presets of either Narrator Mode nor the active Options preset, each allowing Interactive Fiction
+When the client POST /games with that World, a valid persona, display_name="  The Long Road  ", narrator_mode="interactive_fiction", narrative_perspective="third", narrative_tense="present", those four presets and options_always_on="true"
+Then the response status is "200 OK"
+And the response body is empty
+And the new Game is the active Game
+And its Display name is "The Long Road"
+And its Narrator Mode is Interactive Fiction, its Perspective "third" and its Tense "present"
+And its four active presets are the four chosen presets
+And its "Generate options after each narration" setting is on
+```
+
+#### Scenario 17.7: A create with an empty Display name and no Game settings gets the generated name and the World's Game settings
+
+```gherkin
+Given an Interactive Fiction mode whose Quantifier and Impersonate presets are not those of the Novel mode
+And a seeded World in Interactive Fiction mode with perspective "third", tense "present" and "Generate options after each narration" on
+When the client POST /games with that World, a valid persona and display_name="   "
+Then the response status is "200 OK"
+And the new Game is the active Game
+And its Display name is the name generated from its stable name
+And its Narrator Mode, Perspective, Tense and "Generate options after each narration" are the World's
+And its System, Quantifier and Impersonate presets are the three presets of the Interactive Fiction mode
+```
+
+#### Scenario 17.8: A create with a preset that the chosen Narrator Mode does not allow is refused with the preset's name
+
+```gherkin
+Given a seeded world with key "test" and an active game
+And a System preset named "Novel Only System" that allows only Novel
+When the client POST /games with world "test", a valid persona, narrator_mode="interactive_fiction" and that System preset
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "Novel Only System"
+And the active Game is the Game that was active before
+And no Game was made
+```
+
+#### Scenario 17.9: A create with incomplete Game settings or a value the engine rejects answers 400 and makes no Game
+
+```gherkin
+Given a seeded world with key "test" and an active game
+When the client POST /games with world "test", a valid persona and every Game setting except narrative_tense
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "The Game settings are incomplete"
+When the client POST /games with world "test", a valid persona and only options_always_on="true"
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "The Game settings are incomplete"
+When the client POST /games with world "test", a valid persona, every Game setting and narrator_mode="no_such_mode"
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "no_such_mode"
+When the client POST /games with world "test", a valid persona, every Game setting and a System preset id that no preset has
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "Preset not found"
+And the active Game is the Game that was active before
+And no Game was made
 ```
 
 ### Switch
@@ -165,7 +226,107 @@ And a GET /screen?parts=games renders "The Long Road" as the active game name
 Given a seeded world with key "test" and an active game
 When the client POST /games/{active_id}/rename with display_name="   "
 Then the response status is "400 BAD_REQUEST"
-And the response body mentions "Display name cannot be empty"
+And the response body mentions "The Display name cannot be empty"
+```
+
+### Game settings
+
+#### Scenario 20.62: A Save of the Game settings writes the Display name and every Game setting and answers nothing
+
+```gherkin
+Given an active Game in Novel mode with perspective "third", which is the perspective of its World, tense "past", the presets of the Novel mode and "Generate options after each narration" off
+And a System, a Quantifier, an Impersonate and an Options preset that are neither the Game's presets nor the presets of either Narrator Mode nor the active Options preset, each allowing Interactive Fiction
+When the client POST /games/{game_id}/settings with display_name="  Night Watch  ", narrator_mode="interactive_fiction", narrative_perspective="second", narrative_tense="present", those four presets and options_always_on="true"
+Then the response status is "200 OK"
+And the response body is empty
+And the response has no "HX-Refresh" header
+And the Game's Display name is "Night Watch" and its stable name is unchanged
+And its Narrator Mode is Interactive Fiction, its Perspective "second" and its Tense "present"
+And its four active presets are the four chosen presets
+And its "Generate options after each narration" setting is on
+And a GET /screen?parts=header renders "Night Watch" as the game name
+```
+
+#### Scenario 20.63: A Save of the Game settings with an empty Display name is refused and writes nothing
+
+```gherkin
+Given an active Game in Novel mode
+When the client POST /games/{game_id}/settings with display_name="   " and narrator_mode="interactive_fiction"
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "The Display name cannot be empty"
+And the Game's Display name and Narrator Mode are unchanged
+```
+
+#### Scenario 20.64: A Save with a preset that the new Narrator Mode does not allow is refused with the preset's name
+
+```gherkin
+Given an active Game in Novel mode whose System preset is "Default Test System", which allows only Novel
+And a System preset named "Novel Only System" that allows only Novel
+When the client POST /games/{game_id}/settings with narrator_mode="interactive_fiction" and the "Novel Only System" preset
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "Novel Only System"
+When the client POST /games/{game_id}/settings with narrator_mode="interactive_fiction" and the Game's own System preset
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "Default Test System"
+And the Game's Display name, Narrator Mode and System preset are unchanged
+```
+
+#### Scenario 20.65: A Save of the Game settings keeps a deleted preset of the Game only while the Narrator Mode stays
+
+```gherkin
+Given an active Game whose System preset no longer exists
+When the client POST /games/{game_id}/settings with the Game's Narrator Mode, its System preset and another Tense
+Then the response status is "200 OK"
+And the Game's System preset is unchanged
+And its Tense is the new one
+When the client POST /games/{game_id}/settings with another Narrator Mode and the Game's System preset
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "Preset not found"
+And the Game's Narrator Mode is unchanged
+```
+
+#### Scenario 20.66: A Save of the Game settings with a value the engine rejects answers 400 with the reason
+
+```gherkin
+Given an active Game
+When the client POST /games/{game_id}/settings with narrator_mode="no_such_mode"
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "no_such_mode"
+When the client POST /games/{game_id}/settings with every Game setting except narrative_tense
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "The Game settings are incomplete"
+When the client POST /games/{game_id}/settings with every Game setting and options_always_on="maybe"
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "Invalid value for Generate options after each narration"
+When the client POST /games/{game_id}/settings with every Game setting and a new System preset id that no preset has
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "Preset not found"
+When the client POST /games/999999/settings with valid Game settings
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "Game not found"
+And the Game's Display name, Narrator Mode and System preset are unchanged
+```
+
+#### Scenario 20.67: A Save of the Game settings that fails storage answers 500 and names the failure
+
+```gherkin
+Given an active Game
+And the storage rejects Game settings writes
+When the client POST /games/{game_id}/settings with valid Game settings
+Then the response status is "500 INTERNAL_SERVER_ERROR"
+And the response body is an error fragment naming the storage failure
+```
+
+#### Scenario 20.68: A Save of the Game settings stores exactly what the form sends
+
+```gherkin
+Given an active Game in Novel mode with perspective "third"
+And its System, Quantifier and Impersonate presets each allow both Narrator Modes and differ from the presets of the Interactive Fiction mode
+When the client POST /games/{game_id}/settings with narrator_mode="interactive_fiction", narrative_perspective="third" and the Game's own four presets
+Then the response status is "200 OK"
+And the Game's Narrator Mode is Interactive Fiction
+And its Perspective is "third", not the default Perspective of Interactive Fiction
+And its four active presets are the four sent presets, not the presets of the Interactive Fiction mode
 ```
 
 ### Per-game posture, mode, and presets
@@ -174,7 +335,7 @@ And the response body mentions "Display name cannot be empty"
 
 ```gherkin
 Given #game-posture-controls is rendered for the active game
-And the storage rejects game-config writes
+And the storage rejects Game settings writes
 When the client POST /games/{game_id}/posture with a valid posture row
 Then the response status is "500 INTERNAL_SERVER_ERROR"
 And the response body is an error fragment naming the storage failure
@@ -184,7 +345,7 @@ And the response body is an error fragment naming the storage failure
 
 ```gherkin
 Given the per-game preset picker is rendered for the active game
-And the storage rejects game-config writes
+And the storage rejects Game settings writes
 When the client POST /games/{game_id}/presets with a valid preset selection
 Then the response status is "500 INTERNAL_SERVER_ERROR"
 And the response body is an error fragment naming the storage failure
@@ -194,7 +355,7 @@ And the response body is an error fragment naming the storage failure
 
 ```gherkin
 Given the active game is in Novel mode
-And the storage rejects game-config writes
+And the storage rejects Game settings writes
 When the client POST /games/{game_id}/mode with narrator_mode="interactive_fiction"
 Then the response status is "500 INTERNAL_SERVER_ERROR"
 And the response body is an error fragment naming the storage failure
@@ -276,7 +437,7 @@ And the Saved Games section lists the second game
 And the Saved Games section does not list the active game
 ```
 
-#### Scenario 20.12: A config auto-save with a value the engine rejects answers 400 with the reason
+#### Scenario 20.12: A Game settings auto-save with a value the engine rejects answers 400 with the reason
 
 ```gherkin
 Given #game-posture-controls is rendered for the active game

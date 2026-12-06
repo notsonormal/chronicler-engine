@@ -73,7 +73,7 @@ handle that sets and clears a failure in the middle of a test.
 `TestOverride::config` models an input-validation failure. The two map to
 different `EngineError` arms.
 
-**Exemplars.** `tests/http/settings.rs`, `tests/http/games_config.rs`.
+**Exemplars.** `tests/http/settings.rs`, `tests/http/games_settings.rs`.
 
 ## Pattern 6 — Bootstrap `run(Args)`
 

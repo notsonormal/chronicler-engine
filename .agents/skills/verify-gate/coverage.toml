@@ -27,7 +27,7 @@ functions = [
   { name = "GameWriter::not_accepted_with_failure", hash = "479cf5b99856574d" },
   { name = "GameWriter::reserve_for_autoplay", hash = "51cff09f8e2c73e9" },
   { name = "GameWriter::end_autoplay", hash = "47addcbf93b51fce" },
-  { name = "GameWriter::save_config", hash = "69e54713e0ca629f" },
+  { name = "GameWriter::save_game_settings", hash = "d3472e08f5929ac7" },
   { name = "GameWriter::stop", hash = "84f3d0ede4cb6568" },
   { name = "GameWriter::switch_swipe", hash = "ebcc076cd051d3ef" },
   { name = "GameWriter::edit", hash = "b8fc106344f7baa9" },
@@ -80,11 +80,11 @@ functions = [
 path = "src/application/games/catalogue.rs"
 functions = [
   { name = "GameCatalogue::new", hash = "e44f0747908c7d0d" },
-  { name = "GameCatalogue::create_game", hash = "ebf98bac1a924697" },
+  { name = "GameCatalogue::create_game", hash = "6f0a47957d66f646" },
   { name = "GameCatalogue::delete_game", hash = "5dbc4ae5578cb5b4" },
   { name = "GameCatalogue::reset", hash = "c97ea0da8927c9ba" },
   { name = "GameCatalogue::switch_game", hash = "1399dd015d75ad5a" },
-  { name = "GameCatalogue::save_config", hash = "86d721a95d9e1cbd" },
+  { name = "GameCatalogue::write_game_settings", hash = "c769c74e19fcbbdd" },
 ]
 
 [[files]]

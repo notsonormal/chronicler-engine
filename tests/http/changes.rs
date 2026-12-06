@@ -9,7 +9,7 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride, Tx
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::change::{ChangeKind, EngineKind, GameKind};
-use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::game::{GameId, GameSettings};
 use chronicler_engine::domain::model::settings::NarratorMode;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
@@ -18,7 +18,9 @@ use chronicler_engine::test_support::{
 use chronicler_engine::domain::model::message::{Maker, Swipe, SwipeAt};
 
 use crate::support::app_wiring::{app_with_model, app_with_script, two_game_app};
-use crate::support::http_fixtures::{append_narrations, create_game_from, story_of, world_form_body};
+use crate::support::http_fixtures::{
+    active_game, append_narrations, create_game_from, game_settings_body, story_of, world_form_body,
+};
 use crate::support::http_requests::{
     post_action, post_form, post_on_last_message, response_body, wait_for_jobs, wait_settled,
 };
@@ -87,7 +89,6 @@ fn assert_moved(before: &Value, after: &Value, expected: &[&str], label: &str) {
     assert_revision_follows(before, after, !expected.is_empty(), label);
 }
 
-/// The revision goes up when a number moved and stays when none did.
 fn assert_revision_follows(before: &Value, after: &Value, a_number_moved: bool, label: &str) {
     let (before_revision, after_revision) = (revision_of(before), revision_of(after));
     if a_number_moved {
@@ -245,15 +246,10 @@ async fn test_a_read_moves_no_number() {
 // [docs/specs/changes.md] SCENARIO: 43.4
 #[tokio::test]
 async fn test_a_save_of_a_game_moves_the_games_list_only() {
-    for row in ["rename", "posture", "mode", "presets", "delete"] {
+    for row in ["rename", "posture", "mode", "presets", "settings", "delete"] {
         let (app, state, _storage, second) = two_game_app();
         let active = active_game_of(&state).0;
-        let mode = state
-            .game_catalogue
-            .active_game()
-            .expect("the active Game reads")
-            .expect("a Game is active")
-            .narrator_mode;
+        let mode = active_game(&state).narrator_mode;
         let (uri, body) = match row {
             "rename" => (format!("/games/{active}/rename"), "display_name=Renamed".to_string()),
             "posture" => (
@@ -272,6 +268,13 @@ async fn test_a_save_of_a_game_moves_the_games_list_only() {
                 format!("/games/{active}/presets"),
                 "system_preset_id=system_default&quantifier_preset_id=quantifier_default&impersonate_preset_id=impersonate_default&options_preset_id=options_default".to_string(),
             ),
+            "settings" => {
+                let game = active_game(&state);
+                (
+                    format!("/games/{active}/settings"),
+                    game_settings_body("Renamed", &GameSettings::of_game(&game)),
+                )
+            }
             _ => (format!("/games/{second}/delete"), String::new()),
         };
         assert_save_moves(&app, &uri, &body, &["games"], row).await;

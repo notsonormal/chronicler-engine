@@ -367,7 +367,7 @@ async fn test_worlds_fragment_pluralises_game_count_http() {
 
     state
         .game_catalogue
-        .create_game("test", "test_player")
+        .create_game("test", "test_player", None, None)
         .expect("create a second game");
 
     let html = fetch_part(&app, "worlds").await;
@@ -484,7 +484,7 @@ async fn test_world_delete_refusal_pluralises_the_game_count_http() {
 
     state
         .game_catalogue
-        .create_game("test", "test_player")
+        .create_game("test", "test_player", None, None)
         .expect("create a second game");
 
     let html = response_body(post_form(&app, "/worlds/test/delete", "").await).await;

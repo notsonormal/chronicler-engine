@@ -7,7 +7,9 @@ use crate::error::EngineError;
 use crate::application::games::active::ActiveGame;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
 use crate::domain::model::character::PersonaCard;
-use crate::domain::model::game::{ConfigChange, Game, GameId, GameSettings, NewGame, PresetSelection};
+use crate::domain::model::game::{
+    DisplayName, Game, GameId, GameSettings, GameSettingsChange, NewGame, PresetSelection,
+};
 use crate::domain::model::saved_games_page::{SavedGamesPage, SAVED_GAMES_PAGE_SIZE};
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use crate::domain::model::utils::game_name::generate_game_name;
@@ -38,7 +40,13 @@ impl GameCatalogue {
         })
     }
 
-    pub fn create_game(&self, world_key: &str, persona_key: &str) -> Result<u64, ApplicationError> {
+    pub fn create_game(
+        &self,
+        world_key: &str,
+        persona_key: &str,
+        display_name: Option<&str>,
+        settings: Option<GameSettings>,
+    ) -> Result<u64, ApplicationError> {
         let storage = &self.storage;
         let world_with_map = storage
             .get_world(world_key)?
@@ -51,6 +59,22 @@ impl GameCatalogue {
             .iter()
             .map(|g| g.name.clone())
             .collect();
+        let world_settings = self.settings_of_world(&world_with_map)?;
+        let settings = match settings {
+            Some(chosen) => {
+                self.check_presets(
+                    world_settings.narrator_mode,
+                    &world_settings.presets,
+                    chosen.narrator_mode,
+                    &chosen.presets,
+                )?;
+                chosen
+            }
+            None => world_settings,
+        };
+        let chosen_display_name = display_name
+            .and_then(DisplayName::parse)
+            .map(DisplayName::into_string);
         let name = generate_game_name(&world_with_map.world_card.name, &existing_names);
         let request = Self::new_game_request(
             &world_with_map,
@@ -58,8 +82,8 @@ impl GameCatalogue {
             world_key,
             persona_key,
             name,
-            self.settings_of_world(&world_with_map)?,
-            None,
+            settings,
+            chosen_display_name,
         );
 
         // The pointer moves only after the create landed, so a failed create leaves the
@@ -83,13 +107,11 @@ impl GameCatalogue {
 
     /// Display names may collide: the generated `name` is the unique key.
     pub fn rename_game(&self, id: u64, display_name: &str) -> Result<Game, ApplicationError> {
-        let display_name = display_name.trim();
-        if display_name.is_empty() {
-            return Err(ApplicationError::validation("Display name cannot be empty"));
-        }
+        let display_name = Self::required_display_name(display_name)?;
         let mut game = self.require_game(id)?;
-        self.storage.update_game_display_name(id, display_name)?;
-        game.display_name = display_name.to_string();
+        self.storage
+            .update_game_display_name(id, display_name.as_str())?;
+        game.display_name = display_name.into_string();
         Ok(game)
     }
 
@@ -159,7 +181,7 @@ impl GameCatalogue {
         tense: NarrativeTense,
     ) -> Result<Game, ApplicationError> {
         let game = self.require_game(id)?;
-        self.save_config(game, ConfigChange::Posture { perspective, tense })
+        self.write_game_settings(game, GameSettingsChange::Posture { perspective, tense })
     }
 
     pub fn switch_mode(&self, id: u64, mode: NarratorMode) -> Result<Game, ApplicationError> {
@@ -184,9 +206,9 @@ impl GameCatalogue {
             game.narrative_perspective
         };
 
-        self.save_config(
+        self.write_game_settings(
             game,
-            ConfigChange::Mode {
+            GameSettingsChange::Mode {
                 mode,
                 system_id: bundle.system_prompt_preset_id,
                 quantifier_id: bundle.quantifier_prompt_preset_id,
@@ -202,27 +224,85 @@ impl GameCatalogue {
         selection: PresetSelection,
     ) -> Result<Game, ApplicationError> {
         let game = self.require_game(id)?;
-        for (preset_type, new_id) in selection.slots() {
-            // An unchanged id skips validation, so the form saves even when its stored
-            // preset is stale or deleted.
-            if new_id == game.active_preset_id(preset_type) {
+        self.check_presets(
+            game.narrator_mode,
+            &PresetSelection::of_game(&game),
+            game.narrator_mode,
+            &selection,
+        )?;
+        self.write_game_settings(game, GameSettingsChange::Presets(selection))
+    }
+
+    /// Writes the Display name and every Game setting of the form. A Mode change refills no
+    /// preset and nudges no Perspective, because the form shows the values it saves.
+    pub fn save_game_settings(
+        &self,
+        id: u64,
+        display_name: &str,
+        settings: GameSettings,
+    ) -> Result<Game, ApplicationError> {
+        let display_name = Self::required_display_name(display_name)?;
+        let game = self.require_game(id)?;
+        self.check_presets(
+            game.narrator_mode,
+            &PresetSelection::of_game(&game),
+            settings.narrator_mode,
+            &settings.presets,
+        )?;
+        self.write_game_settings(
+            game,
+            GameSettingsChange::DisplayNameAndSettings {
+                display_name,
+                settings,
+            },
+        )
+    }
+
+    fn required_display_name(text: &str) -> Result<DisplayName, ApplicationError> {
+        DisplayName::parse(text)
+            .ok_or_else(|| ApplicationError::validation("The Display name cannot be empty"))
+    }
+
+    /// An unchanged id under an unchanged Mode skips the check, so a form saves even when
+    /// its stored preset is stale or deleted. A Mode change checks each Mode-tagged preset,
+    /// because the new Mode may not allow it.
+    fn check_presets(
+        &self,
+        stored_mode: NarratorMode,
+        stored: &PresetSelection,
+        mode: NarratorMode,
+        chosen: &PresetSelection,
+    ) -> Result<(), ApplicationError> {
+        let mode_changed = mode != stored_mode;
+        for ((preset_type, new_id), (_, base_id)) in chosen.slots().into_iter().zip(stored.slots())
+        {
+            let mode_tagged = preset_type.is_mode_tagged();
+            if new_id == base_id && !(mode_changed && mode_tagged) {
                 continue;
             }
             let preset = self.storage.get_preset(new_id)?.ok_or_else(|| {
                 ApplicationError::validation(format!("Preset not found: {new_id}"))
             })?;
-            if preset_type.is_mode_tagged() && !preset.allows(game.narrator_mode) {
+            if mode_tagged && !preset.allows(mode) {
                 return Err(ApplicationError::validation(format!(
-                    "Preset not allowed for {} mode",
-                    game.narrator_mode.as_str()
+                    "Preset not allowed for {} mode: {}",
+                    mode.as_str(),
+                    preset.name
                 )));
             }
         }
-        self.save_config(game, ConfigChange::Presets(selection))
+        Ok(())
     }
 
-    fn save_config(&self, mut game: Game, change: ConfigChange) -> Result<Game, ApplicationError> {
-        self.game_writer.save_config(GameId(game.id), &change)?;
+    /// Also writes the Display name for `DisplayNameAndSettings`. The returned Game equals
+    /// the Game the write leaves.
+    fn write_game_settings(
+        &self,
+        mut game: Game,
+        change: GameSettingsChange,
+    ) -> Result<Game, ApplicationError> {
+        self.game_writer
+            .save_game_settings(GameId(game.id), &change)?;
         change.apply_to(&mut game);
         Ok(game)
     }

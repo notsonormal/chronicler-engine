@@ -41,7 +41,6 @@ async fn stamp_of_changes(app: &axum::Router) -> String {
     )
 }
 
-/// The stamp of the answer, which must have the form `<server>:<revision>`.
 fn revision_header_of(response: &axum::response::Response<Body>, label: &str) -> String {
     let stamp = response
         .headers()
@@ -99,7 +98,6 @@ fn game_bound_routes_of_router() -> BTreeSet<&'static str> {
 // [docs/specs/screen.md] SCENARIO: 45.1
 #[tokio::test]
 async fn test_every_post_route_answers_with_the_revision_stamp() {
-    // Idle phase: a Game-bound or other write that starts no Job.
     let (app, state, _storage, second) = two_game_app();
     let active = active_game_of(&state).0;
     let message = story_of(&state).last().expect("a story").id;
@@ -137,6 +135,11 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
         (
             "/games/:id/presets",
             format!("/games/{active}/presets"),
+            String::new(),
+        ),
+        (
+            "/games/:id/settings",
+            format!("/games/{active}/settings"),
             String::new(),
         ),
         ("/worlds", "/worlds".into(), String::new()),
@@ -246,7 +249,6 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
         covered.insert((*route).to_string());
     }
 
-    // Busy phase: a write that starts a Job, then each write the busy Game refuses.
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
     let hold = model.hold(Role::Narrator);
     let (busy_app, busy_state) = app_with_model(Arc::clone(&model));

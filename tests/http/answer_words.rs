@@ -8,6 +8,7 @@ use tower::util::ServiceExt;
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::utils::answer_words::ANSWER_WORDS;
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::game::GameSettings;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::error::{EngineError, InternalError};
@@ -17,7 +18,7 @@ use chronicler_engine::test_support::{
 
 use crate::screen::{game_bound_rows, GAME_BOUND_READS, GAME_HEADER, STALE_GAME_LINE};
 use crate::support::app_wiring::{app_with_model, two_game_app};
-use crate::support::http_fixtures::{story_of, world_form_body};
+use crate::support::http_fixtures::{game_settings_body, story_of, world_form_body};
 use crate::support::http_requests::{
     fetch_answer, get_with_headers, post_action, post_form, post_form_with_headers, response_body,
     wait_for_jobs, wait_settled,
@@ -231,7 +232,8 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_re
 
 // [docs/specs/screen.md] SCENARIO: 45.17
 #[tokio::test]
-async fn test_a_busy_refusal_names_what_was_not_done_on_each_config_save_during_an_autoplay_run() {
+async fn test_a_busy_refusal_names_what_was_not_done_on_each_game_settings_save_during_an_autoplay_run()
+ {
     let (run_app, run_state, _storage, _second) = two_game_app();
     let game = active_game_of(&run_state);
     let pause = run_state.job_deps.pause.hold(game);
@@ -258,7 +260,7 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_each_config_save_during_
         NarrativePerspective::Second => NarrativePerspective::Third,
         NarrativePerspective::Third => NarrativePerspective::Second,
     };
-    let config_writes = [
+    let game_settings_writes = [
         (
             "/games/:id/mode",
             format!("narrator_mode={}", other_mode.as_str()),
@@ -282,7 +284,7 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_each_config_save_during_
             ),
         ),
     ];
-    for (route, body) in config_writes {
+    for (route, body) in game_settings_writes {
         let uri = route.replace(":id", &game.0.to_string());
         let response = post_form(&run_app, &uri, &body).await;
         assert_eq!(
@@ -299,6 +301,25 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_each_config_save_during_
             "{route} while the run holds the Game"
         );
     }
+    let save = post_form(
+        &run_app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body("Renamed", &GameSettings::of_game(&before)),
+    )
+    .await;
+    assert_eq!(
+        save.status(),
+        StatusCode::CONFLICT,
+        "the Save while the run holds the Game"
+    );
+    assert_eq!(
+        error_lines_of("/games/:id/settings", &response_body(save).await),
+        [
+            "The Game is busy, so the Game settings were not saved.".to_string(),
+            "Still thinking...".to_string()
+        ],
+        "the Save while the run holds the Game"
+    );
     post_form(&run_app, "/status/reset-busy", "").await;
     pause.release();
     assert!(wait_for_jobs(&run_state, 5000).await, "the run ends");
@@ -314,7 +335,7 @@ async fn test_the_first_line_of_a_failed_answer_says_what_was_not_done() {
     assert_eq!(invalid_value.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
         error_lines_of("an invalid value", &response_body(invalid_value).await),
-        ["The Game was not renamed: Display name cannot be empty."],
+        ["The Game was not renamed: The Display name cannot be empty."],
         "an invalid answer keeps the engine's message in its one line"
     );
 
@@ -475,6 +496,11 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "/games/:id/presets",
         "/games/1/presets",
         "The change was not saved.",
+    ),
+    (
+        "/games/:id/settings",
+        "/games/1/settings",
+        "The Game settings were not saved.",
     ),
     ("/worlds", "/worlds", "The World was not created."),
     ("/worlds/:key", "/worlds/test", "The World was not saved."),

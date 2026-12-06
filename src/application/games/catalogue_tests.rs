@@ -33,7 +33,9 @@ fn seeded_catalogue() -> (GameCatalogue, Arc<Storage>, String, String) {
 #[test]
 fn test_reset_replaces_current_game() {
     let (catalogue, storage, world_key, persona_key) = seeded_catalogue();
-    catalogue.create_game(&world_key, &persona_key).unwrap();
+    catalogue
+        .create_game(&world_key, &persona_key, None, None)
+        .unwrap();
     let pre_reset_current = catalogue
         .active_game_id()
         .expect("create_game should leave an active game")
@@ -75,8 +77,12 @@ fn test_reset_replaces_current_game() {
 #[test]
 fn test_reset_names_the_fresh_game_after_the_sibling_games_of_its_world() {
     let (catalogue, storage, world_key, persona_key) = seeded_catalogue();
-    let first = catalogue.create_game(&world_key, &persona_key).unwrap();
-    let sibling = catalogue.create_game(&world_key, &persona_key).unwrap();
+    let first = catalogue
+        .create_game(&world_key, &persona_key, None, None)
+        .unwrap();
+    let sibling = catalogue
+        .create_game(&world_key, &persona_key, None, None)
+        .unwrap();
     let sibling_name = storage.get_game(sibling).unwrap().unwrap().name;
     catalogue.switch_game(first).unwrap();
 

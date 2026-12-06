@@ -16,7 +16,7 @@ use chronicler_engine::test_support::TestPromptPreset;
 use chronicler_engine::test_support::empty_sqlite_storage;
 use chronicler_engine::test_support::{assert_answers_nothing, body_text};
 use chronicler_engine::test_support::{
-    ScriptedModel, active_game_of, configured_runner, set_game_config_row,
+    ScriptedModel, active_game_of, configured_runner, set_game_settings_row,
 };
 use chronicler_engine::TestAppBuilder;
 
@@ -1649,7 +1649,7 @@ fn choose_presets(storage: &Storage, state: &AppState) {
         .expect("the seeded Game exists");
     game.set_active_preset_id(PresetType::System, "system_ceiling".to_string());
     game.set_active_preset_id(PresetType::Quantifier, "quantifier_ceiling".to_string());
-    set_game_config_row(storage, &game);
+    set_game_settings_row(storage, &game);
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.44

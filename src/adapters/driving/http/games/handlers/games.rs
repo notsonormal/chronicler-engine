@@ -10,7 +10,7 @@ use axum::{
 
 use crate::adapters::driving::http::AppState;
 use crate::application::errors::ApplicationError;
-use crate::domain::model::game::{Game, GameId, PresetSelection};
+use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use crate::error::EngineError;
@@ -86,8 +86,6 @@ fn persona_rows(state: &AppState) -> Vec<PersonaRowView> {
     .collect()
 }
 
-/// The Rename form opens in the dialog. A Game that is gone, or one that
-/// cannot be read, opens no dialog: the notice reports it.
 pub async fn rename_game_form_handler(
     State(state): State<AppState>,
     Path(id): Path<u64>,
@@ -113,23 +111,103 @@ pub async fn new_game_form_handler(State(state): State<AppState>) -> Response<ax
     })
 }
 
+/// A browser posts the "Generate options after each narration" checkbox only when it is checked.
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct GameSettingsFields {
+    #[serde(default)]
+    pub narrator_mode: Option<String>,
+    #[serde(default)]
+    pub narrative_perspective: Option<String>,
+    #[serde(default)]
+    pub narrative_tense: Option<String>,
+    #[serde(default)]
+    pub system_preset_id: Option<String>,
+    #[serde(default)]
+    pub quantifier_preset_id: Option<String>,
+    #[serde(default)]
+    pub impersonate_preset_id: Option<String>,
+    #[serde(default)]
+    pub options_preset_id: Option<String>,
+    #[serde(default)]
+    pub options_always_on: Option<String>,
+}
+
+impl GameSettingsFields {
+    fn names_no_setting(&self) -> bool {
+        self.narrator_mode.is_none()
+            && self.narrative_perspective.is_none()
+            && self.narrative_tense.is_none()
+            && self.system_preset_id.is_none()
+            && self.quantifier_preset_id.is_none()
+            && self.impersonate_preset_id.is_none()
+            && self.options_preset_id.is_none()
+            && self.options_always_on.is_none()
+    }
+
+    fn read(self) -> Result<GameSettings, ApplicationError> {
+        let incomplete = || ApplicationError::validation("The Game settings are incomplete");
+        let parse_failure = |e: String| ApplicationError::validation(e);
+        let narrator_mode = NarratorMode::from_str(&self.narrator_mode.ok_or_else(incomplete)?)
+            .map_err(parse_failure)?;
+        let narrative_perspective =
+            NarrativePerspective::from_str(&self.narrative_perspective.ok_or_else(incomplete)?)
+                .map_err(parse_failure)?;
+        let narrative_tense =
+            NarrativeTense::from_str(&self.narrative_tense.ok_or_else(incomplete)?)
+                .map_err(parse_failure)?;
+        let presets = PresetSelection::new(
+            self.system_preset_id.ok_or_else(incomplete)?,
+            self.quantifier_preset_id.ok_or_else(incomplete)?,
+            self.impersonate_preset_id.ok_or_else(incomplete)?,
+            self.options_preset_id.ok_or_else(incomplete)?,
+        );
+        let options_always_on = match self.options_always_on {
+            None => false,
+            Some(value) => value.parse::<bool>().map_err(|_| {
+                ApplicationError::validation(format!(
+                    "Invalid value for Generate options after each narration: {value}"
+                ))
+            })?,
+        };
+        Ok(GameSettings {
+            narrator_mode,
+            narrative_perspective,
+            narrative_tense,
+            presets,
+            options_always_on,
+        })
+    }
+}
+
 #[derive(Debug, serde::Deserialize)]
 pub struct CreateGameForm {
     pub world_key: String,
     pub persona_key: String,
+    #[serde(default)]
+    pub display_name: Option<String>,
+    #[serde(flatten)]
+    pub settings: GameSettingsFields,
 }
 
 pub async fn create_game_handler(
     State(state): State<AppState>,
     Form(form): Form<CreateGameForm>,
 ) -> Result<Response, ApplicationError> {
-    state
-        .game_catalogue
-        .create_game(&form.world_key, &form.persona_key)?;
+    let settings = if form.settings.names_no_setting() {
+        None
+    } else {
+        Some(form.settings.read()?)
+    };
+    state.game_catalogue.create_game(
+        &form.world_key,
+        &form.persona_key,
+        form.display_name.as_deref(),
+        settings,
+    )?;
     Ok(ok(""))
 }
 
-/// Read on the failure path only: the row button named a Game that may be gone.
+/// The row button may name a Game that is gone, so a failed read gives `None`.
 fn display_name_of_game(state: &AppState, id: u64) -> Option<String> {
     state
         .game_catalogue
@@ -176,6 +254,27 @@ pub async fn delete_game_handler(State(state): State<AppState>, Path(id): Path<u
 }
 
 #[derive(Debug, serde::Deserialize)]
+pub struct SaveGameSettingsForm {
+    #[serde(default)]
+    pub display_name: String,
+    #[serde(flatten)]
+    pub settings: GameSettingsFields,
+}
+
+pub async fn save_game_settings_handler(
+    State(state): State<AppState>,
+    Path(id): Path<u64>,
+    Form(form): Form<SaveGameSettingsForm>,
+) -> Response {
+    let result = form.settings.read().and_then(|settings| {
+        state
+            .game_catalogue
+            .save_game_settings(id, &form.display_name, settings)
+    });
+    game_settings_save_result(result)
+}
+
+#[derive(Debug, serde::Deserialize)]
 pub struct GameModeForm {
     pub narrator_mode: String,
 }
@@ -204,7 +303,7 @@ pub async fn switch_game_mode_handler(
         Ok(mode) => state.game_catalogue.switch_mode(id, mode),
         Err(e) => Err(ApplicationError::validation(e)),
     };
-    config_save_result(game)
+    game_settings_save_result(game)
 }
 
 pub async fn update_game_posture_handler(
@@ -218,7 +317,7 @@ pub async fn update_game_posture_handler(
         (Ok(perspective), Ok(tense)) => state.game_catalogue.set_posture(id, perspective, tense),
         (Err(e), _) | (_, Err(e)) => Err(ApplicationError::validation(e)),
     };
-    config_save_result(result)
+    game_settings_save_result(result)
 }
 
 pub async fn update_game_presets_handler(
@@ -235,12 +334,12 @@ pub async fn update_game_presets_handler(
             form.options_preset_id,
         ),
     );
-    config_save_result(result)
+    game_settings_save_result(result)
 }
 
-/// A saved config answers nothing: the Games panel loads the new value. A refusal
-/// or a failure answers a non-2xx error fragment, which the notice reports.
-fn config_save_result(result: Result<Game, ApplicationError>) -> Response {
+/// A saved setting answers nothing, because the Games panel loads the new value. A refusal
+/// answers a non-2xx error fragment, which the notice reports.
+fn game_settings_save_result(result: Result<Game, ApplicationError>) -> Response {
     match result {
         Ok(_) => ok(""),
         Err(e) => answer_for_error(e, None, AnswerPolicy::EngineText),
@@ -269,8 +368,7 @@ fn posture_controls_html(state: &AppState, game: &Game) -> askama::Result<String
     template.render()
 }
 
-/// The preset libraries the posture picker lists, in
-/// [`GamePostureTemplate::from_game`]'s field order.
+/// The order matches the library parameters of [`GamePostureTemplate::from_game`].
 const PRESET_PICKER_TYPES: [PresetType; 4] = [
     PresetType::System,
     PresetType::Quantifier,

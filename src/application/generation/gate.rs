@@ -8,7 +8,7 @@ use crate::adapters::driven::storage::{Storage, Tx, TxToken};
 use crate::application::errors::ApplicationError;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
-use crate::domain::model::game::{ConfigChange, GameId, NewGame};
+use crate::domain::model::game::{GameSettingsChange, GameId, NewGame};
 use crate::domain::model::agent::Kind;
 use crate::domain::model::change::{EngineKind, GameKind};
 use crate::domain::model::generation::{
@@ -498,12 +498,18 @@ impl GameWriter {
         });
     }
 
-    pub fn save_config(&self, game: GameId, change: &ConfigChange) -> Result<(), ApplicationError> {
+    /// Writes one change of a Game's settings. `DisplayNameAndSettings` also writes the
+    /// Display name. An Autoplay run that holds the Game refuses the write.
+    pub fn save_game_settings(
+        &self,
+        game: GameId,
+        change: &GameSettingsChange,
+    ) -> Result<(), ApplicationError> {
         self.hold(|holders, opener| {
             if matches!(holders.get(&game), Some(Holder::Autoplay { .. })) {
                 return Err(ApplicationError::NotAccepted(NotAccepted::StillThinking));
             }
-            opener.open(game, |tx| tx.set_game_config(change))?;
+            opener.open(game, |tx| tx.set_game_settings(change))?;
             Ok(())
         })
     }

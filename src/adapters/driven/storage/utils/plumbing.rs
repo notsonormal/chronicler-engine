@@ -818,7 +818,7 @@ fn add_message_kind_swipe_state_and_game_docks(conn: &Connection) -> Result<(), 
         exec(conn, "ALTER TABLE games ADD COLUMN failure TEXT")?;
     }
 
-    // The dock is a table of its own, because the config routes write the Game
+    // The dock is a table of its own, because the Game settings routes write the Game
     // record with no busy check.
     exec(
         conn,

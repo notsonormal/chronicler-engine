@@ -312,8 +312,8 @@ YouSwitchOrDeleteASwipe(g) ==
   /\ UNCHANGED <<exists, fresh, active, pointerBy, holder, last, nextJob, nextRun, job, run, pending,
                  cut, cutRuns, late, cfgRun, badAccept, deletedActive>>
 
-\* `GameWriter::save_config` (catalogue.rs `set_posture`, `switch_mode`,
-\* `set_preset_selection`): refused while an Autoplay run holds the Game. On an idle
+\* `GameWriter::save_game_settings` (catalogue.rs `set_posture`, `switch_mode`,
+\* `set_preset_selection`, `save_game_settings`): refused while an Autoplay run holds the Game. On an idle
 \* Game it changes no variable, because the model leaves out the config (SKILL.md, Scope).
 YouChangeTheConfig(g) ==
   /\ "config" \in Env

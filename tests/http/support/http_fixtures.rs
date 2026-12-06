@@ -3,7 +3,7 @@ use std::sync::Arc;
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::dock::DockRecord;
-use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use chronicler_engine::domain::model::message::{Maker, Message, Swipe, SwipeAt};
 use chronicler_engine::domain::model::state::message_types::{MessageKind, MessageType};
 use chronicler_engine::domain::model::state::swipe_state::SwipeState;
@@ -15,7 +15,7 @@ use chronicler_engine::domain::model::settings::{
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
     active_game_of, empty_sqlite_storage, test_connection, tx_token, TestMap, TestPersona,
-    TestWorld,
+    TestPromptPreset, TestWorld,
 };
 
 use crate::support::http_requests::post_form;
@@ -26,6 +26,47 @@ pub fn mock_connection(id: &str, model: &str) -> LlmConnection {
         model: model.into(),
         ..test_connection(id, LlmBackendType::Mock)
     }
+}
+
+pub fn active_game(state: &AppState) -> Game {
+    state
+        .game_catalogue
+        .active_game()
+        .expect("the active Game reads")
+        .expect("a Game is active")
+}
+
+/// Four presets that are neither the presets of either Narrator Mode nor the active Options
+/// preset, so a Game that holds them can only have taken them from a form. Each allows both
+/// Narrator Modes.
+pub fn seed_chosen_presets(state: &AppState) -> PresetSelection {
+    for preset in [
+        TestPromptPreset::system("system_chosen", "Chosen System"),
+        TestPromptPreset::quantifier("quantifier_chosen", "Chosen Quantifier"),
+        TestPromptPreset::impersonate("impersonate_chosen", "Chosen Impersonate"),
+        TestPromptPreset::options("options_chosen", "Chosen Options"),
+    ] {
+        state
+            .prompt_preset_service
+            .save_preset(&preset)
+            .expect("test setup: the chosen preset saves");
+    }
+    PresetSelection::new(
+        "system_chosen",
+        "quantifier_chosen",
+        "impersonate_chosen",
+        "options_chosen",
+    )
+}
+
+/// A System preset named "Novel Only System" that allows only Novel.
+pub fn save_novel_only_system_preset(state: &AppState) {
+    let mut novel_only = TestPromptPreset::system("system_novel_only", "Novel Only System");
+    novel_only.allowed_modes = vec![NarratorMode::Novel];
+    state
+        .prompt_preset_service
+        .save_preset(&novel_only)
+        .expect("test setup: the preset saves");
 }
 
 pub fn story_of_game(state: &AppState, game: GameId) -> Vec<Message> {
@@ -120,6 +161,42 @@ pub fn if_world() -> WorldCard {
         narrative_tense: NarrativeTense::Present,
         ..Default::default()
     }
+}
+
+/// The fields of the Game settings form. An unchecked "Generate options after each
+/// narration" sends no field, as a browser does.
+pub fn game_settings_fields(settings: &GameSettings) -> Vec<(&'static str, String)> {
+    let mut fields = vec![
+        ("narrator_mode", settings.narrator_mode.as_str().to_string()),
+        (
+            "narrative_perspective",
+            settings.narrative_perspective.as_str().to_string(),
+        ),
+        (
+            "narrative_tense",
+            settings.narrative_tense.as_str().to_string(),
+        ),
+        ("system_preset_id", settings.presets.system_id.clone()),
+        (
+            "quantifier_preset_id",
+            settings.presets.quantifier_id.clone(),
+        ),
+        (
+            "impersonate_preset_id",
+            settings.presets.impersonate_id.clone(),
+        ),
+        ("options_preset_id", settings.presets.options_id.clone()),
+    ];
+    if settings.options_always_on {
+        fields.push(("options_always_on", "true".to_string()));
+    }
+    fields
+}
+
+pub fn game_settings_body(display_name: &str, settings: &GameSettings) -> String {
+    let mut fields = vec![("display_name", display_name.to_string())];
+    fields.extend(game_settings_fields(settings));
+    serde_urlencoded::to_string(fields).expect("the Game settings form serializes")
 }
 
 /// Posture fields and the options toggle are appended by callers, so each

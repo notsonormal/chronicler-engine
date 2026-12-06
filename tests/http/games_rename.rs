@@ -74,7 +74,7 @@ async fn test_rename_game_blank_display_name_is_rejected() {
 
     let body = response_body(response).await;
     assert!(
-        body.contains("Display name cannot be empty"),
+        body.contains("The Display name cannot be empty"),
         "Expected the blank-display-name error: {body}"
     );
 

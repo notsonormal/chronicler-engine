@@ -1,7 +1,7 @@
 # Build the Game settings commands
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question

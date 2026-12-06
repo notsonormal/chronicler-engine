@@ -1,7 +1,7 @@
 use chronicler_engine::adapters::driven::storage::{Storage, Tx, TxWrite};
 use chronicler_engine::domain::model::change::{ChangeKind, ChangeVersions};
 use chronicler_engine::domain::model::dock::{DockRecord, OptionsFailure};
-use chronicler_engine::domain::model::game::{ConfigChange, GameId, NewGame};
+use chronicler_engine::domain::model::game::{GameSettingsChange, GameId, NewGame};
 use chronicler_engine::domain::model::message::SwipeAt;
 use chronicler_engine::domain::model::memory_entry::MemoryEntry;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense};
@@ -43,7 +43,7 @@ const ALL_WRITES: [TxWrite; 13] = [
     TxWrite::SetSwipeText,
     TxWrite::SetSwipeState,
     TxWrite::SetGameFailure,
-    TxWrite::SetGameConfig,
+    TxWrite::SetGameSettings,
     TxWrite::PutDock,
     TxWrite::PutOptionsFailure,
     TxWrite::InsertMemoryEntries,
@@ -66,7 +66,7 @@ fn write_case(write: TxWrite) -> WriteCase {
         TxWrite::SetSwipeText => (6, &[ChangeKind::STORY]),
         TxWrite::SetSwipeState => (7, &[ChangeKind::STORY]),
         TxWrite::SetGameFailure => (8, &[ChangeKind::BUSY_STATE]),
-        TxWrite::SetGameConfig => (9, &[ChangeKind::GAMES]),
+        TxWrite::SetGameSettings => (9, &[ChangeKind::GAMES]),
         TxWrite::PutDock => (10, &[ChangeKind::OPTIONS]),
         TxWrite::PutOptionsFailure => (11, &[ChangeKind::OPTIONS]),
         TxWrite::InsertMemoryEntries => (12, &[ChangeKind::STORY]),
@@ -98,8 +98,8 @@ fn commit_alone(storage: &Storage, game: GameId, message: u64, write: TxWrite) {
         TxWrite::SetSwipeText => unit(&|tx| tx.set_swipe_text(at, "edited")),
         TxWrite::SetSwipeState => unit(&|tx| tx.set_swipe_state(at, &dummy_swipe("x").state)),
         TxWrite::SetGameFailure => unit(&|tx| tx.set_game_failure(None)),
-        TxWrite::SetGameConfig => unit(&|tx| {
-            tx.set_game_config(&ConfigChange::Posture {
+        TxWrite::SetGameSettings => unit(&|tx| {
+            tx.set_game_settings(&GameSettingsChange::Posture {
                 perspective: NarrativePerspective::Second,
                 tense: NarrativeTense::Present,
             })
