@@ -33,3 +33,9 @@ Two more passes cut reasons. One pass ran with a brief that forbade it in plain 
 - **known** Option A of this ticket (a full list of deletions in the report) took place in both passes. The coordinator read each list once and found 7 of the 10 restorations.
 - **unknown** Whether ticket 02's pass cut a reason. The coordinator accepted all 10 deletions, and neither review of ticket 02 flagged one.
 - **inferred** A plain prohibition in the brief changed nothing: the ticket 08 rate is close to the ticket 07 rate. This points away from more rule text, toward option B, or toward keeping option A as a fixed step for the coordinator.
+
+## Data point (2026-12-06, Game management ticket 06, coordinator `01a24b6a`)
+
+- **known** The comment fixer (`01a24d76-b109`) had the same "Do NOT delete a comment that states a reason…" line in its brief as ticket 08. It classified 95 comments, deleted 3 and cut one sentence in a rewrite, all in `src/adapters/driven/storage/worlds.rs`. Its DELETED REASONS section quoted the symbol that carries each one (`WorldWriteMode` and its variant docs, the `Result<i64, _>` return type).
+- **known** The coordinator accepted all four (22:27). Neither code reviewer (`01a24d7d-eaa5`, `01a24d7d-eac1`) flagged a deletion. So 0 of 4 were wrong, against about 1 in 5 and 1 in 7 in tickets 07 and 08.
+- **inferred** The sample is too small to show that the fix or the brief line works. Each deletion here was a doc comment that repeats a type's own doc, which is the easy case.

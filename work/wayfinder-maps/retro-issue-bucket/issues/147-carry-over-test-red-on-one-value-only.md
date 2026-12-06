@@ -45,3 +45,18 @@ The rule was in both build briefs, and the tests still had values that could not
 
 - **E. Data that differs by construction.** One test fixture for the Game settings, used by the HTTP tests and the stub server. Each Narrator Mode has its own System, Quantifier and Impersonate presets. The World's Mode, Perspective, Tense and options setting differ from the struct defaults. Then a builder gets values that can fail without a check. The Perspective still needs two steps.
 - **F. One mutation for each asserted value, not for each group.** A brief and the reviewer ask that each value a Then names has its own mutation that fails on that value's assert. This depends on the tool of [23](23-unconditional-mutation-check.md).
+
+## Recurrence (2026-12-06, Game management ticket 06, coordinator `01a24b6a`)
+
+The same gap appeared in an order test, not a carried-over value. The cause was the keys of the test data, and one fixture helper makes the gap by construction.
+
+- **known** The build brief (coordinator, 22:15) named one wrong path: "seed Worlds and Personas so that insertion/read order differs from name order, and make the active Game's World NOT the first by name". The builder (`01a24d6d-63b8`) saw 20.71–20.73 and 25.23 fail first, and ran two hand mutations (no sort; no active-first). Each made a test fail.
+- **known** The document review (`01a24d76-b128`, findings 1 and 2) listed four wrong sources: read order, key order, a case-sensitive order and the first-seeded World. It worked out each Then for each source. Two sources passed every test: in all four tests the keys sorted like the lowercased names (`mid, zulu, alpha`; `test, mist, apple`), and the active Game's World of 20.71 was also the first World seeded.
+- **known** For Personas the key order cannot differ from the name order. `TestPersona::named` (`src/test_support/fixtures.rs:61-63`) makes the key from the name: `name.to_lowercase().replace(' ', "-")`. The doc fixer (`01a24d79-c278`) used explicit keys (`a_zulu`, `z_alpha`), and the code fixer (`01a24d7f-0ced`) moved them into `world_with_key` and `persona_with_key` (`tests/http/support/http_fixtures.rs:156,166`). `TestPersona::named` is unchanged.
+- **known** This time one review round found the whole gap, and the Spec reviewer (`01a24d7d-eac1`) confirmed it with a table of the four wrong sources against each test. The method that worked was "list each wrong source, then work out each Then for each one", done by the reviewer, not the builder.
+- **inferred** A rule in the brief names the wrong paths that the brief writer thought of. Here it named one of four. The builder proved that rule and nothing more.
+
+### Further options from this recurrence
+
+- **G. Fixture helpers that do not derive one field from another.** A helper such as `TestPersona::named` takes the key as its own argument, or makes a key whose order differs from the name order. This is option E for keys.
+- **H. The builder lists the wrong sources.** Before its red run, a builder writes the list of plausible wrong implementations for each Then (as the document review did), and each one gets a mutation. The brief stops listing them.
