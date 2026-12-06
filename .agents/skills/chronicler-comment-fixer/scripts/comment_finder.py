@@ -68,55 +68,43 @@ def _is_source(path: str | Path) -> bool:
     return path.suffix in UNCOMMITTED_EXTENSIONS and not path.name.endswith(".min.js")
 
 
+def _git_lines(*args: str) -> Optional[list[str]]:
+    """The output lines of a git command, or None when git fails."""
+    try:
+        result = subprocess.run(
+            ["git", *args], capture_output=True, text=True, cwd=WORKSPACE_ROOT
+        )
+    except OSError:
+        return None
+    if result.returncode != 0:
+        return None
+    return [line for line in result.stdout.split("\n") if line]
+
+
+def _changed_source_files(diff_base: str) -> list[Path]:
+    """Source files that differ from `diff_base` in the working tree, plus untracked source files."""
+    tracked = _git_lines("diff", "--name-only", "--diff-filter=ACM", diff_base)
+    if tracked is None:
+        return []
+    untracked = _git_lines("ls-files", "--others", "--exclude-standard") or []
+    return [WORKSPACE_ROOT / f for f in tracked + untracked if _is_source(f)]
+
+
 def get_uncommitted_files() -> list[Path]:
     """Get list of uncommitted/new files with relevant extensions."""
-    try:
-        # Staged + unstaged tracked changes
-        result = subprocess.run(
-            ["git", "diff", "--name-only", "--diff-filter=ACM", "HEAD"],
-            capture_output=True,
-            text=True,
-            cwd=WORKSPACE_ROOT
-        )
-        if result.returncode != 0:
-            return []
-        files = []
-        for f in result.stdout.strip().split("\n"):
-            if f and _is_source(f):
-                files.append(WORKSPACE_ROOT / f)
-        # Untracked files (not yet staged)
-        result2 = subprocess.run(
-            ["git", "ls-files", "--others", "--exclude-standard"],
-            capture_output=True,
-            text=True,
-            cwd=WORKSPACE_ROOT
-        )
-        if result2.returncode == 0:
-            for f in result2.stdout.strip().split("\n"):
-                if f and _is_source(f):
-                    files.append(WORKSPACE_ROOT / f)
-        return files
-    except Exception:
-        return []
+    return _changed_source_files("HEAD")
+
+
 def get_branch_files(base_branch: Optional[str] = None) -> list[Path]:
-    """Get list of files changed in current branch vs base branch."""
-    try:
-        branch = base_branch if base_branch else "main"
-        result = subprocess.run(
-            ["git", "diff", "--name-only", "--diff-filter=ACM", branch],
-            capture_output=True,
-            text=True,
-            cwd=WORKSPACE_ROOT
-        )
-        if result.returncode != 0:
-            return []
-        files = []
-        for f in result.stdout.strip().split("\n"):
-            if f and _is_source(f):
-                files.append(WORKSPACE_ROOT / f)
-        return files
-    except Exception:
+    """Source files this branch changed since it left the base branch, committed or not.
+
+    The diff starts at the merge base, not at the base branch's tip: a base
+    that moved on after the branch point would otherwise list its own changes.
+    """
+    merge_base = _git_lines("merge-base", base_branch or "main", "HEAD")
+    if not merge_base:
         return []
+    return _changed_source_files(merge_base[0])
 
 
 def get_all_source_files() -> list[Path]:

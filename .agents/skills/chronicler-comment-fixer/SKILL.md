@@ -23,7 +23,7 @@ python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --patte
 python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --pattern "assets/*.css"
 python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --files src/foo.rs scripts/bar.py
 
-# Mode 4: Files changed on this branch vs main (or a named base)
+# Mode 4: Files changed on this branch since it left main (or a named base), plus uncommitted and untracked files
 python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --branch
 python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --branch develop
 ```

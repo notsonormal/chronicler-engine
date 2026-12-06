@@ -244,12 +244,15 @@ class StepSpec(NamedTuple):
     cmd: str
     needs_nextest: bool = False
     pattern_arg: bool = False
+    names_arg: bool = False
     help: str = ""
     tier: str | None = None
     output: str = "plain"
 
 
 LIB_TEST_TARGET = "lib"
+_PY_TESTS_DISCOVER_CMD = "python -m unittest discover scripts/tests -v"
+_PY_TESTS_NAMED_CMD = "python -m unittest -v"
 
 
 def _fail_flag(args) -> str:
@@ -335,8 +338,14 @@ REGISTRY: dict[str, StepSpec] = {
         StepSpec(
             "py-tests",
             "Running Python tests...",
-            "python -m unittest discover scripts/tests -v",
-            help="Run the Python unit tests under scripts/tests.",
+            _PY_TESTS_DISCOVER_CMD,
+            names_arg=True,
+            help=(
+                "Run the Python unit tests under scripts/tests with unittest. Optional names"
+                " select tests, each a dotted unittest name from the repo root, for example"
+                " `scripts.tests.test_build_slot` or"
+                " `scripts.tests.test_build_slot.SomeTests.test_one`. With no name, every test runs."
+            ),
         ),
         StepSpec(
             "pi-tests",
@@ -563,6 +572,17 @@ def parse_args(argv=None):
                     f" lib unit tests (`{LIB_TEST_TARGET}`). Default: every test binary."
                 ),
             )
+        if spec.names_arg:
+            step_parser.add_argument(
+                "test_names",
+                nargs="*",
+                metavar="NAME",
+                help=(
+                    "Run only these tests with unittest. Each is a dotted name from the"
+                    " repo root: a module (scripts.tests.test_build_slot), a class or a"
+                    " test method. Default: every test."
+                ),
+            )
         if spec.name == "run":
             # REMAINDER keeps the leading `--`; _strip_passthrough drops it.
             step_parser.add_argument(
@@ -690,7 +710,10 @@ def _step_command(
     pattern: str | None = None,
     extra: list[str] | None = None,
     test_target: str | None = None,
+    test_names: list[str] | None = None,
 ) -> str:
+    if spec.names_arg and test_names:
+        return " ".join([_PY_TESTS_NAMED_CMD, *(shlex.quote(name) for name in test_names)])
     if spec.pattern_arg:
         target_flags = _test_target_flags(test_target)
         cmd = f"{spec.cmd}{target_flags} {shlex.quote(pattern)}"
@@ -1197,6 +1220,7 @@ def _step_plan(args) -> list[Step]:
         getattr(args, "pattern", None),
         _step_extra_args(spec, args),
         getattr(args, "test_target", None),
+        getattr(args, "test_names", None),
     )
     step = _spec_step(spec.name, args, cmd=command)
     if spec.name == "clippy":
