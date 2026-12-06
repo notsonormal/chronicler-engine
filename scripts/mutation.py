@@ -27,11 +27,16 @@ and does not take the build slot.
 
 A run works in the ``mutants`` worktree (``scripts/mutation_worktree.py``), checked out at the
 run's commit. The run record names that commit, and the caller's HEAD when it is a snapshot.
-Every cargo build and test call takes the machine-wide build slot (``scripts/build_slot.py``)
-through a ``cargo`` shim, so a run never overlaps another build. A slot wait counts against the
-mutant timeout, which is why the timeout is long. The run records live outside the checkout
-(``scripts/mutation_runs.py``). The standing exclusions and the accepted survivors are in
-``.config/mutation.toml`` of the checkout this script lives in (``scripts/mutation_config.py``).
+Every cargo build call takes the machine-wide build slot (``scripts/build_slot.py``) through a
+``cargo`` shim, so a run never compiles at the same time as another build. Each call joins the end
+of the slot's line, so a build that already waits goes before the run's next mutant. The test run
+of a mutant takes no slot: it runs the binaries of its build and cannot compile (``cargo_shim``). A
+test run with no build before it runs whole under the slot. A slot wait counts against the
+mutant timeout, which is why the timeout is long. Only the run uses its worktree's target dir,
+one mutant after the other, so nothing can relink a binary under a test run. The run records live
+outside the checkout (``scripts/mutation_runs.py``). The standing exclusions and the accepted
+survivors are in ``.config/mutation.toml`` of the checkout this script lives in
+(``scripts/mutation_config.py``).
 
 Run standalone, ``python scripts/mutation.py`` takes the checkout of the working directory as the
 caller. Only ``build.py`` adds the lld linker variable, so set it yourself in that case.
@@ -55,6 +60,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_slot  # noqa: E402
+import nextest_reuse  # noqa: E402
 import target_dir  # noqa: E402
 import target_seed  # noqa: E402
 from mutation_config import ConfigError, MutationConfig, Mutant, load_config, mutant_name_regex  # noqa: E402
@@ -91,7 +97,8 @@ from mutation_worktree import (  # noqa: E402
 SCRIPT_CHECKOUT = Path(__file__).resolve().parents[1]
 # HEAD makes a forgotten --base give "No run" instead of a run over a whole branch.
 DEFAULT_BASE = "HEAD"
-TEST_TARGETS = ("--lib", "--test=storage", "--test=bootstrap", "--test=http", "--test=llm")
+# The llm binary is left out: its tests call a real provider and are ignored, so it catches no mutant.
+TEST_TARGETS = ("--lib", "--test=storage", "--test=bootstrap", "--test=http")
 MUTANT_TIMEOUT_SECS = 1800
 SLOT_WAIT_SECS = 7200
 STOP_GRACE_SECS = 60
@@ -99,10 +106,12 @@ STOP_GRACE_SECS = 60
 REAL_CARGO_ENV = "CHRONICLER_MUTANTS_REAL_CARGO"
 CARGO_LOG_ENV = "CHRONICLER_MUTANTS_CARGO_LOG"
 RUN_LABEL_ENV = "CHRONICLER_MUTANTS_RUN"
+BINARIES_METADATA_ENV = "CHRONICLER_MUTANTS_BINARIES_METADATA"
 _UNSLOTTED_CARGO = {"metadata", "mutants", "locate-project", "--version", "-V", "version", "fmt"}
 _STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
 CARGO_LOG_FILE = "cargo.log"
+BINARIES_METADATA_FILE = "nextest-binaries.json"
 DIFF_FILE = "changes.diff"
 COMMAND_FILE = "command.json"
 
@@ -128,11 +137,7 @@ class Snapshot:
 
 
 def snapshot_commit(caller: Path) -> Snapshot:
-    """No ref names the commit: the run's worktree HEAD keeps it from git's garbage collection.
-
-    It stages into a copy of the caller's index, so the caller's index, refs and HEAD stay as they were.
-    A clean tree gives ``Snapshot(head, head)``.
-    """
+    """No ref names the commit: the run's worktree HEAD keeps it from git's garbage collection."""
     if git(caller, "ls-files", "-u").strip():
         raise MutationError("the working tree has unmerged files; finish the merge first")
     head = git(caller, "rev-parse", "HEAD").strip()
@@ -266,6 +271,7 @@ def run_environment(run_dir: Path, record: RunRecord, linker_env: dict) -> dict:
             build_slot.WAIT_ENV: str(SLOT_WAIT_SECS),
             REAL_CARGO_ENV: real_cargo,
             CARGO_LOG_ENV: str(run_dir / CARGO_LOG_FILE),
+            BINARIES_METADATA_ENV: str(run_dir / BINARIES_METADATA_FILE),
             RUN_LABEL_ENV: record.run_id,
         }
     )
@@ -277,7 +283,21 @@ def on_stop_signals(handler) -> None:
         signal.signal(sig, handler)
 
 
+def _run_child(cmd: list[str], capture: bool = False) -> tuple[int, str]:
+    """The exit code as a shell gives it, and the stdout when ``capture`` is set."""
+    child = subprocess.Popen(cmd, stdout=subprocess.PIPE if capture else None, text=True)
+    on_stop_signals(lambda signum, _frame: child.send_signal(signum))
+    stdout, _ = child.communicate()
+    rc = child.returncode
+    return (rc if rc >= 0 else 128 - rc), stdout or ""
+
+
 def cargo_shim(args: list[str]) -> int:
+    """cargo-mutants builds a mutant with ``nextest run --no-run`` and tests it with ``nextest run``.
+
+    The build becomes ``nextest list`` under the build slot, and its binaries metadata goes to a
+    file of the run. The test run reuses that file outside the slot, so it never compiles.
+    """
     real = os.environ[REAL_CARGO_ENV]
     if not args or args[0] in _UNSLOTTED_CARGO:
         os.execv(real, [real, *args])
@@ -287,15 +307,50 @@ def cargo_shim(args: list[str]) -> int:
         with log_path.open("a") as fh:
             fh.write(f"{time.strftime('%F %T')} pid={os.getpid()} {message}\n")
 
+    if args[:2] == ["nextest", "run"]:
+        metadata = Path(os.environ[BINARIES_METADATA_ENV])
+        if nextest_reuse.NO_RUN in args:
+            return _build_test_binaries(real, args, metadata, log)
+        return _run_test_binaries(real, args, metadata, log)
+    return _slotted(real, args, args, log)[0]
+
+
+def _slotted(real: str, cmd_args: list[str], display_args: list[str], log, capture: bool = False) -> tuple[int, str]:
     label = f"mutants {os.environ.get(RUN_LABEL_ENV, '')}".strip()
     start = time.monotonic()
     with build_slot.hold(label, echo=lambda m: log("slot: " + m)) as acquired:
         waited = time.monotonic() - start
-        child = subprocess.Popen([real, *args])
-        on_stop_signals(lambda signum, _frame: child.send_signal(signum))
-        rc = child.wait()
-        log(f"slot={acquired} wait={waited:.1f}s run={time.monotonic() - start - waited:.1f}s rc={rc} {' '.join(args)[:140]}")
-    return rc if rc >= 0 else 128 - rc
+        rc, stdout = _run_child([real, *cmd_args], capture)
+        log(f"slot={acquired} wait={waited:.1f}s run={time.monotonic() - start - waited:.1f}s rc={rc} {' '.join(display_args)[:140]}")
+    return rc, stdout
+
+
+def _build_test_binaries(real: str, args: list[str], metadata: Path, log) -> int:
+    """The metadata file of the last mutant goes first, so a failed build leaves no file to test."""
+    metadata.unlink(missing_ok=True)
+    build_args, _ = nextest_reuse.split_run_args(args[2:])
+    rc, stdout = _slotted(real, nextest_reuse.list_binaries_args(build_args), args, log, capture=True)
+    found, rest = nextest_reuse.split_list_output(stdout)
+    if rest:
+        print(rest, flush=True)
+    if rc == 0 and found is None:
+        log("ERROR: the build printed no binaries metadata; the mutant counts as unviable.")
+        return 1
+    if found is not None:
+        metadata.write_text(found)
+    return rc
+
+
+def _run_test_binaries(real: str, args: list[str], metadata: Path, log) -> int:
+    if not metadata.is_file():
+        log(f"WARN: no binaries metadata at {metadata}; the test run builds and runs whole under the slot.")
+        return _slotted(real, args, args, log)[0]
+    _, run_args = nextest_reuse.split_run_args(args[2:])
+    log(f"test run starts outside the slot; {build_slot.describe_status()}")
+    start = time.monotonic()
+    rc, _ = _run_child([real, *nextest_reuse.reuse_run_args(run_args, metadata)])
+    log(f"slot=outside run={time.monotonic() - start:.1f}s rc={rc} {' '.join(args)[:140]}")
+    return rc
 
 
 def _new_run_id(form: str) -> str:
@@ -336,8 +391,6 @@ def _spawn_runner(run_dir: Path, store: RunStore, record: RunRecord, lock_fd: in
 
 @dataclass(frozen=True)
 class Scope:
-    """What the caller asked to test: the commit, and for the changed form the changes since the base."""
-
     form: str
     commit: str
     snapshot_parent: str | None
@@ -345,7 +398,6 @@ class Scope:
 
 
 def resolve_scope(args, caller: Path, config: MutationConfig, echo) -> Scope | None:
-    """``None`` when there is nothing to test; the reason is echoed."""
     form = FORM_ALL if args.all else FORM_CHANGED
     snapshot_parent = None
     if args.commit is None:

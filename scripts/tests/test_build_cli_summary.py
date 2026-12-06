@@ -64,8 +64,8 @@ class JsonOutputTests(unittest.TestCase):
             "cargo build --bin chronicler_engine": (
                 "cargo build --message-format json --bin chronicler_engine"
             ),
-            "cargo nextest run -E 'x' --fail-fast": (
-                "cargo nextest run --cargo-message-format json -E 'x' --fail-fast"
+            "cargo nextest list --list-type binaries-only --lib": (
+                "cargo nextest list --cargo-message-format json --list-type binaries-only --lib"
             ),
             "cargo llvm-cov nextest --no-report": (
                 "cargo llvm-cov nextest --cargo-message-format json --no-report"
@@ -79,6 +79,8 @@ class JsonOutputTests(unittest.TestCase):
         for cmd in (
             "cargo fmt --check -- -l",
             "cargo llvm-cov report --json",
+            # nextest refuses cargo options next to the reuse of a build.
+            "cargo nextest run --binaries-metadata m.json -E 'x'",
             "python scripts/validate_docs.py",
         ):
             with self.subTest(cmd=cmd):
@@ -183,12 +185,12 @@ class RunStepReadsOutputTests(unittest.TestCase):
         with fake_subprocess(), mock.patch.object(
             build, "both_print", side_effect=lambda msg="": printed.append(msg)
         ):
-            build._run_command("cargo nextest run -E 'x'", {})
+            build._run_command("cargo nextest list --lib", {})
             build._run_command("cargo fmt", {})
         self.assertEqual(
             printed,
             [
-                "$ cargo nextest run --cargo-message-format json -E 'x'",
+                "$ cargo nextest list --cargo-message-format json --lib",
                 "$ cargo fmt",
             ],
         )
@@ -273,7 +275,11 @@ class TestTimingReportTests(unittest.TestCase):
             junit_path=junit_path(),
         ), mock.patch.object(build, "both_print", side_effect=lambda msg="": printed.append(msg)):
             build._run_step(step, ctx)
-        self.assertIn("$ cargo nextest run --cargo-message-format json  (with --test-timings)", printed)
+        self.assertIn(
+            f"$ cargo nextest run --binaries-metadata {build._binaries_metadata_path('default')}"
+            "  (with --test-timings)",
+            printed,
+        )
         self.assertIn("  Slowest tests (of 5 measured, top 30):", printed)
         slowest = printed[printed.index("  Slowest tests (of 5 measured, top 30):") + 1]
         self.assertTrue(slowest.endswith("s  probe t::times_out"), slowest)

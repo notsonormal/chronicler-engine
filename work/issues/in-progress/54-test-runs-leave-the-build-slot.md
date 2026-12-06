@@ -24,3 +24,21 @@ Only compile and link steps take the machine-wide build slot (`scripts/build_slo
 
 - A test run of `build.py integration` and of a mutant runs while another checkout holds the slot (proof: a log or `cargo.log` line with the slot held elsewhere and the test run going on).
 - `python build.py --no-browser` passes, and a small `python build.py mutants start --all --function <name>` run ends with its normal results.
+
+## Answer
+
+Done on branch `test-runs-leave-slot`, commit `e312467a` (2026-12-06).
+
+Design:
+
+- A nextest step of `build.py` and a mutant's build run `cargo nextest list --list-type binaries-only --message-format json` under the build slot. The command compiles the test binaries and prints their binaries metadata. The test run is `cargo nextest run --binaries-metadata <file>` outside the slot. Known from a probe and from `--help` of nextest 0.9.146: with that option nextest calls no cargo build, even after a source edit, and it refuses the cargo options. `scripts/nextest_reuse.py` sends the cargo options to the build and the other arguments to the run. An archive was not chosen, because it copies every binary for each run.
+- The mutation run's `cargo` shim turns `nextest run --no-run` into the build above and writes the metadata to `nextest-binaries.json` in the run folder. It turns `nextest run` into the reuse run. A build removes the old file first. A test run with no file refuses to start and logs an `ERROR` line.
+- JUnit report: nextest 0.9.146 has no option or variable that moves its store per run (known: `--help` and the strings of the binary). So the report path stays, and a new checkout lock (`scripts/checkout_lock.py`, one `flock` per target dir) keeps the cargo steps of one checkout apart until each test run ends. The lock is needed for a second reason: a build of the same checkout would relink the binaries that a running test starts. Two worktrees do not wait on each other. A coverage step stays whole under the slot, because `cargo llvm-cov` couples its build and run.
+- CPU: not measured. `ENVIRONMENT.md` says the slowdown of an overlapping compile is inferred and accepted.
+
+Proof, 2026-12-06:
+
+- `build.py integration` (log `logs/build_20261206_123757_1237660.log` in the worktree): a helper took the slot at 12:38:49, right after the line `$ cargo nextest run --binaries-metadata ...`. While `--status` reported `held by 'proof-holder (issue 54)'`, the run ended at 12:39:22 with `920 tests run: 920 passed, 3 skipped`.
+- Mutation run `20261206-124202-all` (`--all --file src/domain/model/memory_entry.rs --function MemoryEntries::shown_before`): the helper held the slot from each `test run starts outside the slot` line of `cargo.log` to the `slot=outside` line (12:42:57–12:43:33, 12:43:54–12:44:01, 12:44:19–12:44:27). The run ended `finished`: 4 caught, 0 missed.
+- `python build.py --no-browser` passed (`logs/build_20261206_124004_1246827.log`), and `python build.py browser` passed, 44 tests.
+

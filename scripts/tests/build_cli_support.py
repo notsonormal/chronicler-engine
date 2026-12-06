@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import build
+from nextest_support import DEFAULT_BUILD_ANSWER
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "build_output"
 
@@ -66,11 +67,24 @@ def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
     return build.Ctx(gate_args(**args), env, [])
 
 
-def fake_subprocess(stdout="", stderr="", rc=0, junit=None, junit_path=None):
+def fake_subprocess(stdout="", stderr="", rc=0, junit=None, junit_path=None, build_answer=None, calls=None):
+    """The answer of a nextest step's build (``cargo nextest list``) is ``build_answer``, a
+    ``CompletedProcess``-like (rc, stdout, stderr) triple; by default a green build that prints the
+    binaries metadata. Every other command gets ``stdout``, ``stderr`` and ``rc``; a command run with
+    its streams merged gets both in its stdout, as the real ``subprocess.run`` gives it. ``calls``
+    collects each command."""
+
     def run(cmd, **kwargs):
+        if calls is not None:
+            calls.append(cmd)
+        if "cargo nextest list" in cmd:
+            build_rc, build_stdout, build_stderr = build_answer or DEFAULT_BUILD_ANSWER
+            return subprocess.CompletedProcess(cmd, build_rc, build_stdout, build_stderr)
         if junit is not None:
             junit_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(FIXTURES / junit, junit_path)
+        if kwargs.get("stderr") == subprocess.STDOUT:
+            return subprocess.CompletedProcess(cmd, rc, stdout + stderr, None)
         return subprocess.CompletedProcess(cmd, rc, stdout, stderr)
 
     return mock.patch.object(build.subprocess, "run", side_effect=run)
