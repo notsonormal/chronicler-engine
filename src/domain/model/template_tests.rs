@@ -56,42 +56,25 @@ fn system_preset_writing_style_renders_coherently_for_all_voices() {
     assert!(second_present.contains("present tense narrative prose"));
 }
 
+/// One line names the person and the tense: a second line that names them
+/// again, in other words, gave the model two rules to reconcile.
 #[test]
-fn impersonate_preset_writing_style_renders_coherently_for_all_voices() {
-    let preset = load_impersonate_preset_seed_json();
-    let writing_style = preset
-        .writing_style
-        .expect("impersonate preset has writing_style");
-
-    let third_past = make_vars("third", "past").render(&writing_style);
-    assert!(third_past.contains("third-person perspective as Julian"));
-    assert!(third_past.contains("past tense"));
-
-    let second_past = make_vars("second", "past").render(&writing_style);
-    assert!(second_past.contains("second-person perspective as Julian"));
-    assert!(second_past.contains("past tense"));
-
-    let third_present = make_vars("third", "present").render(&writing_style);
-    assert!(third_present.contains("third-person perspective as Julian"));
-    assert!(third_present.contains("present tense"));
-
-    let second_present = make_vars("second", "present").render(&writing_style);
-    assert!(second_present.contains("second-person perspective as Julian"));
-    assert!(second_present.contains("present tense"));
-}
-
-#[test]
-fn impersonate_preset_instructions_render_coherent_perspective_and_tense() {
+fn impersonate_preset_names_the_perspective_and_tense_once() {
     let preset = load_impersonate_preset_seed_json();
     let instructions = preset
         .instructions
         .expect("impersonate preset has instructions");
+    let writing_style = preset
+        .writing_style
+        .expect("impersonate preset has writing_style");
 
-    let third_past = make_vars("third", "past").render(&instructions);
-    assert!(third_past.contains("third person for speech and internal thought"));
-    assert!(third_past.contains("in past tense"));
-
-    let second_present = make_vars("second", "present").render(&instructions);
-    assert!(second_present.contains("second person for speech and internal thought"));
-    assert!(second_present.contains("in present tense"));
+    for (perspective, tense) in [("third", "past"), ("second", "present")] {
+        let vars = make_vars(perspective, tense);
+        assert!(vars.render(&instructions).contains(&format!(
+            "Write in {perspective} person and {tense} tense, as the story does."
+        )));
+        let style = vars.render(&writing_style);
+        assert!(!style.contains(perspective), "writing_style names the perspective: {style}");
+        assert!(!style.contains(tense), "writing_style names the tense: {style}");
+    }
 }
