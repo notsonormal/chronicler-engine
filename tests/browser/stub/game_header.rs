@@ -191,7 +191,7 @@ async fn check_a_send_after_a_switch_from_this_page_gets_the_game_refusal_and_ke
         .click(None)
         .await
         .unwrap();
-    let switch = r#"button[hx-post="/games/2/switch"]"#;
+    let switch = r#".games-list button[hx-post="/games/2/switch"]"#;
     wait_until_visible(&page, switch, Duration::from_secs(5)).await;
     stop_page_timer(&page).await;
     hold_screen_loads(&page).await;
@@ -199,7 +199,7 @@ async fn check_a_send_after_a_switch_from_this_page_gets_the_game_refusal_and_ke
     page.evaluate::<(), ()>(
         r#"() => {
             document.getElementById('command-input').value = 'look around';
-            document.querySelector('button[hx-post="/games/2/switch"]').click();
+            document.querySelector('.games-list button[hx-post="/games/2/switch"]').click();
         }"#,
         None,
     )

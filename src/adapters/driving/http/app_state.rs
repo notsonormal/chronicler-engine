@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use askama::Template;
 
-use crate::adapters::driving::http::builders::headers::{failure_banner_html, header_fragment_html};
+use crate::adapters::driving::http::builders::headers::failure_banner_html;
 use crate::adapters::driving::http::templates::{
     LlmMessageRecordTemplate, LlmMessagesTemplate, NarrationLogTemplate, OptionsDockTemplate,
     VisualSidebarTemplate,
@@ -79,17 +79,6 @@ impl AppState {
 
     fn template_failure_context(name: &str, e: impl std::fmt::Display) -> String {
         format!("Failed to render {name}: {e}")
-    }
-
-    pub fn render_header(&self, game_id: GameId) -> Result<String> {
-        let game_name = self
-            .game_view_query
-            .game_display_name(game_id)
-            .unwrap_or_else(|error| {
-                tracing::warn!("header: the game name could not be read: {error}");
-                "Unknown".to_string()
-            });
-        header_fragment_html(game_name)
     }
 
     pub fn render_failure_banner(&self) -> Result<String> {

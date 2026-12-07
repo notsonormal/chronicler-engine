@@ -235,6 +235,13 @@ impl NarrativePerspective {
         }
     }
 
+    pub fn display_label(&self) -> &'static str {
+        match self {
+            Self::Second => "Second person",
+            Self::Third => "Third person",
+        }
+    }
+
     pub fn parse_or_default(s: &str) -> Self {
         Self::from_str(s).unwrap_or_else(|e| {
             tracing::warn!("Invalid narrative perspective '{s}', falling back to Third: {e}");
@@ -270,6 +277,13 @@ impl NarrativeTense {
         match self {
             Self::Present => "present",
             Self::Past => "past",
+        }
+    }
+
+    pub fn display_label(&self) -> &'static str {
+        match self {
+            Self::Present => "Present",
+            Self::Past => "Past",
         }
     }
 
@@ -462,7 +476,6 @@ pub struct AppSettings {
     pub active_options_prompt_preset_id: String,
 }
 
-/// Why `AppSettings::remove_connection` refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RemoveConnectionError {
     /// No stored Connection has the id.
@@ -492,8 +505,7 @@ struct ConnectionSlot {
 /// empty optional slot both name it.
 const NARRATION_SLOT_FIELD: &str = "narration_connection_id";
 
-/// The one table of the Connection slots. `PresetType` is the slot key
-/// (`AppSettings::connection_for`); the Python scripts read the same four fields
+/// The Python scripts read the same four fields
 /// (`scripts/validate_data.py`, `scripts/trial.py`).
 const CONNECTION_SLOTS: [ConnectionSlot; 4] = [
     ConnectionSlot {
@@ -562,8 +574,7 @@ impl Default for AppSettings {
 }
 
 impl AppSettings {
-    /// The id the active slot for `preset_type` holds in `mode`. Options presets
-    /// are mode-agnostic, so `mode` is ignored for [`PresetType::Options`].
+    /// Options presets are mode-agnostic, so `mode` is ignored for [`PresetType::Options`].
     pub fn active_preset_id(&self, preset_type: PresetType, mode: NarratorMode) -> &str {
         if !preset_type.is_mode_tagged() {
             return &self.active_options_prompt_preset_id;
@@ -574,8 +585,7 @@ impl AppSettings {
             .unwrap_or_else(|| settings_defaults::default_preset_id(preset_type, mode))
     }
 
-    /// Points `preset_type`'s active slot in `mode` at `id`. Options presets are
-    /// mode-agnostic, so they write the settings-level default instead.
+    /// Options presets are mode-agnostic, so they write the settings-level default instead.
     pub fn set_active_preset(&mut self, preset_type: PresetType, mode: NarratorMode, id: String) {
         if !preset_type.is_mode_tagged() {
             self.active_options_prompt_preset_id = id;
@@ -603,8 +613,6 @@ impl AppSettings {
         })
     }
 
-    /// The slot that serves `preset_type`: its own field and id, or the Narration
-    /// slot while an optional slot is empty.
     fn slot_reference(&self, preset_type: PresetType) -> (&'static str, &str) {
         CONNECTION_SLOTS
             .iter()

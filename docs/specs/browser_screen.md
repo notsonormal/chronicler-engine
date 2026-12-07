@@ -505,7 +505,7 @@ And no other element holds an error slot
 Given the stub renders each tab
 When the client loads each tab that holds a control that opens the edit dialog
 Then each such control has an id
-And no two of them share an id
+And no two controls on the page share an id. The Game menu shows on every tab, so each of its items is one control.
 ```
 
 #### Scenario 44.47: An ask that gets no answer shows the Unreachable banner, and the next answer clears it

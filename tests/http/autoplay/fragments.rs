@@ -254,15 +254,19 @@ async fn test_the_games_fragment_marks_a_game_that_a_run_holds() {
     let (app, state, storage) = app_with_script(Arc::clone(&model));
     let game_a = active_game_of(&state);
     let name_a = state
-        .game_view_query
-        .game_display_name(game_a)
-        .expect("Game A reads back");
+        .game_catalogue
+        .game(game_a)
+        .expect("read Game A")
+        .expect("Game A exists")
+        .display_name;
     let pause_a = pause_before_first_job(&app, &state, game_a).await;
     let game_b = create_game_from(&app, &state, &storage, game_a, "test").await;
     let name_b = state
-        .game_view_query
-        .game_display_name(game_b)
-        .expect("Game B reads back");
+        .game_catalogue
+        .game(game_b)
+        .expect("read Game B")
+        .expect("Game B exists")
+        .display_name;
     assert_ne!(name_a, name_b, "the two Games have distinct names");
 
     let panel = fetch_part(&app, "games").await;

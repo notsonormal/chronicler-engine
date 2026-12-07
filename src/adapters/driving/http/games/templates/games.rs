@@ -3,6 +3,8 @@
 use askama::Template;
 use crate::domain::model::world::WorldCard;
 
+pub const RESET_CONFIRMATION: &str = "Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept.";
+
 pub struct GameRowView {
     pub id: u64,
     pub display_name: String,
@@ -51,7 +53,7 @@ impl GamesPagerView {
         </div>
         <div class="game-actions">
             {{ settings_buttons(game.id) }}
-            <button class="btn-reset-small" hx-post="/reset" hx-confirm="Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept." hx-swap="none" title="Reset game" aria-label="Reset game"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg></button>
+            <button class="btn-reset-small" data-shows-game-tab hx-post="/reset" hx-confirm="{{ RESET_CONFIRMATION }}" hx-swap="none" title="Reset game" aria-label="Reset game"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg></button>
         </div>
     </div>
     {% when None %}
@@ -81,7 +83,7 @@ impl GamesPagerView {
             <span class="persona-badge">{{ game.persona_name }}</span>{{ run_badge(game.run_held) }}
             <div class="game-actions">
                 {{ settings_buttons(game.id) }}
-                <button class="btn-primary" hx-post="/games/{{ game.id }}/switch" hx-swap="none">Switch</button>
+                <button class="btn-primary" data-shows-game-tab hx-post="/games/{{ game.id }}/switch" hx-swap="none">Switch</button>
                 <button class="btn-danger" hx-post="/games/{{ game.id }}/delete" hx-swap="none" hx-confirm="Delete this game? This cannot be undone.">Delete</button>
             </div>
         </div>

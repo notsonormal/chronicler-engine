@@ -141,6 +141,15 @@ impl StubGamesHandle {
             .settings_saves_refused = refused;
     }
 
+    /// A switch answers 409, as when a Job holds the active Game.
+    pub fn set_switches_refused(&self, refused: bool) {
+        self.state
+            .games
+            .lock()
+            .expect("stub games lock poisoned")
+            .switches_refused = refused;
+    }
+
     /// The saved Games are `count` Games named "Saga 01", "Saga 02", ..., listed in
     /// that order. The `games` number moves.
     pub fn set_saved_games(&self, count: u64) {

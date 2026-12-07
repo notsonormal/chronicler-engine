@@ -178,6 +178,16 @@ async fn open_tab(page: &playwright_rs::Page, tab: &str, gate_target: &str) {
         .expect_settled(tab);
 }
 
+/// The `data-tab` of the active tab.
+pub async fn active_tab(page: &playwright_rs::Page) -> String {
+    page.evaluate::<(), String>(
+        "() => document.querySelector('.tab.active').dataset.tab",
+        None,
+    )
+    .await
+    .unwrap()
+}
+
 pub async fn open_worlds_tab(page: &playwright_rs::Page) {
     open_tab(page, "worlds", ".worlds-panel").await;
     wait_for_element_children(page, "#worlds-tab .world-item", 1).await;

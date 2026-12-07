@@ -231,14 +231,6 @@ impl GameViewQuery {
         self.busy(game_id).is_some_and(|busy| busy.is_autoplay())
     }
 
-    pub fn game_display_name(&self, game_id: GameId) -> Result<String, ApplicationError> {
-        let storage = &self.storage;
-        match storage.get_game(game_id.0)? {
-            Some(g) => Ok(g.display_name),
-            None => Ok("Unknown".to_string()),
-        }
-    }
-
     pub fn list_latest_llm_messages(
         &self,
         limit: usize,

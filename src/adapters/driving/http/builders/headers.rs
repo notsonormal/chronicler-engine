@@ -1,14 +1,10 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
-use askama::Template;
-
-use crate::adapters::driving::http::templates::HeaderTemplate;
 use crate::adapters::driving::http::utils::error::{error_disclosure, raw_error_detail};
 use crate::adapters::driving::http::utils::response::html_escape;
 use crate::adapters::driving::http::view_models::SafeHtml;
 use crate::application::games::view_query::RoleHealth;
 use crate::domain::model::agent::Role;
-use crate::error::{EngineError, Result};
 
 /// Options, Trigger and Memory have no Settings row, so their health appears only in the
 /// failure banner.
@@ -148,15 +144,6 @@ pub fn connections_degraded_marker(degraded: bool) -> String {
         .to_string()
 }
 
-/// The header part holds the game name only. The engine-wide failure banner and
-/// the Settings role-health cells are parts of their own.
-pub fn header_fragment_html(game_name: String) -> Result<String> {
-    HeaderTemplate { game_name }
-        .render()
-        .map_err(|e| EngineError::Template(e.to_string()))
-}
-
-/// The engine-wide failure banner: empty while every role is healthy.
 pub fn failure_banner_html(roles: &[RoleHealth]) -> String {
     let degraded: Vec<&RoleHealth> = roles.iter().filter(|r| r.last_error.is_some()).collect();
     if degraded.is_empty() {

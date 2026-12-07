@@ -444,9 +444,7 @@ async fn check_an_opener_keeps_its_id_through_a_load_that_removes_a_row_above_it
     );
 }
 
-/// The Rename control opens the Game settings form of the saved Game 2. Before it
-/// types, the script records what the dialog showed when it opened, for
-/// `RENAME_OPENED_WITH_THE_NAME_SELECTED`.
+/// Records what the dialog showed when it opened, for `RENAME_OPENED_WITH_THE_NAME_SELECTED`.
 pub(super) const OPEN_RENAME: &str = concat!(
     "async () => {",
     after_settle!(),
@@ -488,10 +486,8 @@ pub(super) const RENAME_IS_INTACT: &str = r#"() => {
     return '';
 }"#;
 
-/// Presses Save in the Game settings dialog, and returns once the request has ended and
-/// every ask and load that followed has settled. The wait for a macrotask lets the
-/// page's own `afterRequest` listener run first: it sits on the body, and this
-/// listener sits on the form.
+/// The wait for a macrotask lets the page's own `afterRequest` listener run first: it sits on
+/// the body, and this listener sits on the form.
 const SAVE_RENAME: &str = r#"async () => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     const ended = new Promise((resolve) =>
@@ -508,7 +504,7 @@ pub(super) const OPEN_NEW_GAME: &str = concat!(
     after_settle!(),
     r#"
     await afterSettle(() =>
-        document.querySelector('button[hx-get="/fragment/games/new"]').click());
+        document.getElementById('game-new-open').click());
     const name = document.getElementById('game-settings-name');
     const world = document.getElementById('game-settings-world');
     const persona = document.getElementById('game-settings-persona');
@@ -668,15 +664,13 @@ const OPEN_NEW_GAME_WITHOUT_CHOOSING: &str = concat!(
     after_settle!(),
     r#"
     await afterSettle(() =>
-        document.querySelector('button[hx-get="/fragment/games/new"]').click());
+        document.getElementById('game-new-open').click());
     return document.getElementById('game-settings-world') ? '' : 'the dialog did not open with the New Game form';
 }"#
 );
 
-/// Changes what the player can change besides the name: the Narrator Mode, which also
-/// switches the Perspective and the Mode presets, then a Quantifier preset and the
-/// Options preset. The Game 2 of the stub is in Novel mode with the Options preset
-/// `options_two`.
+/// The Narrator Mode change also switches the Perspective and the Mode presets. The Game 2 of
+/// the stub is in Novel mode with the Options preset `options_two`.
 const CHANGE_MODE_AND_PRESETS_IN_THE_FORM: &str = r#"() => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     const choose = (name, value) => {

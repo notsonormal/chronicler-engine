@@ -13,15 +13,6 @@ use crate::adapters::driving::http::view_models::{
 };
 use crate::adapters::driving::http::utils::view_models::{markdown_to_html, ImagesShown};
 
-#[derive(Template)]
-#[template(
-    source = r##"<span class="game-title">Chronicler Engine</span><span class="game-name">{{ game_name }}</span>"##,
-    ext = "html"
-)]
-pub struct HeaderTemplate {
-    pub game_name: String,
-}
-
 // Edit is the last button of an entry's actions, at the right edge: Delete and
 // Retrigger exist on the last entry only, and a new entry must not move the Edit
 // button of the entry before it.

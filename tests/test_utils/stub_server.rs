@@ -18,9 +18,7 @@ use chronicler_engine::domain::model::change::{
     ActiveGameVersions, ChangeKind, ChangeVersions, EngineKind, GameKind, GameVersions,
 };
 use chronicler_engine::domain::model::game::GameId;
-use chronicler_engine::adapters::driving::http::builders::headers::{
-    failure_banner_html, header_fragment_html,
-};
+use chronicler_engine::adapters::driving::http::builders::headers::failure_banner_html;
 use chronicler_engine::adapters::driving::http::builders::presets::{
     preset_edit_form_html, preset_view_form_html,
 };
@@ -34,10 +32,6 @@ use chronicler_engine::adapters::driving::http::games::templates::game_settings:
     GameSettingsFormKind, GameSettingsFormTemplate, PersonaChoiceView, PresetLibraries,
     WorldChoiceView,
 };
-use chronicler_engine::adapters::driving::http::games::templates::games::{
-    GameRowView, GamesPagerView, GamesPanelTemplate,
-};
-use chronicler_engine::domain::model::saved_games_page::{SavedGamesPage, SAVED_GAMES_PAGE_SIZE};
 use chronicler_engine::adapters::driving::http::settings::handlers::connection_test_failure_html;
 use chronicler_engine::adapters::driving::http::settings::templates::{
     ConnectionFormTemplate, ConnectionTestDialogTemplate, ConnectionTestResultTemplate,
@@ -78,7 +72,10 @@ use super::server::{get_config_port, release_port_lock};
 use super::stub_request_layers::StubRequestLayers;
 use super::CONFIG_PATH;
 
+mod game_views;
 mod handles;
+
+use game_views::{games_html, header_html};
 
 pub use handles::*;
 
@@ -96,10 +93,6 @@ fn stub_roles(degraded: bool) -> Vec<RoleHealth> {
     } else {
         Vec::new()
     }
-}
-
-fn header_html() -> String {
-    header_fragment_html("Test Realm_2026-09-17_1".to_string()).expect("render header")
 }
 
 fn failure_banner_html_for(degraded: bool) -> String {
@@ -188,34 +181,6 @@ fn llm_messages_html(count: usize) -> String {
         .expect("render LLM messages")
 }
 
-fn games_html(games: &StubGames, requested_page: u64) -> String {
-    use askama::Template;
-
-    let row = |id: u64, display_name: &str| GameRowView {
-        id,
-        display_name: display_name.to_string(),
-        world_name: "Test Realm".to_string(),
-        persona_name: "Test Player".to_string(),
-        run_held: false,
-    };
-    let total = games.saved.len() as u64;
-    let page = SavedGamesPage::clamp_page(requested_page, total);
-    GamesPanelTemplate {
-        active_game: Some(row(1, &games.active_name)),
-        saved_games: games
-            .saved
-            .iter()
-            .skip(((page - 1) * SAVED_GAMES_PAGE_SIZE) as usize)
-            .take(SAVED_GAMES_PAGE_SIZE as usize)
-            .map(|(id, name)| row(*id, name))
-            .collect(),
-        pager: GamesPagerView::new(page, SavedGamesPage::page_count_of(total)),
-        worlds: new_game_worlds(),
-    }
-    .render()
-    .expect("render the Games panel")
-}
-
 fn new_game_worlds() -> Vec<WorldCard> {
     let world = |key: &str, name: &str, description: &str| WorldCard {
         key: key.to_string(),
@@ -239,7 +204,11 @@ fn new_game_worlds() -> Vec<WorldCard> {
             narrative_perspective: NarrativePerspective::Third,
             narrative_tense: NarrativeTense::Present,
             options_always_on: true,
-            ..world("test", "Test Realm", "A small testing kingdom for UI tests")
+            ..world(
+                "test",
+                STUB_WORLD_NAME,
+                "A small testing kingdom for UI tests",
+            )
         },
     ]
 }
@@ -252,7 +221,7 @@ fn new_game_personas() -> Vec<PersonaChoiceView> {
     };
     vec![
         persona("julian", "Julian"),
-        persona("test_player", "Test Player"),
+        persona("test_player", STUB_PERSONA_NAME),
     ]
 }
 
@@ -352,8 +321,10 @@ fn game_settings_defaults() -> GameSettingsDefaults {
     GameSettingsDefaults::new(registry, "options_default".to_string())
 }
 
-/// The Game settings that the stub Games show in their form: Novel mode with its
-/// default Perspective, a Tense and presets that are not the defaults.
+/// The World and the Persona of every stub Game.
+const STUB_WORLD_NAME: &str = "Test Realm";
+const STUB_PERSONA_NAME: &str = "Test Player";
+
 fn stub_game_settings() -> GameSettings {
     GameSettings {
         narrator_mode: NarratorMode::Novel,
@@ -572,7 +543,7 @@ impl StubWorlds {
                 },
                 WorldCard {
                     key: "test".to_string(),
-                    name: "Test Realm".to_string(),
+                    name: STUB_WORLD_NAME.to_string(),
                     description: "A small testing kingdom for UI tests".to_string(),
                     ..Default::default()
                 },
@@ -736,6 +707,7 @@ struct StubGames {
     saved: Vec<(u64, String)>,
     settings_saves_failing: bool,
     settings_saves_refused: bool,
+    switches_refused: bool,
 }
 
 impl StubGames {
@@ -748,6 +720,7 @@ impl StubGames {
             ],
             settings_saves_failing: false,
             settings_saves_refused: false,
+            switches_refused: false,
         }
     }
 }
@@ -1085,6 +1058,11 @@ fn stub_router(state: Arc<StubState>) -> Router {
         // control sits in.
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
+        // The stub makes no Game: each New Game answers the 400 of an invalid form.
+        .route(
+            "/games",
+            post(|| async { invalid_answer("Unknown World 'stub'") }),
+        )
         .route("/games/:id/switch", post(switch_game))
         .route("/history/:id", post(save_message))
         // A 500 here fills the games row's own error slot, not the panel's.
@@ -1165,6 +1143,14 @@ async fn switch_game(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<u64>,
 ) -> Response<Body> {
+    if state
+        .games
+        .lock()
+        .expect("stub games lock poisoned")
+        .switches_refused
+    {
+        return refused(RefusalKind::Busy);
+    }
     state
         .changes
         .lock()
@@ -1196,8 +1182,8 @@ async fn game_settings_form_fragment(
         Some(display_name) => Html(game_settings_form_html(
             GameSettingsFormKind::Edit {
                 game_id: id,
-                world_name: "Test Realm".to_string(),
-                persona_name: "Test Player".to_string(),
+                world_name: STUB_WORLD_NAME.to_string(),
+                persona_name: STUB_PERSONA_NAME.to_string(),
                 held: false,
             },
             display_name,
@@ -1334,7 +1320,6 @@ fn refuse_unless_last_message(state: &StubState, named: u64) -> Option<Response<
     (last != Some(named)).then(|| refused(RefusalKind::LastMessageChanged))
 }
 
-/// The World made the opening, so its image line shows.
 fn show_an_image_in_the_opening(entries: &mut [StoryRow]) {
     if let Some(opening) = entries.iter_mut().find(|entry| entry.id == 1) {
         opening.maker = Maker::WorldOpening;
@@ -1666,7 +1651,7 @@ async fn index() -> impl IntoResponse {
 async fn screen_part_html(state: &Arc<StubState>, name: &str, games_page: u64) -> Option<String> {
     let state = || State(Arc::clone(state));
     Some(match name {
-        "header" => header_html(),
+        "header" => header_html(&state().0.games.lock().expect("stub games lock poisoned")),
         "failure-banner" => failure_banner_fragment(state()).await.0,
         "story-log" => story_log_fragment(state()).await.0,
         "visual-sidebar" => FIXTURE_VISUAL_SIDEBAR.to_string(),
@@ -1732,7 +1717,7 @@ async fn screen_answer(
         .into_response()
 }
 
-/// Moves the revision and nothing else, so the page loads its screen once more.
+/// The page loads its screen once more.
 async fn touch_revision(State(state): State<Arc<StubState>>) -> Response<Body> {
     state
         .changes

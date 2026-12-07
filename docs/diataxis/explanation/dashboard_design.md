@@ -85,6 +85,8 @@ The inline Message edit is the one draft inside a part. The edit stays in the st
 
 The player owns view state, such as an open Details, so a load keeps it. The active tab, the Settings sub-tab and the Games page also survive a tab change and a reload, in `sessionStorage`. The cost is that each browser tab holds its own view state.
 
+Play happens on the Game tab. So the page opens the Game tab when a create, a switch or a Reset makes a Game active.
+
 A tab's parts hold content only while the tab is open. A closed tab cannot be stale, and no rule decides when a hidden part loads. The cost is that leaving the Game tab loses the scroll position of the story and an open Message edit.
 
 ### A list sends short rows

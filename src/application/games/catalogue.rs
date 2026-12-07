@@ -143,6 +143,17 @@ impl GameCatalogue {
         })
     }
 
+    /// In the order of the Games tab.
+    pub fn newest_saved_games(
+        &self,
+        active: GameId,
+        count: u64,
+    ) -> Result<Vec<Game>, ApplicationError> {
+        self.storage
+            .list_saved_games_page(Some(active), count, 0)
+            .map_err(Into::into)
+    }
+
     pub fn game(&self, id: GameId) -> Result<Option<Game>, ApplicationError> {
         self.storage.get_game(id.0).map_err(Into::into)
     }
@@ -176,8 +187,8 @@ impl GameCatalogue {
         Ok(worlds)
     }
 
-    /// Writes the Display name and every Game setting of the form. A Mode change refills no
-    /// preset and nudges no Perspective, because the form shows the values it saves.
+    /// The form's values are final: the dialog script already applied any Mode change to the
+    /// presets and the Perspective.
     pub fn save_game_settings(
         &self,
         id: u64,
@@ -237,7 +248,6 @@ impl GameCatalogue {
         Ok(())
     }
 
-    /// The returned Game equals the Game the write leaves.
     fn write_game_settings(
         &self,
         mut game: Game,

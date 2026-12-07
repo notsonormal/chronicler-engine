@@ -20,11 +20,46 @@ use crate::adapters::driving::http::games::templates::game_settings::{
     GameSettingsFormKind, GameSettingsFormTemplate, NoWorldTemplate, PersonaChoiceView,
     PresetLibraries, WorldChoiceView,
 };
+use crate::adapters::driving::http::games::templates::game_menu::{
+    GameMenuView, HeaderView, GAME_MENU_SAVED_GAMES,
+};
 use crate::adapters::driving::http::games::templates::games::{GamesPagerView, GamesPanelTemplate};
 use crate::adapters::driving::http::utils::fragment::render_response;
 use crate::adapters::driving::http::utils::error::{AnswerPolicy, not_found_answer, answer_for_error};
 use crate::adapters::driving::http::utils::response::ok;
 use crate::adapters::driving::http::utils::view_mappers::game_to_view;
+
+const NO_ACTIVE_GAME: &str = "No active game";
+const UNREADABLE_GAME: &str = "Unknown";
+
+/// A header that cannot read the active Game shows a plain line, so the rest of the
+/// screen still loads.
+pub fn render_header(state: &AppState, active_id: Option<GameId>) -> Result<String, EngineError> {
+    let Some(game_id) = active_id else {
+        return HeaderView::Plain(NO_ACTIVE_GAME.to_string()).render_html();
+    };
+    let header = match game_menu_view(state, game_id) {
+        Ok(menu) => HeaderView::Game(menu),
+        Err(error) => {
+            tracing::warn!("header: the Game menu could not be read: {error}");
+            HeaderView::Plain(UNREADABLE_GAME.to_string())
+        }
+    };
+    header.render_html()
+}
+
+fn game_menu_view(state: &AppState, game_id: GameId) -> Result<GameMenuView, ApplicationError> {
+    let game = state
+        .game_catalogue
+        .game(game_id)?
+        .ok_or(ApplicationError::Engine(EngineError::GameNotFound(
+            game_id.0,
+        )))?;
+    let saved = state
+        .game_catalogue
+        .newest_saved_games(game_id, GAME_MENU_SAVED_GAMES)?;
+    Ok(GameMenuView::new(&game, &saved))
+}
 
 pub fn render_games_panel(
     state: &AppState,

@@ -25,18 +25,21 @@ function focusInto(root) {
 }
 
 // A load can replace the opener node, but the server renders the same id on the
-// control that replaces it.
+// control that replaces it. An opener that is hidden when the dialog closes, such as
+// an item of the Game menu, names the control that takes focus in `data-return-focus`.
 let dialogOpenerId = "";
 
 document.body.addEventListener("htmx:afterSwap", function (evt) {
   if (!evt.detail || evt.detail.target !== editDialogBody) return;
   const request = evt.detail.requestConfig;
-  dialogOpenerId = request && request.elt ? request.elt.id : "";
+  dialogOpenerId = request && request.elt
+    ? request.elt.getAttribute("data-return-focus") || request.elt.id
+    : "";
   if (!editDialog.open) editDialog.showModal();
   renderDialogStatus();
   focusInto(editDialogBody);
-  // An opener such as Rename asks for the whole text of the first field, so typing replaces it.
   const field = document.activeElement;
+  // An opener such as Rename asks for the whole text of the first field, so typing replaces it.
   if (request && request.elt && request.elt.hasAttribute("data-select-text") && field
       && editDialogBody.contains(field) && typeof field.select === "function") {
     field.select();

@@ -41,7 +41,7 @@ After that `409`, the Action input's draft takes the Game that the screen shows.
 The shell owns only client state:
 
 - the active tab, the active Settings sub-tab and the page of the saved Games, which `sessionStorage` keeps for a reload
-- the open state of an error popover or a Details disclosure, which a load keeps (`data-keep`)
+- the open state of an error popover, a Details disclosure or the Game menu, which a load keeps (`data-keep`)
 - the stamp of the screen that the page shows (`data-revision` and `data-game` on `<html>`)
 - the report that the notice place shows, and its source (`data-source` on `#notice`)
 - the id of the control that opened the edit dialog
@@ -51,7 +51,7 @@ The shell owns only client state:
 
 ## Parts of the Game Tab
 
-The page has a header, a failure banner, a tab bar, and the body of the active tab. The header shows the display name of the active Game.
+The page has a header, a failure banner, a tab bar, and the body of the active tab.
 
 The Game tab has six parts of the screen. They are the story log, the visual sidebar, the options dock, the send control, the autoplay controls, and the status display. The action area holds the last three and the controls that are no part: the Action input and the cycle budget.
 
@@ -71,6 +71,10 @@ The Game is view-only: the controls that change the story and the Game's setting
 Two steps name a story memory write: `WritingStoryMemory` for the writer before the narrator call, and `WritingAhead` for the write ahead. The status display and the story memory line name both. Send reads "Generating…" during the writer before the narrator call. During the write ahead the Narration is on screen, so Send keeps its label "Send" and the story log renders its story-changing controls disabled. The server renders each place from the busy state of the Game. So a change of the step moves the revision, and the next load adds or removes them.
 
 The story memory line is the last line of the story log, under its newest entry.
+
+## Header
+
+The header holds the Game menu of the active Game: its Display name opens the menu. The menu is part of the `header` part, so each screen load renders it from the active Game. Its Switch Game section shows the first saved Games of the Games tab, in the same order.
 
 ## The Screen
 
@@ -119,7 +123,7 @@ The edit dialog is one modal dialog of the shell (`#edit-dialog`), outside every
 
 A swap into `#edit-dialog-body` opens the dialog, and the root of the fragment carries `data-dialog-form` and a heading with the id `edit-dialog-title`. Cancel, Escape and a save that the screen shows close it. The dialog says "Saving…" between the answer and the screen. It takes no second submit of its form in that time. It names a failed screen load in the same line. A click on the backdrop does not close it.
 
-An Escape that closes an open error detail closes only that detail. Closing the dialog discards the form and returns focus to the control that opened it. The server renders an `id` on each control that opens the dialog, and the dialog focuses the control with that `id`.
+An Escape that closes an open error detail closes only that detail. Closing the dialog discards the form and returns focus to the control that opened it. The server renders an `id` on each control that opens the dialog, and the dialog focuses the control with that `id`. When the opener carries `data-return-focus`, the dialog focuses the control that it names instead.
 
 A save that was sent before Escape still applies, because closing the dialog does not cancel the request. An answer that comes from a control outside the dialog never replaces a form that is open in it. A refused or failed save keeps the dialog open with its draft, and the notice reports it. The dialog repeats the summary of the notice and the Unreachable text in its status line, because the modal hides the page.
 
@@ -141,10 +145,14 @@ A save that was sent before Escape still applies, because closing the dialog doe
 | `data-draft-game` | On `#command-form` while the Action input holds text, and on the story-log entry in edit: the id of the Game that the draft was written for. The requests from inside the draft carry it in `X-Chronicler-Game`. It is empty when the screen showed no active Game, and then those requests name no Game. |
 | `data-game` | On `<html>`: the id of the Game that the screen shows, empty with no active Game. Each load sets it from `X-Game`. |
 | `data-games-page` | On `<html>`: the page of the saved Games that the Games tab asks for. It is absent until a click on Previous or Next. A tab change keeps it, and a reload restores it from `sessionStorage`. |
+| `data-shows-game-tab` | On a control or a form whose request makes a Game active: the Game tab opens when the request is done. |
+| `data-opens-tab` | On a control: the tab that a click opens. |
+| `data-select-text` | On a control that opens the edit dialog: the dialog selects the whole text of the field that takes focus. |
 | `data-page` | On a Previous or Next control of the Games part: the page that the control goes to. |
 | `data-dialog-form` | On the root of a fragment that opens in the edit dialog. |
 | `data-shell-form` | On the root of a form that the shell renders outside every part, such as the text-check preview. |
 | `data-saving` | On the edit dialog: a save was sent and the screen does not show it yet. |
+| `data-return-focus` | On a control that opens the edit dialog: the `id` of the control that takes focus when the dialog closes, in place of the control itself. |
 | `data-close-dialog` | On a Cancel or Close control in the edit dialog: it closes the dialog with no request. |
 | `data-error-slot` | On the slot that a form with typed input renders as a direct child. Also on the slot that the message edit renders in its Save and Cancel group. Also on the report container of the notice place. No other element holds one. |
 | `data-report` | On the report container of the notice place `#notice`: the element that holds the report. The page also writes `hidden` and `data-source` on `#notice`. |
@@ -186,7 +194,7 @@ A swipe switch makes the target Swipe active, so every part shows the Swipe stat
 
 The World description shows at the top of the story log, above the opening Narration. It shows in a `<details>` block (`.world-description`) that is open when it first shows. It is not a Message. It leaves the story log when the story window no longer holds the first Message. A World with an empty description shows no block.
 
-The block renders the description in Markdown, with the template variables filled for the Persona of the Game. Its id names the Game. `data-keep="open"` keeps the player's open or closed choice through a load. This is the one view-state attribute that the server renders: its first value is open.
+The block renders the description in Markdown, with the template variables filled for the Persona of the Game. Its id names the Game. `data-keep="open"` keeps the player's open or closed choice through a load.
 
 ### Images in the Story Text
 

@@ -1,7 +1,6 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
-use crate::adapters::driving::http::builders::headers::header_fragment_html;
-use crate::adapters::driving::http::games::handlers::render_games_panel;
+use crate::adapters::driving::http::games::handlers::{render_games_panel, render_header};
 use crate::adapters::driving::http::layout::handlers::{
     render_autoplay_controls, render_send_control, render_status_display,
 };
@@ -12,8 +11,6 @@ use crate::adapters::driving::http::AppState;
 use crate::domain::model::game::GameId;
 use crate::error::Result;
 
-/// What a screen load shows: the active Game, and the page of the saved Games that
-/// the Games part lists.
 pub struct ScreenView {
     pub game: Option<GameId>,
     pub games_page: u64,
@@ -21,8 +18,8 @@ pub struct ScreenView {
 
 pub type PartRenderer = fn(&AppState, &ScreenView) -> Result<String>;
 
-/// Every part of the screen, in the order of the shell, each with its renderer. A
-/// part has one name and one renderer, so a name with no renderer cannot exist.
+/// In the order of the shell. A part has one name and one renderer, so a name with no
+/// renderer cannot exist.
 pub const SCREEN_PARTS: [(&str, PartRenderer); 13] = [
     ("header", render_header_part as PartRenderer),
     ("failure-banner", render_failure_banner_part as PartRenderer),
@@ -48,20 +45,14 @@ pub fn screen_part_names() -> impl Iterator<Item = &'static str> {
     SCREEN_PARTS.iter().map(|(name, _)| *name)
 }
 
-const NO_ACTIVE_GAME: &str = "No active game";
-
 fn render_header_part(state: &AppState, view: &ScreenView) -> Result<String> {
-    match view.game {
-        Some(game_id) => state.render_header(game_id),
-        None => header_fragment_html(NO_ACTIVE_GAME.to_string()),
-    }
+    render_header(state, view.game)
 }
 
 fn render_failure_banner_part(state: &AppState, _view: &ScreenView) -> Result<String> {
     state.render_failure_banner()
 }
 
-/// The Game-tab parts that show one Game's data render empty with no Game.
 fn render_story_log_part(state: &AppState, view: &ScreenView) -> Result<String> {
     view.game.map_or_else(
         || Ok(String::new()),

@@ -1,6 +1,4 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
-//!
-//! The Game settings form: one dialog for New Game and for the Game settings of a Game.
 
 use askama::Template;
 
@@ -54,7 +52,6 @@ impl PresetOptionView {
         options
     }
 
-    /// The options of the Options select, which no Narrator Mode limits.
     pub fn every_mode(presets: &[PromptPreset], selected_id: &str) -> Vec<Self> {
         let mut options: Vec<Self> = presets
             .iter()
@@ -180,7 +177,6 @@ pub struct PersonaChoiceView {
     pub description: String,
 }
 
-/// The fields that differ between New Game and the Game settings of a Game.
 pub enum GameSettingsFormKind {
     /// The New Game form: the player chooses the World and the Persona.
     New {
@@ -205,7 +201,7 @@ pub enum GameSettingsFormKind {
     {% match kind %}
     {% when GameSettingsFormKind::New with { worlds, personas } %}
     <h2 id="edit-dialog-title">New Game</h2>
-    <form hx-post="/games" hx-swap="none" data-mode-defaults="{{ mode_defaults_json }}">
+    <form hx-post="/games" hx-swap="none" data-shows-game-tab data-mode-defaults="{{ mode_defaults_json }}">
         <div class="form-group">
             <label for="game-settings-name">Display name</label>
             <input type="text" id="game-settings-name" name="display_name" maxlength="120" placeholder="Leave empty for a generated name" aria-describedby="game-settings-name-hint">
@@ -325,7 +321,7 @@ pub struct GameSettingsFormTemplate {
 }
 
 impl GameSettingsFormTemplate {
-    /// `display_name` is empty in a New Game form. `settings` fill the fields.
+    /// `display_name` is empty in a New Game form.
     pub fn new(
         kind: GameSettingsFormKind,
         display_name: String,
@@ -359,7 +355,6 @@ impl GameSettingsFormTemplate {
     }
 }
 
-/// The New Game body when no World exists: there is nothing to start a Game from.
 #[derive(Template)]
 #[template(
     source = r##"

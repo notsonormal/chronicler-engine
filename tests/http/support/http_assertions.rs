@@ -10,7 +10,6 @@ use super::app_wiring::app_with_model;
 use super::http_fixtures::story_of;
 use super::http_requests::{post_action, post_on_message, response_body, wait_settled};
 
-/// The status line the busy refusal carries while a Job holds the Game.
 pub const STILL_THINKING: &str = "Still thinking...";
 
 pub fn assert_still_thinking(body: &str) {
@@ -77,8 +76,6 @@ pub fn status_error_message(fragment: &str) -> &str {
     rest.split("</pre>").next().unwrap_or(rest)
 }
 
-/// The value of one attribute of an opening tag, with the entities of the
-/// templates decoded.
 pub fn attribute_value(opening_tag: &str, name: &str) -> Option<String> {
     let marker = format!(" {name}=\"");
     let start = opening_tag.find(&marker)? + marker.len();
@@ -192,6 +189,44 @@ pub fn opening_tag_of_id(html: &str, id: &str) -> Option<String> {
     let start = html[..at].rfind('<')?;
     let end = at + html[at..].find('>')?;
     Some(html[start..=end].to_string())
+}
+
+/// The markup of the element with `id`, up to the first `closing` tag after it. The
+/// element must hold no child of the kind `closing`.
+pub fn markup_of_id<'a>(html: &'a str, id: &str, closing: &str) -> &'a str {
+    let marker = format!("id=\"{id}\"");
+    let at = html
+        .find(&marker)
+        .unwrap_or_else(|| panic!("the markup holds #{id}: {html}"));
+    let start = html[..at].rfind('<').expect("a tag opens before its id");
+    let end = at + html[at..].find(closing).expect("the element closes");
+    &html[start..end + closing.len()]
+}
+
+/// The visible text of the element with `id`, with its white space collapsed.
+pub fn text_of_id(html: &str, id: &str, closing: &str) -> String {
+    visible_text(markup_of_id(html, id, closing))
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Each Switch item of the Game menu: the id of its Game and its visible text.
+pub fn game_menu_switch_items(header: &str) -> Vec<(u64, String)> {
+    const MARKER: &str = "id=\"game-menu-switch-";
+    header
+        .match_indices(MARKER)
+        .filter_map(|(at, _)| {
+            let rest = &header[at + MARKER.len()..];
+            rest[..rest.find('"').unwrap()].parse::<u64>().ok()
+        })
+        .map(|id| {
+            (
+                id,
+                text_of_id(header, &format!("game-menu-switch-{id}"), "</button>"),
+            )
+        })
+        .collect()
 }
 
 /// The two parts of the action controls, as the client fetches them: the body of

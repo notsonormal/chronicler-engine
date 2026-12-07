@@ -1,5 +1,3 @@
-// Panel chrome: the tab bar, and the Settings sub-tabs.
-
 // Tab state is client-only, so the active tab and the Settings sub-tab are
 // remembered for a reload of the page. The Settings sub-tab is also what a load of
 // the Settings part restores: the part is empty while the tab is closed.
@@ -70,6 +68,20 @@ function rememberActiveTab(tab) {
   }
 }
 
+function openTab(tab) {
+  const btn = document.querySelector('.tab[data-tab="' + tab + '"]');
+  if (!btn) return;
+  activateTab(btn);
+  rememberActiveTab(tab);
+}
+
+// A create, a switch and a reset make a Game active, and play happens on the Game tab.
+document.body.addEventListener("htmx:afterRequest", function (evt) {
+  const element = evt.detail && evt.detail.elt;
+  if (!element || !element.closest || !element.closest("[data-shows-game-tab]")) return;
+  if (requestAnswer(evt).outcome === "done") openTab("game");
+});
+
 function restoreActiveTab() {
   let saved = null;
   try {
@@ -87,10 +99,12 @@ document.addEventListener("DOMContentLoaded", function () {
   restoreActiveTab();
 
   document.querySelectorAll(".tab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activateTab(btn);
-      rememberActiveTab(btn.dataset.tab);
-    });
+    btn.addEventListener("click", () => openTab(btn.dataset.tab));
+  });
+
+  document.addEventListener("click", (event) => {
+    const control = event.target.closest("[data-opens-tab]");
+    if (control) openTab(control.dataset.opensTab);
   });
 
   // The selected sub-tab is view state in `aria-selected` (buttons) and `hidden`
