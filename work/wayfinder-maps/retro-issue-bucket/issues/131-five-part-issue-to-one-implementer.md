@@ -30,3 +30,8 @@ Source: `/retro` 2026-11-29, the chief-of-staff session of [issue 45](../../../i
 - **known** The run took 65 minutes and 389 turns, and cost $18.54. Its context was compacted 4 times, each at about 200k tokens (18:31, 18:40, 18:49, 19:09). The tool results held 1.3 million characters.
 - **known** The gate passed. But the document review found 20 problems, among them 9 scenarios whose Then could not fail. The code review found 12 more items.
 - **inferred** The mutation proof, the step that guards the test values, ran at 19:11, after the fourth compaction. The builder found its earlier work with `recall`. See [147](147-carry-over-test-red-on-one-value-only.md).
+
+## Recurrence (2026-12-07, Game management ticket 09, builder `01a24d90-09e8`)
+
+- **known** Ticket 09 went to one `strong-implementer`: the menu, the tab change, the keyboard rules, specs and tests on three tiers, a mutation for each value, and three screenshots. It ran 40 minutes and 191 turns, and was compacted twice (23:00 and 23:10).
+- **known** The compaction cut the brief after its first 256 words, so the builder lost the proof steps and the report format. [150](150-compaction-keeps-only-the-start-of-a-brief.md) has the mechanism and the evidence.

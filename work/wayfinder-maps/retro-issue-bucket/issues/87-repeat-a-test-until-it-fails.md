@@ -32,3 +32,10 @@ How should a repeat run work, and when must a gate use it?
 - **known** `changes::test_a_read_moves_no_number` (`tests/http/changes.rs`) failed once in the full gate `logs/build_20261108_232514.log`: "the Job ends", its `wait_settled(&state, 2000)`. It then passed 3 times alone, the integration tier passed, and the next full gate passed.
 - **known** Four agents built at the same time. The full gates took 376 to 532 s, against about 145 s typical, and the browser step took 256 s, against about 92 s. 144 tests in `tests/http/` use the same 2000 ms wait.
 - **inferred** The wait is too short under load. A repeat run under load can measure the rate.
+
+## Further evidence (2026-12-07, Game management ticket 09, coordinator `01a24b6a`)
+
+- **known** The full gate `logs/build_20261207_002143_2852574.log` in the worktree `game-management` failed one stub browser check: `stub::options::run_options_checks`, step `check_option_click_during_generation_does_not_submit`. The panic is "The command was neither consumed nor held in a preview after 5s" at `tests/test_utils/wait.rs:177`, the fixed 5 s budget of `wait_for_action_acknowledged`. Ticket 09 did not touch `tests/browser/stub/options.rs` or `wait.rs`.
+- **known** The browser step took 332.6 s, against 171 s and 181 s for the same tier earlier that night. `uptime` right after it showed load averages of 11.22, 12.06 and 7.66. Other agents were building.
+- **known** The coordinator wrote one more hand loop: `test-pattern run_options_checks --test-target browser` 3 times (3 of 3 passed), then the browser tier once (50 of 50, 191 s, `logs/build_20261207_002911_2880972.log`).
+- **inferred** This is the browser-tier form of the 2026-11-08 case: a fixed wait that is long enough on an idle machine and too short under load.

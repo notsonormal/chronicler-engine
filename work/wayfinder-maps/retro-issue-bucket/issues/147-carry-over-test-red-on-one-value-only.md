@@ -60,3 +60,12 @@ The same gap appeared in an order test, not a carried-over value. The cause was 
 
 - **G. Fixture helpers that do not derive one field from another.** A helper such as `TestPersona::named` takes the key as its own argument, or makes a key whose order differs from the name order. This is option E for keys.
 - **H. The builder lists the wrong sources.** Before its red run, a builder writes the list of plausible wrong implementations for each Then (as the document review did), and each one gets a mutation. The brief stops listing them.
+
+## Data point (2026-12-07, Game management ticket 09, coordinator `01a24b6a`)
+
+Option H was in the build brief, and option F was asked for. The builder did neither, because compaction cut that part of the brief (see [150](150-compaction-keeps-only-the-start-of-a-brief.md)). The method then worked when the reviewer and the fixer did it.
+
+- **known** The coordinator asked the document review (`01a24db5-2442`) for a table of wrong sources for each new or changed scenario, with "would the test fail?" for each. The table found, in one round, three values that a wrong implementation would pass: the header after a Reset (the name is kept, so a header that never reloads passes), a Games-tab Reset that skips the confirmation, and Tab out of the menu with focus lost to `<body>`. It also found a rule with no test: a refused request keeps the current tab.
+- **known** The doc-review fixer (`01a24dbb-6053`) ran 16 mutations, one for each asserted value, with a hand harness (`tmp/mutate.py`, `tmp/t09-mutations.tsv`). Each made a test fail. One mutation was wrong on its first try (focus did not reach `<body>`), and the fixer made it again.
+- **known** After that, neither code reviewer (`01a24dd0-0ebb`, `01a24dd0-0ed4`) found a Then that could not fail. The Spec reviewer found one case with no test (an empty Switch list). This is the first ticket on this map where the code review found no such Then.
+- **inferred** The reviewer has the least context pressure, so the wrong-source table holds there. This points toward the document review owning option H, and the fixer owning option F, instead of the builder.

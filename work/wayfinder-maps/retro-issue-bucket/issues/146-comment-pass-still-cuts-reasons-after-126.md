@@ -39,3 +39,15 @@ Two more passes cut reasons. One pass ran with a brief that forbade it in plain 
 - **known** The comment fixer (`01a24d76-b109`) had the same "Do NOT delete a comment that states a reason…" line in its brief as ticket 08. It classified 95 comments, deleted 3 and cut one sentence in a rewrite, all in `src/adapters/driven/storage/worlds.rs`. Its DELETED REASONS section quoted the symbol that carries each one (`WorldWriteMode` and its variant docs, the `Result<i64, _>` return type).
 - **known** The coordinator accepted all four (22:27). Neither code reviewer (`01a24d7d-eaa5`, `01a24d7d-eac1`) flagged a deletion. So 0 of 4 were wrong, against about 1 in 5 and 1 in 7 in tickets 07 and 08.
 - **inferred** The sample is too small to show that the fix or the brief line works. Each deletion here was a doc comment that repeats a type's own doc, which is the easy case.
+
+## Recurrence (2026-12-07, Game management ticket 09, coordinator `01a24b6a`)
+
+A comment that the coordinator restored after one pass was deleted again by the next pass, for the same kind of reason. A restored comment has nothing that protects it.
+
+- **known** The comment fixer (`01a24db5-2428`) deleted 31 comments and rewrote 10. Its brief had the same "Do NOT delete a comment that states a reason…" line. The coordinator restored 4 (entry 503, 23:37): the Rename opener in `assets/dashboard-dialog.js`, the one-name-one-renderer reason of `SCREEN_PARTS` in `screen/handlers/parts.rs`, and the Options-preset notes on `active_preset_id` and `set_active_preset` in `src/domain/model/settings.rs`. That is 4 of 41, about 1 in 10. Neither code reviewer flagged a deletion.
+- **known** The Rename opener comment is "An opener such as Rename asks for the whole text of the first field, so typing replaces it." The coordinator restored it after the ticket 08 pass. The ticket 09 pass deleted it with "The `data-select-text` attribute and `field.select()` carry 'whole text of the first field'. 'Typing replaces it' is derivable." This is again "the name or the call carries it".
+- **inferred** Each pass judges every comment of a touched file from zero (decision 96). So a restoration is lost work when the next ticket touches the file.
+
+### Further option from this recurrence
+
+- **D. A restored comment is marked.** A restoration adds a marker that the comment finder reports as kept, or the fixer reads `git log -S` for the comment and keeps one that a commit restored.
