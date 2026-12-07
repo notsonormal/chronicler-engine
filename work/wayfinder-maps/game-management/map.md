@@ -68,6 +68,8 @@ From the Game tab, the player creates a Game with an optional name and all its G
 
 ## Not yet specified
 
+- **Where Game management lives** (owner, 2026-12-07): the owner doubted ticket 09's header menu, because no step decided the dashboard's structure first. [Ticket 10](issues/10-decide-where-game-management-lives.md) decides it. The final check and the merge wait on it.
+
 - **The final check.** A new `/impeccable critique` of the Game tab, once the last build ticket exists. The coordinator session runs it, starting its two isolated agents itself: a sub-agent cannot start sub-agents, so a delegated critique runs in one context and its score does not compare (retro, 2026-12-06; retro bucket ticket 99).
 
 ## Out of scope
