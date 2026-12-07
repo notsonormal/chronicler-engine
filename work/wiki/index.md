@@ -9,6 +9,10 @@ The one wiki of this repo. An effort page under `efforts/` ties together the map
 - [Build and test speed](efforts/build-and-test-speed.md): the issues that keep `python build.py` quick, with the outcome of each.
 - [State charts and state machines](efforts/state-charts.md): the four maps of the gate's TLA+ model, the `verify-gate` skill and the other implicit state machines, and where each stood on 2026-12-05.
 
+## Overviews
+
+- [Audits](audits.md): every audit from 2026-08-12 to 2026-12-05, the problems that several audits found, and the decisions and build work that waited on 2026-12-06.
+
 ## Subsystems
 
 - [Mutation testing](mutation-testing.md): the decisions, the `build.py mutants` tool, every run with its numbers, the frictions and the open items, consolidated on 2026-12-06.

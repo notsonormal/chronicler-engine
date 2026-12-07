@@ -1,6 +1,6 @@
 ---
 name: judge-glm
 model: opencode-go/glm-5.3-flash
-thinking: high
+thinking: max
 tools: ["read", "ls", "find", "grep", "bash"]
 ---

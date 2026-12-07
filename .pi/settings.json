@@ -4,7 +4,7 @@
     "../../pi-emote",
     "npm:@agnishc/edb-todo",
     {
-      "source": "git:github.com/notsonormal/agent-extensions@v0.1.5",
+      "source": "git:github.com/notsonormal/agent-extensions@v0.1.6",
       "extensions": [
         "pi/extensions/annotate-session/index.ts",
         "pi/extensions/pi-inline-subagents/index.ts",
