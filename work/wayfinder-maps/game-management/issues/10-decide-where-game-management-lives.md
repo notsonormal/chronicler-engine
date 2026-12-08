@@ -1,7 +1,7 @@
 # Decide where Game management lives in the dashboard
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -29,3 +29,31 @@ Done when the answer records where each Game management control lives, what the 
   3. Do the Games tab rows get one Edit button in place of Rename and Settings, like Worlds and Connections? (Recommended: yes.)
   4. May the Destination change to: from the Game tab, the player changes the Game settings and resets the Game; the Games tab is the one place to create, switch and delete Games, and it opens from the header? Showing the Game tab after a create, a switch or a reset stays.
 - **Branch review (2026-12-07, `3fc8ceb4`).** The review fixes on the branch changed no control's place, so the inventory still holds, apart from the Games tab code no longer loading every World.
+
+## Answer
+
+Owner, 2026-12-08. **The Game tab gets no Game management shortcut for now.** Where Game management lives is part of the dashboard's navigation, so [Dashboard design's navigation ticket](../../dashboard-design/issues/09-navigation.md) decides it, with this ticket's findings as input.
+
+- **The Game menu goes.** The header shows the Display name of the active Game as plain text, as before ticket 09. [Ticket 11](11-remove-the-game-menu.md) removes the menu.
+- **The Games tab is the one place** to create, switch, rename, edit the Game settings of, reset and delete a Game, as before the map. The owner: switching Games on the Games tab is fine, because each Game is a different story.
+- **What stays from ticket 09:** a create, a switch or a reset shows the Game tab, and a refused one keeps the open tab.
+- **The Games tab rows stay as built** (Rename, Settings, Switch, Delete, and Reset on the active Game). One Edit button per row is an open question for the navigation ticket.
+- **The owner's reasons.** The important part of this map was managing a Game in one window: the one Game settings dialog for create and edit, and a Reset that keeps the name and the Game settings. A quicker way to reach the Game settings from the Game tab was extra. A menu that holds actions is not common on modern sites, and the header menu did not fit the rest of the dashboard. No design step had decided the dashboard's structure first: ticket 04 chose between looks that all assumed a menu in the header.
+
+### Findings, kept for the navigation ticket
+
+- **The structure today** ([the inventory](../assets/dashboard-structure/README.md)). One play screen (the Game tab) and five management tabs. Four of them (Settings → Connections, Prompt Presets, Worlds, Games) are a list with a few buttons per row, and an edit opens a dialog. With the Game menu, everything on the Games tab existed twice; the Switch list in the menu was a short second Games tab.
+- **A principle proposed by the coordinator, not decided:** each kind of thing is managed in one place, its list tab.
+- **Marinara Engine** (known, from its [screenshots](https://github.com/Pasta-Devs/Marinara-Engine/tree/main/docs/screenshots), 2026-12-07):
+  - `Desktop_Chat_Settings_Window.png`: an icon at the top right of the chat opens a "Chat Settings" side panel over the right side, with folding sections (Chat Name, Connection, Prompt Preset, Advanced Parameters, Persona, Characters, Lorebooks, and more). The story stays in view.
+  - `Desktop_Tracker_Panel.png`: the same right side shows the story's state: World, present Characters, a quest board, the Persona.
+  - `Desktop_Main_Menu.png`: a Home screen with "Recent chats" as cards; the chat screen has no list of other chats.
+  - The top bar holds only icons for the big areas (Characters, Personas, Lorebooks, Connections, Settings), and no menu for the current chat.
+- **SillyTavern** (from memory, not checked): each top-bar icon opens a drawer; chat actions such as "Start new chat" and "Manage chat files" are in a small menu at the bottom left. The owner sees SillyTavern's navigation as dated, not a model.
+- **Open questions handed to the navigation ticket:**
+  1. Does the Game tab offer anything for the Game being played, and in what form: nothing, a Game settings side panel over the visual sidebar (Marinara's pattern; a full-screen sheet on a phone), or a button that opens today's dialog?
+  2. What does the header hold?
+  3. Where does Reset live? It acts on the story being played, but it is a red icon with no label on the Games tab (review P2-1).
+  4. Do the Games tab rows get one Edit button in place of Rename and Settings, like Worlds and Connections?
+  5. Could the Games tab become a home of recent Games as cards, like Marinara's Home?
+- **Rejected earlier:** ticket 04's version C, a 340 px side panel, was dropped for blocking a phone layout. A panel that becomes a full-screen sheet on a phone avoids that (inferred).

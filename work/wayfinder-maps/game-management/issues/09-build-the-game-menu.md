@@ -16,3 +16,5 @@ Build the Game menu on the Game tab (Rename, Game settings, New Game, Switch Gam
 - Look and place: the answer of [Choose the look of the Game menu and the settings dialog](04-choose-the-game-menu-look.md).
 - Today the dashboard stays on the Games tab after a create ([the Game tab review](../assets/game-tab-review/report.md), shot `15-after-create-stays-on-games-tab.png`). Find how a tab change fits the screen loop in `docs/diataxis/reference/frontend/dashboard.md`.
 - Ends with `/simple-after-plan`, with the browser tier.
+
+- **Superseded (owner, 2026-12-08).** The Game menu this ticket built is removed by [ticket 11](11-remove-the-game-menu.md); see [ticket 10](10-decide-where-game-management-lives.md). The Game settings dialog stays.
