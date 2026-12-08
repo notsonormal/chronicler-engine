@@ -28,8 +28,6 @@ def labels(plan):
 
 
 class GatePlanTests(unittest.TestCase):
-    """The gate plan is a list of typed steps; its length is the counter total."""
-
     def plan(self, **overrides):
         return build._plan_gate_steps(gate_args(**overrides))
 
@@ -109,6 +107,11 @@ class GatePlanTests(unittest.TestCase):
         self.assertNotIn("binary(architecture)", cov)  # coverage keeps the full non-browser filter
         self.assertIn("Running browser tests with coverage...", by_label)
 
+    def test_only_the_browser_half_of_coverage_takes_the_browser_slot(self):
+        by_label = self.by_label(coverage=True)
+        self.assertTrue(by_label["Running browser tests with coverage..."].browser_run_declared)
+        self.assertFalse(by_label["Running integration tests with coverage..."].browser_run_declared)
+
     def test_guardrails_run_before_the_tests(self):
         order = labels(self.plan())
         self.assertLess(
@@ -175,7 +178,7 @@ def fake_result(step, rc=0):
 
 class RunPlanTests(unittest.TestCase):
     def run_plan(self, plan, failing=None):
-        """Run a plan with step execution stubbed. ``failing`` maps a label to an exit code."""
+        """``failing`` maps a step label to the exit code its stubbed run returns."""
         ctx = make_ctx(self)
         printed = []
 
@@ -231,8 +234,6 @@ class RunPlanTests(unittest.TestCase):
 
 
 class RunStepTests(unittest.TestCase):
-    """_run_step turns an exit code into a fatal failure, a warning, or a recorded failure."""
-
     def run_step(self, step, rc):
         ctx = make_ctx(self)
         printed = []

@@ -26,7 +26,7 @@ worktree (``scripts/mutation.py``). It is never a gate step, and it writes no bu
 ``python build.py run [-- <server flags>]`` builds the binary and then replaces
 this process with it, so the dev server links in the ``build.py`` environment
 (lld linker, chosen target dir) and switching between a build step and the
-server costs no recompile. The build runs under the machine-wide slot; the
+server costs no recompile. The build runs under the machine-wide build slot; the
 server runs without any lock. The port is checked before the build and again
 just before the exec. ``run`` is dev-profile only.
 
@@ -57,16 +57,18 @@ It never fails the build.
 
 Concurrent builds:
 
-Cargo compile steps queue on a machine-wide lock (``scripts/build_slot.py``), so builds from
-different checkouts run one at a time. A nextest step holds it for its build only, and runs the
-built test binaries after it lets the lock go (``scripts/nextest_reuse.py``). The coverage step
-(``cargo llvm-cov nextest``) holds it for its whole run. A second lock, one per
-checkout, keeps the cargo steps of one checkout apart until each test run ends
-(``scripts/checkout_lock.py``). A cold target dir is seeded from a warm sibling
-(``scripts/target_seed.py``); cargo links with the toolchain's lld (``scripts/lld-linker.sh``).
-Neither lock covers ``cargo fmt``, the Python checks or ``cargo llvm-cov report``.
-A step waits up to 30 minutes for the machine-wide lock, then runs anyway. It waits for the
-checkout lock as long as it takes.
+Cargo compile steps queue on the machine-wide build slot (``scripts/machine_slot.py``), so builds
+from different checkouts run one at a time. A nextest step holds it for its build only, and runs the
+built test binaries after it lets the slot go (``scripts/nextest_reuse.py``). A test run that
+executes the browser binary then takes the machine-wide browser slot, so browser runs from
+different checkouts queue apart from the compiles. The step lists the run's tests to decide it. The
+coverage step (``cargo llvm-cov nextest``) holds the build slot for its whole run, and its browser
+half also takes the browser slot. A lock per checkout keeps the cargo steps of one checkout apart
+until each test run ends (``scripts/checkout_lock.py``). A cold target dir is seeded from a warm
+sibling (``scripts/target_seed.py``); cargo links with the toolchain's lld
+(``scripts/lld-linker.sh``). No lock covers ``cargo fmt``, the Python checks or
+``cargo llvm-cov report``. A step waits up to 30 minutes for each machine-wide slot, then runs
+anyway. It waits for the checkout lock as long as it takes.
 Each script's docstring lists its ``CHRONICLER_*`` switches. Each checkout builds into its own
 target dir in a shared root outside every checkout (``scripts/target_dir.py``); a second build that
 must not share a checkout's files runs in its own worktree. A probe server that needs its own
@@ -119,10 +121,10 @@ from typing import Callable, NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
 import build_history  # noqa: E402
 import build_report  # noqa: E402
-import build_slot  # noqa: E402
 import checkout_lock  # noqa: E402
 import evidence  # noqa: E402
 import live_use  # noqa: E402
+import machine_slot  # noqa: E402
 import nextest_reuse  # noqa: E402
 import target_dir  # noqa: E402
 import target_seed  # noqa: E402
@@ -211,8 +213,9 @@ def require_nextest():
 
 
 # Each browser test spawns a real engine server plus Chromium, so the tier runs apart with its own verdict.
-_BROWSER_FILTER = "binary(browser)"
-_NON_BROWSER_FILTER = "not binary(browser)"
+_BROWSER_TEST_BINARY = "browser"
+_BROWSER_FILTER = f"binary({_BROWSER_TEST_BINARY})"
+_NON_BROWSER_FILTER = f"not binary({_BROWSER_TEST_BINARY})"
 # The gate's guardrails step runs the architecture and guardrails binaries; coverage still instruments them.
 _INTEGRATION_FILTER = (
     "not binary(browser) and not binary(architecture) and not binary(guardrails)"
@@ -345,8 +348,8 @@ REGISTRY: dict[str, StepSpec] = {
             help=(
                 "Run the Python unit tests under scripts/tests with unittest. Optional names"
                 " select tests, each a dotted unittest name from the repo root, for example"
-                " `scripts.tests.test_build_slot` or"
-                " `scripts.tests.test_build_slot.SomeTests.test_one`. With no name, every test runs."
+                " `scripts.tests.test_machine_slot` or"
+                " `scripts.tests.test_machine_slot.SomeTests.test_one`. With no name, every test runs."
             ),
         ),
         StepSpec(
@@ -582,7 +585,7 @@ def parse_args(argv=None):
                 metavar="NAME",
                 help=(
                     "Run only these tests with unittest. Each is a dotted name from the"
-                    " repo root: a module (scripts.tests.test_build_slot), a class or a"
+                    " repo root: a module (scripts.tests.test_machine_slot), a class or a"
                     " test method. Default: every test."
                 ),
             )
@@ -804,7 +807,10 @@ class Step(NamedTuple):
     """A step with neither ``cmd`` nor ``action`` is a counted marker. ``check=False`` lets the run
     go on after a failure, which still fails the exit code. ``tier`` names the journal column of a
     step that runs a whole test tier. ``profile`` is the nextest profile whose JUnit report the run
-    leaves (empty for any other step).
+    leaves (empty for any other step). ``browser_run_declared`` marks a whole run that declares
+    itself a browser run (coverage): it cannot list its tests before its build, so its tier declares
+    it. A nextest step lists its tests instead, so its tier leaves the flag False even when it runs
+    the browser binary.
     """
 
     label: str
@@ -818,6 +824,7 @@ class Step(NamedTuple):
     timings: bool = False
     before: str = ""
     after: str = ""
+    browser_run_declared: bool = False
 
 
 @dataclass
@@ -860,8 +867,8 @@ def _stamp_target(ctx: Ctx) -> None:
 
 @contextlib.contextmanager
 def _cargo_slot(cmd: str, label: str, ctx: Ctx):
-    heavy = build_slot.is_heavy(cmd)
-    with build_slot.maybe_hold(cmd, label, both_print):
+    heavy = machine_slot.is_heavy(cmd)
+    with machine_slot.maybe_hold_build(cmd, label, both_print):
         if heavy:
             _seed_cold_target(ctx)
         yield
@@ -958,19 +965,81 @@ def _run_nextest(step: Step, ctx: Ctx) -> _Run:
     metadata_path.parent.mkdir(parents=True, exist_ok=True)
     metadata_path.write_text(build.binaries_metadata, encoding="utf-8")
     run_cmd = shlex.join(["cargo", *nextest_reuse.reuse_run_args(run_args, metadata_path)])
-    log_status(f"Test run outside the build slot. {build_slot.describe_status()}")
-    run = _run_command(run_cmd, ctx.env, _timings_note(step))
+    # The build slot is free again here, so this run never holds both slots (see _run_whole).
+    browser = _runs_browser_binary(build.binaries_metadata, metadata_path, run_args, ctx)
+    with _browser_slot(browser, step.label) as held:
+        log_status(f"{_test_run_line(browser, held)} {machine_slot.describe_status(machine_slot.BUILD)}")
+        run = _run_command(run_cmd, ctx.env, _timings_note(step))
     return run._replace(text=f"{build.text}\n{run.text}", errors=build.errors, elapsed=build.elapsed + run.elapsed)
 
 
+# A metadata record or a test listing whose shape this module does not read.
+_BAD_JSON = (ValueError, KeyError, TypeError, AttributeError)
+
+
+def _runs_browser_binary(metadata: str, metadata_path: Path, run_args: list[str], ctx: Ctx) -> bool:
+    """A run whose build made no browser binary needs no listing. A listing that fails counts as a
+    browser run, so a doubt costs a wait, not an overlap of two browser runs."""
+    try:
+        if _BROWSER_TEST_BINARY not in nextest_reuse.built_binary_names(metadata):
+            return False
+    except _BAD_JSON:
+        pass
+    cmd = ["cargo", *nextest_reuse.list_tests_args(run_args, metadata_path)]
+    both_print(f"$ {shlex.join(cmd)}")
+    proc = subprocess.run(
+        cmd,
+        cwd=os.getcwd(),
+        env={**os.environ, **ctx.env},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if proc.returncode == 0:
+        try:
+            return _BROWSER_TEST_BINARY in nextest_reuse.binaries_with_selected_tests(proc.stdout)
+        except _BAD_JSON:
+            pass
+    _log_output(proc.stderr)
+    both_print("Could not list the tests of the run; it takes the browser slot, because the build may have made the browser binary.")
+    return True
+
+
+@contextlib.contextmanager
+def _browser_slot(browser: bool, label: str):
+    if not browser:
+        yield False
+        return
+    with machine_slot.hold(machine_slot.BROWSER, label, both_print) as held:
+        yield held
+    if held:
+        log_status(f"Browser slot released at {time.strftime('%H:%M:%S')}.")
+
+
+def _test_run_line(browser: bool, held: bool) -> str:
+    at = time.strftime("%H:%M:%S")
+    if not browser:
+        return f"Test run outside the build slot, at {at}."
+    if held:
+        return f"Test run in the browser slot, outside the build slot, at {at}."
+    return f"Test run without the browser slot (disabled, or the wait ran out), outside the build slot, at {at}."
+
+
 def _run_whole(step: Step, ctx: Ctx) -> _Run:
-    with _cargo_slot(step.cmd, step.label, ctx):
+    # Lock order: checkout lock, then build slot, then browser slot. A nextest browser run takes the
+    # checkout lock, takes and frees the build slot, and only then takes the browser slot. So no
+    # holder of the browser slot ever waits for the build slot or a checkout lock, and a coverage
+    # run that waits here for the browser slot while it holds the build slot waits for runs that
+    # end without needing anything it holds. Every waiter ahead in the browser line holds no build
+    # slot either, because this run holds it. With no cycle in the wait graph there is no deadlock.
+    with _cargo_slot(step.cmd, step.label, ctx), _browser_slot(step.browser_run_declared, step.label):
         return _run_command(step.cmd, ctx.env, _timings_note(step))
 
 
 @contextlib.contextmanager
 def _checkout_lock(step: Step, ctx: Ctx):
-    if not build_slot.is_heavy(step.cmd):
+    if not machine_slot.is_heavy(step.cmd):
         yield
         return
     cargo_target_dir, _ = _target_paths(ctx.args)
@@ -1061,7 +1130,7 @@ def _print_timing_report(report: build_report.JunitReport | None) -> None:
     if report is None or not report.times:
         both_print("  No per-test durations in the nextest JUnit report.")
     else:
-        # A test name is "<binary_id> <test_path>"; group by binary_id.
+        # nextest names a test "<binary_id> <test_path>".
         per_binary = defaultdict(float)
         for secs, name in report.times:
             per_binary[name.split(" ", 1)[0]] += secs
@@ -1126,34 +1195,43 @@ _LLM_SKIPPED_NOTE = (
 )
 
 
+class _Tier(NamedTuple):
+    name: str
+    cmd: str
+    tier: str | None
+    profile: str
+    browser_run_declared: bool = False
+
+
 def _test_steps(args) -> list[Step]:
     """A tier with coverage or the LLM tests runs a different test set than the fixed tier, so it records no size."""
     if args.coverage:
         tiers = [
-            ("integration", _coverage_cmd(_NON_BROWSER_FILTER), None, "default"),
-            ("browser", _coverage_cmd(_BROWSER_FILTER), None, "default"),
+            _Tier("integration", _coverage_cmd(_NON_BROWSER_FILTER), None, "default"),
+            _Tier("browser", _coverage_cmd(_BROWSER_FILTER), None, "default", browser_run_declared=True),
         ]
         suffix = " with coverage"
     else:
         integration = (
-            ("integration", _INTEGRATION_CMD + _LLM_ARGS, None, "llm")
+            _Tier("integration", _INTEGRATION_CMD + _LLM_ARGS, None, "llm")
             if args.include_llm
-            else ("integration", _INTEGRATION_CMD, "integration", "default")
+            else _Tier("integration", _INTEGRATION_CMD, "integration", "default")
         )
-        tiers = [integration, ("browser", _BROWSER_CMD, "browser", "default")]
+        tiers = [integration, _Tier("browser", _BROWSER_CMD, "browser", "default")]
         suffix = ""
     tail = " and timings..." if args.test_timings else "..."
     steps = [
         Step(
-            f"Running {name} tests{suffix}{tail}",
-            _with_fail_flag(cmd, args),
-            tier=tier,
-            profile=profile,
+            f"Running {declared.name} tests{suffix}{tail}",
+            _with_fail_flag(declared.cmd, args),
+            tier=declared.tier,
+            profile=declared.profile,
             check=False,
             timings=args.test_timings,
+            browser_run_declared=declared.browser_run_declared,
         )
-        for name, cmd, tier, profile in tiers
-        if not (name == "browser" and args.no_browser)
+        for declared in tiers
+        if not (declared.name == "browser" and args.no_browser)
     ]
     if not args.coverage and not args.include_llm:
         steps[0] = steps[0]._replace(after=_LLM_SKIPPED_NOTE)

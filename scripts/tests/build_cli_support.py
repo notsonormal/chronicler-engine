@@ -52,12 +52,13 @@ def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
     patcher = mock.patch.object(build, "_NEXTEST_DIR", Path(tmp.name) / "nextest")
     patcher.start()
     testcase.addCleanup(patcher.stop)
-    # A step with a cargo command takes the build slot. A private lock keeps the test off the
-    # machine-wide slot, so it neither waits for another checkout's build nor blocks one.
+    # The machine-wide slots would make the test wait for another checkout's run, or
+    # block one; private locks keep it off them.
     slot = mock.patch.dict(
         build.os.environ,
         {
-            build.build_slot.LOCK_ENV: str(Path(tmp.name) / "slot.lock"),
+            build.machine_slot.BUILD.lock_env: str(Path(tmp.name) / "slot.lock"),
+            build.machine_slot.BROWSER.lock_env: str(Path(tmp.name) / "browser-slot.lock"),
             build.target_dir.ROOT_ENV: str(Path(tmp.name) / "targets"),
         },
     )

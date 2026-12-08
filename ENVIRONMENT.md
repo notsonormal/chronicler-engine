@@ -8,7 +8,8 @@ run builds. Each number names the date it was measured. They are single runs on 
 - **CPU:** the container has a 3-CPU quota on a 4-thread host, and `nproc` says 4. Cargo reads the
   quota and runs 3 jobs. nextest's thread count is set by hand in `.config/nextest.toml`.
 - **Memory:** 8 GiB. This limit bites first. Three overlapping builds ran 2.1 times slower than the
-  same builds one after another, and `oom_kill` in `/sys/fs/cgroup/memory.events` stands at 8.
+  same builds one after another. `oom_kill` in `/sys/fs/cgroup/memory.events` stood at 26 on
+  2026-12-07. Issue 53 traced those kills to pi instances left open.
 - **Host load:** other work on the host often saturates it, so wall times vary. `nr_throttled` in
   `cpu.stat` stays low even then, so it does not show whether CPU is free.
 
@@ -25,19 +26,34 @@ run builds. Each number names the date it was measured. They are single runs on 
 
 Each script's docstring has its details. These are the reasons and measurements the code can't show.
 
-- **Build slot** (`scripts/build_slot.py`): one cargo compile runs at a time, because overlapping
-  builds exceed the memory limit. Check the slot with `python scripts/build_slot.py --status`. A
-  build that gave up waiting (`CHRONICLER_BUILD_SLOT_WAIT`), or that runs with the slot disabled,
-  holds no flock. So `--status` reports free while it compiles. The slot serves its waiters in the
-  order in which they asked (`scripts/build_slot_line.py`). Without the order, a mutation run, which
-  takes the slot again for each mutant, could keep a waiting build out.
-- **Test runs outside the slot** (`scripts/nextest_reuse.py`): a nextest step of `build.py` and the
-  test run of a mutant hold the slot for their build only. The coverage step
+- **Build slot** (`scripts/machine_slot.py`): one cargo compile runs at a time, because overlapping
+  builds exceed the memory limit. Check both machine-wide slots with
+  `python scripts/machine_slot.py --status`. A build that gave up waiting
+  (`CHRONICLER_BUILD_SLOT_WAIT`), or that runs with the slot disabled, holds no flock. So `--status`
+  reports free while it compiles. Each slot serves its waiters in the order in which they asked
+  (`scripts/machine_slot_line.py`). Without the order, a mutation run, which takes the build slot
+  again for each mutant, could keep a waiting build out.
+- **Test runs outside the build slot** (`scripts/nextest_reuse.py`): a nextest step of `build.py`
+  holds the build slot for its build only. So does the test run of a mutant. The coverage step
   (`cargo llvm-cov nextest`) holds it for its whole run, because cargo couples its build and run.
   The run of the built binaries adds 0.07–0.24 GiB, against 1.0 GiB for a small rebuild (measured
-  2026-12-06). A test run uses 3 threads on the 3-CPU quota, so a compile that overlaps it runs
-  slower. This is inferred, not measured. It is accepted, because otherwise the compile waits for
-  the whole test run.
+  2026-12-06 on the five binaries of a mutant run, without the browser binary). A test run uses
+  3 threads on the 3-CPU quota, so a compile that overlaps it runs slower. This is inferred, not
+  measured. It is accepted, because otherwise the compile waits for the whole test run.
+- **Browser slot** (`scripts/machine_slot.py`): a test run that executes the browser binary holds the
+  machine-wide browser slot, so browser runs from all checkouts queue. It is apart from the build
+  slot, because a browser run lasts minutes (150 s alone on 2026-12-08) and must not block the
+  compiles of other checkouts. A nextest run takes it after its build has freed the build slot, so
+  it never holds both. The coverage step holds the build slot for its whole run, so its browser
+  tier holds both slots and blocks other compiles while it runs. One browser run runs 3 tests at
+  once, each with its own engine server and Chromium. On 2026-12-07 one run's Chrome processes
+  summed to 3.0–4.1 GB of RSS. Summed RSS counts shared pages more than once, so the real cost is
+  lower by an unknown amount. That day the container sat at its 8 GiB cap
+  ([host load investigation](work/wiki/host-load-2026-12-07.md)). On 2026-12-08, two browser runs
+  at once took 290 s each, against 150 s for one run alone. So a second concurrent browser run gave
+  no gain on 3 CPUs. The slot holds 1 run, and `CHRONICLER_BROWSER_SLOT_CAPACITY` raises it once a
+  measurement shows that more runs fit. Each process reads its own capacity, so set it for every
+  build. `python scripts/machine_slot.py --status --slot browser` reports the slot.
 - **Checkout lock** (`scripts/checkout_lock.py`): the cargo steps of one checkout run one at
   a time, test runs included. A build would relink the binaries that a test run starts, and
   nextest has one JUnit report path per checkout and profile.
@@ -64,7 +80,7 @@ Each script's docstring has its details. These are the reasons and measurements 
   Each crate links its C code as a `static=` library, which rustc bundles into the crate's `.rlib`.
   A missing `-L` directory is not an error. Removing the sibling's target dir therefore leaves
   the seeded profile working. Measured 2026-10-03.
-- **Mutation runs** (`scripts/mutation.py`): a slot wait counts against the per-mutant timeout.
+- **Mutation runs** (`scripts/mutation.py`): a build slot wait counts against the per-mutant timeout.
   Both timeouts of the 22 h full run of 2026-11 were slot waits under a 600 s timeout, so the
   timeout is now 1800 s.
 - **Coverage** (`cargo-llvm-cov`, `python build.py --coverage`): it overrides `RUSTC_WRAPPER`, so
@@ -92,7 +108,10 @@ The `guardrails` column is the architecture and guardrails binaries together. Th
 | Signal | Meaning |
 |---|---|
 | `Waiting for the build slot (N ahead in line; ...)` | Another build holds the slot, or N waiters asked before this one. This is normal. |
-| `Test run outside the build slot` (a mutation run's `cargo.log` says `test run starts outside the slot`) | The test run of built binaries started and holds no slot. The line says whether another checkout holds the slot at that moment. |
+| `Waiting for the browser slot (N ahead in line; ...)` | Another checkout's browser test run holds the browser slot, or N waiters asked before this one. This is normal. |
+| `Test run outside the build slot` (a mutation run's `cargo.log` says `test run starts outside the slot`) | The test run of built binaries started and holds no slot. The line says whether another checkout holds the build slot at that moment. |
+| `Test run in the browser slot, outside the build slot` | The run executes browser tests and holds the browser slot. `Browser slot released at` marks its end. |
+| `Test run without the browser slot (...)` | The run executes browser tests but holds no browser slot, because the slot is off or its wait limit ran out. It can overlap another browser run. |
 | `Waiting for the checkout lock` | Another `build.py` cargo step of this checkout is running, maybe its test run. Use a worktree to run in parallel. |
 | `Target seeding: no warm sibling ...` | This dir builds from scratch. The line names up to three rejected warm dirs and why each was rejected. |
 | `oom_kill` rising | Builds exceeded the memory limit. |

@@ -30,7 +30,7 @@ Everything else in this plan is a proposal.
 ## Related work
 
 - **`/simple-after-plan`** owns the review pass after implementation. Its full mode runs the comment pass, the doc review, `/code-review`, the gate and the retro. Its slice mode covers a *sequential* multi-slice build: one implementer per slice, `--no-browser` before the report, one reviewer, then one commit per slice. A parallel run is the other case: several tickets at once, merged into one tree. See Q1 and Q4.
-- **Worktree scripts.** `scripts/remove_worktrees.py` (run by the full gate) removes only clean, pushed worktrees. `scripts/target_seed.py` seeds a new worktree's cold `target/` dir. `scripts/build_slot.py` keeps one heavy build at a time. No script merges a worktree.
+- **Worktree scripts.** `scripts/remove_worktrees.py` (run by the full gate) removes only clean, pushed worktrees. `scripts/target_seed.py` seeds a new worktree's cold `target/` dir. `scripts/machine_slot.py` keeps one heavy build and one browser test run at a time across checkouts. No script merges a worktree.
 - **Retro bucket tickets** (`work/wayfinder-maps/retro-issue-bucket/issues/`):
   - 17 *Map Notes coordinator conventions* asks which conventions belong once, before fan-out. It also records an earlier commit policy (Q2).
   - 02 *Quarantine pin parallel conflicts*: `REQUIRES_MIGRATION_TEST_COUNT` is a shared counter, like the scenario numbers (Q6).

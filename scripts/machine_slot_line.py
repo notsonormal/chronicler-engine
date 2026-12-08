@@ -1,13 +1,13 @@
-"""The line of the build slot: waiters get the slot in the order in which they asked.
+"""The line of a machine slot: waiters get a place of the slot in the order in which they asked.
 
-A waiter joins the line with a ticket, a file ``ticket-<number>.json`` in the line directory. The
-waiter holds an exclusive ``flock`` on its ticket until it leaves the line, so a ticket whose flock
-is free belongs to a dead waiter and counts as gone. A waiter may try the slot's lock only when no
-live ticket has a smaller number. It leaves the line as soon as it holds the slot or gives up. A
-waiter whose process is stopped (Ctrl-Z, ``SIGSTOP``) still holds its flock, but it cannot take the
-slot, so a ticket of a stopped waiter does not count as ahead. A dead waiter is skipped, and an
-older checkout's ``build_slot.py`` does not join the line at all. That checkout can still take a
-free slot first.
+Each slot of ``scripts/machine_slot.py`` has its own line directory. A waiter joins the line with a
+ticket, a file ``ticket-<number>.json`` in the line directory. The waiter holds an exclusive
+``flock`` on its ticket until it leaves the line, so a ticket whose flock is free belongs to a dead
+waiter and counts as gone. A waiter may try the slot's places only when no live ticket has a
+smaller number. It leaves the line as soon as it holds a place or gives up. A waiter whose process
+is stopped (Ctrl-Z, ``SIGSTOP``) still holds its flock, but it cannot take a place, so a ticket of a
+stopped waiter does not count as ahead. A dead waiter is skipped, and slot code older than the line
+(before 25bc9928) does not join it at all. That checkout can still take a free place first.
 
 Race analysis:
 
@@ -16,7 +16,7 @@ Race analysis:
   always gets a higher number than every live waiter.
 - The numbering lock: a waiter polls it without blocking until its own wait limit. So a stopped
   process that holds the lock cannot keep a waiter from failing open. If ``join`` runs out of time,
-  the waiter waits without a place in line. If the removal of dead tickets runs out of time, the
+  the waiter waits without a ticket. If the removal of dead tickets runs out of time, the
   waiter skips the removal and the next poll finds the same tickets again.
 - No unlocked ticket is ever visible: the waiter writes and locks a ``pending-*`` file, then renames
   it to its ticket name. A ``pending-*`` file seen under ``numbering.lock`` belongs to a waiter that
@@ -28,12 +28,13 @@ Race analysis:
   ``/proc/<pid>/stat`` is ``T`` or ``t``, and it never deletes that ticket, because the waiter is
   still live. Without ``/proc`` nothing is skipped. When the stopped waiter resumes, it counts only
   the tickets with a smaller number than its own. The waiters that skipped it may be polling the
-  slot's lock too, so it races them for the free slot, and the order between them is lost. The
-  one-holder rule is unaffected, because the slot's own flock decides who holds the slot.
-- The holder: it leaves the line when it takes the slot, so the next waiter is first and tries the
-  slot's lock until the holder releases it. A later waiter cannot try before it.
-- A caller that does not use the line (an older checkout) can still take a free slot first. That
-  only costs order, never the one-holder rule, which the slot's own flock keeps.
+  slot's places too, so it races them for a free place, and the order between them is lost. The
+  capacity is unaffected, because each place's own flock admits one holder.
+- The holder: it leaves the line when it takes a place, so the next waiter is first and tries the
+  places until one is free. A later waiter cannot try before it. With N places, the next waiter
+  takes a free place at once, so up to N waiters leave the line in their order.
+- A caller whose slot code predates the line (before 25bc9928) can still take a free place first.
+  That only costs order, never the capacity, which the places' flocks keep.
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ from typing import Iterator
 
 try:
     import fcntl
-except ImportError:  # Windows has no fcntl; the slot, and so its line, is a no-op there.
+except ImportError:  # Windows has no fcntl; the slots, and so their lines, are a no-op there.
     fcntl = None
 
 NUMBERING_LOCK_FILE = "numbering.lock"
@@ -113,7 +114,7 @@ class NumberingLockTimeout(OSError):
 
 @contextlib.contextmanager
 def _numbering_lock(line_dir: Path, deadline: float) -> Iterator[None]:
-    """Polls instead of blocking: a stopped process that holds the lock must not stop a waiter from failing open."""
+    """A stopped process can hold this lock for good; only a polling wait can fail open."""
     fd = os.open(line_dir / NUMBERING_LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o666)
     try:
         while True:
@@ -151,7 +152,7 @@ class Ticket:
         self._deadline = deadline
 
     def live_tickets_ahead(self) -> int:
-        """Counts live, running waiters only; removes the dead tickets it meets."""
+        """A stopped waiter does not count as ahead: it cannot take a place while stopped."""
         ahead = 0
         dead: list[Path] = []
         for number, path in _tickets_in_order(self.line_dir):
@@ -168,8 +169,8 @@ class Ticket:
         return ahead
 
     def leave(self) -> None:
-        # Unlink before close. After close, another waiter may remove the ticket as dead and a new
-        # waiter may take the same number; a late unlink would then remove that live ticket.
+        # Once the fd is closed, another waiter may remove the ticket as dead and take its number;
+        # a late unlink would then remove that live ticket.
         with contextlib.suppress(OSError):
             self.path.unlink()
         with contextlib.suppress(OSError):

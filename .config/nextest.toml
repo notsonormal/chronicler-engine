@@ -5,9 +5,7 @@
 dir = "logs/nextest"
 
 [profile.default]
-# Retries stay 0: a flake must fail the gate instead of passing silently on a
-# retry. The browser tier runs as its own gate step, so the contention that
-# motivated retry-masking is gone.
+# Retries stay 0: a flake must fail the gate instead of passing silently on a retry.
 test-threads = 3
 slow-timeout = { period = "60s", terminate-after = 1, on-timeout = "fail" }
 
@@ -30,6 +28,8 @@ slow-timeout = { period = "180s", terminate-after = 1, on-timeout = "fail" }
 # Browser concurrency is test-threads / threads-required, so 3 / 1 runs three
 # Playwright/Chromium tests at once. Four at once gained nothing and hit the
 # 8 GiB memory limit. Change both values together, or concurrency drops.
+# This bounds one run only. Runs from other checkouts queue for the machine-wide
+# browser slot (scripts/machine_slot.py), which holds 1 run by default.
 [[profile.default.overrides]]
 filter = 'binary(browser)'
 threads-required = 1

@@ -208,8 +208,6 @@ class RunPassthroughTests(unittest.TestCase):
 
 
 class BindTargetTests(unittest.TestCase):
-    """The pre-build port check mirrors the server's clap defaults."""
-
     def test_defaults_match_server_cli(self):
         self.assertEqual(build._parse_bind_target([]), (3000, "0.0.0.0"))
 
@@ -248,8 +246,6 @@ class BindTargetTests(unittest.TestCase):
 
 
 class PortProbeTests(unittest.TestCase):
-    """The bind probe matches tokio's SO_REUSEADDR semantics."""
-
     @staticmethod
     def _free_port():
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
@@ -488,8 +484,6 @@ class StepCommandTests(unittest.TestCase):
 
 
 class PyTestsSelectionTests(unittest.TestCase):
-    """`py-tests` runs unittest, and names narrow the run to those tests."""
-
     @staticmethod
     def command(argv):
         (step,) = build._step_plan(build.parse_args(argv))
@@ -502,8 +496,8 @@ class PyTestsSelectionTests(unittest.TestCase):
 
     def test_names_replace_discovery(self):
         self.assertEqual(
-            self.command(["py-tests", "scripts.tests.test_build_slot", "scripts.tests.test_evidence"]),
-            "python -m unittest -v scripts.tests.test_build_slot scripts.tests.test_evidence",
+            self.command(["py-tests", "scripts.tests.test_machine_slot", "scripts.tests.test_evidence"]),
+            "python -m unittest -v scripts.tests.test_machine_slot scripts.tests.test_evidence",
         )
 
     def test_a_name_is_shell_quoted(self):
@@ -514,12 +508,10 @@ class PyTestsSelectionTests(unittest.TestCase):
     def test_help_says_it_runs_unittest_and_how_to_name_a_test(self):
         help_text = build.REGISTRY["py-tests"].help
         self.assertIn("unittest", help_text)
-        self.assertIn("scripts.tests.test_build_slot", help_text)
+        self.assertIn("scripts.tests.test_machine_slot", help_text)
 
 
 class FailModeTests(unittest.TestCase):
-    """A step run stops at the first failing test. The gate reports every failure."""
-
     @staticmethod
     def step_plan(argv):
         return build._step_plan(build.parse_args(argv))
@@ -602,8 +594,6 @@ class FailModeTests(unittest.TestCase):
 
 
 class NarrowClippyStepTests(unittest.TestCase):
-    """The full gate runs `fmt` and the checks as steps of its own, so only the narrow `clippy` step adds them."""
-
     def test_clippy_runs_the_fmt_check_first_then_the_test_file_rules_and_the_guardrails(self):
         steps = build._step_plan(build.parse_args(["clippy"]))
         self.assertEqual(
@@ -665,8 +655,6 @@ class CargoEnvTests(unittest.TestCase):
 
 
 class LldLinkerEnvTests(unittest.TestCase):
-    """The linker wrapper is installed at one fixed path, whichever checkout runs the build."""
-
     HOST = "x86_64-unknown-linux-gnu"
     VAR = "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER"
 
@@ -713,8 +701,6 @@ class LldLinkerEnvTests(unittest.TestCase):
 
 
 class IsTargetLockedTests(unittest.TestCase):
-    """is_target_locked scans a profile lock with the same shared mode the seed uses."""
-
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

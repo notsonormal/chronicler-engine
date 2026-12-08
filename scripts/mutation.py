@@ -32,11 +32,12 @@ and does not take the build slot.
 
 A run works in the ``mutants`` worktree (``scripts/mutation_worktree.py``), checked out at the
 run's commit. The run record names that commit, and the caller's HEAD when it is a snapshot.
-Every cargo build call takes the machine-wide build slot (``scripts/build_slot.py``) through a
+Every cargo build call takes the machine-wide build slot (``scripts/machine_slot.py``) through a
 ``cargo`` shim, so a run never compiles at the same time as another build. Each call joins the end
 of the slot's line, so a build that already waits goes before the run's next mutant. The test run
-of a mutant takes no slot: it runs the binaries of its build and cannot compile (``cargo_shim``). A
-test run with no build before it runs whole under the slot. A slot wait counts against the
+of a mutant takes no slot, the browser slot included, because it starts no browser test: it runs the
+binaries of its build and cannot compile (``cargo_shim``). A test run with no build before it runs
+whole under the slot. A slot wait counts against the
 mutant timeout, which is why the timeout is long. Only the run uses its worktree's target dir,
 one mutant after the other, so nothing can relink a binary under a test run. The run records live
 outside the checkout (``scripts/mutation_runs.py``). The standing exclusions and the accepted
@@ -63,7 +64,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_slot  # noqa: E402
+import machine_slot  # noqa: E402
 import nextest_reuse  # noqa: E402
 import target_dir  # noqa: E402
 import target_seed  # noqa: E402
@@ -319,14 +320,14 @@ def run_environment(run_dir: Path, record: RunRecord, linker_env: dict) -> dict:
         raise MutationError("cargo is not on PATH")
     shim = _shim_launcher(run_dir)
     env = {**os.environ, **linker_env}
-    env.pop(build_slot.HELD_ENV, None)
+    env.pop(machine_slot.BUILD.held_env, None)
     env.update(
         {
             "CARGO": str(shim),
             "PATH": f"{shim.parent}{os.pathsep}{env.get('PATH', '')}",
             "CARGO_TARGET_DIR": record.target,
             "NEXTEST_STATUS_LEVEL": "leak",
-            build_slot.WAIT_ENV: str(SLOT_WAIT_SECS),
+            machine_slot.BUILD.wait_env: str(SLOT_WAIT_SECS),
             REAL_CARGO_ENV: real_cargo,
             CARGO_LOG_ENV: str(run_dir / CARGO_LOG_FILE),
             BINARIES_METADATA_ENV: str(run_dir / BINARIES_METADATA_FILE),
@@ -342,7 +343,7 @@ def on_stop_signals(handler) -> None:
 
 
 def _run_child(cmd: list[str], capture: bool = False) -> tuple[int, str]:
-    """The exit code as a shell gives it, and the stdout when ``capture`` is set."""
+    """The exit code as a shell gives it, so a child killed by a signal reads 128 + the signal."""
     child = subprocess.Popen(cmd, stdout=subprocess.PIPE if capture else None, text=True)
     on_stop_signals(lambda signum, _frame: child.send_signal(signum))
     stdout, _ = child.communicate()
@@ -376,7 +377,7 @@ def cargo_shim(args: list[str]) -> int:
 def _slotted(real: str, cmd_args: list[str], display_args: list[str], log, capture: bool = False) -> tuple[int, str]:
     label = f"mutants {os.environ.get(RUN_LABEL_ENV, '')}".strip()
     start = time.monotonic()
-    with build_slot.hold(label, echo=lambda m: log("slot: " + m)) as acquired:
+    with machine_slot.hold(machine_slot.BUILD, label, echo=lambda m: log("slot: " + m)) as acquired:
         waited = time.monotonic() - start
         rc, stdout = _run_child([real, *cmd_args], capture)
         log(f"slot={acquired} wait={waited:.1f}s run={time.monotonic() - start - waited:.1f}s rc={rc} {' '.join(display_args)[:140]}")
@@ -404,7 +405,7 @@ def _run_test_binaries(real: str, args: list[str], metadata: Path, log) -> int:
         log(f"WARN: no binaries metadata at {metadata}; the test run builds and runs whole under the slot.")
         return _slotted(real, args, args, log)[0]
     _, run_args = nextest_reuse.split_run_args(args[2:])
-    log(f"test run starts outside the slot; {build_slot.describe_status()}")
+    log(f"test run starts outside the slot; {machine_slot.describe_status(machine_slot.BUILD)}")
     start = time.monotonic()
     rc, _ = _run_child([real, *nextest_reuse.reuse_run_args(run_args, metadata)])
     log(f"slot=outside run={time.monotonic() - start:.1f}s rc={rc} {' '.join(args)[:140]}")
@@ -595,7 +596,7 @@ def run_detached(store: RunStore, run_id: str, lock_fd: int) -> int:
     rc = -1
     print(f"{time.strftime('%F %T')} run {record.run_id} at {record.commit} in {worktree}", flush=True)
     try:
-        with build_slot.hold(f"mutants {record.run_id} seed", echo=print):
+        with machine_slot.hold(machine_slot.BUILD, f"mutants {record.run_id} seed", echo=print):
             target_seed.seed_if_cold(worktree, Path(record.target), "debug", print)
         if not signals.stop_requested:
             print("$ " + " ".join(cmd), flush=True)

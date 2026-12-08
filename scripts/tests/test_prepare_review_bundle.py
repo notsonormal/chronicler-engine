@@ -40,7 +40,7 @@ class ClassifyAreaTests(unittest.TestCase):
             "docs/specs/x.md": "docs",
             "assets/icon.png": "assets",
             "assets/dashboard-slash-menu.js": "assets",
-            "scripts/build_slot.py": "tooling",
+            "scripts/machine_slot.py": "tooling",
             "build.py": "tooling",
             ".agents/skills/x/SKILL.md": "tooling",
             "Cargo.toml": "tooling",

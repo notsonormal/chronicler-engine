@@ -78,7 +78,6 @@ _OPTION_LINE = re.compile(r"^ {2,6}(?:(-[A-Za-z])(?:, | |$))?(--[a-z][a-z-]*)?")
 
 
 def _cargo_options_in_nextest_help(help_text: str) -> set[str]:
-    """The option names listed under nextest's cargo-option headings."""
     names: set[str] = set()
     in_cargo_section = False
     for line in help_text.splitlines():
@@ -140,6 +139,44 @@ class SplitListOutputTests(unittest.TestCase):
     def test_a_failed_build_has_no_metadata(self):
         stdout = '{"reason":"compiler-message"}\nnot json {\n'
         self.assertEqual(nextest_reuse.split_list_output(stdout), (None, stdout.rstrip("\n")))
+
+
+class BrowserRunTests(unittest.TestCase):
+    def test_the_test_listing_keeps_the_selection_and_drops_the_options_that_only_shape_the_run(self):
+        run = ["-E", "binary(browser)", "--no-fail-fast", "-j", "2", "--profile", "llm", "--run-ignored=all", "pattern"]
+        self.assertEqual(
+            nextest_reuse.list_tests_args(run, Path("/m.json")),
+            [
+                "nextest", "list", "--binaries-metadata", "/m.json", "--message-format", "json",
+                "-E", "binary(browser)", "--profile", "llm", "--run-ignored=all", "pattern",
+            ],
+        )
+
+    def test_the_test_listing_keeps_everything_after_the_separator(self):
+        self.assertEqual(
+            nextest_reuse.list_tests_args(["--fail-fast", "--", "--exact", "a::b"], Path("/m.json"))[6:],
+            ["--", "--exact", "a::b"],
+        )
+
+    def test_the_built_binary_names_come_from_the_binaries_metadata(self):
+        metadata = (
+            '{"rust-build-meta":{},"rust-binaries":{'
+            '"chronicler_engine::browser":{"binary-name":"browser"},'
+            '"chronicler_engine":{"binary-name":"chronicler_engine"}}}'
+        )
+        self.assertEqual(nextest_reuse.built_binary_names(metadata), {"browser", "chronicler_engine"})
+
+    def test_only_a_binary_with_a_matching_test_counts_as_selected(self):
+        listing = (
+            '{"rust-suites":{'
+            '"chronicler_engine::browser":{"binary-name":"browser","testcases":{'
+            '"a":{"filter-match":{"status":"mismatch","reason":"expression"}}}},'
+            '"chronicler_engine::http":{"binary-name":"http","testcases":{'
+            '"b":{"filter-match":{"status":"mismatch","reason":"string"}},'
+            '"c":{"filter-match":{"status":"matches"}}}},'
+            '"chronicler_engine::architecture":{"binary-name":"architecture","status":"skipped","testcases":{}}}}'
+        )
+        self.assertEqual(nextest_reuse.binaries_with_selected_tests(listing), {"http"})
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """Checkout lock: one ``build.py`` cargo step of a checkout at a time, its test run included.
 
-The machine-wide build slot (``scripts/build_slot.py``) covers only the compile of a step, so a
+The machine-wide build slot (``scripts/machine_slot.py``) covers only the compile of a step, so a
 test run goes on after the slot is free. Two things of the checkout must not change under that
 run, and this lock keeps them still:
 

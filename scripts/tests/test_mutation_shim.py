@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import build_slot  # noqa: E402
+import machine_slot  # noqa: E402
 import mutation  # noqa: E402
 from nextest_support import BINARIES_METADATA  # noqa: E402
 
@@ -42,7 +42,7 @@ BUILD = ["nextest", "run", "--no-run", "--verbose", "--package=chronicler_engine
 TEST = ["nextest", "run", "--verbose", "--package=chronicler_engine@0.1.0", "--lib", "--test=http", "--fail-fast"]
 
 
-@unittest.skipIf(build_slot.fcntl is None, "the slot needs fcntl")
+@unittest.skipIf(machine_slot.fcntl is None, "the slot needs fcntl")
 class CargoShimTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -51,12 +51,12 @@ class CargoShimTests(unittest.TestCase):
         lock = self.dir / "slot.lock"
         lock.touch()
         fake = self.dir / "cargo"
-        fake.write_text(_FAKE_CARGO.format(python=sys.executable, lock_env=build_slot.LOCK_ENV, metadata=BINARIES_METADATA))
+        fake.write_text(_FAKE_CARGO.format(python=sys.executable, lock_env=machine_slot.BUILD.lock_env, metadata=BINARIES_METADATA))
         fake.chmod(0o755)
         self.metadata = self.dir / mutation.BINARIES_METADATA_FILE
         self.cargo_log = self.dir / mutation.CARGO_LOG_FILE
         env = {
-            build_slot.LOCK_ENV: str(lock),
+            machine_slot.BUILD.lock_env: str(lock),
             mutation.REAL_CARGO_ENV: str(fake),
             mutation.CARGO_LOG_ENV: str(self.cargo_log),
             mutation.BINARIES_METADATA_ENV: str(self.metadata),
@@ -65,7 +65,7 @@ class CargoShimTests(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)
-        for key in (build_slot.HELD_ENV, build_slot.DISABLE_ENV, "FAKE_CARGO_RC", "FAKE_CARGO_NO_METADATA"):
+        for key in (machine_slot.BUILD.held_env, machine_slot.BUILD.disable_env, "FAKE_CARGO_RC", "FAKE_CARGO_NO_METADATA"):
             os.environ.pop(key, None)
         signals = mock.patch.object(mutation, "on_stop_signals")
         signals.start()

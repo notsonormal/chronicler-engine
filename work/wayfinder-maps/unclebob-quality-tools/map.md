@@ -9,7 +9,7 @@ Status: open
 
 ## Notes
 
-- **Domain.** Dev-loop quality tooling: `build.py`, `scripts/`, `tests/infrastructure/guardrails/`, coverage (`cargo llvm-cov`), the build slot (`scripts/build_slot.py`, `ENVIRONMENT.md`).
+- **Domain.** Dev-loop quality tooling: `build.py`, `scripts/`, `tests/infrastructure/guardrails/`, coverage (`cargo llvm-cov`), the machine-wide slots (`scripts/machine_slot.py`, `ENVIRONMENT.md`).
 - **This map carries execution.** Wayfinder's plan-only default is overridden: a ticket may build a tool. One ticket per session.
 - **Any tool is allowed** (user, 2026-10-25): upstream as is, vendored, ported, or a third-party engine such as `cargo-mutants`.
 - **A partial equivalent is no reason to skip a tool.** jscpd (`build.py duplicates`) and the `nesting.rs` guardrail exist; they can shape a tool, not cancel it.
