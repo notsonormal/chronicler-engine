@@ -37,6 +37,10 @@ Source: `/retro` 2026-11-08, the coordinator session of statechart-models ticket
 - **known** The coordinator's brief to "Apply review fixes" (`01a2483d`) changed four docs and asked only for `clippy` and `test-pattern`. Vale did not run on those edits until the coordinator's full gate failed on them.
 - **inferred** Option D (`validate-docs` also runs Vale), or Vale in `clippy`, would have caught all four in the session that wrote the sentence.
 
+## Recurrence (2026-12-08, issue 68, coordinator session `01a25333`)
+
+- **known** The coordinator fixed 16 document-review findings in `ENVIRONMENT.md` and other docs, then ran the full gate. It failed at Vale on two of those edits (a semicolon, a sentence of more than 25 words). The strong-implementer's own gate had failed at Vale earlier in the same effort (see ticket 153).
+
 ## Comments
 
 - 2026-12-06, recurrence: the issue 54 implementer (session `01a24b51-b662`) first learned in `--no-browser` that its `ENVIRONMENT.md` sentence was over 25 words; the issue 55 implementer hit a Vale semicolon error the same way.
