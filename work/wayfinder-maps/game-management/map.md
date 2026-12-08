@@ -72,6 +72,7 @@ _Changed 2026-12-08 (owner, [ticket 10](issues/10-decide-where-game-management-l
 
 ## Not yet specified
 
+- **The settings dialog findings of the visual review** ([ticket 12](issues/12-fix-the-settings-dialog-findings-of-the-visual-review.md), open, waiting for the owner).
 - **The final `/impeccable critique`** of the Game tab, run by the coordinator (see the Destination). The merge waits on it and needs the owner's approval.
 
 - **Follow-ups from the branch review (2026-12-07).** Found in the end-to-end review of the branch, and deferred:
