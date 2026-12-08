@@ -56,10 +56,12 @@ fn system_preset_writing_style_renders_coherently_for_all_voices() {
     assert!(second_present.contains("present tense narrative prose"));
 }
 
-/// One line names the person and the tense: a second line that names them
-/// again, in other words, gave the model two rules to reconcile.
+/// One line names the person and the tense, and it is the closing
+/// instruction: a second line that names them again, in other words, gave the
+/// model two rules to reconcile, and GLM 5.3 Flash followed a mid-prompt rule
+/// in 0 of 10 samples but the closing line in 10 of 10.
 #[test]
-fn impersonate_preset_names_the_perspective_and_tense_once() {
+fn impersonate_preset_names_the_perspective_and_tense_once_in_its_closing_line() {
     let preset = load_impersonate_preset_seed_json();
     let instructions = preset
         .instructions
@@ -67,14 +69,28 @@ fn impersonate_preset_names_the_perspective_and_tense_once() {
     let writing_style = preset
         .writing_style
         .expect("impersonate preset has writing_style");
+    let output_format = preset
+        .output_format
+        .expect("impersonate preset has output_format");
 
     for (perspective, tense) in [("third", "past"), ("second", "present")] {
         let vars = make_vars(perspective, tense);
-        assert!(vars.render(&instructions).contains(&format!(
-            "Write in {perspective} person and {tense} tense, as the story does."
+        assert!(vars.render(&output_format).contains(&format!(
+            "in {perspective} person and {tense} tense, as the story does."
         )));
-        let style = vars.render(&writing_style);
-        assert!(!style.contains(perspective), "writing_style names the perspective: {style}");
-        assert!(!style.contains(tense), "writing_style names the tense: {style}");
+        for (field, text) in [
+            ("instructions", &instructions),
+            ("writing_style", &writing_style),
+        ] {
+            let rendered = vars.render(text);
+            assert!(
+                !rendered.contains(&format!("{perspective} person")),
+                "{field} names the perspective: {rendered}"
+            );
+            assert!(
+                !rendered.contains(&format!("{tense} tense")),
+                "{field} names the tense: {rendered}"
+            );
+        }
     }
 }
