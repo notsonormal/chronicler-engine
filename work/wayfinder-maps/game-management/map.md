@@ -70,10 +70,12 @@ _Changed 2026-12-08 (owner, [ticket 10](issues/10-decide-where-game-management-l
 - [Decide where Game management lives in the dashboard](issues/10-decide-where-game-management-lives.md) — no Game management shortcut on the Game tab for now; the Game menu goes (ticket 11); the Games tab stays the one place; the Destination changed; the findings and five open questions went to Dashboard design's navigation ticket (owner, 2026-12-08).
 - [Remove the Game menu](issues/11-remove-the-game-menu.md) — built: the header is plain text again; a create, a switch or a reset from the Games tab still shows the Game tab (2026-12-08, branch `game-management`).
 
+- [Fix the settings dialog findings of the visual review](issues/12-fix-the-settings-dialog-findings-of-the-visual-review.md) — built: a disabled Save is dimmed, an open dialog follows the Autoplay run of its Game, and the action row stays in view (2026-12-08, branch `game-management`).
+- **The final `/impeccable critique` (2026-12-08, at `70806e6c`, two isolated agents, 24/40).** It no longer finds P1-2 or P2-1, so the Destination is met. Snapshot: `.impeccable/critique/2026-12-08T21-11-39Z__assets-index-html.md`. Its two P1 findings (Reset is an unlabelled icon; the Game settings are far from the story) and the generic Games list are questions of [Dashboard design's navigation ticket](../dashboard-design/issues/09-navigation.md). The 21/40 of the first review is not comparable (one context).
+
 ## Not yet specified
 
-- **The settings dialog findings of the visual review** ([ticket 12](issues/12-fix-the-settings-dialog-findings-of-the-visual-review.md), open, waiting for the owner).
-- **The final `/impeccable critique`** of the Game tab, run by the coordinator (see the Destination). The merge waits on it and needs the owner's approval.
+- **The merge into `main`.** It waits on the owner's approval.
 
 - **Follow-ups from the branch review (2026-12-07).** Found in the end-to-end review of the branch, and deferred:
   - `Game` holds its Game settings as loose fields beside `GameSettings`, so the two shapes are kept in step by hand (`GameSettings::of_game`, `PresetSelection::of_game`, `Game::set_active_preset_id`). The fix makes them one field of `Game`, about 57 call sites. Do it together with one list of the Game settings columns for the `INSERT` and the `UPDATE` in `src/adapters/driven/storage/transaction.rs`.
