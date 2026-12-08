@@ -28,7 +28,9 @@ use crate::support::app_wiring::{
     app_with_a_triggered_character, app_with_model_and_storage, app_with_script,
 };
 use crate::support::http_assertions::assert_still_thinking;
-use crate::support::http_fixtures::{create_game_from, game_settings_body, story_of_game};
+use crate::support::http_fixtures::{
+    create_game_from, game_settings_body, post_create_game, story_of_game,
+};
 use crate::support::http_requests::{
     assert_answers_nothing, fetch_body, fetch_busy_status, post_action, post_empty, post_form,
     response_body, wait_for_jobs, wait_for_jobs_running_at_most, wait_settled,
@@ -277,12 +279,7 @@ async fn test_a_failed_options_run_writes_its_options_failure_and_the_run_goes_o
     storage
         .seed_world(&always_on_world(), &TestMap::single_room("start"))
         .expect("the always-on World seeds");
-    let created = post_form(
-        &app,
-        "/games",
-        "world_key=always_on_world&persona_key=test_player",
-    )
-    .await;
+    let created = post_create_game(&app, &state, "always_on_world", "test_player").await;
     assert!(created.status().is_success(), "the Game should be created");
     let game = active_game_of(&state);
 

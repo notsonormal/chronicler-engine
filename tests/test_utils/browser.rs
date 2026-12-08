@@ -129,7 +129,6 @@ where
     close_chrome(&playwright, &browser).await;
 }
 
-/// Shared per test binary, so the launch cost is paid once rather than per test.
 pub struct SharedBrowser {
     _playwright: playwright_rs::Playwright,
     browser: playwright_rs::Browser,
@@ -178,7 +177,6 @@ async fn open_tab(page: &playwright_rs::Page, tab: &str, gate_target: &str) {
         .expect_settled(tab);
 }
 
-/// The `data-tab` of the active tab.
 pub async fn active_tab(page: &playwright_rs::Page) -> String {
     page.evaluate::<(), String>(
         "() => document.querySelector('.tab.active').dataset.tab",

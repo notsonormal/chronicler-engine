@@ -16,8 +16,10 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::AppState;
 
 use crate::support::app_wiring::app_with_model;
+use crate::support::http_fixtures::{create_game_body, post_create_game, world_game_settings};
 use crate::support::http_requests::{
-    fetch_answer, fetch_part, post_action, post_empty, post_on_last_message, wait_settled,
+    fetch_answer, fetch_part, post_action, post_empty, post_form, post_on_last_message,
+    wait_settled,
 };
 use crate::TEST_PERSONA;
 
@@ -313,29 +315,13 @@ async fn test_action_async_inventory() {
 
 #[tokio::test]
 async fn test_list_games_fragment_populated() {
-    let app = TestAppBuilder::default_app();
+    let (app, state) = TestAppBuilder::default_test().build_with_state();
     let world_key = "test"; // Default test app world key
 
-    let req = Request::builder()
-        .uri("/games")
-        .method(http::Method::POST)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(Body::from(format!(
-            "world_key={world_key}&persona_key={TEST_PERSONA}"
-        )))
-        .unwrap();
-    let response = app.clone().oneshot(req).await.unwrap();
+    let response = post_create_game(&app, &state, world_key, TEST_PERSONA).await;
     assert_eq!(response.status(), StatusCode::OK);
 
-    let req = Request::builder()
-        .uri("/games")
-        .method(http::Method::POST)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(Body::from(format!(
-            "world_key={world_key}&persona_key={TEST_PERSONA}"
-        )))
-        .unwrap();
-    let response = app.clone().oneshot(req).await.unwrap();
+    let response = post_create_game(&app, &state, world_key, TEST_PERSONA).await;
     assert_eq!(response.status(), StatusCode::OK);
 
     let html = fetch_part(&app, "games").await;
@@ -456,20 +442,11 @@ async fn test_create_game_with_world_key() {
     let player = chronicler_engine::test_support::TestPersona::standard();
     storage.seed_persona(&player.key, &player).unwrap();
 
-    let app = TestAppBuilder::default_test()
+    let (app, state) = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
-        .build();
+        .build_with_state();
 
-    let req = Request::builder()
-        .uri("/games")
-        .method(http::Method::POST)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(Body::from(format!(
-            "world_key={}&persona_key={}",
-            world_a.key, player.key
-        )))
-        .unwrap();
-    let response = app.oneshot(req).await.unwrap();
+    let response = post_create_game(&app, &state, &world_a.key, &player.key).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert!(
         response.headers().get("HX-Refresh").is_none(),
@@ -497,19 +474,13 @@ async fn test_create_game_with_invalid_world_key() {
     let player = chronicler_engine::test_support::TestPersona::standard();
     storage.seed_persona(&player.key, &player).unwrap();
 
-    let app = TestAppBuilder::default_test()
+    let (app, state) = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
-        .build();
+        .build_with_state();
 
-    let req = Request::builder()
-        .uri("/games")
-        .method(http::Method::POST)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(Body::from(format!(
-            "world_key=nonexistent_world&persona_key={TEST_PERSONA}",
-        )))
-        .unwrap();
-    let response = app.oneshot(req).await.unwrap();
+    let settings = world_game_settings(&state, &world_a.key);
+    let body = create_game_body("nonexistent_world", TEST_PERSONA, "", &settings);
+    let response = post_form(&app, "/games", &body).await;
     assert_eq!(
         response.status(),
         StatusCode::BAD_REQUEST,

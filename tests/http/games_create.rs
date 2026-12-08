@@ -1,8 +1,5 @@
 use std::sync::Arc;
 
-use axum::{body::Body, http::Request, http::StatusCode};
-use tower::util::ServiceExt;
-
 use chronicler_engine::TestAppBuilder;
 use chronicler_engine::domain::model::game::{GameId, GameSettings};
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
@@ -10,16 +7,16 @@ use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::utils::game_name::default_display_name;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
-    active_game_of, ScriptedModel, TestMap, TestPersona, TestPromptPreset, TestWorld,
-    empty_sqlite_storage,
+    active_game_of, ScriptedModel, TestMap, TestPersona, TestWorld, empty_sqlite_storage,
 };
 
 use crate::support::app_wiring::app_with_script;
+use crate::support::http_assertions::assert_refused;
 use crate::support::http_fixtures::{
-    active_game, game_settings_fields, if_world, save_novel_only_system_preset,
-    seed_chosen_presets, story_of,
+    active_game, create_game_body, post_create_game, save_novel_only_system_preset,
+    seed_chosen_presets, story_of, world_game_settings,
 };
-use crate::support::http_requests::{assert_answers_nothing, post_form, response_body};
+use crate::support::http_requests::{assert_answers_nothing, post_form};
 
 // [docs/specs/games.md] SCENARIO: 17.1
 #[tokio::test]
@@ -64,16 +61,7 @@ async fn test_create_game_handler() {
 
     let old_id = active_game_of(&state);
 
-    let req = Request::builder()
-        .uri("/games")
-        .method(http::Method::POST)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(Body::from(format!(
-            "world_key={}&persona_key={}",
-            world.key, player.key
-        )))
-        .unwrap();
-    let response = app.oneshot(req).await.unwrap();
+    let response = post_create_game(&app, &state, &world.key, &player.key).await;
     assert_answers_nothing(response).await;
 
     assert_ne!(
@@ -105,76 +93,26 @@ async fn test_create_game_handler() {
 // [docs/specs/games.md] SCENARIO: 17.2
 #[tokio::test]
 async fn test_create_game_handler_unknown_world_key() {
-    let app = TestAppBuilder::default_app();
+    let (app, state) = TestAppBuilder::default_test().build_with_state();
+    let settings = GameSettings::of_game(&active_game(&state));
 
-    let form_data = "world_key=no_such_world&persona_key=test_player";
-    let req = Request::builder()
-        .uri("/games")
-        .method(http::Method::POST)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(Body::from(form_data))
-        .unwrap();
+    let form_data = create_game_body("no_such_world", "test_player", "", &settings);
+    let response = post_form(&app, "/games", &form_data).await;
 
-    let response = app.oneshot(req).await.unwrap();
-
-    assert_eq!(
-        response.status(),
-        StatusCode::BAD_REQUEST,
-        "Expected 400 for unknown world_key: {:?}",
-        response.status()
-    );
-
-    let body = axum::body::to_bytes(response.into_body(), 8192)
-        .await
-        .unwrap();
-    let body_str = String::from_utf8_lossy(&body);
-    assert!(
-        body_str.contains("World not found"),
-        "Expected 'World not found' in error body: {body_str}"
-    );
+    assert_refused(response, "World not found").await;
 }
 
 // [docs/specs/games.md] SCENARIO: 17.3
 #[tokio::test]
 async fn test_create_game_handler_unknown_persona_key() {
-    let app = TestAppBuilder::default_app();
+    let (app, state) = TestAppBuilder::default_test().build_with_state();
 
-    let form_data = "world_key=test&persona_key=no_such_persona";
-    let req = Request::builder()
-        .uri("/games")
-        .method(http::Method::POST)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(Body::from(form_data))
-        .unwrap();
-
-    let response = app.oneshot(req).await.unwrap();
-    assert_eq!(
-        response.status(),
-        StatusCode::BAD_REQUEST,
-        "Expected 400 for unknown persona_key: {:?}",
-        response.status()
-    );
-
-    let body = axum::body::to_bytes(response.into_body(), 8192)
-        .await
-        .unwrap();
-    let body_str = String::from_utf8_lossy(&body);
-    assert!(
-        body_str.contains("Persona not found"),
-        "Expected 'Persona not found' in error body: {body_str}"
-    );
+    let response = post_create_game(&app, &state, "test", "no_such_persona").await;
+    assert_refused(response, "Persona not found").await;
 }
 
-fn create_body(world_key: &str, display_name: &str, settings: Option<&GameSettings>) -> String {
-    let mut fields = vec![
-        ("world_key", world_key.to_string()),
-        ("persona_key", "test_player".to_string()),
-        ("display_name", display_name.to_string()),
-    ];
-    if let Some(settings) = settings {
-        fields.extend(game_settings_fields(settings));
-    }
-    serde_urlencoded::to_string(fields).expect("the create form serializes")
+fn create_body(world_key: &str, display_name: &str, settings: &GameSettings) -> String {
+    create_game_body(world_key, "test_player", display_name, settings)
 }
 
 fn game_count(state: &chronicler_engine::adapters::driving::http::AppState) -> usize {
@@ -214,7 +152,7 @@ async fn test_a_create_with_a_display_name_and_game_settings_makes_a_game_with_t
     let response = post_form(
         &app,
         "/games",
-        &create_body(&world.key, "  The Long Road  ", Some(&chosen)),
+        &create_body(&world.key, "  The Long Road  ", &chosen),
     )
     .await;
     assert_answers_nothing(response).await;
@@ -232,63 +170,17 @@ async fn test_a_create_with_a_display_name_and_game_settings_makes_a_game_with_t
 
 // [docs/specs/games.md] SCENARIO: 17.7
 #[tokio::test]
-async fn test_a_create_with_an_empty_name_and_no_settings_gets_the_generated_name_and_the_worlds_settings()
- {
-    let (app, state, storage) = app_with_script(ScriptedModel::new());
-    // The Interactive Fiction mode has its own Quantifier and Impersonate presets, so a
-    // Game that took the Novel mode's presets, or the form's, cannot pass.
-    for preset in [
-        TestPromptPreset::quantifier("quantifier_if_mode", "Interactive Fiction Quantifier"),
-        TestPromptPreset::impersonate("impersonate_if_mode", "Interactive Fiction Impersonate"),
-    ] {
-        state
-            .prompt_preset_service
-            .save_preset(&preset)
-            .expect("test setup: the mode preset saves");
-    }
-    storage
-        .update_settings(|settings| {
-            let mut bundle = settings
-                .mode_preset_registry
-                .bundle_for(NarratorMode::InteractiveFiction);
-            bundle.quantifier_prompt_preset_id = "quantifier_if_mode".to_string();
-            bundle.impersonate_prompt_preset_id = "impersonate_if_mode".to_string();
-            settings.mode_preset_registry.set_bundle(bundle);
-            Ok(())
-        })
-        .expect("test setup: the mode presets register");
-    let world = WorldCard {
-        narrative_perspective: NarrativePerspective::Third,
-        options_always_on: true,
-        ..if_world()
-    };
-    storage
-        .seed_world(&world, &TestMap::single_room("start"))
-        .expect("test setup: the World seeds");
+async fn test_a_create_with_an_empty_display_name_gets_the_generated_name() {
+    let (app, state, _storage) = app_with_script(ScriptedModel::new());
+    let previous = active_game_of(&state);
+    let settings = world_game_settings(&state, "test");
 
-    let response = post_form(&app, "/games", &create_body(&world.key, "   ", None)).await;
+    let response = post_form(&app, "/games", &create_body("test", "   ", &settings)).await;
     assert_answers_nothing(response).await;
 
+    assert_ne!(active_game_of(&state), previous, "the new Game is active");
     let game = active_game(&state);
-    assert_eq!(game.world_key, world.key);
     assert_eq!(game.display_name, default_display_name(&game.name));
-    assert_eq!(game.narrator_mode, NarratorMode::InteractiveFiction);
-    assert_eq!(
-        game.narrative_perspective,
-        NarrativePerspective::Third,
-        "the World's value, not the mode's default"
-    );
-    assert_eq!(game.narrative_tense, NarrativeTense::Present);
-    assert!(game.options_always_on, "the World's value");
-    assert_eq!(game.active_system_prompt_preset_id, "system_if_default");
-    assert_eq!(
-        game.active_quantifier_prompt_preset_id,
-        "quantifier_if_mode"
-    );
-    assert_eq!(
-        game.active_impersonate_prompt_preset_id,
-        "impersonate_if_mode"
-    );
 }
 
 // [docs/specs/games.md] SCENARIO: 17.8
@@ -302,10 +194,8 @@ async fn test_a_create_with_a_preset_the_mode_does_not_allow_is_refused_with_its
     chosen.narrator_mode = NarratorMode::InteractiveFiction;
     chosen.presets.system_id = "system_novel_only".to_string();
 
-    let response = post_form(&app, "/games", &create_body("test", "", Some(&chosen))).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("Novel Only System"), "{body}");
+    let response = post_form(&app, "/games", &create_body("test", "", &chosen)).await;
+    assert_refused(response, "Novel Only System").await;
 
     assert_eq!(active_game_of(&state), previous);
     assert_eq!(game_count(&state), games_before, "no Game was made");
@@ -319,14 +209,18 @@ async fn test_a_create_with_incomplete_or_rejected_settings_answers_400_and_make
     let games_before = game_count(&state);
     let settings = GameSettings::of_game(&active_game(&state));
 
-    let incomplete = create_body("test", "", Some(&settings)).replace(
+    let no_setting =
+        serde_urlencoded::to_string([("world_key", "test"), ("persona_key", "test_player")])
+            .expect("the create form serializes");
+    let response = post_form(&app, "/games", &no_setting).await;
+    assert_refused(response, "The Game settings are incomplete").await;
+
+    let incomplete = create_body("test", "", &settings).replace(
         &format!("&narrative_tense={}", settings.narrative_tense.as_str()),
         "",
     );
     let response = post_form(&app, "/games", &incomplete).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("The Game settings are incomplete"), "{body}");
+    assert_refused(response, "The Game settings are incomplete").await;
 
     // A lone checkbox is a setting field: the World's value must not fill in for the rest.
     let lone_checkbox = serde_urlencoded::to_string([
@@ -336,30 +230,19 @@ async fn test_a_create_with_incomplete_or_rejected_settings_answers_400_and_make
     ])
     .expect("the create form serializes");
     let response = post_form(&app, "/games", &lone_checkbox).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("The Game settings are incomplete"), "{body}");
+    assert_refused(response, "The Game settings are incomplete").await;
 
-    let rejected = create_body("test", "", Some(&settings)).replace(
+    let rejected = create_body("test", "", &settings).replace(
         &format!("narrator_mode={}", settings.narrator_mode.as_str()),
         "narrator_mode=no_such_mode",
     );
     let response = post_form(&app, "/games", &rejected).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("no_such_mode"), "{body}");
+    assert_refused(response, "no_such_mode").await;
 
     let mut missing_preset = settings.clone();
     missing_preset.presets.system_id = "no_such_preset".to_string();
-    let response = post_form(
-        &app,
-        "/games",
-        &create_body("test", "", Some(&missing_preset)),
-    )
-    .await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("Preset not found"), "{body}");
+    let response = post_form(&app, "/games", &create_body("test", "", &missing_preset)).await;
+    assert_refused(response, "Preset not found").await;
 
     assert_eq!(active_game_of(&state), previous);
     assert_eq!(game_count(&state), games_before, "no Game was made");

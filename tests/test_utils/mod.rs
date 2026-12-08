@@ -34,3 +34,7 @@ pub use chronicler_engine::test_support::{make_test_recorder, make_test_recorder
 pub const TEST_WORLD: &str = "test";
 pub const TEST_PERSONA: &str = "test_player";
 pub const CONFIG_PATH: &str = "tests/test_config.json";
+
+/// The sentence the client shows before a Reset. It is pinned here, apart from the constant of
+/// the templates, so that a test fails when the sentence changes.
+pub const RESET_CONFIRMATION: &str = "Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept.";

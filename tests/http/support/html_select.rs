@@ -25,6 +25,34 @@ impl OptionTag {
     }
 }
 
+/// The value of the one option the select shows as chosen.
+pub fn selected_value(html: &str, select_id: &str) -> String {
+    let options = options_of_select(html, select_id);
+    let selected: Vec<_> = options.iter().filter(|option| option.selected()).collect();
+    assert_eq!(
+        selected.len(),
+        1,
+        "{select_id} selects one option: {options:?}"
+    );
+    selected[0].value.clone()
+}
+
+/// The value the client shows as chosen: the option the markup marks selected, or the first
+/// option when it marks none, which is the one a browser shows.
+pub fn chosen_value(html: &str, select_id: &str) -> String {
+    let options = options_of_select(html, select_id);
+    let selected: Vec<_> = options.iter().filter(|option| option.selected()).collect();
+    match selected.len() {
+        0 => options
+            .first()
+            .unwrap_or_else(|| panic!("{select_id} has an option: {options:?}"))
+            .value
+            .clone(),
+        1 => selected[0].value.clone(),
+        many => panic!("{select_id} marks {many} options selected: {options:?}"),
+    }
+}
+
 pub fn options_of_select(html: &str, select_id: &str) -> Vec<OptionTag> {
     let start = html
         .find(&format!(r#"id="{select_id}""#))

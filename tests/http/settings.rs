@@ -20,7 +20,7 @@ use chronicler_engine::TestAppBuilder;
 
 use crate::SettingsTestGuard;
 use crate::support::app_wiring::{app_with_production_graph, app_with_production_graph_over};
-use crate::support::http_fixtures::mock_connection;
+use crate::support::http_fixtures::{mock_connection, post_create_game};
 use crate::support::http_requests::{fetch_part, post_action, post_form, wait_settled};
 use crate::test_utils::card_html_slice;
 
@@ -1096,7 +1096,7 @@ fn slot_settings(options: Option<&str>, impersonate: Option<&str>) -> AppSetting
 }
 
 async fn create_the_game(app: &axum::Router, state: &AppState) {
-    let created = post_form(app, "/games", "world_key=test&persona_key=hero").await;
+    let created = post_create_game(app, state, "test", "hero").await;
     assert!(created.status().is_success(), "the Game should be created");
     assert!(wait_settled(state, 2000).await, "the create should settle");
 }

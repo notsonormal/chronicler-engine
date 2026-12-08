@@ -70,6 +70,11 @@ From the Game tab, the player creates a Game with an optional name and all its G
 
 - **Where Game management lives** (owner, 2026-12-07): the owner doubted ticket 09's header menu, because no step decided the dashboard's structure first. [Ticket 10](issues/10-decide-where-game-management-lives.md) decides it. The final check and the merge wait on it.
 
+- **Follow-ups from the branch review (2026-12-07).** Found in the end-to-end review of the branch, and deferred:
+  - `Game` holds its Game settings as loose fields beside `GameSettings`, so the two shapes are kept in step by hand (`GameSettings::of_game`, `PresetSelection::of_game`, `Game::set_active_preset_id`). The fix makes them one field of `Game`, about 57 call sites. Do it together with one list of the Game settings columns for the `INSERT` and the `UPDATE` in `src/adapters/driven/storage/transaction.rs`.
+  - **Game menu** is in product copy, but `CONTEXT.md` has no entry for it. [Ticket 10](issues/10-decide-where-game-management-lives.md) decides whether the menu stays, so it owns the entry.
+  - The owner dropped the create without Game settings over HTTP: `POST /games` always takes the full Game settings, and only the auto-made Game at first start uses the World's defaults (owner, 2026-12-07; built in the review fixes).
+
 - **The final check.** A new `/impeccable critique` of the Game tab, once the last build ticket exists. The coordinator session runs it, starting its two isolated agents itself: a sub-agent cannot start sub-agents, so a delegated critique runs in one context and its score does not compare (retro, 2026-12-06; retro bucket ticket 99).
 
 ## Out of scope

@@ -35,7 +35,7 @@ Worlds and maps seed before Characters, because a Character row references the n
 
 Sequential statements allow a crash between two statements, which leaves a text with no state, or a state with no text. The transaction closes that gap. The Swipe holds its own Swipe state, so the common write is one Swipe row. A write that needs more than one row (create, a text save, a swipe switch, a delete) writes them in one transaction.
 
-The dock record is a table of its own, because the Game settings routes write the Game record with no check against a plain Job.
+The dock record is a table of its own, because the Game settings Save writes the Game record with no check against a plain Job. Only an Autoplay run refuses the Save.
 
 `GameWriter` decides what a transaction holds, because it knows the request and checks the job id in the same hold. `Storage` supplies the mechanism and knows nothing of Jobs. A reader of a `Tx` method sees one record write, and a reader of `GameWriter` sees which records change together.
 

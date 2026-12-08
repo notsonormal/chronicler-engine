@@ -21,7 +21,7 @@ use crate::support::app_wiring::{
 };
 use crate::support::http_assertions::{defined_icons, referenced_icons, status_error_message};
 use crate::support::http_fixtures::{
-    active_game, game_settings_body, if_world, seed_offered_set, story_of,
+    active_game, game_settings_body, if_world, post_create_game, seed_offered_set, story_of,
 };
 use crate::support::http_requests::{
     fetch_body, fetch_busy_status, post_action, post_action_check, post_empty, post_form,
@@ -51,9 +51,8 @@ fn set_a_options() -> Vec<String> {
     ]
 }
 
-async fn create_game(app: &axum::Router, world_key: &str) {
-    let body = format!("world_key={world_key}&persona_key=test_player");
-    let resp = post_form(app, "/games", &body).await;
+async fn create_game(app: &axum::Router, state: &AppState, world_key: &str) {
+    let resp = post_create_game(app, state, world_key, "test_player").await;
     assert!(resp.status().is_success(), "game creation should succeed");
 }
 
@@ -338,7 +337,7 @@ async fn test_always_on_generates_after_narration_turn_http() {
         .seed_world(&always_on_world(), &TestMap::single_room("start"))
         .expect("seed always-on world");
 
-    create_game(&app, "always_on_world").await;
+    create_game(&app, &state, "always_on_world").await;
 
     let resp = post_action(&app, "look").await;
     assert!(resp.status().is_success());
@@ -412,7 +411,7 @@ async fn test_turning_off_options_in_the_game_settings_stops_the_options_call_ht
     storage
         .seed_world(&always_on_world(), &TestMap::single_room("start"))
         .expect("seed always-on world");
-    create_game(&app, "always_on_world").await;
+    create_game(&app, &state, "always_on_world").await;
     assert!(
         active_game(&state).options_always_on,
         "test setup: the Game copied the World's toggle"
@@ -447,7 +446,7 @@ async fn test_impersonate_keeps_offered_set_http() {
     storage
         .seed_world(&always_on_world(), &TestMap::single_room("start"))
         .expect("seed always-on world");
-    create_game(&app, "always_on_world").await;
+    create_game(&app, &state, "always_on_world").await;
 
     let resp = post_action(&app, "look").await;
     assert!(resp.status().is_success());
@@ -647,7 +646,7 @@ async fn test_failed_always_on_options_run_clears_set_and_reports_http() {
     storage
         .seed_world(&always_on_world(), &TestMap::single_room("start"))
         .expect("seed always-on world");
-    create_game(&app, "always_on_world").await;
+    create_game(&app, &state, "always_on_world").await;
 
     let resp = post_action(&app, "look").await;
     assert!(resp.status().is_success());
@@ -692,7 +691,7 @@ async fn test_always_on_without_an_agent_empties_set_and_reports_http() {
     storage
         .seed_world(&always_on_world(), &TestMap::single_room("start"))
         .expect("seed always-on world");
-    create_game(&app, "always_on_world").await;
+    create_game(&app, &state, "always_on_world").await;
     seed_offered_set(&state, &["Inspect the ledger"]);
 
     let resp = post_action(&app, "look").await;
@@ -764,7 +763,7 @@ async fn test_options_run_follows_a_failed_event_narration_http() {
             .options(SET_A),
     );
     seed_world_with_a_firing_trigger(&storage);
-    create_game(&app, "always_on_world").await;
+    create_game(&app, &state, "always_on_world").await;
 
     let resp = post_action(&app, "examine the character").await;
     assert!(resp.status().is_success());
@@ -819,7 +818,7 @@ async fn options_after_state_save_failed() {
     storage
         .seed_world(&always_on_world(), &TestMap::single_room("start"))
         .expect("seed always-on world");
-    create_game(&app, "always_on_world").await;
+    create_game(&app, &state, "always_on_world").await;
     failures.set_write(
         TxWrite::SetSwipeState,
         TestOverride::internal("the state write failed"),
@@ -869,7 +868,7 @@ async fn options_after_event_text_save_failed() {
         configured_runner,
     );
     seed_world_with_a_firing_trigger(&storage);
-    create_game(&app, "always_on_world").await;
+    create_game(&app, &state, "always_on_world").await;
 
     assert!(
         post_action(&app, "examine the character")
@@ -950,7 +949,7 @@ async fn test_options_work_in_if_mode_http() {
     storage
         .seed_world(&if_world(), &TestMap::single_room("start"))
         .expect("seed IF world");
-    create_game(&app, "if_world").await;
+    create_game(&app, &state, "if_world").await;
 
     let resp = post_action(&app, "look").await;
     assert!(resp.status().is_success());

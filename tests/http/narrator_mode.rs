@@ -12,7 +12,9 @@ use chronicler_engine::domain::model::settings::{NarrativePerspective, NarratorM
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 
 use crate::support::app_wiring::app_with_script;
-use crate::support::http_fixtures::{active_game, game_settings_body, if_world, story_of};
+use crate::support::http_fixtures::{
+    active_game, game_settings_body, if_world, post_create_game, story_of,
+};
 use crate::support::http_requests::{post_action, post_form, wait_settled};
 
 fn narrator_prompts(state: &AppState) -> Vec<(String, String)> {
@@ -42,7 +44,7 @@ async fn test_if_world_game_inherits_posture_and_bundle_http() {
         .seed_world(&if_world(), &TestMap::single_room("start"))
         .expect("seed IF world");
 
-    let resp = post_form(&app, "/games", "world_key=if_world&persona_key=test_player").await;
+    let resp = post_create_game(&app, &state, "if_world", "test_player").await;
     assert!(resp.status().is_success(), "game creation should succeed");
 
     let resp = post_action(&app, "open the door").await;
@@ -179,7 +181,7 @@ async fn test_impersonate_works_in_if_game_http() {
     storage
         .seed_world(&if_world(), &TestMap::single_room("start"))
         .expect("seed IF world");
-    let resp = post_form(&app, "/games", "world_key=if_world&persona_key=test_player").await;
+    let resp = post_create_game(&app, &state, "if_world", "test_player").await;
     assert!(resp.status().is_success());
 
     let resp = post_action(&app, "/impersonate hello").await;

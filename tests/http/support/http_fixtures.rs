@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use chronicler_engine::adapters::driven::storage::Storage;
+use chronicler_engine::adapters::driving::http::games::forms::GameSettingsFields;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::character::PersonaCard;
 use chronicler_engine::domain::model::dock::DockRecord;
@@ -92,12 +93,7 @@ pub async fn create_game_from(
         .require_game(first.0)
         .expect("the first Game reads back")
         .persona_key;
-    let created = post_form(
-        app,
-        "/games",
-        &format!("world_key={world_key}&persona_key={persona_key}"),
-    )
-    .await;
+    let created = post_create_game(app, state, world_key, &persona_key).await;
     assert!(created.status().is_success(), "the Game should be created");
     let created_game = active_game_of(state);
     assert_ne!(created_game, first, "the create makes the new Game active");
@@ -182,40 +178,62 @@ pub fn if_world() -> WorldCard {
     }
 }
 
-/// The fields of the Game settings form. An unchecked "Generate options after each
-/// narration" sends no field, as a browser does.
-pub fn game_settings_fields(settings: &GameSettings) -> Vec<(&'static str, String)> {
-    let mut fields = vec![
-        ("narrator_mode", settings.narrator_mode.as_str().to_string()),
-        (
-            "narrative_perspective",
-            settings.narrative_perspective.as_str().to_string(),
-        ),
-        (
-            "narrative_tense",
-            settings.narrative_tense.as_str().to_string(),
-        ),
-        ("system_preset_id", settings.presets.system_id.clone()),
-        (
-            "quantifier_preset_id",
-            settings.presets.quantifier_id.clone(),
-        ),
-        (
-            "impersonate_preset_id",
-            settings.presets.impersonate_id.clone(),
-        ),
-        ("options_preset_id", settings.presets.options_id.clone()),
-    ];
-    if settings.options_always_on {
-        fields.push(("options_always_on", "true".to_string()));
-    }
-    fields
+/// The Game settings that the New Game form starts from for the World.
+pub fn world_game_settings(state: &AppState, world_key: &str) -> GameSettings {
+    let (_, world, _) = state
+        .world_catalogue
+        .get_world(world_key)
+        .expect("the World reads")
+        .expect("the World exists");
+    state
+        .game_catalogue
+        .settings_defaults()
+        .expect("the Game settings defaults read")
+        .of_world(&world)
+}
+
+/// The Game settings fields of the form, as a browser posts them.
+pub fn game_settings_fields(settings: &GameSettings) -> String {
+    serde_urlencoded::to_string(GameSettingsFields::from(settings))
+        .expect("the Game settings fields serialize")
 }
 
 pub fn game_settings_body(display_name: &str, settings: &GameSettings) -> String {
-    let mut fields = vec![("display_name", display_name.to_string())];
-    fields.extend(game_settings_fields(settings));
-    serde_urlencoded::to_string(fields).expect("the Game settings form serializes")
+    let name = serde_urlencoded::to_string([("display_name", display_name)])
+        .expect("the Display name serializes");
+    format!("{name}&{}", game_settings_fields(settings))
+}
+
+pub fn create_game_body(
+    world_key: &str,
+    persona_key: &str,
+    display_name: &str,
+    settings: &GameSettings,
+) -> String {
+    let choice = serde_urlencoded::to_string([
+        ("world_key", world_key),
+        ("persona_key", persona_key),
+        ("display_name", display_name),
+    ])
+    .expect("the create form serializes");
+    format!("{choice}&{}", game_settings_fields(settings))
+}
+
+/// The New Game form sent as it opens for the World: no Display name and the World's Game
+/// settings.
+pub async fn post_create_game(
+    app: &axum::Router,
+    state: &AppState,
+    world_key: &str,
+    persona_key: &str,
+) -> axum::response::Response<axum::body::Body> {
+    let settings = world_game_settings(state, world_key);
+    post_form(
+        app,
+        "/games",
+        &create_game_body(world_key, persona_key, "", &settings),
+    )
+    .await
 }
 
 /// The Save of the Game settings that changes only the Display name: the form

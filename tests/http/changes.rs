@@ -18,7 +18,8 @@ use chronicler_engine::domain::model::message::{Maker, Swipe, SwipeAt};
 
 use crate::support::app_wiring::{app_with_model, app_with_script, two_game_app};
 use crate::support::http_fixtures::{
-    append_narrations, create_game_from, rename_body, story_of, world_form_body,
+    append_narrations, create_game_body, create_game_from, rename_body, story_of, world_form_body,
+    world_game_settings,
 };
 use crate::support::http_requests::{
     post_action, post_form, post_on_last_message, response_body, wait_for_jobs, wait_settled,
@@ -273,9 +274,11 @@ async fn test_a_new_a_switched_and_a_reset_game_change_the_active_game() {
         let (uri, body, moves): (String, String, &[&str]) = match row {
             "create" => (
                 "/games".to_string(),
-                format!(
-                    "world_key={}&persona_key={}",
-                    stored.world_key, stored.persona_key
+                create_game_body(
+                    &stored.world_key,
+                    &stored.persona_key,
+                    "",
+                    &world_game_settings(&state, &stored.world_key),
                 ),
                 &["games"],
             ),

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use chronicler_engine::domain::model::change::ChangeKind;
 
-use super::dialog::OPEN_RENAME;
+use super::game_settings::OPEN_RENAME;
 use super::support::{
     NOTICE, accept_delete_confirmation, ask_once_without_waiting, dialog_is_open, eval_string,
     open_section, read_banner, read_command_input, start_current, wait_until_dialog_closed,

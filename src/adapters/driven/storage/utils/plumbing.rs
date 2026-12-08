@@ -13,8 +13,6 @@ pub(crate) fn parse_datetime(
         .map(|dt| dt.with_timezone(&chrono::Utc))
 }
 
-/// One schema step. A database whose `user_version` is below `version` runs it, and
-/// the runner then sets `user_version` to `version_after`.
 struct MigrationStep {
     version: i32,
     version_after: i32,
@@ -818,8 +816,8 @@ fn add_message_kind_swipe_state_and_game_docks(conn: &Connection) -> Result<(), 
         exec(conn, "ALTER TABLE games ADD COLUMN failure TEXT")?;
     }
 
-    // The dock is a table of its own, because the Game settings routes write the Game
-    // record with no busy check.
+    // The dock is a table of its own, because the Game settings Save writes the Game
+    // record while a plain Job runs.
     exec(
         conn,
         "CREATE TABLE IF NOT EXISTS game_docks (\n                game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,\n                offered TEXT NOT NULL DEFAULT '[]',\n                notice TEXT\n            )",

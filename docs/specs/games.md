@@ -16,7 +16,7 @@ Endpoints:
 
 ```gherkin
 Given a seeded world with key "test" and a persona with key "test_player"
-When the client POST /games with "world_key=test&persona_key=test_player"
+When the client POST /games with "world_key=test&persona_key=test_player" and the Game settings of that World
 Then the response status is "200 OK"
 And the response body is empty
 And the response has no "HX-Refresh" header
@@ -28,7 +28,7 @@ And the new Game's story log holds its opening Narration
 
 ```gherkin
 Given a seeded persona with key "test_player"
-When the client POST /games with "world_key=no_such_world&persona_key=test_player"
+When the client POST /games with "world_key=no_such_world&persona_key=test_player" and complete Game settings
 Then the response status is "400 BAD_REQUEST"
 And the response body mentions "World not found"
 ```
@@ -37,7 +37,7 @@ And the response body mentions "World not found"
 
 ```gherkin
 Given a seeded world with key "test"
-When the client POST /games with "world_key=test&persona_key=no_such_persona"
+When the client POST /games with "world_key=test&persona_key=no_such_persona" and the Game settings of that World
 Then the response status is "400 BAD_REQUEST"
 And the response body mentions "Persona not found"
 ```
@@ -57,17 +57,14 @@ And its four active presets are the four chosen presets
 And its "Generate options after each narration" setting is on
 ```
 
-#### Scenario 17.7: A create with an empty Display name and no Game settings gets the generated name and the World's Game settings
+#### Scenario 17.7: A create with an empty Display name gets the name generated from its stable name
 
 ```gherkin
-Given an Interactive Fiction mode whose Quantifier and Impersonate presets are not those of the Novel mode
-And a seeded World in Interactive Fiction mode with perspective "third", tense "present" and "Generate options after each narration" on
-When the client POST /games with that World, a valid persona and display_name="   "
+Given a seeded world with key "test" and a persona with key "test_player"
+When the client POST /games with that World, that persona, display_name="   " and the Game settings of that World
 Then the response status is "200 OK"
 And the new Game is the active Game
 And its Display name is the name generated from its stable name
-And its Narrator Mode, Perspective, Tense and "Generate options after each narration" are the World's
-And its System, Quantifier and Impersonate presets are the three presets of the Interactive Fiction mode
 ```
 
 #### Scenario 17.8: A create with a preset that the chosen Narrator Mode does not allow is refused with the preset's name
@@ -86,6 +83,9 @@ And no Game was made
 
 ```gherkin
 Given a seeded world with key "test" and an active game
+When the client POST /games with world "test", a valid persona and no Game setting
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "The Game settings are incomplete"
 When the client POST /games with world "test", a valid persona and every Game setting except narrative_tense
 Then the response status is "400 BAD_REQUEST"
 And the response body mentions "The Game settings are incomplete"
@@ -289,6 +289,7 @@ And the storage rejects Game settings writes
 When the client POST /games/{game_id}/settings with valid Game settings
 Then the response status is "500 INTERNAL_SERVER_ERROR"
 And the response body is an error fragment naming the storage failure
+And the Game's Display name and every Game setting are unchanged
 ```
 
 #### Scenario 20.68: A Save of the Game settings stores exactly what the form sends
@@ -404,7 +405,7 @@ And the option of the preset that allows only Interactive Fiction is hidden, and
 And only the preset that allows both modes is selected
 And no option reads "(missing)"
 When the Game selects the preset that allows only Interactive Fiction and the client GET /fragment/games/{game_id}/settings
-Then that preset is selected and not hidden, and its option names Novel, the Narrator Mode of the Game, as well
+Then that preset is selected and not hidden, and its option names only Interactive Fiction
 When the Game selects a preset id that no stored preset has and the client GET /fragment/games/{game_id}/settings
 Then the first option of the select reads "(missing) {id}", is selected and names only Novel
 And the Options select lists both Options presets, and none of its options is hidden
@@ -440,6 +441,7 @@ And each response body is an error fragment naming the failure
 Given a seeded World "Zulu World" in Novel mode, then a World "alpha World" in Novel mode, then a World "Mid World" in Interactive Fiction mode, and the active Game is a Game of that World
 When the client GET /fragment/games/new
 Then the World select lists first "Mid World", then the other Worlds by name, ignoring letter case: "alpha World", "Zulu World"
+And the World select has "Mid World" selected
 And the narrator_mode select has "interactive_fiction" selected, the Narrator Mode of "Mid World"
 ```
 

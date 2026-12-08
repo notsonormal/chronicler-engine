@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::dialog::{NEW_GAME_IS_INTACT, OPEN_NEW_GAME, OPEN_RENAME};
+use super::game_settings::{NEW_GAME_IS_INTACT, OPEN_NEW_GAME, OPEN_RENAME};
 use super::support::{
     eval_string, hold_screen_loads, CANCEL_DIALOG, open_section, recorded_requests,
     record_requests_to, release_screen_loads, start_current, wait_for_held_screen_load, StubRunner,

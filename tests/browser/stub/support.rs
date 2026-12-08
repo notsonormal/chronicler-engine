@@ -465,9 +465,7 @@ pub(super) const CANCEL_DIALOG: &str = r#"async () => {
         ? '' : 'the dialog body still holds the form';
 }"#;
 
-/// Waits until `slot` shows the refusal of a busy Game, and checks that its line
-/// names the busy Game and its details carry the engine's answer. `shows` is the
-/// failure message of the wait.
+/// `shows` is the failure message of the wait.
 pub(super) async fn assert_busy_refusal(page: &playwright_rs::Page, slot: &str, shows: &str) {
     wait_for_error_disclosure(page, slot, shows).await;
     let (_, line, detail) = read_error_disclosure(page, slot).await;
@@ -501,3 +499,20 @@ pub(super) async fn submit_intercepted_command(page: &playwright_rs::Page) {
 
     wait_until_visible(page, ".text-check-preview", Duration::from_secs(5)).await;
 }
+
+/// Runs `action`, and returns once the htmx swap that it started has settled.
+/// htmx settles a swap 20 ms after it lands, and the page moves focus into a new
+/// editor then, so a check that engages the editor waits for that settle first.
+macro_rules! after_settle {
+    () => {
+        r#"const afterSettle = (action) => new Promise((resolve) => {
+        document.body.addEventListener('htmx:afterSettle', function once(evt) {
+                        document.body.removeEventListener('htmx:afterSettle', once);
+            resolve();
+        });
+        action();
+    });"#
+    };
+}
+
+pub(super) use after_settle;

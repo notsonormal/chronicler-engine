@@ -2,20 +2,20 @@
 
 use askama::Template;
 
+use super::games::RESET_CONFIRMATION;
 use crate::domain::model::game::Game;
 use crate::error::EngineError;
 
-/// The number of saved Games in the Switch Game section of the Game menu.
 pub const GAME_MENU_SAVED_GAMES: u64 = 3;
 
-pub struct GameMenuSwitchView {
-    pub id: u64,
-    pub display_name: String,
-    pub world_name: String,
+struct GameMenuSwitchView {
+    id: u64,
+    display_name: String,
+    world_name: String,
 }
 
 impl GameMenuSwitchView {
-    pub fn of_game(game: &Game) -> Self {
+    fn of_game(game: &Game) -> Self {
         Self {
             id: game.id,
             display_name: game.display_name.clone(),
@@ -25,14 +25,14 @@ impl GameMenuSwitchView {
 }
 
 pub struct GameMenuView {
-    pub id: u64,
-    pub display_name: String,
-    pub world_name: String,
-    pub persona_name: String,
-    pub narrator_mode: &'static str,
-    pub perspective: &'static str,
-    pub tense: &'static str,
-    pub saved_games: Vec<GameMenuSwitchView>,
+    id: u64,
+    display_name: String,
+    world_name: String,
+    persona_name: String,
+    narrator_mode: &'static str,
+    perspective: &'static str,
+    tense: &'static str,
+    saved_games: Vec<GameMenuSwitchView>,
 }
 
 impl GameMenuView {
@@ -99,7 +99,7 @@ impl HeaderView {
     {%- endif %}
     <button type="button" role="menuitem" tabindex="-1" class="game-menu-item game-menu-all" id="game-menu-all-games" data-opens-tab="games"><span>All saved Games…</span></button>
     <div class="game-menu-separator" role="separator"></div>
-    <button type="button" role="menuitem" tabindex="-1" class="game-menu-item game-menu-danger" id="game-menu-reset" data-shows-game-tab hx-post="/reset" hx-confirm="{{ crate::adapters::driving::http::games::templates::games::RESET_CONFIRMATION }}" hx-swap="none"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg><span>Reset Game…</span> <span class="game-menu-sub">Start the story again. Keeps the name and the settings.</span></button>
+    <button type="button" role="menuitem" tabindex="-1" class="game-menu-item game-menu-danger" id="game-menu-reset" data-shows-game-tab hx-post="/reset" hx-confirm="{{ RESET_CONFIRMATION }}" hx-swap="none"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg><span>Reset Game…</span> <span class="game-menu-sub">Start the story again. Keeps the name and the settings.</span></button>
 </div>
 </div>
 {%- endmatch %}"##,

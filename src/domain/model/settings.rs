@@ -228,6 +228,8 @@ pub enum NarrativePerspective {
 }
 
 impl NarrativePerspective {
+    pub const ALL: [Self; 2] = [Self::Second, Self::Third];
+
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Second => "second",
@@ -273,6 +275,8 @@ pub enum NarrativeTense {
 }
 
 impl NarrativeTense {
+    pub const ALL: [Self; 2] = [Self::Past, Self::Present];
+
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Present => "present",

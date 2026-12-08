@@ -7,14 +7,6 @@ function gameSettingsForm(element) {
   return form && form.closest("#edit-dialog") ? form : null;
 }
 
-function readJson(text) {
-  try {
-    return JSON.parse(text || "{}");
-  } catch (_error) {
-    return {};
-  }
-}
-
 // A value that no option has gets its own first option, as the server renders a
 // stored preset that is gone, so the form never sends an empty preset.
 function chooseValue(select, value) {
@@ -39,7 +31,7 @@ function showPresetsOf(form, mode) {
 }
 
 function switchMode(form, select) {
-  const defaults = readJson(form.dataset.modeDefaults);
+  const defaults = JSON.parse(form.dataset.modeDefaults);
   const to = defaults[select.value] || {};
   for (const name of MODE_PRESET_FIELDS) chooseValue(form.elements[name], to[name]);
   chooseValue(form.elements.narrative_perspective, to.narrative_perspective);
@@ -49,11 +41,12 @@ function switchMode(form, select) {
 function fillWorldDefaults(form, select) {
   const option = select.selectedOptions[0];
   if (!option) return;
-  const settings = readJson(option.dataset.settings);
+  const settings = JSON.parse(option.dataset.settings);
   for (const [name, value] of Object.entries(settings)) {
     const field = form.elements[name];
     if (!field) continue;
-    if (field.type === "checkbox") field.checked = value === true;
+    // The settings carry each field as the form posts it: a checked box posts "true".
+    if (field.type === "checkbox") field.checked = value === "true";
     else chooseValue(field, String(value));
   }
   const mode = form.elements.narrator_mode;

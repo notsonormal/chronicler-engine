@@ -178,6 +178,71 @@ async fn cancel_dialog(page: &playwright_rs::Page) {
         .unwrap();
 }
 
+/// The Game settings that a Game of the World starts with, as the New Game form carries them:
+/// the World option holds their values and the preset selects hold the names of their ids.
+const WORLD_DEFAULTS: &str = r#"(world_key) => {
+    const form = document.querySelector('#edit-dialog .game-settings-form form');
+    const option = Array.from(form.elements.world_key.options)
+        .find((each) => each.value === world_key);
+    if (!option) return '';
+    const settings = JSON.parse(option.dataset.settings);
+    const name_of = (name) => {
+        const chosen = Array.from(form.elements[name].options)
+            .find((each) => each.value === settings[name]);
+        return chosen ? chosen.textContent.trim() : '';
+    };
+    return JSON.stringify({
+        narrator_mode: settings.narrator_mode,
+        narrative_perspective: settings.narrative_perspective,
+        narrative_tense: settings.narrative_tense,
+        options_always_on: settings.options_always_on === 'true',
+        presets: ['system_preset_id', 'quantifier_preset_id', 'impersonate_preset_id', 'options_preset_id']
+            .map(name_of),
+    });
+}"#;
+
+async fn world_defaults_of(page: &playwright_rs::Page, world_key: &str) -> serde_json::Value {
+    let text = page
+        .evaluate::<String, String>(WORLD_DEFAULTS, Some(&world_key.to_string()))
+        .await
+        .unwrap();
+    assert!(
+        !text.is_empty(),
+        "the New Game form lists the World {world_key:?}"
+    );
+    let defaults: serde_json::Value = serde_json::from_str(&text)
+        .unwrap_or_else(|e| panic!("the World defaults {text:?} read as JSON: {e}"));
+    for field in [
+        "narrator_mode",
+        "narrative_perspective",
+        "narrative_tense",
+        "options_always_on",
+        "presets",
+    ] {
+        assert!(
+            !defaults[field].is_null() && defaults[field] != "",
+            "the World defaults carry {field}: {defaults}"
+        );
+    }
+    defaults
+}
+
+/// Every Game setting of `chosen` differs from the default of `world`, so a Game that the engine
+/// stamped with a World default cannot pass for a Game that carries the chosen value.
+fn assert_differs_from_the_world_defaults(
+    chosen: &FormValues<'_>,
+    world: &serde_json::Value,
+    fields: &[&str],
+) {
+    let chosen = serde_json::to_value(chosen).expect("the chosen values read as JSON");
+    for field in fields {
+        assert_ne!(
+            chosen[*field], world[*field],
+            "test setup: the chosen {field} differs from the default of the World {world}"
+        );
+    }
+}
+
 // [docs/specs/browser_games.md] SCENARIO: 27.12
 #[tokio::test]
 async fn test_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes_each_changed_value()
@@ -191,15 +256,30 @@ async fn test_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes
             create_presets_named(&page, "Second").await;
             open_games_tab(&page).await;
 
+            open_dialog_with(&page, "#game-new-open").await;
+            let world = world_defaults_of(&page, TEST_WORLD).await;
+            cancel_dialog(&page).await;
+
             // A first Save moves the Game away from the defaults of its World.
             let first = FormValues {
                 display_name: "The First Road",
                 narrator_mode: "interactive_fiction",
-                narrative_perspective: "third",
+                narrative_perspective: "second",
                 narrative_tense: "present",
                 options_always_on: true,
                 presets: ["First System", "First Quantifier", "First Impersonate", "First Options"],
             };
+            assert_differs_from_the_world_defaults(
+                &first,
+                &world,
+                &[
+                    "narrator_mode",
+                    "narrative_perspective",
+                    "narrative_tense",
+                    "options_always_on",
+                    "presets",
+                ],
+            );
             open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
             fill_form(&page, &first).await;
             submit_and_wait_for_the_dialog_to_close(&page).await;
@@ -208,7 +288,11 @@ async fn test_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes
             open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
             assert_eq!(dialog_title(&page).await, "Game settings");
             let (fixed, has_selects) = fixed_world_and_persona(&page).await;
-            assert_eq!(fixed.len(), 2, "the World and the Persona show as text, got {fixed:?}");
+            assert_eq!(
+                fixed,
+                ["Test Realm", "Test Player"],
+                "the World and the Persona of the Game show as text"
+            );
             assert!(!has_selects, "the form of a Game has no World select and no Persona select");
             assert!(
                 page.evaluate::<(), bool>(
@@ -282,17 +366,33 @@ async fn test_start_new_game_makes_the_active_game_with_the_typed_name_and_the_c
                 .await
                 .unwrap();
             assert!(!world.is_empty(), "the New Game form opens: {persona}");
+            let world_key = page
+                .evaluate::<(), String>(
+                    "() => document.querySelector('#edit-dialog .game-settings-form form').elements.world_key.value",
+                    None,
+                )
+                .await
+                .unwrap();
+            let defaults = world_defaults_of(&page, &world_key).await;
 
-            // The Perspective cannot differ from both the World's and the Mode's default
-            // here; 17.6 and 20.68 check that a create and a Save keep a chosen Perspective.
             let chosen = FormValues {
                 display_name: "A Chosen Start",
                 narrator_mode: "interactive_fiction",
-                narrative_perspective: "second",
+                narrative_perspective: "third",
                 narrative_tense: "present",
                 options_always_on: true,
                 presets: ["Chosen System", "Chosen Quantifier", "Chosen Impersonate", "Chosen Options"],
             };
+            assert_ne!(
+                chosen.narrative_perspective, "second",
+                "test setup: the shipped Worlds start at the third-person Perspective, so the \
+                 chosen Perspective differs from the default of Interactive Fiction, not of the World"
+            );
+            assert_differs_from_the_world_defaults(
+                &chosen,
+                &defaults,
+                &["narrator_mode", "narrative_tense", "options_always_on", "presets"],
+            );
             fill_form(&page, &chosen).await;
             submit_and_wait_for_the_dialog_to_close(&page).await;
             wait_for_header_name(&page, chosen.display_name).await;
@@ -371,57 +471,20 @@ async fn test_start_new_game_with_an_empty_display_name_makes_the_active_game_wi
     .await;
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.18
-#[tokio::test]
-async fn test_the_new_game_dialog_selects_the_world_of_the_active_game() {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, _port| async move {
-            open_games_tab(&page).await;
-            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
-            let (fixed, _) = fixed_world_and_persona(&page).await;
-            let active_world = fixed[0].clone();
-            cancel_dialog(&page).await;
-
-            open_dialog_with(&page, "#game-new-open").await;
-            let (worlds, chosen) = page
-                .evaluate::<(), (Vec<String>, String)>(
-                    r#"() => {
-                        const select = document.querySelector('#edit-dialog .game-settings-form form').elements.world_key;
-                        return [Array.from(select.options).map((each) => each.textContent.trim()),
-                            select.selectedOptions[0].textContent.trim()];
-                    }"#,
-                    None,
-                )
-                .await
-                .unwrap();
-
-            let others = &worlds[1..];
-            let mut others_by_name = others.to_vec();
-            others_by_name.sort_by_key(|name| name.to_lowercase());
-            assert!(
-                others.iter().any(|name| name.to_lowercase() < active_world.to_lowercase()),
-                "the check needs a World that comes before the active Game's World by name: {worlds:?}"
-            );
-            assert_eq!(worlds[0], active_world, "the World of the active Game is first: {worlds:?}");
-            assert_eq!(others, others_by_name, "the other Worlds are by name");
-            assert_eq!(chosen, active_world, "the World of the active Game is chosen");
-            cancel_dialog(&page).await;
-        },
-    )
-    .await;
-}
-
-/// Each new Game becomes the active Game in turn.
 async fn create_games_named(page: &playwright_rs::Page, names: &[&str]) -> Vec<u64> {
     let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
     page.evaluate::<Vec<String>, Vec<u64>>(
         r#"async (names) => {
+            const form = await (await fetch('/fragment/games/new', { cache: 'no-store' })).text();
+            const world = new DOMParser().parseFromString(form, 'text/html')
+                .querySelector('#game-settings-world option[value="test"]');
+            const settings = Object.entries(JSON.parse(world.dataset.settings))
+                .filter(([, value]) => value !== null);
             const ids = [];
             for (const name of names) {
-                const body = new URLSearchParams({ world_key: 'test', persona_key: 'test_player', display_name: name });
+                const body = new URLSearchParams([
+                    ['world_key', 'test'], ['persona_key', 'test_player'], ['display_name', name], ...settings,
+                ]);
                 const answer = await fetch('/games', { method: 'POST', body });
                 if (!answer.ok) throw new Error(`POST /games answered ${answer.status}`);
                 const changes = await (await fetch('/changes', { cache: 'no-store' })).json();
@@ -539,8 +602,6 @@ async fn test_a_reset_from_the_game_menu_or_from_the_games_tab_keeps_the_name_an
     )
     .await;
 }
-
-const RESET_CONFIRMATION: &str = "Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept.";
 
 /// The Display name stays through a Reset, so the Rename item, which names the Game id,
 /// shows that the header renders the new Game.

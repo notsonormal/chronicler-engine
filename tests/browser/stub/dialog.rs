@@ -4,9 +4,10 @@ use chronicler_engine::domain::model::change::ChangeKind;
 
 use crate::test_utils::stub_server::FAILING_TEST_MODEL;
 
+use super::game_settings::{OPEN_RENAME, RENAME_IS_INTACT, SAVE_RENAME};
 use super::screen_keeps::SUBTAB_ENGAGED;
 use super::support::{
-    eval_string, open_section, start_current, dialog_body_is_empty, dialog_is_open,
+    after_settle, eval_string, open_section, start_current, dialog_body_is_empty, dialog_is_open,
     hold_requests_ending_with, open_settings, CANCEL_DIALOG,
     release_held_requests_and_wait_for_answers, wait_until_dialog_closed, wait_until_focused,
     StubRunner, NOTICE,
@@ -14,27 +15,6 @@ use super::support::{
 use super::*;
 
 const DIALOG_WAIT: Duration = Duration::from_secs(5);
-
-const GAMES_PANEL_KINDS: [ChangeKind; 3] = [
-    ChangeKind::GAMES,
-    ChangeKind::WORLDS,
-    ChangeKind::PROMPT_PRESETS,
-];
-
-/// Runs `action`, and returns once the htmx swap that it started has settled.
-/// htmx settles a swap 20 ms after it lands, and the page moves focus into a new
-/// editor then, so a check that engages the editor waits for that settle first.
-macro_rules! after_settle {
-    () => {
-        r#"const afterSettle = (action) => new Promise((resolve) => {
-        document.body.addEventListener('htmx:afterSettle', function once(evt) {
-                        document.body.removeEventListener('htmx:afterSettle', once);
-            resolve();
-        });
-        action();
-    });"#
-    };
-}
 
 async fn submit_dialog_form(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
@@ -444,233 +424,7 @@ async fn check_an_opener_keeps_its_id_through_a_load_that_removes_a_row_above_it
     );
 }
 
-/// Records what the dialog showed when it opened, for `RENAME_OPENED_WITH_THE_NAME_SELECTED`.
-pub(super) const OPEN_RENAME: &str = concat!(
-    "async () => {",
-    after_settle!(),
-    r#"
-    await afterSettle(() => document.getElementById('game-rename-open-2').click());
-    const input = document.querySelector('#edit-dialog input[name="display_name"]');
-    if (!input) return 'the dialog did not open with the Game settings form';
-    const title = document.getElementById('edit-dialog-title');
-    window.__renameOpening = {
-        title: title ? title.textContent.trim() : '',
-        focused: document.activeElement === input,
-        selected: input.value.length > 0 && input.selectionStart === 0
-            && input.selectionEnd === input.value.length,
-    };
-    input.value = 'A typed name';
-    input.focus();
-    window.__renameForm = document.querySelector('#edit-dialog .game-settings-form');
-    window.__renameInput = input;
-    return document.activeElement === input ? '' : 'the name field has no focus';
-}"#
-);
-
-const RENAME_OPENED_WITH_THE_NAME_SELECTED: &str = r#"() => {
-    const opening = window.__renameOpening;
-    if (opening.title !== 'Game settings') return 'the dialog title is ' + opening.title;
-    if (!opening.focused) return 'the Display name field had no focus';
-    return opening.selected ? '' : 'the whole Display name was not selected';
-}"#;
-
-pub(super) const RENAME_IS_INTACT: &str = r#"() => {
-    const dialog = document.getElementById('edit-dialog');
-    const form = document.querySelector('#edit-dialog .game-settings-form');
-    const input = form ? form.querySelector('input[name="display_name"]') : null;
-    if (!dialog.open) return 'the dialog closed';
-    if (form !== window.__renameForm) return 'the Game settings form is a new element';
-    if (input !== window.__renameInput) return 'the name field is a new element';
-    if (input.value !== 'A typed name') return 'the typed name changed: ' + input.value;
-    if (document.activeElement !== input) return 'the name field lost focus';
-    return '';
-}"#;
-
-/// The wait for a macrotask lets the page's own `afterRequest` listener run first: it sits on
-/// the body, and this listener sits on the form.
-const SAVE_RENAME: &str = r#"async () => {
-    const form = document.querySelector('#edit-dialog .game-settings-form form');
-    const ended = new Promise((resolve) =>
-        form.addEventListener('htmx:afterRequest', resolve, { once: true }));
-    form.querySelector('button[type=submit]').click();
-    await ended;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await window.__waitForScreen();
-    return '';
-}"#;
-
-pub(super) const OPEN_NEW_GAME: &str = concat!(
-    "async () => {",
-    after_settle!(),
-    r#"
-    await afterSettle(() =>
-        document.getElementById('game-new-open').click());
-    const name = document.getElementById('game-settings-name');
-    const world = document.getElementById('game-settings-world');
-    const persona = document.getElementById('game-settings-persona');
-    if (!name || !world || !persona) return 'the dialog did not open with the New Game form';
-    name.value = 'A typed name';
-    world.value = 'test';
-    world.dispatchEvent(new Event('change', { bubbles: true }));
-    persona.value = 'test_player';
-    persona.dispatchEvent(new Event('change', { bubbles: true }));
-    window.__newGameForm = document.querySelector('#edit-dialog .game-settings-form');
-    window.__newGameName = name;
-    window.__newGameWorld = world;
-    window.__newGamePersona = persona;
-    return world.value === 'test' && persona.value === 'test_player' ? '' : 'the choice did not take';
-}"#
-);
-
-pub(super) const NEW_GAME_IS_INTACT: &str = r#"() => {
-    const dialog = document.getElementById('edit-dialog');
-    const name = document.getElementById('game-settings-name');
-    const world = document.getElementById('game-settings-world');
-    const persona = document.getElementById('game-settings-persona');
-    if (!dialog.open) return 'the dialog closed';
-    if (document.querySelector('#edit-dialog .game-settings-form') !== window.__newGameForm) return 'the New Game form is a new element';
-    if (name !== window.__newGameName) return 'the Display name field is a new element';
-    if (name.value !== 'A typed name') return 'the typed name changed: ' + name.value;
-    if (world !== window.__newGameWorld) return 'the World select is a new element';
-    if (persona !== window.__newGamePersona) return 'the Persona select is a new element';
-    if (world.value !== 'test') return 'the World choice changed: ' + world.value;
-    if (persona.value !== 'test_player') return 'the Persona choice changed: ' + persona.value;
-    return '';
-}"#;
-
-const NEW_GAME_IS_RENDERED: &str = r#"() => {
-    const name = document.getElementById('game-settings-name');
-    const world = document.getElementById('game-settings-world');
-    const persona = document.getElementById('game-settings-persona');
-    if (name.value !== '') return 'the Display name field keeps the typed name: ' + name.value;
-    if (world.selectedIndex !== 0) return 'the World select keeps the choice: ' + world.value;
-    if (persona.selectedIndex !== 0) return 'the Persona select keeps the choice: ' + persona.value;
-    return '';
-}"#;
-
-async fn assert_games_panel_loads_around_the_dialog(
-    page: &playwright_rs::Page,
-    changes: &StubChangesHandle,
-    check: &str,
-) {
-    let before = changes.loads("games");
-    for kind in GAMES_PANEL_KINDS {
-        changes.bump(kind);
-        ask_once(page).await;
-        assert_eq!(eval_string(page, check).await, "", "after `{kind}` moved");
-    }
-    assert_eq!(
-        changes.loads("games"),
-        before + GAMES_PANEL_KINDS.len(),
-        "the panel loads for each kind that moved"
-    );
-}
-
-// [docs/specs/browser_games.md] SCENARIO: 27.4
-async fn check_an_open_game_settings_dialog_keeps_its_typed_name_and_focus_through_a_load_of_each_kind(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    start_current(&page).await;
-    open_section(&page, "games", ".games-panel").await;
-
-    assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
-    assert_games_panel_loads_around_the_dialog(&page, &changes, RENAME_IS_INTACT).await;
-}
-
-// [docs/specs/browser_games.md] SCENARIO: 27.5
-async fn check_rename_opens_the_game_settings_dialog_with_the_name_selected_and_a_save_shows_the_name(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    start_current(&page).await;
-    open_section(&page, "games", ".games-panel").await;
-
-    assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
-    assert_eq!(
-        eval_string(&page, RENAME_OPENED_WITH_THE_NAME_SELECTED).await,
-        "",
-        "Rename opens the Game settings form with the Display name selected"
-    );
-    let before = changes.loads("games");
-    assert_eq!(eval_string(&page, SAVE_RENAME).await, "");
-    assert_eq!(
-        changes.loads("games"),
-        before + 1,
-        "the saved Game settings must load the panel exactly once"
-    );
-    assert_eq!(
-        eval_string(
-            &page,
-            "() => document.getElementById('edit-dialog').open ? 'the dialog is still open' : ''"
-        )
-        .await,
-        "",
-        "an accepted save closes the dialog"
-    );
-    let shown = page
-        .locator("#game-row-2 .game-name")
-        .await
-        .inner_text()
-        .await
-        .unwrap();
-    assert_eq!(shown, "A typed name", "the load shows the renamed Game");
-}
-
-// [docs/specs/browser_games.md] SCENARIO: 27.6
-async fn check_the_new_game_dialog_keeps_the_players_name_world_and_persona_through_a_load(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    start_current(&page).await;
-    open_section(&page, "games", ".games-panel").await;
-
-    assert_eq!(eval_string(&page, OPEN_NEW_GAME).await, "");
-    assert_games_panel_loads_around_the_dialog(&page, &changes, NEW_GAME_IS_INTACT).await;
-}
-
-// [docs/specs/browser_games.md] SCENARIO: 27.7
-async fn check_cancelling_the_new_game_dialog_discards_the_choice(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    start_current(&page).await;
-    open_section(&page, "games", ".games-panel").await;
-
-    assert_eq!(eval_string(&page, OPEN_NEW_GAME).await, "");
-    changes.bump(ChangeKind::WORLDS);
-    ask_once(&page).await;
-    assert_eq!(eval_string(&page, NEW_GAME_IS_INTACT).await, "");
-
-    assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
-    assert_eq!(
-        eval_string(&page, OPEN_NEW_GAME_WITHOUT_CHOOSING).await,
-        "",
-        "the New Game control opens a fresh form"
-    );
-    assert_eq!(
-        eval_string(&page, NEW_GAME_IS_RENDERED).await,
-        "",
-        "the form that opens again shows the first options, not the discarded choice"
-    );
-}
-
-const OPEN_NEW_GAME_WITHOUT_CHOOSING: &str = concat!(
-    "async () => {",
-    after_settle!(),
-    r#"
-    await afterSettle(() =>
-        document.getElementById('game-new-open').click());
-    return document.getElementById('game-settings-world') ? '' : 'the dialog did not open with the New Game form';
-}"#
-);
-
-/// The Narrator Mode change also switches the Perspective and the Mode presets. The Game 2 of
-/// the stub is in Novel mode with the Options preset `options_two`.
+/// The Game 2 of the stub is in Novel mode with the Options preset `options_two`.
 const CHANGE_MODE_AND_PRESETS_IN_THE_FORM: &str = r#"() => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     const choose = (name, value) => {
@@ -991,30 +745,6 @@ async fn run_dialog_checks() {
         .run(
             StubActionOutcome::Pending,
             check_a_save_that_fails_keeps_the_dialog_open_and_reports_in_the_notice,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_an_open_game_settings_dialog_keeps_its_typed_name_and_focus_through_a_load_of_each_kind,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_rename_opens_the_game_settings_dialog_with_the_name_selected_and_a_save_shows_the_name,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_new_game_dialog_keeps_the_players_name_world_and_persona_through_a_load,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_cancelling_the_new_game_dialog_discards_the_choice,
         )
         .await;
     runner

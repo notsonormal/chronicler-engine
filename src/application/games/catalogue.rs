@@ -10,10 +10,8 @@ use crate::domain::model::character::PersonaCard;
 use crate::domain::model::world::WorldCard;
 use crate::domain::model::game::{
     DisplayName, Game, GameId, GameSettings, GameSettingsSave, GameSettingsDefaults, NewGame,
-    PresetSelection,
 };
 use crate::domain::model::saved_games_page::{SavedGamesPage, SAVED_GAMES_PAGE_SIZE};
-use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::utils::game_name::generate_game_name;
 use crate::adapters::driven::storage::Storage;
 use crate::application::generation::gate::{GameWriter, NotAccepted};
@@ -46,7 +44,7 @@ impl GameCatalogue {
         &self,
         world_key: &str,
         persona_key: &str,
-        display_name: Option<&str>,
+        chosen_display_name: Option<DisplayName>,
         settings: Option<GameSettings>,
     ) -> Result<u64, ApplicationError> {
         let storage = &self.storage;
@@ -66,19 +64,11 @@ impl GameCatalogue {
             .of_world(&world_with_map.world_card);
         let settings = match settings {
             Some(chosen) => {
-                self.check_presets(
-                    world_settings.narrator_mode,
-                    &world_settings.presets,
-                    chosen.narrator_mode,
-                    &chosen.presets,
-                )?;
+                self.check_presets(&world_settings, &chosen)?;
                 chosen
             }
             None => world_settings,
         };
-        let chosen_display_name = display_name
-            .and_then(DisplayName::parse)
-            .map(DisplayName::into_string);
         let name = generate_game_name(&world_with_map.world_card.name, &existing_names);
         let request = Self::new_game_request(
             &world_with_map,
@@ -143,7 +133,6 @@ impl GameCatalogue {
         })
     }
 
-    /// In the order of the Games tab.
     pub fn newest_saved_games(
         &self,
         active: GameId,
@@ -171,6 +160,7 @@ impl GameCatalogue {
         self.active_game.get()
     }
 
+    #[cfg(feature = "testing")]
     pub fn active_game(&self) -> Result<Option<Game>, ApplicationError> {
         let Some(id) = self.active_game.get() else {
             return Ok(None);
@@ -179,9 +169,16 @@ impl GameCatalogue {
     }
 
     /// The sort is stable, so the Worlds after the first keep the order by name of storage.
-    pub fn worlds_for_new_game(&self) -> Result<Vec<WorldCard>, ApplicationError> {
+    pub fn worlds_for_new_game(
+        &self,
+        active: Option<GameId>,
+    ) -> Result<Vec<WorldCard>, ApplicationError> {
         let mut worlds = self.storage.list_worlds()?;
-        if let Some(game) = self.active_game()? {
+        let active_game = match active {
+            Some(id) => self.game(id)?,
+            None => None,
+        };
+        if let Some(game) = active_game {
             worlds.sort_by_key(|world| world.key != game.world_key);
         }
         Ok(worlds)
@@ -194,18 +191,13 @@ impl GameCatalogue {
         id: u64,
         display_name: &str,
         settings: GameSettings,
-    ) -> Result<Game, ApplicationError> {
+    ) -> Result<(), ApplicationError> {
         let display_name = Self::required_display_name(display_name)?;
         let game = self.require_game(id)?;
-        self.check_presets(
-            game.narrator_mode,
-            &PresetSelection::of_game(&game),
-            settings.narrator_mode,
-            &settings.presets,
-        )?;
-        self.write_game_settings(
-            game,
-            GameSettingsSave {
+        self.check_presets(&GameSettings::of_game(&game), &settings)?;
+        self.game_writer.save_game_settings(
+            GameId(game.id),
+            &GameSettingsSave {
                 display_name,
                 settings,
             },
@@ -217,18 +209,19 @@ impl GameCatalogue {
             .ok_or_else(|| ApplicationError::validation("The Display name cannot be empty"))
     }
 
-    /// An unchanged id under an unchanged Mode skips the check, so a form saves even when
-    /// its stored preset is stale or deleted. A Mode change checks each Mode-tagged preset,
-    /// because the new Mode may not allow it.
+    /// `base` is what the form started from: the Game settings of the World for a create,
+    /// the Game's own for a Save. An id equal to the base's under an unchanged Mode skips
+    /// the check, so a form goes through even when that preset is stale or deleted. A Mode
+    /// change checks each Mode-tagged preset, because the new Mode may not allow it.
     fn check_presets(
         &self,
-        stored_mode: NarratorMode,
-        stored: &PresetSelection,
-        mode: NarratorMode,
-        chosen: &PresetSelection,
+        base: &GameSettings,
+        chosen: &GameSettings,
     ) -> Result<(), ApplicationError> {
-        let mode_changed = mode != stored_mode;
-        for ((preset_type, new_id), (_, base_id)) in chosen.slots().into_iter().zip(stored.slots())
+        let mode = chosen.narrator_mode;
+        let mode_changed = mode != base.narrator_mode;
+        for ((preset_type, new_id), (_, base_id)) in
+            chosen.presets.slots().into_iter().zip(base.presets.slots())
         {
             let mode_tagged = preset_type.is_mode_tagged();
             if new_id == base_id && !(mode_changed && mode_tagged) {
@@ -246,17 +239,6 @@ impl GameCatalogue {
             }
         }
         Ok(())
-    }
-
-    fn write_game_settings(
-        &self,
-        mut game: Game,
-        save: GameSettingsSave,
-    ) -> Result<Game, ApplicationError> {
-        self.game_writer
-            .save_game_settings(GameId(game.id), &save)?;
-        save.apply_to(&mut game);
-        Ok(game)
     }
 
     fn require_game(&self, id: u64) -> Result<Game, ApplicationError> {
@@ -296,7 +278,7 @@ impl GameCatalogue {
             &persona_key,
             new_name,
             GameSettings::of_game(&game),
-            Some(game.display_name.clone()),
+            DisplayName::parse(&game.display_name),
         );
         let mut pointer = self.active_game.lock();
         // A switch or a create since the request read `current_id` chose another Game; the
@@ -318,7 +300,7 @@ impl GameCatalogue {
         persona_key: &str,
         name: String,
         settings: GameSettings,
-        chosen_display_name: Option<String>,
+        chosen_display_name: Option<DisplayName>,
     ) -> NewGame {
         NewGame {
             world_name: world.world_card.name.clone(),

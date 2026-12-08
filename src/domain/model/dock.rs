@@ -2,8 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Held apart from the Game record, because the Game settings routes write that record
-/// with no busy check.
+/// Held apart from the Game record, because the Game settings Save writes that record
+/// while a plain Job runs. Only an Autoplay run refuses the Save.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DockRecord {
     #[serde(default)]

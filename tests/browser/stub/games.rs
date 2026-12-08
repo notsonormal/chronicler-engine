@@ -315,6 +315,7 @@ async fn open_game_settings_dialog(page: &playwright_rs::Page, opener: &str) {
     );
 }
 
+/// The Game settings of each World of the stub server, as the dialog shows them.
 fn world_defaults(world: &str) -> serde_json::Value {
     match world {
         "test" => serde_json::json!({
@@ -330,7 +331,7 @@ fn world_defaults(world: &str) -> serde_json::Value {
             "quantifier_shown": ["quantifier_default", "quantifier_both", "quantifier_if_default"],
             "impersonate_shown": ["impersonate_default", "impersonate_both", "impersonate_if_default"],
         }),
-        _ => serde_json::json!({
+        "redmist_estate" => serde_json::json!({
             "narrator_mode": "novel",
             "narrative_perspective": "second",
             "narrative_tense": "past",
@@ -343,6 +344,7 @@ fn world_defaults(world: &str) -> serde_json::Value {
             "quantifier_shown": ["quantifier_default", "quantifier_both", "quantifier_novel_only"],
             "impersonate_shown": ["impersonate_default", "impersonate_both"],
         }),
+        other => panic!("the stub server serves no World {other:?}"),
     }
 }
 

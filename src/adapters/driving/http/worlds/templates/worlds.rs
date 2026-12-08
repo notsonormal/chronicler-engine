@@ -199,14 +199,10 @@ impl WorldFormTemplate {
             narrator_options: select_options_html(SelectOptionView::narrator_modes(
                 w.narrator_mode,
             )),
-            perspective_options: select_options_html(Self::option_set(
-                &[("second", "Second person"), ("third", "Third person")],
-                w.narrative_perspective.as_str(),
+            perspective_options: select_options_html(SelectOptionView::perspectives(
+                w.narrative_perspective,
             )),
-            tense_options: select_options_html(Self::option_set(
-                &[("past", "Past"), ("present", "Present")],
-                w.narrative_tense.as_str(),
-            )),
+            tense_options: select_options_html(SelectOptionView::tenses(w.narrative_tense)),
             auto_save_key: is_edit.then(|| w.key.clone()),
             options_always_on: w.options_always_on,
             form_action: if is_edit {
@@ -224,16 +220,5 @@ impl WorldFormTemplate {
             }
             .to_string(),
         }
-    }
-
-    fn option_set(values: &[(&str, &str)], selected: &str) -> Vec<SelectOptionView> {
-        values
-            .iter()
-            .map(|(value, label)| SelectOptionView {
-                value: (*value).to_string(),
-                label: (*label).to_string(),
-                selected: *value == selected,
-            })
-            .collect()
     }
 }

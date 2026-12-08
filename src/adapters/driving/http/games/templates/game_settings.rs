@@ -1,15 +1,19 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
+use std::collections::BTreeMap;
+
 use askama::Template;
 
+use crate::adapters::driving::http::games::forms::{GameSettingsFields, ModeDefaultFields};
 use crate::adapters::driving::http::view_models::SelectOptionView;
 use crate::domain::model::game::{GameSettings, GameSettingsDefaults};
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::world::WorldCard;
 
-/// One option of a preset select. `modes` names the Narrator Modes that show the option,
-/// and the dialog script hides the option under any other Narrator Mode.
+/// One option of a preset select. `modes` names the Narrator Modes that the preset allows,
+/// and the dialog script hides the option under any other Narrator Mode unless it is
+/// selected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PresetOptionView {
     pub value: String,
@@ -21,39 +25,31 @@ pub struct PresetOptionView {
 
 impl PresetOptionView {
     /// The options of a System, Quantifier or Impersonate select. Every preset is listed,
-    /// and a preset that `mode` does not allow is hidden. The selected preset shows under
-    /// `mode` as well, so the form never drops the Game's own choice. A selected id that
-    /// no preset has comes first, as "(missing) {id}".
+    /// and a preset that `mode` does not allow is hidden unless it is selected, so the form
+    /// never drops the Game's own choice.
     pub fn mode_tagged(
         presets: &[PromptPreset],
         mode: NarratorMode,
         selected_id: &str,
     ) -> Vec<Self> {
-        let mut options: Vec<Self> = presets
+        let options = presets
             .iter()
             .map(|preset| {
                 let selected = preset.id == selected_id;
-                let shows = |each: NarratorMode| preset.allows(each) || (selected && each == mode);
                 Self {
                     value: preset.id.clone(),
                     label: preset.name.clone(),
                     selected,
-                    modes: Self::modes_text(shows),
-                    hidden: !shows(mode),
+                    modes: Self::modes_text(|each| preset.allows(each)),
+                    hidden: !selected && !preset.allows(mode),
                 }
             })
             .collect();
-        if !options.iter().any(|option| option.selected) {
-            options.insert(
-                0,
-                Self::missing(selected_id, Self::modes_text(|each| each == mode)),
-            );
-        }
-        options
+        Self::with_missing_first(options, selected_id, mode.as_str())
     }
 
     pub fn every_mode(presets: &[PromptPreset], selected_id: &str) -> Vec<Self> {
-        let mut options: Vec<Self> = presets
+        let options = presets
             .iter()
             .map(|preset| Self {
                 value: preset.id.clone(),
@@ -63,26 +59,31 @@ impl PresetOptionView {
                 hidden: false,
             })
             .collect();
+        Self::with_missing_first(options, selected_id, "")
+    }
+
+    /// A selected id that no preset has comes first, as "(missing) {id}", so the form
+    /// never sends an empty preset.
+    fn with_missing_first(mut options: Vec<Self>, selected_id: &str, modes: &str) -> Vec<Self> {
         if !options.iter().any(|option| option.selected) {
-            options.insert(0, Self::missing(selected_id, String::new()));
+            options.insert(
+                0,
+                Self {
+                    value: selected_id.to_string(),
+                    label: format!("(missing) {selected_id}"),
+                    selected: true,
+                    modes: modes.to_string(),
+                    hidden: false,
+                },
+            );
         }
         options
     }
 
-    fn missing(selected_id: &str, modes: String) -> Self {
-        Self {
-            value: selected_id.to_string(),
-            label: format!("(missing) {selected_id}"),
-            selected: true,
-            modes,
-            hidden: false,
-        }
-    }
-
-    fn modes_text(shows: impl Fn(NarratorMode) -> bool) -> String {
+    fn modes_text(allows: impl Fn(NarratorMode) -> bool) -> String {
         NarratorMode::ALL
             .into_iter()
-            .filter(|mode| shows(*mode))
+            .filter(|mode| allows(*mode))
             .map(|mode| mode.as_str())
             .collect::<Vec<_>>()
             .join(" ")
@@ -99,8 +100,8 @@ pub struct PresetLibraries {
 
 struct GameSettingsFieldsView {
     mode_options: Vec<SelectOptionView>,
-    perspective: String,
-    tense: String,
+    perspective_options: Vec<SelectOptionView>,
+    tense_options: Vec<SelectOptionView>,
     options_always_on: bool,
     system_options: Vec<PresetOptionView>,
     quantifier_options: Vec<PresetOptionView>,
@@ -114,8 +115,8 @@ impl GameSettingsFieldsView {
         let presets = &settings.presets;
         Self {
             mode_options: SelectOptionView::narrator_modes(mode),
-            perspective: settings.narrative_perspective.as_str().to_string(),
-            tense: settings.narrative_tense.as_str().to_string(),
+            perspective_options: SelectOptionView::perspectives(settings.narrative_perspective),
+            tense_options: SelectOptionView::tenses(settings.narrative_tense),
             options_always_on: settings.options_always_on,
             system_options: PresetOptionView::mode_tagged(
                 &libraries.system,
@@ -154,20 +155,9 @@ impl WorldChoiceView {
         }
     }
 
-    /// The field names and values of a set of Game settings, as the form posts them.
-    /// The dialog script writes them into the fields when the World changes.
+    /// The dialog script writes these fields into the form when the World changes.
     fn settings_json(settings: &GameSettings) -> String {
-        serde_json::json!({
-            "narrator_mode": settings.narrator_mode.as_str(),
-            "narrative_perspective": settings.narrative_perspective.as_str(),
-            "narrative_tense": settings.narrative_tense.as_str(),
-            "options_always_on": settings.options_always_on,
-            "system_preset_id": settings.presets.system_id,
-            "quantifier_preset_id": settings.presets.quantifier_id,
-            "impersonate_preset_id": settings.presets.impersonate_id,
-            "options_preset_id": settings.presets.options_id,
-        })
-        .to_string()
+        serde_json::to_string(&GameSettingsFields::from(settings)).unwrap_or_default()
     }
 }
 
@@ -181,11 +171,13 @@ pub enum GameSettingsFormKind {
     /// The New Game form: the player chooses the World and the Persona.
     New {
         worlds: Vec<WorldChoiceView>,
+        first_world_description: String,
         personas: Vec<PersonaChoiceView>,
     },
     /// The Game settings of a Game: its World and Persona show as text.
     Edit {
         game_id: u64,
+        display_name: String,
         world_name: String,
         persona_name: String,
         /// An Autoplay run holds the Game, so the Save is disabled.
@@ -196,10 +188,11 @@ pub enum GameSettingsFormKind {
 #[derive(Template)]
 #[template(
     source = r##"
+{% macro select_options(options) %}{% for opt in options %}<option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>{% endfor %}{% endmacro %}
 {% macro preset_options(options) %}{% for opt in options %}<option value="{{ opt.value }}" data-modes="{{ opt.modes }}"{% if opt.selected %} selected{% endif %}{% if opt.hidden %} hidden{% endif %}>{{ opt.label }}</option>{% endfor %}{% endmacro %}
 <div class="game-settings-form" data-dialog-form>
     {% match kind %}
-    {% when GameSettingsFormKind::New with { worlds, personas } %}
+    {% when GameSettingsFormKind::New with { worlds, first_world_description, personas } %}
     <h2 id="edit-dialog-title">New Game</h2>
     <form hx-post="/games" hx-swap="none" data-shows-game-tab data-mode-defaults="{{ mode_defaults_json }}">
         <div class="form-group">
@@ -214,7 +207,7 @@ pub enum GameSettingsFormKind {
                 <option value="{{ world.key }}" data-description="{{ world.description }}" data-settings="{{ world.settings_json }}">{{ world.name }}</option>
                 {% endfor %}
             </select>
-            {% if let Some(first) = worlds.first() %}<p class="game-settings-description" id="game-settings-world-description">{{ first.description }}</p>{% endif %}
+            <p class="game-settings-description" id="game-settings-world-description">{{ first_world_description }}</p>
         </div>
         <div class="form-group">
             {% if personas.is_empty() %}
@@ -229,7 +222,7 @@ pub enum GameSettingsFormKind {
             {% if let Some(first) = personas.first() %}<p class="game-settings-description" id="game-settings-persona-description">{{ first.description }}</p>{% endif %}
             {% endif %}
         </div>
-    {% when GameSettingsFormKind::Edit with { game_id, world_name, persona_name, .. } %}
+    {% when GameSettingsFormKind::Edit with { game_id, display_name, world_name, persona_name, .. } %}
     <h2 id="edit-dialog-title">Game settings</h2>
     <form hx-post="/games/{{ game_id }}/settings" hx-swap="none" data-mode-defaults="{{ mode_defaults_json }}">
         <div class="form-group">
@@ -251,22 +244,20 @@ pub enum GameSettingsFormKind {
         <div class="form-group">
             <label for="game-settings-mode">Narrator Mode</label>
             <select id="game-settings-mode" name="narrator_mode">
-                {% for opt in fields.mode_options %}<option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>{% endfor %}
+                {{ select_options(fields.mode_options) }}
             </select>
         </div>
         <div class="game-settings-pair">
             <div class="form-group">
                 <label for="game-settings-perspective">Perspective</label>
                 <select id="game-settings-perspective" name="narrative_perspective">
-                    <option value="second"{% if fields.perspective == "second" %} selected{% endif %}>Second person</option>
-                    <option value="third"{% if fields.perspective == "third" %} selected{% endif %}>Third person</option>
+                    {{ select_options(fields.perspective_options) }}
                 </select>
             </div>
             <div class="form-group">
                 <label for="game-settings-tense">Tense</label>
                 <select id="game-settings-tense" name="narrative_tense">
-                    <option value="past"{% if fields.tense == "past" %} selected{% endif %}>Past</option>
-                    <option value="present"{% if fields.tense == "present" %} selected{% endif %}>Present</option>
+                    {{ select_options(fields.tense_options) }}
                 </select>
             </div>
         </div>
@@ -315,43 +306,30 @@ pub enum GameSettingsFormKind {
 )]
 pub struct GameSettingsFormTemplate {
     kind: GameSettingsFormKind,
-    display_name: String,
     fields: GameSettingsFieldsView,
     mode_defaults_json: String,
 }
 
 impl GameSettingsFormTemplate {
-    /// `display_name` is empty in a New Game form.
     pub fn new(
         kind: GameSettingsFormKind,
-        display_name: String,
         settings: &GameSettings,
         libraries: &PresetLibraries,
         defaults: &GameSettingsDefaults,
     ) -> Self {
         Self {
             kind,
-            display_name,
             fields: GameSettingsFieldsView::new(settings, libraries),
             mode_defaults_json: Self::mode_defaults_json(defaults),
         }
     }
 
     fn mode_defaults_json(defaults: &GameSettingsDefaults) -> String {
-        let modes: serde_json::Map<String, serde_json::Value> = NarratorMode::ALL
+        let modes: BTreeMap<&str, ModeDefaultFields> = NarratorMode::ALL
             .into_iter()
-            .map(|mode| {
-                let bundle = defaults.mode_presets(mode);
-                let values = serde_json::json!({
-                    "narrative_perspective": mode.default_perspective().as_str(),
-                    "system_preset_id": bundle.system_prompt_preset_id,
-                    "quantifier_preset_id": bundle.quantifier_prompt_preset_id,
-                    "impersonate_preset_id": bundle.impersonate_prompt_preset_id,
-                });
-                (mode.as_str().to_string(), values)
-            })
+            .map(|mode| (mode.as_str(), ModeDefaultFields::of(mode, defaults)))
             .collect();
-        serde_json::Value::Object(modes).to_string()
+        serde_json::to_string(&modes).unwrap_or_default()
     }
 }
 

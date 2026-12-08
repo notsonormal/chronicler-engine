@@ -52,10 +52,7 @@ impl WorldBundle {
 }
 
 impl Storage {
-    /// The `worlds` read query. `where_clause` is appended verbatim (empty or
-    /// `WHERE ...`); the column list derives from `WORLD_COLUMNS`, so the read
-    /// list cannot drift from the write list. `DbWorld::from_row` reads every
-    /// column by name.
+    /// `where_clause` is appended verbatim. `DbWorld::from_row` reads every column by name.
     fn world_select_sql(where_clause: &str) -> String {
         format!(
             "SELECT id, {}, created_at, updated_at FROM worlds {where_clause}",
@@ -63,7 +60,7 @@ impl Storage {
         )
     }
 
-    /// By name, ignoring the case of A–Z (SQLite NOCASE). The key breaks a tie, because World names are not unique.
+    /// NOCASE folds A–Z only. The key breaks a tie, because World names are not unique.
     pub fn list_worlds(&self) -> Result<Vec<WorldCard>, EngineError> {
         self.with_backend_mut(StorageCall::ListWorlds, |backend| match backend {
             Backend::Sqlite { pool } => {
@@ -117,7 +114,6 @@ impl Storage {
         })
     }
 
-    /// The user-facing create path must never replace an authored world.
     pub fn create_world(&self, world_card: &WorldCard, map: &MapDef) -> Result<i64, EngineError> {
         self.with_backend_mut(StorageCall::CreateWorld, |backend| {
             Self::write_world(backend, world_card, map, WorldWriteMode::Insert)

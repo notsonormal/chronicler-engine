@@ -16,11 +16,11 @@ use chronicler_engine::test_support::{
 use chronicler_engine::TestAppBuilder;
 
 use crate::support::http_assertions::button_tags_with_class;
-use crate::support::http_fixtures::story_of;
+use crate::support::http_fixtures::{post_create_game, story_of};
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_part, post_action, post_empty, post_form, response_body,
-    wait_settled,
+    assert_answers_nothing, fetch_part, post_action, post_empty, response_body, wait_settled,
 };
+use crate::test_utils::RESET_CONFIRMATION;
 
 // [docs/specs/reset.md] SCENARIO: 7.1
 #[tokio::test]
@@ -156,12 +156,7 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
         .seed_world(&world, &TestMap::single_room("start"))
         .expect("seed the world");
     let persona_key = game_of(&state, active_game_of(&state)).persona_key;
-    let created = post_form(
-        &app,
-        "/games",
-        &format!("world_key=kept_settings_world&persona_key={persona_key}"),
-    )
-    .await;
+    let created = post_create_game(&app, &state, "kept_settings_world", &persona_key).await;
     assert!(created.status().is_success(), "the Game should be created");
     let id = active_game_of(&state);
 
@@ -299,9 +294,9 @@ async fn test_reset_confirm_says_what_a_reset_keeps_and_removes_http() {
 
     let resets = button_tags_with_class(&html, "btn-reset-small");
     assert_eq!(resets.len(), 1, "one Reset control: {html}");
-    let confirm = r#"hx-confirm="Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept.""#;
+    let confirm = format!(r#"hx-confirm="{RESET_CONFIRMATION}""#);
     assert!(
-        resets[0].contains(confirm),
+        resets[0].contains(&confirm),
         "the Reset control asks first and says what a reset removes and keeps: {}",
         resets[0]
     );

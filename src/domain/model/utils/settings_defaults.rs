@@ -47,8 +47,7 @@ pub fn default_preset_id(
 }
 
 pub fn default_allowed_modes() -> Vec<crate::domain::model::settings::NarratorMode> {
-    use crate::domain::model::settings::NarratorMode;
-    vec![NarratorMode::Novel, NarratorMode::InteractiveFiction]
+    crate::domain::model::settings::NarratorMode::ALL.to_vec()
 }
 
 pub fn default_narrator_mode() -> crate::domain::model::settings::NarratorMode {

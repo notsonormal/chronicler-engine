@@ -6,7 +6,9 @@ use crate::domain::model::dock::OptionsFailure;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
-use crate::domain::model::settings::{NarratorMode, ReasoningEffort};
+use crate::domain::model::settings::{
+    NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
+};
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::application::ports::text_checker::CheckResult;
@@ -42,6 +44,28 @@ impl SelectOptionView {
                 value: mode.as_str().to_string(),
                 label: mode.display_label().to_string(),
                 selected: mode == selected,
+            })
+            .collect()
+    }
+
+    pub fn perspectives(selected: NarrativePerspective) -> Vec<Self> {
+        NarrativePerspective::ALL
+            .into_iter()
+            .map(|perspective| Self {
+                value: perspective.as_str().to_string(),
+                label: perspective.display_label().to_string(),
+                selected: perspective == selected,
+            })
+            .collect()
+    }
+
+    pub fn tenses(selected: NarrativeTense) -> Vec<Self> {
+        NarrativeTense::ALL
+            .into_iter()
+            .map(|tense| Self {
+                value: tense.as_str().to_string(),
+                label: tense.display_label().to_string(),
+                selected: tense == selected,
             })
             .collect()
     }

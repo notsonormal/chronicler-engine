@@ -12,6 +12,17 @@ use super::http_requests::{post_action, post_on_message, response_body, wait_set
 
 pub const STILL_THINKING: &str = "Still thinking...";
 
+/// A refusal: the refused status, and the answer names the reason.
+pub async fn assert_refused(response: axum::response::Response<axum::body::Body>, reason: &str) {
+    let status = response.status();
+    let body = response_body(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "the refusal: {body}");
+    assert!(
+        body.contains(reason),
+        "the refusal names {reason:?}: {body}"
+    );
+}
+
 pub fn assert_still_thinking(body: &str) {
     assert!(
         body.contains(STILL_THINKING),
@@ -203,7 +214,6 @@ pub fn markup_of_id<'a>(html: &'a str, id: &str, closing: &str) -> &'a str {
     &html[start..end + closing.len()]
 }
 
-/// The visible text of the element with `id`, with its white space collapsed.
 pub fn text_of_id(html: &str, id: &str, closing: &str) -> String {
     visible_text(markup_of_id(html, id, closing))
         .split_whitespace()
@@ -211,7 +221,6 @@ pub fn text_of_id(html: &str, id: &str, closing: &str) -> String {
         .join(" ")
 }
 
-/// Each Switch item of the Game menu: the id of its Game and its visible text.
 pub fn game_menu_switch_items(header: &str) -> Vec<(u64, String)> {
     const MARKER: &str = "id=\"game-menu-switch-";
     header

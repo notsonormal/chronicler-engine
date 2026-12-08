@@ -11,6 +11,7 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::app_wiring::app_with_script;
+use crate::support::http_assertions::assert_refused;
 use crate::support::http_fixtures::{
     active_game, game_settings_body, save_novel_only_system_preset, seed_chosen_presets,
 };
@@ -83,9 +84,7 @@ async fn test_a_save_of_the_game_settings_with_an_empty_name_is_refused_http() {
         &game_settings_body("   ", &settings),
     )
     .await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("The Display name cannot be empty"), "{body}");
+    assert_refused(response, "The Display name cannot be empty").await;
 
     let after = active_game(&state);
     assert_eq!(after.display_name, before.display_name);
@@ -106,16 +105,12 @@ async fn test_a_save_with_a_preset_the_new_mode_does_not_allow_is_refused_with_i
     changed.narrator_mode = NarratorMode::InteractiveFiction;
     changed.presets.system_id = "system_novel_only".to_string();
     let response = post_form(&app, &uri, &game_settings_body("Renamed", &changed)).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("Novel Only System"), "{body}");
+    assert_refused(response, "Novel Only System").await;
 
     let mut kept = GameSettings::of_game(&before);
     kept.narrator_mode = NarratorMode::InteractiveFiction;
     let response = post_form(&app, &uri, &game_settings_body("Renamed", &kept)).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("Default Test System"), "{body}");
+    assert_refused(response, "Default Test System").await;
 
     let after = active_game(&state);
     assert_eq!(after.display_name, before.display_name);
@@ -154,9 +149,7 @@ async fn test_a_save_keeps_a_deleted_preset_of_the_game_only_while_the_mode_stay
         &game_settings_body(&after.display_name, &mode_change),
     )
     .await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("Preset not found"), "{body}");
+    assert_refused(response, "Preset not found").await;
     assert_eq!(
         active_game(&state).narrator_mode,
         stale.narrator_mode,
@@ -214,9 +207,7 @@ async fn test_a_save_of_the_game_settings_with_a_rejected_value_answers_400_http
         "narrator_mode=no_such_mode",
     );
     let response = post_form(&app, &uri, &rejected_mode).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("no_such_mode"), "{body}");
+    assert_refused(response, "no_such_mode").await;
 
     let incomplete = game_settings_body("Renamed", &valid).replace(
         &format!("&narrative_tense={}", valid.narrative_tense.as_str()),
@@ -227,28 +218,32 @@ async fn test_a_save_of_the_game_settings_with_a_rejected_value_answers_400_http
         "test setup: the form lacks the Tense"
     );
     let response = post_form(&app, &uri, &incomplete).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("The Game settings are incomplete"), "{body}");
+    assert_refused(response, "The Game settings are incomplete").await;
 
+    let unchecked = GameSettings {
+        options_always_on: false,
+        ..valid.clone()
+    };
     let rejected_toggle = format!(
         "{}&options_always_on=maybe",
-        game_settings_body("Renamed", &valid)
+        game_settings_body("Renamed", &unchecked)
+    );
+    assert_eq!(
+        rejected_toggle.matches("options_always_on").count(),
+        1,
+        "test setup: the form names the option once: {rejected_toggle}"
     );
     let response = post_form(&app, &uri, &rejected_toggle).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(
-        body.contains("Invalid value for Generate options after each narration"),
-        "{body}"
-    );
+    assert_refused(
+        response,
+        "Invalid value for Generate options after each narration",
+    )
+    .await;
 
     let mut missing_preset = valid.clone();
     missing_preset.presets.system_id = "no_such_preset".to_string();
     let response = post_form(&app, &uri, &game_settings_body("Renamed", &missing_preset)).await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("Preset not found"), "{body}");
+    assert_refused(response, "Preset not found").await;
 
     let response = post_form(
         &app,
@@ -256,9 +251,7 @@ async fn test_a_save_of_the_game_settings_with_a_rejected_value_answers_400_http
         &game_settings_body("Renamed", &valid),
     )
     .await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(body.contains("Game not found"), "{body}");
+    assert_refused(response, "Game not found").await;
 
     let after = active_game(&state);
     assert_eq!(after.display_name, before.display_name);
@@ -287,4 +280,15 @@ async fn test_a_save_of_the_game_settings_that_fails_storage_answers_500_http() 
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let body = response_body(response).await;
     assert!(body.contains("update_game_settings failure"), "{body}");
+
+    let after = active_game(&state);
+    assert_eq!(
+        after.display_name, game.display_name,
+        "the failed Save keeps the Display name"
+    );
+    assert_eq!(
+        GameSettings::of_game(&after),
+        GameSettings::of_game(&game),
+        "the failed Save keeps every Game setting"
+    );
 }

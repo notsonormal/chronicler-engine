@@ -4,7 +4,9 @@ A trial fixes a World, a Persona, a mode, a posture, four prompt presets and
 two Connections in one JSON file under ``scripts/trial_setups/``. This script
 applies that setup through the HTTP routes, plays Autoplay until the Budget or
 the token limit, restarts a run that a filtered answer ended, and writes one
-reading pack for each repeat. The optional field ``history_tokens`` is the only
+reading pack for each repeat. The optional field ``options_always_on`` sets
+"Generate options after each narration" of the new Game. Without it, the Game takes
+the value of its World. The optional field ``history_tokens`` is the only
 place that sets the history size of the Connections of a call that writes a
 Narration, an Impersonate Input or an event Narration. The script writes it in the
 probe DB before the run, or removes the size when the field is absent, so the
@@ -67,6 +69,7 @@ SETUP_FIELDS = {
     "mode",
     "perspective",
     "tense",
+    "options_always_on",
     "presets",
     "connections",
     "history_tokens",
@@ -370,6 +373,16 @@ def history_tokens_field(given):
     return value
 
 
+def options_always_on_field(given):
+    """`None` when the setup does not name it: the Game then takes the World's value."""
+    if "options_always_on" not in given:
+        return None
+    value = given["options_always_on"]
+    if not isinstance(value, bool):
+        raise TrialError("the setup file needs `options_always_on` as true or false")
+    return value
+
+
 def load_setup(path, cycles_override=None):
     """Refuses a field that cannot be applied before any request goes out."""
     try:
@@ -389,6 +402,7 @@ def load_setup(path, cycles_override=None):
         "mode": text_field(given, "mode"),
         "perspective": text_field(given, "perspective"),
         "tense": text_field(given, "tense"),
+        "options_always_on": options_always_on_field(given),
         "presets": text_fields(
             given, "presets", ("system", "impersonate", "quantifier", "options")
         ),
@@ -492,11 +506,19 @@ def connection_requests(setup):
     ]
 
 
-def game_setup_requests(setup, game):
-    """One Save of the Game settings. The Save stores exactly what it sends, so it
-    carries the Game's own Display name and options toggle, which the trial keeps."""
+def world_options_always_on(conn, world_key):
+    found = rows(conn, "select options_always_on from worlds where key = ?", (world_key,))
+    if not found:
+        raise TrialError(f"the database holds no World `{world_key}`")
+    return bool(found[0]["options_always_on"])
+
+
+def create_game_request(setup, options_always_on):
+    """The create carries every Game setting, as the New Game form does. An unchecked
+    "Generate options after each narration" sends no field, as a browser does."""
     fields = {
-        "display_name": game["display_name"],
+        "world_key": setup["world"],
+        "persona_key": setup["persona"],
         "narrator_mode": setup["mode"],
         "narrative_perspective": setup["perspective"],
         "narrative_tense": setup["tense"],
@@ -505,9 +527,9 @@ def game_setup_requests(setup, game):
         "impersonate_preset_id": setup["presets"]["impersonate"],
         "options_preset_id": setup["presets"]["options"],
     }
-    if game["options_always_on"]:
+    if options_always_on:
         fields["options_always_on"] = "true"
-    return [TrialRequest("POST", f"/games/{game['id']}/settings", fields)]
+    return TrialRequest("POST", "/games", fields)
 
 
 def game_header(game_id):
@@ -519,24 +541,17 @@ def game_header(game_id):
 def apply_setup(client, setup, conn):
     for request in connection_requests(setup):
         client.send(request)
+    options_always_on = setup["options_always_on"]
+    if options_always_on is None:
+        options_always_on = world_options_always_on(conn, setup["world"])
     before = newest_game_id(conn)
-    client.send(
-        TrialRequest(
-            "POST",
-            "/games",
-            {"world_key": setup["world"], "persona_key": setup["persona"]},
-        )
-    )
+    client.send(create_game_request(setup, options_always_on))
     game_id = newest_game_id(conn)
     if game_id <= before:
         raise TrialError(
             "POST /games answered 200, but the newest Game id did not rise"
         )
-    bound = client.for_game(game_id)
-    game = rows(conn, "select * from games where id = ?", (game_id,))[0]
-    for request in game_setup_requests(setup, game):
-        bound.send(request)
-    return bound
+    return client.for_game(game_id)
 
 
 def setup_snapshot(conn, setup, game_id):

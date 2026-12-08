@@ -312,7 +312,7 @@ YouSwitchOrDeleteASwipe(g) ==
   /\ UNCHANGED <<exists, fresh, active, pointerBy, holder, last, nextJob, nextRun, job, run, pending,
                  cut, cutRuns, late, settingsRun, badAccept, deletedActive>>
 
-\* `GameWriter::save_game_settings` (from catalogue.rs `write_game_settings`): refused while an Autoplay
+\* `GameWriter::save_game_settings` (from catalogue.rs `save_game_settings`): refused while an Autoplay
 \* run holds the Game. On an idle Game it changes no variable, because the model leaves out the
 \* Game settings (SKILL.md, Scope).
 YouSaveTheGameSettings(g) ==

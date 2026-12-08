@@ -181,7 +181,7 @@ fn test_save_game_settings_ignores_an_options_presets_allowed_modes() {
         .game(GameId(id))
         .unwrap()
         .expect("the Game exists");
-    let game = catalogue
+    catalogue
         .save_game_settings(
             id,
             &stored.display_name,
@@ -197,5 +197,9 @@ fn test_save_game_settings_ignores_an_options_presets_allowed_modes() {
             },
         )
         .expect("an options preset's allowed_modes must not gate the save");
-    assert_eq!(game.active_options_prompt_preset_id, "options_novel_only");
+    let saved = catalogue
+        .game(GameId(id))
+        .unwrap()
+        .expect("the Game exists");
+    assert_eq!(saved.active_options_prompt_preset_id, "options_novel_only");
 }

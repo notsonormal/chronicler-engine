@@ -8,7 +8,7 @@ use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::adapters::driven::storage::models::persona::DbPersona;
 
 impl Storage {
-    /// By name, ignoring the case of A–Z (SQLite NOCASE). The key breaks a tie, because Persona names are not unique.
+    /// NOCASE folds A–Z only. The key breaks a tie, because Persona names are not unique.
     pub fn list_personas(&self) -> Result<Vec<PersonaCard>, EngineError> {
         self.with_backend_mut(StorageCall::ListPersonas, |backend| match backend {
             Backend::Sqlite { pool } => {

@@ -145,7 +145,7 @@ Given a System, a Quantifier, an Impersonate and an Options preset that are not 
 When the client opens the Games tab and presses the New Game control
 Then the edit dialog shows the New Game form, titled "New Game", with an empty Display name field and the World and Persona selects
 When the client types a Display name, chooses a World and a Persona
-And the client chooses a Narrator Mode, a Perspective, a Tense and a "Generate options after each narration" value that differ from the defaults of that World, opens "Advanced" and chooses the four presets
+And the client chooses a Narrator Mode, a Tense and a "Generate options after each narration" value that differ from the defaults of that World, and a Perspective that differs from the default Perspective of the chosen Narrator Mode, opens "Advanced" and chooses the four presets
 And the client presses Start New Game
 Then the dialog is closed
 And the header shows the typed Display name
@@ -204,15 +204,6 @@ And the header shows a Display name that differs from the Display name of the pr
 And that Display name is the name of the chosen World, a date and a number
 When the client opens the Games tab and presses the Settings control of the active Game
 Then the Display name field shows the same Display name
-```
-
-#### Scenario 27.18: The New Game dialog selects the World of the active Game
-
-```gherkin
-Given the active Game is a Game of a World that comes after another World by name
-When the client opens the Games tab and presses the New Game control
-Then the World select lists the World of the active Game first, and the other Worlds by name
-And the World select shows the World of the active Game as chosen
 ```
 
 #### Scenario 27.19: The Game menu opens from the Display name and works with the keyboard and the mouse

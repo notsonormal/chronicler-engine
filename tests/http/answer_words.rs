@@ -576,7 +576,6 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// The routes that a `GET` opener or read takes. Every other row of the table is a `POST` route.
 fn takes_get(route: &str) -> bool {
     route.starts_with("/fragment/") || route == "/worlds/:key/edit" || route == "/debug/is_busy"
 }
@@ -622,7 +621,6 @@ async fn test_each_row_of_the_words_table_words_its_route() {
     }
 }
 
-/// The text of the engine error that `TestOverride::internal` plants.
 fn planted_text(message: &str) -> String {
     EngineError::Internal(InternalError::new(message)).to_string()
 }

@@ -92,7 +92,7 @@ For the upkeep after changes that skipped this skill (merges, many commits), use
 | `YouSwitchTheGame`, `TheSwitchSetsThePointer` | `GameCatalogue::switch_game`: `ActiveGame::lock` and the Game read, then `PointerHold::set` (the touch and the move) |
 | `YouEditAMessage` | `GameWriter::edit` |
 | `YouSwitchOrDeleteASwipe` | `GameWriter::switch_swipe`, `GameWriter::delete_last`, with `clear_failure_and_put_dock` |
-| `YouSaveTheGameSettings` | `GameWriter::save_game_settings` (from `GameCatalogue::write_game_settings`) |
+| `YouSaveTheGameSettings` | `GameWriter::save_game_settings` (from `GameCatalogue::save_game_settings`) |
 | `AJobStartsAGeneration` | `Job::run_step` and `JobWriter::step` before the narrator call; for the first generation of an Action, also `JobWriter::save_input`; when Messages that the story memory does not cover are outside the history (the `cuts` parameter of the action: a history cut, not the ghost variable `cut` of a stop), also the first `JobWriter::step(Step::WritingStoryMemory)` hold of `Job::run_writer_calls` |
 | `TheMemoryWriterAnswers`, `TheMemoryWriterFails` | one story memory writer call of `Job::run_writer_calls`, outside every hold. A failed call ends the run of writer calls: the Job keeps the earlier memory entries and goes on. A Narration Connection that `Job::story_memory_call` cannot read makes no writer call and no `WritingStoryMemory` hold: it is the branch of `AJobStartsAGeneration` where `cuts` is false |
 | `TheNextMemoryCallStarts` | the `JobWriter::step(Step::WritingStoryMemory)` hold before each later writer call of `Job::run_writer_calls`. A cut can need several writer calls, one after the other |

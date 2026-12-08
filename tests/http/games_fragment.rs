@@ -14,7 +14,7 @@ use chronicler_engine::test_support::{
     TestMap, TestWorld,
 };
 
-use crate::support::html_select::{options_of_select, OptionTag};
+use crate::support::html_select::{chosen_value, options_of_select, selected_value, OptionTag};
 use crate::support::http_assertions::{attribute_value, opening_tag_of_id};
 use crate::support::http_fixtures::{active_game, if_world, persona_with_key, world_with_key};
 use crate::support::http_requests::{fetch_answer, fetch_body, response_body, fetch_part};
@@ -167,15 +167,18 @@ fn option_of(options: &[OptionTag], id: &str) -> Option<OptionTag> {
     options.iter().find(|option| option.value == id).cloned()
 }
 
-fn selected_value(html: &str, select_id: &str) -> String {
-    let options = options_of_select(html, select_id);
-    let selected: Vec<_> = options.iter().filter(|option| option.selected()).collect();
-    assert_eq!(
-        selected.len(),
-        1,
-        "{select_id} selects one option: {options:?}"
-    );
-    selected[0].value.clone()
+/// The text of each element of that class, in document order.
+fn texts_of_class(html: &str, class: &str) -> Vec<String> {
+    let marker = format!(r#"class="{class}""#);
+    html.match_indices(&marker)
+        .map(|(at, _)| {
+            let after_tag = &html[at + marker.len()..];
+            let text = &after_tag[after_tag.find('>').expect("the tag closes") + 1..];
+            text[..text.find('<').expect("the element closes")]
+                .trim()
+                .to_string()
+        })
+        .collect()
 }
 
 fn select_in_stored_game(
@@ -273,8 +276,9 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
             && name.contains(" required"),
         "the name field holds the Display name and is required: {name}"
     );
-    assert!(
-        html.contains(&game.world_name) && html.contains(&game.persona_name),
+    assert_eq!(
+        texts_of_class(&html, "game-settings-fixed"),
+        [game.world_name.clone(), game.persona_name.clone()],
         "the form shows the World and the Persona of the Game: {html}"
     );
     assert!(
@@ -425,7 +429,7 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
         .mode_preset_registry
         .bundle_for(NarratorMode::Novel);
     let game_presets = GameSettings::of_game(&active_game(&state)).presets;
-    for (new_game, active_game) in [
+    for (new_game_preset, game_preset) in [
         (&novel.system_prompt_preset_id, &game_presets.system_id),
         (
             &novel.quantifier_prompt_preset_id,
@@ -441,7 +445,7 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
         ),
     ] {
         assert_ne!(
-            new_game, active_game,
+            new_game_preset, game_preset,
             "test setup: the active Game has other presets"
         );
     }
@@ -601,8 +605,8 @@ async fn test_the_preset_selects_name_the_modes_hide_the_others_and_keep_the_gam
         );
         assert_eq!(
             if_option.modes(),
-            ["novel", "interactive_fiction"],
-            "{select_id}: the Game's own preset names the Game's mode as well: {options:?}"
+            ["interactive_fiction"],
+            "{select_id}: the Game's own preset names only the modes it allows: {options:?}"
         );
 
         select_in_stored_game(&state, &storage, preset_type, "gone");
@@ -732,7 +736,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "narrator_mode": "interactive_fiction",
             "narrative_perspective": "third",
             "narrative_tense": "present",
-            "options_always_on": true,
+            "options_always_on": "true",
             "system_preset_id": interactive.system_prompt_preset_id,
             "quantifier_preset_id": interactive.quantifier_prompt_preset_id,
             "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
@@ -747,7 +751,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "narrator_mode": "novel",
             "narrative_perspective": "second",
             "narrative_tense": "past",
-            "options_always_on": false,
+            "options_always_on": null,
             "system_preset_id": novel.system_prompt_preset_id,
             "quantifier_preset_id": novel.quantifier_prompt_preset_id,
             "impersonate_preset_id": novel.impersonate_prompt_preset_id,
@@ -819,6 +823,11 @@ async fn test_the_new_game_form_lists_the_active_games_world_first_then_the_othe
     assert_eq!(
         labels_of(&html, "game-settings-world"),
         ["Mid World", "alpha World", "Zulu World"]
+    );
+    assert_eq!(
+        chosen_value(&html, "game-settings-world"),
+        "mid",
+        "the client shows the World of the active Game as chosen"
     );
     assert_eq!(
         selected_value(&html, "game-settings-mode"),

@@ -55,6 +55,7 @@ impl Game {
         }
     }
 
+    #[cfg(feature = "testing")]
     pub fn set_active_preset_id(&mut self, preset_type: PresetType, id: String) {
         match preset_type {
             PresetType::System => self.active_system_prompt_preset_id = id,
@@ -79,10 +80,6 @@ impl DisplayName {
 
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-
-    pub fn into_string(self) -> String {
-        self.0
     }
 }
 
@@ -129,29 +126,13 @@ impl PresetSelection {
 }
 
 /// The Save of the Game settings form: the Display name and every Game setting, written
-/// together in one write.
+/// together in one write. A Save rewrites every Game setting, so the last Save wins.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameSettingsSave {
     pub display_name: DisplayName,
     pub settings: GameSettings,
 }
 
-impl GameSettingsSave {
-    /// Keeps the Game a caller renders equal to the Game the save leaves.
-    pub fn apply_to(&self, game: &mut Game) {
-        let settings = &self.settings;
-        game.display_name = self.display_name.as_str().to_string();
-        game.narrator_mode = settings.narrator_mode;
-        game.narrative_perspective = settings.narrative_perspective;
-        game.narrative_tense = settings.narrative_tense;
-        for (preset_type, id) in settings.presets.slots() {
-            game.set_active_preset_id(preset_type, id.to_string());
-        }
-        game.options_always_on = settings.options_always_on;
-    }
-}
-
-/// The settings of one Game that a reset carries over.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameSettings {
     pub narrator_mode: NarratorMode,
@@ -184,15 +165,16 @@ pub struct NewGame {
     pub persona_name: String,
     pub name: String,
     /// `None` derives the Display name from `name`.
-    pub chosen_display_name: Option<String>,
+    pub chosen_display_name: Option<DisplayName>,
     pub settings: GameSettings,
 }
 
 impl NewGame {
     pub fn display_name(&self) -> String {
-        self.chosen_display_name
-            .clone()
-            .unwrap_or_else(|| default_display_name(&self.name))
+        self.chosen_display_name.as_ref().map_or_else(
+            || default_display_name(&self.name),
+            |chosen| chosen.as_str().to_string(),
+        )
     }
 }
 

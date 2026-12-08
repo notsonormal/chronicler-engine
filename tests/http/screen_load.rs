@@ -5,7 +5,7 @@ use axum::http::{Request, StatusCode};
 use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
-use chronicler_engine::domain::model::game::{GameId, GameSettings};
+use chronicler_engine::domain::model::game::{DisplayName, GameId, GameSettings};
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use chronicler_engine::test_support::{
     active_game_of, empty_sqlite_storage, seed_game_row, test_new_game, TestAppBuilder,
@@ -18,13 +18,13 @@ use crate::support::http_assertions::{
 use crate::support::http_fixtures::{game_settings_body, rename_body};
 use crate::support::http_requests::{fetch_part, post_form, response_body, templates_of};
 use crate::SettingsTestGuard;
+use crate::test_utils::RESET_CONFIRMATION;
 
 async fn get(app: &axum::Router, uri: &str) -> axum::response::Response<Body> {
     let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
     app.clone().oneshot(request).await.unwrap()
 }
 
-/// The stamp of `GET /changes`, in the form of `X-Revision`.
 async fn stamp_of_changes(app: &axum::Router) -> String {
     let answer: serde_json::Value =
         serde_json::from_str(&response_body(get(app, "/changes").await).await).unwrap();
@@ -288,7 +288,7 @@ async fn test_the_header_holds_the_game_menu_of_the_active_game() {
                 "Wanderer",
                 &format!("saga_{number}"),
             );
-            saved.chosen_display_name = Some(format!("Saga {number}"));
+            saved.chosen_display_name = DisplayName::parse(&format!("Saga {number}"));
             seed_game_row(&storage, &saved).0
         })
         .collect();
@@ -441,9 +441,7 @@ async fn test_the_header_holds_the_game_menu_of_the_active_game() {
     );
     assert_eq!(
         attribute_value(&reset, "hx-confirm").as_deref(),
-        Some(
-            "Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept."
-        )
+        Some(RESET_CONFIRMATION)
     );
     assert_eq!(
         text_of_id(&header, "game-menu-reset", "</button>"),

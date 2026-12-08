@@ -1,7 +1,6 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
 use askama::Template;
-use crate::domain::model::world::WorldCard;
 
 pub const RESET_CONFIRMATION: &str = "Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept.";
 
@@ -62,7 +61,7 @@ impl GamesPagerView {
 </div>
 
 <div class="games-section new-game-section">
-    {% if worlds.is_empty() %}
+    {% if !has_worlds %}
     <h2>New Game</h2>
     <div class="games-empty">No worlds available. Create a world first.</div>
     {% else %}
@@ -105,5 +104,5 @@ pub struct GamesPanelTemplate {
     pub active_game: Option<GameRowView>,
     pub saved_games: Vec<GameRowView>,
     pub pager: Option<GamesPagerView>,
-    pub worlds: Vec<WorldCard>,
+    pub has_worlds: bool,
 }

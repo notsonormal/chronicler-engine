@@ -80,11 +80,11 @@ functions = [
 path = "src/application/games/catalogue.rs"
 functions = [
   { name = "GameCatalogue::new", hash = "e44f0747908c7d0d" },
-  { name = "GameCatalogue::create_game", hash = "096de688c972f5e1" },
+  { name = "GameCatalogue::create_game", hash = "a6cd9129acd0ac3f" },
   { name = "GameCatalogue::delete_game", hash = "5dbc4ae5578cb5b4" },
-  { name = "GameCatalogue::reset", hash = "c97ea0da8927c9ba" },
+  { name = "GameCatalogue::reset", hash = "d303172e6fcaff26" },
   { name = "GameCatalogue::switch_game", hash = "1399dd015d75ad5a" },
-  { name = "GameCatalogue::write_game_settings", hash = "06e56259c9b1fb5c" },
+  { name = "GameCatalogue::save_game_settings", hash = "96191bc9164bb524" },
 ]
 
 [[files]]

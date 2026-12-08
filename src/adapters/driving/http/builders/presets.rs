@@ -189,7 +189,7 @@ fn mode_slot_actions(
 ) -> (Vec<String>, Vec<ActivateButton>) {
     let mut active_badges = Vec::new();
     let mut activate_buttons = Vec::new();
-    for mode in [NarratorMode::Novel, NarratorMode::InteractiveFiction] {
+    for mode in NarratorMode::ALL {
         let is_active = settings.active_preset_id(preset.preset_type, mode) == preset.id;
         if is_active {
             active_badges.push(format!("Active · {}", mode.display_label()));
