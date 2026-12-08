@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 151.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. **Highest number used: 152.** Closed tickets are deleted, so read the number here, and update this line when you file a ticket. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does.
 
 ## Decisions so far
@@ -177,3 +177,4 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [147 — A test of many carried-over values was red on one value only, and two reviews each found part of the gap](./issues/147-carry-over-test-red-on-one-value-only.md)
 - [150 — Compaction keeps only the first 256 words of a brief, so the steps at its end are lost](./issues/150-compaction-keeps-only-the-start-of-a-brief.md)
 - [151 — A screenshot of a native confirm dialog hangs, and the browser notes do not say so](./issues/151-native-confirm-dialog-blocks-the-shot.md)
+- [152 — A look prototype assumed a structure that no ticket had decided, and a whole build was undone](./issues/152-look-prototype-assumed-an-undecided-structure.md)

@@ -20,6 +20,8 @@ Source: `/retro` 2026-12-07 of the chief-of-staff session `01a24b6a` (Game manag
 - **inferred** [131](131-five-part-issue-to-one-implementer.md) guessed that "each compaction risks losing the decisions of the brief". This is the mechanism, and it works on any brief longer than about 256 words, not only on large tickets.
 - **inferred** A builder report does not say that a step was dropped. The coordinator found the gaps only because the brief named the report's contents.
 
+- **known** Recurrence check, 2026-12-08 (coordinator `01a24b6a`, Game management ticket 11). The coordinator tried option A: the two build briefs of ticket 11 (builder and fixer) put every step, the mutation proofs and the report contents in a numbered "MUST DO" list in their first 256 words, and the reading list after it. Both reports gave every item: two and one mutations with logs, and the three gate logs. Neither run was long, so this shows that option A is followed, not that it survives a compaction.
+
 ## Options to decide
 
 - **A. The end of the brief goes first.** A coordinator puts the proof steps and the report contents in the first 256 words, and the reading list and the scope after them.
