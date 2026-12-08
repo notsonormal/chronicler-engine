@@ -283,6 +283,25 @@ pub async fn click_and_close_dialog(page: &playwright_rs::Page, selector: &str) 
     assert!(closed, "click('{selector}') never closed the edit dialog");
 }
 
+/// The Save of the open Game settings form, as the player sees it: whether it takes no click,
+/// and the reason line when it takes room on the screen.
+pub async fn game_settings_save_state(page: &playwright_rs::Page) -> (bool, String) {
+    let state = page
+        .evaluate::<(), Option<(bool, String)>>(
+            r#"() => {
+                const save = document.querySelector('#edit-dialog .game-settings-form form button[type=submit]');
+                if (!save) return null;
+                const reason = document.getElementById('game-settings-held');
+                const shown = !!reason && reason.getClientRects().length > 0;
+                return [save.disabled, shown ? reason.textContent.trim() : ''];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    state.expect("the open dialog shows the Game settings form with its Save")
+}
+
 pub async fn seed_system_preset(port: u16, name: &str, instructions: &str) {
     let client = reqwest::Client::new();
     let form = [

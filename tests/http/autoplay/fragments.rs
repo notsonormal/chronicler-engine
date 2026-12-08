@@ -237,12 +237,16 @@ async fn test_while_a_run_holds_the_game_next_swipe_renders_disabled() {
 
 fn item_of_game<'a>(games_panel: &'a str, game_name: &str) -> &'a str {
     let name = format!("<span class=\"game-name\">{game_name}</span>");
-    let start = games_panel
+    let named = games_panel
         .find(&name)
         .unwrap_or_else(|| panic!("the Games panel lists {game_name}"));
-    let end = games_panel[start..]
+    // The markers of a Game sit on the opening tag of its item, so the item starts there.
+    let start = games_panel[..named]
+        .rfind("<div class=\"game-item")
+        .unwrap_or_else(|| panic!("{game_name} sits in an item"));
+    let end = games_panel[named..]
         .find("<div class=\"game-actions\">")
-        .map(|offset| start + offset)
+        .map(|offset| named + offset)
         .expect("the item has its actions");
     &games_panel[start..end]
 }
@@ -271,19 +275,22 @@ async fn test_the_games_fragment_marks_a_game_that_a_run_holds() {
 
     let panel = fetch_part(&app, "games").await;
     assert!(
-        item_of_game(&panel, &name_a).contains("run-badge"),
-        "the saved Game that a run holds carries the badge"
+        item_of_game(&panel, &name_a).contains("run-badge")
+            && item_of_game(&panel, &name_a).contains("data-run-held"),
+        "the saved Game that a run holds carries the badge and the marker"
     );
     assert!(
-        !item_of_game(&panel, &name_b).contains("run-badge"),
-        "the active Game that no run holds carries no badge"
+        !item_of_game(&panel, &name_b).contains("run-badge")
+            && !item_of_game(&panel, &name_b).contains("data-run-held"),
+        "the active Game that no run holds carries no badge and no marker"
     );
 
     let pause_b = pause_before_first_job(&app, &state, game_b).await;
     let panel = fetch_part(&app, "games").await;
     assert!(
-        item_of_game(&panel, &name_b).contains("run-badge"),
-        "the active Game that a run holds carries the badge"
+        item_of_game(&panel, &name_b).contains("run-badge")
+            && item_of_game(&panel, &name_b).contains("data-run-held"),
+        "the active Game that a run holds carries the badge and the marker"
     );
 
     // One wait covers the loops of both Games, so Game A's loop ends first.
@@ -313,10 +320,18 @@ fn assert_settings_form(form: &str, held: bool, label: &str) {
         held,
         "{label}: Save: {save_tag}"
     );
+    let reason = form
+        .split('<')
+        .find(|tag| tag.starts_with("p class=\"game-settings-held\""))
+        .unwrap_or_else(|| panic!("{label}: the form renders the reason line: {form}"));
+    assert!(
+        reason.contains(HELD_REASON),
+        "{label}: the reason: {reason}"
+    );
     assert_eq!(
-        form.contains("game-settings-held") && form.contains(HELD_REASON),
-        held,
-        "{label}: the reason line: {form}"
+        reason.contains(" hidden"),
+        !held,
+        "{label}: the reason line shows only while the run holds the Game: {reason}"
     );
     for id in [
         "game-settings-name",

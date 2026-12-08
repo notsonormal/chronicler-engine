@@ -224,7 +224,7 @@ pub enum GameSettingsFormKind {
         </div>
     {% when GameSettingsFormKind::Edit with { game_id, display_name, world_name, persona_name, .. } %}
     <h2 id="edit-dialog-title">Game settings</h2>
-    <form hx-post="/games/{{ game_id }}/settings" hx-swap="none" data-mode-defaults="{{ mode_defaults_json }}">
+    <form hx-post="/games/{{ game_id }}/settings" hx-swap="none" data-game-id="{{ game_id }}" data-mode-defaults="{{ mode_defaults_json }}">
         <div class="form-group">
             <label for="game-settings-name">Display name</label>
             <input type="text" id="game-settings-name" name="display_name" value="{{ display_name }}" maxlength="120" required>
@@ -293,7 +293,9 @@ pub enum GameSettingsFormKind {
             <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
         </div>
         {% when GameSettingsFormKind::Edit with { held, .. } %}
-        {% if held %}<p class="game-settings-held" id="game-settings-held">An Autoplay run is playing this Game. Stop it to save.</p>{% endif %}
+        {# The dialog is outside every part, so a load cannot re-render it: the line stays in the
+           markup for the script that shows it again when a run starts while the dialog is open. #}
+        <p class="game-settings-held" id="game-settings-held"{% if !held %} hidden{% endif %}>An Autoplay run is playing this Game. Stop it to save.</p>
         <div class="form-actions">
             <button type="submit" class="btn-primary"{% if held %} disabled aria-describedby="game-settings-held"{% endif %}>Save</button>
             <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>

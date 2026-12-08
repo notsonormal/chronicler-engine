@@ -1,7 +1,7 @@
 # Fix the settings dialog findings of the visual review
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,3 +21,13 @@ Fix findings 1–3 of [the visual review](../assets/visual-review/README.md), wh
 - **Finding 3:** the rule goes on the shared dialog, `#edit-dialog .form-actions` sticks to the bottom of the dialog, because every form in `#edit-dialog` scrolls in the same box and the World form is longer still.
 
 Each fix gets a browser scenario in `docs/specs/browser_games.md` that fails against today's code. Ends with `/simple-after-plan` and the full `python build.py` with the browser tier.
+
+## Answer (2026-12-08)
+
+Built and committed on `game-management`.
+
+- A disabled `.btn-primary`, `.btn-cyan` or `.btn-danger` is dimmed with the `not-allowed` cursor.
+- An open Game settings dialog follows the `data-run-held` marker of its own Game's row after each load of the Games panel. Browser scenarios 42.8 and 42.9 in `docs/specs/browser_autoplay.md` cover a run that ends and a run that starts, and a run of another Game that leaves Save enabled. This is the one script that writes `disabled`; invariant 5 of `docs/diataxis/reference/frontend/dashboard.md` names the exception, and a guardrail fails when the exception is no longer used.
+- The action row of every `#edit-dialog` form sticks to the bottom of the dialog, and a band paints the dialog's bottom padding so no content shows under it. The checks are in `tests/browser/stub/layout.rs`.
+
+Deviation: the scenarios went into `browser_autoplay.md`, not `browser_games.md`, because they are about a run; the two layout fixes are untagged layout checks, as `tests/STRATEGY.md` allows. Each check failed on the old code, and one temporary mutation per fix was caught. Gate: 269 guardrail, 943 integration (3 skipped), 49 browser tests.

@@ -44,7 +44,7 @@ impl GamesPagerView {
     <h2>Active Game</h2>
     {% match active_game %}
     {% when Some(game) %}
-    <div class="game-item active" id="game-row-{{ game.id }}">
+    <div class="game-item active" id="game-row-{{ game.id }}"{% if game.run_held %} data-run-held{% endif %}>
         <div class="active-game-info">
             <span class="game-name">{{ game.display_name }}</span>
             <span class="world-badge">{{ game.world_name }}</span>
@@ -76,7 +76,7 @@ impl GamesPagerView {
         <div class="games-empty">No other saved games.</div>
         {% else %}
         {% for game in saved_games %}
-        <div class="game-item" id="game-row-{{ game.id }}" data-id="{{ game.id }}">
+        <div class="game-item" id="game-row-{{ game.id }}" data-id="{{ game.id }}"{% if game.run_held %} data-run-held{% endif %}>
             <span class="game-name">{{ game.display_name }}</span>
             <span class="world-badge">{{ game.world_name }}</span>
             <span class="persona-badge">{{ game.persona_name }}</span>{{ run_badge(game.run_held) }}

@@ -111,6 +111,13 @@
     filter: brightness(1.15);
 }
 
+.btn-primary:disabled,
+.btn-cyan:disabled,
+.btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .form-actions .btn-primary,
 .form-actions .btn-cyan,
 .form-actions .btn-danger,
@@ -1915,6 +1922,28 @@ input[type="checkbox"]:focus {
 
 #edit-dialog::backdrop {
     background: rgba(0, 0, 0, 0.6);
+}
+
+/* The dialog is the scroll box of every form it holds, so this rule sits on the dialog and not
+   on one form: a form taller than the dialog keeps its action row in view. */
+#edit-dialog .form-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--color-bg-secondary);
+    padding-top: var(--spacing-sm);
+}
+
+/* A sticky row stops at the end of its form, and the form ends at the content of the dialog, not
+   at its padding. The band paints that padding, so the content that scrolls under a row that
+   ends its form never shows below it. A row that content follows keeps the padding free. */
+#edit-dialog .form-actions:last-child::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: var(--spacing-lg);
+    background: inherit;
 }
 
 @media (max-width: 768px) {

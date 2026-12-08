@@ -62,6 +62,8 @@ The server renders every control that sends a request and every place for a repo
 
 The server renders `disabled` for what the engine knows: a busy Game, a view-only Game. The Games pager uses `aria-disabled`, so it keeps focus through a load. CSS shows a request in flight as busy. The story-log edit lock, with its click guard, stops Edit and the swipe controls, because only the browser knows the edit. No script writes `disabled`, so each load corrects every control and no failure leaves one disabled. The Action input and the cycle budget stay enabled during their request, so focus stays in the input.
 
+The Save of an open Game settings form is the exception: no load reaches the dialog, so a script follows the `data-run-held` marker of its Game.
+
 The cost is that the busy state of a request is CSS only. Assistive technology gets no signal. The page drops a second submit of the same form, and the engine refuses a second send.
 
 ### The write of the story memory shows beside the story

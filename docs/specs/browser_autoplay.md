@@ -2,11 +2,13 @@
 
 Endpoint: browser DOM.
 
-The Autoplay control sits beside the command form. It holds a budget field `#autoplay-cycles` (default 10, from 1 to 100) and a start button `#autoplay-btn`. The start button posts the budget to `POST /autoplay`. The start button and `#stop-btn` are one part of the screen, `#autoplay-controls`, and Send is another, `#send-control`. The server renders both from the busy state. The budget field stays in the shell, and no script disables any control.
+The Autoplay control sits beside the command form. It holds a budget field `#autoplay-cycles` (default 10, from 1 to 100) and a start button `#autoplay-btn`. The start button posts the budget to `POST /autoplay`. The start button and `#stop-btn` are one part of the screen, `#autoplay-controls`, and Send is another, `#send-control`. The server renders both from the busy state. The budget field stays in the shell, and no script disables a control of the action area.
 
 The start button takes clicks while the action area is Checking or shows a preview, because the Game is idle then. The budget field is enabled while a plain Job runs.
 
 While an Autoplay run holds the Game, the Game is view-only. The status display shows the progress of the run, and the action area offers `#stop-btn` in place of the command form and the Autoplay control. The story-changing controls of the story log are disabled. The Game settings dialog of the Game opens, but its Save control is disabled and the dialog says why. Reading, scrolling and switching to another Game stay open.
+
+The Games panel marks the Game while a run holds it. An open dialog follows that mark: the panel loads when the run ends or starts, and the dialog enables or disables its Save with it.
 
 ## Scenarios
 
@@ -110,3 +112,33 @@ And #action-status is empty
 And the command input and #submit-btn are enabled
 ```
 
+#### Scenario 42.8: An open Game settings dialog enables its Save when the run ends
+
+```gherkin
+Given a run holds the Game, so #game-row-1 carries `data-run-held`
+And the client opened the Games tab and the Settings control of the active Game, so the Save control is disabled and the dialog shows "An Autoplay run is playing this Game. Stop it to save."
+When the client types a Display name
+And the run ends, so the number of `games` moves and the page asks
+Then the Games panel loads, and no row carries `data-run-held`
+And the dialog is open with the same Game settings form, and its Display name field keeps the typed name
+And the Save control of the dialog is enabled
+And the dialog shows no reason line
+```
+
+#### Scenario 42.9: An open Game settings dialog disables its Save when a run starts
+
+```gherkin
+Given no run holds the Game, so no row carries `data-run-held`
+And the client opened the Games tab and the Settings control of the active Game, so the Save control is enabled and the dialog shows no reason line
+When the client types a Display name
+And a run starts, so the number of `games` moves and the page asks
+Then the Games panel loads, and #game-row-1 carries `data-run-held`
+And the dialog is open with the same Game settings form, and its Display name field keeps the typed name
+And the Save control of the dialog is disabled
+And the dialog shows "An Autoplay run is playing this Game. Stop it to save."
+
+When a run holds another saved Game, so `#game-row-2` carries `data-run-held` and `#game-row-1` does not
+Then the Games panel loads
+And the Save control of the dialog is enabled
+And the dialog shows no reason line
+```

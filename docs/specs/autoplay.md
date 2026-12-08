@@ -290,12 +290,12 @@ Then no Edit or Delete control carries the `disabled` attribute
 Given two Games, with the second one active
 And a run that holds the Game before its first Job on the first Game
 When the client GET /screen?parts=games
-Then the item of the first Game carries a `.run-badge`
-And the item of the active Game carries no `.run-badge`
+Then the item of the first Game carries a `.run-badge` and a `data-run-held`
+And the item of the active Game carries no `.run-badge` and no `data-run-held`
 
 Given a run that holds the Game before its first Job on the active Game
 When the client GET /screen?parts=games
-Then the item of the active Game carries a `.run-badge`
+Then the item of the active Game carries a `.run-badge` and a `data-run-held`
 ```
 
 #### Scenario 41.20: While a run holds the Game, its Game settings form renders Save disabled with the reason
@@ -310,7 +310,7 @@ And the Display name field and the Game settings fields are not disabled
 When the client POST /status/reset-busy
 And the client GET /fragment/games/{game_id}/settings
 Then the Save control does not carry the `disabled` attribute
-And the form shows no `game-settings-held` line
+And `game-settings-held` is hidden
 ```
 
 #### Scenario 41.21: A Trigger that fires in an Impersonate Job answers the Input and ends the cycle

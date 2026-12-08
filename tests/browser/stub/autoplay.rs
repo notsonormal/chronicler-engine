@@ -2,13 +2,45 @@ use std::time::Duration;
 
 use chronicler_engine::domain::model::state::generation_status::Step;
 
-use super::support::{assert_busy_refusal, StubRunner, NOTICE};
+use super::support::{assert_busy_refusal, eval_string, start_current, StubRunner, NOTICE};
 use super::*;
 
 async fn show_status(page: &playwright_rs::Page, stub: &StubServer, status: StubStatus) {
     stub.status_handle().set(status);
     load_screen_now(page).await;
 }
+
+const HELD_REASON: &str = "An Autoplay run is playing this Game. Stop it to save.";
+
+/// The items of the Games panel that carry the marker of a run: the server renders it on the
+/// item of the Game that the run holds, and on no other.
+async fn rows_carrying_the_run_marker(page: &playwright_rs::Page) -> Vec<String> {
+    page.evaluate::<(), Vec<String>>(
+        r#"() => Array.from(document.querySelectorAll('[data-part="games"] [data-run-held]'))
+              .map((row) => row.id)"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+/// A typed name is the proof that a load kept the open form: a re-rendered dialog would
+/// show the stored name.
+const TYPE_A_NAME: &str = r#"() => {
+    const form = document.querySelector('#edit-dialog .game-settings-form form');
+    if (!form) return 'the dialog shows no Game settings form';
+    form.elements.display_name.value = 'A typed name';
+    window.__settingsForm = form;
+    return '';
+}"#;
+
+const THE_TYPED_NAME_IS_KEPT: &str = r#"() => {
+    const form = document.querySelector('#edit-dialog .game-settings-form form');
+    if (!document.getElementById('edit-dialog').open) return 'the dialog closed';
+    if (form !== window.__settingsForm) return 'the Game settings form is a new element';
+    if (form.elements.display_name.value !== 'A typed name') return 'the typed name changed';
+    return '';
+}"#;
 
 async fn is_visible(page: &playwright_rs::Page, selector: &str) -> bool {
     page.locator(selector).await.is_visible().await.unwrap()
@@ -265,6 +297,94 @@ async fn check_a_retry_refused_for_a_busy_game_reports_in_the_notice(
     }
 }
 
+// [docs/specs/browser_autoplay.md] SCENARIO: 42.8
+async fn check_an_open_game_settings_dialog_enables_save_when_the_run_ends(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    start_current(&page).await;
+    stub.games_handle().set_run_held(Some(1));
+    open_games_tab(&page).await;
+    assert_eq!(
+        rows_carrying_the_run_marker(&page).await,
+        vec!["game-row-1".to_string()],
+        "the Games panel marks the Game that the run holds"
+    );
+    click_and_settle(&page, "#game-settings-open-1", "#edit-dialog-body").await;
+    assert_eq!(
+        game_settings_save_state(&page).await,
+        (true, HELD_REASON.to_string()),
+        "a Game that a run holds opens its dialog with Save disabled and the reason"
+    );
+    assert_eq!(eval_string(&page, TYPE_A_NAME).await, "");
+
+    stub.games_handle().set_run_held(None);
+    load_screen_now(&page).await;
+
+    assert_eq!(
+        rows_carrying_the_run_marker(&page).await,
+        Vec::<String>::new(),
+        "the load that ends the run drops the marker"
+    );
+    assert_eq!(
+        game_settings_save_state(&page).await,
+        (false, String::new()),
+        "the load that drops the marker enables Save and hides the reason"
+    );
+    assert_eq!(eval_string(&page, THE_TYPED_NAME_IS_KEPT).await, "");
+}
+
+// [docs/specs/browser_autoplay.md] SCENARIO: 42.9
+async fn check_an_open_game_settings_dialog_disables_save_when_a_run_starts(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    start_current(&page).await;
+    open_games_tab(&page).await;
+    assert_eq!(
+        rows_carrying_the_run_marker(&page).await,
+        Vec::<String>::new(),
+        "no run holds a Game, so no item carries the marker"
+    );
+    click_and_settle(&page, "#game-settings-open-1", "#edit-dialog-body").await;
+    assert_eq!(
+        game_settings_save_state(&page).await,
+        (false, String::new()),
+        "a Game that no run holds opens its dialog with Save enabled and no reason"
+    );
+    assert_eq!(eval_string(&page, TYPE_A_NAME).await, "");
+
+    stub.games_handle().set_run_held(Some(1));
+    load_screen_now(&page).await;
+
+    assert_eq!(
+        rows_carrying_the_run_marker(&page).await,
+        vec!["game-row-1".to_string()],
+        "the load that starts a run marks the Game that it holds"
+    );
+    assert_eq!(
+        game_settings_save_state(&page).await,
+        (true, HELD_REASON.to_string()),
+        "the load that adds the marker disables Save and shows the reason"
+    );
+    assert_eq!(eval_string(&page, THE_TYPED_NAME_IS_KEPT).await, "");
+
+    stub.games_handle().set_run_held(Some(2));
+    load_screen_now(&page).await;
+
+    assert_eq!(
+        rows_carrying_the_run_marker(&page).await,
+        vec!["game-row-2".to_string()],
+        "the run holds another saved Game, so the marker leaves the item of the dialog's Game"
+    );
+    assert_eq!(
+        game_settings_save_state(&page).await,
+        (false, String::new()),
+        "a run that holds another Game leaves the Save of the open dialog enabled"
+    );
+    assert_eq!(eval_string(&page, THE_TYPED_NAME_IS_KEPT).await, "");
+}
+
 #[tokio::test]
 async fn run_autoplay_checks() {
     let mut runner = StubRunner::launch().await;
@@ -302,6 +422,18 @@ async fn run_autoplay_checks() {
         .run(
             StubActionOutcome::Pending,
             check_a_retry_refused_for_a_busy_game_reports_in_the_notice,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_an_open_game_settings_dialog_enables_save_when_the_run_ends,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_an_open_game_settings_dialog_disables_save_when_a_run_starts,
         )
         .await;
     runner.finish().await;

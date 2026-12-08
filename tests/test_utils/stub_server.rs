@@ -512,6 +512,7 @@ struct StubGames {
     settings_saves_failing: bool,
     settings_saves_refused: bool,
     switches_refused: bool,
+    run_held: Option<u64>,
 }
 
 impl StubGames {
@@ -525,6 +526,7 @@ impl StubGames {
             settings_saves_failing: false,
             settings_saves_refused: false,
             switches_refused: false,
+            run_held: None,
         }
     }
 }
@@ -989,7 +991,7 @@ async fn game_settings_form_fragment(
                 display_name,
                 world_name: STUB_WORLD_NAME.to_string(),
                 persona_name: STUB_PERSONA_NAME.to_string(),
-                held: false,
+                held: games.run_held == Some(id),
             },
             &stub_game_settings(),
         ))

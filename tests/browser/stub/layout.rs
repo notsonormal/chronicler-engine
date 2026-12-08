@@ -110,6 +110,18 @@ async fn run_layout() {
             check_a_long_status_sentence_clamps_with_a_visible_cut,
         )
         .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_disabled_save_looks_disabled,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_open,
+        )
+        .await;
     runner.finish().await;
 }
 
@@ -906,5 +918,141 @@ async fn check_every_action_control_fits_a_tablet_width(page: Page, _stub: StubS
     assert!(
         cut.is_empty(),
         "every action control must lie inside the action area at 600px, cut off: {cut:?}"
+    );
+}
+
+/// The Save of the Game settings, as the engine renders it while a run holds the Game.
+async fn check_a_disabled_save_looks_disabled(page: Page, stub: StubServer) {
+    stub.games_handle().set_run_held(Some(1));
+    open_games_tab(&page).await;
+    click_and_settle(&page, "#game-settings-open-1", "#edit-dialog-body").await;
+    let look: (bool, String, String) = page
+        .evaluate::<(), (bool, String, String)>(
+            r#"() => {
+                const save = document.querySelector('#edit-dialog .game-settings-form button[type=submit]');
+                const style = getComputedStyle(save);
+                return [save.disabled, style.opacity, style.cursor];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(look.0, "the Save is disabled while a run holds the Game");
+    assert!(
+        look.1.parse::<f64>().unwrap_or(1.0) < 1.0,
+        "a disabled control is dimmed, and its opacity is {}",
+        look.1
+    );
+    assert_eq!(
+        look.2, "not-allowed",
+        "a disabled control shows that it takes no click"
+    );
+}
+
+/// At 1280×800 the Advanced section pushes the New Game form past the bottom of the
+/// dialog, so the action row must stay in view while the form scrolls.
+async fn check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_open(
+    page: Page,
+    _stub: StubServer,
+) {
+    page.set_viewport_size(Viewport {
+        width: 1280,
+        height: 800,
+    })
+    .await
+    .unwrap();
+    wait_for_screen_current(&page).await;
+    open_games_tab(&page).await;
+    click_and_settle(&page, "#game-new-open", "#edit-dialog-body").await;
+    page.locator("#edit-dialog details.game-settings-advanced summary")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    let report = page
+        .evaluate::<(), serde_json::Value>(
+            r#"() => {
+                const dialog = document.getElementById('edit-dialog');
+                const row = dialog.querySelector('.form-actions');
+                const save = row.querySelector('button[type=submit]');
+                const padding = parseFloat(getComputedStyle(dialog).paddingBottom);
+                dialog.scrollTop = 0;
+                const box = dialog.getBoundingClientRect();
+                const button = save.getBoundingClientRect();
+                const overflowsBy = dialog.scrollHeight - dialog.clientHeight;
+                const rowHeight = row.getBoundingClientRect().height;
+                dialog.scrollTop = Math.round((dialog.scrollHeight - dialog.clientHeight) / 2);
+                const stuck = row.getBoundingClientRect();
+                const stuckSave = save.getBoundingClientRect();
+                // The row must hide everything that scrolls under it, the padding of the dialog
+                // included: a form control that showed there would read as one of the actions.
+                const shows = [];
+                for (let y = stuckSave.bottom + 2; y < box.bottom - 1; y += 3) {
+                    for (const x of [stuck.left + 4, (stuck.left + stuck.right) / 2, stuck.right - 4]) {
+                        const at = document.elementFromPoint(x, y);
+                        if (!at || !row.contains(at)) {
+                            shows.push([Math.round(x), Math.round(y), at ? at.tagName + '.' + (at.className || '') : 'none']);
+                        }
+                    }
+                }
+                return {
+                    viewport: [window.innerWidth, window.innerHeight],
+                    advancedOpen: dialog.querySelector('details.game-settings-advanced').open,
+                    label: save.textContent.trim(),
+                    insideTop: button.top >= box.top - 0.5,
+                    insideBottom: button.bottom <= box.bottom + 0.5,
+                    overflowsBy: overflowsBy,
+                    rowHeight: rowHeight,
+                    padding: padding,
+                    midScrollTop: dialog.scrollTop,
+                    rowBottom: stuck.bottom,
+                    dialogBottom: box.bottom,
+                    shows: shows,
+                };
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        report["viewport"],
+        serde_json::json!([1280, 800]),
+        "the check measures the desktop viewport of the ticket"
+    );
+    assert_eq!(report["label"], "Start New Game");
+    assert_eq!(report["advancedOpen"], serde_json::json!(true));
+    assert_eq!(
+        report["insideTop"],
+        serde_json::json!(true),
+        "Start New Game is below the top of the dialog: {report}"
+    );
+    assert_eq!(
+        report["insideBottom"],
+        serde_json::json!(true),
+        "Start New Game is above the bottom of the dialog: {report}"
+    );
+    let overflows_by = report["overflowsBy"].as_f64().unwrap_or(0.0);
+    let row_height = report["rowHeight"].as_f64().unwrap_or(0.0);
+    let padding = report["padding"].as_f64().unwrap_or(0.0);
+    assert!(
+        overflows_by > row_height + padding,
+        "the form scrolls past the action row and past the padding of the dialog, so the row \
+         sticks at the middle of the scroll: {report}"
+    );
+    assert!(
+        report["midScrollTop"].as_f64().unwrap_or(0.0) > 0.0,
+        "the check scrolls the dialog to its middle: {report}"
+    );
+    let row_bottom = report["rowBottom"].as_f64().unwrap_or(0.0);
+    let dialog_bottom = report["dialogBottom"].as_f64().unwrap_or(0.0);
+    assert!(
+        dialog_bottom - row_bottom <= padding + 1.5,
+        "the stuck row ends at the content of the dialog, so nothing but the row and the \
+         padding of the dialog is under it: {report}"
+    );
+    assert_eq!(
+        report["shows"],
+        serde_json::json!([]),
+        "no form content shows below the action row: {report}"
     );
 }

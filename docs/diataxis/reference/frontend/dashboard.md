@@ -17,7 +17,7 @@ Six statements hold for every part and every request:
 2. **The page shows one screen, loaded in one request.** The screen is the header, the failure banner and the parts of the visible tab. Any change moves the revision, and the visible screen loads. No request targets a part element, and no answer writes out of band.
 3. **A screen load keeps what it does not change.** The page morphs each part into place. A kept node keeps its focus, selection, scroll position and view state. A load skips an element that holds unsaved input. A load that removes the focused node moves focus to the nearest row that survives, or else to the part.
 4. **A load never writes into a draft.** A form that waits for a Save is in the edit dialog, outside every part. The one draft in a part is the story-log message in edit, which a load skips.
-5. **The server renders data and control states. The browser owns view state.** No script writes `disabled`.
+5. **The server renders data and control states. The browser owns view state.** No script writes `disabled`, with one exception. The Save of the open Game settings form follows the `data-run-held` marker of its Game, because the edit dialog is outside every part.
 6. **A list sends short rows.** The full item loads when the player opens it. A list with no natural limit has pages.
 
 Every request ends in one of five outcomes. The status chooses the outcome:
@@ -64,7 +64,7 @@ The action area is in one of five states: **Idle**, **Checking**, **Generating**
 
 The action controls are two parts: `send-control` holds Send, and `autoplay-controls` holds Autoplay and Stop. The DOM order is the visual order, so Tab goes from the Action input to Send, the cycle budget, and Autoplay. The server renders Send and Autoplay as disabled while any Job or run holds the Game. It renders Stop only while an Autoplay run holds the Game. Send and Autoplay belong to the command form and the Autoplay form through their `form` attribute, and the forms stay in the shell. Autoplay takes clicks while the state is Checking or Preview, and the cycle budget is enabled while a plain Job runs.
 
-No script writes `disabled`: the server renders every control state. While the request of its form runs, CSS shows Send or Autoplay as busy and takes no click. The Action input and the cycle budget stay enabled. While an Autoplay run holds the Game, the action area is in the Autoplay state. It shows a Stop control in place of the Action input and the Autoplay control. The status display shows the cycle of the run.
+No script of the action area writes `disabled`: the server renders every control state. While the request of its form runs, CSS shows Send or Autoplay as busy and takes no click. The Action input and the cycle budget stay enabled. While an Autoplay run holds the Game, the action area is in the Autoplay state. It shows a Stop control in place of the Action input and the Autoplay control. The status display shows the cycle of the run.
 
 The Game is view-only: the controls that change the story and the Game's settings are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
 
@@ -94,7 +94,7 @@ One load is in flight at a time. An answer for a tab that is no longer visible i
 
 A tab's parts exist only while the tab is open. A tab change empties each part of the tab that closes. So the story-log edit and its lock are gone. The change then loads the tab that opens.
 
-The loop fires `screen:beforemorph`, `screen:loaded` and `screen:cleared`. The scripts of the action area, the story log, the failure banner and the Settings sub-tab listen to them. They listen because a direct morph fires no htmx swap event.
+The loop fires `screen:beforemorph`, `screen:loaded` and `screen:cleared`. The scripts of the action area, the story log, the failure banner, the Settings sub-tab and the Game settings form listen to them. They listen because a direct morph fires no htmx swap event.
 
 The saved Games have pages of 50, newest change first. The active Game shows above the pages and is not in them. A Previous or Next control carries the page that it goes to. A click sets `<html data-games-page>`, and each load of the Games part asks for that page.
 
@@ -119,6 +119,10 @@ The edit dialog is one modal dialog of the shell (`#edit-dialog`), outside every
 
 A swap into `#edit-dialog-body` opens the dialog, and the root of the fragment carries `data-dialog-form` and a heading with the id `edit-dialog-title`. Cancel, Escape and a save that the screen shows close it. The dialog says "Saving…" between the answer and the screen. It takes no second submit of its form in that time. It names a failed screen load in the same line. A click on the backdrop does not close it.
 
+The Game settings form of a Game carries the id of that Game. The dialog is outside every part, so a load cannot re-render the open form. The form follows the item of its Game in the Games panel instead.
+
+The item carries `data-run-held` while an Autoplay run holds that Game. The panel loads when the set of run-held Games changes. After each load, `assets/dashboard-game-settings.js` sets the Save and the reason line of the open form from that marker. So an open dialog follows a run that starts or ends.
+
 An Escape that closes an open error detail closes only that detail. Closing the dialog discards the form and returns focus to the control that opened it. The server renders an `id` on each control that opens the dialog, and the dialog focuses the control with that `id`.
 
 A save that was sent before Escape still applies, because closing the dialog does not cancel the request. An answer that comes from a control outside the dialog never replaces a form that is open in it. A refused or failed save keeps the dialog open with its draft, and the notice reports it. The dialog repeats the summary of the notice and the Unreachable text in its status line, because the modal hides the page.
@@ -133,6 +137,7 @@ A save that was sent before Escape still applies, because closing the dialog doe
 | `data-ask-timeout-ms` | On `<html>`: the time limit of an ask and of a load. It is absent in the shell, and the script holds the default. |
 | `data-screen-busy` | On `<html>`: an ask or a load is in flight. |
 | `data-keep` | On any element: the attributes that a load keeps. They hold view state. The server sets them only as the first value of a new element, as the `open` of the World description block. |
+| `data-run-held` | On an item of the Games panel: an Autoplay run holds that Game. The Games panel renders it from the run state, and the open Game settings form reads it. |
 | `data-editing` | On the story-log entry in edit: a load skips it. |
 | `data-editing-entry` | On the root of the story log while an entry is in edit: CSS and a click guard lock the controls of the edit. |
 | `data-autosave` | On a form that saves on change: a failed save returns its fields to the rendered values. |

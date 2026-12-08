@@ -555,15 +555,54 @@ fn guardrails_scripts_listen_no_part_swaps() {
     );
 }
 
+/// A script that writes `disabled` on purpose, with the reason. A control inside a part is
+/// re-rendered by the load that changes its state, so its state comes from the server. The
+/// Game settings form is the exception: it lives in the edit dialog, outside every part, so a
+/// run that starts or ends while the dialog is open reaches it only through a server-rendered
+/// marker of the Games panel.
+const WRITES_DISABLED_ALLOWED: &[(&str, &str)] = &[(
+    "assets/dashboard-game-settings.js",
+    "the Save of the open Game settings form follows the `data-run-held` marker of its Game",
+)];
+
+fn writes_disabled_allowed(path: &str) -> bool {
+    WRITES_DISABLED_ALLOWED
+        .iter()
+        .any(|(allowed, _)| *allowed == path)
+}
+
 #[test]
 fn guardrails_scripts_write_no_disabled() {
     let errors: Vec<Violation> = first_party_scripts()
         .iter()
+        .filter(|(path, _)| !writes_disabled_allowed(path))
         .flat_map(|(path, script)| check_scripts_write_no_disabled(path, script))
         .collect();
     assert_violations(
         &errors,
         "no first-party script writes `disabled`: the server renders every control state",
+    );
+}
+
+#[test]
+fn guardrails_disabled_write_exceptions_are_used() {
+    let scripts = first_party_scripts();
+    let unused: Vec<&str> = WRITES_DISABLED_ALLOWED
+        .iter()
+        .filter(|(path, _)| {
+            scripts
+                .iter()
+                .find(|(script_path, _)| script_path == path)
+                .map(|(script_path, script)| {
+                    check_scripts_write_no_disabled(script_path, script).is_empty()
+                })
+                .unwrap_or(true)
+        })
+        .map(|(path, _)| *path)
+        .collect();
+    assert!(
+        unused.is_empty(),
+        "these `WRITES_DISABLED_ALLOWED` entries name a script that writes no `disabled`: {unused:?}"
     );
 }
 

@@ -33,7 +33,7 @@ pub(super) fn games_html(games: &StubGames, requested_page: u64) -> String {
         display_name: display_name.to_string(),
         world_name: STUB_WORLD_NAME.to_string(),
         persona_name: STUB_PERSONA_NAME.to_string(),
-        run_held: false,
+        run_held: games.run_held == Some(id),
     };
     let total = games.saved.len() as u64;
     let page = SavedGamesPage::clamp_page(requested_page, total);
@@ -86,10 +86,15 @@ fn new_game_worlds() -> Vec<WorldCard> {
 }
 
 fn new_game_personas() -> Vec<PersonaChoiceView> {
+    // The engine seeds each Persona with a description, and the form shows the one of the
+    // chosen Persona, so a stub Persona without one renders a form shorter than the real one.
     let persona = |key: &str, name: &str| PersonaChoiceView {
         key: key.to_string(),
         name: name.to_string(),
-        description: String::new(),
+        description: format!(
+            "{name} keeps a notebook of every place and every face met on the road. \
+             The notebook fills the satchel, and the questions fill the evenings."
+        ),
     };
     vec![
         persona("julian", "Julian"),

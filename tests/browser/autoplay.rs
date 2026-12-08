@@ -36,19 +36,10 @@ async fn story_controls_all(page: &playwright_rs::Page, disabled: bool) -> bool 
 
 const ACTIVE_GAME_SETTINGS: &str = ".game-item.active [id^=\"game-settings-open-\"]";
 
-async fn game_settings_save_state(page: &playwright_rs::Page) -> (bool, String) {
+/// Opens the Game settings dialog, reads the Save state and closes it again.
+async fn open_settings_and_read_save_state(page: &playwright_rs::Page) -> (bool, String) {
     click_and_settle(page, ACTIVE_GAME_SETTINGS, "#edit-dialog-body").await;
-    let state = page
-        .evaluate::<(), (bool, String)>(
-            r#"() => {
-                const save = document.querySelector('#edit-dialog .game-settings-form button[type=submit]');
-                const reason = document.getElementById('game-settings-held');
-                return [!!save && save.disabled, reason ? reason.textContent.trim() : ''];
-            }"#,
-            None,
-        )
-        .await
-        .unwrap();
+    let state = game_settings_save_state(page).await;
     page.locator("#edit-dialog [data-close-dialog]")
         .await
         .click(None) // settle-guard-exempt: Cancel carries no hx attribute.
@@ -159,7 +150,7 @@ async fn test_while_a_run_holds_the_game_the_story_changing_controls_and_the_set
             // the section opens, and renders what the run holds by then.
             open_games_tab(&page).await;
             assert_eq!(
-                game_settings_save_state(&page).await,
+                open_settings_and_read_save_state(&page).await,
                 (
                     true,
                     "An Autoplay run is playing this Game. Stop it to save.".to_string()
@@ -181,7 +172,7 @@ async fn test_while_a_run_holds_the_game_the_story_changing_controls_and_the_set
             .await;
             show_tab(&page, "games").await;
             assert_eq!(
-                game_settings_save_state(&page).await,
+                open_settings_and_read_save_state(&page).await,
                 (false, String::new()),
                 "after Stop the Save of the Game settings is enabled, with no reason line"
             );
