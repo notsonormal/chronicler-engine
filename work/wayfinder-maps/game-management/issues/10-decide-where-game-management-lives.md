@@ -19,3 +19,13 @@ Where do the Game management controls (New Game, Switch Game, Rename, Game setti
 - Use `/grilling`, `/impeccable` for the layout reasoning, and `/domain-modeling` for a name that reaches product copy.
 
 Done when the answer records where each Game management control lives, what the header holds, the change to the Destination if any, and what happens to ticket 09's menu (keep, trim or replace), with a build ticket for the change.
+
+## Comments
+
+- **Inventory (2026-12-07, at `b809ecc3`).** [The inventory of the screens](../assets/dashboard-structure/README.md): a shot of each tab and of the Game menu, the New Game dialog and the Game settings dialog, at 1280x800, and a table of every control that manages a Game.
+- **Proposal sent to the owner (coordinator, 2026-12-07), not yet answered.** Today the dashboard has one play screen (the Game tab) and five management tabs; four of them are a list with Edit and Delete per row, and an edit opens a dialog. The Game menu is a second Games tab, and the Games tab rows have both Rename and Settings. Proposed principle: each kind of thing is managed in one place, its list tab; the Game tab gets only a shortcut for the Game being played. Open questions:
+  1. Does the owner agree with that principle? (Recommended: yes.)
+  2. What does the Game tab offer for the Game being played: (a) nothing, the Display name opens the Games tab; (b) a small menu with Game settings… (the name included), Reset Game… and "All Games…"; (c) today's menu. (Recommended: b.)
+  3. Do the Games tab rows get one Edit button in place of Rename and Settings, like Worlds and Connections? (Recommended: yes.)
+  4. May the Destination change to: from the Game tab, the player changes the Game settings and resets the Game; the Games tab is the one place to create, switch and delete Games, and it opens from the header? Showing the Game tab after a create, a switch or a reset stays.
+- **Branch review (2026-12-07, `3fc8ceb4`).** The review fixes on the branch changed no control's place, so the inventory still holds, apart from the Games tab code no longer loading every World.
