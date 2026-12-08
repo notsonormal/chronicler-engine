@@ -133,16 +133,6 @@ impl GameCatalogue {
         })
     }
 
-    pub fn newest_saved_games(
-        &self,
-        active: GameId,
-        count: u64,
-    ) -> Result<Vec<Game>, ApplicationError> {
-        self.storage
-            .list_saved_games_page(Some(active), count, 0)
-            .map_err(Into::into)
-    }
-
     pub fn game(&self, id: GameId) -> Result<Option<Game>, ApplicationError> {
         self.storage.get_game(id.0).map_err(Into::into)
     }

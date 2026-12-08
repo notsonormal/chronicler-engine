@@ -5,20 +5,12 @@ use axum::http::{Request, StatusCode};
 use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
-use chronicler_engine::domain::model::game::{DisplayName, GameId, GameSettings};
-use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
-use chronicler_engine::test_support::{
-    active_game_of, empty_sqlite_storage, seed_game_row, test_new_game, TestAppBuilder,
-};
+use chronicler_engine::test_support::{active_game_of, empty_sqlite_storage, TestAppBuilder};
 
 use crate::support::app_wiring::two_game_app;
-use crate::support::http_assertions::{
-    attribute_value, game_menu_switch_items, markup_of_id, opening_tag_of_id, text_of_id,
-};
-use crate::support::http_fixtures::{game_settings_body, rename_body};
-use crate::support::http_requests::{fetch_part, post_form, response_body, templates_of};
+use crate::support::http_fixtures::rename_body;
+use crate::support::http_requests::{post_form, response_body, templates_of};
 use crate::SettingsTestGuard;
-use crate::test_utils::RESET_CONFIRMATION;
 
 async fn get(app: &axum::Router, uri: &str) -> axum::response::Response<Body> {
     let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
@@ -47,6 +39,23 @@ fn header_text(response: &axum::response::Response<Body>, name: &str) -> String 
 
 fn revision_of(stamp: &str) -> u64 {
     stamp.rsplit_once(':').unwrap().1.parse().unwrap()
+}
+
+/// The header names the Game as a plain line: `.game-name` holds `name`, and the header
+/// holds no control.
+fn assert_header_names_the_game(header: &str, name: &str) {
+    let shown = header
+        .split_once(r#"<span class="game-name">"#)
+        .and_then(|(_, rest)| rest.split_once("</span>"))
+        .map(|(shown, _)| shown)
+        .unwrap_or_else(|| panic!("the header names the Game in `.game-name`: {header}"));
+    assert_eq!(shown, name, "the header names the Game: {header}");
+    for control in ["<button", "<a ", "<select", "<input", "hx-"] {
+        assert!(
+            !header.contains(control),
+            "the header is a plain line, so it holds no `{control}`: {header}"
+        );
+    }
 }
 
 // [docs/specs/screen.md] SCENARIO: 45.8
@@ -182,7 +191,7 @@ async fn test_the_worlds_part_fails_when_the_games_that_it_counts_cannot_be_read
 // [docs/specs/screen.md] SCENARIO: 45.12
 #[tokio::test]
 async fn test_a_screen_carries_the_revision_of_the_changes_route_and_a_write_moves_it() {
-    let (app, state, _storage, _second) = two_game_app();
+    let (app, state) = TestAppBuilder::default_test().build_with_state();
     let active = active_game_of(&state).0;
 
     let first = get(&app, "/screen?parts=header").await;
@@ -203,11 +212,7 @@ async fn test_a_screen_carries_the_revision_of_the_changes_route_and_a_write_mov
         "a write moves the revision: {first_stamp} then {second_stamp}"
     );
     let header = templates_of(&response_body(second).await);
-    assert!(
-        header[0].1.contains("Renamed Realm"),
-        "the header shows the new name: {:?}",
-        header[0].1
-    );
+    assert_header_names_the_game(&header[0].1, "Renamed Realm");
 }
 
 // [docs/specs/screen.md] SCENARIO: 45.13
@@ -235,12 +240,7 @@ async fn test_with_no_active_game_the_game_parts_render_empty_and_the_others_ren
             .1
             .clone()
     };
-    assert!(content("header").contains("No active game"));
-    assert!(
-        !content("header").contains("game-menu"),
-        "no active Game, no Game menu: {}",
-        content("header")
-    );
+    assert_header_names_the_game(&content("header"), "No active game");
     for empty in ["story-log", "visual-sidebar", "options-dock"] {
         assert_eq!(content(empty), "", "{empty} renders empty");
     }
@@ -249,230 +249,5 @@ async fn test_with_no_active_game_the_game_parts_render_empty_and_the_others_ren
         content("games").contains("New Game"),
         "the Games panel still offers a new Game: {}",
         content("games")
-    );
-}
-
-// [docs/specs/screen.md] SCENARIO: 45.26
-#[tokio::test]
-async fn test_the_header_holds_the_game_menu_of_the_active_game() {
-    let (app, state, storage) = {
-        let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-        let app = chronicler_engine::adapters::driving::http::builders::router::build_router(
-            state.clone(),
-        );
-        (app, state, storage)
-    };
-    let active = state
-        .game_catalogue
-        .active_game()
-        .unwrap()
-        .expect("the fixture seeds an active game");
-    let posture = post_form(
-        &app,
-        &format!("/worlds/{}/posture", active.world_key),
-        "narrator_mode=interactive_fiction&narrative_perspective=third&narrative_tense=past",
-    )
-    .await;
-    assert_eq!(
-        posture.status(),
-        StatusCode::OK,
-        "the World takes its new defaults"
-    );
-
-    let saved_ids: Vec<u64> = (1..=4)
-        .map(|number| {
-            let mut saved = test_new_game(
-                "Far Shore",
-                &active.world_key,
-                &active.persona_key,
-                "Wanderer",
-                &format!("saga_{number}"),
-            );
-            saved.chosen_display_name = DisplayName::parse(&format!("Saga {number}"));
-            seed_game_row(&storage, &saved).0
-        })
-        .collect();
-    let renamed = post_form(
-        &app,
-        &format!("/games/{}/settings", saved_ids[1]),
-        &rename_body(&state, saved_ids[1], "Saga 2 Renamed"),
-    )
-    .await;
-    assert_eq!(renamed.status(), StatusCode::OK);
-
-    let settings = GameSettings {
-        narrator_mode: NarratorMode::Novel,
-        narrative_perspective: NarrativePerspective::Second,
-        narrative_tense: NarrativeTense::Present,
-        ..GameSettings::of_game(&active)
-    };
-    let saved = post_form(
-        &app,
-        &format!("/games/{}/settings", active.id),
-        &game_settings_body("Lantern Road", &settings),
-    )
-    .await;
-    assert_eq!(
-        saved.status(),
-        StatusCode::OK,
-        "{}",
-        response_body(saved).await
-    );
-    let active = state
-        .game_catalogue
-        .game(GameId(active.id))
-        .unwrap()
-        .unwrap();
-
-    let header = fetch_part(&app, "header").await;
-
-    assert_eq!(
-        text_of_id(&header, "game-menu-button", "</button>"),
-        "Lantern Road",
-        "the Game menu button shows the Display name"
-    );
-    assert_eq!(
-        text_of_id(&header, "game-menu-place", "</div>"),
-        format!("{} · {}", active.world_name, active.persona_name),
-        "the head names the World and the Persona of the active Game"
-    );
-    assert_eq!(
-        text_of_id(&header, "game-menu-narration-line", "</div>"),
-        "Novel · Second person · Present",
-        "the head names the Game settings of the Game, not the defaults of its World or its Narrator Mode"
-    );
-
-    let menu = opening_tag_of_id(&header, "game-menu").expect("the Game menu");
-    assert_eq!(
-        attribute_value(&menu, "aria-describedby").as_deref(),
-        Some("game-menu-head"),
-        "the head describes the Game menu: {menu}"
-    );
-    assert!(
-        opening_tag_of_id(&header, "game-menu-head").is_some(),
-        "the head carries the id that the menu names"
-    );
-
-    let settings_url = format!("/fragment/games/{}/settings", active.id);
-    let rename = opening_tag_of_id(&header, "game-menu-rename").expect("the Rename item");
-    assert_eq!(
-        attribute_value(&rename, "hx-get"),
-        Some(settings_url.clone())
-    );
-    assert!(
-        rename.contains(" data-select-text"),
-        "Rename selects the text: {rename}"
-    );
-    let game_settings =
-        opening_tag_of_id(&header, "game-menu-settings").expect("the Game settings item");
-    assert_eq!(
-        attribute_value(&game_settings, "hx-get"),
-        Some(settings_url)
-    );
-    assert!(
-        !game_settings.contains("data-select-text"),
-        "Game settings selects no text: {game_settings}"
-    );
-    let new_game = opening_tag_of_id(&header, "game-menu-new").expect("the New Game item");
-    assert_eq!(
-        attribute_value(&new_game, "hx-get").as_deref(),
-        Some("/fragment/games/new")
-    );
-
-    let group =
-        opening_tag_of_id(&header, "game-menu-switch-group").expect("the Switch Game group");
-    assert_eq!(attribute_value(&group, "role").as_deref(), Some("group"));
-    assert_eq!(
-        attribute_value(&group, "aria-labelledby").as_deref(),
-        Some("game-menu-switch-label"),
-        "the Switch Game label names the group: {group}"
-    );
-    assert_eq!(
-        text_of_id(&header, "game-menu-switch-label", "</div>"),
-        "Switch Game"
-    );
-    let group_markup = markup_of_id(&header, "game-menu-switch-group", "</div>");
-
-    let switches = game_menu_switch_items(&header);
-    assert_eq!(
-        switches,
-        vec![
-            (saved_ids[1], "Saga 2 Renamed Far Shore Switch".to_string()),
-            (saved_ids[3], "Saga 4 Far Shore Switch".to_string()),
-            (saved_ids[2], "Saga 3 Far Shore Switch".to_string()),
-        ],
-        "three saved Games, newest change first, each with its World"
-    );
-    for (id, _) in &switches {
-        let item_id = format!("game-menu-switch-{id}");
-        let item = opening_tag_of_id(&header, &item_id).unwrap();
-        assert_eq!(
-            attribute_value(&item, "hx-post"),
-            Some(format!("/games/{id}/switch")),
-            "the item switches to its own Game"
-        );
-        assert!(
-            group_markup.contains(&format!("id=\"{item_id}\"")),
-            "the Switch Game group holds the item {item_id}"
-        );
-        let item_markup = markup_of_id(&header, &item_id, "</button>");
-        assert!(
-            !item_markup.contains("aria-hidden"),
-            "the whole visible text, with its verb Switch, names the item: {item_markup}"
-        );
-    }
-    let all_games = header
-        .find("id=\"game-menu-all-games\"")
-        .expect("the All saved Games item");
-    let last_switch = header.rfind("id=\"game-menu-switch-").unwrap();
-    assert!(
-        all_games > last_switch,
-        "All saved Games follows the Switch Game section"
-    );
-    assert_eq!(
-        text_of_id(&header, "game-menu-all-games", "</button>"),
-        "All saved Games…"
-    );
-
-    let reset = opening_tag_of_id(&header, "game-menu-reset").expect("the Reset Game item");
-    assert_eq!(
-        attribute_value(&reset, "hx-post").as_deref(),
-        Some("/reset")
-    );
-    assert_eq!(
-        attribute_value(&reset, "hx-confirm").as_deref(),
-        Some(RESET_CONFIRMATION)
-    );
-    assert_eq!(
-        text_of_id(&header, "game-menu-reset", "</button>"),
-        "Reset Game… Start the story again. Keeps the name and the settings."
-    );
-}
-
-// [docs/specs/screen.md] SCENARIO: 45.27
-#[tokio::test]
-async fn test_with_no_saved_games_the_game_menu_holds_no_switch_game_section() {
-    let (state, _storage) = TestAppBuilder::default_test().build_service_with_storage();
-    let app = chronicler_engine::adapters::driving::http::builders::router::build_router(state);
-
-    let header = fetch_part(&app, "header").await;
-
-    assert!(
-        opening_tag_of_id(&header, "game-menu").is_some(),
-        "the header holds the Game menu: {header}"
-    );
-    for absent in ["game-menu-switch-label", "game-menu-switch-group"] {
-        assert!(
-            opening_tag_of_id(&header, absent).is_none(),
-            "no saved Game, no #{absent}: {header}"
-        );
-    }
-    assert!(
-        !header.contains("Switch Game"),
-        "no saved Game, no Switch Game label: {header}"
-    );
-    assert_eq!(
-        text_of_id(&header, "game-menu-all-games", "</button>"),
-        "All saved Games…"
     );
 }

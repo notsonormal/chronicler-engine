@@ -512,16 +512,7 @@ async fn wait_for_the_game_tab_with(page: &playwright_rs::Page, name: &str, id: 
     }
 }
 
-async fn open_game_menu(page: &playwright_rs::Page) {
-    page.locator("#game-menu-button")
-        .await
-        .click(None) // settle-guard-exempt: the Game menu button carries no hx attribute.
-        .await
-        .unwrap();
-    wait_until_visible(page, "#game-menu", WAIT).await;
-}
-
-async fn press_item_that_swaps_nothing(page: &playwright_rs::Page, selector: &str) {
+async fn press_control_that_swaps_nothing(page: &playwright_rs::Page, selector: &str) {
     page.locator(selector)
         .await
         .click(None) // settle-guard-exempt: the request swaps nothing; the check waits for the screen it changes.
@@ -550,7 +541,7 @@ async fn test_a_switch_from_the_games_tab_shows_the_chosen_game_on_the_game_tab(
                 )
                 .await
                 .unwrap();
-            press_item_that_swaps_nothing(&page, &format!(r#".games-list button[hx-post="/games/{id}/switch"]"#)).await;
+            press_control_that_swaps_nothing(&page, &format!(r#".games-list button[hx-post="/games/{id}/switch"]"#)).await;
             wait_for_the_game_tab_with(&page, &name, Some(id.parse().unwrap())).await;
         },
     )
@@ -559,8 +550,7 @@ async fn test_a_switch_from_the_games_tab_shows_the_chosen_game_on_the_game_tab(
 
 // [docs/specs/browser_games.md] SCENARIO: 27.24
 #[tokio::test]
-async fn test_a_reset_from_the_game_menu_or_from_the_games_tab_keeps_the_name_and_shows_the_game_tab()
- {
+async fn test_a_reset_from_the_games_tab_keeps_the_name_and_shows_the_game_tab() {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,
@@ -575,49 +565,19 @@ async fn test_a_reset_from_the_game_menu_or_from_the_games_tab_keeps_the_name_an
             .await
             .unwrap();
             let ids = create_games_named(&page, &["Keeps This Name"]).await;
-            open_prompt_presets_tab(&page).await;
+            open_games_tab(&page).await;
 
-            open_game_menu(&page).await;
-            press_item_that_swaps_nothing(&page, "#game-menu-reset").await;
-            let after_menu_reset = wait_for_a_new_game(&page, ids[0]).await;
-            wait_for_the_game_menu_of(&page, after_menu_reset).await;
-            wait_for_the_game_tab_with(&page, "Keeps This Name", Some(after_menu_reset)).await;
+            press_control_that_swaps_nothing(&page, ".game-item.active .btn-reset-small").await;
+            let after_reset = wait_for_a_new_game(&page, ids[0]).await;
+            wait_for_the_game_tab_with(&page, "Keeps This Name", Some(after_reset)).await;
             assert_eq!(
                 asked.lock().unwrap().as_slice(),
                 [RESET_CONFIRMATION],
-                "the Reset from the Game menu asks the Reset confirmation"
-            );
-
-            open_games_tab(&page).await;
-            press_item_that_swaps_nothing(&page, ".game-item.active .btn-reset-small").await;
-            let after_tab_reset = wait_for_a_new_game(&page, after_menu_reset).await;
-            wait_for_the_game_menu_of(&page, after_tab_reset).await;
-            wait_for_the_game_tab_with(&page, "Keeps This Name", Some(after_tab_reset)).await;
-            assert_eq!(
-                asked.lock().unwrap().as_slice(),
-                [RESET_CONFIRMATION, RESET_CONFIRMATION],
                 "the Reset from the Games tab asks the Reset confirmation"
             );
         },
     )
     .await;
-}
-
-/// The Display name stays through a Reset, so the Rename item, which names the Game id,
-/// shows that the header renders the new Game.
-async fn wait_for_the_game_menu_of(page: &playwright_rs::Page, game: u64) {
-    let wanted = format!("/fragment/games/{game}/settings");
-    let shown = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
-        page.evaluate::<(), String>(
-            "() => document.getElementById('game-menu-rename')?.getAttribute('hx-get') || ''",
-            None,
-        )
-        .await
-        .unwrap()
-            == wanted
-    })
-    .await;
-    assert!(shown, "the Game menu names the new Game {game}");
 }
 
 /// A Reset makes a new Game in place of the active Game, so the page shows another id.
@@ -635,8 +595,8 @@ async fn wait_for_a_new_game(page: &playwright_rs::Page, before: u64) -> u64 {
     read().await.parse().unwrap()
 }
 
-async fn start_new_game_named(page: &playwright_rs::Page, opener: &str, name: &str) {
-    open_dialog_with(page, opener).await;
+async fn start_new_game_named(page: &playwright_rs::Page, name: &str) {
+    open_dialog_with(page, "#game-new-open").await;
     page.evaluate::<String, ()>(
         "(name) => { document.querySelector('#edit-dialog input[name=\"display_name\"]').value = name; }",
         Some(&name.to_string()),
@@ -648,20 +608,14 @@ async fn start_new_game_named(page: &playwright_rs::Page, opener: &str, name: &s
 
 // [docs/specs/browser_games.md] SCENARIO: 27.25
 #[tokio::test]
-async fn test_start_new_game_from_the_game_menu_or_from_the_games_tab_shows_the_new_game_on_the_game_tab()
- {
+async fn test_start_new_game_from_the_games_tab_shows_the_new_game_on_the_game_tab() {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,
         TEST_PERSONA,
         |page, _port| async move {
-            open_worlds_tab(&page).await;
-            open_game_menu(&page).await;
-            start_new_game_named(&page, "#game-menu-new", "Menu Start").await;
-            wait_for_the_game_tab_with(&page, "Menu Start", None).await;
-
             open_games_tab(&page).await;
-            start_new_game_named(&page, "#game-new-open", "Tab Start").await;
+            start_new_game_named(&page, "Tab Start").await;
             wait_for_the_game_tab_with(&page, "Tab Start", None).await;
         },
     )

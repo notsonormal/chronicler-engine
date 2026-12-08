@@ -171,43 +171,13 @@ const OPENER_IDS: &str = r##"() => JSON.stringify(
         .map((opener) => ({
             request: opener.getAttribute('hx-get') || opener.getAttribute('hx-post'),
             id: opener.id,
-            in_tab: !!opener.closest('.tab-content'),
         }))
 )"##;
 
-/// `in_tab` is false for an opener of a part outside every tab, such as the Game
-/// menu in the header: each tab shows that same control.
 #[derive(serde::Deserialize)]
 struct OpenerId {
     request: String,
     id: String,
-    in_tab: bool,
-}
-
-async fn openers_on_the_page(page: &playwright_rs::Page) -> Vec<OpenerId> {
-    serde_json::from_str(&eval_string(page, OPENER_IDS).await).unwrap()
-}
-
-fn examine_openers(
-    openers: impl Iterator<Item = OpenerId>,
-    place: &str,
-    seen: &mut Vec<String>,
-    problems: &mut Vec<String>,
-) {
-    for opener in openers {
-        if opener.id.is_empty() {
-            problems.push(format!(
-                "the opener `{}` of the {place} has no id",
-                opener.request
-            ));
-        } else if seen.contains(&opener.id) {
-            problems.push(format!(
-                "the id `{}` of the {place} names two openers",
-                opener.id
-            ));
-        }
-        seen.push(opener.id);
-    }
 }
 
 // [docs/specs/browser_screen.md] SCENARIO: 44.46
@@ -217,21 +187,6 @@ async fn check_each_control_that_opens_the_dialog_renders_a_unique_id(
 ) {
     let mut seen = Vec::new();
     let mut problems = Vec::new();
-    let header_openers: Vec<OpenerId> = openers_on_the_page(&page)
-        .await
-        .into_iter()
-        .filter(|opener| !opener.in_tab)
-        .collect();
-    assert!(
-        !header_openers.is_empty(),
-        "the header renders a control that opens the dialog"
-    );
-    examine_openers(
-        header_openers.into_iter(),
-        "header",
-        &mut seen,
-        &mut problems,
-    );
     for (tab, part) in [
         ("settings", ".settings-panel"),
         ("prompt-presets", ".prompt-presets-panel"),
@@ -240,21 +195,27 @@ async fn check_each_control_that_opens_the_dialog_renders_a_unique_id(
         ("llm-messages", ".llm-messages-panel"),
     ] {
         open_section(&page, tab, part).await;
-        let openers: Vec<OpenerId> = openers_on_the_page(&page)
-            .await
-            .into_iter()
-            .filter(|opener| opener.in_tab)
-            .collect();
+        let openers: Vec<OpenerId> =
+            serde_json::from_str(&eval_string(&page, OPENER_IDS).await).unwrap();
         assert!(
             !openers.is_empty(),
             "the {tab} tab renders a control that opens the dialog"
         );
-        examine_openers(
-            openers.into_iter(),
-            &format!("{tab} tab"),
-            &mut seen,
-            &mut problems,
-        );
+        let place = format!("{tab} tab");
+        for opener in openers {
+            if opener.id.is_empty() {
+                problems.push(format!(
+                    "the opener `{}` of the {place} has no id",
+                    opener.request
+                ));
+            } else if seen.contains(&opener.id) {
+                problems.push(format!(
+                    "the id `{}` of the {place} names two openers",
+                    opener.id
+                ));
+            }
+            seen.push(opener.id);
+        }
     }
     assert!(
         problems.is_empty(),

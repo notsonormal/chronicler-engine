@@ -10,7 +10,6 @@ mod drafts;
 mod failure_display;
 mod form_failures;
 mod game_header;
-mod game_menu;
 mod game_settings;
 mod games;
 mod htmx_events;

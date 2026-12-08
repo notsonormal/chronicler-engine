@@ -202,42 +202,6 @@ pub fn opening_tag_of_id(html: &str, id: &str) -> Option<String> {
     Some(html[start..=end].to_string())
 }
 
-/// The markup of the element with `id`, up to the first `closing` tag after it. The
-/// element must hold no child of the kind `closing`.
-pub fn markup_of_id<'a>(html: &'a str, id: &str, closing: &str) -> &'a str {
-    let marker = format!("id=\"{id}\"");
-    let at = html
-        .find(&marker)
-        .unwrap_or_else(|| panic!("the markup holds #{id}: {html}"));
-    let start = html[..at].rfind('<').expect("a tag opens before its id");
-    let end = at + html[at..].find(closing).expect("the element closes");
-    &html[start..end + closing.len()]
-}
-
-pub fn text_of_id(html: &str, id: &str, closing: &str) -> String {
-    visible_text(markup_of_id(html, id, closing))
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-pub fn game_menu_switch_items(header: &str) -> Vec<(u64, String)> {
-    const MARKER: &str = "id=\"game-menu-switch-";
-    header
-        .match_indices(MARKER)
-        .filter_map(|(at, _)| {
-            let rest = &header[at + MARKER.len()..];
-            rest[..rest.find('"').unwrap()].parse::<u64>().ok()
-        })
-        .map(|id| {
-            (
-                id,
-                text_of_id(header, &format!("game-menu-switch-{id}"), "</button>"),
-            )
-        })
-        .collect()
-}
-
 /// The two parts of the action controls, as the client fetches them: the body of
 /// `GET /screen?parts=send-control` and the content of `GET /screen?parts=autoplay-controls`.
 pub struct ActionControls {

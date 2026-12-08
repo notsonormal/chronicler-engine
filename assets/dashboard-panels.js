@@ -102,11 +102,6 @@ document.addEventListener("DOMContentLoaded", function () {
     btn.addEventListener("click", () => openTab(btn.dataset.tab));
   });
 
-  document.addEventListener("click", (event) => {
-    const control = event.target.closest("[data-opens-tab]");
-    if (control) openTab(control.dataset.opensTab);
-  });
-
   // The selected sub-tab is view state in `aria-selected` (buttons) and `hidden`
   // (panels). Both are in `data-keep`, so a load of the Settings panel keeps them.
   document.addEventListener("click", (event) => {

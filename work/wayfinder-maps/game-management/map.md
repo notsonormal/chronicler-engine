@@ -68,10 +68,11 @@ _Changed 2026-12-08 (owner, [ticket 10](issues/10-decide-where-game-management-l
 - [Build the default World and the list order](issues/06-build-the-default-world-and-list-order.md) — built: storage lists Worlds and Personas by name (case of A–Z ignored, key breaks ties), so the Worlds tab and the `--world` fallback follow; `GameCatalogue::worlds_for_new_game` puts the active Game's World first in the New Game dialog (2026-12-06, branch `game-management`).
 - [Build the Game menu on the Game tab](issues/09-build-the-game-menu.md) — built: the Display name in the header opens the Game menu (version A): World · Persona and Mode · Perspective · Tense, Rename, Game settings, New Game, three saved Games to switch to, All saved Games, Reset; a create, a switch or a reset shows the Game tab, a refused one keeps the tab; the Games tab rows keep Rename and Settings, because the menu reaches only the active Game (2026-12-07, branch `game-management`).
 - [Decide where Game management lives in the dashboard](issues/10-decide-where-game-management-lives.md) — no Game management shortcut on the Game tab for now; the Game menu goes (ticket 11); the Games tab stays the one place; the Destination changed; the findings and five open questions went to Dashboard design's navigation ticket (owner, 2026-12-08).
+- [Remove the Game menu](issues/11-remove-the-game-menu.md) — built: the header is plain text again; a create, a switch or a reset from the Games tab still shows the Game tab (2026-12-08, branch `game-management`).
 
 ## Not yet specified
 
-- **Remove the Game menu** ([ticket 11](issues/11-remove-the-game-menu.md)). The final check and the merge wait on it. The merge needs the owner's approval.
+- **The final `/impeccable critique`** of the Game tab, run by the coordinator (see the Destination). The merge waits on it and needs the owner's approval.
 
 - **Follow-ups from the branch review (2026-12-07).** Found in the end-to-end review of the branch, and deferred:
   - `Game` holds its Game settings as loose fields beside `GameSettings`, so the two shapes are kept in step by hand (`GameSettings::of_game`, `PresetSelection::of_game`, `Game::set_active_preset_id`). The fix makes them one field of `Game`, about 57 call sites. Do it together with one list of the Game settings columns for the `INSERT` and the `UPDATE` in `src/adapters/driven/storage/transaction.rs`.

@@ -206,75 +206,6 @@ When the client opens the Games tab and presses the Settings control of the acti
 Then the Display name field shows the same Display name
 ```
 
-#### Scenario 27.19: The Game menu opens from the Display name and works with the keyboard and the mouse
-
-```gherkin
-Given the Game tab is open, and the header shows the Game menu button `#game-menu-button`
-When the client presses the Game menu button
-Then the Game menu `#game-menu` shows, the button is expanded, and the Rename item has focus
-When the client presses ArrowDown
-Then the Game settings item has focus
-When the client presses End
-Then the Reset Game item has focus
-When the client presses ArrowDown
-Then the Rename item has focus
-When the client presses ArrowUp
-Then the Reset Game item has focus
-When the client presses Home
-Then the Rename item has focus
-When the client presses Escape
-Then the Game menu is hidden, the button is collapsed, and the button has focus
-When the client presses ArrowDown on the button
-Then the Game menu shows, and the Rename item has focus
-When focus moves to the Game menu button while the Game menu shows, and the client presses Escape
-Then the Game menu is hidden, the button is collapsed, and the button has focus
-When the client presses ArrowDown on the button
-Then the Game menu shows, and the Rename item has focus
-When the client presses Tab
-Then the Game menu is hidden, and focus is on the control after the Game menu button in Tab order
-When the client presses the Game menu button, and then clicks the story log
-Then the Game menu is hidden
-```
-
-#### Scenario 27.20: An open Game menu stays open through a screen load and keeps its focus
-
-```gherkin
-Given the client opened the Game menu and moved focus to the Game settings item
-When the saved Games change, and the page loads the screen
-Then the Switch Game section of the Game menu lists the new saved Games
-And the Game menu shows, and the button is expanded
-And the Game settings item is the same element, and it has focus
-```
-
-#### Scenario 27.21: Rename, Game settings and New Game in the Game menu open the edit dialog, and focus returns to the Game menu button
-
-```gherkin
-Given the active Game and the first saved Game have different Display names
-When the client opens the Game menu and presses Rename
-Then the Game menu is hidden
-And the edit dialog shows the Game settings form, titled "Game settings", with the Display name of the active Game
-And the Display name field has focus, and its whole text is selected
-When the client cancels the dialog
-Then the Game menu button has focus
-When the client opens the Game menu and presses Game settings
-Then the edit dialog shows the Game settings form with the Display name of the active Game, and the Display name field has focus with no text selected
-When the client cancels the dialog
-Then the Game menu button has focus
-When the client opens the Game menu and presses New Game
-Then the edit dialog shows the New Game form, titled "New Game"
-When the client cancels the dialog
-Then the Game menu button has focus
-```
-
-#### Scenario 27.22: "All saved Games…" in the Game menu opens the Games tab
-
-```gherkin
-Given the Game tab is open
-When the client opens the Game menu and presses "All saved Games…"
-Then the Game menu is hidden
-And the Games tab is active, and the Games panel shows the saved Games
-```
-
 #### Scenario 27.23: A switch from the Games tab shows the chosen Game on the Game tab
 
 ```gherkin
@@ -284,45 +215,31 @@ Then the Game tab is active
 And the header shows the Display name of that Game, and the page shows that Game
 ```
 
-#### Scenario 27.24: A Reset from the Game menu or the Games tab keeps the name and shows the Game tab
+#### Scenario 27.24: A Reset from the Games tab keeps the name and shows the Game tab
 
 ```gherkin
 Given an active Game with the Display name "Keeps This Name"
-And the Prompt Presets tab is open
-When the client opens the Game menu, presses Reset Game and accepts the confirmation
+And the Games tab is open
+When the client presses the Reset control of the active Game and accepts the confirmation
 Then the confirmation asked "Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept."
 And the Game tab is active, the page shows a new Game, and the header shows "Keeps This Name"
-When the client opens the Games tab, presses the Reset control of the active Game and accepts the confirmation
-Then the Game tab is active, the page shows a new Game, and the header shows "Keeps This Name"
 ```
 
-#### Scenario 27.25: Start New Game from the Game menu or from the Games tab shows the new Game on the Game tab
+#### Scenario 27.25: Start New Game from the Games tab shows the new Game on the Game tab
 
 ```gherkin
-Given the Worlds tab is open
-When the client opens the Game menu and presses New Game
-And the client types "Menu Start" in the Display name field and presses Start New Game
-Then the dialog is closed, the Game tab is active, and the header shows "Menu Start"
-When the client opens the Games tab, presses the New Game control, types "Tab Start" and presses Start New Game
+Given the Games tab is open
+When the client presses the New Game control, types "Tab Start" in the Display name field and presses Start New Game
 Then the dialog is closed, the Game tab is active, and the header shows "Tab Start"
 ```
 
-#### Scenario 27.26: A refused switch or an invalid New Game from the Game menu keeps the open tab
+#### Scenario 27.26: A refused switch or an invalid New Game from the Games tab keeps the open tab
 
 ```gherkin
-Given the Worlds tab is open
-When the client presses a Switch item of the Game menu and the engine answers 409
-Then the Worlds tab is still active, and #notice reports the refusal
-When the client presses New Game in the Game menu, presses Start New Game and the engine answers 400
+Given the Games tab is open
+When the client presses the Switch control of a saved Game and the engine answers 409
+Then the Games tab is still active, and #notice reports the refusal
+When the client presses the New Game control, presses Start New Game and the engine answers 400
 Then the edit dialog is open with the New Game form, and its error slot reports the rejection
-And the Worlds tab is still active
-```
-
-#### Scenario 27.27: A switch from the Game menu shows the chosen Game on the Game tab
-
-```gherkin
-Given the Worlds tab is open
-When the client opens the Game menu and presses the second Switch item
-Then the Game menu is hidden
-And the Game tab is active, and the page shows the Game of that item
+And the Games tab is still active
 ```

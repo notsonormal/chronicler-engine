@@ -1,6 +1,5 @@
-use chronicler_engine::adapters::driving::http::games::templates::game_menu::{
-    GameMenuView, HeaderView, GAME_MENU_SAVED_GAMES,
-};
+use askama::Template;
+
 use chronicler_engine::adapters::driving::http::games::templates::game_settings::{
     GameSettingsFormKind, GameSettingsFormTemplate, PersonaChoiceView, PresetLibraries,
     WorldChoiceView,
@@ -8,9 +7,8 @@ use chronicler_engine::adapters::driving::http::games::templates::game_settings:
 use chronicler_engine::adapters::driving::http::games::templates::games::{
     GameRowView, GamesPagerView, GamesPanelTemplate,
 };
-use chronicler_engine::domain::model::game::{
-    Game, GameSettings, GameSettingsDefaults, PresetSelection,
-};
+use chronicler_engine::adapters::driving::http::games::templates::header::HeaderTemplate;
+use chronicler_engine::domain::model::game::{GameSettings, GameSettingsDefaults, PresetSelection};
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::saved_games_page::{SavedGamesPage, SAVED_GAMES_PAGE_SIZE};
 use chronicler_engine::domain::model::settings::{
@@ -22,30 +20,14 @@ use chronicler_engine::test_support::TestPromptPreset;
 use super::*;
 
 pub(super) fn header_html(games: &StubGames) -> String {
-    let settings = stub_game_settings();
-    let stub_game = |id: u64, display_name: &str| Game {
-        id,
-        display_name: display_name.to_string(),
-        world_name: STUB_WORLD_NAME.to_string(),
-        persona_name: STUB_PERSONA_NAME.to_string(),
-        narrator_mode: settings.narrator_mode,
-        narrative_perspective: settings.narrative_perspective,
-        narrative_tense: settings.narrative_tense,
-        ..Game::default()
-    };
-    let saved: Vec<Game> = games
-        .saved
-        .iter()
-        .take(GAME_MENU_SAVED_GAMES as usize)
-        .map(|(id, name)| stub_game(*id, name))
-        .collect();
-    let menu = GameMenuView::new(&stub_game(1, &games.active_name), &saved);
-    HeaderView::Game(menu).render_html().expect("render header")
+    HeaderTemplate {
+        line: games.active_name.clone(),
+    }
+    .render()
+    .expect("render header")
 }
 
 pub(super) fn games_html(games: &StubGames, requested_page: u64) -> String {
-    use askama::Template;
-
     let row = |id: u64, display_name: &str| GameRowView {
         id,
         display_name: display_name.to_string(),
@@ -233,8 +215,6 @@ pub(super) fn game_settings_form_html(
     kind: GameSettingsFormKind,
     settings: &GameSettings,
 ) -> String {
-    use askama::Template;
-
     GameSettingsFormTemplate::new(
         kind,
         settings,

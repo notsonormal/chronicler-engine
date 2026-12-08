@@ -144,13 +144,13 @@ Then the response status is 200
 #### Scenario 45.12: A screen carries the revision of the changes route, and a write moves it
 
 ```gherkin
-Given an active Game and a second saved Game
+Given an active Game
 When the client GET /screen?parts=header
 Then the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
 When the client POST /games/:id/settings for the active Game with a new Display name
 And the client GET /screen?parts=header
 Then the revision of the new X-Revision is higher than the earlier one
-And the template of the header holds the new name
+And the template of the header shows the new name as a plain line, with no control
 ```
 
 #### Scenario 45.13: With no active Game the Game parts render empty and the other parts render
@@ -160,7 +160,7 @@ Given an engine with no active Game
 When the client GET /screen?parts=header,story-log,visual-sidebar,options-dock,status-display,games
 Then the response status is 200
 And the header X-Game is empty
-And the template of the header shows "No active game" and holds no Game menu
+And the template of the header shows "No active game" as a plain line, with no control
 And the templates of story-log, visual-sidebar and options-dock are empty
 And the template of status-display shows Ready
 And the template of games holds the New Game control
@@ -354,33 +354,4 @@ When the client POST /history/{id} with an id that is 2000 letters and no number
 Then the response is a 400
 And the first line of the body is the sentence of its route
 And the second line holds the text of the rejection, which names the 2000 letters whole
-```
-
-#### Scenario 45.26: The header holds the Game menu of the active Game
-
-```gherkin
-Given a World whose defaults are Interactive Fiction, Third person and Past
-And an active Game of that World with the Display name "Lantern Road", in Novel, Second person and Present
-And four saved Games whose World name is "Far Shore", made one after the other, and the second of them renamed after the fourth was made
-When the client GET /screen?parts=header
-Then the template of the header holds the Game menu button `#game-menu-button`, which shows "Lantern Road"
-And the head of the Game menu `#game-menu` shows the World and the Persona of the active Game, then its Narrator Mode, Perspective and Tense
-And the Rename item and the Game settings item open GET /fragment/games/:id/settings of the active Game, and only the Rename item selects the text
-And the New Game item opens GET /fragment/games/new
-And the Switch Game section lists three saved Games, newest change first: the renamed Game, the fourth and the third
-And the Game menu names its head as its description
-And a group that the "Switch Game" label names holds the Switch Game items
-And each Switch Game item shows the Display name and the World of its Game, and the word Switch, which are all its name, and sends POST /games/:id/switch of that Game
-And the "All saved Games…" item follows the Switch Game section
-And the Reset Game item sends POST /reset after the Reset confirmation, and shows the line "Start the story again. Keeps the name and the settings."
-```
-
-#### Scenario 45.27: With no saved Games, the Game menu holds no Switch Game section
-
-```gherkin
-Given an active Game and no saved Games
-When the client GET /screen?parts=header
-Then the template of the header holds the Game menu `#game-menu`
-And the Game menu holds no "Switch Game" label and no Switch Game group
-And the Game menu holds the "All saved Games…" item
 ```

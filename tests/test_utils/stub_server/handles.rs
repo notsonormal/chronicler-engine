@@ -162,17 +162,6 @@ impl StubGamesHandle {
             .collect();
         self.state.bump(&[ChangeKind::GAMES]);
     }
-
-    pub fn saved_names(&self) -> Vec<String> {
-        self.state
-            .games
-            .lock()
-            .expect("stub games lock poisoned")
-            .saved
-            .iter()
-            .map(|(_, name)| name.clone())
-            .collect()
-    }
 }
 
 #[derive(Clone)]
