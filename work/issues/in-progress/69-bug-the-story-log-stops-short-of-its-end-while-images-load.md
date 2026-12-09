@@ -29,3 +29,9 @@ After a reload, the images are in the browser cache, and the same log opens at i
 ## Done when
 
 - A browser scenario opens a Game whose newest Message holds images that load after the swap (for example, through a slow image route in the stub server), and checks that the log ends at its bottom once the images have loaded.
+
+## Plan (coordinator, owner asked for the work on 2026-12-09)
+
+- A stored image has no known width and height, so a fixed box is not possible without new data. The follow keeps going instead: a log that is at its end stays at its end while the images of its Messages load. A player who scrolled up is never moved, and an open edit still owns the position.
+- "At its end" must be known from before the image grew the log. A check made in the image's `load` event measures the grown log and is always false. So the script keeps a pinned state that a player's scroll updates and a follow sets.
+- This is its own fix. Issues 19 and 23 are about reading back through the log, not about the first view.
