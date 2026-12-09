@@ -71,7 +71,8 @@
             "description": "Whether to use only the hosts of provider_order, with no fallback to other hosts. Sent as provider.allow_fallbacks = false."
           }
         },
-        "required": ["id", "name", "provider", "model"]
+        "required": ["id", "name", "provider", "model"],
+        "additionalProperties": false
       },
       "minItems": 1
     },
@@ -112,7 +113,8 @@
           "description": "List of words to ignore during text checking."
         }
       },
-      "required": ["mode"]
+      "required": ["mode"],
+      "additionalProperties": false
     },
     "agents": {
       "type": "array",
@@ -161,7 +163,8 @@
             "description": "Impersonation prompt preset for this mode."
           }
         },
-        "required": ["mode"]
+        "required": ["mode"],
+        "additionalProperties": false
       }
     },
     "active_options_prompt_preset_id": {

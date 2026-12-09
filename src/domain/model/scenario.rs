@@ -13,7 +13,6 @@ pub struct StartingScenario {
     pub starting_room_id: String,
     #[serde(default)]
     pub text: String,
-    /// The Characters present at the start. The World files key them `characters`; older ones use `npcs`.
-    #[serde(default, rename = "characters", alias = "npcs")]
+    #[serde(default, rename = "characters")]
     pub characters_present: Vec<String>,
 }

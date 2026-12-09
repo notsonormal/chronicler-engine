@@ -46,17 +46,42 @@
             "description": "The opening Narration of a Game, in Markdown. A line that holds only `![alt](<path or https address>)` shows that image to the player and never reaches a prompt."
           },
           "characters": {
-            "description": "The ids of the Characters present at the start. Older World files use the key `npcs`, which the engine still reads.",
+            "description": "The ids of the Characters present at the start.",
             "type": "array",
             "items": { "type": "string" }
           }
         },
-        "required": ["id", "name", "description", "starting_room_id", "text"]
+        "required": ["id", "name", "description", "starting_room_id", "text"],
+        "additionalProperties": false
       }
     },
     "default_scenario_id": {
       "type": ["string", "null"]
+    },
+    "narrator_mode": {
+      "description": "The Narrator Mode a new Game of this World starts with.",
+      "type": "string",
+      "enum": ["novel", "interactive_fiction"],
+      "default": "novel"
+    },
+    "narrative_perspective": {
+      "description": "The Perspective a new Game of this World starts with.",
+      "type": "string",
+      "enum": ["second", "third"],
+      "default": "third"
+    },
+    "narrative_tense": {
+      "description": "The Tense a new Game of this World starts with.",
+      "type": "string",
+      "enum": ["present", "past"],
+      "default": "past"
+    },
+    "options_always_on": {
+      "description": "Whether a new Game of this World starts with \"Generate options after each narration\" on.",
+      "type": "boolean",
+      "default": false
     }
   },
-  "required": ["id", "name", "description", "global_rules"]
+  "required": ["id", "name", "description", "global_rules"],
+  "additionalProperties": false
 }

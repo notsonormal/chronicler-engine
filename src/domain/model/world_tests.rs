@@ -99,32 +99,6 @@ fn test_world_card_deserializes_missing_top_level_starting_room_id() {
 }
 
 #[test]
-fn test_world_manifest_with_the_old_scenario_key_still_loads() {
-    let json = r#"{
-        "id": "old_world",
-        "name": "Old World",
-        "description": "A World file with the older key.",
-        "global_rules": [],
-        "scenarios": [{
-            "id": "intro",
-            "name": "Intro",
-            "description": "d",
-            "starting_room_id": "start",
-            "text": "t",
-            "npcs": ["carla"]
-        }]
-    }"#;
-
-    let manifest: WorldManifest = serde_json::from_str(json).unwrap();
-
-    assert_eq!(manifest.scenarios[0].characters_present, vec!["carla"]);
-    assert_eq!(
-        WorldCard::from(manifest).scenarios[0].characters_present,
-        vec!["carla"]
-    );
-}
-
-#[test]
 fn a_manifest_without_its_posture_keys_reads_the_novel_defaults() {
     use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 

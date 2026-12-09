@@ -8,8 +8,8 @@ from pathlib import Path
 import jsonschema
 from jsonschema import ValidationError
 
-# The Connection slots of the settings row. `AppSettings::connection_for` is the engine's
-# one rule that maps a slot to the Connection a call uses.
+# `AppSettings::connection_for` is the engine's one rule that maps a
+# slot to the Connection a call uses.
 CONNECTION_SLOTS = (
     "narration_connection_id",
     "quantifier_connection_id",
@@ -36,16 +36,21 @@ def validate_group(files, schema, label):
     return errors
 
 
-def scenario_character_ids(scenario):
-    """The Character ids a Scenario names: the key `characters`, or the older key `npcs`."""
-    return scenario.get("characters", scenario.get("npcs", []))
+def persona_schema(char_schema):
+    """The Character schema less the fields a Persona file has no use for: its key is the filename."""
+    schema = json.loads(json.dumps(char_schema))
+    schema["title"] = "Persona Card"
+    schema["description"] = "Configuration for a Persona: the protagonist that the player plays."
+    for field in ("id", "triggers", "relationships"):
+        del schema["properties"][field]
+    schema["required"] = [field for field in schema["required"] if field != "id"]
+    return schema
 
 
 def missing_scenario_characters(scenarios, chars_dir):
-    """The (scenario id, Character id, file) of each Character a Scenario names that has no file."""
     missing = []
     for scenario in scenarios:
-        for character_id in scenario_character_ids(scenario):
+        for character_id in scenario.get("characters", []):
             character_file = chars_dir / f"{character_id}.json"
             if not character_file.exists():
                 missing.append((scenario.get("id"), character_id, character_file))
@@ -58,12 +63,10 @@ REMOTE_ADDRESS_PREFIXES = ("http://", "https://")
 
 
 def image_line_paths(text):
-    """The path of each image line in an author text."""
     return [match.group(2) for match in map(IMAGE_LINE.match, text.splitlines()) if match]
 
 
 def check_image_lines(base_dir, text, context):
-    """A local image line must name a file that exists. A remote address is not checked."""
     errors = 0
     for path in image_line_paths(text or ""):
         if not path.startswith(REMOTE_ADDRESS_PREFIXES):
@@ -104,7 +107,7 @@ def validate_all():
 
     errors += validate_group(data_dir.glob("worlds/*/world.json"), world_schema, "worlds")
     errors += validate_group(data_dir.glob("worlds/*/map.json"), map_schema, "maps")
-    errors += validate_group(data_dir.glob("personas/*.json"), char_schema, "personas")
+    errors += validate_group(data_dir.glob("personas/*.json"), persona_schema(char_schema), "personas")
     errors += validate_group(data_dir.glob("characters/**/*.json"), char_schema, "characters")
 
     if errors > 0:

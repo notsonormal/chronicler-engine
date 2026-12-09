@@ -26,6 +26,7 @@
                     "description": { "type": "string" },
                     "exits": {
                       "type": "object",
+                      "propertyNames": { "enum": ["north", "south", "east", "west", "up", "down"] },
                       "additionalProperties": { "type": "string" }
                     },
                     "items": {
@@ -39,16 +40,20 @@
                       "type": ["string", "null"]
                     }
                   },
-                  "required": ["id", "name", "description"]
+                  "required": ["id", "name", "description", "exits"],
+                  "additionalProperties": false
                 }
               }
             },
-            "required": ["id", "name", "rooms"]
+            "required": ["id", "name", "rooms"],
+            "additionalProperties": false
           }
         }
       },
-      "required": ["id", "name", "regions"]
+      "required": ["id", "name", "regions"],
+      "additionalProperties": false
     }
   },
-  "required": ["overworld"]
+  "required": ["overworld"],
+  "additionalProperties": false
 }
