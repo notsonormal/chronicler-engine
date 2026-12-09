@@ -51,3 +51,12 @@ A comment that the coordinator restored after one pass was deleted again by the 
 ### Further option from this recurrence
 
 - **D. A restored comment is marked.** A restoration adds a marker that the comment finder reports as kept, or the fixer reads `git log -S` for the comment and keeps one that a commit restored.
+
+## Recurrence (2026-12-09, docs-audit session `01a25755`)
+
+A rewrite, not a deletion, made the comment wrong. And a cut inside a rewrite left a comment with no reason.
+
+- **known** The comment fixer (`01a25c78-ac57`) classified 72 comment lines: it deleted 7 and rewrote 7. Its DELETED REASONS section quoted each symbol, as decision 126 asks.
+- **known** It rewrote `src/bootstrap/load.rs` "Reject a dangling connection reference before writing anything: a file that names a narrator the connections list does not contain would otherwise seed successfully and fail later" to "A dangling narrator would otherwise seed successfully and fail later, mid-generation." `AppSettings::check_connection_slots` (`src/domain/model/settings.rs:637`) checks every Connection slot, so the rewrite narrowed a true claim into a false one. The Standards review found it.
+- **known** It cut the reason "so the boot reads no state and writes nothing" from a comment in `src/bootstrap/run.rs` `prepare_state`. What stayed, "The Game's opening Narration and its Swipe state come from the create unit.", no longer said why it was there. The Standards review flagged it, and the coordinator deleted the rest.
+- **inferred** 2 of 14 changes were wrong. The quote rule of 126 covers deletions only; nothing asks the fixer to check that a rewrite keeps the scope of the old claim.
