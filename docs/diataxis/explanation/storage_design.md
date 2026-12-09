@@ -41,7 +41,7 @@ The dock record is a table of its own, because the Game settings Save writes the
 
 Every test that uses `Storage` runs on SQLite. A rollback and a failure in the middle of a transaction are properties of the real backend, and a fake would only mimic them.
 
-The seed flow sits outside this rule. It runs at startup, not on a user request, and no concurrent reader exists then.
+The seed flow writes outside `GameWriter`. It runs at startup, not on a user request, and no concurrent reader exists then.
 
 ## The paired read helpers
 
@@ -65,7 +65,7 @@ The memory entries of the story memory form a list that grows with the story. Th
 
 ### Two writes to one Swipe state
 
-The story log shows a new text as soon as the narrator call returns, and the analysis follows a few seconds later. The Job therefore saves the text with its pre-analysis state first, and writes the analysed state after. The pre-analysis state says that the player has not moved and no Trigger fired, which is true until the analysis lands.
+The story log shows a new text as soon as the narrator call returns, and the analysis follows a few seconds later. The Job therefore saves the text with its pre-analysis state first, and writes the analysed state after. The pre-analysis state is the start state of the Message, and it stays true until the analysis lands.
 
 ### Last-message-only swiping
 

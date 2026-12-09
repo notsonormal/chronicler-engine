@@ -9,7 +9,11 @@ Two forms:
   since ``HEAD`` touches: the caller's uncommitted and untracked changes. ``--base <ref>``
   counts from the merge-base with that ref instead, for committed work on a branch. A change
   that touches no production function gets no run.
-- ``start --all`` (all production code): every mutant of a commit (``--commit``).
+- ``start --all`` (all production code): every mutant of a commit (``--commit``). With no
+  ``--file`` and no ``--function`` it takes about a day: run it only when the owner asks.
+  ``--file <glob>`` and ``--function <name>`` limit it to a short run, which needs no ask. A
+  limited run proves a test written for a survivor, because a change that adds only tests touches
+  no function.
 
 Both forms test a snapshot commit of the caller's working tree (``snapshot_commit``): tracked
 edits, deletions and every untracked file that git does not ignore, in any folder. The run tests
@@ -43,6 +47,20 @@ one mutant after the other, so nothing can relink a binary under a test run. The
 outside the checkout (``scripts/mutation_runs.py``). The standing exclusions and the accepted
 survivors are in ``.config/mutation.toml`` of the checkout this script lives in
 (``scripts/mutation_config.py``).
+
+When a run ends, ``status`` names its end state:
+
+- Only a run that ends ``finished`` gives a full survivor list.
+- For any other end state (``stopped``, ``baseline failed``, ``failed``, ``died``), read
+  ``run.log``, fix the cause and start the run again. ``baseline failed`` means that the tree
+  fails its tests without a mutant.
+- Run each listed timeout again with ``start --file <its file>``, or with
+  ``start --all --file <its file>`` after a full run. Handle its result the same way.
+- Each survivor and each timeout gets a test that catches it or an ``[[accepted]]`` entry. The
+  work can be committed before the run ends. The tests and entries then go in a follow-up commit.
+
+Accept a survivor in ``.config/mutation.toml`` when no test can tell it apart (an equivalent
+mutant), or when a test of it costs more than it protects. Say which in the reason.
 
 Run standalone, ``python scripts/mutation.py`` takes the checkout of the working directory as the
 caller. Only ``build.py`` adds the lld linker variable, so set it yourself in that case.
@@ -198,7 +216,6 @@ def _cargo_mutants(config: MutationConfig, selection: list[str]) -> list[str]:
 
 
 def listing_command(config: MutationConfig, selection: list[str], output: Path | None = None) -> list[str]:
-    """``output`` is the folder whose ``mutants.out/`` holds the left-out list of an ``--iterate`` selection."""
     cmd = _cargo_mutants(config, selection)
     if output is not None:
         cmd += ["--output", str(output)]
@@ -254,7 +271,7 @@ def select_mutants(
 
 
 def _in_touched_function(mutant: Mutant, touched: list[Mutant]) -> bool:
-    """``--in-diff`` lists only the mutants whose own span touches a changed line; this widens each to its whole function."""
+    """``--in-diff`` selects only the mutants on a changed line; the changed form tests every mutant of a touched function."""
     if mutant.function:
         return any(t.function == mutant.function and t.file == mutant.file for t in touched)
     return any(t.name == mutant.name for t in touched)

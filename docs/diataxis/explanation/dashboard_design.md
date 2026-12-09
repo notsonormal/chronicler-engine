@@ -9,7 +9,7 @@ The dashboard takes its interaction model from SillyTavern, a chat front end for
 
 ## How the dashboard keeps the screen current
 
-The browser keeps no copy of engine data. The server renders all of it, and the page shows what the server rendered. Each section states one rule of this model, its reason and its cost. The Dashboard reference states the mechanism.
+The browser keeps no copy of engine data. The server renders all of it, and the page shows what the server rendered. Each section states one rule of this model, its reason and its cost. The Dashboard reference names the parts and states the invariants.
 
 ### One revision, one screen load
 
@@ -18,13 +18,13 @@ The engine has one revision. The page asks `GET /changes`, and when the revision
 The costs:
 
 - A move of the revision loads the whole visible tab, also when no visible part shows the change. The morph keeps each unchanged node, so the player sees nothing.
-- The server reads the parts one after the other. A load shows at least the revision that it names, and one Game. A story log from before a Narration can show beside a status display from after it. This lasts until the next ask. "No part lags" holds for each load as a lower bound, not as a snapshot.
+- The server reads the parts one after the other. A load shows at least the revision that it names, and one Game. A story log from before a Narration can show beside a status display from after it. This lasts until the next ask.
 
 ### A request answers only its outcome
 
 A request answers a status and the revision after its commit. Only a screen load writes a part, so each part has one writer and one shape. The page shows "Saved", closes a dialog or clears the Action input only when the screen shows the revision of the answer. The confirmation and the screen then agree. The cost is the ask and the load after each request.
 
-Three `POST` routes answer content: `/action/check` (the preview), `/connections/:id/test` and `/connections/test` (the Test result). The engine stores no result of these requests, so no load can show it. Each answers into a place outside every part.
+Two kinds of request answer with content: the text-check preview and the Test result of a connection. The engine stores no result of these requests, so no load can show it. Each answers into a place outside every part.
 
 ### Five outcomes
 
@@ -70,7 +70,7 @@ The cost is that the busy state of a request is CSS only. Assistive technology g
 
 The write ahead runs after the new text is on screen, and the Game stays busy until it ends. The player waits for nothing, so the write should be visible but not distracting. A muted line under the newest entry shows it where the player reads, and the status display shows it as it shows every step. Send keeps its label "Send", disabled, because the player is not waiting for a generation. The story log renders its story-changing controls disabled, because an enabled Retry under fresh text would only meet a busy refusal. The line follows the busy state like every other control, so it needs no record of its own.
 
-The cost is a second kind of element in the story log, beside the Message entries. The scripts of the log count only `.log-entry`, and the follow to the bottom watches the line as a case of its own.
+The cost is a second kind of element in the story log, beside the Message entries.
 
 ### A draft lives outside the screen
 
@@ -80,7 +80,7 @@ The inline Message edit is the one draft inside a part. The edit stays in the st
 
 - A load skips the entry in edit.
 - The edit lock and its click guard stop the controls that would change the story under the draft.
-- Its report slot is in `.edit-actions`, the one slot that is not in a form.
+- Its report slot is the one slot that is not in a form.
 - The Save hint reads the status display of another part.
 
 ### View state and tabs
