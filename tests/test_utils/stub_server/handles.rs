@@ -32,7 +32,6 @@ impl StubLifecycleHandle {
     }
 }
 
-/// The numbers of `GET /changes`, and what the page asked and loaded.
 #[derive(Clone)]
 pub struct StubChangesHandle {
     pub(super) state: Arc<StubState>,

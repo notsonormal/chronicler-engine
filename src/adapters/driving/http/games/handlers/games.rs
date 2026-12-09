@@ -111,8 +111,6 @@ fn persona_choices(state: &AppState) -> Vec<PersonaChoiceView> {
     .collect()
 }
 
-/// What every Game settings form reads: the preset libraries and the defaults of each
-/// Narrator Mode.
 fn presets_and_defaults(
     state: &AppState,
 ) -> Result<(PresetLibraries, GameSettingsDefaults), ApplicationError> {
@@ -145,7 +143,6 @@ fn game_settings_form(
     ))
 }
 
-/// `None` when no World exists, so the form has nothing to start from.
 fn new_game_form(
     state: &AppState,
     worlds: &[WorldCard],

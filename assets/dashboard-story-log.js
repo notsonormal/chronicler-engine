@@ -1,5 +1,3 @@
-// The story log: edit mode, its entry lock, what follows the swipe, retry, retrigger and delete requests, and the follow-new-entries scroll.
-
 const noticeClearTimers = new WeakMap();
 
 function scheduleNoticeClear(element, onClear, delayMs) {
@@ -178,7 +176,6 @@ function onMessageDeleted(event) {
 // A load morphs the log in place, so a new entry would land below the fold.
 const STORY_LOG_BOTTOM_SLACK_PX = 8;
 let storyLogSwapStart = null;
-// The log is at its end, and stays there while its content grows.
 let storyLogPinnedToBottom = false;
 let storyLogLastFollowPosition = null;
 

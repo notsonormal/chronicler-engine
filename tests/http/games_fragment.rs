@@ -172,7 +172,6 @@ fn option_of(options: &[OptionTag], id: &str) -> Option<OptionTag> {
     options.iter().find(|option| option.value == id).cloned()
 }
 
-/// The text of each element of that class, in document order.
 fn texts_of_class(html: &str, class: &str) -> Vec<String> {
     let marker = format!(r#"class="{class}""#);
     html.match_indices(&marker)

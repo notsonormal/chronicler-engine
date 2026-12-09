@@ -176,8 +176,6 @@ pub struct ModePresetBundle {
 pub struct ModePresetRegistry(pub Vec<ModePresetBundle>);
 
 impl ModePresetBundle {
-    /// `preset_type`'s id in this bundle. `None` for [`PresetType::Options`],
-    /// which has no bundle slot.
     pub fn slot(&self, preset_type: PresetType) -> Option<&str> {
         match preset_type {
             PresetType::System => Some(&self.system_prompt_preset_id),
@@ -594,7 +592,6 @@ impl Default for AppSettings {
 }
 
 impl AppSettings {
-    /// Options presets are mode-agnostic, so `mode` is ignored for [`PresetType::Options`].
     pub fn active_preset_id(&self, preset_type: PresetType, mode: NarratorMode) -> &str {
         if !preset_type.is_mode_tagged() {
             return &self.active_options_prompt_preset_id;
@@ -605,7 +602,6 @@ impl AppSettings {
             .unwrap_or_else(|| settings_defaults::default_preset_id(preset_type, mode))
     }
 
-    /// Options presets are mode-agnostic, so they write the settings-level default instead.
     pub fn set_active_preset(&mut self, preset_type: PresetType, mode: NarratorMode, id: String) {
         if !preset_type.is_mode_tagged() {
             self.active_options_prompt_preset_id = id;
@@ -649,7 +645,6 @@ impl AppSettings {
             .map_or(NARRATION_SLOT_FIELD, |slot| slot.field)
     }
 
-    /// An empty optional slot is no reference.
     pub fn check_connection_slots(&self) -> crate::error::Result<()> {
         for slot in &CONNECTION_SLOTS {
             self.connection_for(slot.preset_type)?;
@@ -657,8 +652,8 @@ impl AppSettings {
         Ok(())
     }
 
-    /// Removes the Connection `id`. Every refusal comes before the first change,
-    /// so a refused removal leaves the settings as they were.
+    /// Every refusal comes before the first change, so a refused removal leaves the
+    /// settings as they were.
     pub fn remove_connection(&mut self, id: &str) -> Result<(), RemoveConnectionError> {
         let Some(index) = self.connections.iter().position(|c| c.id == id) else {
             return Err(RemoveConnectionError::NotFound);

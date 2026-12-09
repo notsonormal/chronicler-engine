@@ -739,9 +739,8 @@ impl Job {
         Ok((preset, call))
     }
 
-    /// The Connection comes from the type of the call, not from `preset.preset_type`: a
-    /// Game stores one preset id for each type, and no check ties that id to a preset of
-    /// the same type.
+    /// The Connection comes from the type of the call, never from `preset.preset_type`:
+    /// no check ties a Game's stored preset id to a preset of the same type.
     fn call_plan(
         &self,
         settings: &AppSettings,

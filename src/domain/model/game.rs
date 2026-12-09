@@ -130,7 +130,6 @@ pub struct NewGame {
     pub persona_key: String,
     pub persona_name: String,
     pub name: String,
-    /// `None` derives the Display name from `name`.
     pub chosen_display_name: Option<DisplayName>,
     pub settings: GameSettings,
 }
