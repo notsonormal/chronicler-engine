@@ -312,3 +312,38 @@ Then the .world-description block is open, and its image is as wide as its text
 And the opening image is as wide as the text of its entry
 And the opening image is no taller than the height limit, and it keeps the shape of the picture
 ```
+
+#### Scenario 30.29: A picture that arrives after the swap leaves the log at its bottom
+
+```gherkin
+Given a story log whose content overflows its container
+And #story-log is scrolled to its bottom
+When a load appends a Message whose picture the browser is still fetching
+Then #story-log is scrolled to its bottom, and the picture has no height yet
+When the picture arrives and grows the log
+Then #story-log is scrolled to its bottom
+And the Message that holds the picture is in view
+```
+
+#### Scenario 30.30: A picture that arrives after the swap leaves a scrolled-up log alone
+
+```gherkin
+Given a story log whose content overflows its container
+And a load appended a Message whose picture the browser is still fetching
+And #story-log is scrolled away from its bottom
+When the picture arrives and grows the log
+Then #story-log keeps the scroll position it had
+And the picture stays below the fold
+```
+
+#### Scenario 30.31: A picture that arrives after the swap keeps an entry in edit where it is
+
+```gherkin
+Given a story log whose content overflows its container
+And a load appended a Message whose picture the browser is still fetching
+And an entry above that Message is in edit
+And #story-log is scrolled to its bottom
+When the picture arrives and grows the log
+Then #story-log keeps the scroll position it had
+And the entry is still in edit
+```

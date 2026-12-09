@@ -99,6 +99,8 @@ Each story-log entry is one Message. A swipe switch makes the target Swipe activ
 
 The World description shows above the opening Narration and is not a Message. Only author text shows an image: the World description and the opening Narration that the World made. The text of a model or a player never shows an image.
 
+A picture has no size until it loads, so the log grows after the load that rendered it. A log that is at its end stays at its end while the pictures of its Messages arrive. A player who scrolled up stays where they are, and an entry in edit owns the log's position.
+
 ## Management Panels
 
 The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messages.

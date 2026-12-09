@@ -229,6 +229,20 @@ impl StubStoryLogHandle {
         self.state.bump(&[ChangeKind::STORY, ChangeKind::GAMES]);
     }
 
+    /// The newest Message is one the World's author wrote, holding a picture that the
+    /// slow image route answers only after `release_slow_image`.
+    pub fn append_message_with_slow_image(&self) {
+        self.state
+            .slow_image_message
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        self.state.bump(&[ChangeKind::STORY, ChangeKind::GAMES]);
+    }
+
+    /// Frees one pending answer of the slow image route, which grows the story log.
+    pub fn release_slow_image(&self) {
+        self.state.slow_image_permits.add_permits(1);
+    }
+
     pub fn remove_newest(&self) {
         self.state
             .deleted

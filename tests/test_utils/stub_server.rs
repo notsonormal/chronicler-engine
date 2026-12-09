@@ -102,6 +102,11 @@ const NARRATIVE_TEXT: &str = "Welcome to the Test World, Test Player! This is a 
 /// A tall picture, so the height limit of a story image shows at any column width.
 const TALL_IMAGE: &str = "data/images/carla.png";
 const WIDE_IMAGE: &str = "data/images/death_flag/estate.png";
+/// A picture that the slow image route answers only when a check frees it: it reaches the
+/// page after the swap that rendered the Message holding it, so the log grows under the
+/// check's hands.
+const SLOW_IMAGE_ROUTE: &str = "/slow-image.png";
+const SLOW_IMAGE_FILE: &str = "data/images/test_headshot_2.png";
 
 fn story_log_html(
     entries: &[StoryRow],
@@ -470,6 +475,8 @@ struct StubState {
     newest_narration: std::sync::Mutex<Option<String>>,
     extra_oldest: std::sync::atomic::AtomicBool,
     author_images: std::sync::atomic::AtomicBool,
+    slow_image_message: std::sync::atomic::AtomicBool,
+    slow_image_permits: tokio::sync::Semaphore,
     save_succeeds: std::sync::atomic::AtomicBool,
     save_invalid: std::sync::atomic::AtomicBool,
     saved_texts: std::sync::Mutex<Vec<String>>,
@@ -639,6 +646,8 @@ impl StubServer {
             newest_narration: std::sync::Mutex::new(None),
             extra_oldest: std::sync::atomic::AtomicBool::new(false),
             author_images: std::sync::atomic::AtomicBool::new(false),
+            slow_image_message: std::sync::atomic::AtomicBool::new(false),
+            slow_image_permits: tokio::sync::Semaphore::new(0),
             save_succeeds: std::sync::atomic::AtomicBool::new(false),
             save_invalid: std::sync::atomic::AtomicBool::new(false),
             saved_texts: std::sync::Mutex::new(Vec::new()),
@@ -927,6 +936,7 @@ fn stub_router(state: Arc<StubState>) -> Router {
             "/fragment/games/:id/settings",
             get(game_settings_form_fragment),
         )
+        .route(SLOW_IMAGE_ROUTE, get(slow_image))
         .nest_service("/assets", tower_http::services::ServeDir::new("assets"))
         .nest_service("/data", tower_http::services::ServeDir::new("data"))
         .layer(axum::middleware::from_fn_with_state(
@@ -1085,6 +1095,21 @@ async fn story_log_fragment(State(state): State<Arc<StubState>>) -> Html<String>
     ))
 }
 
+/// Holds the picture back until a check frees it, so the check can read the log that has
+/// rendered the Message holding it but not grown by it yet.
+async fn slow_image(State(state): State<Arc<StubState>>) -> Response<Body> {
+    state
+        .slow_image_permits
+        .acquire()
+        .await
+        .expect("the slow image gate closed")
+        .forget();
+    let picture = tokio::fs::read(SLOW_IMAGE_FILE)
+        .await
+        .expect("the slow image file is readable");
+    ([(header::CONTENT_TYPE, "image/png")], picture).into_response()
+}
+
 fn story_entries(state: &StubState) -> Vec<StoryRow> {
     use std::sync::atomic::Ordering::SeqCst;
     let mut entries = if state.two_swipes.load(SeqCst) {
@@ -1100,6 +1125,9 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
     };
     if state.author_images.load(SeqCst) {
         show_an_image_in_the_opening(&mut entries);
+    }
+    if state.slow_image_message.load(SeqCst) {
+        entries.push(slow_image_message());
     }
     if let Some(text) = state
         .newest_narration
@@ -1124,6 +1152,19 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
 fn refuse_unless_last_message(state: &StubState, named: u64) -> Option<Response<Body>> {
     let last = story_entries(state).last().map(|entry| entry.id);
     (last != Some(named)).then(|| refused(RefusalKind::LastMessageChanged))
+}
+
+fn slow_image_message() -> StoryRow {
+    StoryRow {
+        id: 5,
+        text: format!(
+            "The newest Message holds a picture that the browser is still fetching.\n\n![The headshot]({SLOW_IMAGE_ROUTE})"
+        ),
+        message_type: MessageType::Narration,
+        timestamp: Utc.with_ymd_and_hms(2026, 1, 1, 19, 10, 0).unwrap(),
+        maker: Maker::WorldOpening,
+        ..default_story_row(MessageType::Narration)
+    }
 }
 
 fn show_an_image_in_the_opening(entries: &mut [StoryRow]) {
