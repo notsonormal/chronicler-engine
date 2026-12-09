@@ -1,7 +1,7 @@
 # Map: Game management
 
 Labels: wayfinder:map
-Status: open
+Status: closed
 
 ## Destination
 
@@ -73,17 +73,15 @@ _Changed 2026-12-08 (owner, [ticket 10](issues/10-decide-where-game-management-l
 - [Fix the settings dialog findings of the visual review](issues/12-fix-the-settings-dialog-findings-of-the-visual-review.md) — built: a disabled Save is dimmed, an open dialog follows the Autoplay run of its Game, and the action row stays in view (2026-12-08, branch `game-management`).
 - **The final `/impeccable critique` (2026-12-08, at `70806e6c`, two isolated agents, 24/40).** It no longer finds P1-2 or P2-1, so the Destination is met. Snapshot: `.impeccable/critique/2026-12-08T21-11-39Z__assets-index-html.md`. Its two P1 findings (Reset is an unlabelled icon; the Game settings are far from the story) and the generic Games list are questions of [Dashboard design's navigation ticket](../dashboard-design/issues/09-navigation.md). The 21/40 of the first review is not comparable (one context).
 - [Fix the findings of the final critique](issues/13-fix-the-findings-of-the-final-critique.md) — built: one reading measure, a hint under Narrator Mode, "Saved" on the Games row after a Save, placeholder contrast, "Game" in the Delete confirm (2026-12-08, branch `game-management`). The Games row findings went to Dashboard design's navigation ticket; the cycle field and the Narrator Mode explanation are one-off issue 70 on `main`.
+- **Merged into `main` (owner approved, 2026-12-09).** `game-management` was rebased on `main`, passed the full gate (269 guardrail, 943 integration, 49 browser tests) and merged by fast-forward at `05c8bc08`. The map is closed; its branch and worktrees are removed.
 
 ## Not yet specified
-
-- **The merge into `main`.** It waits on the owner's approval.
 
 - **Follow-ups from the branch review (2026-12-07).** Found in the end-to-end review of the branch, and deferred:
   - `Game` holds its Game settings as loose fields beside `GameSettings`, so the two shapes are kept in step by hand (`GameSettings::of_game`, `PresetSelection::of_game`, `Game::set_active_preset_id`). The fix makes them one field of `Game`, about 57 call sites. Do it together with one list of the Game settings columns for the `INSERT` and the `UPDATE` in `src/adapters/driven/storage/transaction.rs`.
   - **Game menu** is in product copy, but `CONTEXT.md` has no entry for it. [Ticket 10](issues/10-decide-where-game-management-lives.md) decides whether the menu stays, so it owns the entry. Closed 2026-12-08: the menu goes ([ticket 11](issues/11-remove-the-game-menu.md)), so no entry is needed.
   - The owner dropped the create without Game settings over HTTP: `POST /games` always takes the full Game settings, and only the auto-made Game at first start uses the World's defaults (owner, 2026-12-07; built in the review fixes).
 
-- **The final check.** A new `/impeccable critique` of the Game tab, once the last build ticket exists. The coordinator session runs it, starting its two isolated agents itself: a sub-agent cannot start sub-agents, so a delegated critique runs in one context and its score does not compare (retro, 2026-12-06; retro bucket ticket 99).
 
 ## Out of scope
 
