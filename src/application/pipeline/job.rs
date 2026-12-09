@@ -25,7 +25,7 @@ use crate::application::prompting::token_budget::{
 use crate::domain::model::agent::{
     AgentSettings, Cast, HookInput, Kind, StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
 };
-use crate::domain::model::game::{Game, GameId};
+use crate::domain::model::game::{Game, GameId, PresetSelection};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
     GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, Place,
@@ -288,11 +288,8 @@ impl Job {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let preset_type = order.generation.preset_type();
-        let (preset, call) = self.preset_and_plan(
-            &settings,
-            game.settings.presets.preset_id(preset_type),
-            preset_type,
-        )?;
+        let (preset, call) =
+            self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
         let load = self.load_narration(
             order,
             game.settings.narrative_perspective,
@@ -476,11 +473,8 @@ impl Job {
 
         let plan_the_cut = |next: NextCall| -> Result<ReservedCut, JobFailure> {
             let preset_type = next.preset_type();
-            let (preset, call) = self.preset_and_plan(
-                &settings,
-                game.settings.presets.preset_id(preset_type),
-                preset_type,
-            )?;
+            let (preset, call) =
+                self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
             let stand_in = next
                 .takes_a_new_input()
                 .then(|| NarrationLoad::stand_in_input(load.tail.last.id + 1));
@@ -727,13 +721,14 @@ impl Job {
         )
     }
 
-    /// The caller passes the preset id of the Game row it read, so one step reads one row.
+    /// The caller passes the presets of the Game row it read, so one step reads one row.
     fn preset_and_plan(
         &self,
         settings: &AppSettings,
-        preset_id: &str,
+        presets: &PresetSelection,
         preset_type: PresetType,
     ) -> Result<(PromptPreset, CallPlan), JobFailure> {
+        let preset_id = presets.preset_id(preset_type);
         let preset = Self::read(Record::Preset, self.presets.require_preset(preset_id))?;
         let call = self.call_plan(settings, preset_type, &preset)?;
         Ok((preset, call))
@@ -766,11 +761,8 @@ impl Job {
     fn hook_settings(&self, preset_type: PresetType) -> Result<AgentSettings, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-        let (preset, plan) = self.preset_and_plan(
-            &settings,
-            game.settings.presets.preset_id(preset_type),
-            preset_type,
-        )?;
+        let (preset, plan) =
+            self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
         Ok(AgentSettings {
             preset: Some(preset.assemble_text(&[], None)),
             call: plan.settings,

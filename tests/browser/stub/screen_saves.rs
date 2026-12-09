@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::game_settings::{NEW_GAME_IS_INTACT, OPEN_NEW_GAME, OPEN_RENAME};
+use super::game_settings::{open_new_game, NEW_GAME_IS_INTACT, OPEN_RENAME};
 use super::support::{
     eval_string, hold_screen_loads, CANCEL_DIALOG, open_section, recorded_requests,
     record_requests_to, release_screen_loads, start_current, wait_for_held_screen_load, StubRunner,
@@ -63,7 +63,7 @@ async fn check_a_save_that_the_screen_shows_late_does_not_close_another_dialog(
 
     page.keyboard().press("Escape", None).await.unwrap();
     wait_until_dialog_closed(&page, "Escape closes the dialog that says Saving…").await;
-    assert_eq!(eval_string(&page, OPEN_NEW_GAME).await, "");
+    assert_eq!(open_new_game(&page).await, "");
 
     release_screen_loads(&page).await;
     wait_for_screen_current(&page).await;

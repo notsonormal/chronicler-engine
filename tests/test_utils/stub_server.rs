@@ -473,6 +473,7 @@ struct StubState {
     dock_options_live: std::sync::atomic::AtomicBool,
     dock_options_alt: std::sync::atomic::AtomicBool,
     newest_narration: std::sync::Mutex<Option<String>>,
+    newest_addition: std::sync::Mutex<Option<String>>,
     extra_oldest: std::sync::atomic::AtomicBool,
     author_images: std::sync::atomic::AtomicBool,
     slow_image_opening: std::sync::atomic::AtomicBool,
@@ -644,6 +645,7 @@ impl StubServer {
             dock_options_live: std::sync::atomic::AtomicBool::new(true),
             dock_options_alt: std::sync::atomic::AtomicBool::new(false),
             newest_narration: std::sync::Mutex::new(None),
+            newest_addition: std::sync::Mutex::new(None),
             extra_oldest: std::sync::atomic::AtomicBool::new(false),
             author_images: std::sync::atomic::AtomicBool::new(false),
             slow_image_opening: std::sync::atomic::AtomicBool::new(false),
@@ -1123,6 +1125,16 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
     } else {
         default_story_log_entries()
     };
+    if let Some(addition) = state
+        .newest_addition
+        .lock()
+        .expect("stub addition lock poisoned")
+        .clone()
+    {
+        if let Some(newest) = entries.last_mut() {
+            newest.text = format!("{}\n\n{addition}", newest.text);
+        }
+    }
     if state.author_images.load(SeqCst) {
         show_an_image_in_the_opening(&mut entries);
     }

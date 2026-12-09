@@ -31,4 +31,4 @@ PRODUCT.md principle 3, "Ready for a stranger": a new player must understand eac
   - Novel: "You write what your Persona does and says. The narrator plays the World and every Character."
   - Interactive Fiction: "You type short Actions. The narrator turns them into what your Persona does and says."
   - Changed in the document review: a Persona is never a Character, and "command" is an avoided word for Action (`CONTEXT.md`).
-- The sentences live next to `NarratorMode::display_label` in `src/domain/model/settings.rs`, and `CONTEXT.md`'s Narrator Mode entry gains the same two meanings, so the glossary and the dialog agree.
+- The sentences live next to `NarratorMode::display_label` in `src/domain/model/settings.rs`, and `CONTEXT.md`'s Narrator Mode entry gives the meaning of each Mode. The glossary defines the term, and the dialog speaks to the player, so their words differ but their meanings agree.

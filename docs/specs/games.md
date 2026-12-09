@@ -470,8 +470,7 @@ Then the Persona select lists the Personas by name, ignoring letter case: "alpha
 Given a seeded World "Long World" whose description is several sentences long
 When the client GET /fragment/games/new
 Then the option of that World reads "Long World"
-And the option carries no title attribute, so the World's description shows no tooltip over the dialog
-And the option carries the description in its `data-description` attribute
+And no tooltip over the dialog holds the World's description
 ```
 
 ### Pages of saved Games

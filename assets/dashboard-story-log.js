@@ -233,10 +233,13 @@ function pinStoryLogToItsScrollPosition(evt) {
   const log = storyLogRoot();
   if (!log || evt.target !== log) return;
   // A write of a follow reports itself as a scroll event, and an image can grow the log
-  // before that event runs: the equality keeps the pin that the follow set. A player who
-  // comes back to the end pins it again, even when the log has not grown.
-  storyLogPinnedToBottom =
-    storyLogIsAtBottom(log) || log.scrollTop === storyLogLastFollowPosition;
+  // before that event runs: the equality keeps the pin that the follow set. It holds for
+  // that one event, so a player who later lands on the position of an old follow scrolls
+  // the log and does not pin it. A player who comes back to the end pins it again, even
+  // when the log has not grown.
+  const writesTheFollow = log.scrollTop === storyLogLastFollowPosition;
+  if (writesTheFollow) storyLogLastFollowPosition = null;
+  storyLogPinnedToBottom = storyLogIsAtBottom(log) || writesTheFollow;
 }
 
 // A picture of the World's author has no size until it loads, so the log grows after
@@ -269,11 +272,16 @@ document.addEventListener("screen:loaded", function (evt) {
   const log = storyLogRoot();
   if (!start || !log || !evt.detail.parts.includes("story-log")) return;
   if (editState !== null) return;
-  if (!start.atBottom) return;
   const addsEntry = storyLogEntryCount(log) > start.entries;
   const addsMemoryLine = !start.memoryLine && storyLogShowsMemoryLine(log);
-  if (!addsEntry && !addsMemoryLine) return;
-  followStoryLogBottom(log);
+  if (start.atBottom && (addsEntry || addsMemoryLine)) {
+    followStoryLogBottom(log);
+    return;
+  }
+  // A swipe, a saved edit or a retrigger loads a longer text into an entry that the log
+  // already holds, so no follow runs and the end of the log moves below the position the
+  // player reads. The pin of the follow before that load no longer holds.
+  storyLogPinnedToBottom = storyLogIsAtBottom(log);
 });
 
 document.addEventListener("screen:cleared", function () {

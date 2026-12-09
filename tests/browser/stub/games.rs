@@ -8,6 +8,7 @@ use super::support::{
     wait_for_held_screen_load, wait_until_focused, NOTICE,
 };
 use super::*;
+use super::game_settings::read_the_narrator_mode_description;
 use super::support::StubRunner;
 
 // [docs/specs/browser_games.md] SCENARIO: 27.3
@@ -293,7 +294,11 @@ async fn game_settings_form_state(page: &playwright_rs::Page) -> serde_json::Val
     serde_json::from_str(&text).unwrap_or_else(|_| panic!("the form state reads: {text}"))
 }
 
-async fn choose_in_game_settings_form(page: &playwright_rs::Page, name: &str, value: &str) {
+pub(super) async fn choose_in_game_settings_form(
+    page: &playwright_rs::Page,
+    name: &str,
+    value: &str,
+) {
     page.evaluate::<(String, String), ()>(
         r#"([name, value]) => {
             const select = document.querySelector('#edit-dialog .game-settings-form form').elements[name];
@@ -442,9 +447,9 @@ async fn check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_se
         "after Interactive Fiction",
     );
     assert_eq!(
-        read_the_narrator_mode_sentence(&page).await,
+        read_the_narrator_mode_description(&page).await.1,
         "You type short Actions. The narrator turns them into what your Persona does and says.",
-        "the paragraph under the Narrator Mode select reads the Interactive Fiction sentence"
+        "the paragraph under the Narrator Mode select reads the Interactive Fiction description"
     );
 
     choose_in_game_settings_form(&page, "narrator_mode", "novel").await;
@@ -462,22 +467,11 @@ async fn check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_se
         "after Novel again",
     );
     assert_eq!(
-        read_the_narrator_mode_sentence(&page).await,
+        read_the_narrator_mode_description(&page).await.1,
         "You write what your Persona does and says. The narrator plays the World and every Character.",
-        "the paragraph under the Narrator Mode select reads the Novel sentence again"
+        "the paragraph under the Narrator Mode select reads the Novel description again"
     );
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
-}
-
-async fn read_the_narrator_mode_sentence(page: &playwright_rs::Page) -> String {
-    eval_string(
-        page,
-        r#"() => {
-            const sentence = document.getElementById('game-settings-mode-description');
-            return sentence ? sentence.textContent.trim() : '';
-        }"#,
-    )
-    .await
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.16

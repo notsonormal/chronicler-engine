@@ -1013,6 +1013,172 @@ async fn check_the_first_load_picture_after_a_return_to_the_bottom_ends_at_the_l
     );
 }
 
+/// The log after a load grew the newest Message in the entry it holds. `followed` is the
+/// position that the follow of the first load wrote, which is no longer the end of the log.
+struct GrownLog {
+    followed_scroll_top: f64,
+    grown: StoryLogScroll,
+}
+
+/// Loads the first screen of a Game whose opening holds a picture that the browser still
+/// fetches, and then grows the newest Message's text with a load that adds no entry, so no
+/// follow moves the log.
+async fn load_a_log_that_grows_under_its_follow(
+    page: &playwright_rs::Page,
+    stub: &StubServer,
+) -> GrownLog {
+    let story = stub.story_log_handle();
+    let before = read_story_log_scroll(page).await;
+    assert!(
+        before.overflows,
+        "the canned log must overflow its container for the picture check"
+    );
+
+    story.show_a_slow_picture_in_the_opening();
+    load_the_first_screen_of_the_game(page).await;
+    wait_for_pending_slow_image(page).await;
+    wait_for_the_logs_bottom(page, "the first load must end at the log's bottom").await;
+    let followed = read_story_log_scroll(page).await;
+
+    story.append_to_newest(LONGER_LAST_ENTRY_TEXT);
+    load_screen_now(page).await;
+    let grown = read_story_log_scroll(page).await;
+    assert_eq!(
+        grown.entries, followed.entries,
+        "the load must add no entry, so no follow moves the log"
+    );
+    assert!(
+        grown.bottom_gap > 8.0,
+        "the load must grow the log past the position the player reads, gap {} px",
+        grown.bottom_gap
+    );
+    assert_eq!(
+        grown.scroll_top, followed.scroll_top,
+        "the load must leave the log where the player reads it"
+    );
+    GrownLog {
+        followed_scroll_top: followed.scroll_top,
+        grown,
+    }
+}
+
+/// Scrolls #story-log to a scroll position, past the frames that its scroll event needs.
+async fn scroll_story_log_to_position(page: &playwright_rs::Page, position: f64) {
+    page.evaluate::<f64, bool>(
+        r#"(position) => new Promise((resolve) => {
+            const log = document.getElementById('story-log');
+            log.scrollTop = position;
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
+        })"#,
+        Some(&position),
+    )
+    .await
+    .unwrap();
+}
+
+// A load that grows the log without adding an entry leaves no follow behind, so the pin of the
+// follow before it does not hold the new end of the log. A picture that arrives next stays
+// where the player reads.
+// [docs/specs/browser_story_log.md] SCENARIO: 30.33
+async fn check_the_picture_after_a_load_that_grows_the_last_entry_leaves_the_log_alone(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let GrownLog { grown, .. } = load_a_log_that_grows_under_its_follow(&page, &stub).await;
+
+    install_slow_image_load_recorder(&page).await;
+    stub.story_log_handle().release_slow_image();
+    let reading = wait_for_slow_image_load_reading(&page).await;
+    assert_eq!(
+        reading.scroll_top, grown.scroll_top,
+        "a picture must not move a log that a load grew past its end"
+    );
+    assert!(
+        !reading.picture_in_view,
+        "the picture that grew the log stays below the fold"
+    );
+
+    wait_two_frames(&page).await;
+    let after = read_slow_image(&page).await;
+    assert!(
+        after.height > 100.0,
+        "the picture must grow the log, height {} px",
+        after.height
+    );
+    assert_eq!(
+        after.scroll_top, grown.scroll_top,
+        "the log keeps its position after the picture's own event"
+    );
+    assert!(
+        after.bottom_gap > 8.0,
+        "the grown picture stays below the fold after the next frames, gap {} px",
+        after.bottom_gap
+    );
+}
+
+// The equality that keeps the pin of a follow's own write holds for that write alone. A player
+// who scrolls to the position of an old follow later does not pin the log there.
+// [docs/specs/browser_story_log.md] SCENARIO: 30.34
+async fn check_the_picture_after_a_scroll_to_the_position_of_an_old_follow_leaves_the_log_alone(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let GrownLog {
+        followed_scroll_top,
+        ..
+    } = load_a_log_that_grows_under_its_follow(&page, &stub).await;
+
+    scroll_story_log_to_position(&page, 0.0).await;
+    let top = read_story_log_scroll(&page).await;
+    assert_eq!(
+        top.scroll_top, 0.0,
+        "the test must scroll the log away from the position of the follow first"
+    );
+
+    scroll_story_log_to_position(&page, followed_scroll_top).await;
+    let scrolled = read_story_log_scroll(&page).await;
+    assert_eq!(
+        scrolled.scroll_top, followed_scroll_top,
+        "the test must scroll the log back to the position of the follow"
+    );
+    assert!(
+        scrolled.bottom_gap > 8.0,
+        "that position is no longer the end of the grown log, gap {} px",
+        scrolled.bottom_gap
+    );
+
+    install_slow_image_load_recorder(&page).await;
+    stub.story_log_handle().release_slow_image();
+    let reading = wait_for_slow_image_load_reading(&page).await;
+    assert_eq!(
+        reading.scroll_top, scrolled.scroll_top,
+        "a scroll to the position of an old follow must not pin the log there"
+    );
+
+    wait_two_frames(&page).await;
+    let after = read_slow_image(&page).await;
+    assert!(
+        after.height > 100.0,
+        "the picture must grow the log, height {} px",
+        after.height
+    );
+    assert_eq!(
+        after.scroll_top, scrolled.scroll_top,
+        "the log keeps its position after the picture's own event"
+    );
+    assert!(
+        after.bottom_gap > 8.0,
+        "the grown picture stays below the fold after the next frames, gap {} px",
+        after.bottom_gap
+    );
+}
+
+/// Lines that a load adds to the newest Message, so the log grows without a new entry.
+const LONGER_LAST_ENTRY_TEXT: &str = "The tavern door swings shut behind you, and the cold of \
+    the pass comes with it. The innkeeper looks up from the same clean spot on the bar and \
+    says nothing, and the card player folds his hand as though he had lost on purpose. Above \
+    the village the bell rings once more, and this time every lamp in the room leans with it.";
+
 #[tokio::test]
 async fn run_story_log_checks() {
     let mut runner = StubRunner::launch().await;
@@ -1092,6 +1258,18 @@ async fn run_story_log_checks() {
         .run(
             StubActionOutcome::Pending,
             check_the_first_load_picture_after_a_return_to_the_bottom_ends_at_the_logs_bottom,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_picture_after_a_load_that_grows_the_last_entry_leaves_the_log_alone,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_picture_after_a_scroll_to_the_position_of_an_old_follow_leaves_the_log_alone,
         )
         .await;
     runner.finish().await;

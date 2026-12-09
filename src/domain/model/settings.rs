@@ -56,7 +56,7 @@ impl NarratorMode {
     /// What the narrator does in this Mode, in the words of the Mode's system preset. The
     /// Game settings dialog shows it under the mode select, so the glossary and the dialog
     /// agree on the difference between the two Modes.
-    pub fn sentence(&self) -> &'static str {
+    pub fn description(&self) -> &'static str {
         match self {
             Self::Novel => {
                 "You write what your Persona does and says. The narrator plays the World and \

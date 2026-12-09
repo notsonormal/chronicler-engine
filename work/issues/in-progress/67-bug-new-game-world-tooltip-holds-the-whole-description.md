@@ -12,7 +12,7 @@ A tooltip is the wrong place for a description of any length. Since issue 63 the
 ## Done when
 
 - A World option in the New Game dialog shows no tooltip of the description. If the dialog needs a hint of the World, it is a short text that fits a tooltip, decided in the plan.
-- A tier-1 test (`tests/STRATEGY.md`) checks that the rendered option holds no description.
+- A tier-1 test (`tests/STRATEGY.md`) checks that the rendered option shows the World's name alone, and that no tooltip holds the description.
 
 ## Plan (coordinator, 2026-12-09)
 
