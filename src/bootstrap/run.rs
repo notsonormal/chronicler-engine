@@ -9,7 +9,7 @@ use crate::adapters::driving::http::ServerConfig;
 use crate::application::errors::ApplicationError;
 use crate::application::games::active::ActiveGame;
 use crate::application::games::catalogue::GameCatalogue;
-use crate::bootstrap::load::{seed_game_data, seed_settings};
+use crate::bootstrap::load::{read_seed_file, seed_game_data, seed_settings};
 use crate::bootstrap::wiring::{WiredApp, build_app_graph};
 use crate::domain::model::game::GameId;
 use crate::error::EngineError;
@@ -69,8 +69,7 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
         tracing::warn!("Failed to seed game data: {e}");
     }
 
-    // Fatal on a malformed seed file. Runs before any reader of the settings
-    // row, so the boot reads the seeded values.
+    // Runs before any reader of the settings row, so the boot reads the seeded values.
     seed_settings(&storage, &data_dir)?;
 
     let world_with_map = match storage.get_world(&args.world)? {
@@ -132,8 +131,6 @@ fn prepare_state(data: &PreparedData) -> crate::error::Result<StateResources> {
     let runtime = tokio::runtime::Runtime::new()
         .map_err(|e| EngineError::Io(format!("runtime_new {}: {e}", "tokio_runtime")))?;
 
-    // The Game's opening Narration and its Swipe state come from the create unit,
-    // so the boot reads no state and writes nothing.
     let wired = build_app_graph(Arc::clone(&data.storage), Some(data.active_game_id))?;
 
     Ok(StateResources { runtime, wired })
@@ -184,8 +181,6 @@ pub(crate) fn ensure_presets(
     Ok(())
 }
 
-/// The value of `key` in a preset seed: its default when absent or null, or `None`
-/// after a warning when it does not parse, so the caller skips the file.
 fn seed_field<T: serde::de::DeserializeOwned + Default>(
     seed: &serde_json::Value,
     key: &str,
@@ -217,10 +212,9 @@ fn process_preset_file(
     if path.extension().and_then(|s| s.to_str()) != Some("json") {
         return Ok(());
     }
-    let content = std::fs::read_to_string(path)?;
-    let seed: serde_json::Value = serde_json::from_str(&content).map_err(|e| {
-        crate::error::EngineError::Parse(format!("Invalid preset seed {}: {e}", path.display()))
-    })?;
+    let Some(seed) = read_seed_file::<serde_json::Value>(path) else {
+        return Ok(());
+    };
 
     // `allowed_modes` are user-owned from the first write, so a seed only sets
     // them at insert.
