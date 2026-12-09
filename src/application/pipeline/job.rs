@@ -25,7 +25,7 @@ use crate::application::prompting::token_budget::{
 use crate::domain::model::agent::{
     AgentSettings, Cast, HookInput, Kind, StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
 };
-use crate::domain::model::game::{Game, GameId};
+use crate::domain::model::game::{Game, GameId, GameSettings};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
     GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, Place,
@@ -34,7 +34,7 @@ use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
-use crate::domain::model::settings::{AppSettings, NarrativePerspective, NarrativeTense};
+use crate::domain::model::settings::AppSettings;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
@@ -207,9 +207,8 @@ impl Job {
         self.end(failure)
     }
 
-    /// The request's Input save runs after the room check, so an invalid room saves
-    /// no Input. Each step loads by id what it uses and returns its result; only
-    /// ids, texts and step results move between steps.
+    /// The room check runs before the request's Input save, so an invalid room
+    /// saves no Input.
     fn generate(
         &self,
         order: &GenerationOrder,
@@ -247,8 +246,7 @@ impl Job {
         })
     }
 
-    /// Every step goes through here, so a step cannot forget its status name. The
-    /// Options run belongs to no generation, so it names no kind.
+    /// The Options run belongs to no generation, so it names no kind.
     #[instrument(
         skip(self, run),
         fields(game = %self.writer.game(), job = self.writer.job_id(), kind = ?kind, step = ?step)
@@ -290,7 +288,7 @@ impl Job {
         let preset_type = order.generation.preset_type();
         let (preset, call) =
             self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
-        let load = self.load_narration(order, game.narrative_perspective, game.narrative_tense)?;
+        let load = self.load_narration(order, &GameSettings::of_game(&game))?;
         let planned = load.values(input);
 
         let reserved = self
@@ -329,8 +327,7 @@ impl Job {
     fn load_narration(
         &self,
         order: &GenerationOrder,
-        narrative_perspective: NarrativePerspective,
-        narrative_tense: NarrativeTense,
+        game_settings: &GameSettings,
     ) -> Result<NarrationLoad, JobFailure> {
         let bundle = self.world_bundle()?;
         let start = self.start_state(order)?;
@@ -347,8 +344,8 @@ impl Job {
         let memory_entries = self.memory_entries_before(before)?;
         Ok(NarrationLoad {
             world: bundle.world,
-            narrative_perspective,
-            narrative_tense,
+            narrative_perspective: game_settings.narrative_perspective,
+            narrative_tense: game_settings.narrative_tense,
             room,
             all_characters: bundle.characters.into_values().collect(),
             characters_present: start.scene.characters_present,
@@ -356,6 +353,7 @@ impl Job {
             history,
             tail,
             memory_entries,
+            authors_note: game_settings.authors_note.clone(),
         })
     }
 
@@ -461,11 +459,7 @@ impl Job {
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         // Every candidate places a new Message after the same Swipe, so one load serves
         // the plans of them all.
-        let load = self.load_narration(
-            &first.order_after(&tail),
-            game.narrative_perspective,
-            game.narrative_tense,
-        )?;
+        let load = self.load_narration(&first.order_after(&tail), &GameSettings::of_game(&game))?;
 
         let plan_the_cut = |next: NextCall| -> Result<ReservedCut, JobFailure> {
             let preset_type = next.preset_type();
@@ -763,6 +757,9 @@ impl Job {
             preset: Some(preset.assemble_text(&[], None)),
             call: plan.settings,
             option_count: preset.option_count,
+            authors_note: game.authors_note,
+            narrative_perspective: game.narrative_perspective,
+            narrative_tense: game.narrative_tense,
         })
     }
 }

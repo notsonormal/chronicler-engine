@@ -82,6 +82,7 @@ const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep::at(33, move_response_length_into_system_preset),
     MigrationStep::at(34, add_preset_parameters_and_option_count),
     MigrationStep::at(35, create_memory_entries),
+    MigrationStep::at(36, add_game_authors_note),
 ];
 
 const _: () = {
@@ -991,6 +992,17 @@ fn create_memory_entries(conn: &Connection) -> Result<(), EngineError> {
                 UNIQUE(swipe_id, position)
             )",
     )?;
+
+    Ok(())
+}
+
+fn add_game_authors_note(conn: &Connection) -> Result<(), EngineError> {
+    if !column_exists(conn, "games", "authors_note") {
+        exec(
+            conn,
+            "ALTER TABLE games ADD COLUMN authors_note TEXT NOT NULL DEFAULT ''",
+        )?;
+    }
 
     Ok(())
 }

@@ -123,19 +123,19 @@ And keyboard focus stays on the Next control
 #### Scenario 27.12: The Game settings dialog of the active Game shows its Game settings, and a Save writes each changed value
 
 ```gherkin
-Given an active Game whose Display name, Narrator Mode, Perspective, Tense, presets and "Generate options after each narration" each differ from the defaults of its World
+Given an active Game whose Display name, Narrator Mode, Perspective, Tense, presets, "Generate options after each narration" and Author's Note each differ from the defaults of its World
 And a System, a Quantifier, an Impersonate and an Options preset that are neither the Game's presets nor the presets of either Narrator Mode, each allowing both Narrator Modes
 When the client opens the Games tab and presses the Settings control of the active Game
 Then the edit dialog shows the Game settings form, titled "Game settings"
 And it shows the World and the Persona of the Game as text, with no World select and no Persona select
-And the Display name field, the Narrator Mode, Perspective and Tense selects and the "Generate options after each narration" checkbox show the Game's values
+And the Display name field, the Narrator Mode, Perspective and Tense selects, the "Generate options after each narration" checkbox and the Author's Note field show the Game's values
 And the "Advanced" section is closed, and its four preset selects show the Game's presets
-When the client types another Display name, chooses the other Narrator Mode, another Perspective and another Tense, switches "Generate options after each narration", opens "Advanced" and chooses the four presets
+When the client types another Display name, chooses the other Narrator Mode, another Perspective and another Tense, switches "Generate options after each narration", types another Author's Note of two lines, opens "Advanced" and chooses the four presets
 And the client presses Save
 Then the dialog is closed
 And the header shows the new Display name
 When the client presses the Settings control of the active Game again
-Then it shows the new Display name, Narrator Mode, Perspective, Tense, "Generate options after each narration" and the four chosen presets
+Then it shows the new Display name, Narrator Mode, Perspective, Tense, "Generate options after each narration", Author's Note and the four chosen presets
 ```
 
 #### Scenario 27.13: Start New Game makes the active Game with the typed name and the chosen Game settings
@@ -154,19 +154,20 @@ Then it shows the World and the Persona that the client chose
 And it shows the chosen Narrator Mode, Perspective, Tense, "Generate options after each narration" and the four chosen presets
 ```
 
-#### Scenario 27.14: A World change in the New Game dialog sets the Game settings to the defaults of the new World
+#### Scenario 27.14: A World change in the New Game dialog sets the defaults of the new World and keeps the typed Author's Note
 
 ```gherkin
 Given the New Game form is open, and the first World and a second World differ in Narrator Mode, Perspective, Tense, "Generate options after each narration" and the presets of their Narrator Mode
 And the Perspective of each World is not the default Perspective of its Narrator Mode
-And the client typed a Display name, chose the second Persona, and chose a Quantifier preset and an Options preset that are the default of neither World
+And the client typed a Display name and an Author's Note, chose the second Persona, and chose a Quantifier preset and an Options preset that are the default of neither World
 When the client chooses the second World
 Then the Narrator Mode, Perspective, Tense and "Generate options after each narration" fields show the defaults of the second World
 And the System, Quantifier and Impersonate selects show the presets of the second World's Narrator Mode, and the Options select shows the active Options preset
 And the System, Quantifier and Impersonate selects show only the presets that the second World's Narrator Mode allows
-And the Display name field and the Persona select keep the typed name and the chosen Persona
+And the Display name field, the Author's Note field and the Persona select keep the typed name, the typed note and the chosen Persona
 When the client chooses those two presets again, and then the first World
 Then each Game settings field shows the defaults of the first World
+And the Author's Note field keeps the typed note
 ```
 
 #### Scenario 27.15: A Narrator Mode change in the Game settings dialog switches the Mode presets, limits their lists and sets the default Perspective

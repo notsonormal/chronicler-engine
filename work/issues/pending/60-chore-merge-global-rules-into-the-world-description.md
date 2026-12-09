@@ -11,7 +11,7 @@ The name "rules" also puts the lines in the system message, beside the narrator'
 
 ## Decision (owner, 2026-12-06)
 
-Facts that are always true go into the World `description`, which renders in `<WorldLore>` (Layer 3). The `global_rules` field leaves the World. After this change, each kind of text has one clear place: the system preset holds the narrator's rules, the World holds the facts, and the Author's Note ([issue 59](59-feature-an-authors-note-for-each-game.md)) holds the change for one Game.
+Facts that are always true go into the World `description`, which renders in `<WorldLore>` (Layer 3). The `global_rules` field leaves the World. After this change, each kind of text has one clear place: the system preset holds the narrator's rules, the World holds the facts, and the Author's Note ([issue 59](../closed/59-feature-an-authors-note-for-each-game.md)) holds the change for one Game.
 
 A lorebook (entries that a keyword switches on, as SillyTavern's World Info) is out of scope. It is a separate feature for when the lore no longer fits in every prompt.
 

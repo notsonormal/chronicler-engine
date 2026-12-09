@@ -69,7 +69,7 @@ fn test_fresh_database_has_game_posture_columns() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 35);
+    assert_eq!(version, 36);
 }
 
 #[test]
@@ -204,7 +204,6 @@ fn test_v22_backfills_swipe_inputs_from_replay_blob_and_drops_column() {
             None,
         ),
         (None, 0, None, None),
-        // corrupt blob: degrades to plain
         (Some("{not json"), 0, None, None),
     ];
     for (idx, (blob, _, _, _)) in blobs.iter().enumerate() {
@@ -277,7 +276,7 @@ fn test_v22_is_noop_on_fresh_databases() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 35);
+    assert_eq!(version, 36);
 }
 
 #[test]
@@ -463,7 +462,7 @@ fn test_v28_deletes_saved_games_and_drops_the_snapshot_tables() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 35);
+    assert_eq!(version, 36);
 }
 
 #[test]
@@ -798,7 +797,7 @@ fn test_v34_adds_the_preset_parameters_and_option_count_and_keeps_the_rows() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 35);
+    assert_eq!(version, 36);
 }
 
 #[test]
@@ -816,7 +815,7 @@ fn test_v34_runs_over_a_database_that_already_has_the_columns() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 35);
+    assert_eq!(version, 36);
 }
 
 fn insert_game(conn: &Connection) {
@@ -876,7 +875,7 @@ fn test_v35_adds_the_memory_entries_table_and_keeps_the_stored_story() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 35);
+    assert_eq!(version, 36);
 }
 
 #[test]
@@ -890,7 +889,39 @@ fn test_v35_runs_over_a_database_that_already_has_the_table() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 35);
+    assert_eq!(version, 36);
+}
+
+#[test]
+fn test_v36_gives_a_saved_game_an_empty_authors_note() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, 35).unwrap();
+    insert_game(&conn);
+
+    run_migrations(&conn).unwrap();
+
+    let authors_note: String = conn
+        .query_row("SELECT authors_note FROM games", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(authors_note, "", "a saved Game has no Author's Note");
+    let version: i32 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 36);
+}
+
+#[test]
+fn test_v36_runs_over_a_database_that_already_has_the_column() {
+    let conn = Connection::open_in_memory().unwrap();
+    run_migrations(&conn).unwrap();
+    conn.pragma_update(None, "user_version", 35).unwrap();
+
+    run_migrations(&conn).unwrap();
+
+    let version: i32 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 36);
 }
 
 #[test]

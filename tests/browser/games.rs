@@ -51,6 +51,7 @@ struct FormValues<'a> {
     narrative_perspective: &'a str,
     narrative_tense: &'a str,
     options_always_on: bool,
+    authors_note: &'a str,
     presets: [&'a str; 4],
 }
 
@@ -70,6 +71,7 @@ const FILL_FORM: &str = r#"(values) => {
     choose('narrative_tense', values.narrative_tense);
     const toggle = form.elements.options_always_on;
     if (toggle.checked !== values.options_always_on) toggle.click(); // settle-guard-exempt: the checkbox carries no hx attribute.
+    form.elements.authors_note.value = values.authors_note;
     const advanced = form.querySelector('details.game-settings-advanced');
     if (!advanced.open) advanced.querySelector('summary').click(); // settle-guard-exempt: the summary carries no hx attribute.
     const names = ['system_preset_id', 'quantifier_preset_id', 'impersonate_preset_id', 'options_preset_id'];
@@ -91,6 +93,7 @@ const READ_FORM: &str = r#"() => {
         narrative_perspective: form.elements.narrative_perspective.value,
         narrative_tense: form.elements.narrative_tense.value,
         options_always_on: form.elements.options_always_on.checked,
+        authors_note: form.elements.authors_note.value,
         presets: ['system_preset_id', 'quantifier_preset_id', 'impersonate_preset_id', 'options_preset_id'].map(label),
     });
 }"#;
@@ -196,6 +199,7 @@ const WORLD_DEFAULTS: &str = r#"(world_key) => {
         narrative_perspective: settings.narrative_perspective,
         narrative_tense: settings.narrative_tense,
         options_always_on: settings.options_always_on === 'true',
+        authors_note: settings.authors_note ?? '',
         presets: ['system_preset_id', 'quantifier_preset_id', 'impersonate_preset_id', 'options_preset_id']
             .map(name_of),
     });
@@ -227,8 +231,6 @@ async fn world_defaults_of(page: &playwright_rs::Page, world_key: &str) -> serde
     defaults
 }
 
-/// Every Game setting of `chosen` differs from the default of `world`, so a Game that the engine
-/// stamped with a World default cannot pass for a Game that carries the chosen value.
 fn assert_differs_from_the_world_defaults(
     chosen: &FormValues<'_>,
     world: &serde_json::Value,
@@ -260,13 +262,13 @@ async fn test_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes
             let world = world_defaults_of(&page, TEST_WORLD).await;
             cancel_dialog(&page).await;
 
-            // A first Save moves the Game away from the defaults of its World.
             let first = FormValues {
                 display_name: "The First Road",
                 narrator_mode: "interactive_fiction",
                 narrative_perspective: "second",
                 narrative_tense: "present",
                 options_always_on: true,
+                authors_note: "Cyberpunk Lord of the Rings.",
                 presets: ["First System", "First Quantifier", "First Impersonate", "First Options"],
             };
             assert_differs_from_the_world_defaults(
@@ -277,6 +279,7 @@ async fn test_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes
                     "narrative_perspective",
                     "narrative_tense",
                     "options_always_on",
+                    "authors_note",
                     "presets",
                 ],
             );
@@ -315,6 +318,7 @@ async fn test_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes
                 narrative_perspective: "second",
                 narrative_tense: "past",
                 options_always_on: false,
+                authors_note: "Harry Potter with guns.\nNobody in this world can lie.",
                 presets: ["Second System", "Second Quantifier", "Second Impersonate", "Second Options"],
             };
             fill_form(&page, &second).await;
@@ -381,6 +385,7 @@ async fn test_start_new_game_makes_the_active_game_with_the_typed_name_and_the_c
                 narrative_perspective: "third",
                 narrative_tense: "present",
                 options_always_on: true,
+                authors_note: "",
                 presets: ["Chosen System", "Chosen Quantifier", "Chosen Impersonate", "Chosen Options"],
             };
             assert_ne!(

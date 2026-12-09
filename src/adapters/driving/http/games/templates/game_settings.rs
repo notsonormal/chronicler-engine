@@ -11,9 +11,8 @@ use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::world::WorldCard;
 
-/// One option of a preset select. `modes` names the Narrator Modes that the preset allows,
-/// and the dialog script hides the option under any other Narrator Mode unless it is
-/// selected.
+/// `modes` names the Narrator Modes that the preset allows; the dialog script hides the
+/// option under any other Narrator Mode unless it is selected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PresetOptionView {
     pub value: String,
@@ -24,8 +23,7 @@ pub struct PresetOptionView {
 }
 
 impl PresetOptionView {
-    /// The options of a System, Quantifier or Impersonate select. Every preset is listed,
-    /// and a preset that `mode` does not allow is hidden unless it is selected, so the form
+    /// A preset that `mode` does not allow is hidden unless it is selected, so the form
     /// never drops the Game's own choice.
     pub fn mode_tagged(
         presets: &[PromptPreset],
@@ -62,8 +60,8 @@ impl PresetOptionView {
         Self::with_missing_first(options, selected_id, "")
     }
 
-    /// A selected id that no preset has comes first, as "(missing) {id}", so the form
-    /// never sends an empty preset.
+    /// A selected id that no preset has still renders, so the form never sends an empty
+    /// preset.
     fn with_missing_first(mut options: Vec<Self>, selected_id: &str, modes: &str) -> Vec<Self> {
         if !options.iter().any(|option| option.selected) {
             options.insert(
@@ -103,6 +101,7 @@ struct GameSettingsFieldsView {
     perspective_options: Vec<SelectOptionView>,
     tense_options: Vec<SelectOptionView>,
     options_always_on: bool,
+    authors_note: String,
     system_options: Vec<PresetOptionView>,
     quantifier_options: Vec<PresetOptionView>,
     impersonate_options: Vec<PresetOptionView>,
@@ -118,6 +117,7 @@ impl GameSettingsFieldsView {
             perspective_options: SelectOptionView::perspectives(settings.narrative_perspective),
             tense_options: SelectOptionView::tenses(settings.narrative_tense),
             options_always_on: settings.options_always_on,
+            authors_note: settings.authors_note.clone(),
             system_options: PresetOptionView::mode_tagged(
                 &libraries.system,
                 mode,
@@ -264,6 +264,12 @@ pub enum GameSettingsFormKind {
         </div>
         <div class="game-settings-check">
             <label class="checkbox-label"><input type="checkbox" id="game-settings-options-always-on" name="options_always_on" value="true"{% if fields.options_always_on %} checked{% endif %}> Generate options after each narration</label>
+        </div>
+        <div class="form-group">
+            <label for="game-settings-authors-note">Author's Note</label>
+            <textarea id="game-settings-authors-note" name="authors_note" rows="4" aria-describedby="game-settings-authors-note-hint">
+{{ fields.authors_note }}</textarea>
+            <p class="game-settings-hint" id="game-settings-authors-note-hint">The narrator and the Options read this text near the end of every prompt, until you change it.</p>
         </div>
         <details class="game-settings-advanced">
             <summary>Advanced: prompt presets</summary>

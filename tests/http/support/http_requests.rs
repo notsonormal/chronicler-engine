@@ -144,6 +144,15 @@ pub async fn post_action(app: &axum::Router, command: &str) -> axum::response::R
     .await
 }
 
+/// Sends the Action and waits for its Job to settle.
+pub async fn act(app: &axum::Router, state: &AppState, command: &str) {
+    assert!(post_action(app, command).await.status().is_success());
+    assert!(
+        wait_settled(state, 5000).await,
+        "the Job of {command} should settle"
+    );
+}
+
 pub async fn post_action_check(
     app: &axum::Router,
     command: &str,

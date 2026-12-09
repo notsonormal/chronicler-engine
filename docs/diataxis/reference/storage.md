@@ -33,7 +33,7 @@ The lock order is the `ActiveGame` mutex, then the guard of `GameWriter`, then t
 
 | Record | Holds | Lives in |
 |---|---|---|
-| Game | The World, the Persona, the prompt presets, the always-on toggle, the names, and the **failure line** | `games` |
+| Game | The World, the Persona, the Game settings, the names, and the **failure line** | `games` |
 | Message | The place in the story, its kind (typed Input, Impersonate Input, Narration or event Narration) and the active Swipe. An event Narration also holds its event record. | `messages` |
 | Swipe | The text, the stored inputs of its generation, the maker and the **Swipe state** | `message_swipes` |
 | Memory entry | One scene of the Messages that left the history. It belongs to the Swipe whose Job wrote it. | `memory_entries` |

@@ -9,6 +9,7 @@ use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::memory_entry::MemoryEntry;
+use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::Step;
 use crate::domain::model::state::message_types::StoryRow;
 
@@ -117,14 +118,11 @@ impl Cast {
         &self.persona_name
     }
 
-    /// The names of the Characters in id order, as their sheets write them.
     pub fn character_names(&self) -> &[String] {
         &self.character_names
     }
 }
 
-/// What one writer call gets: the Messages that leave, the cast, and the last scene
-/// entry written before them.
 pub struct StoryMemoryHookInput<'a> {
     /// Read for the story time and the place only.
     pub previous_entry: Option<&'a MemoryEntry>,
@@ -171,6 +169,11 @@ pub struct AgentSettings {
     pub preset: Option<String>,
     pub call: CallSettings,
     pub option_count: Option<u32>,
+    /// The Game's Author's Note. Only the Options Agent shows it.
+    pub authors_note: String,
+    /// The Game's Perspective and Tense, for the template variables of the Options call.
+    pub narrative_perspective: NarrativePerspective,
+    pub narrative_tense: NarrativeTense,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

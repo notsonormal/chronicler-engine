@@ -54,9 +54,8 @@ The Quantifier and the story memory writer are state writers. When a state write
 
 An Agent reads values, never storage: the input of its hook and the settings of its call. The
 step that calls the hook owns every read and write, so an Agent writes no game
-record. The `AgentSettings` give the preset text, the call settings and the Options
-count. The calling step fills them from the preset of the Game and the Connection of
-the hook's slot. The instructions of the story memory writer are code, so it gets no preset.
+record. The calling step fills the `AgentSettings` from the Game, its
+preset and the Connection of the hook's slot. The instructions of the story memory writer are code, so it gets no preset.
 
 ## Per-Agent Connections
 
@@ -71,6 +70,10 @@ Options are pre-written Actions that the engine offers while a Game is idle.
 The offered set of the Options agent lives in the Game's dock record, apart from
 the story. "Generate options after each narration" is a setting of the Game. A create
 copies it from the World, and a reset keeps it. One agent and one offered set serve both narrator modes.
+
+Of the three Agents, only the Options agent shows the Author's Note. In the user prompt of
+the Options call, the `<AuthorsNote>` block follows the Room, the Characters present and
+the recent history. The question that asks for the Options comes after it.
 
 ## Answer shapes
 

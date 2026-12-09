@@ -35,4 +35,4 @@ Two slash commands steer one generation. `/guide` (a Guided Generation) steers w
 
 ## Prompt Rules of a Generation
 
-The narrator owns the prompt rules of each kind of generation. The Job loads the values of one narration and gives them to the narrator with the generation. The narrator then makes the Layer 7 text, sets the guide and the Impersonate flag, and names the role whose health the call feeds. That role is the Trigger for an event Narration and the narrator for every other kind. The narrator works from the values that it is given.
+The narrator owns the prompt rules of each kind of generation. The Job loads the values of one narration and gives them to the narrator with the generation. The narrator then makes the `<PlayerInput>` text, sets the guide and the Impersonate flag, and names the role whose health the call feeds. That role is the Trigger for an event Narration and the narrator for every other kind. The narrator works from the values that it is given.

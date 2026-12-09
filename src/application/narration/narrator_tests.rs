@@ -1,5 +1,3 @@
-// The prompt itself is tested in `prompting/`.
-
 use std::sync::Arc;
 
 use crate::application::narration::{NarrationValues, Narrated, Narrator};
@@ -128,6 +126,7 @@ impl Fixture {
                 input,
                 tail: &self.tail,
                 memory_entries: MemoryEntries::none(),
+                authors_note: "",
             },
         }
     }

@@ -213,6 +213,7 @@ pub(super) fn stub_game_settings() -> GameSettings {
             "options_two".to_string(),
         ),
         options_always_on: true,
+        authors_note: String::new(),
     }
 }
 

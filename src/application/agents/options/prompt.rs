@@ -2,6 +2,7 @@
 
 use crate::domain::model::template::TemplateVars;
 use crate::application::agents::options::types::OptionsPromptContext;
+use crate::application::prompting::builders::sections::render_authors_note;
 
 /// Used when the active options preset is unreadable so the agent still
 /// produces parseable output instead of a bare scene dump.
@@ -23,6 +24,10 @@ impl<'a> OptionsPromptBuilder<'a> {
     // jscpd:ignore-start only the shape matches: each Agent has its own system prompt and its own question
     pub fn build(&self) -> (String, String) {
         let vars = TemplateVars::from_persona(self.context.room_context.persona)
+            .with_perspective_and_tense(
+                self.context.narrative_perspective,
+                self.context.narrative_tense,
+            )
             .with_option_count(self.context.option_count);
         (
             self.build_system_prompt(&vars),
@@ -43,6 +48,11 @@ impl<'a> OptionsPromptBuilder<'a> {
 
     fn build_user_prompt(&self, vars: &TemplateVars) -> String {
         let mut prompt = self.context.room_context.render("CharactersPresent", vars);
+        let authors_note = render_authors_note(self.context.authors_note, vars);
+        if !authors_note.is_empty() {
+            prompt.push_str(&authors_note);
+            prompt.push('\n');
+        }
 
         prompt.push_str(&format!(
             "Based on the scene above, respond with options in the format the system \

@@ -41,6 +41,7 @@ pub struct NarrationValues<'a> {
     pub input: Option<&'a str>,
     pub tail: &'a Tail,
     pub memory_entries: &'a MemoryEntries,
+    pub authors_note: &'a str,
 }
 
 /// The reserved cut, the story memory writer calls and the narrator call of one step must
@@ -56,6 +57,7 @@ pub struct NarrationLoad {
     pub history: Vec<StoryRow>,
     pub tail: Tail,
     pub memory_entries: MemoryEntries,
+    pub authors_note: String,
 }
 
 impl NarrationLoad {
@@ -74,6 +76,7 @@ impl NarrationLoad {
             input,
             tail: &self.tail,
             memory_entries: &self.memory_entries,
+            authors_note: &self.authors_note,
         }
     }
 
@@ -234,7 +237,8 @@ impl Narrator {
             user_message,
             values.history,
         )
-        .with_memory_entries(values.memory_entries);
+        .with_memory_entries(values.memory_entries)
+        .with_authors_note(values.authors_note);
         match generation {
             Generation::Impersonate { .. } => context.with_impersonate(true),
             Generation::Narration { guide } => context.with_guide(guide.clone()),

@@ -278,6 +278,7 @@ const GAME_SETTINGS_FORM_STATE: &str = r#"() => {
         narrative_perspective: value('narrative_perspective'),
         narrative_tense: value('narrative_tense'),
         options_always_on: value('options_always_on'),
+        authors_note: value('authors_note'),
         system_preset_id: value('system_preset_id'),
         quantifier_preset_id: value('quantifier_preset_id'),
         impersonate_preset_id: value('impersonate_preset_id'),
@@ -315,7 +316,6 @@ async fn open_game_settings_dialog(page: &playwright_rs::Page, opener: &str) {
     );
 }
 
-/// The Game settings of each World of the stub server, as the dialog shows them.
 fn world_defaults(world: &str) -> serde_json::Value {
     match world {
         "test" => serde_json::json!({
@@ -355,7 +355,7 @@ fn assert_shows(state: &serde_json::Value, expected: &serde_json::Value, when: &
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.14
-async fn check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_new_world(
+async fn check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_new_world_and_keeps_the_typed_note(
     page: playwright_rs::Page,
     _stub: StubServer,
 ) {
@@ -370,6 +370,7 @@ async fn check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_ne
         r#"() => {
             const form = document.querySelector('#edit-dialog .game-settings-form form');
             form.elements.display_name.value = 'A typed name';
+            form.elements.authors_note.value = 'A typed note';
             form.elements.persona_key.value = 'test_player';
             form.elements.persona_key.dispatchEvent(new Event('change', { bubbles: true }));
         }"#,
@@ -392,14 +393,23 @@ async fn check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_ne
         state["persona_key"], "test_player",
         "the chosen Persona stays"
     );
+    assert_eq!(
+        state["authors_note"], "A typed note",
+        "the typed Author's Note stays"
+    );
 
     choose_in_game_settings_form(&page, "quantifier_preset_id", "quantifier_both").await;
     choose_in_game_settings_form(&page, "options_preset_id", "options_two").await;
     choose_in_game_settings_form(&page, "world_key", "redmist_estate").await;
+    let state = game_settings_form_state(&page).await;
     assert_shows(
-        &game_settings_form_state(&page).await,
+        &state,
         &world_defaults("redmist_estate"),
         "after the first World again",
+    );
+    assert_eq!(
+        state["authors_note"], "A typed note",
+        "the typed Author's Note stays after the first World again"
     );
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
 }
@@ -589,7 +599,7 @@ async fn run_games_checks() {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_new_world,
+            check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_new_world_and_keeps_the_typed_note,
         )
         .await;
     runner

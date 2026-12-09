@@ -47,6 +47,16 @@ The `<writing_style>` and `<output_format>` sections come after the story data a
 
 An empty block near the end of the prompt reads as an empty instruction at the point where the model starts to write. So `<PlayerInput>` and the Guide render only when they have content. `<PlayerInput>` also stays out when the last history entry is that Input, so the model does not read the Input twice. A data block states a fact in place of an empty body. A card list says that it has no Character. The history says that the story has no history yet.
 
+## The Author's Note after the cards
+
+The Author's Note can change the common sense of the World for one Game, for example "nobody in this world can lie". The full Character cards describe each Character as in the original World. So the note must outweigh the cards. The note stands after `<CharactersPresent>` and before `<writing_style>`, in the last user message. Recency gives it more weight than the cards above it. In the system message, the same note would carry less weight than the cards near the end.
+
+SillyTavern puts its Author's Note inside the history by default, at a depth of some messages from the end. The engine chose one fixed place after the history instead. A note inside the history moves to a newer message on each call, so the provider cache would end at it. After the history, the note stands in the part of the prompt that changes on every call, so it costs no cache.
+
+The history space counts the note, because every narrator call shows it. So a change of its length can move the history start once. Edits are rare, so the cache misses once at an edit.
+
+The note is the player's own configuration, like a preset. So it renders template variables, and `sanitize_for_prompt` does not filter it.
+
 ## Content labels
 
 Each tag names the content of its region, so an author has an edit handle for each section. To change one aspect, an author edits the section that holds it, and the structure around it stays the same.

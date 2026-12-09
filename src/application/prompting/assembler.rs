@@ -17,8 +17,9 @@ use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
 };
 use crate::application::prompting::builders::sections::{
-    build_post_history_prompt, build_system_prompt, render_known_character_entry,
-    render_present_relationships, sanitize_for_prompt, LAYER_SEPARATOR,
+    build_post_history_prompt, build_system_prompt, render_authors_note,
+    render_known_character_entry, render_non_blank_layer, render_present_relationships,
+    sanitize_for_prompt, LAYER_SEPARATOR,
 };
 use crate::application::prompting::builders::story_memory::{render_story_memory_layer, MemorySpace};
 use crate::application::prompting::types::CharacterContext;
@@ -49,6 +50,7 @@ pub struct PromptContext<'a> {
     pub impersonate: bool,
     /// Oldest first.
     pub memory_entries: &'a MemoryEntries,
+    pub authors_note: &'a str,
 }
 
 #[derive(Default)]
@@ -102,12 +104,10 @@ impl PromptAssembler {
         preset: &PromptPreset,
         global_rules: &[String],
     ) -> LayerRenderer<'a> {
-        let mut template_vars = context.template_vars.clone();
-        Self::apply_posture(
-            &mut template_vars,
-            context.narrative_perspective,
-            context.narrative_tense,
-        );
+        let template_vars = context
+            .template_vars
+            .clone()
+            .with_perspective_and_tense(context.narrative_perspective, context.narrative_tense);
 
         let system_prompt = build_system_prompt(preset, global_rules, &template_vars);
         let post_history_prompt = build_post_history_prompt(preset, &template_vars);
@@ -125,17 +125,8 @@ impl PromptAssembler {
             guide: context.guide.as_deref(),
             impersonate: context.impersonate,
             memory_entries: context.memory_entries,
+            authors_note: context.authors_note,
         }
-    }
-
-    /// Sole writer of the narrative-voice template vars.
-    fn apply_posture(
-        template_vars: &mut TemplateVars,
-        perspective: NarrativePerspective,
-        tense: NarrativeTense,
-    ) {
-        template_vars.narrative_perspective = perspective.as_str().to_string();
-        template_vars.narrative_tense = tense.as_str().to_string();
     }
 }
 
@@ -164,11 +155,17 @@ impl<'a> PromptContext<'a> {
             guide: None,
             impersonate: false,
             memory_entries: MemoryEntries::none(),
+            authors_note: "",
         }
     }
 
     pub fn with_memory_entries(mut self, memory_entries: &'a MemoryEntries) -> Self {
         self.memory_entries = memory_entries;
+        self
+    }
+
+    pub fn with_authors_note(mut self, authors_note: &'a str) -> Self {
+        self.authors_note = authors_note;
         self
     }
 
@@ -199,6 +196,7 @@ struct LayerRenderer<'a> {
     guide: Option<&'a str>,
     impersonate: bool,
     memory_entries: &'a MemoryEntries,
+    authors_note: &'a str,
 }
 
 const HISTORY_OPEN: &str = "<ConversationHistory>\n";
@@ -383,6 +381,7 @@ impl<'a> LayerRenderer<'a> {
         vec![
             self.render_game_state_layer(),
             self.render_characters_present_layer(),
+            self.render_authors_note_layer(),
             self.post_history_prompt.clone(),
         ]
     }
@@ -516,6 +515,10 @@ impl<'a> LayerRenderer<'a> {
         output
     }
 
+    fn render_authors_note_layer(&self) -> String {
+        render_authors_note(self.authors_note, &self.template_vars)
+    }
+
     fn render_persona_layer(&self) -> String {
         if self.impersonate {
             return String::new();
@@ -570,19 +573,11 @@ impl<'a> LayerRenderer<'a> {
 
     fn render_user_layer(&self) -> String {
         let sanitized = sanitize_for_prompt(self.user_message);
-        Self::render_non_blank_layer("<PlayerInput>", "", &sanitized, "</PlayerInput>")
-    }
-
-    /// An empty tagged block reads to the model as an empty instruction.
-    fn render_non_blank_layer(open: &str, lead: &str, body: &str, close: &str) -> String {
-        if body.trim().is_empty() {
-            return String::new();
-        }
-        format!("{open}\n{lead}{body}\n{close}\n")
+        render_non_blank_layer("<PlayerInput>", "", &sanitized, "</PlayerInput>")
     }
 
     fn render_guide_layer(&self) -> String {
-        Self::render_non_blank_layer(
+        render_non_blank_layer(
             "<Guide>",
             "Take the following into special consideration for your next message: ",
             self.guide.unwrap_or_default().trim(),

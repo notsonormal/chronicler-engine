@@ -60,6 +60,21 @@ pub(crate) fn build_system_prompt(
         .join("\n\n")
 }
 
+/// An empty tagged block reads to the model as an empty instruction.
+pub(crate) fn render_non_blank_layer(open: &str, lead: &str, body: &str, close: &str) -> String {
+    if body.trim().is_empty() {
+        return String::new();
+    }
+    format!("{open}\n{lead}{body}\n{close}\n")
+}
+
+/// The narrator calls and the Options call show the same block. The player writes the note
+/// as configuration, like a preset, so it renders template variables and is not sanitized.
+pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> String {
+    let note = vars.render(authors_note);
+    render_non_blank_layer("<AuthorsNote>", "", note.trim(), "</AuthorsNote>")
+}
+
 pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVars) -> String {
     preset
         .render_field_parts(&[], Some(vars))
@@ -70,9 +85,7 @@ pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVa
         .join("\n\n")
 }
 
-/// The text of one memory entry in the prompt: its Message range, its place in the story
-/// and who took part, then what happened. The memory entries block and the writer prompt
-/// share it.
+/// The memory entries block and the writer prompt share this text.
 pub(crate) fn render_memory_entry(entry: &MemoryEntry) -> String {
     let took_part = if entry.took_part.is_empty() {
         "nobody of the cast".to_string()

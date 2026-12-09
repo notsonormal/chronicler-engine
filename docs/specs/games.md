@@ -7,6 +7,7 @@ Endpoints:
 - `POST /games/:id/switch`
 - `POST /games/:id/settings`
 - `POST /games/:id/delete`
+- `POST /action`
 
 ## Scenarios
 
@@ -47,7 +48,7 @@ And the response body mentions "Persona not found"
 ```gherkin
 Given a seeded World in Novel mode with perspective "second", tense "past" and "Generate options after each narration" off
 And a System, a Quantifier, an Impersonate and an Options preset that are neither the presets of either Narrator Mode nor the active Options preset, each allowing Interactive Fiction
-When the client POST /games with that World, a valid persona, display_name="  The Long Road  ", narrator_mode="interactive_fiction", narrative_perspective="third", narrative_tense="present", those four presets and options_always_on="true"
+When the client POST /games with that World, a valid persona, display_name="  The Long Road  ", narrator_mode="interactive_fiction", narrative_perspective="third", narrative_tense="present", those four presets, options_always_on="true" and authors_note="Nobody in this world can lie."
 Then the response status is "200 OK"
 And the response body is empty
 And the new Game is the active Game
@@ -55,6 +56,7 @@ And its Display name is "The Long Road"
 And its Narrator Mode is Interactive Fiction, its Perspective "third" and its Tense "present"
 And its four active presets are the four chosen presets
 And its "Generate options after each narration" setting is on
+And its Author's Note is "Nobody in this world can lie."
 ```
 
 #### Scenario 17.7: A create with an empty Display name gets the name generated from its stable name
@@ -208,9 +210,9 @@ Then the status display answers Ready
 #### Scenario 20.62: A Save of the Game settings writes the Display name and every Game setting and answers nothing
 
 ```gherkin
-Given an active Game in Novel mode with perspective "third", which is the perspective of its World, tense "past", the presets of the Novel mode and "Generate options after each narration" off
+Given an active Game in Novel mode with perspective "third", which is the perspective of its World, tense "past", the presets of the Novel mode, "Generate options after each narration" off and no Author's Note
 And a System, a Quantifier, an Impersonate and an Options preset that are neither the Game's presets nor the presets of either Narrator Mode nor the active Options preset, each allowing Interactive Fiction
-When the client POST /games/{game_id}/settings with display_name="  Night Watch  ", narrator_mode="interactive_fiction", narrative_perspective="second", narrative_tense="present", those four presets and options_always_on="true"
+When the client POST /games/{game_id}/settings with display_name="  Night Watch  ", narrator_mode="interactive_fiction", narrative_perspective="second", narrative_tense="present", those four presets, options_always_on="true" and authors_note="Harry Potter with guns."
 Then the response status is "200 OK"
 And the response body is empty
 And the response has no "HX-Refresh" header
@@ -218,6 +220,7 @@ And the Game's Display name is "Night Watch" and its stable name is unchanged
 And its Narrator Mode is Interactive Fiction, its Perspective "second" and its Tense "present"
 And its four active presets are the four chosen presets
 And its "Generate options after each narration" setting is on
+And its Author's Note is "Harry Potter with guns."
 And a GET /screen?parts=header renders "Night Watch" as the game name
 ```
 
@@ -295,13 +298,42 @@ And the Game's Display name and every Game setting are unchanged
 #### Scenario 20.68: A Save of the Game settings stores exactly what the form sends
 
 ```gherkin
-Given an active Game in Novel mode with perspective "third"
+Given an active Game in Novel mode with perspective "third" and the Author's Note "An old note."
 And its System, Quantifier and Impersonate presets each allow both Narrator Modes and differ from the presets of the Interactive Fiction mode
-When the client POST /games/{game_id}/settings with narrator_mode="interactive_fiction", narrative_perspective="third" and the Game's own four presets
+When the client POST /games/{game_id}/settings with narrator_mode="interactive_fiction", narrative_perspective="third", the Game's own four presets and authors_note="  {{user}} cannot lie.\n  "
 Then the response status is "200 OK"
 And the Game's Narrator Mode is Interactive Fiction
 And its Perspective is "third", not the default Perspective of Interactive Fiction
 And its four active presets are the four sent presets, not the presets of the Interactive Fiction mode
+And its Author's Note is "  {{user}} cannot lie.\n  ", with its spaces and its template variable as sent
+When the client POST /games/{game_id}/settings with the same values and no authors_note field
+Then the response status is "200 OK"
+And the Game has no Author's Note
+```
+
+### The Author's Note at a model call
+
+#### Scenario 20.74: The Author's Note shows near the end of every narrator call and of the Options call
+
+```gherkin
+Given an active Game whose Author's Note is "Nobody in this world can lie, not even {{user}}. Narrate in the {{narrative_tense}} tense.", whose Tense is present, and whose "Generate options after each narration" is off
+When the client sends POST /action with command="/impersonate"
+Then the last user prompt part of the Impersonate call holds an <AuthorsNote> block with the note, with the name of the Persona in place of {{user}} and "present" in place of {{narrative_tense}}
+And the block comes after <CharactersPresent> and before <writing_style>
+When the client turns on "Generate options after each narration" with a Save of the Game settings
+And the client sends POST /action with command="look"
+Then the last user prompt part of the narrator call holds the same <AuthorsNote> block after <CharactersPresent> and before <writing_style>
+And the user prompt of the Options call holds the same <AuthorsNote> block after </RecentHistory> and before the line that asks for the Options
+And the prompt of the Quantifier call holds no <AuthorsNote> block
+```
+
+#### Scenario 20.75: A blank Author's Note shows no block
+
+```gherkin
+Given an active Game whose Author's Note holds only spaces and line breaks, and whose "Generate options after each narration" is on
+When the client sends POST /action with command="look"
+Then the prompt of the narrator call holds no <AuthorsNote> block
+And the prompt of the Options call holds no <AuthorsNote> block
 ```
 
 ### Games fragment and Game forms
@@ -344,7 +376,7 @@ And the fragment holds no form that waits for a Save, no disclosure and no Narra
 
 ```gherkin
 Given a seeded World in Novel mode with perspective "second", tense "past" and "Generate options after each narration" off
-And a seeded Game of that World with the display name "The Long Road", in Interactive Fiction mode with perspective "third", tense "present", "Generate options after each narration" on, and four presets that are not the presets of either Narrator Mode
+And a seeded Game of that World with the display name "The Long Road", in Interactive Fiction mode with perspective "third", tense "present", "Generate options after each narration" on, four presets that are not the presets of either Narrator Mode, and an Author's Note
 When the client GET /fragment/games/{game_id}/settings
 Then the response status is "200 OK"
 And the body is a dialog form (`data-dialog-form`) titled "Game settings" with the title `edit-dialog-title`
@@ -354,6 +386,7 @@ And it shows the name of the Game's World and the name of its Persona as text, w
 And the narrator_mode select has "interactive_fiction" selected, the narrative_perspective select "third" and the narrative_tense select "present"
 And the narrator_mode select names the hint `game-settings-mode-hint`, which says that a Mode change also sets the Perspective and the prompt presets to that Mode's defaults
 And the options_always_on checkbox is checked
+And the Author's Note field holds the Game's Author's Note
 And a closed details element (`game-settings-advanced`) holds the four preset selects, each with the Game's preset selected
 And the form has an error slot, a Save control and a Cancel control that closes the dialog
 ```
@@ -421,6 +454,7 @@ And a seeded world with key "if_world" in Interactive Fiction mode with perspect
 And a Novel mode and an Interactive Fiction mode whose System, Quantifier and Impersonate presets differ from each other and from the presets of the active Game
 When the client GET /fragment/games/new
 Then the option of each World carries the Game settings that a Game of that World starts with: its Narrator Mode, Perspective, Tense and "Generate options after each narration", the presets of its Narrator Mode and the active Options preset
+And the option of each World carries no authors_note
 And the form carries, for each Narrator Mode, its System, Quantifier and Impersonate presets and its default Perspective
 When the client GET /fragment/games/{game_id}/settings
 Then the form carries the same defaults of each Narrator Mode

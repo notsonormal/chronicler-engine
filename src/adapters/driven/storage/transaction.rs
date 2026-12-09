@@ -79,8 +79,8 @@ impl<'a> Tx<'a> {
         let now = chrono::Utc::now().to_rfc3339();
         let display_name = request.display_name();
         conn.execute(
-            "INSERT INTO games (world_name, world_key, persona_key, persona_name, name, display_name, created_at, updated_at, narrator_mode, narrative_perspective, narrative_tense, active_system_prompt_preset_id, active_quantifier_prompt_preset_id, active_impersonate_prompt_preset_id, active_options_prompt_preset_id, options_always_on) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+            "INSERT INTO games (world_name, world_key, persona_key, persona_name, name, display_name, created_at, updated_at, narrator_mode, narrative_perspective, narrative_tense, active_system_prompt_preset_id, active_quantifier_prompt_preset_id, active_impersonate_prompt_preset_id, active_options_prompt_preset_id, options_always_on, authors_note) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             rusqlite::params![
                 request.world_name,
                 request.world_key,
@@ -97,6 +97,7 @@ impl<'a> Tx<'a> {
                 request.settings.presets.impersonate_id,
                 request.settings.presets.options_id,
                 request.settings.options_always_on as i64,
+                request.settings.authors_note,
             ],
         )
         .db_context("Failed to create game")?;
@@ -290,7 +291,7 @@ impl<'a> Tx<'a> {
             } = save;
             let affected = conn
                 .execute(
-                    "UPDATE games SET display_name=?, narrator_mode=?, narrative_perspective=?, narrative_tense=?, active_system_prompt_preset_id=?, active_quantifier_prompt_preset_id=?, active_impersonate_prompt_preset_id=?, active_options_prompt_preset_id=?, options_always_on=?, updated_at=? WHERE id=?",
+                    "UPDATE games SET display_name=?, narrator_mode=?, narrative_perspective=?, narrative_tense=?, active_system_prompt_preset_id=?, active_quantifier_prompt_preset_id=?, active_impersonate_prompt_preset_id=?, active_options_prompt_preset_id=?, options_always_on=?, authors_note=?, updated_at=? WHERE id=?",
                     rusqlite::params![
                         display_name.as_str(),
                         settings.narrator_mode.as_str(),
@@ -301,6 +302,7 @@ impl<'a> Tx<'a> {
                         settings.presets.impersonate_id,
                         settings.presets.options_id,
                         settings.options_always_on as i64,
+                        settings.authors_note,
                         &now,
                         id,
                     ],

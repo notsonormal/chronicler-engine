@@ -175,8 +175,13 @@
 }
 
 .game-settings-form .form-group input[type="text"],
-.game-settings-form .form-group select {
+.game-settings-form .form-group select,
+.game-settings-form .form-group textarea {
     width: 100%;
+}
+
+.game-settings-form .form-group textarea {
+    resize: vertical;
 }
 
 .game-settings-pair {

@@ -23,6 +23,7 @@ pub struct DbGame {
     pub options_always_on: bool,
     pub display_name: String,
     pub failure_json: Option<String>,
+    pub authors_note: String,
 }
 
 impl DbGame {
@@ -46,6 +47,7 @@ impl DbGame {
             options_always_on: row.get::<_, i64>(15)? != 0,
             display_name: row.get(16)?,
             failure_json: row.get(17)?,
+            authors_note: row.get(18)?,
         })
     }
 
@@ -75,6 +77,7 @@ impl DbGame {
             active_options_prompt_preset_id: self.active_options_prompt_preset_id.clone(),
             options_always_on: self.options_always_on,
             display_name: self.display_name.clone(),
+            authors_note: self.authors_note.clone(),
             failure: self.failure()?,
         })
     }

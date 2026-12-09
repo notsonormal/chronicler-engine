@@ -42,6 +42,7 @@ pub struct Game {
     /// Mode-agnostic options preset; inherited from `AppSettings` at creation.
     pub active_options_prompt_preset_id: String,
     pub options_always_on: bool,
+    pub authors_note: String,
     pub failure: Option<GenerationFailure>,
 }
 
@@ -66,9 +67,8 @@ impl Game {
     }
 }
 
-/// The one rule for a Display name: surrounding whitespace is cut, and a blank text is no
-/// name. A form that requires a name refuses `None`; a form that may leave it out takes
-/// `None` as "no name chosen".
+/// A form that requires a Display name refuses `None`; a form that may leave it out
+/// takes `None` as "no name chosen".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DisplayName(String);
 
@@ -125,8 +125,7 @@ impl PresetSelection {
     }
 }
 
-/// The Save of the Game settings form: the Display name and every Game setting, written
-/// together in one write. A Save rewrites every Game setting, so the last Save wins.
+/// Written in one write, and a Save rewrites every Game setting, so the last Save wins.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameSettingsSave {
     pub display_name: DisplayName,
@@ -140,6 +139,7 @@ pub struct GameSettings {
     pub narrative_tense: NarrativeTense,
     pub presets: PresetSelection,
     pub options_always_on: bool,
+    pub authors_note: String,
 }
 
 impl GameSettings {
@@ -153,6 +153,7 @@ impl GameSettings {
             narrative_tense: game.narrative_tense,
             presets: PresetSelection::of_game(game),
             options_always_on: game.options_always_on,
+            authors_note: game.authors_note.clone(),
         }
     }
 }
@@ -164,7 +165,6 @@ pub struct NewGame {
     pub persona_key: String,
     pub persona_name: String,
     pub name: String,
-    /// `None` derives the Display name from `name`.
     pub chosen_display_name: Option<DisplayName>,
     pub settings: GameSettings,
 }
@@ -178,8 +178,6 @@ impl NewGame {
     }
 }
 
-/// What a new Game and a Narrator Mode change start from: the preset bundle of each
-/// Narrator Mode and the active Options preset.
 #[derive(Debug, Clone)]
 pub struct GameSettingsDefaults {
     registry: ModePresetRegistry,
@@ -207,6 +205,7 @@ impl GameSettingsDefaults {
                 self.options_preset_id.clone(),
             ),
             options_always_on: world_card.options_always_on,
+            authors_note: String::new(),
         }
     }
 
