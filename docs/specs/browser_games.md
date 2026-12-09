@@ -256,3 +256,15 @@ When the client opens the form again, presses Save and the engine answers 409
 Then the dialog is open with the Game settings form
 And the row of that Game shows no "Saved"
 ```
+
+#### Scenario 27.29: The Narrator Mode select says what the narrator does in the chosen Mode
+
+```gherkin
+Given the New Game form is open, and its Narrator Mode select shows Novel
+Then the paragraph under the Narrator Mode select reads "You write what your Persona does and says. The narrator plays the World and every other Character."
+When the client chooses Interactive Fiction
+Then that paragraph reads "You give short commands. The narrator writes your Persona's actions and speech from them."
+When the client chooses Novel again, and then chooses a World whose Narrator Mode is Interactive Fiction
+Then that paragraph reads the Interactive Fiction sentence, because the new World moves the Narrator Mode with it
+And the description under the World select reads the description of the new World
+```

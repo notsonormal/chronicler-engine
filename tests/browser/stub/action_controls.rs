@@ -9,6 +9,91 @@ use super::support::{
 };
 use super::*;
 
+// [docs/specs/browser_autoplay.md] SCENARIO: 42.10
+async fn check_the_budget_field_carries_the_visible_label_cycles(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    page.set_viewport_size(playwright_rs::Viewport {
+        width: 1280,
+        height: 800,
+    })
+    .await
+    .unwrap();
+    wait_for_screen_current(&page).await;
+    wait_for_controls(&page, "the screen shows Send", |_| true).await;
+
+    let report: serde_json::Value = page
+        .evaluate::<(), serde_json::Value>(
+            r#"() => {
+                const area = document.getElementById('action-area');
+                const label = document.querySelector('label[for="autoplay-cycles"]');
+                const field = document.getElementById('autoplay-cycles');
+                const send = document.getElementById('submit-btn');
+                const autoplay = document.getElementById('autoplay-btn');
+                const labelBox = label.getBoundingClientRect();
+                const fieldBox = field.getBoundingClientRect();
+                const sendBox = send.getBoundingClientRect();
+                const autoplayBox = autoplay.getBoundingClientRect();
+                const token = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+                return {
+                    viewport: [window.innerWidth, window.innerHeight],
+                    text: label.textContent.trim(),
+                    clip: getComputedStyle(label).clip,
+                    drawn: labelBox.width > 1 && labelBox.height > 1,
+                    leftOfField: labelBox.right <= fieldBox.left,
+                    sendWidth: sendBox.width,
+                    sendToken: token('--action-button-width'),
+                    sendRight: sendBox.right,
+                    autoplayWidth: autoplayBox.width,
+                    autoplayToken: token('--autoplay-button-width'),
+                    autoplayRight: autoplayBox.right,
+                    overflow: area.scrollWidth - area.clientWidth,
+                };
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        report["viewport"],
+        serde_json::json!([1280, 800]),
+        "the check measures the desktop viewport of the scenario"
+    );
+    assert_eq!(report["text"], serde_json::json!("Cycles"));
+    assert_eq!(
+        report["drawn"],
+        serde_json::json!(true),
+        "the label is text that a sighted player reads, not one for screen readers alone: {report}"
+    );
+    assert_eq!(
+        report["clip"],
+        serde_json::json!("auto"),
+        "a clipped label shows no word of the budget beside Autoplay: {report}"
+    );
+    assert_eq!(
+        report["leftOfField"],
+        serde_json::json!(true),
+        "the label sits before the field that it names: {report}"
+    );
+    assert_eq!(
+        report["sendWidth"].as_f64(),
+        report["sendToken"].as_f64(),
+        "Send keeps the width of its part, so the label takes nothing from it: {report}"
+    );
+    assert_eq!(
+        report["autoplayWidth"].as_f64(),
+        report["autoplayToken"].as_f64(),
+        "Autoplay keeps the width of its part, so the label takes nothing from it: {report}"
+    );
+    assert_eq!(
+        report["overflow"].as_f64(),
+        Some(0.0),
+        "the label pushes no control of the action area out of the row: {report}"
+    );
+}
+
 /// The Send button disabled, the Action input disabled, the Send label, and the
 /// state of the action area.
 async fn read_controls(page: &playwright_rs::Page) -> (bool, bool, String, String) {
@@ -711,6 +796,12 @@ async fn run_action_controls_checks() {
         .run(
             StubActionOutcome::Pending,
             check_the_action_area_is_in_the_preview_state_while_the_preview_is_open,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_budget_field_carries_the_visible_label_cycles,
         )
         .await;
     runner

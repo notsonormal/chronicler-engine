@@ -344,8 +344,12 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
         opening_tag_of_id(&html, "game-settings-mode").expect("the Narrator Mode select renders");
     assert_eq!(
         attribute_value(&mode_select, "aria-describedby").as_deref(),
-        Some("game-settings-mode-hint"),
-        "the Narrator Mode select names its hint: {mode_select}"
+        Some("game-settings-mode-description game-settings-mode-hint"),
+        "the Narrator Mode select names its sentence and its hint: {mode_select}"
+    );
+    assert!(
+        html.contains(r#"<p class="game-settings-description" id="game-settings-mode-description">You give short commands. The narrator writes your Persona&#39;s actions and speech from them.</p>"#),
+        "the form says what the narrator does in the chosen Mode: {html}"
     );
     assert!(
         html.contains(r#"<p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>"#),
@@ -904,6 +908,46 @@ async fn test_the_new_game_form_lists_the_personas_by_name_http() {
     assert_eq!(
         labels_of(&html, "game-settings-persona"),
         ["alpha Persona", "Mid Persona", "Zulu Persona"]
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.74
+#[tokio::test]
+async fn test_a_world_option_of_the_new_game_form_shows_the_worlds_name_alone_http() {
+    let description = "The house stands three hundred years above the tide, and every window \
+                     keeps a different promise about the sea below it. The kitchen door \
+                     opens on the cliff path, and the path ends nowhere.";
+    let (state, storage) = TestAppBuilder::default_test()
+        .skip_seeding(true)
+        .build_service_with_storage();
+    storage
+        .seed_world(
+            &WorldCard {
+                description: description.to_string(),
+                ..world_with_key("long_world", "Long World")
+            },
+            &TestMap::single_room("start"),
+        )
+        .expect("seed the World");
+    let app = build_router(state);
+
+    let html = fetch_body(&app, "/fragment/games/new").await;
+
+    let worlds = options_of_select(&html, "game-settings-world");
+    let option = option_of(&worlds, "long_world").expect("the World is listed");
+    assert_eq!(
+        option.label, "Long World",
+        "the option shows the name of the World and nothing of its description"
+    );
+    assert_eq!(
+        attribute_value(&option.tag, "title"),
+        None,
+        "a title attribute would show the description as a tooltip over the dialog"
+    );
+    assert_eq!(
+        attribute_value(&option.tag, "data-description"),
+        Some(description.to_string()),
+        "the dialog script reads the description from the option, and shows it under the select"
     );
 }
 

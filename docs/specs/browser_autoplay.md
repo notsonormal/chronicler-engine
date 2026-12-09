@@ -2,7 +2,7 @@
 
 Endpoint: browser DOM.
 
-The Autoplay control sits beside the command form. It holds a budget field `#autoplay-cycles` (default 10, from 1 to 100) and a start button `#autoplay-btn`. The start button posts the budget to `POST /autoplay`. The start button and `#stop-btn` are one part of the screen, `#autoplay-controls`, and Send is another, `#send-control`. The server renders both from the busy state. The budget field stays in the shell, and no script disables a control of the action area.
+The Autoplay control sits beside the command form. It holds a budget field `#autoplay-cycles` (default 10, from 1 to 100), the label `Cycles` before it, and a start button `#autoplay-btn`. The start button posts the budget to `POST /autoplay`. The start button and `#stop-btn` are one part of the screen, `#autoplay-controls`, and Send is another, `#send-control`. The server renders both from the busy state. The budget field stays in the shell, and no script disables a control of the action area.
 
 The start button takes clicks while the action area is Checking or shows a preview, because the Game is idle then. The budget field is enabled while a plain Job runs.
 
@@ -20,6 +20,16 @@ Then #autoplay-cycles holds 10
 When the client presses #autoplay-btn
 Then the engine starts a run with a budget of 10
 And #status-display shows "Autoplay: cycle 1/10 Generating narration…" at once, while the first Job waits for the model
+```
+
+#### Scenario 42.10: The budget field of the Autoplay control carries the visible label "Cycles"
+
+```gherkin
+Given the dashboard shows a fresh Game at a viewport of 1280 by 800
+Then the label of #autoplay-cycles reads "Cycles" and sits to the left of the field
+And the label is drawn, and a sighted player reads it, so it is not clipped to a point as a label for screen readers alone is
+And #submit-btn and #autoplay-btn are visible, and the label narrows neither of them
+And the action area has no horizontal overflow
 ```
 
 #### Scenario 42.2: The status display shows the progress of the run and the action area offers only Stop

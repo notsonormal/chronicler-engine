@@ -6,7 +6,7 @@
     <title>Chronicler Engine</title>
     <script src="/assets/htmx.min.js?v=1"></script>
     <script src="/assets/idiomorph-ext.min.js?v=1"></script>
-    <link rel="stylesheet" href="/assets/styles.css?v=28" />
+    <link rel="stylesheet" href="/assets/styles.css?v=29" />
     <link rel="stylesheet" href="/assets/worlds.css?v=8" />
     <link rel="stylesheet" href="/assets/games.css?v=11" />
   </head>
@@ -146,7 +146,7 @@
           hx-sync="this:drop"
           hx-on::after-request="onAutoplayAfterRequest(event)"
         >
-          <label class="visually-hidden" for="autoplay-cycles">Autoplay cycles</label>
+          <label class="cycles-label" for="autoplay-cycles">Cycles</label>
           <input
             id="autoplay-cycles"
             type="number"
@@ -155,7 +155,6 @@
             min="1"
             max="100"
             step="1"
-            title="Cycles to play"
           />
           <div class="inline-error-slot" data-error-slot="autoplay" hidden></div>
         </form>
@@ -229,6 +228,6 @@
     <script src="/assets/dashboard-slash-menu.js?v=1"></script>
     <script src="/assets/dashboard-panels.js?v=11"></script>
     <script src="/assets/dashboard-dialog.js?v=15"></script>
-    <script src="/assets/dashboard-game-settings.js?v=3"></script>
+    <script src="/assets/dashboard-game-settings.js?v=4"></script>
   </body>
 </html>

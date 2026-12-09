@@ -90,6 +90,30 @@ impl PresetOptionView {
     }
 }
 
+/// One option of the Narrator Mode select. `sentence` is what the narrator does in that Mode,
+/// which the dialog shows under the select, so the player reads how the two Modes differ.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModeOptionView {
+    pub value: String,
+    pub label: String,
+    pub selected: bool,
+    pub sentence: String,
+}
+
+impl ModeOptionView {
+    pub fn of(selected: NarratorMode) -> Vec<Self> {
+        NarratorMode::ALL
+            .into_iter()
+            .map(|mode| Self {
+                value: mode.as_str().to_string(),
+                label: mode.display_label().to_string(),
+                selected: mode == selected,
+                sentence: mode.sentence().to_string(),
+            })
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct PresetLibraries {
     pub system: Vec<PromptPreset>,
@@ -99,7 +123,8 @@ pub struct PresetLibraries {
 }
 
 struct GameSettingsFieldsView {
-    mode_options: Vec<SelectOptionView>,
+    mode_options: Vec<ModeOptionView>,
+    mode_sentence: String,
     perspective_options: Vec<SelectOptionView>,
     tense_options: Vec<SelectOptionView>,
     options_always_on: bool,
@@ -114,7 +139,8 @@ impl GameSettingsFieldsView {
         let mode = settings.narrator_mode;
         let presets = &settings.presets;
         Self {
-            mode_options: SelectOptionView::narrator_modes(mode),
+            mode_options: ModeOptionView::of(mode),
+            mode_sentence: mode.sentence().to_string(),
             perspective_options: SelectOptionView::perspectives(settings.narrative_perspective),
             tense_options: SelectOptionView::tenses(settings.narrative_tense),
             options_always_on: settings.options_always_on,
@@ -188,6 +214,7 @@ pub enum GameSettingsFormKind {
 #[derive(Template)]
 #[template(
     source = r##"
+{% macro mode_options(options) %}{% for opt in options %}<option value="{{ opt.value }}" data-description="{{ opt.sentence }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>{% endfor %}{% endmacro %}
 {% macro select_options(options) %}{% for opt in options %}<option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>{% endfor %}{% endmacro %}
 {% macro preset_options(options) %}{% for opt in options %}<option value="{{ opt.value }}" data-modes="{{ opt.modes }}"{% if opt.selected %} selected{% endif %}{% if opt.hidden %} hidden{% endif %}>{{ opt.label }}</option>{% endfor %}{% endmacro %}
 <div class="game-settings-form" data-dialog-form>
@@ -243,9 +270,10 @@ pub enum GameSettingsFormKind {
     {% endmatch %}
         <div class="form-group">
             <label for="game-settings-mode">Narrator Mode</label>
-            <select id="game-settings-mode" name="narrator_mode" aria-describedby="game-settings-mode-hint">
-                {{ select_options(fields.mode_options) }}
+            <select id="game-settings-mode" name="narrator_mode" aria-describedby="game-settings-mode-description game-settings-mode-hint">
+                {{ mode_options(fields.mode_options) }}
             </select>
+            <p class="game-settings-description" id="game-settings-mode-description">{{ fields.mode_sentence }}</p>
             <p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>
         </div>
         <div class="game-settings-pair">

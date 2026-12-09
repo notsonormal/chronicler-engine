@@ -341,6 +341,101 @@ const OPEN_NEW_GAME_WITHOUT_CHOOSING: &str = concat!(
 }"#
 );
 
+// [docs/specs/browser_games.md] SCENARIO: 27.29
+async fn check_the_narrator_mode_select_says_what_the_chosen_mode_does_and_follows_a_change(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    const NOVEL_SENTENCE: &str = "You write what your Persona does and says. \
+        The narrator plays the World and every other Character.";
+    const INTERACTIVE_FICTION_SENTENCE: &str = "You give short commands. \
+        The narrator writes your Persona's actions and speech from them.";
+
+    start_current(&page).await;
+    open_section(&page, "games", ".games-panel").await;
+    assert_eq!(eval_string(&page, OPEN_NEW_GAME_WITHOUT_CHOOSING).await, "");
+
+    assert_eq!(
+        read_the_narrator_mode_sentence(&page).await,
+        ("novel".to_string(), NOVEL_SENTENCE.to_string()),
+        "the form opens on Novel and says what the Novel narrator does"
+    );
+
+    assert_eq!(
+        eval_string(&page, &choose_narrator_mode("interactive_fiction")).await,
+        ""
+    );
+    assert_eq!(
+        read_the_narrator_mode_sentence(&page).await,
+        (
+            "interactive_fiction".to_string(),
+            INTERACTIVE_FICTION_SENTENCE.to_string()
+        ),
+        "choosing Interactive Fiction moves the sentence with the Narrator Mode"
+    );
+
+    assert_eq!(eval_string(&page, &choose_narrator_mode("novel")).await, "");
+    assert_eq!(eval_string(&page, CHOOSE_THE_SECOND_WORLD).await, "");
+    assert_eq!(
+        read_the_narrator_mode_sentence(&page).await,
+        (
+            "interactive_fiction".to_string(),
+            INTERACTIVE_FICTION_SENTENCE.to_string()
+        ),
+        "a World whose Narrator Mode is Interactive Fiction moves the sentence too"
+    );
+    assert_eq!(
+        read_the_world_description(&page).await,
+        "A small testing kingdom for UI tests",
+        "the description under the World select follows its select too"
+    );
+}
+
+/// The description that the dialog shows under the World select.
+async fn read_the_world_description(page: &playwright_rs::Page) -> String {
+    page.evaluate::<(), String>(
+        r#"() => {
+            const description = document.getElementById('game-settings-world-description');
+            return description ? description.textContent.trim() : '';
+        }"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+/// The Narrator Mode that the select shows, and the sentence under the select.
+async fn read_the_narrator_mode_sentence(page: &playwright_rs::Page) -> (String, String) {
+    page.evaluate::<(), (String, String)>(
+        r#"() => {
+            const select = document.getElementById('game-settings-mode');
+            const sentence = document.getElementById('game-settings-mode-description');
+            return [select.value, sentence ? sentence.textContent.trim() : ''];
+        }"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+fn choose_narrator_mode(mode: &str) -> String {
+    format!(
+        r#"() => {{
+            const select = document.getElementById('game-settings-mode');
+            select.value = '{mode}';
+            select.dispatchEvent(new Event('change', {{ bubbles: true }}));
+            return '';
+        }}"#
+    )
+}
+
+const CHOOSE_THE_SECOND_WORLD: &str = r#"() => {
+    const world = document.getElementById('game-settings-world');
+    world.value = 'test';
+    world.dispatchEvent(new Event('change', { bubbles: true }));
+    return '';
+}"#;
+
 #[tokio::test]
 async fn run_game_settings_checks() {
     let mut runner = StubRunner::launch().await;
@@ -372,6 +467,12 @@ async fn run_game_settings_checks() {
         .run(
             StubActionOutcome::Pending,
             check_cancelling_the_new_game_dialog_discards_the_choice,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_narrator_mode_select_says_what_the_chosen_mode_does_and_follows_a_change,
         )
         .await;
     runner.finish().await;
