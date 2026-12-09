@@ -123,6 +123,8 @@ The Game settings form of a Game carries the id of that Game. The dialog is outs
 
 The item carries `data-run-held` while an Autoplay run holds that Game. The panel loads when the set of run-held Games changes. After each load, `assets/dashboard-game-settings.js` sets the Save and the reason line of the open form from that marker. So an open dialog follows a run that starts or ends.
 
+The Save of the Game settings names the `saved-flag` of its Game's item in the Games panel. The item says "Saved" once the screen shows the save, and a refused save takes the line away. A load keeps the line (`data-keep="data-saved"`), so it stays under the new Display name.
+
 An Escape that closes an open error detail closes only that detail. Closing the dialog discards the form and returns focus to the control that opened it. The server renders an `id` on each control that opens the dialog, and the dialog focuses the control with that `id`.
 
 A save that was sent before Escape still applies, because closing the dialog does not cancel the request. An answer that comes from a control outside the dialog never replaces a form that is open in it. A refused or failed save keeps the dialog open with its draft, and the notice reports it. The dialog repeats the summary of the notice and the Unreachable text in its status line, because the modal hides the page.
@@ -194,6 +196,8 @@ A swipe switch makes the target Swipe active, so every part shows the Swipe stat
 The World description shows at the top of the story log, above the opening Narration. It shows in a `<details>` block (`.world-description`) that is open when it first shows. It is not a Message. It leaves the story log when the story window no longer holds the first Message. A World with an empty description shows no block.
 
 The block renders the description in Markdown, with the template variables filled for the Persona of the Game. Its id names the Game. `data-keep="open"` keeps the player's open or closed choice through a load.
+
+A text that the player reads keeps one reading measure (`--measure-reading`), so a wide viewport does not stretch a line of prose across the screen. The measure covers the text of a story-log entry, the World description, and the World and Persona descriptions of the Game settings form.
 
 ### Images in the Story Text
 

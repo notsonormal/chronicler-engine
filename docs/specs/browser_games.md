@@ -243,3 +243,16 @@ When the client presses the New Game control, presses Start New Game and the eng
 Then the edit dialog is open with the New Game form, and its error slot reports the rejection
 And the Games tab is still active
 ```
+
+#### Scenario 27.28: A Save of the Game settings says "Saved" on the row of that Game, and a refused Save does not
+
+```gherkin
+Given the Games tab is open, and the client opened the Game settings form of a saved Game with its Rename control
+And that Game's row shows no "Saved"
+When the client presses Save and the engine answers 200
+Then the dialog is closed
+And the row of that Game shows "Saved"
+When the client opens the form again, presses Save and the engine answers 409
+Then the dialog is open with the Game settings form
+And the row of that Game shows no "Saved"
+```

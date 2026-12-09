@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use chronicler_engine::domain::model::change::ChangeKind;
 
 use super::support::{
@@ -185,6 +187,110 @@ async fn check_rename_opens_the_game_settings_dialog_with_the_name_selected_and_
     assert_eq!(shown, "A typed name", "the load shows the renamed Game");
 }
 
+/// The "Saved" line of the row of that Game, as the client reads it: the text
+/// comes from the class, so the check reads the drawn label too.
+async fn read_the_saved_flag_of_row(page: &playwright_rs::Page, game: u64) -> serde_json::Value {
+    page.evaluate::<(), serde_json::Value>(
+        &format!(
+            r#"() => {{
+                const flag = document.getElementById('game-row-saved-{game}');
+                if (!flag) return {{ flag: false, inRow: false, saved: false, label: '' }};
+                return {{
+                    flag: true,
+                    inRow: flag.closest('#game-row-{game}') !== null,
+                    saved: flag.hasAttribute('data-saved'),
+                    label: getComputedStyle(flag, '::before').content,
+                }};
+            }}"#
+        ),
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn wait_until_the_row_says_saved(page: &playwright_rs::Page, game: u64) {
+    let shown = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async {
+            read_the_saved_flag_of_row(page, game)
+                .await
+                .get("saved")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+        },
+    )
+    .await;
+    assert!(
+        shown,
+        "the row of Game {game} says Saved once the screen shows the save: {}",
+        read_the_saved_flag_of_row(page, game).await
+    );
+    let flag = read_the_saved_flag_of_row(page, game).await;
+    assert_eq!(
+        flag["inRow"],
+        serde_json::json!(true),
+        "the saved flag of Game {game} sits in its own row"
+    );
+    assert_eq!(
+        flag["label"],
+        serde_json::json!("\"Saved\""),
+        "the saved flag draws the word Saved"
+    );
+}
+
+// [docs/specs/browser_games.md] SCENARIO: 27.28
+async fn check_an_accepted_save_of_the_game_settings_says_saved_on_the_row_and_a_refused_save_does_not(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    start_current(&page).await;
+    open_section(&page, "games", ".games-panel").await;
+
+    assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
+    let before = read_the_saved_flag_of_row(&page, 2).await;
+    assert_eq!(
+        before["flag"],
+        serde_json::json!(true),
+        "the row of the saved Game carries a saved flag"
+    );
+    assert_eq!(
+        before["saved"],
+        serde_json::json!(false),
+        "no save was sent yet, so the row says nothing"
+    );
+    assert_eq!(eval_string(&page, SAVE_RENAME).await, "");
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => document.getElementById('edit-dialog').open ? 'the dialog is still open' : ''"
+        )
+        .await,
+        "",
+        "an accepted save closes the dialog"
+    );
+    wait_until_the_row_says_saved(&page, 2).await;
+
+    stub.games_handle().set_game_settings_saves_refused(true);
+    assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
+    assert_eq!(eval_string(&page, SAVE_RENAME).await, "");
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => document.getElementById('edit-dialog').open ? 'open' : ''"
+        )
+        .await,
+        "open",
+        "a refused save keeps the dialog open"
+    );
+    assert_eq!(
+        read_the_saved_flag_of_row(&page, 2).await["saved"],
+        serde_json::json!(false),
+        "a refused save takes the Saved line of the row away"
+    );
+}
+
 // [docs/specs/browser_games.md] SCENARIO: 27.6
 async fn check_the_new_game_dialog_keeps_the_players_name_world_and_persona_through_a_load(
     page: playwright_rs::Page,
@@ -254,6 +360,12 @@ async fn run_game_settings_checks() {
         .run(
             StubActionOutcome::Pending,
             check_the_new_game_dialog_keeps_the_players_name_world_and_persona_through_a_load,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_an_accepted_save_of_the_game_settings_says_saved_on_the_row_and_a_refused_save_does_not,
         )
         .await;
     runner

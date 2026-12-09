@@ -1,7 +1,7 @@
 # Fix the findings of the final critique
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -17,3 +17,7 @@ Fix the findings of the final critique (`.impeccable/critique/2026-12-08T21-11-3
 5. **"game" in the Delete confirm** becomes "Game" (`src/adapters/driving/http/games/templates/games.rs`).
 
 Left out: the 7 controls in one flat group (a layout choice for Dashboard design); the Games row findings (Dashboard design's navigation ticket); the "10" label and the Novel and Interactive Fiction explanation (one-off issue 70 on `main`).
+
+## Answer (2026-12-08)
+
+Built and committed on `game-management`. One reading measure, `--measure-reading: 72ch`, caps story-log entries, the World description and the dialog's World and Persona descriptions. A hint under Narrator Mode, linked by `aria-describedby`, says what a Mode change sets. An accepted Save of the Game settings shows "Saved" on the row of that Game through the existing `data-saved-flag` mechanism (browser scenario 27.28; 27.27 stays retired). Every `input` and `textarea` placeholder uses `--color-text-placeholder`. The Delete confirm says "Game". Each check failed on the old code, and one temporary mutation per fix was caught. Gate: 269 guardrail, 943 integration (3 skipped), 49 browser tests.

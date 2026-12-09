@@ -122,7 +122,107 @@ async fn run_layout() {
             check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_open,
         )
         .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_story_text_and_the_world_description_keep_one_reading_measure,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_display_name_placeholder_takes_the_placeholder_colour,
+        )
+        .await;
     runner.finish().await;
+}
+
+/// A line of a Narration and of the World description stays short at a desktop
+/// width, so the eye follows it back to the left of the column.
+async fn check_the_story_text_and_the_world_description_keep_one_reading_measure(
+    page: Page,
+    stub: StubServer,
+) {
+    page.set_viewport_size(Viewport {
+        width: 1280,
+        height: 800,
+    })
+    .await
+    .unwrap();
+    stub.story_log_handle().set_author_images(true);
+    load_screen_now(&page).await;
+
+    let (narration, description): (f64, f64) = page
+        .evaluate::<(), (f64, f64)>(
+            r#"() => {
+                    const widthInCharacters = (element) => {
+                        const style = getComputedStyle(element);
+                        // The width of "0" is `ch`, which `max-width` counts in.
+                        const probe = document.createElement('span');
+                        probe.style.fontFamily = style.fontFamily;
+                        probe.style.fontSize = style.fontSize;
+                        probe.style.fontWeight = style.fontWeight;
+                        probe.style.position = 'absolute';
+                        probe.style.visibility = 'hidden';
+                        probe.textContent = '0'.repeat(100);
+                        document.body.appendChild(probe);
+                        const character = probe.getBoundingClientRect().width / 100;
+                        probe.remove();
+                        const padding = parseFloat(style.paddingLeft)
+                            + parseFloat(style.paddingRight);
+                        return (element.getBoundingClientRect().width - padding) / character;
+                    };
+                    return [
+                        widthInCharacters(document.querySelector('.log-entry.narration')),
+                        widthInCharacters(document.querySelector('.world-description')),
+                    ];
+                }"#,
+            None,
+        )
+        .await
+        .unwrap();
+
+    assert!(
+        narration <= 75.0,
+        "a Narration holds at most about 75 characters at 1280 px, it holds {narration}"
+    );
+    assert!(
+        description <= 75.0,
+        "the World description holds at most about 75 characters at 1280 px, it holds \
+         {description}"
+    );
+}
+
+/// The browser draws its own placeholder in a colour under 4.5:1, so every
+/// placeholder takes the token that clears it.
+async fn check_the_display_name_placeholder_takes_the_placeholder_colour(
+    page: Page,
+    _stub: StubServer,
+) {
+    open_games_tab(&page).await;
+    click_and_settle(&page, "#game-new-open", "#edit-dialog-body").await;
+
+    let (shown, token): (String, String) = page
+        .evaluate::<(), (String, String)>(
+            r#"() => {
+                    const input = document.getElementById('game-settings-name');
+                    const probe = document.createElement('span');
+                    probe.style.color = getComputedStyle(document.documentElement)
+                        .getPropertyValue('--color-text-placeholder');
+                    document.body.appendChild(probe);
+                    const expected = getComputedStyle(probe).color;
+                    probe.remove();
+                    return [getComputedStyle(input, '::placeholder').color, expected];
+                }"#,
+            None,
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        shown, token,
+        "the Display name placeholder takes --color-text-placeholder"
+    );
 }
 
 async fn check_story_log_scrollable(page: Page, _stub: StubServer) {

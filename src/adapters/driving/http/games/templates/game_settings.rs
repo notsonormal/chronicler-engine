@@ -224,7 +224,7 @@ pub enum GameSettingsFormKind {
         </div>
     {% when GameSettingsFormKind::Edit with { game_id, display_name, world_name, persona_name, .. } %}
     <h2 id="edit-dialog-title">Game settings</h2>
-    <form hx-post="/games/{{ game_id }}/settings" hx-swap="none" data-game-id="{{ game_id }}" data-mode-defaults="{{ mode_defaults_json }}">
+    <form hx-post="/games/{{ game_id }}/settings" hx-swap="none" data-game-id="{{ game_id }}" data-saved-flag="game-row-saved-{{ game_id }}" data-mode-defaults="{{ mode_defaults_json }}">
         <div class="form-group">
             <label for="game-settings-name">Display name</label>
             <input type="text" id="game-settings-name" name="display_name" value="{{ display_name }}" maxlength="120" required>
@@ -243,9 +243,10 @@ pub enum GameSettingsFormKind {
     {% endmatch %}
         <div class="form-group">
             <label for="game-settings-mode">Narrator Mode</label>
-            <select id="game-settings-mode" name="narrator_mode">
+            <select id="game-settings-mode" name="narrator_mode" aria-describedby="game-settings-mode-hint">
                 {{ select_options(fields.mode_options) }}
             </select>
+            <p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>
         </div>
         <div class="game-settings-pair">
             <div class="form-group">

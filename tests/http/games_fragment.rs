@@ -141,6 +141,12 @@ async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
         "the fragment must have a New Game control that opens the dialog: {html}"
     );
     assert!(
+        html.contains(&format!(
+            r##"hx-post="/games/{second}/delete" hx-swap="none" hx-confirm="Delete this Game? This cannot be undone.""##
+        )),
+        "the Delete control of game {second} asks for the confirmation that names a Game: {html}"
+    );
+    assert!(
         !html.contains("<details") && !html.contains("<form") && !html.contains("<select"),
         "the fragment must hold no disclosure, no form and no Game settings select: {html}"
     );
@@ -330,6 +336,17 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
             && html.contains(r#"<button type="submit" class="btn-primary">Save</button>"#)
             && html.contains("data-close-dialog"),
         "the form has an error slot, a Save control and a Cancel control: {html}"
+    );
+    let mode_select =
+        opening_tag_of_id(&html, "game-settings-mode").expect("the Narrator Mode select renders");
+    assert_eq!(
+        attribute_value(&mode_select, "aria-describedby").as_deref(),
+        Some("game-settings-mode-hint"),
+        "the Narrator Mode select names its hint: {mode_select}"
+    );
+    assert!(
+        html.contains(r#"<p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>"#),
+        "a Mode change says that it sets the Perspective and the prompt presets: {html}"
     );
 }
 

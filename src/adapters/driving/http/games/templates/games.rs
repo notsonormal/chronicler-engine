@@ -38,6 +38,7 @@ impl GamesPagerView {
 #[template(
     source = r##"
 {% macro run_badge(run_held) %}{% if run_held %}<span class="run-badge" title="An Autoplay run holds this game"><svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"/></svg> Autoplay</span>{% endif %}{% endmacro %}
+{% macro saved_flag(id) %}<span class="saved-flag game-saved-flag" id="game-row-saved-{{ id }}" data-keep="data-saved"></span>{% endmacro %}
 {% macro settings_buttons(id) %}<button type="button" class="btn-cyan" id="game-rename-open-{{ id }}" data-select-text hx-get="/fragment/games/{{ id }}/settings" hx-target="#edit-dialog-body" hx-swap="innerHTML">Rename</button>
             <button type="button" class="btn-cyan" id="game-settings-open-{{ id }}" hx-get="/fragment/games/{{ id }}/settings" hx-target="#edit-dialog-body" hx-swap="innerHTML">Settings</button>{% endmacro %}
 <div class="games-section">
@@ -49,6 +50,7 @@ impl GamesPagerView {
             <span class="game-name">{{ game.display_name }}</span>
             <span class="world-badge">{{ game.world_name }}</span>
             <span class="persona-badge">{{ game.persona_name }}</span>{{ run_badge(game.run_held) }}
+            {{ saved_flag(game.id) }}
         </div>
         <div class="game-actions">
             {{ settings_buttons(game.id) }}
@@ -80,10 +82,11 @@ impl GamesPagerView {
             <span class="game-name">{{ game.display_name }}</span>
             <span class="world-badge">{{ game.world_name }}</span>
             <span class="persona-badge">{{ game.persona_name }}</span>{{ run_badge(game.run_held) }}
+            {{ saved_flag(game.id) }}
             <div class="game-actions">
                 {{ settings_buttons(game.id) }}
                 <button class="btn-primary" data-shows-game-tab hx-post="/games/{{ game.id }}/switch" hx-swap="none">Switch</button>
-                <button class="btn-danger" hx-post="/games/{{ game.id }}/delete" hx-swap="none" hx-confirm="Delete this game? This cannot be undone.">Delete</button>
+                <button class="btn-danger" hx-post="/games/{{ game.id }}/delete" hx-swap="none" hx-confirm="Delete this Game? This cannot be undone.">Delete</button>
             </div>
         </div>
         {% endfor %}

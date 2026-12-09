@@ -336,6 +336,7 @@ And the body does not hold an element with the class "games-panel"
 And the active game row and the row of the second game each carry the id "game-row-{game_id}"
 And each Game row has a Rename control and a Settings control that load `/fragment/games/{game_id}/settings` into `#edit-dialog-body`
 And the fragment has a New Game control that loads `/fragment/games/new` into `#edit-dialog-body`
+And the Delete control of the second game asks "Delete this Game? This cannot be undone."
 And the fragment holds no form that waits for a Save, no disclosure and no Narrator Mode, Perspective, Tense or preset select
 ```
 
@@ -351,6 +352,7 @@ And the body has a form that posts to /games/{game_id}/settings
 And the form has a required display_name field holding "The Long Road"
 And it shows the name of the Game's World and the name of its Persona as text, with no world_key and no persona_key field
 And the narrator_mode select has "interactive_fiction" selected, the narrative_perspective select "third" and the narrative_tense select "present"
+And the narrator_mode select names the hint `game-settings-mode-hint`, which says that a Mode change also sets the Perspective and the prompt presets to that Mode's defaults
 And the options_always_on checkbox is checked
 And a closed details element (`game-settings-advanced`) holds the four preset selects, each with the Game's preset selected
 And the form has an error slot, a Save control and a Cancel control that closes the dialog
