@@ -8,7 +8,7 @@ use axum::{
 
 use crate::adapters::driving::http::AppState;
 use crate::application::errors::ApplicationError;
-use crate::domain::model::game::{DisplayName, Game, GameId, GameSettings, GameSettingsDefaults};
+use crate::domain::model::game::{DisplayName, Game, GameId, GameSettingsDefaults};
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
@@ -132,7 +132,7 @@ fn game_settings_form(
 ) -> Result<GameSettingsFormTemplate, ApplicationError> {
     let (libraries, defaults) = presets_and_defaults(state)?;
     let held = state.game_view_query.autoplay_holds(GameId(game.id));
-    let settings = GameSettings::of_game(&game);
+    let settings = game.settings.clone();
     let kind = GameSettingsFormKind::Edit {
         game_id: game.id,
         display_name: game.display_name,

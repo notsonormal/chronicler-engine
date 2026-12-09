@@ -8,7 +8,6 @@ use tower::util::ServiceExt;
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::utils::answer_words::ANSWER_WORDS;
 use chronicler_engine::domain::model::agent::Role;
-use chronicler_engine::domain::model::game::GameSettings;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::error::{EngineError, InternalError};
 use chronicler_engine::test_support::{
@@ -259,7 +258,7 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_the_game_settings_save_d
     let save = post_form(
         &run_app,
         &format!("/games/{}/settings", game.0),
-        &game_settings_body("Renamed", &GameSettings::of_game(&before)),
+        &game_settings_body("Renamed", &before.settings),
     )
     .await;
     assert_eq!(

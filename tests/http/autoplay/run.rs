@@ -662,15 +662,15 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
         .active_game()
         .expect("the Game reads back")
         .expect("the active Game exists");
-    let other_mode = match before.narrator_mode {
+    let other_mode = match before.settings.narrator_mode {
         NarratorMode::Novel => NarratorMode::InteractiveFiction,
         NarratorMode::InteractiveFiction => NarratorMode::Novel,
     };
-    let other_perspective = match before.narrative_perspective {
+    let other_perspective = match before.settings.narrative_perspective {
         NarrativePerspective::Second => NarrativePerspective::Third,
         NarrativePerspective::Third => NarrativePerspective::Second,
     };
-    let other_tense = match before.narrative_tense {
+    let other_tense = match before.settings.narrative_tense {
         NarrativeTense::Present => NarrativeTense::Past,
         NarrativeTense::Past => NarrativeTense::Present,
     };
@@ -691,9 +691,9 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
                         .to_string(),
                     impersonate_id: default_preset_id(PresetType::Impersonate, other_mode)
                         .to_string(),
-                    ..GameSettings::of_game(&before).presets
+                    ..before.settings.presets.clone()
                 },
-                ..GameSettings::of_game(&before)
+                ..before.settings.clone()
             },
         ),
     )
@@ -719,7 +719,7 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
             &GameSettings {
                 narrative_perspective: other_perspective,
                 narrative_tense: other_tense,
-                ..GameSettings::of_game(&before)
+                ..before.settings.clone()
             },
         ),
     )
@@ -733,8 +733,8 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
     assert_eq!(
         (
             after.display_name.as_str(),
-            after.narrative_perspective,
-            after.narrative_tense
+            after.settings.narrative_perspective,
+            after.settings.narrative_tense
         ),
         ("A name after the run", other_perspective, other_tense),
         "the Save lands once the run is gone"

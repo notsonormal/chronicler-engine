@@ -288,9 +288,16 @@ impl Job {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let preset_type = order.generation.preset_type();
-        let (preset, call) =
-            self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
-        let load = self.load_narration(order, game.narrative_perspective, game.narrative_tense)?;
+        let (preset, call) = self.preset_and_plan(
+            &settings,
+            game.settings.presets.preset_id(preset_type),
+            preset_type,
+        )?;
+        let load = self.load_narration(
+            order,
+            game.settings.narrative_perspective,
+            game.settings.narrative_tense,
+        )?;
         let planned = load.values(input);
 
         let reserved = self
@@ -463,14 +470,17 @@ impl Job {
         // the plans of them all.
         let load = self.load_narration(
             &first.order_after(&tail),
-            game.narrative_perspective,
-            game.narrative_tense,
+            game.settings.narrative_perspective,
+            game.settings.narrative_tense,
         )?;
 
         let plan_the_cut = |next: NextCall| -> Result<ReservedCut, JobFailure> {
             let preset_type = next.preset_type();
-            let (preset, call) =
-                self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
+            let (preset, call) = self.preset_and_plan(
+                &settings,
+                game.settings.presets.preset_id(preset_type),
+                preset_type,
+            )?;
             let stand_in = next
                 .takes_a_new_input()
                 .then(|| NarrationLoad::stand_in_input(load.tail.last.id + 1));
@@ -751,14 +761,17 @@ impl Job {
     }
 
     fn options_enabled(&self) -> Result<bool, JobFailure> {
-        Ok(self.game_row()?.options_always_on)
+        Ok(self.game_row()?.settings.options_always_on)
     }
 
     fn hook_settings(&self, preset_type: PresetType) -> Result<AgentSettings, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-        let (preset, plan) =
-            self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
+        let (preset, plan) = self.preset_and_plan(
+            &settings,
+            game.settings.presets.preset_id(preset_type),
+            preset_type,
+        )?;
         Ok(AgentSettings {
             preset: Some(preset.assemble_text(&[], None)),
             call: plan.settings,

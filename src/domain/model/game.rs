@@ -21,7 +21,7 @@ impl std::fmt::Display for GameId {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Game {
     pub id: u64,
     pub world_name: String,
@@ -33,37 +33,8 @@ pub struct Game {
     pub display_name: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-    pub narrator_mode: NarratorMode,
-    pub narrative_perspective: NarrativePerspective,
-    pub narrative_tense: NarrativeTense,
-    pub active_system_prompt_preset_id: String,
-    pub active_quantifier_prompt_preset_id: String,
-    pub active_impersonate_prompt_preset_id: String,
-    /// Mode-agnostic options preset; inherited from `AppSettings` at creation.
-    pub active_options_prompt_preset_id: String,
-    pub options_always_on: bool,
+    pub settings: GameSettings,
     pub failure: Option<GenerationFailure>,
-}
-
-impl Game {
-    pub fn active_preset_id(&self, preset_type: PresetType) -> &str {
-        match preset_type {
-            PresetType::System => &self.active_system_prompt_preset_id,
-            PresetType::Quantifier => &self.active_quantifier_prompt_preset_id,
-            PresetType::Impersonate => &self.active_impersonate_prompt_preset_id,
-            PresetType::Options => &self.active_options_prompt_preset_id,
-        }
-    }
-
-    #[cfg(feature = "testing")]
-    pub fn set_active_preset_id(&mut self, preset_type: PresetType, id: String) {
-        match preset_type {
-            PresetType::System => self.active_system_prompt_preset_id = id,
-            PresetType::Quantifier => self.active_quantifier_prompt_preset_id = id,
-            PresetType::Impersonate => self.active_impersonate_prompt_preset_id = id,
-            PresetType::Options => self.active_options_prompt_preset_id = id,
-        }
-    }
 }
 
 /// The one rule for a Display name: surrounding whitespace is cut, and a blank text is no
@@ -106,13 +77,23 @@ impl PresetSelection {
         }
     }
 
-    pub fn of_game(game: &Game) -> Self {
-        Self::new(
-            game.active_system_prompt_preset_id.clone(),
-            game.active_quantifier_prompt_preset_id.clone(),
-            game.active_impersonate_prompt_preset_id.clone(),
-            game.active_options_prompt_preset_id.clone(),
-        )
+    pub fn preset_id(&self, preset_type: PresetType) -> &str {
+        match preset_type {
+            PresetType::System => &self.system_id,
+            PresetType::Quantifier => &self.quantifier_id,
+            PresetType::Impersonate => &self.impersonate_id,
+            PresetType::Options => &self.options_id,
+        }
+    }
+
+    #[cfg(feature = "testing")]
+    pub fn set_preset_id(&mut self, preset_type: PresetType, id: String) {
+        match preset_type {
+            PresetType::System => self.system_id = id,
+            PresetType::Quantifier => self.quantifier_id = id,
+            PresetType::Impersonate => self.impersonate_id = id,
+            PresetType::Options => self.options_id = id,
+        }
     }
 
     pub fn slots(&self) -> [(PresetType, &str); 4] {
@@ -140,21 +121,6 @@ pub struct GameSettings {
     pub narrative_tense: NarrativeTense,
     pub presets: PresetSelection,
     pub options_always_on: bool,
-}
-
-impl GameSettings {
-    /// The preset ids are copied as they are, without a check against storage, as
-    /// `save_game_settings` does for an unchanged id: a reset must not fail on a preset
-    /// that was deleted after the Game chose it.
-    pub fn of_game(game: &Game) -> Self {
-        Self {
-            narrator_mode: game.narrator_mode,
-            narrative_perspective: game.narrative_perspective,
-            narrative_tense: game.narrative_tense,
-            presets: PresetSelection::of_game(game),
-            options_always_on: game.options_always_on,
-        }
-    }
 }
 
 #[derive(Debug, Clone)]

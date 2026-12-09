@@ -184,7 +184,7 @@ impl GameCatalogue {
     ) -> Result<(), ApplicationError> {
         let display_name = Self::required_display_name(display_name)?;
         let game = self.require_game(id)?;
-        self.check_presets(&GameSettings::of_game(&game), &settings)?;
+        self.check_presets(&game.settings, &settings)?;
         self.game_writer.save_game_settings(
             GameId(game.id),
             &GameSettingsSave {
@@ -267,7 +267,9 @@ impl GameCatalogue {
             &world_key,
             &persona_key,
             new_name,
-            GameSettings::of_game(&game),
+            // The preset ids stay as they are, unchecked against storage: a reset must not
+            // fail on a preset that was deleted after the Game chose it.
+            game.settings,
             DisplayName::parse(&game.display_name),
         );
         let mut pointer = self.active_game.lock();

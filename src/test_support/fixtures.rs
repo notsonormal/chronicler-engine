@@ -492,11 +492,11 @@ pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::Ne
 }
 
 pub fn set_game_settings_row(storage: &Storage, game: &crate::domain::model::game::Game) {
-    use crate::domain::model::game::{DisplayName, GameSettings, GameSettingsSave};
+    use crate::domain::model::game::{DisplayName, GameSettingsSave};
     let save = GameSettingsSave {
         display_name: DisplayName::parse(&game.display_name)
             .expect("test setup: the Game has a Display name"),
-        settings: GameSettings::of_game(game),
+        settings: game.settings.clone(),
     };
     storage
         .transaction(GameId(game.id), TxToken::new(), |tx| {

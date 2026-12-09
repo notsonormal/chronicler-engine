@@ -122,7 +122,9 @@ async fn test_the_options_preset_sets_how_many_options_the_dock_offers_http() {
         .get_game(active_game_of(&state).0)
         .expect("the Game row reads back")
         .expect("the Game exists");
-    game.set_active_preset_id(PresetType::Options, "options_two".to_string());
+    game.settings
+        .presets
+        .set_preset_id(PresetType::Options, "options_two".to_string());
     set_game_settings_row(&storage, &game);
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(
@@ -366,7 +368,7 @@ async fn test_always_on_generates_after_narration_turn_http() {
 
 async fn save_options_always_on(app: &axum::Router, state: &AppState, options_always_on: bool) {
     let game = active_game(state);
-    let mut settings = GameSettings::of_game(&game);
+    let mut settings = game.settings.clone();
     settings.options_always_on = options_always_on;
     let resp = post_form(
         app,
@@ -387,7 +389,7 @@ async fn test_turning_on_options_in_the_game_settings_generates_options_after_th
     let (app, state, _storage) =
         app_with_script(ScriptedModel::new().turn("You look around.").options(SET_A));
     assert!(
-        !active_game(&state).options_always_on,
+        !active_game(&state).settings.options_always_on,
         "test setup: the Game's \"Generate options after each narration\" is off"
     );
 
@@ -413,7 +415,7 @@ async fn test_turning_off_options_in_the_game_settings_stops_the_options_call_ht
         .expect("seed always-on world");
     create_game(&app, &state, "always_on_world").await;
     assert!(
-        active_game(&state).options_always_on,
+        active_game(&state).settings.options_always_on,
         "test setup: the Game copied the World's toggle"
     );
 
@@ -979,6 +981,7 @@ async fn test_mode_switch_keeps_offered_set_http() {
         .active_game()
         .expect("active_game should succeed")
         .expect("a current game must exist")
+        .settings
         .narrator_mode;
     assert_eq!(
         starting_mode,
@@ -1016,9 +1019,9 @@ async fn test_mode_switch_keeps_offered_set_http() {
                     system_id: preset(PresetType::System),
                     quantifier_id: preset(PresetType::Quantifier),
                     impersonate_id: preset(PresetType::Impersonate),
-                    ..GameSettings::of_game(&novel_game).presets
+                    ..novel_game.settings.presets.clone()
                 },
-                ..GameSettings::of_game(&novel_game)
+                ..novel_game.settings.clone()
             },
         ),
     )
@@ -1030,7 +1033,7 @@ async fn test_mode_switch_keeps_offered_set_http() {
         .expect("active_game should succeed")
         .expect("a current game must exist");
     assert_eq!(
-        switched.narrator_mode,
+        switched.settings.narrator_mode,
         NarratorMode::InteractiveFiction,
         "the switch must actually change the game's narrator mode"
     );

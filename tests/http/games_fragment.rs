@@ -3,7 +3,6 @@ use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driven::storage::{Storage, StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
-use chronicler_engine::domain::model::game::GameSettings;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{
     AppSettings, ModePresetBundle, NarrativePerspective, NarrativeTense, NarratorMode,
@@ -197,7 +196,9 @@ fn select_in_stored_game(
         .get_game(active_game_of(state).0)
         .expect("the Game row reads back")
         .expect("the Game exists");
-    game.set_active_preset_id(preset_type, id.to_string());
+    game.settings
+        .presets
+        .set_preset_id(preset_type, id.to_string());
     set_game_settings_row(storage, &game);
 }
 
@@ -249,17 +250,19 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
         .expect("the active game must load")
         .expect("the fixture seeds an active game");
     game.display_name = "The Long Road".to_string();
-    game.narrator_mode = NarratorMode::InteractiveFiction;
-    game.narrative_perspective = NarrativePerspective::Third;
-    game.narrative_tense = NarrativeTense::Present;
-    game.options_always_on = true;
+    game.settings.narrator_mode = NarratorMode::InteractiveFiction;
+    game.settings.narrative_perspective = NarrativePerspective::Third;
+    game.settings.narrative_tense = NarrativeTense::Present;
+    game.settings.options_always_on = true;
     for (preset_type, id) in [
         (PresetType::System, "own_system"),
         (PresetType::Quantifier, "own_quantifier"),
         (PresetType::Impersonate, "own_impersonate"),
         (PresetType::Options, "own_options"),
     ] {
-        game.set_active_preset_id(preset_type, id.to_string());
+        game.settings
+            .presets
+            .set_preset_id(preset_type, id.to_string());
     }
     set_game_settings_row(&storage, &game);
     let app = build_router(state);
@@ -436,16 +439,16 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
     let app = build_router(state.clone());
     save_novel_mode_presets(&state);
     let mut stored_game = active_game(&state);
-    stored_game.narrator_mode = NarratorMode::InteractiveFiction;
-    stored_game.narrative_perspective = NarrativePerspective::Third;
-    stored_game.narrative_tense = NarrativeTense::Past;
-    stored_game.options_always_on = false;
+    stored_game.settings.narrator_mode = NarratorMode::InteractiveFiction;
+    stored_game.settings.narrative_perspective = NarrativePerspective::Third;
+    stored_game.settings.narrative_tense = NarrativeTense::Past;
+    stored_game.settings.options_always_on = false;
     set_game_settings_row(&storage, &stored_game);
     let settings = state.settings().expect("read the settings");
     let novel = settings
         .mode_preset_registry
         .bundle_for(NarratorMode::Novel);
-    let game_presets = GameSettings::of_game(&active_game(&state)).presets;
+    let game_presets = active_game(&state).settings.presets;
     for (new_game_preset, game_preset) in [
         (&novel.system_prompt_preset_id, &game_presets.system_id),
         (
@@ -713,7 +716,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
     let interactive = settings
         .mode_preset_registry
         .bundle_for(NarratorMode::InteractiveFiction);
-    let game_presets = GameSettings::of_game(&active_game(&state)).presets;
+    let game_presets = active_game(&state).settings.presets;
     for (preset_id, game_preset_id) in [
         (&novel.system_prompt_preset_id, &game_presets.system_id),
         (

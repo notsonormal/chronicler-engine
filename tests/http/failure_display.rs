@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use chronicler_engine::domain::model::agent::Role;
-use chronicler_engine::domain::model::game::GameSettings;
 use chronicler_engine::test_support::active_game_of;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -427,7 +426,7 @@ async fn test_a_failed_request_is_not_a_failed_load() {
     let response = post_form(
         &app,
         &format!("/games/{id}/settings"),
-        &game_settings_body(&game.display_name, &GameSettings::of_game(&game)),
+        &game_settings_body(&game.display_name, &game.settings),
     )
     .await;
     assert_eq!(
@@ -920,7 +919,9 @@ fn game_picks_a_missing_preset(
         .get_game(active_game_of(state).0)
         .expect("the Game row reads back")
         .expect("the Game exists");
-    game.set_active_preset_id(preset_type, "preset_that_is_gone".to_string());
+    game.settings
+        .presets
+        .set_preset_id(preset_type, "preset_that_is_gone".to_string());
     set_game_settings_row(storage, &game);
 }
 

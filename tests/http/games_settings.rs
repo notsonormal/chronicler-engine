@@ -31,10 +31,10 @@ fn failing_storage() -> Arc<Storage> {
 async fn test_a_save_of_the_game_settings_writes_the_name_and_every_setting_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
     let mut stored = active_game(&state);
-    stored.narrator_mode = NarratorMode::Novel;
-    stored.narrative_perspective = NarrativePerspective::Third;
-    stored.narrative_tense = NarrativeTense::Past;
-    stored.options_always_on = false;
+    stored.settings.narrator_mode = NarratorMode::Novel;
+    stored.settings.narrative_perspective = NarrativePerspective::Third;
+    stored.settings.narrative_tense = NarrativeTense::Past;
+    stored.settings.options_always_on = false;
     set_game_settings_row(&storage, &stored);
     let presets = seed_chosen_presets(&state);
     let chosen = GameSettings {
@@ -56,15 +56,18 @@ async fn test_a_save_of_the_game_settings_writes_the_name_and_every_setting_http
     let game = active_game(&state);
     assert_eq!(game.display_name, "Night Watch");
     assert_eq!(game.name, stored.name, "the stable name stays");
-    assert_eq!(game.narrator_mode, NarratorMode::InteractiveFiction);
     assert_eq!(
-        game.narrative_perspective,
+        game.settings.narrator_mode,
+        NarratorMode::InteractiveFiction
+    );
+    assert_eq!(
+        game.settings.narrative_perspective,
         NarrativePerspective::Second,
         "the form's value, not the Game's or the World's"
     );
-    assert_eq!(game.narrative_tense, NarrativeTense::Present);
-    assert_eq!(GameSettings::of_game(&game).presets, presets);
-    assert!(game.options_always_on, "the form's value");
+    assert_eq!(game.settings.narrative_tense, NarrativeTense::Present);
+    assert_eq!(game.settings.presets, presets);
+    assert!(game.settings.options_always_on, "the form's value");
     let header = fetch_part(&app, "header").await;
     assert!(header.contains("Night Watch"), "{header}");
 }
@@ -74,7 +77,7 @@ async fn test_a_save_of_the_game_settings_writes_the_name_and_every_setting_http
 async fn test_a_save_of_the_game_settings_with_an_empty_name_is_refused_http() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
     let before = active_game(&state);
-    let mut settings = GameSettings::of_game(&before);
+    let mut settings = before.settings.clone();
     settings.narrator_mode = NarratorMode::InteractiveFiction;
     settings.presets.system_id = "system_if_default".to_string();
 
@@ -88,7 +91,7 @@ async fn test_a_save_of_the_game_settings_with_an_empty_name_is_refused_http() {
 
     let after = active_game(&state);
     assert_eq!(after.display_name, before.display_name);
-    assert_eq!(after.narrator_mode, before.narrator_mode);
+    assert_eq!(after.settings.narrator_mode, before.settings.narrator_mode);
 }
 
 // [docs/specs/games.md] SCENARIO: 20.64
@@ -97,25 +100,25 @@ async fn test_a_save_with_a_preset_the_new_mode_does_not_allow_is_refused_with_i
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
     save_novel_only_system_preset(&state);
     let before = active_game(&state);
-    assert_eq!(before.narrator_mode, NarratorMode::Novel);
-    assert_eq!(before.active_system_prompt_preset_id, "system_default");
+    assert_eq!(before.settings.narrator_mode, NarratorMode::Novel);
+    assert_eq!(before.settings.presets.system_id, "system_default");
     let uri = format!("/games/{}/settings", before.id);
 
-    let mut changed = GameSettings::of_game(&before);
+    let mut changed = before.settings.clone();
     changed.narrator_mode = NarratorMode::InteractiveFiction;
     changed.presets.system_id = "system_novel_only".to_string();
     let response = post_form(&app, &uri, &game_settings_body("Renamed", &changed)).await;
     assert_refused(response, "Novel Only System").await;
 
-    let mut kept = GameSettings::of_game(&before);
+    let mut kept = before.settings.clone();
     kept.narrator_mode = NarratorMode::InteractiveFiction;
     let response = post_form(&app, &uri, &game_settings_body("Renamed", &kept)).await;
     assert_refused(response, "Default Test System").await;
 
     let after = active_game(&state);
     assert_eq!(after.display_name, before.display_name);
-    assert_eq!(after.narrator_mode, NarratorMode::Novel);
-    assert_eq!(after.active_system_prompt_preset_id, "system_default");
+    assert_eq!(after.settings.narrator_mode, NarratorMode::Novel);
+    assert_eq!(after.settings.presets.system_id, "system_default");
 }
 
 // [docs/specs/games.md] SCENARIO: 20.65
@@ -123,10 +126,10 @@ async fn test_a_save_with_a_preset_the_new_mode_does_not_allow_is_refused_with_i
 async fn test_a_save_keeps_a_deleted_preset_of_the_game_only_while_the_mode_stays_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
     let mut stale = active_game(&state);
-    stale.active_system_prompt_preset_id = "preset_that_is_gone".to_string();
-    stale.narrative_tense = NarrativeTense::Past;
+    stale.settings.presets.system_id = "preset_that_is_gone".to_string();
+    stale.settings.narrative_tense = NarrativeTense::Past;
     set_game_settings_row(&storage, &stale);
-    let mut settings = GameSettings::of_game(&stale);
+    let mut settings = stale.settings.clone();
     settings.narrative_tense = NarrativeTense::Present;
 
     let response = post_form(
@@ -138,10 +141,10 @@ async fn test_a_save_keeps_a_deleted_preset_of_the_game_only_while_the_mode_stay
     assert_answers_nothing(response).await;
 
     let after = active_game(&state);
-    assert_eq!(after.active_system_prompt_preset_id, "preset_that_is_gone");
-    assert_eq!(after.narrative_tense, NarrativeTense::Present);
+    assert_eq!(after.settings.presets.system_id, "preset_that_is_gone");
+    assert_eq!(after.settings.narrative_tense, NarrativeTense::Present);
 
-    let mut mode_change = GameSettings::of_game(&after);
+    let mut mode_change = after.settings.clone();
     mode_change.narrator_mode = NarratorMode::InteractiveFiction;
     let response = post_form(
         &app,
@@ -151,8 +154,8 @@ async fn test_a_save_keeps_a_deleted_preset_of_the_game_only_while_the_mode_stay
     .await;
     assert_refused(response, "Preset not found").await;
     assert_eq!(
-        active_game(&state).narrator_mode,
-        stale.narrator_mode,
+        active_game(&state).settings.narrator_mode,
+        stale.settings.narrator_mode,
         "the refused Save writes nothing"
     );
 }
@@ -163,13 +166,22 @@ async fn test_a_save_stores_exactly_what_the_form_sends_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
     let presets = seed_chosen_presets(&state);
     let mut stored = active_game(&state);
-    stored.narrator_mode = NarratorMode::Novel;
-    stored.narrative_perspective = NarrativePerspective::Third;
-    stored.set_active_preset_id(PresetType::System, presets.system_id.clone());
-    stored.set_active_preset_id(PresetType::Quantifier, presets.quantifier_id.clone());
-    stored.set_active_preset_id(PresetType::Impersonate, presets.impersonate_id.clone());
+    stored.settings.narrator_mode = NarratorMode::Novel;
+    stored.settings.narrative_perspective = NarrativePerspective::Third;
+    stored
+        .settings
+        .presets
+        .set_preset_id(PresetType::System, presets.system_id.clone());
+    stored
+        .settings
+        .presets
+        .set_preset_id(PresetType::Quantifier, presets.quantifier_id.clone());
+    stored
+        .settings
+        .presets
+        .set_preset_id(PresetType::Impersonate, presets.impersonate_id.clone());
     set_game_settings_row(&storage, &stored);
-    let mut sent = GameSettings::of_game(&stored);
+    let mut sent = stored.settings.clone();
     sent.narrator_mode = NarratorMode::InteractiveFiction;
 
     let response = post_form(
@@ -181,15 +193,17 @@ async fn test_a_save_stores_exactly_what_the_form_sends_http() {
     assert_answers_nothing(response).await;
 
     let game = active_game(&state);
-    assert_eq!(game.narrator_mode, NarratorMode::InteractiveFiction);
     assert_eq!(
-        game.narrative_perspective,
+        game.settings.narrator_mode,
+        NarratorMode::InteractiveFiction
+    );
+    assert_eq!(
+        game.settings.narrative_perspective,
         NarrativePerspective::Third,
         "the form's value, not the default Perspective of the new Mode"
     );
     assert_eq!(
-        GameSettings::of_game(&game).presets,
-        sent.presets,
+        game.settings.presets, sent.presets,
         "the form's presets, not the bundle of the new Mode"
     );
 }
@@ -200,7 +214,7 @@ async fn test_a_save_of_the_game_settings_with_a_rejected_value_answers_400_http
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
     let before = active_game(&state);
     let uri = format!("/games/{}/settings", before.id);
-    let valid = GameSettings::of_game(&before);
+    let valid = before.settings.clone();
 
     let rejected_mode = game_settings_body("Renamed", &valid).replace(
         &format!("narrator_mode={}", valid.narrator_mode.as_str()),
@@ -255,10 +269,10 @@ async fn test_a_save_of_the_game_settings_with_a_rejected_value_answers_400_http
 
     let after = active_game(&state);
     assert_eq!(after.display_name, before.display_name);
-    assert_eq!(after.narrator_mode, before.narrator_mode);
+    assert_eq!(after.settings.narrator_mode, before.settings.narrator_mode);
     assert_eq!(
-        after.active_system_prompt_preset_id,
-        before.active_system_prompt_preset_id
+        after.settings.presets.system_id,
+        before.settings.presets.system_id
     );
 }
 
@@ -274,7 +288,7 @@ async fn test_a_save_of_the_game_settings_that_fails_storage_answers_500_http() 
     let response = post_form(
         &app,
         &format!("/games/{}/settings", game.id),
-        &game_settings_body("Renamed", &GameSettings::of_game(&game)),
+        &game_settings_body("Renamed", &game.settings),
     )
     .await;
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
@@ -287,8 +301,7 @@ async fn test_a_save_of_the_game_settings_that_fails_storage_answers_500_http() 
         "the failed Save keeps the Display name"
     );
     assert_eq!(
-        GameSettings::of_game(&after),
-        GameSettings::of_game(&game),
+        after.settings, game.settings,
         "the failed Save keeps every Game setting"
     );
 }

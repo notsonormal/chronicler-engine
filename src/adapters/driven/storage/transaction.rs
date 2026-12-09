@@ -1,6 +1,9 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
+use rusqlite::types::Value;
+
 use crate::adapters::driven::storage::core::WriteOverrides;
+use crate::adapters::driven::storage::models::game::DbGame;
 use crate::adapters::driven::storage::utils::require_message_of_game;
 use crate::adapters::driven::storage::write_guard::WriteGuard;
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
@@ -77,27 +80,39 @@ impl<'a> Tx<'a> {
         request: &NewGame,
     ) -> Result<GameId, EngineError> {
         let now = chrono::Utc::now().to_rfc3339();
-        let display_name = request.display_name();
+        let (setting_columns, setting_values): (Vec<&str>, Vec<Value>) =
+            DbGame::settings_columns(&request.settings)
+                .into_iter()
+                .unzip();
+        let mut columns = vec![
+            "world_name",
+            "world_key",
+            "persona_key",
+            "persona_name",
+            "name",
+            "display_name",
+            "created_at",
+            "updated_at",
+        ];
+        columns.extend(setting_columns);
+        let mut values: Vec<Value> = vec![
+            Value::Text(request.world_name.clone()),
+            Value::Text(request.world_key.clone()),
+            Value::Text(request.persona_key.clone()),
+            Value::Text(request.persona_name.clone()),
+            Value::Text(request.name.clone()),
+            Value::Text(request.display_name()),
+            Value::Text(now.clone()),
+            Value::Text(now),
+        ];
+        values.extend(setting_values);
+        let placeholders = vec!["?"; columns.len()].join(", ");
         conn.execute(
-            "INSERT INTO games (world_name, world_key, persona_key, persona_name, name, display_name, created_at, updated_at, narrator_mode, narrative_perspective, narrative_tense, active_system_prompt_preset_id, active_quantifier_prompt_preset_id, active_impersonate_prompt_preset_id, active_options_prompt_preset_id, options_always_on) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
-            rusqlite::params![
-                request.world_name,
-                request.world_key,
-                request.persona_key,
-                request.persona_name,
-                request.name,
-                display_name,
-                &now,
-                request.settings.narrator_mode.as_str(),
-                request.settings.narrative_perspective.as_str(),
-                request.settings.narrative_tense.as_str(),
-                request.settings.presets.system_id,
-                request.settings.presets.quantifier_id,
-                request.settings.presets.impersonate_id,
-                request.settings.presets.options_id,
-                request.settings.options_always_on as i64,
-            ],
+            &format!(
+                "INSERT INTO games ({}) VALUES ({placeholders})",
+                columns.join(", ")
+            ),
+            rusqlite::params_from_iter(values),
         )
         .db_context("Failed to create game")?;
         Ok(GameId(conn.last_insert_rowid() as u64))
@@ -288,24 +303,24 @@ impl<'a> Tx<'a> {
                 display_name,
                 settings,
             } = save;
+            let (setting_columns, setting_values): (Vec<&str>, Vec<Value>) =
+                DbGame::settings_columns(settings).into_iter().unzip();
+            let assignments = setting_columns
+                .iter()
+                .map(|column| format!("{column}=?"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let mut values = vec![Value::Text(display_name.as_str().to_string())];
+            values.extend(setting_values);
+            values.extend([Value::Text(now), Value::Integer(id)]);
             let affected = conn
                 .execute(
-                    "UPDATE games SET display_name=?, narrator_mode=?, narrative_perspective=?, narrative_tense=?, active_system_prompt_preset_id=?, active_quantifier_prompt_preset_id=?, active_impersonate_prompt_preset_id=?, active_options_prompt_preset_id=?, options_always_on=?, updated_at=? WHERE id=?",
-                    rusqlite::params![
-                        display_name.as_str(),
-                        settings.narrator_mode.as_str(),
-                        settings.narrative_perspective.as_str(),
-                        settings.narrative_tense.as_str(),
-                        settings.presets.system_id,
-                        settings.presets.quantifier_id,
-                        settings.presets.impersonate_id,
-                        settings.presets.options_id,
-                        settings.options_always_on as i64,
-                        &now,
-                        id,
-                    ],
+                    &format!(
+                        "UPDATE games SET display_name=?, {assignments}, updated_at=? WHERE id=?"
+                    ),
+                    rusqlite::params_from_iter(values),
                 )
-            .db_context("Failed to update the Game settings")?;
+                .db_context("Failed to update the Game settings")?;
             if affected == 0 {
                 return Err(EngineError::GameNotFound(game.0));
             }

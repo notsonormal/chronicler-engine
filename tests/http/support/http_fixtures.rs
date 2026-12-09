@@ -244,7 +244,7 @@ pub fn rename_body(state: &AppState, game_id: u64, display_name: &str) -> String
         .game(GameId(game_id))
         .expect("the Game reads back")
         .expect("the Game exists");
-    game_settings_body(display_name, &GameSettings::of_game(&game))
+    game_settings_body(display_name, &game.settings)
 }
 
 /// Posture fields and the options toggle are appended by callers, so each

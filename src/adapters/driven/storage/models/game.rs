@@ -1,7 +1,10 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
+use rusqlite::types::Value;
+
 use crate::error::EngineError;
-use crate::domain::model::game::Game;
+use crate::domain::model::game::{Game, GameSettings, PresetSelection};
+use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use crate::adapters::driven::storage::utils::parse_datetime;
 
 pub struct DbGame {
@@ -26,26 +29,34 @@ pub struct DbGame {
 }
 
 impl DbGame {
+    /// The columns of `games` that every read of a Game selects. `from_row` reads each by its
+    /// name, so the order of this list does not matter.
+    pub const COLUMNS: &'static str = "id, world_name, name, created_at, updated_at, world_key, \
+        persona_key, persona_name, narrator_mode, narrative_perspective, narrative_tense, \
+        active_system_prompt_preset_id, active_quantifier_prompt_preset_id, \
+        active_impersonate_prompt_preset_id, active_options_prompt_preset_id, options_always_on, \
+        display_name, failure";
+
     pub fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Self> {
         Ok(DbGame {
-            id: row.get(0)?,
-            world_name: row.get(1)?,
-            name: row.get(2)?,
-            created_at: row.get(3)?,
-            updated_at: row.get(4)?,
-            world_key: row.get(5)?,
-            persona_key: row.get(6)?,
-            persona_name: row.get(7)?,
-            narrator_mode: row.get(8)?,
-            narrative_perspective: row.get(9)?,
-            narrative_tense: row.get(10)?,
-            active_system_prompt_preset_id: row.get(11)?,
-            active_quantifier_prompt_preset_id: row.get(12)?,
-            active_impersonate_prompt_preset_id: row.get(13)?,
-            active_options_prompt_preset_id: row.get(14)?,
-            options_always_on: row.get::<_, i64>(15)? != 0,
-            display_name: row.get(16)?,
-            failure_json: row.get(17)?,
+            id: row.get("id")?,
+            world_name: row.get("world_name")?,
+            name: row.get("name")?,
+            created_at: row.get("created_at")?,
+            updated_at: row.get("updated_at")?,
+            world_key: row.get("world_key")?,
+            persona_key: row.get("persona_key")?,
+            persona_name: row.get("persona_name")?,
+            narrator_mode: row.get("narrator_mode")?,
+            narrative_perspective: row.get("narrative_perspective")?,
+            narrative_tense: row.get("narrative_tense")?,
+            active_system_prompt_preset_id: row.get("active_system_prompt_preset_id")?,
+            active_quantifier_prompt_preset_id: row.get("active_quantifier_prompt_preset_id")?,
+            active_impersonate_prompt_preset_id: row.get("active_impersonate_prompt_preset_id")?,
+            active_options_prompt_preset_id: row.get("active_options_prompt_preset_id")?,
+            options_always_on: row.get::<_, i64>("options_always_on")? != 0,
+            display_name: row.get("display_name")?,
+            failure_json: row.get("failure")?,
         })
     }
 
@@ -59,24 +70,76 @@ impl DbGame {
             name: self.name.clone(),
             created_at: parse_datetime(&self.created_at, "created_at")?,
             updated_at: parse_datetime(&self.updated_at, "updated_at")?,
-            narrator_mode: crate::domain::model::settings::NarratorMode::parse_or_default(
-                &self.narrator_mode,
-            ),
-            narrative_perspective:
-                crate::domain::model::settings::NarrativePerspective::parse_or_default(
+            settings: GameSettings {
+                narrator_mode: NarratorMode::parse_or_default(&self.narrator_mode),
+                narrative_perspective: NarrativePerspective::parse_or_default(
                     &self.narrative_perspective,
                 ),
-            narrative_tense: crate::domain::model::settings::NarrativeTense::parse_or_default(
-                &self.narrative_tense,
-            ),
-            active_system_prompt_preset_id: self.active_system_prompt_preset_id.clone(),
-            active_quantifier_prompt_preset_id: self.active_quantifier_prompt_preset_id.clone(),
-            active_impersonate_prompt_preset_id: self.active_impersonate_prompt_preset_id.clone(),
-            active_options_prompt_preset_id: self.active_options_prompt_preset_id.clone(),
-            options_always_on: self.options_always_on,
+                narrative_tense: NarrativeTense::parse_or_default(&self.narrative_tense),
+                presets: PresetSelection::new(
+                    self.active_system_prompt_preset_id.clone(),
+                    self.active_quantifier_prompt_preset_id.clone(),
+                    self.active_impersonate_prompt_preset_id.clone(),
+                    self.active_options_prompt_preset_id.clone(),
+                ),
+                options_always_on: self.options_always_on,
+            },
             display_name: self.display_name.clone(),
             failure: self.failure()?,
         })
+    }
+
+    /// The Game settings columns of `games`, each with its value. The `INSERT` of a Game and
+    /// the Save of its Game settings both bind from this one list. The destructure names every
+    /// field, so a new Game setting does not compile until it has its column here.
+    pub(crate) fn settings_columns(settings: &GameSettings) -> [(&'static str, Value); 8] {
+        let GameSettings {
+            narrator_mode,
+            narrative_perspective,
+            narrative_tense,
+            presets,
+            options_always_on,
+        } = settings;
+        let PresetSelection {
+            system_id,
+            quantifier_id,
+            impersonate_id,
+            options_id,
+        } = presets;
+        [
+            (
+                "narrator_mode",
+                Value::from(narrator_mode.as_str().to_string()),
+            ),
+            (
+                "narrative_perspective",
+                Value::from(narrative_perspective.as_str().to_string()),
+            ),
+            (
+                "narrative_tense",
+                Value::from(narrative_tense.as_str().to_string()),
+            ),
+            (
+                "active_system_prompt_preset_id",
+                Value::from(system_id.clone()),
+            ),
+            (
+                "active_quantifier_prompt_preset_id",
+                Value::from(quantifier_id.clone()),
+            ),
+            (
+                "active_impersonate_prompt_preset_id",
+                Value::from(impersonate_id.clone()),
+            ),
+            (
+                "active_options_prompt_preset_id",
+                Value::from(options_id.clone()),
+            ),
+            (
+                "options_always_on",
+                Value::Integer(i64::from(*options_always_on)),
+            ),
+        ]
     }
 
     fn failure(

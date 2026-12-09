@@ -193,26 +193,26 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
         )
         .expect("save the Game settings");
     let before = game_of(&state, id);
-    assert_ne!(before.narrator_mode, world.narrator_mode, "test setup");
-    assert_ne!(before.narrative_tense, world.narrative_tense, "test setup");
     assert_ne!(
-        before.narrative_perspective, world.narrative_perspective,
+        before.settings.narrator_mode, world.narrator_mode,
+        "test setup"
+    );
+    assert_ne!(
+        before.settings.narrative_tense, world.narrative_tense,
+        "test setup"
+    );
+    assert_ne!(
+        before.settings.narrative_perspective, world.narrative_perspective,
         "test setup"
     );
     assert_ne!(
         mode_default_system_preset_id, "system_custom",
         "test setup: the Mode's default System preset differs from the chosen one"
     );
-    assert_eq!(before.active_system_prompt_preset_id, "system_custom");
-    assert_eq!(
-        before.active_quantifier_prompt_preset_id,
-        "quantifier_custom"
-    );
-    assert_eq!(
-        before.active_impersonate_prompt_preset_id,
-        "impersonate_custom"
-    );
-    assert_eq!(before.active_options_prompt_preset_id, "options_custom");
+    assert_eq!(before.settings.presets.system_id, "system_custom");
+    assert_eq!(before.settings.presets.quantifier_id, "quantifier_custom");
+    assert_eq!(before.settings.presets.impersonate_id, "impersonate_custom");
+    assert_eq!(before.settings.presets.options_id, "options_custom");
     storage
         .seed_world(
             &WorldCard {
@@ -230,21 +230,21 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
     assert_ne!(after_id, id, "a reset makes a new Game");
     let after = game_of(&state, after_id);
     assert_eq!(after.display_name, "The Long Road");
-    assert_eq!(after.narrator_mode, before.narrator_mode);
-    assert_eq!(after.narrative_perspective, before.narrative_perspective);
-    assert_eq!(after.narrative_tense, before.narrative_tense);
-    assert_eq!(after.active_system_prompt_preset_id, "system_custom");
+    assert_eq!(after.settings.narrator_mode, before.settings.narrator_mode);
     assert_eq!(
-        after.active_quantifier_prompt_preset_id,
-        "quantifier_custom"
+        after.settings.narrative_perspective,
+        before.settings.narrative_perspective
     );
     assert_eq!(
-        after.active_impersonate_prompt_preset_id,
-        "impersonate_custom"
+        after.settings.narrative_tense,
+        before.settings.narrative_tense
     );
-    assert_eq!(after.active_options_prompt_preset_id, "options_custom");
+    assert_eq!(after.settings.presets.system_id, "system_custom");
+    assert_eq!(after.settings.presets.quantifier_id, "quantifier_custom");
+    assert_eq!(after.settings.presets.impersonate_id, "impersonate_custom");
+    assert_eq!(after.settings.presets.options_id, "options_custom");
     assert!(
-        after.options_always_on,
+        after.settings.options_always_on,
         "the Game keeps its own value, not the World's"
     );
     let story = story_of(&state);
@@ -265,7 +265,7 @@ async fn test_reset_keeps_a_preset_that_is_not_in_storage_http() {
         .build_with_state();
     let id = active_game_of(&state);
     let mut stale = game_of(&state, id);
-    stale.active_system_prompt_preset_id = "preset_that_is_gone".to_string();
+    stale.settings.presets.system_id = "preset_that_is_gone".to_string();
     set_game_settings_row(&storage, &stale);
     assert!(
         state
@@ -282,7 +282,7 @@ async fn test_reset_keeps_a_preset_that_is_not_in_storage_http() {
     let after_id = active_game_of(&state);
     assert_ne!(after_id, id, "a reset makes a new Game");
     let after = game_of(&state, after_id);
-    assert_eq!(after.active_system_prompt_preset_id, "preset_that_is_gone");
+    assert_eq!(after.settings.presets.system_id, "preset_that_is_gone");
 }
 
 // [docs/specs/reset.md] SCENARIO: 7.8
