@@ -22,16 +22,6 @@ Then the engine starts a run with a budget of 10
 And #status-display shows "Autoplay: cycle 1/10 Generating narration…" at once, while the first Job waits for the model
 ```
 
-#### Scenario 42.10: The budget field of the Autoplay control carries the visible label "Cycles"
-
-```gherkin
-Given the dashboard shows a fresh Game at a viewport of 1280 by 800
-Then the label of #autoplay-cycles reads "Cycles" and sits to the left of the field
-And the label is drawn, and a sighted player reads it, so it is not clipped to a point as a label for screen readers alone is
-And #submit-btn and #autoplay-btn are visible, and the label narrows neither of them
-And the action area has no horizontal overflow
-```
-
 #### Scenario 42.2: The status display shows the progress of the run and the action area offers only Stop
 
 ```gherkin
@@ -151,4 +141,14 @@ When a run holds another saved Game, so `#game-row-2` carries `data-run-held` an
 Then the Games panel loads
 And the Save control of the dialog is enabled
 And the dialog shows no reason line
+```
+
+#### Scenario 42.10: The budget field of the Autoplay control carries the visible label "Cycles"
+
+```gherkin
+Given the dashboard shows a fresh Game at a viewport of 1280 by 800
+Then the label of #autoplay-cycles reads "Cycles" and sits to the left of the field
+And the label is visible, at a size a sighted player can read
+And #submit-btn and #autoplay-btn are visible, and the label narrows neither of them
+And the action area has no horizontal overflow
 ```

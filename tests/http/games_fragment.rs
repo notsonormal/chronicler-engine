@@ -347,7 +347,7 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
         "the Narrator Mode select names its sentence and its hint: {mode_select}"
     );
     assert!(
-        html.contains(r#"<p class="game-settings-description" id="game-settings-mode-description">You give short commands. The narrator writes your Persona&#39;s actions and speech from them.</p>"#),
+        html.contains(r#"<p class="game-settings-description" id="game-settings-mode-description">You type short Actions. The narrator turns them into what your Persona does and says.</p>"#),
         "the form says what the narrator does in the chosen Mode: {html}"
     );
     assert!(

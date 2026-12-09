@@ -441,6 +441,11 @@ async fn check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_se
         }),
         "after Interactive Fiction",
     );
+    assert_eq!(
+        read_the_narrator_mode_sentence(&page).await,
+        "You type short Actions. The narrator turns them into what your Persona does and says.",
+        "the paragraph under the Narrator Mode select reads the Interactive Fiction sentence"
+    );
 
     choose_in_game_settings_form(&page, "narrator_mode", "novel").await;
     assert_shows(
@@ -456,7 +461,23 @@ async fn check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_se
         }),
         "after Novel again",
     );
+    assert_eq!(
+        read_the_narrator_mode_sentence(&page).await,
+        "You write what your Persona does and says. The narrator plays the World and every Character.",
+        "the paragraph under the Narrator Mode select reads the Novel sentence again"
+    );
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
+}
+
+async fn read_the_narrator_mode_sentence(page: &playwright_rs::Page) -> String {
+    eval_string(
+        page,
+        r#"() => {
+            const sentence = document.getElementById('game-settings-mode-description');
+            return sentence ? sentence.textContent.trim() : '';
+        }"#,
+    )
+    .await
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.16

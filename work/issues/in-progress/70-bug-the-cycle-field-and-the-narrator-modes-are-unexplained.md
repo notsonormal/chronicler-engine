@@ -28,6 +28,7 @@ PRODUCT.md principle 3, "Ready for a stranger": a new player must understand eac
 
 - **The cycle field.** Its label "Cycles" becomes visible, as short muted text before the field, in place of the visually hidden "Autoplay cycles". It must fit the action area at 1280 px without pushing Send or Autoplay.
 - **The Narrator Mode.** One sentence per Mode under the select, in the way the World and Persona descriptions show, and it follows the select on a change. The words come from the system presets of each Mode (`data/prompt_presets/system/default.json` and `if_default.json`):
-  - Novel: "You write what your Persona does and says. The narrator plays the World and every other Character."
-  - Interactive Fiction: "You give short commands. The narrator writes your Persona's actions and speech from them."
+  - Novel: "You write what your Persona does and says. The narrator plays the World and every Character."
+  - Interactive Fiction: "You type short Actions. The narrator turns them into what your Persona does and says."
+  - Changed in the document review: a Persona is never a Character, and "command" is an avoided word for Action (`CONTEXT.md`).
 - The sentences live next to `NarratorMode::display_label` in `src/domain/model/settings.rs`, and `CONTEXT.md`'s Narrator Mode entry gains the same two meanings, so the glossary and the dialog agree.

@@ -347,9 +347,9 @@ async fn check_the_narrator_mode_select_says_what_the_chosen_mode_does_and_follo
     _stub: StubServer,
 ) {
     const NOVEL_SENTENCE: &str = "You write what your Persona does and says. \
-        The narrator plays the World and every other Character.";
-    const INTERACTIVE_FICTION_SENTENCE: &str = "You give short commands. \
-        The narrator writes your Persona's actions and speech from them.";
+        The narrator plays the World and every Character.";
+    const INTERACTIVE_FICTION_SENTENCE: &str = "You type short Actions. \
+        The narrator turns them into what your Persona does and says.";
 
     start_current(&page).await;
     open_section(&page, "games", ".games-panel").await;
@@ -384,25 +384,64 @@ async fn check_the_narrator_mode_select_says_what_the_chosen_mode_does_and_follo
         ),
         "a World whose Narrator Mode is Interactive Fiction moves the sentence too"
     );
+}
+
+// [docs/specs/browser_games.md] SCENARIO: 27.30
+async fn check_the_description_under_the_world_and_the_persona_selects_follows_each_select(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    start_current(&page).await;
+    open_section(&page, "games", ".games-panel").await;
+    assert_eq!(eval_string(&page, OPEN_NEW_GAME_WITHOUT_CHOOSING).await, "");
+
     assert_eq!(
-        read_the_world_description(&page).await,
+        read_the_description(&page, "game-settings-world-description").await,
+        "A coastal estate.",
+        "the paragraph under the World select reads the description of its first World"
+    );
+    assert!(
+        read_the_description(&page, "game-settings-persona-description")
+            .await
+            .starts_with("Julian "),
+        "the paragraph under the Persona select reads the description of its first Persona"
+    );
+
+    assert_eq!(eval_string(&page, CHOOSE_THE_SECOND_WORLD).await, "");
+    assert_eq!(
+        read_the_description(&page, "game-settings-world-description").await,
         "A small testing kingdom for UI tests",
-        "the description under the World select follows its select too"
+        "the paragraph under the World select follows its select"
+    );
+
+    assert_eq!(eval_string(&page, CHOOSE_THE_TEST_PLAYER).await, "");
+    let persona_description =
+        read_the_description(&page, "game-settings-persona-description").await;
+    assert!(
+        persona_description.starts_with("Test Player "),
+        "the paragraph under the Persona select follows its select: {persona_description}"
     );
 }
 
-/// The description that the dialog shows under the World select.
-async fn read_the_world_description(page: &playwright_rs::Page) -> String {
-    page.evaluate::<(), String>(
-        r#"() => {
-            const description = document.getElementById('game-settings-world-description');
+/// The description that the dialog shows under the select of the element's id.
+async fn read_the_description(page: &playwright_rs::Page, id: &str) -> String {
+    page.evaluate::<String, String>(
+        r#"(id) => {
+            const description = document.getElementById(id);
             return description ? description.textContent.trim() : '';
         }"#,
-        None,
+        Some(&id.to_string()),
     )
     .await
     .unwrap()
 }
+
+const CHOOSE_THE_TEST_PLAYER: &str = r#"() => {
+    const persona = document.getElementById('game-settings-persona');
+    persona.value = 'test_player';
+    persona.dispatchEvent(new Event('change', { bubbles: true }));
+    return '';
+}"#;
 
 /// The Narrator Mode that the select shows, and the sentence under the select.
 async fn read_the_narrator_mode_sentence(page: &playwright_rs::Page) -> (String, String) {
@@ -473,6 +512,12 @@ async fn run_game_settings_checks() {
         .run(
             StubActionOutcome::Pending,
             check_the_narrator_mode_select_says_what_the_chosen_mode_does_and_follows_a_change,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_description_under_the_world_and_the_persona_selects_follows_each_select,
         )
         .await;
     runner.finish().await;

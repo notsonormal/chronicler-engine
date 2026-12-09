@@ -41,6 +41,9 @@ async fn check_the_budget_field_carries_the_visible_label_cycles(
                     text: label.textContent.trim(),
                     clip: getComputedStyle(label).clip,
                     drawn: labelBox.width > 1 && labelBox.height > 1,
+                    labelVisible: label.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+                    sendVisible: send.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+                    autoplayVisible: autoplay.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
                     leftOfField: labelBox.right <= fieldBox.left,
                     sendWidth: sendBox.width,
                     sendToken: token('--action-button-width'),
@@ -66,6 +69,21 @@ async fn check_the_budget_field_carries_the_visible_label_cycles(
         report["drawn"],
         serde_json::json!(true),
         "the label is text that a sighted player reads, not one for screen readers alone: {report}"
+    );
+    assert_eq!(
+        report["labelVisible"],
+        serde_json::json!(true),
+        "the label is visible, at a size a sighted player can read: {report}"
+    );
+    assert_eq!(
+        report["sendVisible"],
+        serde_json::json!(true),
+        "#submit-btn is visible: {report}"
+    );
+    assert_eq!(
+        report["autoplayVisible"],
+        serde_json::json!(true),
+        "#autoplay-btn is visible: {report}"
     );
     assert_eq!(
         report["clip"],

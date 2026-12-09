@@ -91,7 +91,7 @@ Pre-written Actions that the engine offers to the player to pick from.
 _Avoid_: Suggestions, quick actions, auto-inputs
 
 **Narrator Mode**:
-Which of two stances the narrator takes in a Game: Novel or Interactive Fiction. In Novel the player writes what the Persona does and says, and the narrator plays the World and every other Character. In Interactive Fiction the player gives short commands, and the narrator writes the Persona's actions and speech from them.
+Which of two stances the narrator takes in a Game: Novel or Interactive Fiction. In Novel the player writes what the Persona does and says, and in Interactive Fiction the narrator writes it from the player's short Actions.
 _Avoid_: Style, tone, personality, narrator persona
 
 ### Autoplay and the busy state

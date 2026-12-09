@@ -228,13 +228,13 @@ impl StubStoryLogHandle {
         self.state.bump(&[ChangeKind::STORY, ChangeKind::GAMES]);
     }
 
-    /// The newest Message is one the World's author wrote, holding a picture that the
-    /// slow image route answers only after `release_slow_image`.
-    pub fn append_message_with_slow_image(&self) {
+    /// The opening Narration of the next load of the story log holds a picture that the
+    /// slow image route answers only after `release_slow_image`. The stub does not ask the
+    /// page to load, because the picture must reach the first load of a cleared screen.
+    pub fn show_a_slow_picture_in_the_opening(&self) {
         self.state
-            .slow_image_message
+            .slow_image_opening
             .store(true, std::sync::atomic::Ordering::SeqCst);
-        self.state.bump(&[ChangeKind::STORY, ChangeKind::GAMES]);
     }
 
     /// Frees one pending answer of the slow image route, which grows the story log.

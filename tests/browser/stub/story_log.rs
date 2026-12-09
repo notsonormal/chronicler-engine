@@ -3,7 +3,7 @@ use std::time::Duration;
 use chronicler_engine::domain::model::state::generation_status::Step;
 
 use super::*;
-use super::support::{StubRunner, install_story_load_counter, story_load_count};
+use super::support::{StubRunner, install_story_load_counter, open_section, story_load_count};
 
 /// A state that survives one morph by chance must also survive the next, so
 /// the preservation tests load the story log twice.
@@ -593,10 +593,14 @@ async fn check_author_images_fill_the_column_under_the_height_limit(
 const SLOW_IMAGE_PROBE: &str = r#"(() => {
     const log = document.getElementById('story-log');
     const picture = log.querySelector('img[src="/slow-image.png"]');
+    const entry = picture ? picture.closest('.log-entry') : null;
     return {
         rendered: !!picture,
         loaded: !!picture && picture.complete && picture.naturalWidth > 0,
         height: picture ? picture.getBoundingClientRect().height : 0,
+        entryId: entry ? Number(entry.dataset.id) : 0,
+        overflows: log.scrollHeight > log.clientHeight,
+        scrollTop: log.scrollTop,
         bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
     };
 })()"#;
@@ -606,6 +610,11 @@ struct SlowImage {
     rendered: bool,
     loaded: bool,
     height: f64,
+    #[serde(rename = "entryId")]
+    entry_id: f64,
+    overflows: bool,
+    #[serde(rename = "scrollTop")]
+    scroll_top: f64,
     #[serde(rename = "bottomGap")]
     bottom_gap: f64,
 }
@@ -614,6 +623,45 @@ async fn read_slow_image(page: &playwright_rs::Page) -> SlowImage {
     page.evaluate::<(), SlowImage>(SLOW_IMAGE_PROBE, None)
         .await
         .unwrap()
+}
+
+/// Every check starts on a Game whose log the page already loaded, so it leaves the Game
+/// tab and comes back: the cleared screen makes the next load the first view of the Game.
+async fn load_the_first_screen_of_the_game(page: &playwright_rs::Page) {
+    open_section(page, "games", ".games-panel").await;
+    open_section(page, "game", "#story-log").await;
+}
+
+/// A follow that a retry or a later frame makes comes after the picture's own event, so a
+/// check that reads the position again waits past those frames.
+async fn wait_two_frames(page: &playwright_rs::Page) {
+    page.evaluate::<(), bool>(
+        "() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+        None,
+    )
+    .await
+    .unwrap();
+}
+
+/// The first load's follow writes the bottom and retries each frame until the log can
+/// scroll, so a check that scrolls the log itself waits for that write to have happened:
+/// an overflowing log at its bottom has no retry left.
+async fn wait_for_the_logs_bottom(page: &playwright_rs::Page, why: &str) {
+    let at_bottom = wait_for_condition_async(
+        Duration::from_secs(8),
+        Duration::from_millis(25),
+        || async {
+            let shown = read_slow_image(page).await;
+            shown.overflows && shown.bottom_gap <= 8.0
+        },
+    )
+    .await;
+    let shown = read_slow_image(page).await;
+    assert!(
+        at_bottom,
+        "{why}, overflowing {} with gap {} px",
+        shown.overflows, shown.bottom_gap
+    );
 }
 
 /// The stub holds the picture back, so this waits for the state a check acts in: the
@@ -633,6 +681,11 @@ async fn wait_for_pending_slow_image(page: &playwright_rs::Page) -> SlowImage {
         pending,
         "the load must render the Message holding the slow picture, rendered {} loaded {}",
         shown.rendered, shown.loaded
+    );
+    assert!(
+        shown.height < 30.0,
+        "a picture that the browser still fetches has no height yet, height {} px",
+        shown.height
     );
     shown
 }
@@ -712,10 +765,10 @@ async fn scroll_story_log_and_settle(page: &playwright_rs::Page, to_bottom: bool
     .unwrap();
 }
 
-// A stored picture has no size of its own, so the log grows after the follow of the swap
-// gave up on it.
+// A stored picture has no size of its own, so the first load that shows it leaves the log
+// short until it arrives.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.29
-async fn check_newest_message_image_arrives_with_the_log_at_its_bottom(
+async fn check_the_first_load_picture_arrives_with_the_log_at_its_bottom(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
@@ -726,16 +779,19 @@ async fn check_newest_message_image_arrives_with_the_log_at_its_bottom(
         "the canned log must overflow its container for the follow check"
     );
 
-    story.append_message_with_slow_image();
-    load_screen_now(&page).await;
-    wait_for_story_log_entries(&page, before.entries + 1.0).await;
+    story.show_a_slow_picture_in_the_opening();
+    load_the_first_screen_of_the_game(&page).await;
 
     let pending = wait_for_pending_slow_image(&page).await;
-    assert!(
-        pending.bottom_gap <= 8.0,
-        "the swap must leave the log at its bottom before the picture arrives, gap {} px",
-        pending.bottom_gap
+    assert_eq!(
+        pending.entry_id, 1.0,
+        "the first load must show the picture in the opening Narration"
     );
+    wait_for_the_logs_bottom(
+        &page,
+        "the first load must leave the log at its bottom before the picture arrives",
+    )
+    .await;
 
     story.release_slow_image();
     let followed = wait_for_condition_async(
@@ -755,7 +811,7 @@ async fn check_newest_message_image_arrives_with_the_log_at_its_bottom(
     );
     assert!(
         followed,
-        "the log must end at its bottom once the newest Message's picture loaded, gap {} px",
+        "the log must end at its bottom once the opening Narration's picture loaded, gap {} px",
         after.bottom_gap
     );
     assert!(
@@ -765,7 +821,7 @@ async fn check_newest_message_image_arrives_with_the_log_at_its_bottom(
 }
 
 // [docs/specs/browser_story_log.md] SCENARIO: 30.30
-async fn check_newest_message_image_leaves_a_scrolled_up_log_alone(
+async fn check_the_first_load_picture_leaves_a_scrolled_up_log_alone(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
@@ -776,10 +832,10 @@ async fn check_newest_message_image_leaves_a_scrolled_up_log_alone(
         "the canned log must overflow its container for the scroll check"
     );
 
-    story.append_message_with_slow_image();
-    load_screen_now(&page).await;
-    wait_for_story_log_entries(&page, before.entries + 1.0).await;
+    story.show_a_slow_picture_in_the_opening();
+    load_the_first_screen_of_the_game(&page).await;
     wait_for_pending_slow_image(&page).await;
+    wait_for_the_logs_bottom(&page, "the first load must end at the log's bottom").await;
 
     install_slow_image_load_recorder(&page).await;
     scroll_story_log_and_settle(&page, false).await;
@@ -804,10 +860,27 @@ async fn check_newest_message_image_leaves_a_scrolled_up_log_alone(
         !reading.picture_in_view,
         "the picture that grew the log is below the fold"
     );
+
+    wait_two_frames(&page).await;
+    let after = read_slow_image(&page).await;
+    assert!(
+        after.height > 100.0,
+        "the picture must grow the log, height {} px",
+        after.height
+    );
+    assert_eq!(
+        after.scroll_top, scrolled.scroll_top,
+        "the log keeps its position after the picture's own event"
+    );
+    assert!(
+        after.bottom_gap > 8.0,
+        "the grown picture stays below the fold after the next frames, gap {} px",
+        after.bottom_gap
+    );
 }
 
 // [docs/specs/browser_story_log.md] SCENARIO: 30.31
-async fn check_newest_message_image_keeps_the_position_of_an_open_edit(
+async fn check_the_first_load_picture_keeps_the_position_of_an_open_edit(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
@@ -818,20 +891,21 @@ async fn check_newest_message_image_keeps_the_position_of_an_open_edit(
         "the canned log must overflow its container for the scroll check"
     );
 
-    story.append_message_with_slow_image();
-    load_screen_now(&page).await;
-    wait_for_story_log_entries(&page, before.entries + 1.0).await;
+    story.show_a_slow_picture_in_the_opening();
+    load_the_first_screen_of_the_game(&page).await;
     wait_for_pending_slow_image(&page).await;
 
-    page.locator("#entry-1 .edit-btn")
+    // The stub shows the opening as the newest Message, so the entry above it is the one
+    // the player can put in edit, and an edit that opened before the load could not exist.
+    page.locator("#entry-2 .edit-btn")
         .await
         .click(None)
         .await
         .unwrap();
     wait_until_visible(&page, "#edit-textarea", Duration::from_millis(500)).await;
 
-    // The entry in edit sits above the picture, so the player reads the end of the log
-    // again and the draft owns that position.
+    // The draft grows its entry, so the player reads the end of the log again and the
+    // draft owns that position.
     install_slow_image_load_recorder(&page).await;
     scroll_story_log_and_settle(&page, true).await;
     let scrolled = read_story_log_scroll(&page).await;
@@ -853,6 +927,23 @@ async fn check_newest_message_image_keeps_the_position_of_an_open_edit(
         reading.bottom_gap
     );
 
+    wait_two_frames(&page).await;
+    let after = read_slow_image(&page).await;
+    assert!(
+        after.height > 100.0,
+        "the picture must grow the log, height {} px",
+        after.height
+    );
+    assert_eq!(
+        after.scroll_top, scrolled.scroll_top,
+        "the log keeps the position of an entry in edit after the picture's own event"
+    );
+    assert!(
+        after.bottom_gap > 8.0,
+        "the grown picture stays below the log's position after the next frames, gap {} px",
+        after.bottom_gap
+    );
+
     let still_editing = page
         .evaluate::<(), bool>(
             "(() => document.getElementById('edit-textarea') !== null)()",
@@ -863,6 +954,62 @@ async fn check_newest_message_image_keeps_the_position_of_an_open_edit(
     assert!(
         still_editing,
         "the entry stays in edit while the picture arrives"
+    );
+}
+
+// A player who scrolls up and comes back to the end pins the log there, so the picture that
+// arrives next keeps it at its end.
+// [docs/specs/browser_story_log.md] SCENARIO: 30.32
+async fn check_the_first_load_picture_after_a_return_to_the_bottom_ends_at_the_logs_bottom(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let story = stub.story_log_handle();
+    let before = read_story_log_scroll(&page).await;
+    assert!(
+        before.overflows,
+        "the canned log must overflow its container for the follow check"
+    );
+
+    story.show_a_slow_picture_in_the_opening();
+    load_the_first_screen_of_the_game(&page).await;
+    wait_for_pending_slow_image(&page).await;
+    wait_for_the_logs_bottom(&page, "the first load must end at the log's bottom").await;
+
+    scroll_story_log_and_settle(&page, false).await;
+    let scrolled_up = read_story_log_scroll(&page).await;
+    assert!(
+        scrolled_up.bottom_gap > 8.0,
+        "the test must start with the log scrolled away from its bottom"
+    );
+    scroll_story_log_and_settle(&page, true).await;
+    let back_at_the_bottom = read_story_log_scroll(&page).await;
+    assert!(
+        back_at_the_bottom.bottom_gap <= 8.0,
+        "the test must return the log to its bottom, gap {} px",
+        back_at_the_bottom.bottom_gap
+    );
+
+    install_slow_image_load_recorder(&page).await;
+    story.release_slow_image();
+    wait_for_slow_image_load_reading(&page).await;
+
+    wait_two_frames(&page).await;
+    let after = read_slow_image(&page).await;
+    assert!(
+        after.height > 100.0,
+        "the picture must grow the log, height {} px",
+        after.height
+    );
+    assert!(
+        after.bottom_gap <= 8.0,
+        "an arriving picture leaves a log that the player returned to its bottom at its \
+         bottom, gap {} px",
+        after.bottom_gap
+    );
+    assert!(
+        read_story_log_scroll(&page).await.newest_in_view,
+        "the Message that holds the picture is in view"
     );
 }
 
@@ -926,19 +1073,25 @@ async fn run_story_log_checks() {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_newest_message_image_arrives_with_the_log_at_its_bottom,
+            check_the_first_load_picture_arrives_with_the_log_at_its_bottom,
         )
         .await;
     runner
         .run(
             StubActionOutcome::Pending,
-            check_newest_message_image_leaves_a_scrolled_up_log_alone,
+            check_the_first_load_picture_leaves_a_scrolled_up_log_alone,
         )
         .await;
     runner
         .run(
             StubActionOutcome::Pending,
-            check_newest_message_image_keeps_the_position_of_an_open_edit,
+            check_the_first_load_picture_keeps_the_position_of_an_open_edit,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_first_load_picture_after_a_return_to_the_bottom_ends_at_the_logs_bottom,
         )
         .await;
     runner.finish().await;

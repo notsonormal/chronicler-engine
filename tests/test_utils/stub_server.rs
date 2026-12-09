@@ -475,7 +475,7 @@ struct StubState {
     newest_narration: std::sync::Mutex<Option<String>>,
     extra_oldest: std::sync::atomic::AtomicBool,
     author_images: std::sync::atomic::AtomicBool,
-    slow_image_message: std::sync::atomic::AtomicBool,
+    slow_image_opening: std::sync::atomic::AtomicBool,
     slow_image_permits: tokio::sync::Semaphore,
     save_succeeds: std::sync::atomic::AtomicBool,
     save_invalid: std::sync::atomic::AtomicBool,
@@ -646,7 +646,7 @@ impl StubServer {
             newest_narration: std::sync::Mutex::new(None),
             extra_oldest: std::sync::atomic::AtomicBool::new(false),
             author_images: std::sync::atomic::AtomicBool::new(false),
-            slow_image_message: std::sync::atomic::AtomicBool::new(false),
+            slow_image_opening: std::sync::atomic::AtomicBool::new(false),
             slow_image_permits: tokio::sync::Semaphore::new(0),
             save_succeeds: std::sync::atomic::AtomicBool::new(false),
             save_invalid: std::sync::atomic::AtomicBool::new(false),
@@ -1126,8 +1126,8 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
     if state.author_images.load(SeqCst) {
         show_an_image_in_the_opening(&mut entries);
     }
-    if state.slow_image_message.load(SeqCst) {
-        entries.push(slow_image_message());
+    if state.slow_image_opening.load(SeqCst) {
+        show_the_slow_image_in_the_opening(&mut entries);
     }
     if let Some(text) = state
         .newest_narration
@@ -1154,16 +1154,30 @@ fn refuse_unless_last_message(state: &StubState, named: u64) -> Option<Response<
     (last != Some(named)).then(|| refused(RefusalKind::LastMessageChanged))
 }
 
-fn slow_image_message() -> StoryRow {
-    StoryRow {
-        id: 5,
-        text: format!(
-            "The newest Message holds a picture that the browser is still fetching.\n\n![The headshot]({SLOW_IMAGE_ROUTE})"
-        ),
-        message_type: MessageType::Narration,
-        timestamp: Utc.with_ymd_and_hms(2026, 1, 1, 19, 10, 0).unwrap(),
-        maker: Maker::WorldOpening,
-        ..default_story_row(MessageType::Narration)
+/// A second block of the opening Narration, so the opening is taller than the log's box and
+/// the picture at its end sits below the fold of a log that the player reads from its top.
+const SLOW_IMAGE_OPENING_FILLER: &str = "The innkeeper sets down the mug and leans on the \
+bar. \"The roads east are quiet this season,\" she says, \"but the pass above the village \
+has been closed since the storm. Two carts went up and neither came back down, and the \
+watch has stopped sending anyone after them.\" She wipes the same clean spot on the bar \
+again and looks toward the door. \"If you mean to go that way, find the old surveyor first. \
+He lives past the mill, and he knows every track on that mountain, including the ones that \
+the maps leave out.\"\n\nThe fire settles, and the room grows quiet around the sound of \
+it. A card player in the corner folds his hand and watches the door as though he expects \
+someone. The merchant with the pack has already gone, and the cold that comes through the \
+doorway carries the smell of snow from the high country. Somewhere above the village a \
+bell rings once, slowly, and no one in the tavern looks up.";
+
+/// The opening Narration is the first Message that a load of a Game shows, and only the
+/// World's author text shows a picture. The picture ends the text, so the log grows at its
+/// end when the browser fetches it.
+fn show_the_slow_image_in_the_opening(entries: &mut [StoryRow]) {
+    if let Some(opening) = entries.iter_mut().find(|entry| entry.id == 1) {
+        opening.maker = Maker::WorldOpening;
+        opening.text = format!(
+            "{}\n\n{SLOW_IMAGE_OPENING_FILLER}\n\n![The headshot]({SLOW_IMAGE_ROUTE})",
+            opening.text
+        );
     }
 }
 

@@ -233,9 +233,10 @@ function pinStoryLogToItsScrollPosition(evt) {
   const log = storyLogRoot();
   if (!log || evt.target !== log) return;
   // A write of a follow reports itself as a scroll event, and an image can grow the log
-  // before that event runs: the check below would then take the log off its end.
-  if (log.scrollTop === storyLogLastFollowPosition) return;
-  storyLogPinnedToBottom = storyLogIsAtBottom(log);
+  // before that event runs: the equality keeps the pin that the follow set. A player who
+  // comes back to the end pins it again, even when the log has not grown.
+  storyLogPinnedToBottom =
+    storyLogIsAtBottom(log) || log.scrollTop === storyLogLastFollowPosition;
 }
 
 // A picture of the World's author has no size until it loads, so the log grows after

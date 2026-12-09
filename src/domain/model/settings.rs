@@ -60,11 +60,11 @@ impl NarratorMode {
         match self {
             Self::Novel => {
                 "You write what your Persona does and says. The narrator plays the World and \
-                 every other Character."
+                 every Character."
             }
             Self::InteractiveFiction => {
-                "You give short commands. The narrator writes your Persona's actions and \
-                 speech from them."
+                "You type short Actions. The narrator turns them into what your Persona does \
+                 and says."
             }
         }
     }
