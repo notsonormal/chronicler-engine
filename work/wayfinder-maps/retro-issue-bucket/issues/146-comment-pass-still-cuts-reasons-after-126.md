@@ -60,3 +60,11 @@ A rewrite, not a deletion, made the comment wrong. And a cut inside a rewrite le
 - **known** It rewrote `src/bootstrap/load.rs` "Reject a dangling connection reference before writing anything: a file that names a narrator the connections list does not contain would otherwise seed successfully and fail later" to "A dangling narrator would otherwise seed successfully and fail later, mid-generation." `AppSettings::check_connection_slots` (`src/domain/model/settings.rs:637`) checks every Connection slot, so the rewrite narrowed a true claim into a false one. The Standards review found it.
 - **known** It cut the reason "so the boot reads no state and writes nothing" from a comment in `src/bootstrap/run.rs` `prepare_state`. What stayed, "The Game's opening Narration and its Swipe state come from the create unit.", no longer said why it was there. The Standards review flagged it, and the coordinator deleted the rest.
 - **inferred** 2 of 14 changes were wrong. The quote rule of 126 covers deletions only; nothing asks the fixer to check that a rewrite keeps the scope of the old claim.
+
+## Recurrence (2026-12-09, issue 59 Author's Note, coordinator session `01a24bc7`)
+
+- **known** The comment fixer (implementer `01a25cbe-e456`) deleted 15 comments and rewrote 11 in the worktree `authors-note`. Its report gave a reason for each deletion, naming the symbol.
+- **known** The coordinator restored two. `job.rs` `run`: "Runs on the calling thread, so the run's loop starts no second Job before this one ends", deleted with "`-> JobEnd` return type carries 'runs to completion'". `agent.rs` `Cast`: a rewrite cut "The Characters present are not the cast".
+- **known** The Standards review (`01a25cd2-385b`) found two more in `job.rs`: `write_entries` ("The writer is best effort … the Job goes on", deleted with "the `Err` arm logs and returns `Ok(Vec::new())`") and `EntriesLand::step` ("Only the write ahead saves into a Swipe the Job already saved", deleted with "`step()` body maps land → Step"). The coordinator restored both.
+- **known** All four failed the same way as before: the cited type, arm or match shows the mechanism, not the reason.
+- **inferred** 4 of 26 changes, about 1 in 6. Every one is in `job.rs` or `agent.rs`, files the change touched only lightly, so the whole-file scope of decision 96 brought them into the pass.
