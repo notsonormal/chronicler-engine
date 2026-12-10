@@ -181,3 +181,5 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [156 — A comment edit in the gate model makes every diagram stale, and the rewrite takes minutes](./issues/156-comment-edit-in-the-gate-model-stales-every-diagram.md)
 - [157 — No script replays a stored LLM call with a prompt change, so each prompt trial writes its own](./issues/157-no-script-replays-a-stored-call-with-a-prompt-change.md)
 - [158 — A migration bumps the schema version in ten test literals, and a missed one fails only in the gate](./issues/158-a-migration-bumps-the-schema-version-in-ten-test-literals.md)
+- [159 — The document review reads a moving tree and a two-dot diff, so it reports work that is not in the change](./issues/159-document-review-reads-a-moving-tree.md)
+- [160 — A stub scenario started from a state the engine cannot produce, so it did not test the bug](./issues/160-a-stub-scenario-starts-from-a-state-the-engine-cannot-make.md)

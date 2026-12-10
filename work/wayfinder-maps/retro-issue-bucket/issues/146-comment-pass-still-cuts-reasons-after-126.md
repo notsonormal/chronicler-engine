@@ -68,3 +68,10 @@ A rewrite, not a deletion, made the comment wrong. And a cut inside a rewrite le
 - **known** The Standards review (`01a25cd2-385b`) found two more in `job.rs`: `write_entries` ("The writer is best effort … the Job goes on", deleted with "the `Err` arm logs and returns `Ok(Vec::new())`") and `EntriesLand::step` ("Only the write ahead saves into a Swipe the Job already saved", deleted with "`step()` body maps land → Step"). The coordinator restored both.
 - **known** All four failed the same way as before: the cited type, arm or match shows the mechanism, not the reason.
 - **inferred** 4 of 26 changes, about 1 in 6. Every one is in `job.rs` or `agent.rs`, files the change touched only lightly, so the whole-file scope of decision 96 brought them into the pass.
+
+## Recurrence (2026-12-09, follow-ups branch: issues 67, 69, 70, 71)
+
+- **known** The comment fixer deleted 18 comments and shortened 7 over the branch `followups`. The coordinator restored 6. The Standards review asked for one more (`NewGame::chosen_display_name`: "`None` derives the Display name from `name`"), which was restored.
+- **known** Two of the six had been restored before. `EntriesLand::step` in `src/application/pipeline/job.rs` ("Only the write ahead saves into a Swipe the Job already saved …") is in the recurrence above, from issue 59. The refusal line of `save_game_settings_handler` ("A refusal answers a non-2xx error fragment, which the notice reports") was restored after Game management ticket 08. This is the third deletion of each.
+- **known** Two shortenings removed the subject of the comment: "Inserted so the form never sends an empty preset." (it no longer said what is inserted), and "Empty lets the routing provider choose its own hosts." (it lost "tries, in order").
+- **inferred** A comment that a coordinator restored has no mark, so the next pass judges it again from nothing. A marker, or a list of restored comments that the fixer reads, would stop the loop.
