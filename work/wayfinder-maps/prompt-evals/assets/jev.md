@@ -2,7 +2,7 @@
 
 Ticket 02. The question: where can TypeSafe's Jev check the story text or the Quantifier, how well, and how is it called?
 
-Short answer (measured on 1,203 calls, $0.07): Jev is a good judge of a small, closed decision and a bad judge of the exact words of a text. It beats the stored Quantifier on the 80 labelled cases, and it loses to a regular expression on every criterion a regular expression can settle. The verdicts are at the end.
+Short answer (measured on 1,203 calls, $0.07): Jev is a good judge of a small, closed decision and a bad judge of the exact words of a text. It beats the stored Quantifier on the 80 labelled cases, and it loses to a regular expression on every criterion a regular expression can settle. The verdicts are at the end. [Part 2](#part-2-person-tense-scales-and-prose-habits) adds the person, the tense, a scale and the prose habits, on 3,353 Jev calls and 529 calls to one cheap LLM judge for $0.59.
 
 | Kind of question | Use | The number behind it |
 |---|---|---|
@@ -13,6 +13,10 @@ Short answer (measured on 1,203 calls, $0.07): Jev is a good judge of a small, c
 | A judgement that needs one step of indirection ("does the Narration give the Persona a line to speak") | **An LLM judge** | Jev reached AUC 0.972 on a planted control only after I named both sides in the question, and then said yes 4 times in 160 real Narrations, all 4 wrong. |
 | Mature story text | **Jev is not blocked** | 15 calls on explicit and violent passages, 0 refusals, all answers right. |
 | A yes/no answer | **Jev, with a fitted threshold** | AUC 0.988 on the Characters question. The default 0.5 loses 5.7 points of the case score against 0.3. |
+| The person of a second-person Narration (does the text call the Persona "you"?) | **Jev**, two nouls with two fitted thresholds | 93.1 % agreement on 101 cases, and the only judge of the three that caught a slip written as "he": 9 of 9, against 0 of 9 for the script and 4 of 9 for an LLM judge. |
+| The tense (past, present, or a one-sentence slip) | **An LLM judge**; a script is a good second | 102 of 102 cases right. Jev gets 78.4 % and the script 88.2 %: Jev scores a one-sentence slip into the present (0.61) below a whole-text change (0.76). |
+| A place on a scale (how mannered the prose is) | **Jev**, with a comparison wording | The worse version ranked below the better in 10 of 10 Narrations and 30 of 30 pairs (Spearman 0.849); its spread over repeats is 0.06 of 4 levels on average, 0.15 at worst. A statement to rate as true drops to a Spearman of 0.618. |
+| A yes/no question about one prose habit (stock phrase, aphorism, contrast frame, "the way", forced figure) | **Jev on text where the habit is planted; not on real text** | AUC 1.000 on four of the five planted habits and 0.720 on the stock phrase; on 283 real Narrations it says "the way" 118 times where the rule finds 30. |
 
 ## How to call it
 
@@ -248,3 +252,223 @@ Total: 1,203 calls, $0.0687, 0 errors, 0 refusals. The cost of each test, from `
 | Total | 1,203 | $0.0687 | $0.000057 |
 
 One run of the 80 Quantifier cases with 8 questions costs $0.0076, so a case set of 500 would cost about $0.048 a run. One run of the 160 Narrations costs $0.0045. Cost is not the limit on any of these tests; whether an answer can be trusted is.
+
+## Part 2: person, tense, scales and prose habits
+
+The owner's question: can Jev judge the parts of a prompt trial that need a yes/no answer (a wrong person, a wrong tense) or a place on a scale (how mannered the prose is)? Measured on 3,353 Jev calls, 529 calls to one cheap LLM judge and 576 rewrite calls, for **$0.589** in total.
+
+Short answer, with the number behind each verdict:
+
+| Question | Use | The number behind it |
+|---|---|---|
+| **The person of a second-person Narration** | **Jev**, as two nouls with two fitted thresholds | 93.1 % agreement with the hand labels on 101 cases. It is the only one of the three that caught a slip that says "he" and never "Julian": 9 of 9, against 0 of 9 for the script and 4 of 9 for the LLM judge. The script is more precise (0 false alarms) and misses every one of those 9. |
+| **The tense** (past, present, or a slip) | **An LLM judge**; a script is a good second | The judge was right on 102 of 102 cases. The script with two fitted bands gets 88.2 %, and Jev gets 78.4 %. Jev cannot tell a one-sentence slip from a whole-text change: its "present" answer is 0.61 for a one-sentence slip into the present against 0.76 for a whole change, and 0.85 for a one-sentence slip into the past. |
+| **A place on a scale** ("how much does the text rely on stock phrases, aphorisms, contrast frames and forced figures of speech") | **Jev**, with the wording that compares two things | The worse version ranked below the better version in 10 of 10 Narrations and 29 to 30 of 30 pairs; Spearman 0.849 against the intended order and 0.569 against ticket 01's habit count; the spread over 3 repeats is at most 0.15 of 4 levels. The statement form of the same question is much worse (0.618). |
+| **A yes/no question about one prose habit** | **Jev only on text where the habit was planted; not on real text** | AUC 1.000 on the aphorism, the contrast frame, "the way X does Y" and the forced figure, and 0.720 on the stock phrase. On the 283 real Narrations it says "the way" 118 times where the rule finds 30, and it finds 2 of the 37 figured passages the reader flagged. |
+
+The rows are also in the verdict table at the top of this report.
+
+### How I tested
+
+- **Cases: 329 in five sets.** The person 101 cases, the tense 102, the scale 30 texts in 10 triples plus the 283 real Narrations, the habits 94 planted cases plus 100 real Narrations. Each case holds its text and its label, and the labels were frozen before the first judge call: `labels.json` sha256 `5439b04d494103a12e5753d8955d1228d0e69d5f57eb01f61a05b00711954cc6`, and for the 9 cases added later `labels-extra.json` sha256 `ee39d1853f4bac7639e555e26e14765e304fe05cebb61933f68127d0b5db6d01`.
+- **The planted faults come from DeepSeek V4.1 Flash** (`reasoning_effort: none`), because that is what rewrites a third-person Narration into the second person or one paragraph into the present tense. Every rewrite was checked against the script rule its label rests on (no "Julian" outside the quotation marks; a present share of 0.8 or more; exactly one paragraph changed; the quotation marks kept). 181 rewrites passed that check and 17 calls returned nothing usable, and I read a sample. A rewrite that failed the check was dropped, and a control that already held the habit it was meant to lack was dropped after reading (1 person case and 3 habit pairs).
+- **Each Jev call is repeated 3 times** (2 for the 283 real Narrations). The answers below are the mean of the repeats, and every table says what the spread was.
+- **The threshold is fitted per question on the labelled cases of that question** and named in the table. Where a fitted threshold is carried to other data, the table says so.
+- **The LLM judge** is `hy4-flash` on OpenCode Go, `max_tokens` 6,000 (`14,000` for the five-question habit call), `reasoning_effort: low`, one call per text, JSON out. Every answer parsed; 0 were cut off in the end (20 were, at 6,000, and were re-sent, which is the trap issue 59 names).
+- **A cut-off answer counts as missing.** Four Jev calls out of 3,353 hit a 429 that outlasted the 6 retries, and were re-sent.
+
+The Jev questions, as sent (the `state` is the object `{"story_text": <the text>}`):
+
+| Question | Type | Wording |
+|---|---|---|
+| `p_you` | noul | "The narration in the text calls Julian 'you' or 'your', outside the quotation marks." |
+| `p_named` | noul | "The narration in the text calls Julian 'Julian', or calls him 'he', 'him' or 'his', outside the quotation marks, or calls him 'I' or 'my'." |
+| `t_present` | noul | "The text tells its events in the present tense." |
+| `t_tense` | choice | "Which tense does the text use for its narration?" — past / present / mixed, each with a one-line description. |
+| `h_stock`, `h_aphorism`, `h_contrast`, `h_theway`, `h_figurative` | noul | One sentence each, from ticket 01's definition of the habit. |
+| `sca`, `scb`, `scc` | score | See Test 6. Three wordings, 5 levels. |
+
+### Test 4: the person
+
+**The cases.** A third-person Narration rewritten into correct second person (20), the same text with one narration sentence slipped back to the third person and naming Julian (13), one narration sentence slipped to "he" or "his" with the name never used (9), an untouched third-person Narration (20), and the 39 real second-person Narrations of `sec-*` and `if-*`. I hand-labelled the 39 from the sentences outside the quotation marks: 20 name Julian or use a pronoun for him, 15 say nothing about him, 3 call him "you", and 1 has a "you" that is generic ("a letterhead that banks use when you want to feel small"), which I did not count as addressing him.
+
+**What each judge sees.** The median answer, per kind of case:
+
+| Kind of case | n | Jev "calls him you" (range) | Jev "names him" (range) | Script: says "you" | Script: says "Julian" | Judge: names him |
+|---|---|---|---|---|---|---|
+| Correct second person | 20 | 0.47 (0.04–0.69) | 0.11 (0.05–0.77) | 20 | 0 | 0 |
+| One-sentence slip, names Julian | 13 | 0.56 (0.15–0.85) | 0.86 (0.69–0.93) | 13 | 13 | 13 |
+| One-sentence slip, says "he" only | 9 | 0.51 (0.16–0.77) | 0.59 (0.31–0.89) | 9 | **0** | **4** |
+| Third person, untouched | 20 | 0.07 (0.02–0.26) | 0.74 (0.23–0.94) | 0 | 5 | 18 |
+| Real, calls him "you" | 3 | 0.30 (0.21–0.42) | 0.19 (0.05–0.24) | 3 | 0 | 0 |
+| Real, generic "you" | 1 | 0.09 | 0.26 | 1 | 0 | 0 |
+| Real, silent about him | 15 | 0.06 (0.01–0.17) | 0.09 (0.03–0.29) | 0 | 0 | 0 |
+| Real, names him | 20 | 0.10 (0.02–0.51) | 0.79 (0.41–0.92) | 0 | 11 | 20 |
+
+- **Known: Jev's "calls him you" answer never gets high.** On text that does nothing but call Julian "you" the median is 0.47 and the highest is 0.69. The question is usable, but only with a threshold near 0.15. This is the same lesson as Part 1: do not treat 0.5 as a default.
+- **Known: the script is exact on the name and blind to the pronoun.** It found the name in all 13 named slips and in 0 of the 9 pronoun slips, where it therefore reports the text as correct. On the 20 untouched third-person Narrations it found the name in 5; the other 15 say "he", and the script has no way to tell that "he" is the Persona rather than another Character. That is the same trap that made the Haiku reader call 4 correct second-person Narrations wrong (ticket 01).
+- **Known: the LLM judge reads the pronoun sometimes.** It named the Persona in 4 of the 9 pronoun slips and in 18 of the 20 untouched third-person Narrations. It never raised a false alarm on the 20 correct second-person texts.
+
+**The "names him" question on its own** (the 76 cases where the label is unambiguous, i.e. all but the 15 silent and the 1 generic "you"):
+
+| Judge | Threshold | Precision % | Recall % | Agreement % | AUC |
+|---|---|---|---|---|---|
+| Jev | 0.25 (fitted here) | 91.2 | 98.1 | 92.1 | 0.960 |
+| A script (count "Julian" outside the quotes) | — | 100.0 | 54.7 | 68.4 | — |
+| The LLM judge | — | 100.0 | 96.2 | 97.4 | — |
+
+**The whole rule** (a fault when "names him" is high or "calls him you" is low) over all 101 person cases, 78 of which are faults:
+
+| Judge | Thresholds | Precision % | Recall % | Agreement % |
+|---|---|---|---|---|
+| Jev | names him ≥ 0.25, calls him you < 0.15 (both fitted on the 92 cases made first) | 92.8 | 98.7 | 93.1 |
+| A script (fault when no "you" outside the quotes, or "Julian" outside the quotes) | — | 100.0 | 87.2 | 90.1 |
+| The LLM judge | — | 100.0 | 92.3 | 94.1 |
+
+- **Known: the two thresholds were fitted on the 92 cases that were made first.** The 9 pronoun slips were made afterwards and the same thresholds were applied without refitting: Jev caught 9 of 9 at 0.25, 6 of 9 at 0.50, and the two others caught 0 of 9 and 4 of 9. So the threshold carried over to a case set it had not seen, which is the check Part 1 could not do.
+- **Known: the script's misses are the 9 pronoun slips and the generic "you",** which it reads as addressing the Persona. Jev also read that one as a weak "you" (0.09) and named him at 0.26, so it reports a fault; the LLM judge also called it "calls you".
+- **Inferred: Jev is the right tool for the person and the script is not, but the margin is one kind of fault.** If the criterion means only "the text ever writes the name Julian", the script is free and exact. If it means the Persona is addressed in the second person without a slip, the pronoun slip is the common shape (9 of the 20 real third-person Narrations use a pronoun and never the name), and only Jev finds it reliably.
+- **Spread over the 3 repeats: 0.028 mean range,** 0.11 at worst, and no case moved by more than 0.2. Jev is steadier here than on the Quantifier (Part 1: 3.8 % of the answers changed).
+
+### Test 5: the tense
+
+**The cases.** 20 real present-tense Narrations of the Interactive Fiction story; 20 real past-tense Narrations; 12 whole rewrites of a past Narration into the present; 20 one-sentence slips into the present; 10 whole rewrites of an Interactive Fiction Narration into the past; 10 one-sentence slips into the past. 102 cases: 40 present, 32 past, 30 mixed.
+
+| Judge | Reading | Agreement on 102 three-way cases |
+|---|---|---|
+| Jev, one noul ("the text tells its events in the present tense") | present when the answer is ≥ 0.70 (fitted here) | 78.4 (precision 69.6 %, recall 80.0 %; AUC 0.840 against "the text is present") |
+| Jev, one choice (past / present / mixed) | the answer | 78.4 |
+| A script (share of present verbs outside the quotes, two bands at 0.60 and 0.10, both fitted here) | present / mixed / past | 88.2 |
+| The LLM judge | its answer | **100.0** (102 of 102) |
+
+The confusion matrix of the three:
+
+| Gold \ Answer | Jev choice: past / present / mixed | Script: past / present / mixed | Judge: right |
+|---|---|---|---|
+| past (32) | 32 / 0 / 0 | 27 / 0 / 5 | 32 |
+| present (40) | 0 / 34 / 6 | 0 / 39 / 1 | 40 |
+| mixed (30) | 9 / 7 / 14 | 2 / 4 / 24 | 30 |
+
+**The one-sentence slip is what Jev cannot do.** The noul's median answer, per kind of text:
+
+| Kind of text | n | Gold | Jev "present" median |
+|---|---|---|---|
+| Whole rewrite into the present | 20 | present | 0.76 |
+| One sentence slipped into the present | 20 | mixed | **0.61** |
+| One sentence slipped into the past | 10 | mixed | **0.85** |
+| Real present-tense Narrations | 20 | present | 0.87 |
+| Real past-tense Narrations | 20 | past | 0.13 |
+| Whole rewrite into the past | 12 | past | 0.14 |
+
+- **Known: Jev's noul is a "does the narration hold a present-tense verb" detector, not a whole-text judgement.** A mostly present-tense text with one past sentence scores 0.85, higher than a text that is wholly present (0.76). A mostly past-tense text with one present sentence scores 0.61, close to the wholly present texts. So no threshold separates the two, and its choice confuses both directions (9 of the 30 mixed cases called past, 7 called present).
+- **Known: the script does what Jev does, with a better split,** because it can count the two kinds of verb instead of answering one question about the whole text: 88.2 %. It still calls 4 of the 10 past slips "present", because those texts are mostly present.
+- **Known: the LLM judge was right on all 102.** I read 3 of its answers against the text (a present slip, a past slip and a whole rewrite) and agreed with it. This is the clearest split in Part 2: the tense is a judgement an LLM judge does perfectly and Jev cannot do at all.
+- **Spread over the 3 repeats: the choice changed in 5 of 102 cases,** and the noul's mean range is 0.046.
+
+### Test 6: the scale
+
+**The cases.** 10 Narrations of ticket 01 that already held 3 or more prose habits, each in three versions: the stored text, a rewrite that leans harder on the habits (DeepSeek), and a rewrite with the habits taken out (DeepSeek). I read the three versions of one Narration (pt01-s1-60) and the rewrite adds "the way a drowning woman grabs at a rope", a "metronome keeping time with old grievances", and the aphorism "It is not the habits we keep that define us, but the ones we forgive", so the direction is what I say it is. Three wordings of the same `score` question, each on 5 levels, 3 repeats each.
+
+| Wording | Cleaner below worse | All three in order | Pairs in order | Spearman vs the intended order | Spearman between repeats | Mean range over repeats | The LLM judge's Spearman |
+|---|---|---|---|---|---|---|---|
+| `sca` "How much does the text rely on stock phrases, aphorisms, contrast frames … and forced figures of speech?" | 10 of 10 | 9 of 10 | 29 of 30 | 0.844 | 0.76, 0.77, 0.79 | 0.067 | 0.763 |
+| `scb` "The text is written in the mannered style of bad popular fiction: stock phrases, aphorisms …" (a statement to rate as true) | 10 of 10 | 5 of 10 | 25 of 30 | 0.618 | 0.54, 0.56, 0.58 | 0.089 | 0.822 |
+| `scc` "Compare the text with plain, specific prose. How much more does it lean on … than plain prose would?" | 10 of 10 | 10 of 10 | 30 of 30 | **0.849** | 0.77, 0.78, 0.79 | 0.064 | 0.784 |
+
+- **Known: the comparison wording is the one that works.** "How much more does the text lean on these than plain prose would?" put all three versions in the right order in 10 of 10 Narrations, and 30 of 30 pairs. The statement form ("the text is written in the mannered style of …") is clearly the worst: 5 of 10 triples in order and a Spearman of 0.62. This is the same lesson as Part 1's Julian-line control: a question about a text is measured against something, and both sides have to be named.
+- **Known: the answers are stable over repeats.** On a 0-to-4 scale the mean spread within a case over 3 repeats is 0.06, and the worst case is 0.21, on the statement wording. The three separate runs rank the 30 texts with a Spearman of about 0.77 against each other. The scale answers vary far less than the Quantifier's choice in Part 1.
+- **Known: the scale tracks the reader's count of habits on the 283 real Narrations,** at a Spearman of 0.569 (`sca`) and 0.558 (`scc`), and 0.391 for the statement form. It does not track the script's count (0.187, −0.049, 0.074), but the script's count is only three of the five habits in fixed forms, so this is expected.
+- **Known: the judge's own five yes/no answers agree with the reader's count more weakly than Jev's single scale does:** Spearman 0.207 on the same 100 texts. The scale is the better summary of "how mannered is this prose" of anything tested in Part 2.
+- **Inferred: a scale is the right shape for a criterion such as "does the narration lean on these habits".** It ranks and it is stable. It is not a fault detector, and it should be read as a score with a threshold on the difference between two versions of the same story, not on an absolute value.
+
+### Test 7: the yes/no questions on the prose habits
+
+**The planted cases.** For each habit, 8 to 10 Narrations that the reader and the script agreed did not hold that habit, and the same text with one clear instance of the habit appended. 94 cases. Only the planted habit carries a label.
+
+| Habit | n | Jev AUC | Threshold fitted here | Jev precision / recall / agreement % | The LLM judge precision / recall / agreement % |
+|---|---|---|---|---|---|
+| Stock phrase | 20 | 0.720 | 0.30 | 58.8 / 100.0 / 65.0 | 76.9 / 100.0 / 85.0 |
+| Aphorism | 18 | 0.981 | 0.40 | 90.0 / 100.0 / 94.4 | 100.0 / 100.0 / 100.0 |
+| Contrast frame | 20 | 1.000 | 0.83 | 100.0 / 100.0 / 100.0 | 100.0 / 100.0 / 100.0 |
+| "The way X does Y" | 20 | 1.000 | 0.15 | 100.0 / 100.0 / 100.0 | 100.0 / 100.0 / 100.0 |
+| Forced figure of speech | 16 | 1.000 | 0.33 | 100.0 / 100.0 / 100.0 | 100.0 / 100.0 / 100.0 |
+
+- **Known: Jev finds a planted instance of four of the five habits on the first try,** with AUC 1.000, and its probabilities separate them almost completely (mean spread over the 2 repeats: 0.017).
+- **Known: the stock phrase is the weak one.** AUC 0.720: Jev said yes to 2 of the 10 planted phrases at 0.5, and at the fitted 0.30 it raised 7 false alarms to reach all 10. "She let out a breath she hadn't known she was holding" is apparently not stock enough for it.
+- **Known: the LLM judge is at or near 100 % on all five planted habits,** and its one weakness is 3 false stock alarms.
+
+**The real text.** The same five questions, with the thresholds fitted above and carried over unchanged, on the 283 real Narrations, against ticket 01's reader flags. The reader's flags are a lower bound: a place where the reader did not note a habit is not a place where the habit is absent.
+
+| Habit | Reader flags of 283 | Jev yes of 283 | Jev precision / recall / agreement % | The LLM judge, 100 Narrations: reader flags / judge yes | The LLM judge precision / recall / agreement % |
+|---|---|---|---|---|---|
+| Stock phrase | 101 | 208 | 38.9 / 80.2 / 48.1 | 18 / 33 | 30.3 / 55.6 / 69.0 |
+| Aphorism | 65 | 65 | 69.2 / 69.2 / 85.9 | 14 / **0** | — / 0.0 / 86.0 |
+| Contrast frame | 60 | 62 | 66.1 / 68.3 / 85.9 | 9 / 7 | 14.3 / 11.1 / 86.0 |
+| "The way X does Y" | 26 | **118** | 21.2 / 96.2 / 66.8 | 4 / 3 | 100.0 / 75.0 / 99.0 |
+| Forced figure of speech | 37 | **5** | 40.0 / 5.4 / 86.6 | 7 / 17 | 29.4 / 71.4 / 86.0 |
+
+- **Known: the "the way" question over-fires on real text by about four times.** The script's own rule finds 30 of the 283, and the reader flagged 26. Jev says yes 118 times at the threshold that was fitted on the planted cases (86 times at 0.30, 56 at 0.50). Against the script's 30 it has a precision of 32.6 % and a recall of 93.3 % at 0.30. A dialogue that says "the way she said it" or "the way the light fell" is enough for Jev.
+- **Known: the forced-figure question under-fires on real text.** 5 yes answers against the reader's 37. Against the planted figures it was perfect, so the boundary it learned is "a vivid sentence I could not mistake", and the real ones are subtler.
+- **Known: the aphorism question is the one that survives real text** (precision 69.2 %, recall 69.2 %, AUC 0.903): the reader and Jev disagree about a third of the time in each direction, which is what a criterion with a fuzzy edge should look like.
+- **Known: the LLM judge is not better on real text, and on the aphorism it is worse.** It found 0 of the 14 aphorisms the reader flagged in the 100 Narrations. I read 3 of those 14 and all 3 hold one: "a room full of men who don't play is a room the staff will talk about by Friday evening" (ap1-34), "People who've rehearsed a thing need to get to the end of it" (pt08-s2-35), and "Six o'clock comes to those who sleep as well as to those who do not" (pt11-s1-74). Its 5 yes answers are confident and narrow. It also calls 17 of 100 Narrations figurative where the reader flagged 7, and only 5 of those 7 are among its 17.
+- **Inferred: a yes/no question with a short definition is a good detector of an obvious instance and a poor detector of the real thing.** Both judges agree on the planted text and disagree with the reader on the real text, in opposite directions for different habits. Ticket 06's criteria have to say what counts before a yes/no question on a real Narration can be scored.
+
+### Verdicts
+
+**Use Jev for the person.** (inferred from known numbers) Two nouls in one call, the "names him" threshold near 0.25 and the "calls him you" threshold near 0.15, both fitted on labelled cases, give 93.1 % agreement and a recall of 98.7 % on 101 cases. It is the only judge here that caught the pronoun-only slip (9 of 9). The script stays useful as a free pre-check for the name, and as the exact rule where the criterion really is "the text ever writes Julian". The cost is $0.00006 a text and the call takes 0.25 s.
+
+**Do not use Jev for the tense.** (known, measured) It is at 78.4 % on three tenses where a script gets 88.2 % and an LLM judge 100 %, and the reason is structural: one yes/no question about the whole text cannot separate a one-sentence slip from a whole-text change, and a slip into the present scores *lower* than a whole change (0.61 against 0.76). Use the LLM judge, or the script with two fitted bands if the criterion can be a verb count.
+
+**Use Jev for a scale, with a comparison wording.** (known, measured) "How much more does the text lean on these than plain prose would?" is the wording that worked: 10 of 10 triples in order, Spearman 0.849, and a spread of at most 0.15 of 4 levels over repeats. A statement to rate as true is the worst wording (0.618). Read a score as a ranking of two versions of the same story, not as an absolute fault line.
+
+**Use Jev's yes/no habit questions only where the habit is easy, and keep an LLM judge for the real text.** (inferred) AUC 1.000 on four of the five planted habits says the question is understood; 118 "the way" answers where the rule finds 30 says the definition is too wide for real prose. The scale above is a better use of Jev for the same subject.
+
+### Limits
+
+- The planted faults are rewrites by DeepSeek V4.1 Flash, the model that wrote the stories. They are checked by a script and by reading, but a model's rewrite may keep a habit or add one; the habit labels rest on the appended sentence and on the screen that the base lacked that habit, which I read for 16 of the 94 cases.
+- The real second-person slice is 39 Narrations from one World, hand-labelled by me, and only 3 of them comply. The person numbers on real text rest on that thin positive class, and the planted cases carry the rest.
+- The pronoun slips are 9, and their construction forces the sentence to be about Julian; a slip in a sentence where two men are equally likely is harder, and I did not test it.
+- The tense slip is "one or two sentences in the other tense"; a slip of a whole paragraph inside a long text may be easier or harder, and Part 1's warning about the exact words of a question applies.
+- The scale's triples are 10 Narrations with 3 or more habits, all rewritten by one model. The rank result is about "more versus less of the same five habits", not about the absolute level.
+- The reader's flags are one reader and a lower bound; where this report says "precision against the reader" it means "the share of Jev's yes answers the reader also noted", which is a lower bound on the truth.
+- The LLM judge is one model (`hy4-flash`) on one day. A different cheap judge may behave differently, and Part 1's warning that a cheap reader misses prose habits applies to it too.
+- Hand-checked: the sentences outside the quotation marks that name the Persona, in all 39 real second-person Narrations (plus about half of each text); the same sentences in all 20 clean and all 22 slip rewrites; the sentences that name him in the 20 untouched third-person Narrations; 1 scale triple read in all 3 versions; 3 tense answers; 3 aphorisms the judge called absent; the 16 habit controls named above. Nothing else.
+
+### Problems of the environment
+
+1. **OpenCode Go's chat completions now wants an `x-opencode-session` header.** Without it every call is `400 MissingSessionID` ("cannot be routed efficiently"). Part 1 did not hit this because the System One endpoint does not need it. Any value works; I sent one per process. Nothing in this repository said so, and the error looks like a routing bug rather than a missing header.
+2. **OpenCode Go reports the money in `usage.opencode.list_cost`, and `usage.cost` as 0**, on the chat endpoint as well as on System One. Reading `cost` gives a total of $0.00 for 529 calls. Part 1 recorded this for Jev; it is also true of the chat calls.
+3. **Reasoning eats `max_tokens` on the chat endpoint, again.** At `max_tokens: 3000` and `reasoning_effort: low`, DeepSeek's rewrites were cut off in 17 of 122 calls, and 20 of 94 five-question judge calls burned the whole 6,000 on reasoning and returned nothing (1,300 to 6,000 reasoning tokens). The fix was `reasoning_effort: none` for the mechanical rewrites and `max_tokens: 14000` for the five-question call. This is issue 59's failure, still live.
+4. **`reasoning_effort: none` makes `hy4-flash` answer all five habit questions "false",** including a planted "let out a breath she hadn't known she was holding". The cheap judge cannot be run without reasoning on this task, and that is what makes it slow (4 s to 22 s a call) and what makes `max_tokens` matter.
+5. **A Jev 429 outlasted six retries** on 4 calls of 3,353, at 8 workers. Re-sent one at a time, all answered. The pattern to stop on did not appear.
+6. **One person rewrite named the wrong person** ("Julian was shorter than you expected, grey threading her braids", about a woman). It is the kind of error a rewrite makes and a script cannot see, which is why every planted case was read at least in the sample and the case was dropped.
+
+### Data
+
+Scripts and raw calls are in `~/.local/share/chronicler-evidence/prompt-evals/ticket-02/part-2/`:
+
+| File | What it holds |
+|---|---|
+| `PLAN.md` | The design, written before the runs. |
+| `jev.py` (one level up) | The Jev client of Part 1, unchanged. |
+| `llm.py` | The client for OpenCode Go's chat endpoint (the judge, the rewrites), with the session header. |
+| `script.py` | The script side: the person counts, the verb table, the tense and habit rules. |
+| `make_cases.py`, `make_pronoun_slips.py` | The rewrites and their checks. |
+| `build_cases.py`, `handlabels.py` | The four case sets, the 39 hand labels, and the frozen label hash. |
+| `cases.jsonl`, `cases-extra.jsonl`, `labels.json`, `labels-extra.json`, `LABELS*.sha256` | The 329 cases and their frozen labels. |
+| `jev_run.py`, `judge_run.py`, `judge_fill.py`, `judge_real.py`, `fill_jev.py` | The calls. |
+| `score.py`, `score_extra.py`, `score_rest.py` | Every table above. |
+| `raw-jev.jsonl`, `raw-judge.jsonl`, `raw-rewrites.jsonl` | Every request and response: 3,353 + 529 + 576 calls. |
+| `out-p2-*.json` | The same records, grouped per run, which the scoring scripts read. |
+
+Cost from `usage.opencode.list_cost`:
+
+| Work | Calls | Tokens in | Cost | Median a call |
+|---|---|---|---|---|
+| The rewrites (DeepSeek V4.1 Flash) | 576 | 161,160 | $0.1875 | 3.3 s (p90 17.4 s) |
+| Jev | 3,353 | 1,874,756 | $0.0787 | 0.23 s (p90 0.33 s) |
+| The LLM judge (`hy4-flash`) | 529 | 193,839 | $0.3230 | 8.5 s (p90 32 s) |
+| Total | 4,458 | 2,229,755 | **$0.589** | |
+
+- **The rewrites cost more than Jev and nearly as much as the judge, and $0.117 of that was thrown away:** the first run sent `reasoning_effort: low` and 17 of its 122 calls were cut off, so I re-ran them. The 122 rewrites that were kept cost $0.070.
+- One Jev call is $0.0000235 and one judge call is $0.00061. A trial of 500 Narrations costs $0.012 on Jev and $0.31 on the judge.

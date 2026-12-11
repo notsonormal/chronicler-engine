@@ -19,6 +19,7 @@ The owner reads a list of failure modes with examples, not blocks of prose. The 
 5. **How a judge is shown to be right (owner, 2026-12-10: not by his reading of text blocks).** Options:
    - A. Each judge must catch faults added on purpose to good outputs, and two judges of different model families must agree.
    - B. A, and the owner decides only the cases where the judges disagree, at most 10 for each criterion.
+   - Evidence for this choice (known, [Find out what Jev can judge](02-try-jev-as-a-judge.md), Part 2): on the five prose habits, Jev and the LLM judge both caught every planted fault, then both disagreed with the reader on real Narrations, in opposite directions. So planted faults alone do not show that a judge is right on real text. A judge needs a definition with the borderline cases spelled out, for example whether "the way she said it" counts as "the way X does Y".
 
 ## Done when
 

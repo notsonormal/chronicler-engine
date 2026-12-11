@@ -19,7 +19,7 @@ Each version changes one thing against the base. Run a version that builds on an
 - **One word for each thing, with or without a short glossary** (owner, 2026-12-10). Today the presets say "the user", "the player", "the protagonist", "the player character" and `{{user}}` for the same people. Run after the turn description.
 - **Without the "free will" line.** Both system presets open "You are an interactive fiction author with your own free will, intellect, and emotional intelligence." Keep the job description that follows.
 - **The length rule of ticket 06**, scored by words for each scene kind.
-- **A Quantifier line for places off the map**, if [Decide what the engine does when the story leaves the map](04-moves-off-the-map.md) asks for one. Watch the stay score (98 to 100 % today): a line that invites new places may turn stays into false moves.
+- **A Quantifier line for places off the map**, if [Decide what the engine does when the story leaves the map](04-moves-off-the-map.md) asks for one. [Measure a Quantifier that asks Jev first](12-measure-a-quantifier-that-asks-jev-first.md) gives a first measure on the 80 cases. Watch the stay score (98 to 100 % today): a line that invites new places may turn stays into false moves.
 
 For a version that targets a fault, first count how often the base prompt makes that fault on DeepSeek V4.1 Flash. If it is rare, report that and do not run the version.
 

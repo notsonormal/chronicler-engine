@@ -34,3 +34,24 @@ Resolved 2026-12-10. Report: [jev.md](../assets/jev.md). Raw data and scripts: `
 - **Jev gives no reason, so it cannot find failures (known).** The same request can also give a different answer (3.8 % of the cases), so each variant needs repeats.
 - **How to call it (known).** `POST https://opencode.ai/inference/go/systemone/v1/systemone` with the OpenCode Go key, and a `User-Agent` header that is not Python's default (that default gets a 403 that looks like a bad key).
 
+## Part 2: the questions Part 1 did not test (owner, 2026-12-10)
+
+The owner asked whether Jev can judge parts of the trials with yes/no questions, such as a wrong person or tense, or rate the text on a scale. Part 1 did not answer that:
+
+- **The person was not tested**, because all 160 Narrations of issue 73 are in third person. Ticket 01 has since added 83 outputs in second person, and only 3 of the 41 second-person Narrations call Julian "you".
+- **The tense was not tested.** No story changes tense, so a test needs faults added on purpose.
+- **A scale (`score`) was never tried.**
+- **The prose habits that ticket 01 found** (stock phrases, aphorisms, forced figures of speech) were not asked. Only "not X, but Y" was, and Jev failed it (14.3 % precision).
+
+Part 2 tests each of these against labels that are known: faults added on purpose, and labels frozen before the first call. It compares Jev with a script where one exists, and with one cheap LLM judge. It adds a Part 2 section and verdict rows to [jev.md](../assets/jev.md).
+
+### Answer to Part 2
+
+Resolved 2026-12-11. Report: the "Part 2" section of [jev.md](../assets/jev.md). Raw data and scripts: `~/.local/share/chronicler-evidence/prompt-evals/ticket-02/part-2/`. 3,353 Jev calls, 529 calls to the LLM judge (`hy4-flash`) and 576 rewrites, for $0.59. Most thresholds were fitted on the same cases they are scored on, so the numbers are a little optimistic.
+
+- **The person: Jev (known).** Two yes/no questions in one call ("does the text call him you", "does it name him"), with thresholds near 0.15 and 0.25: 93.1 % agreement on 101 cases. The LLM judge reaches 94.1 % and the script 90.1 %. Jev is the only one that caught a slip written as "he" without the name: 9 of 9, against 4 of 9 for the LLM judge and 0 of 9 for the script. Those 9 cases were made after the thresholds were fitted. Jev's answer to "calls him you" never goes above 0.69, so the default threshold of 0.5 is wrong for it.
+- **The tense: an LLM judge, not Jev (known).** The LLM judge was right on 102 of 102 cases, a script that counts verbs on 88.2 % and Jev on 78.4 %. Jev cannot tell a one-sentence slip from a whole text in the other tense, because one question about the whole text cannot separate them.
+- **A scale: Jev, if the question compares (known).** "How much more does the text lean on these habits than plain prose would?" put three versions of a Narration in the right order in 10 of 10 cases. A statement to rate as true did it in 5 of 10. A score ranks two versions of the same text. It is not a fault line.
+- **One yes/no question per prose habit: neither judge agrees with the reader on real text (known).** Both find a habit that was added on purpose (Jev's AUC is 1.000 on four of five habits). On the 283 real Narrations, Jev says "the way X does Y" 118 times where the reader flagged 26, and finds 5 of the reader's 37 forced figures. The LLM judge found 0 of the 14 aphorisms the reader flagged in 100 Narrations. So the definitions of the habits come first: ticket 06 must say what counts.
+- **Environment (known).** The LLM judge (`hy4-flash`) answers every habit question "no" when reasoning is off. With reasoning on, a call takes 4 to 22 s and needs `max_tokens` near 14,000 for five questions. Reasoning that uses the whole `max_tokens` (issue 59) is still a live failure.
+
