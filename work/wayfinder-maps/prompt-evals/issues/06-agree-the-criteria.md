@@ -1,7 +1,7 @@
 # Agree the criteria for good story text
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -26,3 +26,24 @@ The owner reads a list of failure modes with examples, not blocks of prose. The 
 ## Done when
 
 `../assets/criteria.md` holds the agreed list, with the rule for each Mode, the length wanted, the check method and the keep-or-drop rule (or the owner's choice to decide each table). The Persona rule and the length are written as sentences that a preset can carry.
+
+## Grilling notes (2026-12-11, round 1)
+
+- **Narration criteria: Option A.** Separate criteria: wrong person, wrong tense, skips ahead or moves Julian without an Input, logic or continuity error, garbled sentence, tells the whole mystery. One "AI prose" score on Jev's comparison scale for the five prose habits. Report counts only: the regex forms of "not X, but Y" and "the way X does Y", and the same gesture across samples.
+- **Owner addition to Q1.** Should every Mode support every person and tense? If the model cannot hold a combination reliably, drop the combination rather than fight it: "If some things just don't work, maybe there is a problem with what we are doing."
+- **Impersonate criteria: as recommended.** Wrong person, opens by repeating the last line, false reference, writes past Julian, too often a question (a rate over the story), the "AI prose" score. In a second-person Game, Impersonate writes "you". In Interactive Fiction Mode, Impersonate writes a short Action as a player would.
+- **The Narrator writing Julian: Option A.** Novel: only Marinara v13's three cases (the player agrees, an involuntary reaction, a short transition summary in indirect speech). Interactive Fiction: what the command asks for, plus the same three cases. In neither Mode a new decision or a new spoken line for Julian. Owner: his view is more nuanced, but a clear line between the Modes is better; a looser voice may come from Interactive Fiction or a third Mode later.
+- **Length: open.** The owner asked for a separate eval of length options (short, medium, long, flexible), as Marinara lets a player choose. Known: Chronicler has no length choice since 2026-11-01 (`ce90c2cd`, prompt-flexibility ticket 21 removed the global `response_length`); the length rule is text in the system preset's `output_format`.
+- **Copy of the player's words: open.** The owner asked what it means, with examples.
+
+## Grilling notes (2026-12-11, round 2)
+
+- **Length: Option A.** A length-options trial in ticket 09 copies Marinara's length prompts. The owner: in hindsight a length choice would be useful, because stories and writing styles want different lengths.
+- **Copying: reframed by the owner.** He meant a near copy-paste; the examples are parroting, which sometimes makes sense, so a ban will not stop it. The behaviour needs its own leading word (`/writing-for-agents`). The criterion is "Parroting" (kind 1; kind 2 in Novel only), and a ticket 09 trial replaces the negated ban with a positive target.
+- **Combinations: Option A. Judge check: Option C. Keep or drop: Option A.**
+- The agreed list is in [criteria.md](../assets/criteria.md).
+- **Q9, the positive wording against parroting: Option C.** Try both "in their own words" and "yes, and" as two versions. The owner asked for the trial now ("Do a trial"), ahead of the eval loop; see ticket 09.
+
+## Answer (2026-12-11)
+
+The agreed list, the Persona rule for each Mode, the length trial, the combination trial, the judge check (Option C: planted faults plus agreement with `judge-opus` on about 40 real outputs per criterion) and the keep-or-drop rule (Option A) are in [criteria.md](../assets/criteria.md). The new trials are lines in [Run the prompt trials](09-run-the-prompt-trials.md).
