@@ -10,7 +10,7 @@ From the results of [Run the prompt trials](09-run-the-prompt-trials.md), which 
 
 ## Context
 
-- The owner decides from the results table. If [Decide what the eval loop must do](03-eval-loop-design.md) sets a rule for keep or drop, the rule decides and the owner only approves the merge.
+- The owner decides from the results table. If [Agree the criteria for good story text](06-agree-the-criteria.md) sets a rule for keep or drop, the rule decides and the owner only approves the merge.
 - The kept changes go into `data/prompt_presets/` (system, Impersonate, Quantifier) in one change, so [Run one whole game with the kept changes](11-whole-game-check.md) tests them together.
 
 ## Done when

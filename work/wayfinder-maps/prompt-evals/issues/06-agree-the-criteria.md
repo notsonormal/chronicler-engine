@@ -21,6 +21,8 @@ The owner reads a list of failure modes with examples, not blocks of prose. The 
    - B. A, and the owner decides only the cases where the judges disagree, at most 10 for each criterion.
    - Evidence for this choice (known, [Find out what Jev can judge](02-try-jev-as-a-judge.md), Part 2): on the five prose habits, Jev and the LLM judge both caught every planted fault, then both disagreed with the reader on real Narrations, in opposite directions. So planted faults alone do not show that a judge is right on real text. A judge needs a definition with the borderline cases spelled out, for example whether "the way she said it" counts as "the way X does Y".
 
+6. **The keep-or-drop rule (moved from [Decide what the eval loop must do](03-eval-loop-design.md), 2026-12-11).** Once the criteria exist: does a rule decide which prompt changes are kept, or does the owner read each results table? A candidate rule: keep a change when its target criterion improves by more than the spread between repeats, and no other criterion gets worse by more than that spread. With a rule, [Keep or drop each change](10-keep-or-drop-each-change.md) only approves the merge.
+
 ## Done when
 
-`../assets/criteria.md` holds the agreed list, with the rule for each Mode, the length wanted and the check method. The Persona rule and the length are written as sentences that a preset can carry.
+`../assets/criteria.md` holds the agreed list, with the rule for each Mode, the length wanted, the check method and the keep-or-drop rule (or the owner's choice to decide each table). The Persona rule and the length are written as sentences that a preset can carry.
