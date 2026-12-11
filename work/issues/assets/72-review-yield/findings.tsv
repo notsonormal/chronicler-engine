@@ -1,0 +1,251 @@
+run	step	finding	weight	disposition	also_found_by	note
+R01	comment-fixer	Comment pass: 18 comments deleted, 16 rewritten; token_spend_suffix made private	C	fixed		
+R01	doc-review	"narration_system.md paragraph: wrong term ""token budget"", negative framing, internal fn names; heading renamed"	C	fixed	standards (partial: doc paragraph lists edge cases)	
+R01	doc-review	Map line and ticket answer: 2 false statements corrected; DOC anchor moved	C	fixed		
+R01	standards	Clearer helper names (missing_message_error, token_counts)	C	fixed		
+R01	standards	Exhaustive match in raw_response_body instead of _ => None	B	fixed		
+R01	standards	EngineError::raw_response_body() instead of reaching into LlmFailure	B	fixed		
+R01	standards	Simplify code in providers/parser (let result; nested if)	C	fixed		
+R01	standards	Domain doc names wire fields; doc paragraph lists edge cases	C	fixed	doc-review	
+R01	standards	"Delete overlapping ""stop"" test"	B	fixed		
+R01	spec	Regression: Settings connection test (8-token probe) fails for reachable reasoning models; fixed + tests	A	fixed		
+R03	comment-fixer	Comment pass: 28 rewritten, 28 deleted (plus 4 code suggestions deferred)	C	fixed		introduced a regression: deleted 2 marker lines inside string literals; browser gate failed
+R03	doc-review	Spec/doc fixes: game_flow movement bullet, swipe_new code names, actions.md paragraph & 1.14, storage column list, ai_steering, prompt_system wording, ticket answer	C	fixed		
+R03	doc-review	storage_design.md false claim (Swipe keeps state its own narration produced) recorded on map	C	deferred		
+R03	standards	Missing unit test for branch that writes room name onto saved Message	B	fixed		
+R03	standards	Fold durable_world_after_failed_redo into one helper	B	fixed		
+R03	standards	set_location_header takes String; rename arriving_narration_mut	C	fixed		
+R03	standards	Spec property I.1 names code identifier	C	fixed		
+R03	standards	"One stored-inputs type to make ""both set"" impossible"	B	deferred		
+R03	spec	Ticket 15: room name disagrees with Snapshot restored on swipe switch	A	deferred (owner chose new ticket)		
+R03	spec	Ticket 15 marked resolved before owner decided on dropped requirement	B	fixed		
+R13	comment-fixer	Comment pass: kept 363, rewrote 53, deleted 83 lines	C	fixed		deleted the only record of an open TODO and a correct stub_server comment (restored after standards review)
+R13	comment-fixer	Observation: JobDeps::tasks is Option but callers always pass Some	B	fixed	standards	
+R13	standards	Test builder writes seeded .log(...) Messages twice; one test passed only because of it	B	fixed	spec	
+R13	standards	Tautological assert in test_delete_history_handler_ok	B	fixed		
+R13	standards	Unused message_service parameter, stale WiredApp::job_deps field	C	fixed		
+R13	standards	Judgement items: hard-coded wait span, double STORY_LIMIT, wrong error variant, persona_key, GameState in server boundary rule	B	fixed		
+R13	standards	JobDeps::tasks Option -> non-Option; restore wrongly deleted stub comment	C	fixed	comment-fixer	
+R13	spec	Dock shows the notice and the offered set together (design says notice replaces set)	A	fixed		
+R13	spec	Reset names new Game while old exists; failed create unit leaves ActiveGame on a deleted Game	A	fixed		
+R13	spec	Scenarios whose behaviour died still stand (24.2, 22.1, 18.3, 11.3, 11.4)	C	fixed		
+R13	spec	No CSS for the new notice	B	fixed		
+R13	spec	Two re-pointed walkers have no dead-path check	B	fixed		
+R13	spec	Debug data lost from /debug/state (job_deps, backend, model names)	B	fixed		
+R13	spec	No scenarios for the new failure kinds; ConcurrentGeneration still present	B	deferred to C5/C6		
+R17	scout-review:docs	8 stale/wrong doc statements (nonexistent folders, wrong newest-Game rule, RwLock, StateRepository name)	C	fixed		
+R17	scout-review:slop	S-2 CancellationToken in JobEntry does nothing; comments claim model call stops (false)	B	fixed		
+R17	scout-review:slop	"S-5 Job::preset_text turns failed settings/preset read into ""no preset"" with no failure line"	A	fixed	thermo (TN-M4, remaining part)	
+R17	scout-review:slop	S-1 swipe-index repair with two no-op branches; 7 dead functions; ~10 small hacks	B	fixed		
+R17	scout-review:tests	M-1..M-5: 5 refusal/failure paths with no tier-1 test (swipe out of bounds, save-failed line, PromptTooLong...)	B	fixed		
+R17	scout-review:tests	T-1, T-2, T-5 weak tests (status-only assert, count-only walker asserts, waits)	B	fixed	test-police (partly)	
+R17	scout-review:tests	D-1..D-6 copied test code -> shared helpers (story_of replaces 70 copies)	B	fixed		
+R17	comment-fixer	Flag: job_tasks.rs is test-only code shipped in production (testing feature on by default)	B	deferred	antipattern, thermo, test-police	
+R17	code-review	Bare /impersonate answers 500 (slash menu offers it; design asks direction only on Retry)	A	deferred (ticket 13)	thermo (root cause only: kind and data in separate options)	
+R17	code-review	"Job failure lines name the wrong thing (blanket From<EngineError> for Failure; read miss shows ""could not be saved"")"	A	deferred (ticket 13)	antipattern, thermo	
+R17	code-review	"Job::player_text falls back to any message type; refused state update shows ""could not be saved"" though text saved"	A	deferred (ticket 13)		
+R17	code-review	GameWriter::stop removes entry then failed dock read returns early: Game idle, stop unit not written	A	deferred (ticket 13)		
+R17	code-review	reset with no active Game answers 500 not 400 (pre-existing)	A	deferred (ticket 13)		
+R17	code-review	Blocking SQLite work under global mutex on async runtime	B	deferred (ticket 13)		
+R17	code-review	Names: SceneMissing, Units; constructor-like names that write rows	C	deferred (ticket 13)	antipattern	
+R17	code-review	My fix pass (removing CancellationToken) made 4 docs false: game_flow, rust_idioms, CONTEXT, ticket 12	C	fixed	thermo	
+R17	code-review	"Status handler answers ""idle"" when the status read fails"	A	deferred (ticket 13)	thermo	
+R17	thermo	Generation kind and its data are separate options: ~7 runtime branches guard impossible states (root cause of /impersonate 500)	B	deferred (ticket 13)		
+R17	thermo	job.rs/gate.rs repeat domain rules; room lookup x4, two copies ignore dynamic_rooms; gate.rs holds planning	B	deferred (ticket 13)	antipattern, code-review	
+R17	thermo	Job::run/failed hold one fact in three booleans; Job::failed skips Options run after SaveFailed	A	deferred (ticket 13)	code-review (SaveFailed part), antipattern	
+R17	thermo	InMemory backend is half a backend (14 refusing arms, silent no-op)	B	deferred (owner call)		
+R17	thermo	ActiveGame::set writes the DB and swallows the error	B	deferred (ticket 13)		
+R17	thermo	preset choice still hides a Game-row read failure inside active_*_preset_id	B	deferred (ticket 13)		
+R17	thermo	Job reads settings, tail and Game row several times per generation	B	deferred (ticket 13)		
+R17	thermo	Three test files over the 1000-line limit	C	deferred (ticket 13)		
+R17	antipattern	AgentConfig.hook is required by the schema and never read	B	deferred (ticket 13)		
+R17	antipattern	testing is a default Cargo feature: tx_token() callable from any src file; JobTasks ships in production	B	deferred (ticket 13)	thermo, test-police, comment-fixer	
+R17	antipattern	Retrigger direction skips the {{user}} render a fired Trigger gets (latent)	B	deferred (ticket 13)	thermo	
+R17	antipattern	Duplicate data types (StoryRow vs MessageEntry, two status enums, QuantifierResult round trip drops fields)	B	deferred (ticket 13)	code-review, thermo	
+R17	test-police	"A panicking Job is invisible to tier 1 (JoinError dropped; ""nothing written"" rows pass on crash)"	B	deferred (ticket 13)		
+R17	test-police	Stop table 39.4: Options-call row asserts no status; no stop at event analysis call	B	deferred (ticket 13)	code-review	
+R17	test-police	storage-newest-game-updated-at cannot tell updated_at from id ordering	B	deferred (ticket 13)		
+R17	test-police	Small test gaps: seam failure-text presence only, 21 unwrap, FAILURE_KINDS can lag enum, etc.	B	deferred (ticket 13)	code-review, scout-review:tests	
+R21	comment-fixer	17 comment sites rewritten to CONTEXT.md terms	C	fixed		"missed comments that name the change (""before the rename"", ""stays"", ""became""); standards review caught them"
+R21	doc-review	UI-investigator skill still used removed route /status/generating	B	fixed		retro: only the doc review found it
+R21	doc-review	"storage_design.md keeps false ""one request lands whole"" claim; contradicts storage.md and code"	B	fixed		
+R21	doc-review	"CONTEXT.md errors: Role ""with its own Connection"" wrong; Job entry too narrow (Autoplay starts Jobs)"	B	fixed		
+R21	doc-review	"Broken sentences from mechanical rename (""event record in the event record"", ""record becomes itself"")"	C	fixed		
+R21	doc-review	~18 stale words/headings in docs and specs (unit, scene, Backend, Error, Notice, generating), grammar	C	fixed		
+R21	doc-review	Old test names left from phase 1 (fetch_generating_status, *_sets_error_http, with_a_event_record)	C	fixed	standards (partly: other test names)	
+R21	standards	Quantifier failure text says the opposite of what the engine does; test asserts wrong text	A	fixed	spec	
+R21	standards	Tautological test + validate_data.py checks a Room key that does not exist (key is on Scenario)	B	fixed	spec	
+R21	standards	"Comments that refer to the change (""before the Character rename"", ""stays"")"	C	fixed		comment-fixer missed them
+R21	standards	"Half-renamed names in tests and log line (test_generating_status_*, ""status should not be Generating"")"	C	fixed	doc-review (partly)	
+R21	standards	Two unit tests pin the same serde alias	C	fixed		
+R21	spec	Renamed prompt tag breaks player-edited Quantifier presets (compat rule 3); fixed by migration v31	A	fixed (owner chose option C)	standards (as a note only, judged acceptable)	
+R24	plan-check	Unbuilt 409 path (plan rule A5): a 409 without the note passes with no sentence -> dead line deleted	C	fixed		
+R24	plan-check	"Docs do not state O13 ""latest report wins""; focus-sentence reason wrong; ""action"" used in two senses"	C	fixed	ui-pass (focus reason)	
+R24	ui-pass	F1: focus on deleted row lands on the part, not <body> as plan says (doc text wrong)	C	fixed	plan-check (focus reason)	
+R24	antipattern	AP-1: same missing-Connection error answers 500 on Edit and 400 on Delete (breaks status rule A2)	A	fixed	thermo (AA-4 named the mixed policy; antipattern proved the 500/400 case)	
+R24	thermo	AA-1: answer data is an untyped response extension; naming_item silently does nothing if missing	B	fixed		
+R24	thermo	Low: stale comments, names (REFUSAL_WORDS, #screen-error), body parsed up to 4 times in browser	C	fixed	antipattern, code-review	
+R24	antipattern	"Old text prefixes (""Save failed:"", ""Failed to update world:"") repeat on the Details line"	B	fixed	code-review (P3)	
+R24	antipattern	"Three handlers repeat the same ""names no Message"" branch"	C	fixed		
+R24	code-review	P2: O15 holds only on some paths: preset/Connection/World failures name no typed item	B	fixed		
+R24	code-review	S2/S10: no unit test for LastMessageChanged; no scenario for 422 and 415 answers	B	fixed		
+R24	code-review	P1: plan Status line stale	C	fixed		
+R24	test-police	TP-1: ~34 of 46 words-table rows untested (scenario reads expected text from the table); proved by a surviving mutation	B	fixed		
+R24	test-police	TP-5 + test structure: 45.4 repeats 45.17 asserts; stale-Message test copied 3 times; 150-line test	C	fixed	thermo	
+R24	gate	Gate after comment fixer: 30.26 failed 4 of 6 runs; race in shared helper stop_page_timer (pre-existing flaky setup)	B	fixed		gate repeated runs, not the comment change
+R27	comment-fixer	2 comment rewrites (character.rs, assembler.rs)	C	fixed		
+R27	doc-review	prompt_system_design.md: false claim user half ends at post-history splice (not for Guided Generation)	B	fixed		
+R27	doc-review	"prompt_system.md: false ""one placeholder gives one value in every call"" (agent calls fix third/past)"	B	fixed	spec (same root: posture differs between calls)	
+R27	doc-review	"12 wording/structure fixes (history of change, ""scene"", repeated facts, Quantifier type values)"	C	fixed		
+R27	standards	Tautological second assertion in narrator-user-message-after-narration-empty	C	fixed	spec	
+R27	standards	Field player_action fills <LatestMessage> (can be a Narration) -> renamed latest_message (18 places)	C	fixed		
+R27	standards	card_with_id duplicates TestCharacter::named fixture	C	fixed		
+R27	spec	Guided Generation after a Narration has no test	B	fixed		
+R27	spec	Agent calls render posture placeholders as third/past while Narrator uses Game posture (latent, no data uses it)	B	deferred (owner asked to explain)	doc-review (doc half)	
+R27	spec	render_trimmed_layer also trims non-blank Input bytes (not asked for)	B	fixed	lead (noticed while checking comment fixer, put in spec brief)	
+R30	comment-fixer	"False comment response.rs: ""the model chose"" empty answer, but content_filter stop comes from provider"	C	fixed (in fix plan)		
+R30	thermo	Connection slot rule lives in ~7 places; delete rule in HTTP handler; refused delete clean only by rollback	B	fixed (in fix plan)	antipattern	
+R30	thermo	Response length Optional though production always sets it; default written 3 more times	B	fixed (in fix plan)	antipattern	
+R30	thermo	render_and_fit has a boolean mode flag and two size units	B	fixed (in fix plan)		
+R30	thermo	temperature/top_p can also be set in custom; two key lists disagree	B	fixed (in fix plan)	antipattern	
+R30	code-review	S1: no test covers how the Job builds call settings (slot, ceiling cap, samplers)	B	fixed (in fix plan)		
+R30	code-review	agent_system.md false: doc says type decides movement, code reads only destination	B	fixed (in fix plan)		
+R30	test-police	Options Connection slot never driven by a test (coverage shows options_recorder body unrun)	B	fixed (in fix plan)		
+R30	test-police	Untested branches (option_count skip, range error, System label, session_id), decide() in rate-limit-wait	C	fixed (in fix plan)	code-review (partly)	
+R30	antipattern	~20 P2 de-duplicated: two keep-present paths, {{option_count}} mismatch card vs preset, duplicate tests and helpers, dead map_err	B	fixed (in fix plan)	thermo, code-review, test-police (merged; per-item attribution unclear)	
+R36	comment-fixer	Deleted 1 comment repeating export names	C	fixed		
+R36	doc-review	Must: each page said every rule held, but a scenario run checks only invariants	B	fixed		
+R36	doc-review	Stale-page hash missed check.py and /statechart scripts; warning named the wrong command	B	fixed		
+R36	doc-review	Diagram words broke CONTEXT.md (run, You, analysis call); missing GameCatalogue lane; page opening sentences	C	fixed		retro 111: only the reviewer finds Avoid terms
+R36	standards	_diagrams too long; /statechart path in two places; warning words differ; broad except; old has two meanings	C	fixed		
+R36	spec	Missing scenario config_write_during_a_job (order stated in game_flow.md)	B	fixed		
+R36	spec	Broken PROPERTY draws no sequence diagram; check.py now prints path to the break	B	fixed		
+R36	gate	Vale fails on a 39-word sentence in AGENTS.md (owner commit, outside the change)	C	fixed		
+R39	comment-fixer	59 comment blocks deleted or shortened over 957 comment lines	C	fixed		
+R39	doc-review	Summary call ignores the Connection ceiling on response length (provider can refuse every summary call)	A	fixed		
+R39	doc-review	Event Narration story memory has no end-to-end test (test passed on old code)	C	fixed		
+R39	doc-review	"False doc statements: flow chart, ""a failing part ends the Job"" (pre-existing), State writer and Story memory glossary entries"	B	fixed		
+R39	doc-review	Stop table in dashboard spec mixes status labels with internal names (pre-existing); one name for one limit	C	fixed		
+R39	spec	After ceiling fix, prompt still asks 600 words; with a 700-token ceiling most answers hit the limit and fail	A	fixed		defect introduced by the doc-review code fix in the same run
+R39	spec	Ticket names an old word-limit value	C	fixed		
+R39	standards	Summary call takes unlimited Messages: old Game with 2000 Messages overflows context and every later summary fails (red test proved it)	A	fixed		
+R39	standards	"Role::Memory vs glossary ""Story memory"" -> Role::StoryMemory"	C	fixed		
+R39	standards	Two small duplications (error suffix, memory block space)	C	fixed		
+R44	comment-fixer	Deleted 10 separators, 2 redundant docstrings, 2 ticket references; shortened 2	C	fixed		
+R44	doc-review	Skills let an agent finish with a timed-out mutant untested; end states named only partly	B	fixed		
+R44	doc-review	Plus-review skill: review fixes never got a build; slice mode of simple-after-plan had no mutation run	B	fixed		
+R44	doc-review	Wrong cost in AGENTS.md (1-2 min per mutant; measured 30-60 s); survivor rule narrower than ticket decision; repeats	C	fixed		
+R44	lead	Changed-code run uses cargo-mutants --in-diff: tests changed lines, not changed functions (owner decision broken)	A	fixed		lead found it while checking doc-review findings; read cargo-mutants source
+R44	standards	mutation.py (801 lines) holds six jobs -> split into three files	B	fixed		
+R44	standards	Duplicated code: function-name read x3, stop-forward loop x2, /proc walk x2, kill call x2; dead fallback in build.py	C	fixed		
+R44	standards	"Unclear names (_strings, ""state"" with four meanings), start 95 lines, backwards path"	C	fixed		
+R44	standards	fcntl Windows fallback (accepted with a different fix: lazy import in build.py)	C	fixed		
+R44	spec	A source change with no mutant (comment-only) crashes the command; reviewer reproduced it	A	fixed		
+R44	spec	One-run lock bypassable via results-folder env var; second run kills the first and resets its worktree	A	fixed		
+R44	spec	Retention keeps newest 10 runs: 10 short runs can delete a day-long full run	B	fixed		
+R44	spec	Doc gives wrong re-run command for timed-out mutant in a full run	C	fixed		
+R46	comment-fixer	20 deleted, 7 rewritten comments	C	fixed		
+R46	comment-fixer	"Branch at gate.rs:367 marked ""Unreachable"" is live code"	B	deferred (issue 28)		
+R46	comment-fixer	quiet flag of vale_lint.py does nothing	C	deferred (issue 28)	thermo	
+R46	comment-fixer	Two public accessors used only by tests (Narrator::recorder, StoryReads::messages)	C	deferred (issue 28)	test-police	
+R46	spec	Delegate queue loses a place for good on a cancel during pane start; limit is per parent, not global	A	deferred (issue 28)		lead confirmed in code; only bug found
+R46	spec	Duplicate gate counts an edited old clone as new (breaks ticket 08 rule)	B	deferred (issue 28)	standards	
+R46	spec	story_memory.md false: says every call with history shows the memory (only narrator call)	C	fixed	test-police	
+R46	spec	Story memory edge cases with no test (opening larger than space; 1x-1.5x split)	B	deferred (issue 28)	thermo, antipattern	
+R46	thermo	History cut computed twice (job.rs and narrate); explaining comment false	B	deferred (issue 28)	antipattern, standards	
+R46	thermo	Which Messages go to the writer decided in Job::narrate by index arithmetic; dead else-break	B	deferred (issue 28)	antipattern	
+R46	thermo	plumbing.rs grew 801->1043 lines (led to owner decision to drop migrations)	B	deferred (ticket 12: migrations)	spec, comment-fixer	
+R46	thermo	LlmCallRecorder too many layers; method name states try count	C	deferred (issue 28)	standards, antipattern	
+R46	thermo	Quantifier parses refused answer twice; code-fence shape repeats json_object_in	C	deferred (issue 28)	antipattern	
+R46	thermo	match order.place repeated; memory_space 0 means no block	C	deferred (issue 28)		
+R46	antipattern	"Writer label written two ways; empty Persona name gives ""[#12 ]"""	B	deferred (issue 28)		
+R46	antipattern	QuantifierReading built by hand where Default gives same value	C	deferred (issue 28)		
+R46	standards	Names glossary bans: forensics, NEXT_TURN, WritingMemory rename	C	deferred (issue 28)		
+R46	standards	AnswerTooLong.stopped_at_limit never false	C	deferred (issue 28)	antipattern, test-police	
+R46	test-police	Replay test reads its data from work/ assets with a fixed count; moving the map breaks it	B	deferred (issue 28)	spec, standards	
+R46	test-police	assert writer_tokens < window can almost never fail; version 35 pinned 7 times; looser shared fixture	C	deferred (issue 28)	standards (fixture)	
+R51	comment-fixer	34 comments deleted, 13 rewritten in 26 files	C	fixed		
+R51	doc-review	AGENTS.md worktree rule and removal command wrong/incomplete; stray text; missing heading target	C	fixed		
+R51	doc-review	ENVIRONMENT.md repeats AGENTS.md and script docstrings; plus-review skill stale clause (outside the diff)	C	fixed		
+R51	standards	target_dir.py not the one place for the build-folder rule; a caller that forgets the owner record makes the cleanup keep a folder forever	B	fixed		
+R51	standards	tmp/ cleanup repeats the process scan of remove_worktrees.py	C	fixed		
+R51	standards	Unreadable folder crashes cleanup after a passing gate	B	fixed		
+R51	standards	Two bootstrap tests ignore run result (would hang, not fail); 4 tests can never fail; wrong test name; cleanup failure path untested	B	fixed		
+R51	standards	"Unused imports, dead parameter, shadowing name, function that only returns ""data"""	C	fixed		
+R51	spec	New tmp/ cleanup would delete 22 saved Games in tmp/ by age (implementer looked only in target/)	A	fixed		retro: lead brief gave a search path, not the goal
+R51	spec	Linked worktree gets its own worktrees link pointing at its parent: a loop	B	fixed		
+R51	spec	Duplicate check and find count never proven on a real worktree	C	fixed		
+R55	thermo	Task-reference check prints a broken message (backslash, line break, spaces)	B	fixed	code-review, antipattern, test-police	
+R55	thermo	Walker-row check is a 110-line text parser for a format only the deleted generator needed -> typed reason field	B	fixed	code-review, antipattern	
+R55	thermo	Two new checks grow layers.rs to 950 lines; two allow-list shapes	B	fixed	code-review, antipattern, test-police	
+R55	thermo	Doc checks disagree where a code block ends (old toggle closes on ```rust inside a block)	B	fixed		
+R55	thermo	Clippy rationale check skips lines with two lints or a trailing comment	B	fixed	code-review, antipattern, test-police	
+R55	thermo	Task-reference check misses trailing comments and issue-file paths	B	fixed	code-review, test-police	
+R55	thermo	Stale doc statements: README catalogues, ENVIRONMENT.md script name, CODING_STANDARDS bool claim, lost serde(default) rule	C	fixed	code-review	
+R55	thermo	Arch-lint scope check checks almost nothing	C	fixed	antipattern	
+R55	thermo	Two storage-import cases had no test	C	fixed	antipattern	
+R55	code-review	Trial prune rule not followed and nothing recorded why	B	fixed		
+R55	code-review	Guardrail file filter inside the rule table instead of the check	C	fixed		
+R55	code-review	Root AGENTS.md no longer points to CODING_STANDARDS/ENVIRONMENT (owner-approved cut; lead agrees concern is valid)	B	rejected (owner decision)	thermo	
+R55	test-police	New arch-lint rule application->LLM adapters has no test (mutation: delete rule, all pass)	B	fixed	code-review (S5)	
+R55	test-police	Type: researcher passes the ticket type check	C	fixed		
+R55	lead	"Owner permission rule blocks only bare ""git reset --hard"" (anchored match)"	B	open (asked owner)		
+R55	lead	Old pre-commit hook in shared hooks folder calls a deleted script: every commit fails after merge	A	fixed (owner deleted hook)		
+R57	standards	Test router copies the production layer order -> one shared place	B	fixed		
+R57	standards	No-op #[allow(clippy::expect_used)]; unclear local name read	C	fixed		
+R57	standards	Reset rule written in three places; unclear words in I.7	C	fixed	doc-review	
+R57	standards	409 on POST /reset has only a unit test, no tests/http test	B	deferred (recorded on ticket)		
+R57	spec	"I.7 not fully true when the old Game was deleted (answers 400 ""Game not found"")"	B	fixed	doc-review	
+R57	spec	End condition: full gate with browser tier did not run	C	fixed		
+R57	comment-fixer	40 lines deleted, 9 blocks rewritten	C	fixed		harm: deleted 4 comments that explain why steps run in a fixed order; lead restored them
+R57	doc-review	I.7 sits in screen.md but covers one route; move to reset.md Properties	C	fixed		
+R57	doc-review	storage.md reason tied to one handler -> code comment beside screen.rs read	C	fixed		
+R61	comment-fixer	32 comments deleted, 9 shortened	C	fixed		harm: removed 5 reason comments + 1 sentence; lead restored them
+R61	doc-review	9 scenario tests could not fail: checked value equals World default / Mode preset / stored value; 9 planted faults now caught	B	fixed		
+R61	doc-review	Perspective rule equals plainer rule with two Perspectives (lead flagged; doc review confirmed) -> simplified	C	fixed	lead, standards	
+R61	doc-review	Five docs outside the change still describe the removed Rename route and settings strip	C	fixed		
+R61	doc-review	"Repeated paragraphs; ""posture"" not a glossary word; scenario start state does not match its test"	C	fixed		
+R61	standards	Fixed wait in a browser test (rules forbid)	B	fixed		
+R61	spec	Two missing browser scenarios: empty-name create; refused Save keeps Mode and preset in the form	B	fixed		
+R61	spec	New Game form test could not fail (expects the Mode the current Game already has)	B	fixed		doc-review found the same pattern in other tests
+R61	standards	GameSettingsChange -> GameSettingsSave; unused trait; one-line wrapper; test helpers placement	C	fixed		
+R61	standards	Two old unit tests redundant with spec tests (proved by breaking code)	C	fixed		
+R61	spec	Autoplay end while dialog open leaves Save disabled until reopen (small gap)	B	deferred (ticket 9)		
+R63	comment-fixer	31 deleted, 10 shortened	C	fixed		harm: deleted 4 reason comments, incl. the Rename-opener comment restored in R61
+R63	comment-fixer	"Stub server copies the engine ""3 saved Games"" number"	C	fixed	doc-review	
+R63	doc-review	"Rule ""a refused request keeps the current tab"" had no test"	B	fixed		
+R63	doc-review	Three tests that would pass on wrong results (header after Reset, Reset skips confirmation, Tab loses focus); 15 planted faults now caught	B	fixed		
+R63	doc-review	Dashboard doc: heading cuts a list; menu text repeats specs; one older sentence became false; wrong count in a scenario	C	fixed		
+R63	doc-review	"Pre-existing: Reset not disabled during Autoplay (doc wrong); ""Unknown"" header untested"	B	deferred (asked owner)		
+R63	spec	Screen reader: Switch item read as name only; top lines and label not linked to the menu	B	fixed		
+R63	spec	Escape does not close the menu while focus is on the menu button	B	fixed		
+R63	spec	Empty Switch list still shows the label	C	fixed		
+R63	standards	World · Persona line bigger than version A; hand-written hover colour	C	fixed		
+R63	standards	"Header code into one module; stub Tense mismatch; duplicated helpers; slow tests repeat HTTP checks; ""posture"" name"	C	fixed		
+R65	plan-check	Browser check for Reset covers only the name, not the kept Game settings	C	rejected (lead keeps 27.24 as is)		
+R65	lead	"Two comments now false (dock.rs, plumbing.rs ""settings routes write with no busy check""); GameSettings comment stale"	C	fixed	comment-fixer, thermo	
+R65	comment-fixer	16 deleted, 7 shortened; fixed the stale settings-route comments and one doc line	C	fixed	lead, thermo	
+R65	antipattern	New Game dialog reads the active Game a second time (breaks one-read-per-request rule from R57)	B	fixed		
+R65	antipattern	Form field names hand-written in 4-6 places; script skips unknown key so a rename silently stops defaults filling	B	fixed	thermo	
+R65	antipattern	Game settings live in two shapes kept in sync by hand	B	deferred (map follow-up)		
+R65	thermo	DisplayName turned back into String before NewGame; Perspective/Tense labels in 3 places	C	fixed	antipattern	
+R65	thermo	dialog.rs >1000 lines; stub_server.rs 2137 lines	C	fixed		
+R65	thermo	Trial script creates a Game then sends settings in a second request -> owner dropped create-without-settings	B	fixed (owner chose B)		
+R65	test-police	27.12 checks only that fields exist, not text; never checks the first Save moves values off defaults	B	fixed	code-review	
+R65	test-police	27.13 chooses the Mode default Perspective, so it cannot show the chosen value wins	B	fixed		
+R65	test-police	save_game_settings test reads the value apply_to copied (cannot fail); 20.67 no unchanged check; 20.66 passes only by toggle	B	fixed		
+R65	code-review	Browser 27.18 repeats HTTP 20.71	C	fixed	test-police	
+R65	antipattern	~10 small P2: readJson hides broken payload, dead checks, repeated helpers, games panel loads all Worlds	C	fixed	thermo, test-police (merged)	
+R66	comment-fixer	26 comment and docstring edits	C	fixed		
+R66	doc-review	"ENVIRONMENT.md: ""a browser run never holds both slots"" is wrong for coverage (blocks compiles everywhere)"	B	fixed	spec (coverage holds build slot while waiting; should be documented)	
+R66	doc-review	"Unmeasured ""3-8 minutes"" estimate; code-only word ""place""; repeated settings list; stale incident page; old script name in issue/map"	C	fixed		
+R66	doc-review	"Pre-existing: stale OOM count ""8"" (now 26); UI investigator notes wrong (two tests, 13 GB)"	C	fixed		
+R66	standards	"""Place"" means two things (lock file and line position)"	C	fixed		
+R66	standards	Backward-compat comment against CODING_STANDARDS (place 1 keeps old lock path)	C	fixed		
+R66	standards	Duplicated argument walker in nextest_reuse; Mysterious Name browser_binary=False; 5-field tuple with bare bool	C	fixed		
+R66	spec	Fail-open gaps: _take_free_place catches only BlockingIOError; _open_places gives up without the warning the docstring promises	B	fixed		
+R66	spec	Head waiter with lower capacity blocks a free higher place for all waiters behind it (docstring understates)	B	fixed		
+R66	spec	"Out-of-date docstring (older checkout ""does not join the line""); wrong message when metadata unreadable"	C	fixed		
+R66	lead	"Retro: confusing status line ""Waiting in line: 1. 1. ..."""	C	fixed		
+R03	gate	Browser tier fails: comment fixer deleted 2 marker lines inside string literals (MEASURE_CLAMPED_TEXT)	B	fixed		gate caught a regression that the comment fixer introduced
+R57	gate	Vale fails on new spec text written by the review-fix agent	C	fixed		

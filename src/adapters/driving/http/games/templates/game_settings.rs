@@ -98,6 +98,7 @@ pub struct PresetLibraries {
 
 struct GameSettingsFieldsView {
     mode_options: Vec<SelectOptionView>,
+    mode_description: String,
     perspective_options: Vec<SelectOptionView>,
     tense_options: Vec<SelectOptionView>,
     options_always_on: bool,
@@ -114,6 +115,7 @@ impl GameSettingsFieldsView {
         let presets = &settings.presets;
         Self {
             mode_options: SelectOptionView::narrator_modes(mode),
+            mode_description: mode.description().to_string(),
             perspective_options: SelectOptionView::perspectives(settings.narrative_perspective),
             tense_options: SelectOptionView::tenses(settings.narrative_tense),
             options_always_on: settings.options_always_on,
@@ -188,7 +190,7 @@ pub enum GameSettingsFormKind {
 #[derive(Template)]
 #[template(
     source = r##"
-{% macro select_options(options) %}{% for opt in options %}<option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>{% endfor %}{% endmacro %}
+{% macro select_options(options) %}{% for opt in options %}<option value="{{ opt.value }}"{% if let Some(description) = opt.description %} data-description="{{ description }}"{% endif %}{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>{% endfor %}{% endmacro %}
 {% macro preset_options(options) %}{% for opt in options %}<option value="{{ opt.value }}" data-modes="{{ opt.modes }}"{% if opt.selected %} selected{% endif %}{% if opt.hidden %} hidden{% endif %}>{{ opt.label }}</option>{% endfor %}{% endmacro %}
 <div class="game-settings-form" data-dialog-form>
     {% match kind %}
@@ -243,9 +245,10 @@ pub enum GameSettingsFormKind {
     {% endmatch %}
         <div class="form-group">
             <label for="game-settings-mode">Narrator Mode</label>
-            <select id="game-settings-mode" name="narrator_mode" aria-describedby="game-settings-mode-hint">
+            <select id="game-settings-mode" name="narrator_mode" aria-describedby="game-settings-mode-description game-settings-mode-hint">
                 {{ select_options(fields.mode_options) }}
             </select>
+            <p class="game-settings-description" id="game-settings-mode-description">{{ fields.mode_description }}</p>
             <p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>
         </div>
         <div class="game-settings-pair">

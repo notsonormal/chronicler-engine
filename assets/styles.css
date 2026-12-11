@@ -730,6 +730,14 @@ body {
     min-width: 0;
 }
 
+/* The number beside Autoplay counts Cycles, and the field says so without a tooltip:
+   short muted text, so the row keeps its size at 1280px. */
+#autoplay-form .cycles-label {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+}
+
 #autoplay-form input:disabled {
     opacity: 0.5;
     cursor: not-allowed;

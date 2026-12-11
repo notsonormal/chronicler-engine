@@ -1,0 +1,68 @@
+run	date	skill	skill_commit	session	first_line	last_line	read_in_full	lead_cost_usd	subagent_cost_usd	lead_wall_min	subagent_steps
+R01	2026-10-10	simple-after-plan	c47f5c77	01a12660-aea6	154	299	yes	3.05	2.92	37	comment-fixer:1 doc-review:1 spec:1 standards:1
+R02	2026-10-11	simple-after-plan	c47f5c77	01a1267c-2f39	1098	1200	no	5.20	2.23	17	comment-fixer:1 doc-review:1 fix:1 spec:1 standards:1
+R03	2026-10-11	simple-after-plan	c47f5c77	01a12cf3-c68e	105	232	yes	5.26	3.90	33	comment-fixer:1 doc-review:1 fix:1 spec:1 standards:1
+R04	2026-10-17	simple-after-plan	c47f5c77	01a14a01-a154	40	110	no	3.07	2.46	36	comment-fixer:1 doc-review:1 other:1 spec:1 standards:1
+R05	2026-10-17	simple-after-plan	c47f5c77	01a14a01-a154	160	210	no	3.84	3.57	204	comment-fixer:1 doc-review:1 spec:1 standards:1
+R06	2026-10-17	simple-after-plan	c47f5c77	01a14a01-a154	300	345	no	2.60	2.84	44	comment-fixer:1 doc-review:1 spec:1 standards:1
+R07	2026-10-17	simple-after-plan	c47f5c77	01a14a01-a154	355	410	no	3.47	3.24	38	comment-fixer:1 doc-review:1 spec:1 standards:1
+R08	2026-10-18	simple-after-plan	c47f5c77	01a14a01-a154	455	510	no	3.49	2.45	38	comment-fixer:1 doc-review:1 spec:1 standards:1
+R09	2026-10-18	simple-after-plan	c47f5c77	01a14a01-a154	515	565	no	5.30	2.77	112	comment-fixer:1 doc-review:1 spec:1 standards:1
+R10	2026-10-18	simple-after-plan	c47f5c77	01a14a01-a154	570	603	no	4.40	5.69	104	comment-fixer:1 other:1 spec:1 standards:1
+R11	2026-10-18	simple-after-plan	c47f5c77	01a14a01-a154	605	636	no	4.81	1.90	86	comment-fixer:1 spec:1 standards:1
+R12	2026-10-18	simple-after-plan	c47f5c77	01a14a01-a154	640	679	no	6.41	2.37	73	comment-fixer:1 spec:1 standards:1
+R13	2026-10-18	simple-after-plan	c47f5c77	01a14a01-a154	682	869	yes	6.86	6.16	146	comment-fixer:1 doc-review:1 other:1 spec:1 standards:1
+R14	2026-10-18	simple-after-plan	51efaafc	01a14a01-a154	880	1069	no	12.87	4.12	107	comment-fixer:1 doc-review:1 spec:1 standards:1
+R15	2026-10-18	simple-after-plan	51efaafc	01a14a01-a154	1075	1127	no	5.23	12.73	1122	comment-fixer:1 fix:1 other:1 spec:1 standards:1
+R16	2026-10-19	simple-after-plan	51efaafc	01a14a01-a154	1176	1200	no	2.06	5.14	29	doc-review:1 fix:1 other:1
+R17	2026-10-19	chronicler-after-plan-workflow-plus-review	c05e2395	01a15614-26db	15	273	yes	13.17	10.71	106	antipattern:1 code-review:1 comment-fixer:1 fix:2 plan-check:3 retro:2 scout-review:3 test-police:1 thermo:1
+R18	2026-10-21	chronicler-after-plan-workflow-plus-review	c05e2395	01a1604c-fb9a	9	160	no	3.54	12.31	1206	antipattern:2 code-review:1 fix:1 plan-check:1 test-police:2 thermo:2
+R19	2026-10-22	simple-after-plan	d417f446	01a1604c-fb9a	303	370	no	7.98	4.98	96	code-review:1 comment-fixer:1 doc-review:1 fix:1 other:1 retro:1
+R20	2026-10-22	chronicler-after-plan-workflow-plus-review	c05e2395	01a1604f-42ff	104	300	no	12.33	6.33	1294	antipattern:1 code-review:1 fix:1 other:2 test-police:1 thermo:1
+R21	2026-10-24	simple-after-plan	d417f446	01a16ad0-4118	263	380	yes	6.93	6.50	792	comment-fixer:1 doc-review:1 fix:2 other:1 retro:1 spec:1 standards:1
+R22	2026-10-25	chronicler-after-plan-workflow-plus-review	4c4ec91e	01a1743c-7303	440	620	no	10.54	5.30	54	comment-fixer:1 fix:2
+R23	2026-10-27	chronicler-after-plan-workflow-plus-review	4c4ec91e	01a1743c-7303	1759	2010	no	11.27	16.69	58	antipattern:1 code-review:1 fix:1 plan-check:1 test-police:1 thermo:1
+R24	2026-10-29	chronicler-after-plan-workflow-plus-review	4c4ec91e	01a1743c-7303	2665	2930	yes	8.42	11.63	83	antipattern:1 code-review:1 comment-fixer:1 plan-check:1 test-police:1 thermo:1
+R25	2026-10-30	simple-after-plan	d417f446	01a1743c-7303	3272	3420	no	7.27	3.73	41	comment-fixer:1 doc-review:1 spec:1 standards:1
+R26	2026-10-31	simple-after-plan	d417f446	01a122c2-4e16	420	600	no	5.04	0.00	54	
+R27	2026-10-31	simple-after-plan	d417f446	01a19442-8a7b	24	160	yes	3.51	2.53	47	comment-fixer:1 doc-review:1 other:1 spec:1 standards:1
+R28	2026-11-01	simple-after-plan	d417f446	01a19471-cbbe	60	143	no	2.17	1.80	21	spec:1 standards:1
+R29	2026-11-01	simple-after-plan	d417f446	01a194af-24e1	55	164	no	2.60	2.53	17	comment-fixer:1 doc-review:1 spec:1 standards:1
+R30	2026-11-01	chronicler-after-plan-workflow-plus-review	4c4ec91e	01a197ae-f0ff	15	230	yes	4.99	13.78	184	antipattern:1 code-review:1 plan-check:1 test-police:2 thermo:1
+R31	2026-11-01	simple-after-plan	d417f446	01a19928-e99f	80	243	no	5.11	1.68	29	comment-fixer:1 doc-review:1 spec:1 standards:1
+R32	2026-11-02	simple-after-plan	d417f446	01a19dbd-b95a	50	129	no	2.16	1.11	21	comment-fixer:1 doc-review:1 spec:1 standards:1
+R33	2026-11-02	simple-after-plan	d417f446	01a19dee-61bf	55	162	no	3.90	4.30	25	comment-fixer:1 doc-review:1 fix:1 spec:1 standards:1
+R34	2026-11-03	simple-after-plan	d417f446	01a1a35e-e70c	38	93	no	1.08	1.56	15	comment-fixer:1 doc-review:1 spec:1 standards:1
+R35	2026-11-08	simple-after-plan	d417f446	01a1bd22-fcff	172	340	no	7.15	5.46	1289	comment-fixer:1 doc-review:2 retro:1 spec:1 standards:1
+R36	2026-11-09	simple-after-plan	d417f446	01a1c222-b2f6	145	329	yes	7.01	3.00	91	comment-fixer:1 doc-review:1 spec:1 standards:1
+R37	2026-11-11	simple-after-plan	d417f446	01a1cbfe-7bb4	105	215	no	5.02	3.04	37	comment-fixer:1 doc-review:1 retro:1 spec:1 standards:1
+R38	2026-11-11	simple-after-plan	ec323d14	01a1cc56-3c8d	165	260	no	7.73	14.26	126	comment-fixer:1 doc-review:1 fix:2 spec:1 standards:1 verify-gate:1
+R39	2026-11-12	simple-after-plan	ec323d14	01a1cc56-3c8d	318	450	yes	10.24	9.39	227	comment-fixer:1 doc-review:1 fix:2 spec:1 standards:1
+R40	2026-11-22	simple-after-plan	ec323d14	01a2045c-9f5a	60	130	no	2.56	4.34	29	fix:1 other:1 spec:1 standards:1
+R41	2026-11-22	simple-after-plan	ec323d14	01a2045c-9f5a	146	230	no	4.96	7.09	25	comment-fixer:1 doc-review:1 fix:3 retro:1 spec:1 standards:1
+R42	2026-11-23	simple-after-plan	ec323d14	01a205a9-11a0	60	100	no	1.86	2.07	4319	comment-fixer:1 doc-review:1 retro:1
+R43	2026-11-28	simple-after-plan	ec323d14	01a221f6-76a1	186	260	no	4.27	3.91	215	comment-fixer:1 doc-review:1 spec:1 standards:1
+R44	2026-11-29	simple-after-plan	dafcf56c	01a221f6-76a1	828	990	yes	10.34	6.73	160	comment-fixer:1 doc-review:1 other:1 retro:1 spec:1 standards:1
+R45	2026-11-30	simple-after-plan	dafcf56c	01a221f6-76a1	995	1070	no	3.82	2.92	13	comment-fixer:1 doc-review:1 spec:1 standards:1
+R46	2026-11-28	chronicler-after-plan-workflow-plus-review	ff9be650	01a223bb-36ab	15	160	yes	4.44	8.56	45	antipattern:1 comment-fixer:1 spec:2 standards:1 test-police:1 thermo:1
+R47	2026-11-29	simple-after-plan	ec323d14	01a22401-19e4	70	130	no	2.93	4.54	104	comment-fixer:1 doc-review:1 fix:1 spec:1 standards:1
+R48	2026-11-29	simple-after-plan	ec323d14	01a22783-5d47	40	114	no	1.98	1.78	29	comment-fixer:1 doc-review:1 spec:1 standards:1
+R49	2026-11-29	simple-after-plan	ec323d14	01a22789-4137	221	364	no	6.15	6.61	49	comment-fixer:1 doc-review:1 fix:1 spec:1 standards:1 verify-gate:1
+R50	2026-11-29	simple-after-plan	dafcf56c	01a22789-4137	380	420	no	2.40	3.12	10	comment-fixer:1 doc-review:1 fix:1 review-other:1 spec:1 standards:1
+R51	2026-11-29	simple-after-plan	dafcf56c	01a22789-4137	595	640	yes	4.84	5.71	24	comment-fixer:1 doc-review:1 fix:1 spec:1 standards:1
+R52	2026-12-05	simple-after-plan	c394407b	01a233a2-6e45	329	523	no	5.65	2.18	39	comment-fixer:1 doc-review:1 spec:1 standards:1
+R53	2026-12-05	simple-after-plan	03af198d	01a238c8-607f	324	460	no	7.10	2.45	441	comment-fixer:1 doc-review:1 spec:1 standards:1
+R54	2026-12-05	simple-after-plan	03af198d	01a238c8-607f	324	460	no	7.10	7.89	441	comment-fixer:1 doc-review:1 other:1 spec:1 standards:1
+R55	2026-12-05	chronicler-after-plan-workflow-plus-review	03af198d	01a23e18-6c76	1448	1660	yes	7.45	12.13	68	antipattern:1 code-review:1 fix:2 test-police:1 thermo:1
+R56	2026-12-06	simple-after-plan	a7a55f76	01a2474f-182b	340	454	no	4.56	3.13	691	comment-fixer:1 doc-review:1 spec:1 standards:1
+R57	2026-12-05	simple-after-plan	c394407b	01a24807-d8fe	55	123	yes	2.05	3.54	36	comment-fixer:1 doc-review:1 fix:2 retro:1 spec:1 standards:1
+R58	2026-12-06	simple-after-plan	a7a55f76	01a248cb-b700	215	234	no	0.61	1.45	17	comment-fixer:1 doc-review:1 fix:1 spec:1 standards:1
+R59	2026-12-06	simple-after-plan	a7a55f76	01a24b6a-0d6b	170	237	no	6.43	6.49	48	code-review:1 comment-fixer:1 doc-review:1 fix:3 retro:1
+R60	2026-12-06	simple-after-plan	a7a55f76	01a24b6a-0d6b	288	340	no	3.07	4.93	28	comment-fixer:1 doc-review:1 fix:2 spec:1 standards:1
+R61	2026-12-06	simple-after-plan	a7a55f76	01a24b6a-0d6b	380	420	yes	3.90	9.65	158	comment-fixer:1 doc-review:1 fix:2 spec:1 standards:1
+R62	2026-12-06	simple-after-plan	a7a55f76	01a24b6a-0d6b	443	475	no	5.65	3.21	27	comment-fixer:1 doc-review:1 fix:2 retro:1 spec:1 standards:1
+R63	2026-12-06	simple-after-plan	a7a55f76	01a24b6a-0d6b	488	530	yes	4.10	9.51	55	comment-fixer:1 doc-review:1 fix:2 spec:1 standards:1
+R64	2026-12-08	simple-after-plan	a7a55f76	01a24b6a-0d6b	626	640	no	0.49	2.17	15	doc-review:1 fix:1 spec:1 standards:1
+R65	2026-12-07	chronicler-after-plan-workflow-plus-review	ac21f660	01a24df6-1a5d	10	180	yes	8.23	17.67	1411	antipattern:1 code-review:1 comment-fixer:1 fix:2 test-police:1 thermo:1
+R66	2026-12-08	simple-after-plan	a7a55f76	01a25333-8b76	40	90	yes	1.16	1.63	20	comment-fixer:1 doc-review:1 fix:1 spec:1 standards:1
+R67	2026-12-09	simple-after-plan	a7a55f76	01a25755-22d5	212	304	no	2.17	3.24	22	comment-fixer:1 doc-review:1

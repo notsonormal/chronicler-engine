@@ -34,6 +34,9 @@ pub struct SelectOptionView {
     pub value: String,
     pub label: String,
     pub selected: bool,
+    /// The explanation of the option, which the Game settings form shows under the select
+    /// that holds it. Every other select offers none.
+    pub description: Option<String>,
 }
 
 impl SelectOptionView {
@@ -44,6 +47,7 @@ impl SelectOptionView {
                 value: mode.as_str().to_string(),
                 label: mode.display_label().to_string(),
                 selected: mode == selected,
+                description: Some(mode.description().to_string()),
             })
             .collect()
     }
@@ -55,6 +59,7 @@ impl SelectOptionView {
                 value: perspective.as_str().to_string(),
                 label: perspective.display_label().to_string(),
                 selected: perspective == selected,
+                description: None,
             })
             .collect()
     }
@@ -66,6 +71,7 @@ impl SelectOptionView {
                 value: tense.as_str().to_string(),
                 label: tense.display_label().to_string(),
                 selected: tense == selected,
+                description: None,
             })
             .collect()
     }
@@ -77,6 +83,7 @@ impl SelectOptionView {
                 value: provider.wire_id().to_string(),
                 label: provider.display_label().to_string(),
                 selected: provider.wire_id() == selected,
+                description: None,
             })
             .collect()
     }
@@ -86,11 +93,13 @@ impl SelectOptionView {
             value: String::new(),
             label: "Provider default".to_string(),
             selected: selected.is_none(),
+            description: None,
         })
         .chain(ReasoningEffort::ALL.into_iter().map(|effort| Self {
             value: effort.as_str().to_string(),
             label: Self::reasoning_effort_label(effort).to_string(),
             selected: selected == Some(effort),
+            description: None,
         }))
         .collect()
     }

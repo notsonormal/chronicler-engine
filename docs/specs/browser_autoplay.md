@@ -2,7 +2,7 @@
 
 Endpoint: browser DOM.
 
-The Autoplay control sits beside the command form. It holds a budget field `#autoplay-cycles` (default 10, from 1 to 100) and a start button `#autoplay-btn`. The start button posts the budget to `POST /autoplay`. The start button and `#stop-btn` are one part of the screen, `#autoplay-controls`, and Send is another, `#send-control`. The server renders both from the busy state. The budget field stays in the shell, and no script disables a control of the action area.
+The Autoplay control sits beside the command form. It holds a budget field `#autoplay-cycles` (default 10, from 1 to 100), the label `Cycles` before it, and a start button `#autoplay-btn`. The start button posts the budget to `POST /autoplay`. The start button and `#stop-btn` are one part of the screen, `#autoplay-controls`, and Send is another, `#send-control`. The server renders both from the busy state. The budget field stays in the shell, and no script disables a control of the action area.
 
 The start button takes clicks while the action area is Checking or shows a preview, because the Game is idle then. The budget field is enabled while a plain Job runs.
 
@@ -141,4 +141,14 @@ When a run holds another saved Game, so `#game-row-2` carries `data-run-held` an
 Then the Games panel loads
 And the Save control of the dialog is enabled
 And the dialog shows no reason line
+```
+
+#### Scenario 42.10: The budget field of the Autoplay control carries the visible label "Cycles"
+
+```gherkin
+Given the dashboard shows a fresh Game at a viewport of 1280 by 800
+Then the label of #autoplay-cycles reads "Cycles" and sits to the left of the field
+And the label is visible, at a size a sighted player can read
+And #submit-btn and #autoplay-btn are visible, and the label narrows neither of them
+And the action area has no horizontal overflow
 ```

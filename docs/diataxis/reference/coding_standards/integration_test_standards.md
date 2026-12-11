@@ -115,8 +115,9 @@ worked examples of its questions and the rules of the two browser tiers.
 ### Layout-only checks
 
 A check that asserts only computed style, size or position goes in
-`tests/browser/stub/layout.rs`. It has no spec scenario. It builds its markup
-with client-side JS. **Check:** review-only.
+`tests/browser/stub/layout.rs`. It has no spec scenario. Most checks measure
+the fragments of the stub server. A few build their own markup with client-side
+JS. **Check:** review-only.
 
 ### The upkeep of the stub tier
 
@@ -192,19 +193,7 @@ terminal condition captures and then panics. Never catch that panic: a returned
 `Err` suppresses the dump. A polling helper that returns a value does not
 capture. `tests/test_utils/wait.rs` holds the list.
 
-### 6 — Which harness
-
-- A service method that changes state the test then reads, or a Job → the wired
-  `TestAppBuilder` app (Pattern 1).
-- A `Storage` method with no service → `create_test_storage(...)` or
-  `empty_sqlite_storage()` (Pattern 3).
-- A router-only HTTP assertion → `default_app()` / `.build()` (Pattern 4).
-
-`build_service_with_storage()` returns the `AppState` and the shared `Storage`
-that the Jobs hold. So a test can assert through the reads of the application and
-still seed storage directly.
-
-### 7 — The scripted model
+### 5 — The scripted model
 
 A tier-1 test scripts every model call its Job makes. `ScriptedModel`
 (`src/test_support/scripted_model.rs`) is a strict, holdable `LlmProvider`.
@@ -223,7 +212,7 @@ tier-1 Job runs the real Quantifier and the real Options agent.
 `MockBackend` is the lenient runtime provider that the browser tier and dev runs
 use.
 
-### 8 — Real-LLM tests
+### 6 — Real-LLM tests
 
 The tests in `tests/llm/` are `#[ignore]`d and also return early when the key
 of their provider is not set: `OPENROUTER_API_KEY` or `OPENCODE_GO_API_KEY`.
@@ -231,7 +220,7 @@ of their provider is not set: `OPENROUTER_API_KEY` or `OPENCODE_GO_API_KEY`.
 `--llm-only` once with both keys after a change to
 `src/application/prompting/`, `src/adapters/driven/llm/` or LLM-parsing code.
 
-### 9 — XSS regression
+### 7 — XSS regression
 
 A test of a renderer that puts user data into HTML keeps its escaping
 assertion. Do not delete an XSS assertion with no replacement. Do not move it

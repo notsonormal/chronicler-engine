@@ -136,7 +136,7 @@ Every write of a Job goes through `Own(j)`, the job id check of `JobWriter::hold
 | `RunEndsIdle` | autoplay.md 41.1: "And the Game is idle" | `run-end-keeps-the-holder` |
 | `WriteAheadAfterNoFailure` | story_memory.md 46.24: "A Job that ends with a failure line writes nothing ahead" | `write-ahead-after-a-failure-line` |
 | `DeleteNotActive` | games.md 19.2: "Deleting the active game returns 400" | `delete-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
-| `ActiveExists` | storage.md: "The active Game always names a Game that exists."; games.md 18.2 and 19.2 | `reset-without-the-pointer-lock`, `create-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
+| `ActiveExists` | game_flow.md: "The pointer always names a Game that exists."; games.md 18.2 and 19.2 | `reset-without-the-pointer-lock`, `create-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
 
 TLC stops at the first break, so each mutant names the rules that can break first. A rule that breaks only behind another rule uses `without` in `mutants.toml`.
 

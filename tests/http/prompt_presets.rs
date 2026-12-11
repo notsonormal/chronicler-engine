@@ -862,9 +862,9 @@ async fn test_delete_refuses_a_preset_that_a_game_uses_and_names_the_count() {
                 GameSettings {
                     presets: PresetSelection {
                         system_id: "game_ref".to_string(),
-                        ..PresetSelection::of_game(game)
+                        ..game.settings.presets.clone()
                     },
-                    ..GameSettings::of_game(game)
+                    ..game.settings.clone()
                 },
             )
             .expect("the Game takes the preset");
@@ -1649,8 +1649,12 @@ fn choose_presets(storage: &Storage, state: &AppState) {
         .get_game(active_game_of(state).0)
         .expect("the Game row reads back")
         .expect("the seeded Game exists");
-    game.set_active_preset_id(PresetType::System, "system_ceiling".to_string());
-    game.set_active_preset_id(PresetType::Quantifier, "quantifier_ceiling".to_string());
+    game.settings
+        .presets
+        .set_preset_id(PresetType::System, "system_ceiling".to_string());
+    game.settings
+        .presets
+        .set_preset_id(PresetType::Quantifier, "quantifier_ceiling".to_string());
     set_game_settings_row(storage, &game);
 }
 

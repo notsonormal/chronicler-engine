@@ -1,5 +1,3 @@
-// The story log: edit mode, its entry lock, what follows the swipe, retry, retrigger and delete requests, and the follow-new-entries scroll.
-
 const noticeClearTimers = new WeakMap();
 
 function scheduleNoticeClear(element, onClear, delayMs) {
@@ -178,6 +176,8 @@ function onMessageDeleted(event) {
 // A load morphs the log in place, so a new entry would land below the fold.
 const STORY_LOG_BOTTOM_SLACK_PX = 8;
 let storyLogSwapStart = null;
+let storyLogPinnedToBottom = false;
+let storyLogLastFollowPosition = null;
 
 function storyLogIsAtBottom(log) {
   return (
@@ -204,21 +204,57 @@ function storyLogCanScroll(log) {
 // follow retries each frame until the box can hold the bottom.
 const STORY_LOG_FOLLOW_TIMEOUT_MS = 1000;
 
-function followStoryLogBottom(log) {
+function storyLogWriteBottom(log) {
   log.scrollTop = log.scrollHeight;
+  storyLogLastFollowPosition = log.scrollTop;
+}
+
+function followStoryLogBottom(log) {
+  storyLogPinnedToBottom = true;
+  storyLogWriteBottom(log);
   if (storyLogCanScroll(log)) return;
   const deadline = performance.now() + STORY_LOG_FOLLOW_TIMEOUT_MS;
   const retry = () => {
     // An edit opened meanwhile owns the log's position.
     if (editState !== null) return;
     if (storyLogCanScroll(log)) {
-      log.scrollTop = log.scrollHeight;
+      storyLogWriteBottom(log);
       return;
     }
     if (performance.now() < deadline) requestAnimationFrame(retry);
   };
   requestAnimationFrame(retry);
 }
+
+// The pin holds the answer of "at its end" from before the growth that follows it. A
+// check made when an image's event runs measures the log that the image already grew.
+// The player's scroll owns the pin, and a follow sets it.
+function pinStoryLogToItsScrollPosition(evt) {
+  const log = storyLogRoot();
+  if (!log || evt.target !== log) return;
+  // A write of a follow reports itself as a scroll event, and an image can grow the log
+  // before that event runs: the equality keeps the pin that the follow set. It holds for
+  // that one event, so a player who later lands on the position of an old follow scrolls
+  // the log and does not pin it. A player who comes back to the end pins it again, even
+  // when the log has not grown.
+  const writesTheFollow = log.scrollTop === storyLogLastFollowPosition;
+  if (writesTheFollow) storyLogLastFollowPosition = null;
+  storyLogPinnedToBottom = storyLogIsAtBottom(log) || writesTheFollow;
+}
+
+// A picture of the World's author has no size until it loads, so the log grows after
+// the follow of the swap has given up. An entry in edit owns the log's position.
+function followStoryLogBottomWhenAnImageArrives(evt) {
+  if (!storyLogPinnedToBottom || editState !== null) return;
+  const image = evt.target;
+  if (!(image instanceof HTMLImageElement)) return;
+  const log = storyLogRoot();
+  if (!log || !log.contains(image)) return;
+  storyLogWriteBottom(log);
+}
+
+document.addEventListener("scroll", pinStoryLogToItsScrollPosition, true);
+document.addEventListener("load", followStoryLogBottomWhenAnImageArrives, true);
 
 document.addEventListener("screen:beforemorph", function (evt) {
   const log = storyLogRoot();
@@ -236,14 +272,21 @@ document.addEventListener("screen:loaded", function (evt) {
   const log = storyLogRoot();
   if (!start || !log || !evt.detail.parts.includes("story-log")) return;
   if (editState !== null) return;
-  if (!start.atBottom) return;
   const addsEntry = storyLogEntryCount(log) > start.entries;
   const addsMemoryLine = !start.memoryLine && storyLogShowsMemoryLine(log);
-  if (!addsEntry && !addsMemoryLine) return;
-  followStoryLogBottom(log);
+  if (start.atBottom && (addsEntry || addsMemoryLine)) {
+    followStoryLogBottom(log);
+    return;
+  }
+  // A swipe, a saved edit or a retrigger loads a longer text into an entry that the log
+  // already holds, so no follow runs and the end of the log moves below the position the
+  // player reads. The pin of the follow before that load no longer holds.
+  storyLogPinnedToBottom = storyLogIsAtBottom(log);
 });
 
 document.addEventListener("screen:cleared", function () {
   editState = null;
+  storyLogPinnedToBottom = false;
+  storyLogLastFollowPosition = null;
   unlockEditing();
 });

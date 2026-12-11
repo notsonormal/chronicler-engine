@@ -193,7 +193,7 @@ fn test_save_game_settings_ignores_an_options_presets_allowed_modes() {
                     "impersonate_default",
                     "options_novel_only",
                 ),
-                ..GameSettings::of_game(&stored)
+                ..stored.settings.clone()
             },
         )
         .expect("an options preset's allowed_modes must not gate the save");
@@ -201,5 +201,5 @@ fn test_save_game_settings_ignores_an_options_presets_allowed_modes() {
         .game(GameId(id))
         .unwrap()
         .expect("the Game exists");
-    assert_eq!(saved.active_options_prompt_preset_id, "options_novel_only");
+    assert_eq!(saved.settings.presets.options_id, "options_novel_only");
 }

@@ -11,8 +11,6 @@ Four Connection slots name the Connection of each kind of call. The Narration sl
 
 The Impersonate and Options slots are optional. An empty slot uses the Narration Connection. Two slots may name the same Connection.
 
-A Connection can set `max_tokens_ceiling`, the most that a call to it may ask for (see Prompt Presets in the Prompt System).
-
 A call to OpenRouter sends a `session_id`. All OpenRouter calls of one Game send the same `session_id`. A call to OpenCode Go sends the header `x-opencode-session`. Each Game sends one value for each Role. An Impersonate sends the value of the Narrator Role.
 
 The wiring builds one `LlmCallRecorder` for each slot. The recorder resolves its Connection from the settings row at call time. So a connection switch takes effect on the next LLM call without a restart. The health of an Impersonate shows under the Narrator Role, because Impersonate has no Role.
@@ -21,13 +19,41 @@ The wiring builds one `LlmCallRecorder` for each slot. The recorder resolves its
 
 `LlmProvider::complete` takes the agent name, a list of prompt parts and the call settings. A prompt part is a role (`system`, `user` or `assistant`) and a text. The Quantifier, the Options agent, the story memory writer and the connection test send two parts: a system part and a user part. The narrator sends one part for each message of its prompt (see Prompt System).
 
-A provider answers with the text and the payload that it sent. A failed call answers with its error and the payload that it sent before the failure. The payload is empty when the call failed before any send. `LlmCallRecorder::complete` stores the payload in `raw_request_json` on a good row and on a failed row.
+The LLM message of a call shows the call as the model got it, also when the call fails.
 
 ## Game Master Role
 
 The narrator is an LLM acting as a Game Master for a text adventure.
 
-The narrator writes Narrations only. State mutation is the engine's job, run by the Job through the game rules after the LLM has spoken.
+The narrator writes the text of every generation: a Narration, an event Narration or an Impersonate Input. State mutation is the engine's job, run by the Job through the game rules after the LLM has spoken.
+
+## Narrator Mode
+
+A Game plays in one of two narrator modes:
+
+| Mode | Who writes the Persona | Player input shape |
+|---|---|---|
+| Novel | The player writes the protagonist in prose. The narrator world-builds around it | Rich prose |
+| Interactive Fiction | The player directs with terse commands. The narrator elaborates them | Terse commands ("take vase", "go north") |
+
+Each Game owns its mode, its posture and its presets. A create takes them from the World and the mode preset registry. A reset takes them from the Game it replaces. A Game can switch mode later.
+
+The system preset of each mode has its own role, instructions and output format. Steering and Options are the same in both modes.
+
+## Posture
+
+Posture is the Perspective and the Tense of a Game. One Save of the Game settings writes the Narrator Mode, the Perspective, the Tense and the presets together.
+
+## Preset Selection
+
+Two mechanisms decide which prompt presets a mode uses:
+
+| Mechanism | Question it answers | Where it lives |
+|---|---|---|
+| Mode preset registry | Which preset is the *default* for a mode. A create without Game settings and the render of the Game settings form read it. | Settings (one JSON list of per-mode bundles) |
+| Allowed modes | Which modes may *select* a preset at all | Each preset carries its own `allowed_modes` list |
+
+The preset selects of the Game settings form hide the presets that the Mode does not allow. A create or a Save refuses a preset that the Mode does not allow. The narrate path uses the preset ids a Game already stores as they are.
 
 ## Steering
 
@@ -35,4 +61,4 @@ Two slash commands steer one generation. `/guide` (a Guided Generation) steers w
 
 ## Prompt Rules of a Generation
 
-The narrator owns the prompt rules of each kind of generation. The Job loads the values of one narration and gives them to the narrator with the generation. The narrator then makes the `<PlayerInput>` text, sets the guide and the Impersonate flag, and names the role whose health the call feeds. That role is the Trigger for an event Narration and the narrator for every other kind. The narrator works from the values that it is given.
+The narrator owns the prompt rules of each kind of generation. The Job loads the values of one narration and gives them to the narrator with the generation. The narrator then makes the `<PlayerInput>` text, sets the guide and the Impersonate flag, and names the role whose health the call feeds. That role is the Trigger for an event Narration and the narrator for every other kind.

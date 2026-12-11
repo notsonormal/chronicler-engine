@@ -180,10 +180,12 @@ When the client chooses Interactive Fiction
 Then the System, Quantifier and Impersonate selects show the presets of Interactive Fiction
 And each of those selects shows only the presets that Interactive Fiction allows
 And the Perspective select shows "second", the default Perspective of Interactive Fiction
+And the paragraph under the Narrator Mode select reads the Interactive Fiction sentence
 And the Options select and the Tense select keep the Game's values
 When the client chooses Novel again
 Then the System, Quantifier and Impersonate selects show the presets of Novel, and only the presets that Novel allows
 And the Perspective select shows "third"
+And the paragraph under the Narrator Mode select reads the Novel sentence
 ```
 
 #### Scenario 27.16: The Game settings dialog sends no Save with an empty Display name
@@ -256,4 +258,27 @@ And the row of that Game shows "Saved"
 When the client opens the form again, presses Save and the engine answers 409
 Then the dialog is open with the Game settings form
 And the row of that Game shows no "Saved"
+```
+
+#### Scenario 27.29: The Narrator Mode select says what the narrator does in the chosen Mode
+
+```gherkin
+Given the New Game form is open, and its Narrator Mode select shows Novel
+Then the paragraph under the Narrator Mode select reads "You write what your Persona does and says. The narrator plays the World and every Character."
+When the client chooses Interactive Fiction
+Then that paragraph reads "You type short Actions. The narrator turns them into what your Persona does and says."
+When the client chooses Novel again, and then chooses a World whose Narrator Mode is Interactive Fiction
+Then that paragraph reads the Interactive Fiction sentence, because the new World moves the Narrator Mode with it
+```
+
+#### Scenario 27.30: The description under the World and the Persona selects follows each select
+
+```gherkin
+Given the New Game form is open, and its World and Persona selects show their first options
+Then the paragraph under the World select reads the description of that World
+And the paragraph under the Persona select reads the description of that Persona
+When the client chooses another World
+Then the paragraph under the World select reads the description of the new World
+When the client chooses another Persona
+Then the paragraph under the Persona select reads the description of the new Persona
 ```

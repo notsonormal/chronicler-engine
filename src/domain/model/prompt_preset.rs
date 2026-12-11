@@ -1,4 +1,4 @@
-//! [DOC: docs/diataxis/reference/narrative/narrator_mode.md]
+//! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
 use serde::{Deserialize, Serialize};
 
@@ -29,9 +29,8 @@ impl PresetType {
         }
     }
 
-    /// Whether this type holds one active slot per narrator mode. Options
-    /// presets serve both modes from a single settings-level slot, so
-    /// `allowed_modes` does not gate their activation.
+    /// Options presets serve both narrator modes from one settings-level slot,
+    /// so `allowed_modes` does not gate them.
     pub fn is_mode_tagged(self) -> bool {
         !matches!(self, PresetType::Options)
     }
@@ -75,7 +74,6 @@ pub struct PromptPreset {
     pub preset_type: PresetType,
     #[serde(default)]
     pub parameters: GenerationParameters,
-    /// How many Options the dock offers. Only an Options preset sets it.
     #[serde(default)]
     pub option_count: Option<u32>,
 }
@@ -121,7 +119,6 @@ impl PromptPreset {
         }
     }
 
-    /// Whether this preset may be selected for `mode`.
     pub fn allows(&self, mode: NarratorMode) -> bool {
         self.allowed_modes.contains(&mode)
     }

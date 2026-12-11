@@ -1,4 +1,4 @@
-//! [DOC: docs/diataxis/reference/storage.md]
+//! [DOC: docs/diataxis/reference/game_flow.md]
 
 use std::future::Future;
 use std::pin::Pin;

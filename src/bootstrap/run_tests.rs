@@ -271,6 +271,7 @@ fn test_ensure_presets_skips_a_refused_seed_file_and_seeds_the_others() {
             "e_bad_count_type.json",
             r#"{"id": "bad_count_type", "name": "Bad", "option_count": "two"}"#,
         ),
+        ("f_not_json.json", r#"{"id": "not_json", "#),
         ("d_good.json", r#"{"id": "good", "name": "Good"}"#),
     ] {
         std::fs::write(system_dir.join(file), body).unwrap();
@@ -282,6 +283,7 @@ fn test_ensure_presets_skips_a_refused_seed_file_and_seeds_the_others() {
     assert!(storage.get_preset("bad_count").unwrap().is_none());
     assert!(storage.get_preset("bad_shape").unwrap().is_none());
     assert!(storage.get_preset("bad_count_type").unwrap().is_none());
+    assert!(storage.get_preset("not_json").unwrap().is_none());
     assert!(storage.get_preset("good").unwrap().is_some());
 }
 

@@ -29,3 +29,7 @@ Source: `/retro` 2026-12-07 of the chief-of-staff session `01a24b6a` (Game manag
 - **C. The ticket holds the method.** The build ticket gets a Method section, and the brief says "the ticket's Method and Output sections are part of this brief". The ticket file survives compaction.
 - **D. Change the compactor.** Keep the first user message whole in each summary (a setting or a patch to `pi-blackhole`). This is machine scope, so the owner decides.
 - **E. A shorter reading phase.** The brief names sections to read instead of whole documents, so the first compaction comes later. This delays the loss but does not stop it.
+
+## More evidence (2026-12-09, follow-ups branch)
+
+- **known** Six briefs (three builds, two fix passes, one comment pass) began with a numbered MUST DO list that held the scope, the proof steps, the gate and the report contents. Every report delivered each item, with logs for each fail-first run and each mutation. Option A works when the coordinator follows it; it is still a habit, not a check.

@@ -21,7 +21,7 @@ async fn save_game_settings(
     change: impl FnOnce(&mut GameSettings),
 ) {
     let game = active_game(state);
-    let mut settings = GameSettings::of_game(&game);
+    let mut settings = game.settings.clone();
     change(&mut settings);
     let response = post_form(
         app,
@@ -153,7 +153,7 @@ async fn test_a_blank_authors_note_shows_no_block_http() {
     })
     .await;
     assert_eq!(
-        active_game(&state).authors_note,
+        active_game(&state).settings.authors_note,
         "  \n \n ",
         "test setup: the blank note is stored"
     );

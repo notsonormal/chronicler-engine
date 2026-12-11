@@ -23,3 +23,12 @@ PRODUCT.md principle 3, "Ready for a stranger": a new player must understand eac
 - A sighted player can tell what the number next to Autoplay counts without opening the source.
 - The settings dialog says in one line what each Narrator Mode does.
 - Each has a browser scenario.
+
+## Plan (coordinator, owner asked for the work on 2026-12-09)
+
+- **The cycle field.** Its label "Cycles" becomes visible, as short muted text before the field, in place of the visually hidden "Autoplay cycles". It must fit the action area at 1280 px without pushing Send or Autoplay.
+- **The Narrator Mode.** One sentence per Mode under the select, in the way the World and Persona descriptions show, and it follows the select on a change. The words come from the system presets of each Mode (`data/prompt_presets/system/default.json` and `if_default.json`):
+  - Novel: "You write what your Persona does and says. The narrator plays the World and every Character."
+  - Interactive Fiction: "You type short Actions. The narrator turns them into what your Persona does and says."
+  - Changed in the document review: a Persona is never a Character, and "command" is an avoided word for Action (`CONTEXT.md`).
+- The sentences live next to `NarratorMode::display_label` in `src/domain/model/settings.rs`, and `CONTEXT.md`'s Narrator Mode entry gives the meaning of each Mode. The glossary defines the term, and the dialog speaks to the player, so their words differ but their meanings agree.

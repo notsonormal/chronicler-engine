@@ -7,7 +7,7 @@ title: Game Flow
 
 A request that generates text starts a **Job**. The engine answers the request at once, and the Job runs in the background. Each write of a Job is a transaction that lands whole or not at all. While a Job runs, its Game is busy.
 
-The TLA+ model of the gate, `.agents/skills/verify-gate/model/`, holds the order of steps between the parts that run at the same time. TLC, the model checker, checks it, and the model generates the diagrams of the gate. A state chart merges the states that TLC reached in one scope. A sequence diagram is one order of steps that TLC took, with every invariant held in each state.
+The TLA+ model of the gate, `.agents/skills/verify-gate/model/`, holds the order of steps between the parts that run at the same time. TLC, the model checker, checks it, and the model generates the diagrams of the gate.
 
 ## The Job
 
@@ -15,9 +15,9 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry and Retrigger st
 
 - A Job runs on the Game that its request named, and every write of the Job names that Game.
 - A Job runs at most two generations: the Narration, and the event Narration of a fired Trigger. Then it runs at most one Options run.
-- Last, a Job that saved a text with no failure line runs the **write ahead**. It plans the history cut of each next narrator call. After a Narration, the next calls are a Narration of a new Input, with the stand-in for that Input, and an Impersonate. After an Input that awaits its Narration, the next call is a Continue. It takes the planned cut that drops the most Messages, and writes the memory entries of the Messages it drops that no memory entry covers. The write ahead keeps the Game busy, so the story controls wait until it ends.
+- Last, a Job that saved a text with no failure line runs the **write ahead**. The write ahead keeps the Game busy, so the story controls wait until it ends.
 - A part that fails ends the Job. A failed state writer is the exception: the Job keeps that part of the previous state and continues. Every transaction that landed before the failure stays.
-- A failed Job saves a **failure line**, and the line stays until the player acts. When the save of the failure line itself fails, the server logs a warning. Then the Game reads Idle with no failure line. This is a known limit: the screen reads the failure line only from the database.
+- A failed Job saves a **failure line**, and the line stays until the player acts.
 
 `JobPlan::for_request` makes the plan of a request, as a pure function of the request and the end of the story. A `GenerationOrder` holds the ids and the texts of one generation. `GenerationOrder::write` is the one place that decides the new Swipe of a generation.
 
@@ -29,6 +29,15 @@ The **writer rule** makes `GameWriter` the only code that opens a transaction. A
 
 `GameViewQuery` holds the status rule of a Game. It reads the holder from the registry and the failure line from storage.
 
+## The Active Game
+
+The server process has one active Game. `ActiveGame` (`application/games/active.rs`) holds the pointer, and `GameCatalogue` is its only reader and its only writer. `Storage` holds no active Game.
+
+- The pointer always names a Game that exists. A switch, a delete, a create and a reset hold the mutex of `ActiveGame` from their check to their last write.
+- A reset checks, under that mutex, that its Game is still the active Game. When it is not, the reset returns `NotAccepted::GameChanged` and writes nothing.
+- The lock order is the `ActiveGame` mutex, then the guard of `GameWriter`, then the backend mutex, then the connection mutex.
+- The Game header check and `CurrentGame` use one read of the active Game for each request.
+
 ## The Parts of a Generation
 
 Every kind of generation runs the same parts. The kind changes the inputs and skips some parts.
@@ -37,7 +46,7 @@ Every kind of generation runs the same parts. The kind changes the inputs and sk
 flowchart TD
     Start([Request accepted]) --> Room[room check]
     Room --> Input[Input save: free text only]
-    Input --> Narrate[narration: the story memory writer calls when Messages that no memory entry covers are outside the history space, then the narrator call]
+    Input --> Narrate[narration: the story memory writer calls, then the narrator call]
     Narrate --> TextSave[text save]
     TextSave --> AfterNarration[after-narration hook]
     AfterNarration --> Rules[game rules]
@@ -45,28 +54,25 @@ flowchart TD
     Update -->|Trigger found| Event[event generation: the same parts]
     Update -->|No Trigger| Options[Options run]
     Event --> Options
-    Options -->|text saved, no failure line| WriteAhead[write ahead: the story memory writer calls for the next cut]
+    Options -->|text saved, no failure line| WriteAhead[write ahead]
     Options -->|otherwise| End([Job ends])
     WriteAhead --> End
 ```
 
-Each part loads by id the records it uses and returns its result. The narration part makes the story memory writer calls, when they run, and the narrator call from one load. The write ahead loads the same records once and plans every next call from that load. Between parts only ids, texts and part results move.
-
-The writer calls of the narration part are the backup of the write ahead. They write the Messages that leave the history and that no memory entry covers, whatever left them uncovered.
+Each part loads by id the records it uses and returns its result. Between parts only ids, texts and part results move.
 
 ## The State of a Game
 
-Each Swipe holds one **Swipe state**: the room, the added rooms, the Characters present, the encounters and the fired one-shot Triggers. It can also hold the event record. No separate record holds the current state of the Game.
+Each Swipe holds one **Swipe state**. The **current state** is the Swipe state of the active Swipe of the last Message, and no separate record holds it.
 
-- The **current state** is the Swipe state of the active Swipe of the last Message.
-- The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives both.
-- Only the Job that makes a Swipe writes its Swipe state. It writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
+- The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives the start state and the current state.
+- Only the Job or the create that makes a Swipe writes its Swipe state. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
 - A Retry adds a Swipe to the last Message, from the start state of that Message.
-- The **memory entries** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. The narration part saves them in the transaction of the text save. The write ahead saves the entries of each writer call at once, in the Swipe of the last text that the Job saved. A call reads the memory entries of the active Swipes of the Messages before its place. So a swipe switch or a delete changes them with the Swipe.
+- The **memory entries** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. A call reads the memory entries of the active Swipes of the Messages before its place. So a swipe switch or a delete changes them with the Swipe.
 
 The story log shows the **story window**, the newest Messages of the Game. The entries of the window and the end-of-story facts always come from the same moment of the story.
 
-One transaction creates a Game with its opening Narration. A reset runs the same transaction. `GameCatalogue` is the only writer of the active-Game pointer. The pointer always names a Game that exists.
+One transaction creates a Game with its dock record and its opening Narration. A reset runs the same transaction.
 
 ## The Game Rules
 

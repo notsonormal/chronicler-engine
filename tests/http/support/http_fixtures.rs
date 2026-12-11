@@ -22,7 +22,6 @@ use chronicler_engine::test_support::{
 
 use crate::support::http_requests::post_form;
 
-/// A Mock connection whose id doubles as its name.
 pub fn mock_connection(id: &str, model: &str) -> LlmConnection {
     LlmConnection {
         model: model.into(),
@@ -178,7 +177,6 @@ pub fn if_world() -> WorldCard {
     }
 }
 
-/// The Game settings that the New Game form starts from for the World.
 pub fn world_game_settings(state: &AppState, world_key: &str) -> GameSettings {
     let (_, world, _) = state
         .world_catalogue
@@ -192,7 +190,6 @@ pub fn world_game_settings(state: &AppState, world_key: &str) -> GameSettings {
         .of_world(&world)
 }
 
-/// The Game settings fields of the form, as a browser posts them.
 pub fn game_settings_fields(settings: &GameSettings) -> String {
     serde_urlencoded::to_string(GameSettingsFields::from(settings))
         .expect("the Game settings fields serialize")
@@ -244,7 +241,7 @@ pub fn rename_body(state: &AppState, game_id: u64, display_name: &str) -> String
         .game(GameId(game_id))
         .expect("the Game reads back")
         .expect("the Game exists");
-    game_settings_body(display_name, &GameSettings::of_game(&game))
+    game_settings_body(display_name, &game.settings)
 }
 
 /// Posture fields and the options toggle are appended by callers, so each

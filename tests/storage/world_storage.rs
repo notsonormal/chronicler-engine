@@ -172,33 +172,3 @@ fn test_sqlite_seed_world_replaces_existing_key() {
         "re-seeding must replace the existing map"
     );
 }
-
-#[test]
-fn test_world_stored_with_the_old_scenario_key_still_loads() {
-    let pool = DbPool::new(":memory:").expect("in-memory db should open");
-    let storage = Storage::new_sqlite(pool.clone());
-    let world_card = make_test_world("old_key_world", "Old Key World");
-    storage
-        .create_world(&world_card, &make_test_map("old_key_map", "Old Key Map"))
-        .unwrap();
-    pool.conn()
-        .execute(
-            "UPDATE worlds SET scenarios = ?1 WHERE key = 'old_key_world'",
-            rusqlite::params![
-                r#"[{"id":"intro","name":"Intro","description":"d","starting_room_id":"start","text":"t","npcs":["bartender"]}]"#
-            ],
-        )
-        .expect("the scenarios column should update");
-
-    let world = storage
-        .list_worlds()
-        .unwrap()
-        .into_iter()
-        .find(|world| world.key == "old_key_world")
-        .expect("the World is listed");
-
-    assert_eq!(
-        world.scenarios[0].characters_present,
-        vec!["bartender".to_string()]
-    );
-}

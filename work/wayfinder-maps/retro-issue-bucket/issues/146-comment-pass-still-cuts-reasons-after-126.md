@@ -51,3 +51,27 @@ A comment that the coordinator restored after one pass was deleted again by the 
 ### Further option from this recurrence
 
 - **D. A restored comment is marked.** A restoration adds a marker that the comment finder reports as kept, or the fixer reads `git log -S` for the comment and keeps one that a commit restored.
+
+## Recurrence (2026-12-09, docs-audit session `01a25755`)
+
+A rewrite, not a deletion, made the comment wrong. And a cut inside a rewrite left a comment with no reason.
+
+- **known** The comment fixer (`01a25c78-ac57`) classified 72 comment lines: it deleted 7 and rewrote 7. Its DELETED REASONS section quoted each symbol, as decision 126 asks.
+- **known** It rewrote `src/bootstrap/load.rs` "Reject a dangling connection reference before writing anything: a file that names a narrator the connections list does not contain would otherwise seed successfully and fail later" to "A dangling narrator would otherwise seed successfully and fail later, mid-generation." `AppSettings::check_connection_slots` (`src/domain/model/settings.rs:637`) checks every Connection slot, so the rewrite narrowed a true claim into a false one. The Standards review found it.
+- **known** It cut the reason "so the boot reads no state and writes nothing" from a comment in `src/bootstrap/run.rs` `prepare_state`. What stayed, "The Game's opening Narration and its Swipe state come from the create unit.", no longer said why it was there. The Standards review flagged it, and the coordinator deleted the rest.
+- **inferred** 2 of 14 changes were wrong. The quote rule of 126 covers deletions only; nothing asks the fixer to check that a rewrite keeps the scope of the old claim.
+
+## Recurrence (2026-12-09, issue 59 Author's Note, coordinator session `01a24bc7`)
+
+- **known** The comment fixer (implementer `01a25cbe-e456`) deleted 15 comments and rewrote 11 in the worktree `authors-note`. Its report gave a reason for each deletion, naming the symbol.
+- **known** The coordinator restored two. `job.rs` `run`: "Runs on the calling thread, so the run's loop starts no second Job before this one ends", deleted with "`-> JobEnd` return type carries 'runs to completion'". `agent.rs` `Cast`: a rewrite cut "The Characters present are not the cast".
+- **known** The Standards review (`01a25cd2-385b`) found two more in `job.rs`: `write_entries` ("The writer is best effort … the Job goes on", deleted with "the `Err` arm logs and returns `Ok(Vec::new())`") and `EntriesLand::step` ("Only the write ahead saves into a Swipe the Job already saved", deleted with "`step()` body maps land → Step"). The coordinator restored both.
+- **known** All four failed the same way as before: the cited type, arm or match shows the mechanism, not the reason.
+- **inferred** 4 of 26 changes, about 1 in 6. Every one is in `job.rs` or `agent.rs`, files the change touched only lightly, so the whole-file scope of decision 96 brought them into the pass.
+
+## Recurrence (2026-12-09, follow-ups branch: issues 67, 69, 70, 71)
+
+- **known** The comment fixer deleted 18 comments and shortened 7 over the branch `followups`. The coordinator restored 6. The Standards review asked for one more (`NewGame::chosen_display_name`: "`None` derives the Display name from `name`"), which was restored.
+- **known** Two of the six had been restored before. `EntriesLand::step` in `src/application/pipeline/job.rs` ("Only the write ahead saves into a Swipe the Job already saved …") is in the recurrence above, from issue 59. The refusal line of `save_game_settings_handler` ("A refusal answers a non-2xx error fragment, which the notice reports") was restored after Game management ticket 08. This is the third deletion of each.
+- **known** Two shortenings removed the subject of the comment: "Inserted so the form never sends an empty preset." (it no longer said what is inserted), and "Empty lets the routing provider choose its own hosts." (it lost "tries, in order").
+- **inferred** A comment that a coordinator restored has no mark, so the next pass judges it again from nothing. A marker, or a list of restored comments that the fixer reads, would stop the loop.

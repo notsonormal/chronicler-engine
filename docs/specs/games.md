@@ -384,6 +384,7 @@ And the body has a form that posts to /games/{game_id}/settings
 And the form has a required display_name field holding "The Long Road"
 And it shows the name of the Game's World and the name of its Persona as text, with no world_key and no persona_key field
 And the narrator_mode select has "interactive_fiction" selected, the narrative_perspective select "third" and the narrative_tense select "present"
+And the narrator_mode select names `game-settings-mode-description`, which says what the Interactive Fiction narrator does
 And the narrator_mode select names the hint `game-settings-mode-hint`, which says that a Mode change also sets the Perspective and the prompt presets to that Mode's defaults
 And the options_always_on checkbox is checked
 And the Author's Note field holds the Game's Author's Note
@@ -495,6 +496,15 @@ Then the World select lists the Worlds by name, ignoring letter case: "alpha Wor
 Given a seeded Persona "Mid Persona", then a Persona "Zulu Persona", then a Persona "alpha Persona"
 When the client GET /fragment/games/new
 Then the Persona select lists the Personas by name, ignoring letter case: "alpha Persona", "Mid Persona", "Zulu Persona"
+```
+
+#### Scenario 20.74: A World option of the New Game form shows the World's name alone
+
+```gherkin
+Given a seeded World "Long World" whose description is several sentences long
+When the client GET /fragment/games/new
+Then the option of that World reads "Long World"
+And no tooltip over the dialog holds the World's description
 ```
 
 ### Pages of saved Games

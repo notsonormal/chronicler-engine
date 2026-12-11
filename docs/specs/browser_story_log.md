@@ -312,3 +312,72 @@ Then the .world-description block is open, and its image is as wide as its text
 And the opening image is as wide as the text of its entry
 And the opening image is no taller than the height limit, and it keeps the shape of the picture
 ```
+
+#### Scenario 30.29: A picture that arrives after the swap leaves the log at its bottom
+
+```gherkin
+Given a story log whose content overflows its container
+And #story-log is scrolled to its bottom
+When the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
+Then #story-log is scrolled to its bottom, and the picture has no height yet
+When the picture arrives and grows the log
+Then #story-log is scrolled to its bottom
+And the Message that holds the picture is in view
+```
+
+#### Scenario 30.30: A picture that arrives after the swap leaves a scrolled-up log alone
+
+```gherkin
+Given a story log whose content overflows its container
+And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
+And #story-log is scrolled away from its bottom
+When the picture arrives and grows the log
+Then #story-log keeps the scroll position it had
+And the picture stays below the fold
+```
+
+#### Scenario 30.31: A picture that arrives after the swap keeps an entry in edit where it is
+
+```gherkin
+Given a story log whose content overflows its container
+And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
+When the player puts an entry above the opening in edit, and scrolls #story-log to its bottom
+And the picture arrives and grows the log
+Then #story-log keeps the scroll position it had
+And the entry is still in edit
+```
+
+#### Scenario 30.32: A picture that arrives after the player returns to the bottom leaves the log at its bottom
+
+```gherkin
+Given a story log whose content overflows its container
+And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
+When the player scrolls #story-log away from its bottom and then back to its bottom
+And the picture arrives and grows the log
+Then #story-log is scrolled to its bottom
+And the Message that holds the picture is in view
+```
+
+#### Scenario 30.33: A load that grows the last entry without adding one leaves the picture after it alone
+
+```gherkin
+Given a story log whose content overflows its container
+And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
+And #story-log is at its bottom
+When a load grows the text of the last entry, and adds no entry
+And the picture arrives and grows the log
+Then #story-log keeps the scroll position it had
+And the picture stays below the fold
+```
+
+#### Scenario 30.34: A picture that arrives after the player scrolls back to where a follow stopped leaves the log alone
+
+```gherkin
+Given a story log whose content overflows its container
+And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching, and follows the log to its bottom
+When a load grows the text of the last entry, and adds no entry
+And the player scrolls #story-log to its top, and then back to the position where that follow stopped
+And the picture arrives and grows the log
+Then #story-log keeps the scroll position it had
+And the picture stays below the fold
+```

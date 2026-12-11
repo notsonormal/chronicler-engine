@@ -5,7 +5,7 @@ title: Prompt System Design
 
 ## The roles of a prompt
 
-OpenAI-compatible APIs expect the system role to carry instructions and the user role to carry context. So the preset's directives go to the system message, and the scene goes to user messages. The history goes as one message for each entry.
+OpenAI-compatible APIs expect the system role to carry instructions and the user role to carry context. So the preset's directives go to the system message, and the scene goes to user messages.
 
 ## Two tiers of Character awareness
 
@@ -17,7 +17,7 @@ The history is the largest part of the prompt, and it grows with each Cycle. A p
 
 Every card list renders in Character id order. A random order breaks the cache at the first card. It also makes two runs of one setup differ in a part that no author chose. The Character id is unique and stable in a World, so it gives one order for every call.
 
-The blocks that stay the same during a story come before the history. The blocks that follow the Room, `<GameState>` and `<CharactersPresent>`, come after it. A Room change or a Character that enters or leaves then ends the cache after the history. For the same reason, the `<KnownCharacters>` roster holds only what stays the same: the name and the summary.
+The blocks that stay the same during a story come before the history. The blocks that follow the Room, `<GameState>` and `<CharactersPresent>`, come after it. A Room change or a Character that enters or leaves then ends the cache after the history. For the same reason, the `<KnownCharacters>` roster holds only what stays the same: the name and the summary. A Character with no summary shows the start of its description, which also stays the same.
 
 The history cut drops Messages in blocks. A cut that moved on every call would end the cache at the history. A cut in blocks holds the history start still between two cuts while the history space stays the same.
 
@@ -31,7 +31,7 @@ The story memory stands before the history, after Layer 3 in the first `user` me
 
 The cut comes before the writer calls, and the narrator call renders with it. So the cut cannot measure the list that the narrator call shows, because the writer adds entries after the cut. The cut reserves a share of the history space instead, and the list drops its oldest entries to fit the share. A call keeps no room while its history fits its space, even when entries were written ahead. So a short story keeps its whole history.
 
-A call shows a memory entry only once the first Message of the entry has left its history. The write ahead writes entries before their cut, and the plan of that cut can be wrong. An entry shown early would change the block before the history one turn early, and that turn would lose the cached history. It would also repeat Messages that the history still holds. So a written-ahead entry waits until its cut, and the block still changes only at a cut.
+A call shows a memory entry only once the first Message of the entry has left its history. The write ahead writes entries before their cut, and the plan of that cut can be wrong. An entry shown early would change the block before the history one Job early, and that Job's call would lose the cached history. It would also repeat Messages that the history still holds. So a written-ahead entry waits until its cut, and the block still changes only at a cut.
 
 ## The history as chat messages
 
@@ -43,9 +43,9 @@ The blocks that change after the history join the last history entry when that e
 
 ## The end of the last user message
 
-The `<writing_style>` and `<output_format>` sections come after the story data and before `<PlayerInput>`, in the last user message. LLMs show a strong recency bias: content closer to the generation point carries more weight. Prose constraints and structural rules get that weight at the end of the prompt. In the system message at the top, the same content carries less weight.
+The `<writing_style>` and `<output_format>` sections come after the story data and before `<PlayerInput>`, in the last user message. LLMs show a strong recency bias, a property of current models: content closer to the generation point carries more weight. Prose constraints and structural rules get that weight at the end of the prompt. In the system message at the top, the same content carries less weight.
 
-An empty block near the end of the prompt reads as an empty instruction at the point where the model starts to write. So `<PlayerInput>` and the Guide render only when they have content. `<PlayerInput>` also stays out when the last history entry is that Input, so the model does not read the Input twice. A data block states a fact in place of an empty body. A card list says that it has no Character. The history says that the story has no history yet.
+An empty block near the end of the prompt reads as an empty instruction at the point where the model starts to write. So `<PlayerInput>` and the Guide render only when they have content. `<PlayerInput>` also stays out when the last history entry is that Input, so the model does not read the Input twice.
 
 ## The Author's Note after the cards
 
@@ -63,7 +63,7 @@ The note is the player's own configuration, like a preset. So it renders templat
 
 Each tag names the content of its region, so an author has an edit handle for each section. To change one aspect, an author edits the section that holds it, and the structure around it stays the same.
 
-A tag that names the prompt as a whole, such as `<SystemPrompt>` or `<Role>`, makes some reasoning models comment on the prompt in place of answering it.
+A tag that names the prompt as a whole, such as `<SystemPrompt>`, makes some reasoning models comment on the prompt in place of answering it. This is a property of current models.
 
 ## Document References
 

@@ -239,3 +239,47 @@ fn test_seed_game_data_seeds_a_new_character_file_once_on_a_later_boot() {
         "the later file is seeded, and no boot adds a Character twice"
     );
 }
+
+fn write_persona(personas_dir: &std::path::Path, key: &str, body: &str) {
+    std::fs::create_dir_all(personas_dir).unwrap();
+    std::fs::write(personas_dir.join(format!("{key}.json")), body).unwrap();
+}
+
+const GOOD_PERSONA: &str = r#"{"name": "Good", "description": "d", "personality": "p",
+    "scenario": "s", "example_dialogue": "e", "inventory": []}"#;
+
+#[test]
+fn test_seed_game_data_skips_a_malformed_persona_file_and_seeds_the_others() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    let personas_dir = temp_data.path().join("personas");
+    write_persona(&personas_dir, "broken", r#"{"name": "#);
+    write_persona(&personas_dir, "good", GOOD_PERSONA);
+
+    seed_game_data(&storage, temp_data.path()).expect("a malformed file should not fail seeding");
+
+    assert!(storage.get_persona("broken").unwrap().is_none());
+    assert!(storage.get_persona("good").unwrap().is_some());
+}
+
+#[test]
+fn test_seed_game_data_skips_a_world_with_a_malformed_map_and_seeds_the_personas() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    write_world_with_characters(temp_data.path());
+    std::fs::write(
+        temp_data
+            .path()
+            .join("worlds")
+            .join("cast_world")
+            .join("map.json"),
+        r#"{"overworld": "#,
+    )
+    .unwrap();
+    write_persona(&temp_data.path().join("personas"), "good", GOOD_PERSONA);
+
+    seed_game_data(&storage, temp_data.path()).expect("a malformed map should not fail seeding");
+
+    assert!(storage.get_world("cast_world").unwrap().is_none());
+    assert!(storage.get_persona("good").unwrap().is_some());
+}

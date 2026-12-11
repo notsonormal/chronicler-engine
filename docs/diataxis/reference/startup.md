@@ -3,10 +3,6 @@ diataxis: reference
 title: Startup and Bootstrap
 ---
 
-## Overview
-
-Bootstrap resolves the seed-data location, completes file seeding, initializes the first game state from database-backed world data, and only then starts the HTTP server. The file-to-database boundary is the central startup contract: file reads belong to seeding, and runtime reads use the database.
-
 ## Two-Phase Bootstrap
 
 Bootstrap has two phases with a strict boundary:
@@ -19,30 +15,25 @@ Bootstrap has two phases with a strict boundary:
 The dependency invariant for seed rows is:
 
 - **Worlds and maps precede characters.** Character rows depend on the world being present.
-- **Personas are world-independent.** Their seed pass does not depend on a world row.
-- **Prompt presets are independent.** Their seed pass does not depend on world, map, character, or persona rows.
 - **Settings are independent.** Their seed pass inserts the singleton row when it is absent. A malformed `data/settings.json` halts bootstrap — the one fail-loud exception to skip-and-continue.
 
-Seeding completes before the HTTP server starts. A malformed world, persona, or preset file is skipped without halting bootstrap.
+Seeding completes before the HTTP server starts. A malformed World, map, Character, Persona or preset file is skipped with a warning, and seeding goes on. A malformed map file skips its World.
 
 ## Game-State Initialization
 
 Bootstrap picks the newest Game of the selected World through `GameCatalogue`.
 A World with no Game gets one through
-`GameCatalogue::create_game`, the path the Games page uses. That path writes the Game, its dock record and its opening Narration in one transaction.
-
-Every Game is idle after a start. The holders of the busy state live in memory.
+`GameCatalogue::create_game`, the path the Games page uses.
 
 ## Schema Files
 
-The JSON Schema files under `data/schemas/` are authoritative for seed-file fields and validation.
+`validate-data` checks the World, map, Character, Persona and settings files against the JSON Schema files under `data/schemas/`. The schemas name the fields of each file and refuse other fields. A Persona file uses the Character schema without the fields that only a Character has.
 
 ## Invariants Outside the Schemas
 
 ### Character identity and file locations
 
-- `PersonaCard.key` is the JSON filename stem. The loader sets it from the persona filename. It is not part of the persona seed-file shape.
-- `CharacterCard.id` is a field in the Character seed file.
+- The key of a Persona is the stem of its file name.
 - Character files live at `data/characters/<group>/*.json`, where `<group>` is the world's `characters_dir` value. When that value is empty, the loader uses the world `id`.
 
 ### Seed-only world pointers
@@ -51,4 +42,4 @@ The JSON Schema files under `data/schemas/` are authoritative for seed-file fiel
 
 ## Document References
 
-- [Storage design](../explanation/storage_design.md) — current-understanding rationale for the bootstrap flow, seed ordering, and seed files as templates.
+- [Storage design](../explanation/storage_design.md) — why seeding blocks startup, why it runs in its order, and why it writes outside `GameWriter`.

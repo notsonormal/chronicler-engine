@@ -630,9 +630,9 @@ async fn test_the_event_narration_call_uses_the_preset_active_when_it_runs() {
             &GameSettings {
                 presets: PresetSelection {
                     system_id: "system_second".to_string(),
-                    ..GameSettings::of_game(&game_row).presets
+                    ..game_row.settings.presets.clone()
                 },
-                ..GameSettings::of_game(&game_row)
+                ..game_row.settings.clone()
             },
         ),
     )

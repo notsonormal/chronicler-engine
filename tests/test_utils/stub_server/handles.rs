@@ -32,7 +32,6 @@ impl StubLifecycleHandle {
     }
 }
 
-/// The numbers of `GET /changes`, and what the page asked and loaded.
 #[derive(Clone)]
 pub struct StubChangesHandle {
     pub(super) state: Arc<StubState>,
@@ -227,6 +226,31 @@ impl StubStoryLogHandle {
             .lock()
             .expect("stub narration lock poisoned") = Some(text.to_string());
         self.state.bump(&[ChangeKind::STORY, ChangeKind::GAMES]);
+    }
+
+    /// The newest Message shows `addition` after its text on the next load, in the entry it
+    /// already holds, as the load that follows an edit's Save rewrites the text of its entry.
+    pub fn append_to_newest(&self, addition: &str) {
+        *self
+            .state
+            .newest_addition
+            .lock()
+            .expect("stub addition lock poisoned") = Some(addition.to_string());
+        self.state.bump(&[ChangeKind::STORY]);
+    }
+
+    /// The opening Narration of the next load of the story log holds a picture that the
+    /// slow image route answers only after `release_slow_image`. The stub does not ask the
+    /// page to load, because the picture must reach the first load of a cleared screen.
+    pub fn show_a_slow_picture_in_the_opening(&self) {
+        self.state
+            .slow_image_opening
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Frees one pending answer of the slow image route, which grows the story log.
+    pub fn release_slow_image(&self) {
+        self.state.slow_image_permits.add_permits(1);
     }
 
     pub fn remove_newest(&self) {

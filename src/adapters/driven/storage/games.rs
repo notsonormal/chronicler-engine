@@ -11,11 +11,12 @@ impl Storage {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let mut stmt = conn
-                    .prepare(
-                        "SELECT id, world_name, name, created_at, updated_at, world_key, persona_key, persona_name, narrator_mode, narrative_perspective, narrative_tense, active_system_prompt_preset_id, active_quantifier_prompt_preset_id, active_impersonate_prompt_preset_id, active_options_prompt_preset_id, options_always_on, display_name, failure, authors_note
+                    .prepare(&format!(
+                        "SELECT {columns}
                          FROM games
                          ORDER BY updated_at DESC, id DESC",
-                    )
+                        columns = DbGame::COLUMNS,
+                    ))
                     .db_context("Failed to prepare list games")?;
 
                 let db_games: Vec<DbGame> = stmt
@@ -40,18 +41,23 @@ impl Storage {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let mut stmt = conn
-                    .prepare(
-                        "SELECT id, world_name, name, created_at, updated_at, world_key, persona_key, persona_name, narrator_mode, narrative_perspective, narrative_tense, active_system_prompt_preset_id, active_quantifier_prompt_preset_id, active_impersonate_prompt_preset_id, active_options_prompt_preset_id, options_always_on, display_name, failure, authors_note
+                    .prepare(&format!(
+                        "SELECT {columns}
                          FROM games
                          WHERE id IS NOT ?1
                          ORDER BY updated_at DESC, id DESC
                          LIMIT ?2 OFFSET ?3",
-                    )
+                        columns = DbGame::COLUMNS,
+                    ))
                     .db_context("Failed to prepare list saved games")?;
 
                 let db_games: Vec<DbGame> = stmt
                     .query_map(
-                        rusqlite::params![active.map(|id| id.0 as i64), limit as i64, offset as i64],
+                        rusqlite::params![
+                            active.map(|id| id.0 as i64),
+                            limit as i64,
+                            offset as i64
+                        ],
                         DbGame::from_row,
                     )
                     .db_context("Failed to list saved games")?
@@ -84,12 +90,13 @@ impl Storage {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let mut stmt = conn
-                    .prepare(
-                        "SELECT id, world_name, name, created_at, updated_at, world_key, persona_key, persona_name, narrator_mode, narrative_perspective, narrative_tense, active_system_prompt_preset_id, active_quantifier_prompt_preset_id, active_impersonate_prompt_preset_id, active_options_prompt_preset_id, options_always_on, display_name, failure, authors_note
+                    .prepare(&format!(
+                        "SELECT {columns}
                          FROM games
                          WHERE id = ?1
                          LIMIT 1",
-                    )
+                        columns = DbGame::COLUMNS,
+                    ))
                     .db_context("Failed to prepare get game")?;
 
                 let db_result = stmt.query_row(rusqlite::params![id as i64], DbGame::from_row);

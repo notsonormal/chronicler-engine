@@ -21,21 +21,11 @@ class ScenarioCharacterTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.chars_dir = Path(self._tmp.name)
-        for name in ("carla", "bartender"):
-            (self.chars_dir / f"{name}.json").write_text("{}", encoding="utf-8")
+        (self.chars_dir / "carla.json").write_text("{}", encoding="utf-8")
 
     def test_reads_the_key_characters(self) -> None:
         scenario = {"id": "s1", "characters": ["carla"]}
-        self.assertEqual(vd.scenario_character_ids(scenario), ["carla"])
         self.assertEqual(vd.missing_scenario_characters([scenario], self.chars_dir), [])
-
-    def test_reads_the_older_key_npcs(self) -> None:
-        scenario = {"id": "s1", "npcs": ["bartender", "ghost"]}
-        self.assertEqual(vd.scenario_character_ids(scenario), ["bartender", "ghost"])
-        self.assertEqual(
-            vd.missing_scenario_characters([scenario], self.chars_dir),
-            [("s1", "ghost", self.chars_dir / "ghost.json")],
-        )
 
     def test_an_unknown_character_id_is_reported(self) -> None:
         scenario = {"id": "s1", "characters": ["carla", "nobody"]}
@@ -44,8 +34,7 @@ class ScenarioCharacterTests(unittest.TestCase):
             [("s1", "nobody", self.chars_dir / "nobody.json")],
         )
 
-    def test_a_scenario_with_neither_key_names_no_character(self) -> None:
-        self.assertEqual(vd.scenario_character_ids({"id": "s1"}), [])
+    def test_a_scenario_without_characters_names_no_character(self) -> None:
         self.assertEqual(vd.missing_scenario_characters([{"id": "s1"}], self.chars_dir), [])
 
 
@@ -73,6 +62,35 @@ class ImageLineTests(unittest.TestCase):
     def test_a_remote_image_line_is_not_checked(self) -> None:
         text = "![Remote](https://example.com/a.png)\n![Plain](http://example.com/b.png)"
         self.assertEqual(vd.check_image_lines(self.base_dir, text, "ctx"), 0)
+
+
+class SchemaTests(unittest.TestCase):
+    SCHEMAS = REPO_ROOT / "data" / "schemas"
+    SHEET = {"name": "N", "description": "d", "personality": "p", "scenario": "s"}
+
+    def errors(self, schema, instance):
+        return list(vd.jsonschema.Draft7Validator(schema).iter_errors(instance))
+
+    def test_the_world_schema_names_the_start_settings_and_refuses_an_unknown_key(self) -> None:
+        schema = vd.load_json(self.SCHEMAS / "world.schema.json")
+        world = {"id": "w", "name": "W", "description": "d", "global_rules": []}
+        start = {
+            "narrator_mode": "interactive_fiction",
+            "narrative_perspective": "second",
+            "narrative_tense": "present",
+            "options_always_on": True,
+        }
+        self.assertEqual(self.errors(schema, {**world, **start}), [])
+        self.assertNotEqual(self.errors(schema, {**world, "narrator": "novel"}), [])
+
+    def test_a_persona_file_refuses_the_fields_only_a_character_has(self) -> None:
+        character_schema = vd.load_json(self.SCHEMAS / "character.schema.json")
+        schema = vd.persona_schema(character_schema)
+        self.assertEqual(self.errors(schema, self.SHEET), [])
+        character_only = {"id": "x", "triggers": [], "relationships": []}
+        self.assertEqual(self.errors(character_schema, {**self.SHEET, **character_only}), [])
+        for field, value in character_only.items():
+            self.assertNotEqual(self.errors(schema, {**self.SHEET, field: value}), [], field)
 
 
 if __name__ == "__main__":

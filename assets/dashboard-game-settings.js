@@ -1,5 +1,3 @@
-// The Game settings dialog: one form for New Game and for the Game settings of a Game. A World change fills the Game settings with the defaults of the new World. A Narrator Mode change switches the System, Quantifier and Impersonate presets to the presets of the new Mode, sets the Perspective to the default of the new Mode, and shows only the presets that the new Mode allows.
-
 const MODE_PRESET_FIELDS = ["system_preset_id", "quantifier_preset_id", "impersonate_preset_id"];
 
 function gameSettingsForm(element) {
@@ -50,12 +48,15 @@ function fillWorldDefaults(form, select) {
     else chooseValue(field, String(value));
   }
   const mode = form.elements.narrator_mode;
-  if (mode) showPresetsOf(form, mode.value);
+  if (mode) {
+    showPresetsOf(form, mode.value);
+    showDescription(mode);
+  }
 }
 
 function showDescription(select) {
-  const describedBy = select.getAttribute("aria-describedby");
-  const description = describedBy && document.getElementById(describedBy);
+  const group = select.closest(".form-group");
+  const description = group && group.querySelector(".game-settings-description");
   const option = select.selectedOptions[0];
   if (description && option) description.textContent = option.dataset.description || "";
 }
@@ -66,11 +67,8 @@ document.addEventListener("change", function (evt) {
   const form = gameSettingsForm(target);
   if (!form) return;
   if (target.name === "narrator_mode") switchMode(form, target);
-  if (target.name === "world_key") {
-    fillWorldDefaults(form, target);
-    showDescription(target);
-  }
-  if (target.name === "persona_key") showDescription(target);
+  if (target.name === "world_key") fillWorldDefaults(form, target);
+  showDescription(target);
 });
 
 // The dialog sits outside every part, so a load cannot re-render it. It follows the row of its

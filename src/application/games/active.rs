@@ -1,4 +1,4 @@
-//! [DOC: docs/diataxis/reference/storage.md]
+//! [DOC: docs/diataxis/reference/game_flow.md]
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -6,7 +6,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::domain::model::game::GameId;
 use crate::error::EngineError;
 
-/// `GameCatalogue` is its only reader and its only writer.
+/// `GameCatalogue` is the only reader and writer of the pointer.
 ///
 /// The pointer always names a Game that exists: a switch, a delete, a create
 /// and a reset hold a `PointerHold` from their check to their last write.

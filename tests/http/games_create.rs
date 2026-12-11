@@ -94,7 +94,7 @@ async fn test_create_game_handler() {
 #[tokio::test]
 async fn test_create_game_handler_unknown_world_key() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
-    let settings = GameSettings::of_game(&active_game(&state));
+    let settings = active_game(&state).settings;
 
     let form_data = create_game_body("no_such_world", "test_player", "", &settings);
     let response = post_form(&app, "/games", &form_data).await;
@@ -162,12 +162,21 @@ async fn test_a_create_with_a_display_name_and_game_settings_makes_a_game_with_t
     let game = active_game(&state);
     assert_eq!(game.world_key, world.key);
     assert_eq!(game.display_name, "The Long Road");
-    assert_eq!(game.narrator_mode, NarratorMode::InteractiveFiction);
-    assert_eq!(game.narrative_perspective, NarrativePerspective::Third);
-    assert_eq!(game.narrative_tense, NarrativeTense::Present);
-    assert_eq!(GameSettings::of_game(&game).presets, presets);
-    assert!(game.options_always_on, "the form's value, not the World's");
-    assert_eq!(game.authors_note, "Nobody in this world can lie.");
+    assert_eq!(
+        game.settings.narrator_mode,
+        NarratorMode::InteractiveFiction
+    );
+    assert_eq!(
+        game.settings.narrative_perspective,
+        NarrativePerspective::Third
+    );
+    assert_eq!(game.settings.narrative_tense, NarrativeTense::Present);
+    assert_eq!(game.settings.presets, presets);
+    assert!(
+        game.settings.options_always_on,
+        "the form's value, not the World's"
+    );
+    assert_eq!(game.settings.authors_note, "Nobody in this world can lie.");
 }
 
 // [docs/specs/games.md] SCENARIO: 17.7
@@ -192,7 +201,7 @@ async fn test_a_create_with_a_preset_the_mode_does_not_allow_is_refused_with_its
     save_novel_only_system_preset(&state);
     let previous = active_game_of(&state);
     let games_before = game_count(&state);
-    let mut chosen = GameSettings::of_game(&active_game(&state));
+    let mut chosen = active_game(&state).settings;
     chosen.narrator_mode = NarratorMode::InteractiveFiction;
     chosen.presets.system_id = "system_novel_only".to_string();
 
@@ -209,7 +218,7 @@ async fn test_a_create_with_incomplete_or_rejected_settings_answers_400_and_make
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
     let previous = active_game_of(&state);
     let games_before = game_count(&state);
-    let settings = GameSettings::of_game(&active_game(&state));
+    let settings = active_game(&state).settings;
 
     let no_setting =
         serde_urlencoded::to_string([("world_key", "test"), ("persona_key", "test_player")])

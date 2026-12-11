@@ -125,6 +125,7 @@ impl SettingsTemplate {
                         value: connection.id.clone(),
                         label: connection.name.clone(),
                         selected: connection.id == selected_id,
+                        description: None,
                     })
                     .collect(),
                 health_html: role_health_cell(role, health),

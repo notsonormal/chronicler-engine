@@ -1,0 +1,109 @@
+run	step	raised	accepted	rejected	unclear	reasons
+R01	comment-fixer	1	1	0	0	aggregate: 18 deleted, 16 rewritten; plus 1 code suggestion (make fn private) accepted
+R01	doc-review	8	8	0	0	
+R01	standards	10	8	2	0	not worth it (TokenCounts type); reviewer itself agreed (local test provider)
+R01	spec	2	1	1	0	already covered by unit tests
+R03	comment-fixer	1	1	0	0	aggregate 56 comment edits; it also deleted two code lines that look like comments (MEASURE_CLAMPED_TEXT) -> browser tier failed until restored
+R03	doc-review	10	9	1	0	nit (move scenario)
+R03	standards	9	5	3	0	clear in context; harmless; pre-existing duplication
+R03	spec	3	2	1	0	required by spec vocabulary rule
+R13	comment-fixer	4	2	2	0	own observations: 1 wrong (stub comment), TODO deletion lost a task record
+R13	standards	12	11	1	0	TODO stays deleted, moved to ticket
+R13	spec	9	7	0	0	2 moved to later slices C5/C6
+R17	plan-check	8	0	0	8	notes only; no gap without reason; owner deferred C-1/C-2
+R17	scout-review:docs	9	8	0	1	DOC-8 left to owner
+R17	scout-review:slop	33	15	5	13	pre-existing or owner decision
+R17	scout-review:tests	23	15	0	8	D-7, D-8 and K items left for report
+R17	comment-fixer	3	3	0	0	step 9+10 combined: 5 simplifications, 2 comments, 1 flag
+R17	thermo	32	29	2	1	TN-L4 not a regression (pre-existing); one item downgraded
+R17	antipattern	25	24	1	0	AP-3 downgraded (no bug today)
+R17	code-review	23	23	0	0	
+R17	test-police	11	11	0	0	
+R21	comment-fixer	17	17	0	0	17 comment sites rewritten; no finding rejected
+R21	doc-review	28	25	1	2	#25 no action needed; #27, #28 pre-existing, deferred to a wording pass
+R21	standards	7	5	2	0	Narrative variant: owner open question; CSS/column kept by plan
+R21	spec	5	3	2	0	CSS rename acceptable; worlds-row downgrade not supported
+R24	plan-check	8	7	1	0	14 low wording points batched; one item (unbuilt 409) turned into dead-line deletion
+R24	ui-pass	1	1	0	0	
+R24	thermo	10	8	2	0	AA-2 import cycle and AA-3 three refusal enums: owner kept as is
+R24	antipattern	12	11	0	1	
+R24	code-review	8	8	0	0	
+R24	test-police	5	5	0	0	
+R24	comment-fixer	1	1	0	0	comments only; diff checked
+R27	comment-fixer	2	2	0	0	
+R27	doc-review	16	14	2	0	doc states no false thing; preset wording out of scope
+R27	standards	6	3	3	0	local helpers fine; helper decided by ticket; doc rule decided by ticket
+R27	spec	5	3	1	1	#5 not a finding; #2 recorded as accepted limit, owner asked to explain
+R30	plan-check	0	0	0	0	every item present
+R30	comment-fixer	1	1	0	0	lead step 8 found one false comment
+R30	thermo	14	11	2	1	trial.py split dropped by owner (D11); one size unit for both passes needs a new trial (D3)
+R30	code-review	9	9	0	0	P2 attribution partly unclear (merged list)
+R30	antipattern	14	11	2	1	slot enum (conflicts ticket 21, lead chose thermo option); Impersonate agent name (D5)
+R30	test-police	8	7	1	0	remove dangling-slot branch would reverse owner decision
+R36	comment-fixer	1	1	0	0	
+R36	doc-review	25	22	1	2	joined edge labels cannot change; 2 left for ticket 15
+R36	standards	9	5	4	0	separate module, shared constant, shared action switch, SKILL length
+R36	spec	2	2	0	0	
+R39	comment-fixer	2	2	0	0	two passes: 21 then 38 comment blocks deleted/shortened; 10 unsure kept
+R39	doc-review	23	22	1	0	part of one finding
+R39	spec	3	2	1	0	missing-Connection failure only logged: same for all roles
+R39	standards	6	4	2	0	shared answer type copy is normal layer line
+R44	comment-fixer	16	16	0	0	
+R44	doc-review	16	15	1	0	trivial heading name
+R44	standards	13	11	2	0	typed run kinds not worth it; short names normal
+R44	spec	5	4	1	0	exclusion of games_with_unknown_world is correct
+R46	comment-fixer	4	4	0	0	27 comment edits + 3 flags of code the comments hid
+R46	spec	8	7	0	1	two spec reviewers (quality tools, memory); behaviour change reported, accepted as fix
+R46	thermo	12	11	0	1	"""two cuts can disagree"" rejected by lead (they agree), comment false"
+R46	standards	10	9	1	0	"""scene entry"" not in src"
+R46	antipattern	12	12	0	0	
+R46	test-police	8	8	0	0	
+R51	comment-fixer	47	47	0	0	13 rewritten, 34 deleted
+R51	doc-review	9	9	0	0	
+R51	standards	15	13	1	1	worktree_roots not dead (build.py calls it); vetoes list judged
+R51	spec	4	3	1	0	worktree rule in ENVIRONMENT.md removed on purpose by doc review
+R55	thermo	16	13	2	1	
+R55	code-review	12	10	1	1	AGENTS.md cut approved by owner (finding valid)
+R55	antipattern	10	9	1	0	
+R55	test-police	6	5	1	0	quarantine-count test judged unneeded
+R57	standards	7	5	1	1	catalogue->gate divergent change judged fine
+R57	spec	2	2	0	0	
+R57	comment-fixer	25	21	4	0	4 deleted why-comments (fixed order in stop, replace, create_game, reset) restored by lead
+R57	doc-review	6	6	0	0	
+R61	comment-fixer	41	35	6	0	5 comments and 1 sentence restored: they gave reasons
+R61	doc-review	20	18	2	0	retired-number rule is separate improvement; duplicate 20.10 pre-existing
+R61	standards	9	6	2	1	preset hide rule on server+script on purpose; field names redesign too big; Settings button moved to ticket 9
+R61	spec	5	4	0	1	
+R63	comment-fixer	41	37	4	0	4 reason comments restored (one deleted for the second time after R61)
+R63	doc-review	21	19	0	2	2 pre-existing, left out
+R63	standards	10	8	2	0	module move; Autoplay badge rare case
+R63	spec	3	3	0	0	
+R65	plan-check	3	2	0	1	menu location is ticket 10 question
+R65	thermo	12	9	2	1	preset rule only in script: disagree; Game menu glossary deferred to ticket 10
+R65	code-review	6	5	1	0	
+R65	antipattern	12	10	0	2	settings inside Game (57 call sites) deferred to map
+R65	test-police	10	10	0	0	
+R65	comment-fixer	24	24	0	0	judged reviewers wrong on restoring deleted comments; lead agreed
+R66	comment-fixer	26	26	0	0	
+R66	doc-review	17	16	0	1	issue move waits for commit
+R66	standards	9	7	1	1	is_heavy move rejected (pre-existing)
+R66	spec	7	6	0	1	
+R01	gate					pass | mutation: 
+R03	gate					fail first (browser tier: comment fixer deleted code-like lines), pass after fix | mutation: 
+R13	gate					reduced gate only (red window by design: 51/274 http red); no full gate at this slice | mutation: 
+R17	gate					pass (full gate green after fixes; only doc edits after) | mutation: none (no mutation step at that version)
+R21	gate					pass (14 steps); found nothing new | mutation: none
+R24	gate					fail once (flaky 30.26), then green after helper fix | mutation: test-police: 7 of 8 mutations caught; the survivor proved TP-1
+R27	gate					pass; found nothing new | mutation: none
+R30	gate					pass at start (HEAD had no full gate before); found nothing | mutation: test-police coverage only
+R36	gate					fail (Vale on AGENTS.md line from HEAD), then pass | mutation: none
+R39	gate					pass; found nothing new | mutation: verify-gate model mutants (25 caught), not code mutation
+R44	gate					pass; found nothing new | mutation: command under review was itself the mutation tool; proofs only
+R46	gate					pass on HEAD before edits; not rerun after comment edits | mutation: test-police coverage only
+R51	gate					pass; found nothing new | mutation: none
+R55	gate					pass before fixes; --no-browser pass after | mutation: could not start: another full run held the only slot
+R57	gate					fail once (Vale on new spec text written by fix agent), then pass | mutation: could not start: another session held the mutation slot
+R61	gate					pass; found nothing new | mutation: none
+R63	gate					pass; found nothing new | mutation: none
+R65	gate					pass at start and after fixes; found nothing | mutation: run: 125 mutants, 92 caught, 33 unviable, 0 survived
+R66	gate					pass; found nothing new (not rerun on final tree until merge) | mutation: none

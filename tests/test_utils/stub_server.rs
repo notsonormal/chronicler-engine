@@ -102,6 +102,11 @@ const NARRATIVE_TEXT: &str = "Welcome to the Test World, Test Player! This is a 
 /// A tall picture, so the height limit of a story image shows at any column width.
 const TALL_IMAGE: &str = "data/images/carla.png";
 const WIDE_IMAGE: &str = "data/images/death_flag/estate.png";
+/// A picture that the slow image route answers only when a check frees it: it reaches the
+/// page after the swap that rendered the Message holding it, so the log grows under the
+/// check's hands.
+const SLOW_IMAGE_ROUTE: &str = "/slow-image.png";
+const SLOW_IMAGE_FILE: &str = "data/images/test_headshot_2.png";
 
 fn story_log_html(
     entries: &[StoryRow],
@@ -468,8 +473,11 @@ struct StubState {
     dock_options_live: std::sync::atomic::AtomicBool,
     dock_options_alt: std::sync::atomic::AtomicBool,
     newest_narration: std::sync::Mutex<Option<String>>,
+    newest_addition: std::sync::Mutex<Option<String>>,
     extra_oldest: std::sync::atomic::AtomicBool,
     author_images: std::sync::atomic::AtomicBool,
+    slow_image_opening: std::sync::atomic::AtomicBool,
+    slow_image_permits: tokio::sync::Semaphore,
     save_succeeds: std::sync::atomic::AtomicBool,
     save_invalid: std::sync::atomic::AtomicBool,
     saved_texts: std::sync::Mutex<Vec<String>>,
@@ -637,8 +645,11 @@ impl StubServer {
             dock_options_live: std::sync::atomic::AtomicBool::new(true),
             dock_options_alt: std::sync::atomic::AtomicBool::new(false),
             newest_narration: std::sync::Mutex::new(None),
+            newest_addition: std::sync::Mutex::new(None),
             extra_oldest: std::sync::atomic::AtomicBool::new(false),
             author_images: std::sync::atomic::AtomicBool::new(false),
+            slow_image_opening: std::sync::atomic::AtomicBool::new(false),
+            slow_image_permits: tokio::sync::Semaphore::new(0),
             save_succeeds: std::sync::atomic::AtomicBool::new(false),
             save_invalid: std::sync::atomic::AtomicBool::new(false),
             saved_texts: std::sync::Mutex::new(Vec::new()),
@@ -927,6 +938,7 @@ fn stub_router(state: Arc<StubState>) -> Router {
             "/fragment/games/:id/settings",
             get(game_settings_form_fragment),
         )
+        .route(SLOW_IMAGE_ROUTE, get(slow_image))
         .nest_service("/assets", tower_http::services::ServeDir::new("assets"))
         .nest_service("/data", tower_http::services::ServeDir::new("data"))
         .layer(axum::middleware::from_fn_with_state(
@@ -1085,6 +1097,21 @@ async fn story_log_fragment(State(state): State<Arc<StubState>>) -> Html<String>
     ))
 }
 
+/// Holds the picture back until a check frees it, so the check can read the log that has
+/// rendered the Message holding it but not grown by it yet.
+async fn slow_image(State(state): State<Arc<StubState>>) -> Response<Body> {
+    state
+        .slow_image_permits
+        .acquire()
+        .await
+        .expect("the slow image gate closed")
+        .forget();
+    let picture = tokio::fs::read(SLOW_IMAGE_FILE)
+        .await
+        .expect("the slow image file is readable");
+    ([(header::CONTENT_TYPE, "image/png")], picture).into_response()
+}
+
 fn story_entries(state: &StubState) -> Vec<StoryRow> {
     use std::sync::atomic::Ordering::SeqCst;
     let mut entries = if state.two_swipes.load(SeqCst) {
@@ -1098,8 +1125,21 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
     } else {
         default_story_log_entries()
     };
+    if let Some(addition) = state
+        .newest_addition
+        .lock()
+        .expect("stub addition lock poisoned")
+        .clone()
+    {
+        if let Some(newest) = entries.last_mut() {
+            newest.text = format!("{}\n\n{addition}", newest.text);
+        }
+    }
     if state.author_images.load(SeqCst) {
         show_an_image_in_the_opening(&mut entries);
+    }
+    if state.slow_image_opening.load(SeqCst) {
+        show_the_slow_image_in_the_opening(&mut entries);
     }
     if let Some(text) = state
         .newest_narration
@@ -1124,6 +1164,33 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
 fn refuse_unless_last_message(state: &StubState, named: u64) -> Option<Response<Body>> {
     let last = story_entries(state).last().map(|entry| entry.id);
     (last != Some(named)).then(|| refused(RefusalKind::LastMessageChanged))
+}
+
+/// A second block of the opening Narration, so the opening is taller than the log's box and
+/// the picture at its end sits below the fold of a log that the player reads from its top.
+const SLOW_IMAGE_OPENING_FILLER: &str = "The innkeeper sets down the mug and leans on the \
+bar. \"The roads east are quiet this season,\" she says, \"but the pass above the village \
+has been closed since the storm. Two carts went up and neither came back down, and the \
+watch has stopped sending anyone after them.\" She wipes the same clean spot on the bar \
+again and looks toward the door. \"If you mean to go that way, find the old surveyor first. \
+He lives past the mill, and he knows every track on that mountain, including the ones that \
+the maps leave out.\"\n\nThe fire settles, and the room grows quiet around the sound of \
+it. A card player in the corner folds his hand and watches the door as though he expects \
+someone. The merchant with the pack has already gone, and the cold that comes through the \
+doorway carries the smell of snow from the high country. Somewhere above the village a \
+bell rings once, slowly, and no one in the tavern looks up.";
+
+/// The opening Narration is the first Message that a load of a Game shows, and only the
+/// World's author text shows a picture. The picture ends the text, so the log grows at its
+/// end when the browser fetches it.
+fn show_the_slow_image_in_the_opening(entries: &mut [StoryRow]) {
+    if let Some(opening) = entries.iter_mut().find(|entry| entry.id == 1) {
+        opening.maker = Maker::WorldOpening;
+        opening.text = format!(
+            "{}\n\n{SLOW_IMAGE_OPENING_FILLER}\n\n![The headshot]({SLOW_IMAGE_ROUTE})",
+            opening.text
+        );
+    }
 }
 
 fn show_an_image_in_the_opening(entries: &mut [StoryRow]) {

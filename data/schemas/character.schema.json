@@ -25,7 +25,13 @@
         "type": "object",
         "properties": {
           "requirement": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "operator": { "type": "string", "enum": ["Eq", "Lt", "Gte"] },
+              "threshold": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["operator", "threshold"],
+            "additionalProperties": false
           },
           "narration": {
             "type": "object",
@@ -33,12 +39,14 @@
               "name": { "type": "string" },
               "narration_prompt": { "type": "string" }
             },
-            "required": ["name", "narration_prompt"]
+            "required": ["name", "narration_prompt"],
+            "additionalProperties": false
           },
           "repeat": { "type": "boolean" },
           "room_id": { "type": ["string", "null"] }
         },
-        "required": ["requirement", "narration"]
+        "required": ["requirement", "narration", "repeat"],
+        "additionalProperties": false
       }
     },
     "relationships": {
@@ -50,9 +58,11 @@
           "static": { "type": "string" },
           "dynamic": { "type": "string" }
         },
-        "required": ["with", "static"]
+        "required": ["with", "static"],
+        "additionalProperties": false
       }
     }
   },
-  "required": ["name", "description", "personality", "scenario"]
+  "required": ["id", "name", "description", "personality", "scenario"],
+  "additionalProperties": false
 }

@@ -100,7 +100,7 @@ async fn test_mode_switch_retargets_system_preset_http() {
     );
     let game_id = active_game_of(&state);
     let mut game = active_game(&state);
-    game.narrative_perspective = NarrativePerspective::Second;
+    game.settings.narrative_perspective = NarrativePerspective::Second;
     set_game_settings_row(&storage, &game);
 
     let resp = post_action(&app, "look").await;
@@ -137,9 +137,9 @@ async fn test_mode_switch_retargets_system_preset_http() {
             system_id: "saved_if_system".to_string(),
             quantifier_id: preset(PresetType::Quantifier),
             impersonate_id: preset(PresetType::Impersonate),
-            ..GameSettings::of_game(&novel_game).presets
+            ..novel_game.settings.presets.clone()
         },
-        ..GameSettings::of_game(&novel_game)
+        ..novel_game.settings.clone()
     };
     let resp = post_form(
         &app,

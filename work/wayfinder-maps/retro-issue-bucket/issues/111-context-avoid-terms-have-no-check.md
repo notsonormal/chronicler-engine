@@ -34,3 +34,10 @@ Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the 
 ## More evidence (2026-11-28)
 
 Source: `/retro` 2026-11-28, chief-of-staff session of the unclebob-quality-tools map. Task 09 added `AgentScene` and `scene_prompt.rs`. "Scene" is an *Avoid* term of **Characters present** in `CONTEXT.md`. Two per-ticket reviews passed it; only the final standards reviewer (session `816d8eda-…`) found it, and a rename round (`AgentRoomContext`, `room_context.rs`) followed.
+
+## More evidence (2026-12-09)
+
+Source: `/retro` 2026-12-09 of the follow-ups branch (issues 67, 69, 70, 71), document review on `followups`.
+
+- **known** The coordinator wrote the Narrator Mode sentences into the plan of issue 70: "The narrator plays the World and every other Character" and "You give short commands". The build copied them into `NarratorMode::description`, a spec, two tests and `CONTEXT.md`. The document review caught both: a Persona is never a Character (`CONTEXT.md`, Persona, *Avoid*), and "Command (alone)" is an *Avoid* term of Action.
+- **inferred** Option A would have flagged "commands" in the spec and in `CONTEXT.md` itself at the first `--no-browser` run. "every other Character" is a meaning error, not a term, and only a review finds it.

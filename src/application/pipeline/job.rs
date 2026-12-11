@@ -25,7 +25,7 @@ use crate::application::prompting::token_budget::{
 use crate::domain::model::agent::{
     AgentSettings, Cast, HookInput, Kind, StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
 };
-use crate::domain::model::game::{Game, GameId, GameSettings};
+use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
     GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, Place,
@@ -287,8 +287,8 @@ impl Job {
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let preset_type = order.generation.preset_type();
         let (preset, call) =
-            self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
-        let load = self.load_narration(order, &GameSettings::of_game(&game))?;
+            self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
+        let load = self.load_narration(order, &game.settings)?;
         let planned = load.values(input);
 
         let reserved = self
@@ -459,12 +459,12 @@ impl Job {
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         // Every candidate places a new Message after the same Swipe, so one load serves
         // the plans of them all.
-        let load = self.load_narration(&first.order_after(&tail), &GameSettings::of_game(&game))?;
+        let load = self.load_narration(&first.order_after(&tail), &game.settings)?;
 
         let plan_the_cut = |next: NextCall| -> Result<ReservedCut, JobFailure> {
             let preset_type = next.preset_type();
             let (preset, call) =
-                self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
+                self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
             let stand_in = next
                 .takes_a_new_input()
                 .then(|| NarrationLoad::stand_in_input(load.tail.last.id + 1));
@@ -711,21 +711,21 @@ impl Job {
         )
     }
 
-    /// The caller passes the preset id of the Game row it read, so one step reads one row.
+    /// The caller passes the presets of the Game row it read, so one step reads one row.
     fn preset_and_plan(
         &self,
         settings: &AppSettings,
-        preset_id: &str,
+        presets: &PresetSelection,
         preset_type: PresetType,
     ) -> Result<(PromptPreset, CallPlan), JobFailure> {
+        let preset_id = presets.preset_id(preset_type);
         let preset = Self::read(Record::Preset, self.presets.require_preset(preset_id))?;
         let call = self.call_plan(settings, preset_type, &preset)?;
         Ok((preset, call))
     }
 
-    /// The Connection comes from the type of the call, not from `preset.preset_type`: a
-    /// Game stores one preset id for each type, and no check ties that id to a preset of
-    /// the same type.
+    /// The Connection comes from the type of the call, never from `preset.preset_type`:
+    /// no check ties a Game's stored preset id to a preset of the same type.
     fn call_plan(
         &self,
         settings: &AppSettings,
@@ -745,21 +745,21 @@ impl Job {
     }
 
     fn options_enabled(&self) -> Result<bool, JobFailure> {
-        Ok(self.game_row()?.options_always_on)
+        Ok(self.game_row()?.settings.options_always_on)
     }
 
     fn hook_settings(&self, preset_type: PresetType) -> Result<AgentSettings, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let (preset, plan) =
-            self.preset_and_plan(&settings, game.active_preset_id(preset_type), preset_type)?;
+            self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
         Ok(AgentSettings {
             preset: Some(preset.assemble_text(&[], None)),
             call: plan.settings,
             option_count: preset.option_count,
-            authors_note: game.authors_note,
-            narrative_perspective: game.narrative_perspective,
-            narrative_tense: game.narrative_tense,
+            authors_note: game.settings.authors_note,
+            narrative_perspective: game.settings.narrative_perspective,
+            narrative_tense: game.settings.narrative_tense,
         })
     }
 }

@@ -8,9 +8,7 @@ use crate::domain::model::map::MapDef;
 use crate::domain::model::world::{WorldCard, WorldManifest};
 use crate::adapters::driven::storage::Storage;
 
-pub(crate) fn read_json_file<T: serde::de::DeserializeOwned>(
-    path: &Path,
-) -> crate::error::Result<T> {
+fn read_json_file<T: serde::de::DeserializeOwned>(path: &Path) -> crate::error::Result<T> {
     let json = fs::read_to_string(path).map_err(|e| EngineError::DataLoad {
         path: path.display().to_string(),
         source: Box::new(EngineError::Io(format!(
@@ -22,6 +20,14 @@ pub(crate) fn read_json_file<T: serde::de::DeserializeOwned>(
         path: path.display().to_string(),
         source: Box::new(e.into()),
     })
+}
+
+/// Every seed file but `data/settings.json` is skipped when malformed, so one bad
+/// file costs only itself.
+pub(crate) fn read_seed_file<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
+    read_json_file(path)
+        .inspect_err(|e| tracing::warn!("Skipping seed file: {e}"))
+        .ok()
 }
 
 pub(crate) fn seed_game_data(
@@ -41,10 +47,6 @@ pub(crate) fn seed_game_data(
     Ok(())
 }
 
-/// Seed the singleton settings row from `data/settings.json`.
-///
-/// A malformed file fails the boot; a missing file leaves the built-in
-/// defaults in place.
 pub(crate) fn seed_settings(
     storage: &Storage,
     data_dir: &std::path::Path,
@@ -62,9 +64,8 @@ pub(crate) fn seed_settings(
 
     let settings: AppSettings = read_json_file(&settings_file)?;
 
-    // Reject a dangling connection reference before writing anything: a file
-    // that names a narrator the connections list does not contain would
-    // otherwise seed successfully and fail later, mid-generation.
+    // A Connection slot that names no Connection would otherwise seed and fail later,
+    // mid-generation.
     settings.check_connection_slots()?;
 
     storage.seed_settings(&settings)?;
@@ -98,15 +99,8 @@ fn process_world_dir(
         return Ok(());
     }
 
-    let manifest: WorldManifest = match read_json_file(&world_json) {
-        Ok(m) => m,
-        Err(e) => {
-            tracing::warn!(
-                "Failed to parse world manifest {}: {e}",
-                world_json.display()
-            );
-            return Ok(());
-        }
+    let Some(manifest) = read_seed_file::<WorldManifest>(&world_json) else {
+        return Ok(());
     };
     let world_key = manifest.id.clone();
     let characters_dir = manifest.characters_dir.clone();
@@ -118,7 +112,9 @@ fn process_world_dir(
             let map_file = manifest.map_file.clone();
             let world_card: WorldCard = manifest.into();
             let map_path = world_dir.join(&map_file);
-            let map: MapDef = read_json_file(&map_path)?;
+            let Some(map) = read_seed_file::<MapDef>(&map_path) else {
+                return Ok(());
+            };
             storage.seed_world(&world_card, &map)?
         }
     };
@@ -143,16 +139,12 @@ fn process_world_dir(
         if path.extension().and_then(|s| s.to_str()) != Some("json") {
             continue;
         }
-        match read_json_file::<CharacterCard>(&path) {
-            Ok(character) => {
-                if !existing_chars.contains(&character.id) {
-                    storage.seed_character(world_id, &character)?;
-                    tracing::info!("Seeded character: {}", character.id);
-                }
-            }
-            Err(e) => {
-                tracing::warn!("Failed to parse Character {}: {e}", path.display())
-            }
+        let Some(character) = read_seed_file::<CharacterCard>(&path) else {
+            continue;
+        };
+        if !existing_chars.contains(&character.id) {
+            storage.seed_character(world_id, &character)?;
+            tracing::info!("Seeded character: {}", character.id);
         }
     }
     Ok(())
@@ -173,11 +165,14 @@ fn seed_personas(storage: &Storage, personas_dir: &std::path::Path) -> crate::er
         if key.is_empty() {
             continue;
         }
-        if storage.get_persona(&key)?.is_none() {
-            let persona: PersonaCard = read_json_file(&path)?;
-            storage.seed_persona(&key, &persona)?;
-            tracing::info!("Seeded persona: {key}");
+        if storage.get_persona(&key)?.is_some() {
+            continue;
         }
+        let Some(persona) = read_seed_file::<PersonaCard>(&path) else {
+            continue;
+        };
+        storage.seed_persona(&key, &persona)?;
+        tracing::info!("Seeded persona: {key}");
     }
     Ok(())
 }

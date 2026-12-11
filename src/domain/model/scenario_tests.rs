@@ -49,5 +49,4 @@ fn test_starting_scenario_serializes_its_characters_under_the_characters_key() {
 
     assert_eq!(value["characters"], serde_json::json!(["carla"]));
     assert!(value.get("characters_present").is_none());
-    assert!(value.get("npcs").is_none());
 }

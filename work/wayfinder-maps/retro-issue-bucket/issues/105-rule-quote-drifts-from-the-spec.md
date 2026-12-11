@@ -21,3 +21,12 @@ Source: `/retro` 2026-11-08, the coordinator session of statechart-models ticket
 - **A.** `check.py` (or `scripts/verify_coverage.py check`) reads each quote and warns when its text is not in the named scenario. A warning, as the staleness warning is.
 - **B.** The same check fails the gate.
 - **C.** Review only, as now.
+
+## Recurrence (2026-12-09, docs-audit session `01a25755`)
+
+A quote of a diataxis doc, not of a spec scenario, went stale the same way.
+
+- **known** The storage group of the docs audit (strong-implementer `01a25c67-7ea9`) moved the sentence "The active Game always names a Game that exists." from `docs/diataxis/reference/storage.md` to `reference/game_flow.md` §The Active Game, as "The pointer always names a Game that exists." The quote at `.agents/skills/verify-gate/model/VerifyGate.tla:812` and the Rule table row `ActiveExists` at `verify-gate/SKILL.md:139` still named `storage.md` and the old words.
+- **known** `validate-docs`, `vale` and `verify_coverage.py check` passed. Only the document review (`01a25c78-ad6f`) found it. The coordinator fixed both quotes.
+- **known** The fix of the quote changed the diagram input hash, so all 15 diagrams had to be written again (ticket 156).
+- **inferred** A quote check for options A and B must also read the diataxis docs that a quote names, not only `docs/specs/`.
