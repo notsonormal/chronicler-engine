@@ -129,7 +129,6 @@ An Options preset can set `option_count`, the number of Options. The count must 
 
 ## Document References
 
-- [`../../explanation/prompt_system_design.md`](../../explanation/prompt_system_design.md) — why the prompt system is shaped this way: system/user separation, two-tier Character cards, the history cut and the layer order for the provider cache. It also gives the place of the Author's Note.
+- [`../../explanation/prompt_system_design.md`](../../explanation/prompt_system_design.md) — why the prompt system is shaped this way: system/user separation, two-tier Character cards, the history cut, and the layer order for the provider cache.
 - [`narration_system.md`](narration_system.md) — the prompt rules of each kind of generation.
-- [`agent_system.md`](agent_system.md) — the Options prompt and its `<AuthorsNote>` block.
 - [`../frontend/dashboard.md`](../frontend/dashboard.md) — the image lines of a Scenario text and a World description, and where they show.

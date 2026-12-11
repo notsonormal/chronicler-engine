@@ -49,11 +49,13 @@ An empty block near the end of the prompt reads as an empty instruction at the p
 
 ## The Author's Note after the cards
 
-The Author's Note can change the common sense of the World for one Game, for example "nobody in this world can lie". The full Character cards describe each Character as in the original World. So the note must outweigh the cards. The note stands after `<CharactersPresent>` and before `<writing_style>`, in the last user message. Recency gives it more weight than the cards above it. In the system message, the same note would carry less weight than the cards near the end.
+The Author's Note changes the World for one Game, for example "nobody in this world can lie". It is a Game setting, not a preset or a World field. So the player can try a new change in each Game, without a copy of a preset or an edit of the World.
 
-SillyTavern puts its Author's Note inside the history by default, at a depth of some messages from the end. The engine chose one fixed place after the history instead. A note inside the history moves to a newer message on each call, so the provider cache would end at it. After the history, the note stands in the part of the prompt that changes on every call, so it costs no cache.
+The full Character cards describe each Character as in the original World. So the note must outweigh the cards. The note stands after `<CharactersPresent>` and before `<writing_style>`, in the last user message. Recency gives it more weight than the cards above it. In the system message, the same note would carry less weight than the cards near the end.
 
-The history space counts the note, because every narrator call shows it. So a change of its length can move the history start once. Edits are rare, so the cache misses once at an edit.
+A trial in issue 59 supports this place. It sent the same changes to the World in two places. As the note, 16 of 24 answers clearly showed the changed World. In the system preset, 8 of 24 did.
+
+SillyTavern puts its Author's Note inside the history by default, at a depth of some messages from the end. The engine chose one fixed place after the history instead. A note inside the history moves to a newer message on each call, so the provider cache would end at it. After the history, the note stands in the part of the prompt that changes on every call, so it costs no cache. The history space counts the note, so an edit of its length can move the history start once.
 
 The note is the player's own configuration, like a preset. So it renders template variables, and `sanitize_for_prompt` does not filter it.
 
