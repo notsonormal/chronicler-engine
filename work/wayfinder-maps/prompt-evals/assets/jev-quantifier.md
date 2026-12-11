@@ -177,3 +177,84 @@ Under `~/.local/share/chronicler-evidence/prompt-evals/ticket-12/`:
 1. OpenCode Go's chat completions answers **400 MissingSessionID** without an `x-opencode-session` header. The body names the header but not the shape of its value. The engine sends `<game uuid>:<agent>` (`session_header` in `src/domain/model/llm_backend.rs`, `session_header_value` in `src/adapters/driven/llm/providers/chat_completions.rs`), which nothing in the ticket says. I sent `ticket-12:A`, `ticket-12:B` and `ticket-12:quantifier-namer`. Because the header also decides the prompt cache, the cost a session reports depends on how many repeats share it.
 2. `opencode.ai` still answers **403** to Python's default user agent (ticket 02's finding), so both clients send a curl-like agent.
 3. `numpy` is not installed, so the price fit is a 3x3 normal-equation solve in plain Python. The residual shows it is exact, so this costs nothing but time.
+
+## Reasoning low against none (2026-12-11)
+
+The owner wants every DeepSeek Connection in `data/settings.json` to send `reasoning_effort: "low"` instead of `"none"`. The Narration Connection and the Quantifier Connection are the same Connection, so the Quantifier would change with it. This section measures that one field on the Quantifier, and nothing else.
+
+**Short answer (known, measured on the same 80 labelled cases, 3 repeats each, 480 calls, $0.0749): "low" does not move the movement score. It does make the Character list much better. It costs about twice the time.**
+
+- Known: on the clear cases the movement score is 80.5 % at `low` and 78.9 % at `none`. Two sessions of this same prompt already differ by up to 5 points on this column (§ The scores of Test 1), so 1.6 points is not a difference.
+- Known: the Character score goes from 85.4 % to 99.2 % of the clear cases. In the same session `low` is better on 9 cases and worse on 0. The three `none` repeats all give 85.4, and the `low` repeats give 97.6 to 100.0, so the two ranges do not touch.
+- Known: "both right" goes from 67.5 % to 79.7 % of the clear cases, almost all of it the Character gain.
+- Known: `low` is the same or better on the stays (100.0 % against 98.8 %) and on the on-map moves (100.0 % against 83.3 %). It is worse on the off-map moves (0 of 24 against 2 of 24), and both numbers are a failure of the shipped prompt.
+- Known: a median call goes from 1.38 s to 2.66 s, the 90th percentile from 1.70 s to 5.59 s, and the slowest call of the 240 is 13.84 s. So a Cycle that waits for the Quantifier waits about 1.3 s longer, and one in ten waits 3.9 s longer.
+- Inferred: in play 100 Cycles cost $0.0186 at `none` and $0.0279 at `low`, by the same assumption as the row of A above (only the fixed system prompt is cached). The measured cost of the same calls, where all 6 calls of a case share the cache, is $0.0106 and $0.0206.
+- Known: no failure came with it. 0 errors, 0 retries, 0 answers cut off at `max_tokens`, 0 answers that fell back to the text scan, and every `finish_reason` is `stop` in both arms.
+
+| Effort | Clear: movement | Clear: Characters | Clear: both | Stays | On-map moves | Off-map moves | Ambiguous: movement | Ambiguous: Characters | Median s | p90 s | Reasoning tokens a call (median) | $ per 100 Cycles, in play |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `none` | 78.9 | 85.4 | 67.5 | 98.8 | 83.3 | 8.3 | 94.0 | 84.6 | 1.38 | 1.70 | 0 | 0.019 |
+| `low` | 80.5 | **99.2** | **79.7** | **100.0** | **100.0** | 0.0 | 90.6 | **97.4** | 2.66 | 5.59 | 96 | 0.028 |
+
+Each accuracy figure is the mean of the 3 repeats, computed a repeat at a time, exactly as the tables above. The full spread is in `results-score.txt`.
+
+### Method
+
+- Known: the prompt is design A of this ticket, which is today's shipped Quantifier. The two arms differ in one field of the request body and in nothing else: model `deepseek-v4.1-flash`, `max_tokens` 2048, `stream` false, no temperature, same messages, same reading rule (`cases.room_of`). The prompt of every case hashes to the same value as that case's prompt in `jobs-abc.jsonl`, so the text is byte-identical to the A of the tables above.
+- Known: 480 calls (80 cases x 3 repeats x 2 efforts) were shuffled with seed 12111 into one list and run through one pool of 6 workers, so both efforts interleaved in one session on one machine and competed for the same network. The 240 `none` calls cost $0.0254 and the 240 `low` calls $0.0494, from `usage.opencode.list_cost`. `usage.cost` reads 0 and is not used. The prices fitted from these calls are the same three as above ($0.150, $0.003 and $0.600 per million tokens, residual under $4e-9).
+- Known: the client is a copy of `llm.py` with the reasoning effort as an argument. It sends the same `x-opencode-session` value for all 480 calls, `ticket-12:reasoning-low`, so the prompt cache is shared by both arms and neither arm gets an advantage from it. Mean cached input tokens: 1346 of 1924 at `none`, 1297 of 1950 at `low`.
+- Known: the provider accepts `reasoning_effort: "low"` and returns the reasoning in `message.reasoning_content`. It bills those tokens as output tokens: a 317-token completion with 299 reasoning tokens is priced as 317 output tokens.
+
+### What changed, case by case
+
+- Known: `low` is better on movement in 3 cases (c04, c25, c62) and worse in 1 (c30). c04 and c62 are on-map moves the `none` answers sometimes miss, c25 is a stay. c30 leaves the vestry for the parsonage kitchen, which is not on the map: `none` named `parsonage_kitchen` and `parsonage` in two repeats and was right, and `low` answered `kitchen` 3 of 3 times, which the reading rule takes as the map's own `kitchen` Room, so `low` is wrong there.
+- Known: `low` is better on Characters in 9 cases (c02, c14, c17, c29, c30, c44, c47, c72, c75) and worse in none. The `none` errors are all over-inclusion: it keeps a Character who has left the scene, or adds one who is a bodyguard somewhere else (`carla,jezebel` where the label is `carla`; `carla,louise` where the label is `carla`; `carla,gabriella` where the label is nothing). The `low` reasoning reads the last message for who is present and drops the rest.
+- Known: the Character error is not "says less". Over all 80 cases and 3 repeats, `characters_present` is empty in 38 of 240 `low` answers against 23 of 240 `none` answers, so `low` also empties the list more often; it just empties it where the label is empty.
+- Known: on the 8 clear off-map cases the failure changes shape. At `none` the Quantifier invents a listed Room (c02 `front_gates`, c06 `staff_quarters`, c47 `entrance_hall`) or says `stay`; at `low` it answers `stay` in 18 of 24 answers and a listed Room in the other 6. It never names the new place, because the shipped prompt has no way to say it.
+- Known: the one clear case where `low` looks at an off-map place and does not take it is c47. Its reasoning says "the player entered the almshouse day room which isn't in the list ... destination must be a room_id from the list ... I'll say movement null". The reasoning sees the move and the prompt refuses it.
+
+### Time and cost
+
+| Figure | `none` | `low` | Ratio |
+|---|---|---|---|
+| Median seconds a call | 1.38 | 2.66 | 1.9x |
+| 90th percentile seconds | 1.70 | 5.59 | 3.3x |
+| Slowest call, of 240 | 2.33 s | 13.84 s | — |
+| Median seconds, clear cases (123 calls) | 1.39 | 2.29 | 1.6x |
+| Median seconds, ambiguous cases (117 calls) | 1.37 | 3.02 | 2.2x |
+| Reasoning tokens a call: median / p90 / max | 0 / 0 / 0 | 96 / 344 / 1037 | — |
+| Tokens out a call | 25 | 174 | 7.0x |
+| Visible answer tokens a call | 25 | 25 | 1.0x |
+| In play $ a Cycle | 0.000186 | 0.000279 | 1.5x |
+| In play $ per 100 Cycles | 0.0186 | 0.0279 | 1.5x |
+| Measured $ per 100 Cycles | 0.0106 | 0.0206 | 1.9x |
+
+- Known: the extra time is the reasoning, not the answer. The visible answer is 25 output tokens either way. Over the 240 `low` calls the reasoning tokens and the seconds have a correlation of 0.99. Calls with under 50 reasoning tokens take 1.79 s in the median, 50 to 150 take 2.49 s, 150 to 400 take 4.57 s, and the 16 calls over 400 take 8.50 s (one at 13.13 s).
+- Known: the long reasoning runs are the ambiguous cases: the median is 71 reasoning tokens on a clear case and 128 on an ambiguous one, and the 6 slowest calls are all ambiguous.
+
+### Failures and stability
+
+- Known: 0 errors, 0 retries, 0 answers cut off at `max_tokens`, 0 empty answers, 0 answers that needed the engine's text scan. Every `finish_reason` is `stop`, 240 of 240 in each arm. So `max_tokens` 2048 leaves room for the reasoning at this effort: the largest completion used 1070 tokens, 1037 of them reasoning.
+- Known: `low` repeats itself more. Over its 3 repeats a case keeps one answer text in 57 of 80 cases at `low` and 46 of 80 at `none`; it keeps one reading (Room plus Character set) in 64 of 80 at `low` and 54 of 80 at `none`. `none` produced 125 distinct answer texts over the 80 cases and `low` 107.
+- Inferred: part of `none`'s instability is the same over-inclusion above, so the two figures are not independent of the accuracy gain.
+- Not measured: whether this holds at a larger `max_tokens` budget or on a case whose message is longer than these 2000-token prompts. All 80 cases are one length band.
+
+### Five `low` reasoning texts
+
+I read 5 of the 240 reasoning texts, one line each on whether it looks at the right thing.
+
+- c44 (a clear on-map move): it reads the pushed door and the marble hall, sees that Louise is in the kitchen and drops her. Right thing, and it is the reason the Character answer is right here and wrong at `none`.
+- c62 (a clear on-map move): it reads the move into the study and names the three who went. Right thing.
+- c29 (a clear stay, Characters all three): it works out who is still in the library from the last two messages and includes all three. Right topic, but it decides from "likely nearby" rather than from the message, so this one is a guess that happens to land.
+- c31 (a clear off-map move): it reads "on the steps outside the Registry", notices that `<CurrentRoom>` says Financial Office, and concludes there is no move into a new Room. It looks at the right thing and then follows the list, so the reading rule scores it as a wrong stay.
+- c47 (a clear off-map move): it sees the day room, checks the Room list, finds no match, and answers `null` with empty Characters. Right observation, wrong conclusion, and the conclusion is forced by the shipped prompt.
+
+### What this means for the change
+
+- Known: switching the Quantifier to `low` is not an accuracy risk on movement, and it is a clear gain on the Character list, at roughly twice the time on the Quantifier's own call. The Narration call is the same Connection and is not measured here, so the game's turn will take longer than 1.3 s more; this section only sizes the Quantifier's share.
+- Known: `low` will not help the off-map work ([Decide what the engine does when the story leaves the map](../issues/04-moves-off-the-map.md)). It reasons its way to the new place and then obeys the list, so the design that needs a name still needs the prompt change of B, or Jev, or both.
+- Inferred: at 2048 `max_tokens` the reasoning has room. A longer prompt or a story turn with more Characters makes longer reasoning, and this measure cannot say how close the longest of the 240 (1070 completion tokens) comes to a cut-off.
+- Note (coordinator, 2026-12-11): the owner chose "low" for the Quantifier too, on this measure. The Game rules count the visits of a Character from the Characters present, and the Triggers read those counts (`docs/diataxis/reference/game_flow.md`), so the gain of 13.8 points on Characters matters more than the doubled time. The Job saves the Narration before the Quantifier runs (`src/application/pipeline/job.rs`, `generate`), so the player can probably read the Narration while the Quantifier works (inferred, not checked in the dashboard).
+
+Data for this section: `~/.local/share/chronicler-evidence/prompt-evals/ticket-12/reasoning-low/` (`README.md` lists the run order; `calls.csv` is one row a call; `results-*.txt` are the tables as printed). The existing files of `ticket-12/` were not changed.
