@@ -29,12 +29,11 @@ impl MigrationStep {
     }
 }
 
-/// A retired step leaves its version behind: the step before it sets `version_after` past it,
-/// so a stored `user_version` keeps its meaning. Never reuse a retired version.
+/// A retired version is never reused: the step before it sets `version_after` past it, so a
+/// stored `user_version` keeps its meaning.
 ///
-/// A new migration is one step function at the end of this file and one entry at the end
-/// of this list, at the next version. Keep the step functions in version order:
-/// `scripts/tests/test_trial.py` reads the SQL literals of this file in source order.
+/// `scripts/tests/test_trial.py` reads the SQL literals of this file in source order, so the
+/// step functions stay in version order.
 const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep::at(9, create_game_story_and_preset_tables),
     // Step 10 has always written user_version 11, so a database that ran it reports 11.
@@ -83,6 +82,7 @@ const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep::at(34, add_preset_parameters_and_option_count),
     MigrationStep::at(35, create_memory_entries),
     MigrationStep::at(36, add_game_authors_note),
+    MigrationStep::at(37, replace_quantifier_movement_steps_with_a_rule),
 ];
 
 const _: () = {
@@ -109,7 +109,6 @@ pub(crate) fn run_migrations(conn: &Connection) -> Result<(), EngineError> {
     migrate_up_to(conn, LATEST_VERSION)
 }
 
-/// A test uses `up_to` to stop before a later step that erases the rows an earlier step wrote.
 pub(crate) fn migrate_up_to(conn: &Connection, up_to: i32) -> Result<(), EngineError> {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -226,8 +225,7 @@ fn create_game_story_and_preset_tables(conn: &Connection) -> Result<(), EngineEr
         "CREATE INDEX IF NOT EXISTS idx_messages_game_id ON messages(game_id, id)",
     )?;
 
-    // `snapshot_id` is deliberately not a FOREIGN KEY: a cascade would delete
-    // a swipe whenever its snapshot is deleted.
+    // `snapshot_id` has no FOREIGN KEY, so a snapshot delete keeps its swipes.
     exec(
         conn,
         "CREATE TABLE IF NOT EXISTS message_swipes (
@@ -649,8 +647,7 @@ fn split_swipe_replay_into_columns(conn: &Connection) -> Result<(), EngineError>
 }
 
 fn restore_game_posture_copies(conn: &Connection) -> Result<(), EngineError> {
-    // A database that ran the retired step 21 has no per-game copies of the posture. The
-    // narration path reads posture from the game, so the copies are live data.
+    // The narration path reads posture from the game, so these copies are live data.
     // jscpd:ignore-start the same two columns as step 19
     if !column_exists(conn, "games", "narrative_perspective") {
         exec(
@@ -796,8 +793,6 @@ fn split_swipe_steering_instruction(conn: &Connection) -> Result<(), EngineError
 }
 
 fn add_message_kind_swipe_state_and_game_docks(conn: &Connection) -> Result<(), EngineError> {
-    // The new columns backfill nothing. `room_report` renames `location_header`, so the
-    // existing rows survive with no reader picking between two columns.
     if !column_exists(conn, "messages", "kind") {
         exec(conn, "ALTER TABLE messages ADD COLUMN kind TEXT")?;
     }
@@ -875,8 +870,7 @@ fn rebuild_story_tables_without_snapshots(conn: &Connection) -> Result<(), Engin
 }
 
 fn drop_swipe_room_report(conn: &Connection) -> Result<(), EngineError> {
-    // The story log derives the room it shows from each Swipe's state, so the
-    // stored room name has no reader.
+    // The story log derives the room it shows from each Swipe's state.
     if column_exists(conn, "message_swipes", "room_report") {
         exec(conn, "ALTER TABLE message_swipes DROP COLUMN room_report")?;
     }
@@ -897,14 +891,15 @@ fn erase_games_for_event_record_change(conn: &Connection) -> Result<(), EngineEr
 
 fn replace_in_preset_texts(conn: &Connection, from: &str, to: &str) -> Result<(), EngineError> {
     for column in ["role", "instructions", "writing_style", "output_format"] {
-        exec(
-            conn,
+        conn.execute(
             &format!(
                 "UPDATE prompt_presets \
-                 SET {column} = replace({column}, '{from}', '{to}') \
-                 WHERE {column} LIKE '%{from}%'"
+                 SET {column} = replace({column}, ?1, ?2) \
+                 WHERE instr({column}, ?1) > 0"
             ),
-        )?;
+            rusqlite::params![from, to],
+        )
+        .db_context("Migration failed")?;
     }
 
     Ok(())
@@ -975,7 +970,7 @@ fn add_preset_parameters_and_option_count(conn: &Connection) -> Result<(), Engin
 
 fn create_memory_entries(conn: &Connection) -> Result<(), EngineError> {
     // A list that grows cannot live in the Swipe state, which every Swipe copies. The
-    // entries hang on the Swipe whose cut wrote them, so a delete of its Message takes them.
+    // entries hang on the Swipe whose cut wrote them.
     exec(
         conn,
         "CREATE TABLE IF NOT EXISTS memory_entries (
@@ -1005,4 +1000,25 @@ fn add_game_authors_note(conn: &Connection) -> Result<(), EngineError> {
     }
 
     Ok(())
+}
+
+fn replace_quantifier_movement_steps_with_a_rule(conn: &Connection) -> Result<(), EngineError> {
+    const MOVEMENT_STEPS: &str = "How to determine movement:\n\
+1. Read <CurrentRoom> — this is where the player is right now.\n\
+2. Read <LatestMessage> — this is what just happened.\n\
+3. Ask: does the narration describe the player being in a different place than <CurrentRoom>?\n   - If YES → movement occurred. Set type to \"entering\" and destination to the new room.\n   - If NO → no movement. Set type to null.\n   - If unclear → assume no movement. Set type to null.\n\n";
+
+    const RULES: &str = "Rules:\n\
+- Only include Characters that would logically be in the room based on context.\n\
+- Characters from the previous room may have followed the player.\n\
+- Use the exact Character IDs provided in the <available_character_ids> list.\n\
+- If the player is blocked, stopped, prevented, or fails to move in <LatestMessage>, they have NOT moved.\n\
+- A Character interposing, blocking a path, or saying \"you can't go\" means the player remains.\n";
+
+    const UNCLEAR_MOVEMENT_RULE: &str = "- If it is unclear, the player has not moved.";
+
+    // The replacement matches the whole passage, so an authored preset keeps its own text.
+    let old_passage = format!("{MOVEMENT_STEPS}{RULES}");
+    let new_passage = format!("{RULES}{UNCLEAR_MOVEMENT_RULE}\n");
+    replace_in_preset_texts(conn, &old_passage, &new_passage)
 }
