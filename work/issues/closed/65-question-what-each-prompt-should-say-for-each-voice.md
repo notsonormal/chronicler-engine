@@ -33,4 +33,4 @@ The owner's words: he does not have a sure idea of what the different combinatio
 
 ## Comments
 
-- 2026-12-10, closed: moved to the map [Prompt evals](../../wayfinder-maps/prompt-evals/map.md). Questions 1 and 2 are [Write what good output looks like for each call and voice](../../wayfinder-maps/prompt-evals/issues/06-good-output-per-call-and-voice.md); question 3 is [Decide what the eval loop must do](../../wayfinder-maps/prompt-evals/issues/03-eval-loop-design.md). This file keeps the evidence of the known faults.
+- 2026-12-10, closed: moved to the map [Prompt evals](../../wayfinder-maps/prompt-evals/map.md). Questions 1 and 2 are [Find the failure modes of the story text](../../wayfinder-maps/prompt-evals/issues/01-find-the-failure-modes.md) and [Agree the criteria for good story text](../../wayfinder-maps/prompt-evals/issues/06-agree-the-criteria.md); question 3 is [Decide what the eval loop must do](../../wayfinder-maps/prompt-evals/issues/03-eval-loop-design.md). This file keeps the evidence of the known faults.

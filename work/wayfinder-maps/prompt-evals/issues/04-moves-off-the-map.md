@@ -19,4 +19,4 @@ The engine already records a move to a place that is not on the World map: it ma
 
 ## Done when
 
-The owner has decided the behaviour. A small engine change is a ticket on this map, and a large one its own issue. [Try a Quantifier line for places off the map](16-quantifier-off-map-line.md) tests the prompt side.
+The owner has decided the behaviour. A small engine change is a ticket on this map, and a large one its own issue. [Run the prompt trials](09-run-the-prompt-trials.md) tests the prompt side.

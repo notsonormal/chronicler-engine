@@ -1,0 +1,25 @@
+# Agree the criteria for good story text
+
+Type: grilling (HITL)
+Status: open
+Blocked by: 01
+
+## Question
+
+From the failure modes that [Find the failure modes of the story text](01-find-the-failure-modes.md) found: which criteria does the eval loop score, and how is each judge shown to be right?
+
+## Context
+
+The owner reads a list of failure modes with examples, not blocks of prose. The grilling settles:
+
+1. **The criteria list.** Keep, merge, change or drop each failure mode. Each kept criterion gets a definition that a script or judge can apply, and a pass example and a fail example. Mark each one "prompt" or "model", with its reason (the third question of [issue 65](../../../issues/closed/65-question-what-each-prompt-should-say-for-each-voice.md)).
+2. **When the narrator may write the Persona, for each Narrator Mode.** Today the Novel preset gives the model "every character within it except the protagonist, who is played by the user". The interactive-fiction preset says "you elaborate those directions into the protagonist's actions, speech, and the world's response". Neither preset names an exception. Marinara v13, rule 3a, allows three cases: the player agrees, involuntary reactions (touched, unconscious, asleep), and short transition summaries in indirect speech. The owner (2026-12-10) sometimes wants the narrator to write the Persona and sometimes not.
+3. **The length wanted for each kind of scene.** Today's rule says under 150 words in a conversation and above 150 for transitions and plot. The model ignores it: 83 of 102 Narrations were over 150 words in a Layout trial. The owner thinks 150 is too small. Marinara's rule before the copy: one dialogue line plus an optional beat in a conversation. Marinara v13: 10 to 50 words by default in a conversation.
+4. **Is a copy of the player's words a fault?** 26 to 31 of 40 Narrations per version copy 3 or more words from the Input.
+5. **How a judge is shown to be right (owner, 2026-12-10: not by his reading of text blocks).** Options:
+   - A. Each judge must catch faults added on purpose to good outputs, and two judges of different model families must agree.
+   - B. A, and the owner decides only the cases where the judges disagree, at most 10 for each criterion.
+
+## Done when
+
+`../assets/criteria.md` holds the agreed list, with the rule for each Mode, the length wanted and the check method. The Persona rule and the length are written as sentences that a preset can carry.

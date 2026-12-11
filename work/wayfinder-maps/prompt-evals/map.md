@@ -5,15 +5,45 @@ Status: open
 
 ## Destination
 
-A kept eval loop sends stored LLM calls again with a prompt version, from fixed test cases, and scores the answers: by a script where a right answer exists, otherwise by a judge that agrees with the owner's blind reading, or by the owner's own reading. Each prompt question charted on 2026-12-10 has been tried with it, and the owner has kept or dropped each change. The kept changes have passed one whole-game run. What the engine does when the story leaves the map is decided.
+A kept eval loop sends stored LLM calls again with a prompt version, from fixed test cases, and scores the answers against agreed criteria: by a script where a right answer exists, otherwise by a judge that has passed a check. Each prompt question charted on 2026-12-10 has been tried with it, and each change is kept or dropped. The kept changes have passed one whole-game run. What the engine does when the story leaves the map is decided.
 
 ## Notes
 
+- **How the tickets connect.** Three tracks meet at the trials. HITL tickets are where the owner is needed; every other ticket an agent takes alone.
+
+```mermaid
+flowchart LR
+  subgraph good["What good story text is"]
+    t01["Find the failure modes · AFK"] --> t06["Agree the criteria · HITL"]
+    t02["Find out what Jev can judge · AFK"] --> t07
+    t06 --> t07["Build and check the judges · AFK"]
+  end
+  subgraph loop["The eval loop"]
+    t03["Decide what the eval loop must do · HITL"] --> t08["Build the eval loop and the test cases · AFK"]
+  end
+  subgraph quant["The Quantifier"]
+    t04["Decide what happens off the map · HITL"]
+    t05["Remove the Quantifier lines · AFK"]
+  end
+  t03 --> t07
+  t06 --> t08
+  t07 --> t09["Run the prompt trials · AFK"]
+  t08 --> t09
+  t04 --> t09
+  t09 --> t10["Keep or drop each change · HITL"]
+  t10 --> t11["Run one whole game · AFK"]
+  t05 --> t11
+  classDef hitl fill:#fde68a,stroke:#b45309,color:#000
+  class t03,t04,t06,t10 hitl
+```
+
 - **Origin (owner, 2026-12-10).** The post "Unhobbling agent harnesses" led to an inventory of the rules in the engine prompts and two trials ([issue 73](../../issues/closed/73-task-inventory-the-rules-in-the-engine-prompts.md)). A survey of every prompt trial so far ([issue 74](../../issues/closed/74-task-find-what-a-prompt-eval-loop-needs.md), [survey](../../issues/assets/74-prompt-eval-loop/survey.md)) found that each trial built its own throwaway tools, and that most questions needed only one call, not a whole game. The owner wants to test the narrator, the Quantifier and the other calls without playing a whole game. Issue 65 and retro ticket 157 moved into this map. Background: [Harness calibration, 2026-12](../../wiki/harness-calibration-2026-12.md).
 - **This map carries execution (owner, charting).** Wayfinder's plan-only default is overridden. The map builds the eval loop, tries each prompt question with it, and makes the changes that the owner keeps.
-- **Two checks (owner, charting).** A kept change passes one whole-game run ([Run one whole game with the kept changes](issues/15-whole-game-check.md)), because a gain on single calls may not hold over a long story. An LLM judge counts only after it agrees with the owner's blind reading on a sample ([Decide how a judge is used, and check it against the owner](issues/09-judge-check.md)).
-- **Read before you score.** Read real outputs and name the failures before writing a scorer for them. The reading pack of issue 73 is the first such reading.
-- **Model (owner, charting).** OpenCode Go `deepseek-v4.1-flash` for the story calls, with the Connection settings in use (`reasoning_effort: none`, unless [Choose the Narrator style block and reasoning](issues/01-style-block-and-reasoning.md) changes it). The eval loop takes a Connection as an input, so a later run on another model needs no new code.
+- **Two checks (owner, charting; the second changed 2026-12-10).** A kept change passes one whole-game run ([Run one whole game with the kept changes](issues/11-whole-game-check.md)), because a gain on single calls may not hold over a long story. A judge counts only after a check shows that it is right. The owner said on 2026-12-10 that the check is not his reading of blocks of text: AI readers find the failures, and [Agree the criteria for good story text](issues/06-agree-the-criteria.md) chooses the check.
+- **Read before you score.** Name the failures from real outputs before writing a checker for them ([Find the failure modes of the story text](issues/01-find-the-failure-modes.md)).
+- **Model (owner, charting).** OpenCode Go `deepseek-v4.1-flash` for the story calls, with the Connection settings in use (`reasoning_effort: none`; [Run the prompt trials](issues/09-run-the-prompt-trials.md) tries reasoning on). The eval loop takes a Connection as an input, so a later run on another model needs no new code.
+- **Providers (owner, 2026-12-10).** No model goes through OpenRouter, except Jev: OpenCode Go first, and OpenRouter only if OpenCode Go does not work, because Jev is very cheap there. The story calls and the cheap judges use OpenCode Go.
+- **Judge roles.** `.pi/agents/` has `judge-haiku` (Claude Haiku 5.5) and `judge-hy4-flash` (Hy4 Flash, OpenCode Go) beside the older judge roles, for agent-run judging.
 - **What exists (known).** `scripts/trial.py` plays a whole Autoplay run (`run`, `export`, `compare`). The issue 73 trials replayed stored calls with temporary code on the branch `prompt-trials` (worktree `/workspace/worktrees/chronicler-engine/prompt-trials`: `src/trial_replay.rs`, a switch in `src/main.rs`, a wrapper in the Quantifier parser). That code must not merge; keep the worktree until [Decide what the eval loop must do](issues/03-eval-loop-design.md) is resolved. Issue 73's scripts are in its evidence folder (below): `variants.py`, `make_jobs.py` and `score.py` for the Quantifier, `make_points.py` and `measure.py` for the Narrations. The trial reports are in [issue 73's trial folder](../../issues/assets/73-prompt-rule-inventory/trial/), and the inventory of the 145 prompt rules in [inventory.md](../../issues/assets/73-prompt-rule-inventory/inventory.md). The engine already makes a new Room for a destination that is not on the map ([Decide what the engine does when the story leaves the map](issues/04-moves-off-the-map.md)).
 - **Evidence.** `~/.local/share/chronicler-evidence/prompt-evals/`. Issue 73's raw data moved to `issue-73/` in it on 2026-12-10, so it does not expire with the issue: the 80 labelled Quantifier cases (`quantifier/`), the 20 Narration fixed points and the Autoplay stories (`narrator/`).
 - **How the trials of issue 73 ran (known).** The probe server reads `.env` from its working folder, and an agent may not read `.env` files: start the built binary from a scratch folder under `tmp/` of the main checkout (Layout trials, map Notes). No probe DB existed on 2026-12-10, so a probe starts with a fresh DB seeded from `data/settings.json`. `sqlite3` is not installed; read a DB with Python's `sqlite3` and a read-only URI. Stored trial packs label Impersonate calls `narrator` too.
@@ -26,9 +56,9 @@ A kept eval loop sends stored LLM calls again with a prompt version, from fixed 
   - Cases from older code. A stored request may differ from what today's engine sends; each case set names the commit that made it.
   - The engine sends no temperature, so the provider default applies and answers vary. Repeat each version, and report the spread.
 - **Builds.** A build ticket works in a linked worktree under `/workspace/worktrees/chronicler-engine/<name>/` and merges to `main` with the owner's approval.
-- **Names (charting, as in Layout trials).** "Eval loop", "test case", "reading pack" and "judge" are working names. No `CONTEXT.md` changes.
+- **Names (charting, as in Layout trials).** "Eval loop", "test case", "failure mode", "criterion" and "judge" are working names. No `CONTEXT.md` changes.
 - **Skills.** `/grilling` and `/domain-modeling` for a grilling ticket. `/chronicler-ui-investigator` for a probe server. `/simple-after-plan` for a build ticket.
-- **Numbering.** The next ticket is 17. A new trial ticket adds itself to the Blocked by line of [Run one whole game with the kept changes](issues/15-whole-game-check.md).
+- **Numbering.** Restructured on 2026-12-10 into 11 tickets (the first chart had 16; see git history). The next ticket is 12. A new prompt idea becomes a line in [Run the prompt trials](issues/09-run-the-prompt-trials.md), not a new ticket.
 
 ## Decisions so far
 
@@ -36,8 +66,7 @@ A kept eval loop sends stored LLM calls again with a prompt version, from fixed 
 
 ## Not yet specified
 
-- **The other calls.** The Options presets read oddly in a third-person Game (issue 65), and the event Narration, Regenerate, the Story memory writer and the interactive-fiction preset have had no trial of their own. Their tickets come once [Write what good output looks like for each call and voice](issues/06-good-output-per-call-and-voice.md) names their faults.
-- **Echo of the player's words.** In every version of the issue 73 reading pack, 26 to 31 of 40 Narrations copy 3 or more words from the player Input, including the versions with a CRITICAL rule against it. Whether that is a fault, and what to try, waits for the owner's reading.
+- **The other calls.** The Options presets read oddly in a third-person Game (issue 65), and the event Narration, Regenerate, the Story memory writer and the interactive-fiction preset have had no trial of their own. Their criteria come after [Agree the criteria for good story text](issues/06-agree-the-criteria.md) has settled the Narration and Impersonate ones.
 - **A regular run of the eval loop.** Whether the loop runs before a prompt change merges, or on a schedule, once it exists.
 
 ## Out of scope
