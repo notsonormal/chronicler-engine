@@ -17,8 +17,12 @@ The name of a Game that the player sees and can change, distinct from its stable
 _Avoid_: Title, label, nickname
 
 **Game settings**:
-The settings of one Game that the player can change: its Narrator Mode, Perspective, Tense, presets and "Generate options after each narration".
+The settings of one Game that the player can change: its Narrator Mode, Perspective, Tense, presets, "Generate options after each narration" and Author's Note.
 _Avoid_: Game config, configuration
+
+**Author's Note**:
+A lasting direction that the player writes for one Game, outside the story. It is a Game setting, while a Guided Generation steers only one generation.
+_Avoid_: Narrator Action, World alteration
 
 **World**:
 A static, authored template: its map of Rooms, its Characters, its Triggers and its Scenarios. Many Games can share one World.
@@ -207,7 +211,7 @@ _Avoid_: Trigger context
 Don't use. Say Cycle in an Autoplay run, Message and Swipe in the story, and Job for the background work.
 
 **Narrator Action**:
-Don't use. Player direction is transient (Guided Generation). Lasting facts go in-world through Actions.
+Don't use. Say Guided Generation for a direction to one generation, and Author's Note for a lasting direction outside the story. Lasting facts inside the story go in-world through Actions.
 
 **Replay blob**:
 Don't use. What a Swipe stores about its generation has no name of its own.

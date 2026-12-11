@@ -32,6 +32,9 @@ pub fn generate_options(
         },
         options_prompt_override: settings.preset.clone(),
         option_count: settings.option_count.unwrap_or(DEFAULT_OPTION_COUNT),
+        authors_note: &settings.authors_note,
+        narrative_perspective: settings.narrative_perspective,
+        narrative_tense: settings.narrative_tense,
     };
 
     options_with_llm_call(&context, recorder, &settings.call)

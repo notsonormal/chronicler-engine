@@ -253,6 +253,7 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
     game.settings.narrative_perspective = NarrativePerspective::Third;
     game.settings.narrative_tense = NarrativeTense::Present;
     game.settings.options_always_on = true;
+    game.settings.authors_note = "Nobody in this world can lie.".to_string();
     for (preset_type, id) in [
         (PresetType::System, "own_system"),
         (PresetType::Quantifier, "own_quantifier"),
@@ -311,6 +312,19 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
             && options_always_on.contains(r#"value="true""#)
             && options_always_on.contains(" checked"),
         "the checkbox shows the Game's setting: {options_always_on}"
+    );
+    let note_tag = opening_tag_of_id(&html, "game-settings-authors-note")
+        .expect("the Author's Note field renders");
+    assert!(
+        note_tag.starts_with("<textarea") && note_tag.contains(r#"name="authors_note""#),
+        "the Author's Note is a text area: {note_tag}"
+    );
+    let note_start = html.find(&note_tag).unwrap() + note_tag.len();
+    let note_end = note_start + html[note_start..].find("</textarea>").unwrap();
+    assert_eq!(
+        &html[note_start..note_end],
+        "\nNobody in this world can lie.",
+        "the text area holds the Game's Author's Note after the line break that a browser drops"
     );
     let advanced_start = html
         .find(r#"<details class="game-settings-advanced""#)
@@ -390,8 +404,8 @@ fn world_with_its_own_settings() -> WorldCard {
     }
 }
 
-/// A Novel mode with its own System, Quantifier and Impersonate presets, and an active
-/// Options preset, that are not the presets of the active Game or of Interactive Fiction.
+/// The presets are the Novel mode's own, not the presets of the active Game or of
+/// Interactive Fiction.
 fn settings_with_novel_mode_presets() -> AppSettings {
     let mut settings = AppSettings::default();
     settings.mode_preset_registry.set_bundle(ModePresetBundle {
@@ -765,7 +779,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
             "options_preset_id": "options_choice",
         }),
-        "the IF World carries its Game settings"
+        "the IF World carries its Game settings, and no Author's Note"
     );
     let test_option = option_of(&worlds, "test").expect("the test World is listed");
     assert_eq!(
@@ -780,7 +794,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "impersonate_preset_id": novel.impersonate_prompt_preset_id,
             "options_preset_id": "options_choice",
         }),
-        "the Novel World carries its Game settings"
+        "the Novel World carries its Game settings, and no Author's Note"
     );
     let mode_defaults = serde_json::json!({
         "novel": {

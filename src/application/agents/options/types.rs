@@ -1,10 +1,14 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
 
 use crate::application::agents::room_context::AgentRoomContext;
+use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 
 #[derive(Clone)]
 pub struct OptionsPromptContext<'a> {
     pub room_context: AgentRoomContext<'a>,
     pub options_prompt_override: Option<String>,
     pub option_count: u32,
+    pub authors_note: &'a str,
+    pub narrative_perspective: NarrativePerspective,
+    pub narrative_tense: NarrativeTense,
 }

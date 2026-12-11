@@ -35,6 +35,7 @@ async fn test_a_save_of_the_game_settings_writes_the_name_and_every_setting_http
     stored.settings.narrative_perspective = NarrativePerspective::Third;
     stored.settings.narrative_tense = NarrativeTense::Past;
     stored.settings.options_always_on = false;
+    stored.settings.authors_note = String::new();
     set_game_settings_row(&storage, &stored);
     let presets = seed_chosen_presets(&state);
     let chosen = GameSettings {
@@ -43,6 +44,7 @@ async fn test_a_save_of_the_game_settings_writes_the_name_and_every_setting_http
         narrative_tense: NarrativeTense::Present,
         presets: presets.clone(),
         options_always_on: true,
+        authors_note: "Harry Potter with guns.".to_string(),
     };
 
     let response = post_form(
@@ -68,6 +70,7 @@ async fn test_a_save_of_the_game_settings_writes_the_name_and_every_setting_http
     assert_eq!(game.settings.narrative_tense, NarrativeTense::Present);
     assert_eq!(game.settings.presets, presets);
     assert!(game.settings.options_always_on, "the form's value");
+    assert_eq!(game.settings.authors_note, "Harry Potter with guns.");
     let header = fetch_part(&app, "header").await;
     assert!(header.contains("Night Watch"), "{header}");
 }
@@ -180,16 +183,14 @@ async fn test_a_save_stores_exactly_what_the_form_sends_http() {
         .settings
         .presets
         .set_preset_id(PresetType::Impersonate, presets.impersonate_id.clone());
+    stored.settings.authors_note = "An old note.".to_string();
     set_game_settings_row(&storage, &stored);
     let mut sent = stored.settings.clone();
     sent.narrator_mode = NarratorMode::InteractiveFiction;
+    sent.authors_note = "  {{user}} cannot lie.\n  ".to_string();
+    let uri = format!("/games/{}/settings", stored.id);
 
-    let response = post_form(
-        &app,
-        &format!("/games/{}/settings", stored.id),
-        &game_settings_body(&stored.display_name, &sent),
-    )
-    .await;
+    let response = post_form(&app, &uri, &game_settings_body(&stored.display_name, &sent)).await;
     assert_answers_nothing(response).await;
 
     let game = active_game(&state);
@@ -205,6 +206,27 @@ async fn test_a_save_stores_exactly_what_the_form_sends_http() {
     assert_eq!(
         game.settings.presets, sent.presets,
         "the form's presets, not the bundle of the new Mode"
+    );
+    assert_eq!(
+        game.settings.authors_note, "  {{user}} cannot lie.\n  ",
+        "the note as sent: not trimmed, and its template variable not rendered"
+    );
+
+    let without_note = GameSettings {
+        authors_note: String::new(),
+        ..sent
+    };
+    let body = game_settings_body(&stored.display_name, &without_note);
+    assert!(
+        !body.contains("authors_note"),
+        "the form sends no note field: {body}"
+    );
+    let response = post_form(&app, &uri, &body).await;
+    assert_answers_nothing(response).await;
+    assert_eq!(
+        active_game(&state).settings.authors_note,
+        "",
+        "a missing note is no note"
     );
 }
 

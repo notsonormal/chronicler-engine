@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
 
 use crate::domain::model::character::PersonaCard;
+use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 
 /// Default number of generated options substituted for `{{option_count}}`.
 pub const DEFAULT_OPTION_COUNT: u32 = 3;
@@ -39,14 +40,21 @@ impl TemplateVars {
 
     pub fn from_persona(persona: &PersonaCard) -> Self {
         Self {
-            user: persona.sheet.name.clone(),
             persona_description: persona.sheet.description.clone(),
             persona_personality: persona.sheet.personality.clone(),
             persona_background: persona.sheet.scenario.clone(),
-            narrative_perspective: "third".to_string(),
-            narrative_tense: "past".to_string(),
-            option_count: DEFAULT_OPTION_COUNT.to_string(),
+            ..Self::new(persona.sheet.name.clone())
         }
+    }
+
+    pub fn with_perspective_and_tense(
+        mut self,
+        perspective: NarrativePerspective,
+        tense: NarrativeTense,
+    ) -> Self {
+        self.narrative_perspective = perspective.as_str().to_string();
+        self.narrative_tense = tense.as_str().to_string();
+        self
     }
 
     pub fn with_option_count(mut self, count: u32) -> Self {

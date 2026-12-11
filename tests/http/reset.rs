@@ -189,6 +189,7 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
                     "options_custom",
                 ),
                 options_always_on: true,
+                authors_note: "Cyberpunk Lord of the Rings.".to_string(),
             },
         )
         .expect("save the Game settings");
@@ -247,6 +248,7 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
         after.settings.options_always_on,
         "the Game keeps its own value, not the World's"
     );
+    assert_eq!(after.settings.authors_note, "Cyberpunk Lord of the Rings.");
     let story = story_of(&state);
     assert_eq!(
         story.len(),

@@ -23,6 +23,9 @@ fn make_context<'a>(
         },
         options_prompt_override: override_text,
         option_count: 3,
+        authors_note: "",
+        narrative_perspective: Default::default(),
+        narrative_tense: Default::default(),
     }
 }
 
@@ -79,6 +82,9 @@ fn user_prompt_carries_room_character_and_history_sections() {
         },
         options_prompt_override: None,
         option_count: 3,
+        authors_note: "",
+        narrative_perspective: Default::default(),
+        narrative_tense: Default::default(),
     };
     let (_system, user) = OptionsPromptBuilder::new(context).build();
 

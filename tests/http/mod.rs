@@ -9,6 +9,7 @@ mod autoplay;
 mod changes;
 mod dashboard;
 mod failure_display;
+mod games_authors_note;
 mod games_create;
 mod games_delete;
 mod games_fragment;

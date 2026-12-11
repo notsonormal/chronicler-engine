@@ -62,12 +62,13 @@ And the active Game is a new Game
 #### Scenario 7.6: A reset keeps the Display name and the Game settings
 
 ```gherkin
-Given a Game with a Display name, a Narrator Mode, a Perspective, a Tense, four active presets and "Generate options after each narration" that all differ from the values a create from its World would give
+Given a Game with a Display name, a Narrator Mode, a Perspective, a Tense, four active presets, "Generate options after each narration" and an Author's Note that all differ from the values a create from its World would give
 When the client POST /reset
 Then the active Game is a new Game
 And its Display name is the Display name of the Game it replaced
 And its Narrator Mode, Perspective, Tense and four active presets are those of the Game it replaced
 And its "Generate options after each narration" setting is that of the Game it replaced
+And its Author's Note is that of the Game it replaced
 ```
 
 #### Scenario 7.7: A reset keeps a preset that is not in storage

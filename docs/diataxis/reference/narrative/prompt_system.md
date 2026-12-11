@@ -13,9 +13,9 @@ No prompt part holds a Markdown image. The LLM call recorder takes every image o
 
 ## Layered Prompt Architecture
 
-The prompt is a sequence of nine layers mapped from SillyTavern's Prompt Manager.
+The prompt is a sequence of ten layers mapped from SillyTavern's Prompt Manager.
 
-A post-history splice of `<writing_style>` and `<output_format>` sits between Layer 6 and Layer 7. It joins the last `user` message too.
+A post-history splice of `<writing_style>` and `<output_format>` sits between Layer 7 and Layer 8. It joins the last `user` message too.
 
 Every card list renders in Character id order.
 
@@ -24,7 +24,7 @@ The layers sit in these prompt parts, in this order:
 1. The system part holds Layer 0.
 2. The first user part holds Layers 1 to 3, then the story memory block.
 3. One prompt part for each history entry holds Layer 4.
-4. Layers 5 to 8 and the post-history splice join the last prompt part of the list when it is a `user` part. That part is the last history entry, or the first `user` part when no entry is kept. Otherwise they make one new final `user` part. So the end of the list never has two `user` parts in a row that the blocks made. The assembler does not merge entries of one role. A cut can leave an Input as the first history entry, next to the first `user` part.
+4. Layers 5 to 9 and the post-history splice join the last prompt part of the list when it is a `user` part. That part is the last history entry, or the first `user` part when no entry is kept. Otherwise they make one new final `user` part. So the end of the list never has two `user` parts in a row that the blocks made. The assembler does not merge entries of one role. A cut can leave an Input as the first history entry, next to the first `user` part.
 
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
 |-------|------|----------------------|------|---------|
@@ -35,10 +35,11 @@ The layers sit in these prompt parts, in this order:
 | 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
 | 6 | Characters Present | Character Description | last `user` | `<CharactersPresent>` full cards for the Characters in the current room |
-| 7 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
-| 8 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
+| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game. Left out when it is blank |
+| 8 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
+| 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
 
-The narrator makes Layer 7 from the kind of the generation (see Narration System).
+The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System).
 
 ## History
 
@@ -86,7 +87,7 @@ The assembler passes the `<PlayerInput>` layer through `sanitize_for_prompt`, wh
 
 ## Context Templates
 
-The template engine substitutes template variables — the player persona's fields, the game's posture and the option count — into author-controlled text at render time. In the Narrator call, the text is the preset fields and the World, Room, Persona, Character and rule text. In the Quantifier and Options calls, it is the preset text and the card descriptions.
+The template engine substitutes template variables — the player persona's fields, the game's posture and the option count — into author-controlled text at render time. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the posture is always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
 
 ## Prompt Presets
 

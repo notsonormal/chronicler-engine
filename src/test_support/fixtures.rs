@@ -475,6 +475,7 @@ pub fn test_new_game(
                 "options_default",
             ),
             options_always_on: false,
+            authors_note: String::new(),
         },
     }
 }

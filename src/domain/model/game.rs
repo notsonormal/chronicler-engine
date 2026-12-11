@@ -106,8 +106,7 @@ impl PresetSelection {
     }
 }
 
-/// The Save of the Game settings form: the Display name and every Game setting, written
-/// together in one write. A Save rewrites every Game setting, so the last Save wins.
+/// Written in one write, and a Save rewrites every Game setting, so the last Save wins.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameSettingsSave {
     pub display_name: DisplayName,
@@ -121,6 +120,7 @@ pub struct GameSettings {
     pub narrative_tense: NarrativeTense,
     pub presets: PresetSelection,
     pub options_always_on: bool,
+    pub authors_note: String,
 }
 
 #[derive(Debug, Clone)]
@@ -130,7 +130,6 @@ pub struct NewGame {
     pub persona_key: String,
     pub persona_name: String,
     pub name: String,
-    /// `None` derives the Display name from `name`.
     pub chosen_display_name: Option<DisplayName>,
     pub settings: GameSettings,
 }
@@ -144,8 +143,6 @@ impl NewGame {
     }
 }
 
-/// What a new Game and a Narrator Mode change start from: the preset bundle of each
-/// Narrator Mode and the active Options preset.
 #[derive(Debug, Clone)]
 pub struct GameSettingsDefaults {
     registry: ModePresetRegistry,
@@ -173,6 +170,7 @@ impl GameSettingsDefaults {
                 self.options_preset_id.clone(),
             ),
             options_always_on: world_card.options_always_on,
+            authors_note: String::new(),
         }
     }
 

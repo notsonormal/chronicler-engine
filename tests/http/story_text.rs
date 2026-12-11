@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
-use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{ModelCall, ScriptedModel, TestData, TestDataBuilder};
 
 use crate::support::app_wiring::{app_with_data_and_script, story_of_53_messages_app};
 use crate::support::http_fixtures::story_of;
-use crate::support::http_requests::{fetch_part, post_action, post_on_last_message, wait_settled};
+use crate::support::http_requests::{act, fetch_part, post_on_last_message, wait_settled};
 
 const DESCRIPTION: &str = "The valley of Ash holds a secret, {{user}}.\n\n\
 Other characters:\n\n- Mara, the smith\n- Oren, the guard";
@@ -88,11 +87,6 @@ fn of_role(calls: &[ModelCall], role: Role) -> &ModelCall {
 
 fn assert_no_image_line(text: &str, place: &str) {
     assert!(!text.contains("!["), "{place} holds no image line: {text}");
-}
-
-async fn act(app: &axum::Router, state: &AppState, command: &str) {
-    assert!(post_action(app, command).await.status().is_success());
-    assert!(wait_settled(state, 5000).await, "the Job should settle");
 }
 
 // [docs/specs/story_log.md] SCENARIO: 8.19

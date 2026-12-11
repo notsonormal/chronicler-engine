@@ -147,6 +147,7 @@ async fn test_a_create_with_a_display_name_and_game_settings_makes_a_game_with_t
         narrative_tense: NarrativeTense::Present,
         presets: presets.clone(),
         options_always_on: true,
+        authors_note: "Nobody in this world can lie.".to_string(),
     };
 
     let response = post_form(
@@ -175,6 +176,7 @@ async fn test_a_create_with_a_display_name_and_game_settings_makes_a_game_with_t
         game.settings.options_always_on,
         "the form's value, not the World's"
     );
+    assert_eq!(game.settings.authors_note, "Nobody in this world can lie.");
 }
 
 // [docs/specs/games.md] SCENARIO: 17.7

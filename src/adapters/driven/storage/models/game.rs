@@ -26,6 +26,7 @@ pub struct DbGame {
     pub options_always_on: bool,
     pub display_name: String,
     pub failure_json: Option<String>,
+    pub authors_note: String,
 }
 
 impl DbGame {
@@ -35,7 +36,7 @@ impl DbGame {
         persona_key, persona_name, narrator_mode, narrative_perspective, narrative_tense, \
         active_system_prompt_preset_id, active_quantifier_prompt_preset_id, \
         active_impersonate_prompt_preset_id, active_options_prompt_preset_id, options_always_on, \
-        display_name, failure";
+        display_name, failure, authors_note";
 
     pub fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Self> {
         Ok(DbGame {
@@ -57,6 +58,7 @@ impl DbGame {
             options_always_on: row.get::<_, i64>("options_always_on")? != 0,
             display_name: row.get("display_name")?,
             failure_json: row.get("failure")?,
+            authors_note: row.get("authors_note")?,
         })
     }
 
@@ -83,6 +85,7 @@ impl DbGame {
                     self.active_options_prompt_preset_id.clone(),
                 ),
                 options_always_on: self.options_always_on,
+                authors_note: self.authors_note.clone(),
             },
             display_name: self.display_name.clone(),
             failure: self.failure()?,
@@ -92,13 +95,14 @@ impl DbGame {
     /// The Game settings columns of `games`, each with its value. The `INSERT` of a Game and
     /// the Save of its Game settings both bind from this one list. The destructure names every
     /// field, so a new Game setting does not compile until it has its column here.
-    pub(crate) fn settings_columns(settings: &GameSettings) -> [(&'static str, Value); 8] {
+    pub(crate) fn settings_columns(settings: &GameSettings) -> [(&'static str, Value); 9] {
         let GameSettings {
             narrator_mode,
             narrative_perspective,
             narrative_tense,
             presets,
             options_always_on,
+            authors_note,
         } = settings;
         let PresetSelection {
             system_id,
@@ -139,6 +143,7 @@ impl DbGame {
                 "options_always_on",
                 Value::Integer(i64::from(*options_always_on)),
             ),
+            ("authors_note", Value::from(authors_note.clone())),
         ]
     }
 

@@ -8,9 +8,8 @@ use crate::application::errors::ApplicationError;
 use crate::domain::model::game::{GameSettings, GameSettingsDefaults, PresetSelection};
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 
-/// The Game settings fields of the New Game and the Game settings forms, by their form
-/// names. A browser posts the "Generate options after each narration" checkbox only when
-/// it is checked, as "true".
+/// A browser posts the "Generate options after each narration" checkbox only when it is
+/// checked, as "true".
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameSettingsFields {
     #[serde(default)]
@@ -29,6 +28,10 @@ pub struct GameSettingsFields {
     pub options_preset_id: Option<String>,
     #[serde(default)]
     pub options_always_on: Option<String>,
+    /// Left out of the JSON when empty: a World option's defaults carry no note, so a World
+    /// change in the New Game form keeps the note that the player typed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authors_note: Option<String>,
 }
 
 impl From<&GameSettings> for GameSettingsFields {
@@ -42,6 +45,8 @@ impl From<&GameSettings> for GameSettingsFields {
             impersonate_preset_id: Some(settings.presets.impersonate_id.clone()),
             options_preset_id: Some(settings.presets.options_id.clone()),
             options_always_on: settings.options_always_on.then(|| true.to_string()),
+            authors_note: (!settings.authors_note.is_empty())
+                .then(|| settings.authors_note.clone()),
         }
     }
 }
@@ -78,11 +83,11 @@ impl GameSettingsFields {
             narrative_tense,
             presets,
             options_always_on,
+            authors_note: self.authors_note.unwrap_or_default(),
         })
     }
 }
 
-/// The fields that a Narrator Mode change sets in the form, by their form names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ModeDefaultFields {
     pub narrative_perspective: &'static str,
