@@ -16,6 +16,8 @@ Source: `/retro` 2026-12-09 of the issue 59 coordinator session `01a24bc7` (Auth
 - **known** The implementer added migration v36. It grepped `tests/storage/*.rs scripts/` for `35` and fixed `plumbing_tests.rs`, but not `settings_tests.rs`. Its `--no-browser` gate (20:26) failed on `test_migration_v20_v21_reshapes_registry_and_backfills_flags` at `settings_tests.rs:106`. It fixed the line and ran `integration` again. Cost: about 7 minutes and two builds.
 - **inferred** A test that checks "the migrations reach the latest version" does not need the number. A test that pins one migration step (`migrate_up_to(&conn, 29)`) does, and keeps its own literal.
 
+- **known** Recurrence, 2026-12-10 (prompt-evals ticket 05, implementer `01a262d0-6eb1`). Migration 37 moved `assert_eq!(version, 36)` to 37 in 8 places in `plumbing_tests.rs` and 1 in `settings_tests.rs`. The implementer found all 9, so no gate failed, but the diff carries 9 edits that are only the version number.
+
 ## Options to decide
 
 - **A.** Make `LATEST_VERSION` `pub(crate)` and assert it in every "migrated to the latest" test.

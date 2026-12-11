@@ -1,7 +1,7 @@
 # Remove the Quantifier lines that the trial showed do nothing
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -17,3 +17,11 @@ Remove trial groups G2 and G3 from the Quantifier prompt, as issue 73 defined th
 ## Done when
 
 The lines are gone, the cheapest `python build.py` step that covers the change passes, and the change merges with the owner's approval.
+
+## Answer
+
+Resolved 2026-12-10, merged to `main` as `36683cfe` (change `10b094a3`). The G2 and G3 lines are gone from `src/application/agents/quantifier/prompt.rs` and `data/prompt_presets/quantifier/default.json`. The shipped prompt now has the same text, byte for byte, as the G2+G3 version that issue 73 trialled. The full gate passed in the worktree.
+
+- **A database migration was needed (known).** The engine adds a built-in preset only when the database does not hold it, so migration step 37 in `src/adapters/driven/storage/utils/plumbing.rs` rewrites a stored Quantifier preset that still holds the whole old passage. A preset that someone edited keeps its text. The test starts from a literal copy of the old text of `main`.
+- **Limit (known).** A database that holds the text from before the "NPCs" to "Characters" rename keeps the old steps, because its text does not match the old passage.
+

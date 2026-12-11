@@ -13,7 +13,7 @@ The one wiki of this repo. An effort page under `efforts/` ties together the map
 
 - [Audits](audits.md): every audit from 2026-08-12 to 2026-12-05, the problems that several audits found, and the decisions and build work that waited on 2026-12-06.
 
-- [Harness calibration, 2026-12](harness-calibration-2026-12.md): what the post "Unhobbling agent harnesses" added to the agent-text audit, and the two studies it started: the yield of each after-build check (issue 72) and the rules in the engine's prompts (issue 73).
+- [Harness calibration, 2026-12](harness-calibration-2026-12.md): what the post "Unhobbling agent harnesses" added to the agent-text audit, and the two studies it started: the yield of each after-build check (issue 72) and the rules in the engine's prompts (issue 73). Its follow-ups went to the map Prompt evals on 2026-12-10, with the owner's rules for judging prose and for providers.
 
 ## Incidents
 

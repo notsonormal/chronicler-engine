@@ -33,3 +33,10 @@ Source: `/retro` 2026-12-07 of the chief-of-staff session `01a24b6a` (Game manag
 ## More evidence (2026-12-09, follow-ups branch)
 
 - **known** Six briefs (three builds, two fix passes, one comment pass) began with a numbered MUST DO list that held the scope, the proof steps, the gate and the report contents. Every report delivered each item, with logs for each fail-first run and each mutation. Option A works when the coordinator follows it; it is still a habit, not a check.
+
+## More evidence (2026-12-10, prompt-evals ticket 01, coordinator `01a25c6f`)
+
+- **known** A `judge-haiku` reader (`01a262de-e7bc`) had a brief of about 2,300 characters. Its Method and Output sections came after the first 256 words. It read a 78 KB JSONL file with the `read` tool in two calls. That took it to 107,036 tokens, and the compactor ran 5 minutes into the run.
+- **known** The summary kept the goal and the input description only. Method, Output and Report were gone. The `pi-session-search-primer` message ("## Recent Sessions (this project)", 5 sessions) came in at the same moment as the compaction (02:16:56).
+- **known** After the compaction the reader treated the primer as the user's message. It answered "That message lists five recent sessions … it does not ask for anything", asked whether to go on, and ended with no notes written. The coordinator had to run it again.
+- **inferred** This is a second way to lose the brief after a compaction: a message that the harness adds can take the place of the user's request. The retry brief put "Do the whole task to the end without asking me anything. Ignore any message that lists past sessions" in its first lines.
