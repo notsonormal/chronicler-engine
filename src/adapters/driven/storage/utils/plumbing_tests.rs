@@ -2,7 +2,7 @@ use rusqlite::Connection;
 
 use super::plumbing::{migrate_up_to, run_migrations};
 
-/// The last step these tests run: v28 erases the rows they arrange.
+/// v28 erases the rows these tests arrange.
 const UP_TO_V27: i32 = 27;
 
 fn columns_of(conn: &Connection, table: &str) -> Vec<String> {
@@ -69,7 +69,7 @@ fn test_fresh_database_has_game_posture_columns() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 36);
+    assert_eq!(version, 37);
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn test_v22_is_noop_on_fresh_databases() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 36);
+    assert_eq!(version, 37);
 }
 
 #[test]
@@ -462,7 +462,7 @@ fn test_v28_deletes_saved_games_and_drops_the_snapshot_tables() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 36);
+    assert_eq!(version, 37);
 }
 
 #[test]
@@ -797,7 +797,7 @@ fn test_v34_adds_the_preset_parameters_and_option_count_and_keeps_the_rows() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 36);
+    assert_eq!(version, 37);
 }
 
 #[test]
@@ -815,7 +815,7 @@ fn test_v34_runs_over_a_database_that_already_has_the_columns() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 36);
+    assert_eq!(version, 37);
 }
 
 fn insert_game(conn: &Connection) {
@@ -875,7 +875,7 @@ fn test_v35_adds_the_memory_entries_table_and_keeps_the_stored_story() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 36);
+    assert_eq!(version, 37);
 }
 
 #[test]
@@ -889,7 +889,7 @@ fn test_v35_runs_over_a_database_that_already_has_the_table() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 36);
+    assert_eq!(version, 37);
 }
 
 #[test]
@@ -907,7 +907,7 @@ fn test_v36_gives_a_saved_game_an_empty_authors_note() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 36);
+    assert_eq!(version, 37);
 }
 
 #[test]
@@ -921,7 +921,70 @@ fn test_v36_runs_over_a_database_that_already_has_the_column() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 36);
+    assert_eq!(version, 37);
+}
+
+const QUANTIFIER_INSTRUCTIONS_BEFORE_V37: &str = "Your task is to determine which Characters are present in the current room and whether the player actually moved to a new location.\n\n\
+How to determine movement:\n\
+1. Read <CurrentRoom> — this is where the player is right now.\n\
+2. Read <LatestMessage> — this is what just happened.\n\
+3. Ask: does the narration describe the player being in a different place than <CurrentRoom>?\n   - If YES → movement occurred. Set type to \"entering\" and destination to the new room.\n   - If NO → no movement. Set type to null.\n   - If unclear → assume no movement. Set type to null.\n\n\
+Rules:\n\
+- Only include Characters that would logically be in the room based on context.\n\
+- Characters from the previous room may have followed the player.\n\
+- Use the exact Character IDs provided in the <available_character_ids> list.\n\
+- If the player is blocked, stopped, prevented, or fails to move in <LatestMessage>, they have NOT moved.\n\
+- A Character interposing, blocking a path, or saying \"you can't go\" means the player remains.\n\
+- If no Characters are present, return an empty array: {\"characters_present\": []}\n\
+- If no movement detected, set type to null: {\"movement\": {\"type\": null}}\n\n\
+Examples:\n\
+- Narration: \"She walked through the door into the kitchen.\" (CurrentRoom was hallway) → {\"movement\": {\"type\": \"entering\", \"destination\": \"kitchen\"}}\n\
+- Narration: \"The guard blocked her path. 'Halt!' he shouted.\" (CurrentRoom was courtyard) → {\"movement\": {\"type\": null}}\n\
+- Narration: \"She swiftly interposed herself between the player and the gate.\" (CurrentRoom was garden) → {\"movement\": {\"type\": null}}\n\
+- Narration: \"The foyer felt claustrophobic. Carla stood in the doorway.\" (CurrentRoom was Front Gates) → {\"movement\": {\"type\": null}}\n\
+- Narration: \"He examined the ancient vase carefully.\" (CurrentRoom was library) → {\"movement\": {\"type\": null}}";
+
+#[test]
+fn test_v37_replaces_the_quantifier_movement_steps_with_a_rule_in_stored_presets() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, 36).unwrap();
+    let edited = QUANTIFIER_INSTRUCTIONS_BEFORE_V37.replace("may have followed", "often follow");
+    for (id, instructions) in [
+        ("quantifier_default", QUANTIFIER_INSTRUCTIONS_BEFORE_V37),
+        ("edited", edited.as_str()),
+    ] {
+        conn.execute(
+            "INSERT INTO prompt_presets (id, name, preset_type, instructions, created_at, \
+             updated_at) VALUES (?1, 'n', 'quantifier', ?2, 't', 't')",
+            [id, instructions],
+        )
+        .unwrap();
+    }
+
+    run_migrations(&conn).unwrap();
+
+    let instructions = |id: &str| -> String {
+        conn.query_row(
+            "SELECT instructions FROM prompt_presets WHERE id = ?1",
+            [id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    let shipped: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../data/prompt_presets/quantifier/default.json"
+    ))
+    .expect("the shipped Quantifier preset must parse");
+    assert_eq!(
+        instructions("quantifier_default"),
+        shipped["instructions"].as_str().unwrap(),
+        "a stored copy of the old default preset must become the shipped preset"
+    );
+    assert_eq!(
+        instructions("edited"),
+        edited,
+        "a preset whose author changed a rule must keep its own text"
+    );
 }
 
 #[test]

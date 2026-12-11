@@ -20,9 +20,8 @@ Your task is to determine which Characters are present in the current room.
 Respond ONLY with a JSON object in this exact format:
 {"characters_present": ["id1", "id2"]}
 
-How to determine movement:
-1. Read <CurrentRoom> — this is where the player is right now.
-2. Read <LatestMessage> — this is what just happened.
+Rules:
+- If it is unclear, the player has not moved.
 "#;
 
     let context = QuantifierPromptContext {
@@ -45,9 +44,9 @@ How to determine movement:
     assert!(system.contains("characters_present"));
     assert!(system.contains("carla"));
     assert!(system.contains("gabriella"));
-    assert!(system.contains("How to determine movement"));
-    assert!(system.contains("Read <CurrentRoom>"));
-    assert!(system.contains("Read <LatestMessage>"));
+    assert!(system.contains("Rules:"));
+    assert!(system.contains("If it is unclear, the player has not moved"));
+    assert!(user.contains("Base your decision on what happens in <LatestMessage>"));
     assert!(user.contains("Entrance Hall"));
     assert!(user.contains("Carla"));
     assert!(user.contains("Hero"));

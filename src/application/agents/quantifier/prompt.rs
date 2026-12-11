@@ -67,14 +67,7 @@ impl<'a> QuantifierPromptBuilder<'a> {
         ));
 
         prompt.push_str(
-            r#"Based on the context above, determine:
-- Which Characters are present in the current room
-- Whether the player actually entered, left, or remained in place
-
-IMPORTANT: Base your decision ONLY on what happens in <LatestMessage>, not on what the player attempted in <RecentHistory>.
-
-Respond ONLY with the JSON format specified in the system instructions.
-"#,
+            "Base your decision on what happens in <LatestMessage>, not on what the player attempted in <RecentHistory>.\n",
         );
 
         prompt
