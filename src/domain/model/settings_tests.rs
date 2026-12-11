@@ -253,7 +253,7 @@ fn settings_schema_reasoning_effort_enum_lists_every_effort() {
 }
 
 #[test]
-fn seed_settings_turn_reasoning_off_for_every_deepseek_flash() {
+fn seed_settings_give_low_reasoning_to_every_deepseek_flash() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/data/settings.json");
     let settings: AppSettings =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -268,7 +268,7 @@ fn seed_settings_turn_reasoning_off_for_every_deepseek_flash() {
         "the seed lists DeepSeek Flash on OpenRouter and on OpenCode Go"
     );
     for connection in flash {
-        assert_eq!(connection.reasoning_effort, Some(ReasoningEffort::Off));
+        assert_eq!(connection.reasoning_effort, Some(ReasoningEffort::Low));
     }
 }
 

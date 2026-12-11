@@ -34,7 +34,7 @@
       "provider": "OpenRouter",
       "model": "deepseek/deepseek-v4-flash",
       "single_user_message": false,
-      "reasoning_effort": "none"
+      "reasoning_effort": "low"
     },
     {
       "id": "opencode-go-deepseek-v4.1-flash",
@@ -43,7 +43,7 @@
       "model": "deepseek-v4.1-flash",
       "single_user_message": false,
       "max_context_tokens": 1000000,
-      "reasoning_effort": "none"
+      "reasoning_effort": "low"
     },
     {
       "id": "ollama-gemma-4-26B",
