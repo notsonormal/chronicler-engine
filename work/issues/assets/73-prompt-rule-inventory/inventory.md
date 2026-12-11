@@ -1,6 +1,6 @@
 # Inventory of the rules in the engine's prompts
 
-Step 1 of [issue 73](../../in-progress/73-task-inventory-the-rules-in-the-engine-prompts.md). Read-only inventory; it recommends nothing.
+Step 1 of [issue 73](../../closed/73-task-inventory-the-rules-in-the-engine-prompts.md). Read-only inventory; it recommends nothing.
 
 - **HEAD:** `a4b4dc5c8051cbb3e6fab52858b6cf30817445ac` (2026-12-09, "docs(work): close the Game management map; file issue 70").
 - **Written:** 2026-12-10.

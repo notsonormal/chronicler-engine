@@ -30,3 +30,7 @@ The owner's words: he does not have a sure idea of what the different combinatio
 
 - One Autoplay run is one draw, and a bad first turn steers the whole run. A preset change needs about 10 samples per version, with the scoring fixed before reading the outputs.
 - The raw outputs of the 2026-12-07 trials are lost: they were in a scratch folder of a worktree that was removed. The counts above come from the chat.
+
+## Comments
+
+- 2026-12-10, closed: moved to the map [Prompt evals](../../wayfinder-maps/prompt-evals/map.md). Questions 1 and 2 are [Write what good output looks like for each call and voice](../../wayfinder-maps/prompt-evals/issues/06-good-output-per-call-and-voice.md); question 3 is [Decide what the eval loop must do](../../wayfinder-maps/prompt-evals/issues/03-eval-loop-design.md). This file keeps the evidence of the known faults.

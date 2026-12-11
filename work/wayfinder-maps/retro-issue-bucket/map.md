@@ -68,6 +68,8 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **149 — the probe start recipe works in a sub-agent (2026-12-06).** Option B. `chronicler-ui-investigator` starts the server with a plain background command, alone in its call, with no `nohup`. The skill keeps "use the real Connections": the owner sees no need for a free test Connection, because the default Connection serves a probe; the mock in that session came only from a brief that asked to save turns.
 - **121 — the verify-gate warning has a short path (2026-12-06).** Option C. The warning and `verify-gate/SKILL.md` say: when the model describes nothing the change touches, run `record --function NAME` and state the judgement in the report, because `check.py` proves nothing when the model did not change.
 
+- **157 — moved out (2026-12-10).** The replay question moved to the [`prompt-evals`](../prompt-evals/map.md) map, ticket [Decide what the eval loop must do](../prompt-evals/issues/03-eval-loop-design.md), which holds its options. The file is deleted.
+
 ## Won't do
 
 <!-- one line per dropped finding: the symptom, so a new finding can be matched, and the reason -->
@@ -179,7 +181,6 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [151 — A screenshot of a native confirm dialog hangs, and the browser notes do not say so](./issues/151-native-confirm-dialog-blocks-the-shot.md)
 - [152 — A look prototype assumed a structure that no ticket had decided, and a whole build was undone](./issues/152-look-prototype-assumed-an-undecided-structure.md)
 - [156 — A comment edit in the gate model makes every diagram stale, and the rewrite takes minutes](./issues/156-comment-edit-in-the-gate-model-stales-every-diagram.md)
-- [157 — No script replays a stored LLM call with a prompt change, so each prompt trial writes its own](./issues/157-no-script-replays-a-stored-call-with-a-prompt-change.md)
 - [158 — A migration bumps the schema version in ten test literals, and a missed one fails only in the gate](./issues/158-a-migration-bumps-the-schema-version-in-ten-test-literals.md)
 - [159 — The document review reads a moving tree and a two-dot diff, so it reports work that is not in the change](./issues/159-document-review-reads-a-moving-tree.md)
 - [160 — A stub scenario started from a state the engine cannot produce, so it did not test the bug](./issues/160-a-stub-scenario-starts-from-a-state-the-engine-cannot-make.md)
