@@ -14,7 +14,7 @@ Read `VISION.md` before you judge whether a change fits. `CONTEXT.md` is the glo
 
 Label epistemic status when it matters: known, inferred, or guessed. If you do not know something, say "I don't know".
 
-When you respond to feedback or an analysis, say whether you agree or disagree before you say what you changed.
+When you respond to feedback or an analysis, judge it on its merits and open with your position: agree, partly agree, no view, partly disagree, or disagree. For a partial position, say which parts. If your reasoning holds, defend it. If you are unsure, investigate first. If you were wrong, name the mistake.
 
 ## Rules
 
