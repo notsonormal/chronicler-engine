@@ -69,7 +69,7 @@ fn test_fresh_database_has_game_posture_columns() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 37);
+    assert_eq!(version, 38);
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn test_v22_is_noop_on_fresh_databases() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 37);
+    assert_eq!(version, 38);
 }
 
 #[test]
@@ -462,7 +462,7 @@ fn test_v28_deletes_saved_games_and_drops_the_snapshot_tables() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 37);
+    assert_eq!(version, 38);
 }
 
 #[test]
@@ -797,7 +797,7 @@ fn test_v34_adds_the_preset_parameters_and_option_count_and_keeps_the_rows() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 37);
+    assert_eq!(version, 38);
 }
 
 #[test]
@@ -815,7 +815,7 @@ fn test_v34_runs_over_a_database_that_already_has_the_columns() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 37);
+    assert_eq!(version, 38);
 }
 
 fn insert_game(conn: &Connection) {
@@ -875,7 +875,7 @@ fn test_v35_adds_the_memory_entries_table_and_keeps_the_stored_story() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 37);
+    assert_eq!(version, 38);
 }
 
 #[test]
@@ -889,7 +889,7 @@ fn test_v35_runs_over_a_database_that_already_has_the_table() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 37);
+    assert_eq!(version, 38);
 }
 
 #[test]
@@ -907,7 +907,7 @@ fn test_v36_gives_a_saved_game_an_empty_authors_note() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 37);
+    assert_eq!(version, 38);
 }
 
 #[test]
@@ -921,7 +921,7 @@ fn test_v36_runs_over_a_database_that_already_has_the_column() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 37);
+    assert_eq!(version, 38);
 }
 
 const QUANTIFIER_INSTRUCTIONS_BEFORE_V37: &str = "Your task is to determine which Characters are present in the current room and whether the player actually moved to a new location.\n\n\
@@ -985,6 +985,68 @@ fn test_v37_replaces_the_quantifier_movement_steps_with_a_rule_in_stored_presets
         edited,
         "a preset whose author changed a rule must keep its own text"
     );
+}
+
+fn insert_llm_message(conn: &Connection) {
+    conn.execute(
+        "INSERT INTO llm_messages (agent_name, backend_name, model_name, system_prompt, \
+         user_prompt, raw_request_json, raw_response_json, parsed_response, created_at) \
+         VALUES ('narrator', 'b', 'm', '', '', '{}', '{}', 'text', '2026-12-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+}
+
+#[test]
+fn test_v38_gives_a_stored_llm_message_no_game() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, 37).unwrap();
+    insert_game(&conn);
+    insert_llm_message(&conn);
+
+    run_migrations(&conn).unwrap();
+
+    let game: Option<i64> = conn
+        .query_row("SELECT game_id FROM llm_messages", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(game, None, "nothing records which Game made an older row");
+    let version: i32 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 38);
+}
+
+#[test]
+fn test_v38_game_column_deletes_the_rows_of_a_deleted_game() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.pragma_update(None, "foreign_keys", true).unwrap();
+    migrate_up_to(&conn, 37).unwrap();
+    insert_game(&conn);
+    insert_llm_message(&conn);
+    run_migrations(&conn).unwrap();
+    conn.execute("UPDATE llm_messages SET game_id = 1", [])
+        .unwrap();
+
+    conn.execute("DELETE FROM games WHERE id = 1", []).unwrap();
+
+    let rows: i64 = conn
+        .query_row("SELECT COUNT(*) FROM llm_messages", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(rows, 0, "the delete of a Game takes its LLM messages");
+}
+
+#[test]
+fn test_v38_runs_over_a_database_that_already_has_the_column() {
+    let conn = Connection::open_in_memory().unwrap();
+    run_migrations(&conn).unwrap();
+    conn.pragma_update(None, "user_version", 37).unwrap();
+
+    run_migrations(&conn).unwrap();
+
+    let version: i32 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 38);
 }
 
 #[test]

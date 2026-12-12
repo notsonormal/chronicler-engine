@@ -16,6 +16,7 @@ fn row(system_prompt: &str, user_prompt: &str, raw_request_json: &str) -> LlmMes
         parsed_response: String::new(),
         error_message: None,
         created_at: Utc::now(),
+        game: None,
     }
 }
 

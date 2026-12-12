@@ -3,6 +3,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::domain::model::game::GameId;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -18,6 +19,9 @@ pub struct LlmMessage {
     pub parsed_response: String,
     pub error_message: Option<String>,
     pub created_at: DateTime<Utc>,
+    /// `None` for a call made outside a Game, for a call that ended after its Game was
+    /// deleted, and for a row older than the Game column.
+    pub game: Option<GameId>,
 }
 
 impl LlmMessage {

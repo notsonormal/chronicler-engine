@@ -57,7 +57,7 @@ Drop content that solves no reader problem in this table. Split content that mix
 
 Draw one diagram per cluster, not one diagram for everything. Use a `flowchart` for relationships and for runtime flows.
 
-A relationships diagram earns its place where the aggregate structure is not clear from the source. Boxes are tables or components, and edges are relationships. Put the cardinality in the edge label (`"1 → ∞, cascades"`). Draw a non-FK invariant as a dashed edge with a prose label (`-.->|"optional, not FK"|`), for example `games.world_key → worlds.key`, which is deliberately not a SQL FK. Split the diagrams by logical cluster (game state, world catalogue, standalone), and state the cross-cluster relationships in prose below them.
+A relationships diagram earns its place where the aggregate structure is not clear from the source. Boxes are tables or components, and edges are relationships. Put the cardinality in the edge label (`"1 → ∞, cascades"`). Draw a non-FK invariant as a dashed edge with a prose label (`-.->|"optional, not FK"|`), for example `games.world_key → worlds.key`, which is deliberately not a SQL FK. Split the diagrams by logical cluster (game state, world catalogue, engine-wide), and state the cross-cluster relationships in prose below them.
 
 ### Mode-specific notes
 

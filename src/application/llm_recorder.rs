@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
 use crate::application::prompting::sanitize::{sanitize_llm_output, sanitize_prompt};
+use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::prompt_part::PromptPart;
@@ -110,6 +111,7 @@ impl LlmCallRecorder {
                     provider.model(),
                     raw_request_json,
                     &error,
+                    settings.game,
                 );
                 if let Err(save_error) = (*self.save_fn)(&failure) {
                     tracing::warn!(
@@ -123,7 +125,7 @@ impl LlmCallRecorder {
         result.text = sanitize_llm_output(&result.text);
         let verdict = judge(&result);
 
-        let mut message = result.to_message();
+        let mut message = result.to_message(settings.game);
         message.error_message = verdict.as_ref().err().map(EngineError::llm_error_string);
         (*self.save_fn)(&message)?;
 
@@ -136,6 +138,7 @@ impl LlmCallRecorder {
         model_name: &str,
         raw_request_json: String,
         error: &EngineError,
+        game: Option<GameId>,
     ) -> LlmMessage {
         let raw_response_json = error.raw_response_body().unwrap_or_default().to_string();
         LlmMessage {
@@ -150,6 +153,7 @@ impl LlmCallRecorder {
             parsed_response: String::new(),
             error_message: Some(error.llm_error_string()),
             created_at: chrono::Utc::now(),
+            game,
         }
     }
 }

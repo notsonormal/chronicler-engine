@@ -3,6 +3,7 @@
 use chrono::{DateTime, Utc};
 
 use crate::error::EngineError;
+use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::adapters::driven::storage::models::llm_message::DbLlmMessage;
 
@@ -28,6 +29,7 @@ impl TryFrom<&DbLlmMessage> for LlmMessage {
             parsed_response: db.parsed_response.clone(),
             error_message: db.error_message.clone(),
             created_at,
+            game: db.game_id.map(|id| GameId(id as u64)),
         })
     }
 }
@@ -46,6 +48,7 @@ impl From<&LlmMessage> for DbLlmMessage {
             parsed_response: msg.parsed_response.clone(),
             error_message: msg.error_message.clone(),
             created_at: msg.created_at.to_rfc3339(),
+            game_id: msg.game.map(|game| game.0 as i64),
         }
     }
 }

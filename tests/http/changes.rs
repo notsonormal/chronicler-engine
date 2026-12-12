@@ -245,22 +245,28 @@ async fn test_a_read_moves_no_number() {
 
 // [docs/specs/changes.md] SCENARIO: 43.4
 #[tokio::test]
-async fn test_a_save_of_a_game_moves_the_games_list_only() {
+async fn test_a_save_of_a_game_moves_the_games_list_and_a_delete_the_llm_messages() {
     for row in ["active settings", "second settings", "delete"] {
         let (app, state, _storage, second) = two_game_app();
         let active = active_game_of(&state).0;
-        let (uri, body) = match row {
+        let (uri, body, moves): (String, String, &[&str]) = match row {
             "active settings" => (
                 format!("/games/{active}/settings"),
                 rename_body(&state, active, "Renamed"),
+                &["games"],
             ),
             "second settings" => (
                 format!("/games/{second}/settings"),
                 rename_body(&state, second, "Renamed"),
+                &["games"],
             ),
-            _ => (format!("/games/{second}/delete"), String::new()),
+            _ => (
+                format!("/games/{second}/delete"),
+                String::new(),
+                &["games", "llm"],
+            ),
         };
-        assert_save_moves(&app, &uri, &body, &["games"], row).await;
+        assert_save_moves(&app, &uri, &body, moves, row).await;
     }
 }
 
@@ -283,7 +289,7 @@ async fn test_a_new_a_switched_and_a_reset_game_change_the_active_game() {
                 &["games"],
             ),
             "switch" => (format!("/games/{second}/switch"), String::new(), &["games"]),
-            "reset" => ("/reset".to_string(), String::new(), &["games"]),
+            "reset" => ("/reset".to_string(), String::new(), &["games", "llm"]),
             _ => (format!("/games/{}/switch", first.0), String::new(), &[]),
         };
 

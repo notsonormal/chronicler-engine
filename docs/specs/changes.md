@@ -26,7 +26,7 @@ What raises each number:
 | `worlds` | A new, an edited or a removed World. |
 | `settings` | A save of the settings: a Connection, a Role, the text check, or an active prompt preset. |
 | `presets` | A new, an edited or a removed prompt preset. |
-| `llm` | A new LLM message. |
+| `llm` | A new LLM message, or a removed Game. A reset removes the old Game, so a reset raises it too. |
 
 The `revision` goes up with every raise of a number, and by nothing else. A read, and a save that commits nothing, leave it as it was. A new server process starts its count again, so a client compares the `revision` together with the `server` id.
 
@@ -77,7 +77,7 @@ Then each response status is 200
 And no number of GET /changes moved after any of them
 ```
 
-#### Scenario 43.4: A save of a Game moves the Games list only
+#### Scenario 43.4: A save of a Game moves the Games list, and a delete of a Game also moves the LLM messages
 
 ```gherkin
 Given two Games, the first one active
@@ -85,7 +85,7 @@ When the client saves one of these, each on a fresh server:
 | Save                                              | Numbers that move |
 | POST /games/:id/settings of the active Game      | games             |
 | POST /games/:id/settings of the second Game      | games             |
-| POST /games/:id/delete of the second Game         | games             |
+| POST /games/:id/delete of the second Game         | games, llm        |
 Then the response status is 200
 And exactly the numbers of its row moved
 ```
@@ -98,7 +98,7 @@ When the client saves one of these, each on a fresh server:
 | Save                                       | `game`          | Numbers that move |
 | POST /games                                | the new Game    | games             |
 | POST /games/:id/switch to the second Game | the second Game | games             |
-| POST /reset                                | the new Game    | games             |
+| POST /reset                                | the new Game    | games, llm        |
 | POST /games/:id/switch to the active Game | the first Game  |                   |
 Then the response status is 200
 And the `game` of the answer is as its row says

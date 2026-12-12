@@ -171,6 +171,7 @@ fn canned_llm_messages(count: usize) -> Vec<LlmMessage> {
             parsed_response: "canned narration".to_string(),
             error_message: None,
             created_at: Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, id as u32).unwrap(),
+            game: None,
         })
         .collect()
 }

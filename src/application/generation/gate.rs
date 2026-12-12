@@ -498,7 +498,6 @@ impl GameWriter {
         });
     }
 
-    /// An Autoplay run that holds the Game refuses the write.
     pub fn save_game_settings(
         &self,
         game: GameId,
@@ -609,7 +608,10 @@ impl GameWriter {
         self.hold(|holders, opener| {
             let new_id = self.create_in_tx(new, &opening, opener)?;
             holders.remove(&old);
-            opener.open(old, |tx| tx.delete_game())?;
+            opener.open(old, |tx| {
+                tx.give_llm_messages_to(new_id)?;
+                tx.delete_game()
+            })?;
             Ok(new_id)
         })
         .inspect(|_| self.storage.changes().forget_game(old))

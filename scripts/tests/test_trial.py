@@ -129,8 +129,15 @@ def engine_tables(source=None):
     return tables
 
 
-def make_db():
+def make_db(game_column=True):
+    """`game_column=False` makes the DB of an engine before the Game column of LLM messages."""
     tables = engine_tables()
+    if not game_column:
+        tables["llm_messages"] = [
+            column
+            for column in tables["llm_messages"]
+            if column.split()[0] != "game_id"
+        ]
     conn = sqlite3.connect(":memory:")
     for table in READ_TABLES:
         definitions = ",\n            ".join(tables[table])
@@ -184,6 +191,16 @@ def insert_entry(conn, game_id, message_type, text="text"):
     )
 
 
+def create_game_2(conn):
+    """The Game of a trial: `make_db` seeds Game 1, so the trial's Game takes the next id."""
+    conn.execute(
+        """insert into games (world_name, world_key, name, display_name,
+                              created_at, updated_at)
+           values ('Redmist', 'redmist_estate', 'Trial 2', 'Redmist 2',
+                   '2026-10-31T00:00:01Z', '2026-10-31T00:00:01Z')"""
+    )
+
+
 class RecordingServer:
     def __init__(self, conn, refuse=None):
         self.conn = conn
@@ -195,12 +212,7 @@ class RecordingServer:
         if path in self.refuse:
             return self.refuse[path]
         if path == "/games":
-            self.conn.execute(
-                """insert into games (world_name, world_key, name, display_name,
-                                      created_at, updated_at)
-                   values ('Redmist', 'redmist_estate', 'Trial 2', 'Redmist 2',
-                           '2026-10-31T00:00:01Z', '2026-10-31T00:00:01Z')"""
-            )
+            create_game_2(self.conn)
         return 200, ""
 
 
@@ -472,6 +484,17 @@ class RunRefusalTests(unittest.TestCase):
             self.assertEqual(server.requests, [])
             self.assertFalse((Path(directory) / "pack").exists())
 
+    def test_a_db_without_the_game_column_is_refused_before_any_request(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "probe.db"
+            db_path.write_bytes(b"")
+            conn = make_db(game_column=False)
+            arguments = self.run_arguments(directory, db_path)
+            server = RecordingServer(conn)
+            with self.assertRaisesRegex(trial.TrialError, "no Game column"):
+                trial.cmd_run(arguments, transport=server, connect=lambda path: conn)
+            self.assertEqual(server.requests, [])
+
 
 class CyclesPlayedTests(unittest.TestCase):
     def cycles_for(self, message_types):
@@ -736,7 +759,10 @@ class FakeClock:
         return trial.Clock(self.sleep, self.now)
 
 
-def add_call(conn, agent_name, finish="stop", error=None, prompt=100, completion=50):
+def add_call(
+    conn, agent_name, finish="stop", error=None, prompt=100, completion=50, game_id=2
+):
+    """The trial's Game is 2, the Game that `create_game_2` seeds."""
     raw = json.dumps(
         {
             "provider": "OpenCodeGo",
@@ -748,10 +774,10 @@ def add_call(conn, agent_name, finish="stop", error=None, prompt=100, completion
         """insert into llm_messages (agent_name, backend_name, model_name,
                                      system_prompt, user_prompt, raw_request_json,
                                      raw_response_json, parsed_response, error_message,
-                                     created_at)
+                                     created_at, game_id)
            values (?, 'OpenCodeGo', 'model', '', '', '{}', ?, '', ?,
-                   '2026-10-31T00:00:00Z')""",
-        (agent_name, raw, error),
+                   '2026-10-31T00:00:00Z', ?)""",
+        (agent_name, raw, error, game_id),
     )
 
 
@@ -988,13 +1014,155 @@ class PlayTrialTests(unittest.TestCase):
         trial.cmd_compare(argparse.Namespace(packs=[str(pack)], out=str(compare)))
         self.assertIn("| Cycles played | 2 |", compare.read_text(encoding="utf-8"))
 
-    def test_the_pack_says_that_the_token_count_covers_every_call_of_the_server(self):
-        _, _, pack = self.play([lambda c: play_cycles(c, 5)])
+    def test_the_trial_copies_only_the_calls_of_its_own_game(self):
+        def cycles_beside_another_game(conn):
+            play_cycles(conn, 5)
+            add_call(conn, "narrator", prompt=7_000, game_id=1)
 
+        _, run, pack = self.play([cycles_beside_another_game])
+
+        calls = [
+            json.loads(line)
+            for line in (pack / "calls.jsonl").read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual({call["game_id"] for call in calls}, {2})
+        self.assertEqual(len(calls), 10)
+        self.assertEqual(run["tokens_total"], 10 * 150)
         self.assertIn(
-            "covers every model call that the server made during the trial",
+            "The count covers the calls of the trial's Game only.",
             (pack / "pack.md").read_text(encoding="utf-8"),
         )
+
+    def test_a_pack_without_the_calls_of_game_field_still_loads_and_exports(self):
+        _, _, pack = self.play([lambda c: play_cycles(c, 5)])
+
+        built = trial.export_pack(pack)
+
+        self.assertNotIn(
+            "calls_of_game", built.run, "no pack writes the field any more"
+        )
+        self.assertEqual(built.run["cycles_played"], 5)
+
+
+class RebuildTests(unittest.TestCase):
+    """A pack whose client died: its `setup.json` and part of `calls.jsonl`, and the DB."""
+
+    def db(self):
+        conn = make_db()
+        self.addCleanup(conn.close)
+        create_game_2(conn)
+        play_cycles(conn, 2)
+        return conn
+
+    def pack(self, conn, live_calls):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        setup = trial.load_setup(write_setup(directory.name, cycles=5))
+        pack = Path(directory.name) / "trial-1"
+        pack.mkdir()
+        (pack / "setup.json").write_text(
+            json.dumps(trial.setup_snapshot(conn, setup, 2)), encoding="utf-8"
+        )
+        (pack / "calls.jsonl").write_text(
+            "".join(json.dumps(call) + "\n" for call in live_calls),
+            encoding="utf-8",
+        )
+        return pack
+
+    def stored_calls(self, conn):
+        return trial.rows(
+            conn, "select * from llm_messages where game_id = 2 order by id"
+        )
+
+    def call_ids(self, pack):
+        return [
+            json.loads(line)["id"]
+            for line in (pack / "calls.jsonl").read_text(encoding="utf-8").splitlines()
+        ]
+
+    def test_a_pack_whose_client_died_rebuilds_from_the_database_and_exports(self):
+        conn = self.db()
+        stored = self.stored_calls(conn)
+        conn.execute("delete from llm_messages where id = ?", (stored[0]["id"],))
+        pack = self.pack(conn, stored[:1])
+
+        built = trial.rebuild(conn, pack)
+
+        self.assertEqual(
+            [call["id"] for call in built.calls],
+            [1, 2, 3, 4],
+            "the stored rows and the live copy of calls.jsonl, merged by id",
+        )
+        self.assertEqual(built.run["cycles_played"], 2)
+        self.assertEqual(len(built.story), 4, "the story comes from the database")
+        self.assertEqual(built.run["tokens_total"], 4 * 150)
+        self.assertEqual(built.run["budget"], 5)
+        self.assertEqual(built.run["token_limit"], 6_000_000)
+        self.assertEqual(built.run["restart_limit"], 5)
+        self.assertEqual(built.run["stop"]["reason"], "client_died")
+        self.assertIsNone(built.run["restarts"])
+        self.assertIsNone(built.run["seconds"])
+        for name in ("story.json", "run.json", "pack.md", "summary.json"):
+            self.assertTrue((pack / name).is_file(), name)
+        compare = pack.parent / "compare.md"
+        trial.cmd_compare(argparse.Namespace(packs=[str(pack)], out=str(compare)))
+        self.assertIn(
+            "| Wall time (s) | unknown |", compare.read_text(encoding="utf-8")
+        )
+
+    def test_the_rebuilt_pack_says_which_fields_it_could_not_know(self):
+        conn = self.db()
+        pack = self.pack(conn, [])
+
+        trial.rebuild(conn, pack)
+
+        report = (pack / "pack.md").read_text(encoding="utf-8")
+        self.assertIn("the client of the trial died", report)
+        self.assertIn("cannot know these fields, so they are null", report)
+        self.assertIn("the start time", report)
+        self.assertIn("Restarts: unknown.", report)
+        self.assertIn("Wall time: unknown.", report)
+
+    def test_rebuild_twice_writes_the_same_files(self):
+        conn = self.db()
+        pack = self.pack(conn, self.stored_calls(conn)[:1])
+        written = ("calls.jsonl", "story.json", "run.json", "pack.md", "summary.json")
+
+        def files():
+            return {name: (pack / name).read_text(encoding="utf-8") for name in written}
+
+        trial.rebuild(conn, pack)
+        first = files()
+
+        trial.rebuild(conn, pack)
+
+        self.assertEqual(files(), first)
+
+    def test_rebuild_refuses_a_db_without_the_game_column(self):
+        conn = make_db(game_column=False)
+        self.addCleanup(conn.close)
+        create_game_2(conn)
+        pack = self.pack(conn, [{"id": 1, "game_id": 2}])
+
+        with self.assertRaisesRegex(trial.TrialError, "no Game column"):
+            trial.rebuild(conn, pack)
+        self.assertEqual(self.call_ids(pack), [1], "the live copy stays as it was")
+
+    def test_rebuild_command_reads_the_db_file(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        db_path = Path(directory.name) / "probe.db"
+        conn = self.db()
+        conn.commit()
+        with contextlib.closing(sqlite3.connect(str(db_path))) as file_db:
+            conn.backup(file_db)
+        pack = self.pack(conn, [])
+
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            trial.cmd_rebuild(argparse.Namespace(pack=str(pack), db=str(db_path)))
+
+        self.assertIn("Rebuilt", printed.getvalue())
+        self.assertEqual(self.call_ids(pack), [1, 2, 3, 4])
 
 
 def stored_history_sizes(conn):

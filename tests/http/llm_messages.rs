@@ -5,11 +5,14 @@ use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::llm_message::LlmMessage;
-use chronicler_engine::test_support::{analysis_report, ScriptedModel};
+use chronicler_engine::test_support::{active_game_of, analysis_report, ScriptedModel};
 
-use crate::support::app_wiring::app_with_script;
-use crate::support::http_requests::{fetch_body, post_action, response_body, wait_settled, fetch_part};
+use crate::support::app_wiring::{app_with_script, two_game_app};
+use crate::support::http_requests::{
+    fetch_body, fetch_part, post_action, post_empty, response_body, wait_settled,
+};
 
 // [docs/specs/llm_messages.md] SCENARIO: 33.1
 #[tokio::test]
@@ -170,6 +173,7 @@ fn full_attempt(offset_secs: i64) -> LlmMessage {
         parsed_response: RESPONSE_MARKER.to_string(),
         error_message: None,
         created_at: Utc::now() + Duration::seconds(offset_secs),
+        game: None,
     }
 }
 
@@ -182,7 +186,6 @@ fn failed_attempt(offset_secs: i64) -> LlmMessage {
     }
 }
 
-/// The ids of the recorded attempts, oldest first.
 fn recorded_ids(state: &chronicler_engine::adapters::driving::http::AppState) -> Vec<i64> {
     state
         .game_view_query
@@ -370,4 +373,93 @@ async fn test_llm_message_record_shows_the_messages_of_the_payload_http() {
         "in order: {record}"
     );
     assert!(record.contains("Raw Request JSON"), "{record}");
+}
+
+fn attempt_of(game: GameId, offset_secs: i64) -> LlmMessage {
+    LlmMessage {
+        game: Some(game),
+        ..full_attempt(offset_secs)
+    }
+}
+
+fn card_of(id: i64) -> String {
+    format!(r#"id="llm-msg-{id}""#)
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 33.7
+#[tokio::test]
+async fn test_a_delete_of_a_game_removes_its_attempts_and_keeps_the_others_http() {
+    let (app, state, storage, other_id) = two_game_app();
+    let active = active_game_of(&state);
+    seed(
+        &storage,
+        &[attempt_of(GameId(other_id), -10), attempt_of(active, -5)],
+    );
+    let [deleted_attempt, kept_attempt] = recorded_ids(&state)[..] else {
+        panic!("two attempts are recorded");
+    };
+
+    let response = post_empty(&app, &format!("/games/{other_id}/delete")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let panel = fetch_part(&app, "llm-messages").await;
+    assert!(
+        panel.contains(&card_of(kept_attempt)),
+        "the attempt of the active Game stays: {panel}"
+    );
+    assert!(
+        !panel.contains(&card_of(deleted_attempt)),
+        "the attempt of the deleted Game goes with it: {panel}"
+    );
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 33.8
+#[tokio::test]
+async fn test_a_reset_keeps_the_attempts_of_the_old_game_and_gives_them_to_the_new_game_http() {
+    let (app, state, _storage) = app_with_script(ScriptedModel::new().turn("You look around."));
+    let first = active_game_of(&state);
+    let resp = post_action(&app, "look").await;
+    assert!(resp.status().is_success());
+    assert!(wait_settled(&state, 1000).await, "action should complete");
+    let ids = recorded_ids(&state);
+    assert!(!ids.is_empty(), "the action made model calls");
+
+    let resp = post_empty(&app, "/reset").await;
+    assert!(resp.status().is_success());
+
+    let reset = active_game_of(&state);
+    assert_ne!(reset, first, "a reset makes a new Game");
+    let panel = fetch_part(&app, "llm-messages").await;
+    for id in &ids {
+        assert!(
+            panel.contains(&card_of(*id)),
+            "the reset keeps attempt {id}: {panel}"
+        );
+    }
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 33.9
+#[tokio::test]
+async fn test_llm_messages_list_shows_only_the_50_newest_attempts_http() {
+    let (app, state, storage) = app_with_script(ScriptedModel::new());
+    let attempts: Vec<LlmMessage> = (0..60).map(|n| full_attempt(n - 60)).collect();
+    seed(&storage, &attempts);
+    let ids = state
+        .game_view_query
+        .list_latest_llm_messages(100)
+        .expect("list_latest_llm_messages should succeed")
+        .iter()
+        .map(|message| message.id)
+        .collect::<Vec<_>>();
+    assert_eq!(ids.len(), 60, "storage keeps all 60 attempts");
+
+    let panel = fetch_part(&app, "llm-messages").await;
+
+    let (oldest, newest) = ids.split_at(10);
+    for id in newest {
+        assert!(panel.contains(&card_of(*id)), "attempt {id} is shown");
+    }
+    for id in oldest {
+        assert!(!panel.contains(&card_of(*id)), "attempt {id} is not shown");
+    }
 }

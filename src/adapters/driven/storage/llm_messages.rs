@@ -3,11 +3,16 @@
 use crate::error::{DatabaseContext, EngineError};
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::adapters::driven::storage::models::llm_message::DbLlmMessage;
+use crate::domain::model::agent::Role;
 use crate::domain::model::llm_message::LlmMessage;
 
-/// How many LLM message rows a database keeps. A read of the whole retained
-/// window asks for this, and so sees every row retention left behind.
-pub const LLM_MESSAGE_RETENTION_LIMIT: usize = 50;
+/// How many LLM message rows a database keeps, over all Games. About four 100-Cycle
+/// Autoplay runs fit.
+pub const LLM_MESSAGE_RETENTION_LIMIT: usize = 1_000;
+
+const LLM_MESSAGE_COLUMNS: &str = "id, agent_name, backend_name, model_name, system_prompt, \
+     user_prompt, raw_request_json, raw_response_json, parsed_response, error_message, \
+     created_at, game_id";
 
 impl Storage {
     pub fn save_llm_message(&self, message: &LlmMessage) -> Result<(), EngineError> {
@@ -15,11 +20,15 @@ impl Storage {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let db_msg = DbLlmMessage::from(message);
+                // A call can end after a delete or a reset removed its Game. The row
+                // then keeps no Game instead of failing the foreign key.
                 conn.execute(
                     "INSERT INTO llm_messages
                      (agent_name, backend_name, model_name, system_prompt, user_prompt,
-                      raw_request_json, raw_response_json, parsed_response, error_message, created_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                      raw_request_json, raw_response_json, parsed_response, error_message,
+                      created_at, game_id)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
+                             (SELECT id FROM games WHERE id = ?11))",
                     rusqlite::params![
                         db_msg.agent_name,
                         db_msg.backend_name,
@@ -31,6 +40,7 @@ impl Storage {
                         db_msg.parsed_response,
                         db_msg.error_message,
                         db_msg.created_at,
+                        db_msg.game_id,
                     ],
                 )
                 .db_context("Failed to save LLM message")?;
@@ -54,55 +64,80 @@ impl Storage {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let mut stmt = conn
-                    .prepare(
-                        "SELECT id, agent_name, backend_name, model_name, system_prompt, user_prompt,
-                                raw_request_json, raw_response_json, parsed_response, error_message, created_at
-                         FROM llm_messages
-                         WHERE id = ?1",
-                    )
+                    .prepare(&format!(
+                        "SELECT {LLM_MESSAGE_COLUMNS} FROM llm_messages WHERE id = ?1"
+                    ))
                     .db_context("Failed to prepare the LLM message query")?;
-
-                let mut rows = stmt
-                    .query_map([id], DbLlmMessage::from_row)
-                    .db_context("Failed to query LLM message")?;
-
-                match rows.next() {
-                    Some(row) => {
-                        let db_msg = row.db_context("Failed to read LLM message row")?;
-                        Ok(Some(LlmMessage::try_from(&db_msg)?))
-                    }
-                    None => Ok(None),
-                }
+                Self::read_one_llm_message(&mut stmt, [id])
             }
         })
     }
 
-    pub fn list_latest_llm_messages(&self, limit: usize) -> Result<Vec<LlmMessage>, EngineError> {
-        self.with_backend_mut(StorageCall::ListLatestLlmMessages, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn
-                    .prepare(
-                        "SELECT id, agent_name, backend_name, model_name, system_prompt, user_prompt,
-                                raw_request_json, raw_response_json, parsed_response, error_message, created_at
-                         FROM llm_messages
-                         ORDER BY created_at DESC
-                         LIMIT ?1",
-                    )
-                    .db_context("Failed to prepare the LLM messages query")?;
-
-                let rows = stmt
-                    .query_map([limit as i64], DbLlmMessage::from_row)
-                    .db_context("Failed to query LLM messages")?;
-
-                let mut messages = Vec::new();
-                for row in rows {
-                    let db_msg = row.db_context("Failed to read LLM message row")?;
-                    messages.push(LlmMessage::try_from(&db_msg)?);
+    pub fn newest_llm_message_of_role(
+        &self,
+        role: Role,
+    ) -> Result<Option<LlmMessage>, EngineError> {
+        self.with_backend_mut(
+            StorageCall::NewestLlmMessageOfRole,
+            |backend| match backend {
+                Backend::Sqlite { pool } => {
+                    let conn = pool.conn();
+                    let mut stmt = conn
+                        .prepare(&format!(
+                            "SELECT {LLM_MESSAGE_COLUMNS} FROM llm_messages
+                         WHERE agent_name = ?1
+                         ORDER BY created_at DESC, id DESC
+                         LIMIT 1"
+                        ))
+                        .db_context("Failed to prepare the newest LLM message query")?;
+                    Self::read_one_llm_message(&mut stmt, [role.agent_name()])
                 }
-                messages.reverse();
-                Ok(messages)
-            }
-        })
+            },
+        )
+    }
+
+    pub fn list_latest_llm_messages(&self, limit: usize) -> Result<Vec<LlmMessage>, EngineError> {
+        self.with_backend_mut(
+            StorageCall::ListLatestLlmMessages,
+            |backend| match backend {
+                Backend::Sqlite { pool } => {
+                    let conn = pool.conn();
+                    let mut stmt = conn
+                        .prepare(&format!(
+                            "SELECT {LLM_MESSAGE_COLUMNS} FROM llm_messages
+                         ORDER BY created_at DESC
+                         LIMIT ?1"
+                        ))
+                        .db_context("Failed to prepare the LLM messages query")?;
+
+                    let mut messages = Self::read_llm_messages(&mut stmt, [limit as i64])?;
+                    messages.reverse();
+                    Ok(messages)
+                }
+            },
+        )
+    }
+
+    /// The reads that take one row bound their SQL to one, so its first item is that row.
+    fn read_one_llm_message(
+        stmt: &mut rusqlite::Statement<'_>,
+        params: impl rusqlite::Params,
+    ) -> Result<Option<LlmMessage>, EngineError> {
+        Ok(Self::read_llm_messages(stmt, params)?.into_iter().next())
+    }
+
+    fn read_llm_messages(
+        stmt: &mut rusqlite::Statement<'_>,
+        params: impl rusqlite::Params,
+    ) -> Result<Vec<LlmMessage>, EngineError> {
+        let rows = stmt
+            .query_map(params, DbLlmMessage::from_row)
+            .db_context("Failed to query LLM messages")?;
+        let mut messages = Vec::new();
+        for row in rows {
+            let db_msg = row.db_context("Failed to read LLM message row")?;
+            messages.push(LlmMessage::try_from(&db_msg)?);
+        }
+        Ok(messages)
     }
 }
