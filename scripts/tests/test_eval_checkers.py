@@ -1,6 +1,6 @@
-"""Unit tests for the eval checkers in scripts/eval/checkers/ (prompt-evals ticket 07).
+"""Unit tests for the eval checkers in scripts/eval/checkers/.
 
-The checkers never call a provider; they call the context of the checker contract (ticket 08). These tests
+The checkers never call a provider; they call the context of the checker contract. These tests
 pass a fake context that returns scripted chat replies and Jev answers, records each call, and reads the real
 rubric files, so a missing rubric fails here.
 """
@@ -600,7 +600,7 @@ class RealCheckerPackageTests(unittest.TestCase):
             return trial_context.TrialContext(fake, budget, spent=spent)
 
         out = root / "trial"
-        run = argparse.Namespace(connection="c", reasoning_effort=None, cases="set", limit=None, versions=None, repeats=1, seed=1, trial="t", out=str(out), budget=2.0, workers=2)
+        run = argparse.Namespace(connection="c", reasoning_effort=None, cases="set", kinds=None, limit=None, versions=None, repeats=1, seed=1, max_tokens=None, trial="t", out=str(out), budget=2.0, workers=2)
         score = argparse.Namespace(folder=str(out), criteria=None, workers=2, budget=None)
         with contextlib.redirect_stdout(io.StringIO()):
             loop.cmd_run(run, make_ctx=make_ctx)

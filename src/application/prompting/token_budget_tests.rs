@@ -1,4 +1,6 @@
-use super::token_budget::{TokenBudget, MAX_CONTEXT_TOKENS};
+use super::token_budget::{
+    TokenBudget, MAX_CONTEXT_TOKENS, MEMORY_WRITER_CALL_TOKENS, MEMORY_WRITER_MAX_TOKENS,
+};
 use crate::domain::model::settings::DEFAULT_MAX_HISTORY_TOKENS;
 use crate::error::EngineError;
 
@@ -99,5 +101,17 @@ fn test_a_short_prompt_in_a_small_window_leaves_the_minimum_input_budget() {
         max_tokens as usize,
         4096 - SYSTEM_TOKENS - 512 - 256,
         "the response leaves the minimum input budget, though the prompt is shorter"
+    );
+}
+
+#[test]
+fn test_a_writer_call_of_the_largest_size_fits_the_default_window_of_a_remote_provider() {
+    let room = window(MAX_CONTEXT_TOKENS, MEMORY_WRITER_MAX_TOKENS)
+        .response_tokens(SYSTEM_TOKENS, MEMORY_WRITER_CALL_TOKENS)
+        .expect("a writer call fits the window");
+
+    assert_eq!(
+        room, MEMORY_WRITER_MAX_TOKENS,
+        "a writer call of the largest size leaves its whole budget in a 32,768-token window"
     );
 }

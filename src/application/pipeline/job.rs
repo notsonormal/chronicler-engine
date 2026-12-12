@@ -20,7 +20,7 @@ use crate::application::generation::job_tasks::JobTasks;
 use crate::application::narration::narrator::{NarrationLoad, NarrationValues, Narrator};
 use crate::application::prompting::ReservedCut;
 use crate::application::prompting::token_budget::{
-    TokenBudget, MEMORY_WRITER_ANSWER_TOKENS, MEMORY_WRITER_CALL_TOKENS,
+    TokenBudget, MEMORY_WRITER_CALL_TOKENS, MEMORY_WRITER_MAX_TOKENS,
 };
 use crate::domain::model::agent::{
     AgentSettings, Cast, HookInput, Kind, StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
@@ -378,8 +378,6 @@ impl Job {
         Ok(written)
     }
 
-    /// The writer is best effort: a Connection that cannot make the call settings writes
-    /// no call, and the Job goes on with the entries it has.
     fn write_entries(
         &self,
         settings: &AppSettings,
@@ -407,7 +405,7 @@ impl Job {
     fn run_writer_calls(
         &self,
         leaving_calls: &[LeavingMessages],
-        call: &CallSettings,
+        call: &CallPlan,
         previous_entry: Option<&MemoryEntry>,
         cast: &Cast,
         land: EntriesLand,
@@ -417,7 +415,10 @@ impl Job {
             self.writer.step(land.step())?;
             let hook_input =
                 StoryMemoryHookInput::new(written.last().or(previous_entry), cast, *leaving);
-            match self.story_memory_writer.run(&hook_input, call) {
+            match self
+                .story_memory_writer
+                .run(&hook_input, &call.settings, call.budget)
+            {
                 Ok(entries) => {
                     if let EntriesLand::InSavedSwipe(at) = land {
                         self.writer.save_memory_entries(at, &entries)?;
@@ -433,9 +434,9 @@ impl Job {
         Ok(written)
     }
 
-    /// The write ahead is best effort, as the writer is: what it leaves uncovered, the
-    /// writer before the next narrator call writes. So a failed read or save ends it
-    /// with no failure line under the saved text, and only a moved entry ends the Job.
+    /// What the write ahead leaves uncovered, the writer before the next narrator call writes.
+    /// So a failed read or save ends it with no failure line under the saved text, and only a
+    /// moved entry ends the Job.
     fn write_ahead(&self, at: SwipeAt) -> Result<(), JobFailure> {
         match self.write_ahead_of_the_next_cut(at) {
             Err(JobFailure::Line(line)) => {
@@ -487,7 +488,7 @@ impl Job {
             .iter()
             .map(|next| plan_the_cut(*next))
             .collect::<Result<Vec<_>, _>>()?;
-        // `min_by_key` keeps the first of equal keys, so a tie goes to the first candidate.
+        // A tie goes to the first candidate.
         let Some(reserved) = plans
             .into_iter()
             .min_by_key(|plan| Reverse(plan.cut().kept_from()))
@@ -517,12 +518,20 @@ impl Job {
 
     /// The writer records its call through the Narration slot, so the Connection of
     /// that slot sets the ceiling for every kind of generation.
-    fn story_memory_call(&self, settings: &AppSettings) -> Result<CallSettings, EngineError> {
+    fn story_memory_call(&self, settings: &AppSettings) -> Result<CallPlan, EngineError> {
         let connection = settings.connection_for(PresetType::System)?;
-        Ok(CallSettings {
-            max_tokens: connection.max_tokens_for(Some(MEMORY_WRITER_ANSWER_TOKENS)),
-            game: Some(self.writer.game()),
-            ..CallSettings::default()
+        let max_tokens = connection.max_tokens_for(MEMORY_WRITER_MAX_TOKENS);
+        Ok(CallPlan {
+            settings: CallSettings {
+                max_tokens,
+                game: Some(self.writer.game()),
+                ..CallSettings::default()
+            },
+            budget: TokenBudget {
+                max_context_tokens: connection.resolve_max_context_tokens(),
+                max_history_tokens: connection.resolve_max_history_tokens(),
+                max_tokens,
+            },
         })
     }
 
@@ -724,8 +733,8 @@ impl Job {
         Ok((preset, call))
     }
 
-    /// The Connection comes from the type of the call, never from `preset.preset_type`:
-    /// no check ties a Game's stored preset id to a preset of the same type.
+    /// No check ties a Game's stored preset id to a preset of the same type, so the Connection
+    /// comes from the type of the call and not from `preset.preset_type`.
     fn call_plan(
         &self,
         settings: &AppSettings,
@@ -733,7 +742,12 @@ impl Job {
         preset: &PromptPreset,
     ) -> Result<CallPlan, JobFailure> {
         let connection = Self::read(Record::Settings, settings.connection_for(preset_type))?;
-        let max_tokens = connection.max_tokens_for(preset.parameters.max_tokens);
+        let max_tokens = connection.max_tokens_for(
+            preset
+                .parameters
+                .max_tokens
+                .unwrap_or(preset_type.default_max_tokens()),
+        );
         Ok(CallPlan {
             settings: CallSettings::of(&preset.parameters, max_tokens, self.writer.game()),
             budget: TokenBudget {

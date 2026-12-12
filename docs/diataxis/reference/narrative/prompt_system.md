@@ -95,7 +95,7 @@ The prompt system stores presets of four types: system (the narrator voice), qua
 
 A preset carries its generation parameters: the response length (`max_tokens`), the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns or that the preset has a field for, and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`.
 
-A Connection can set a ceiling on the response length (`max_tokens_ceiling`). A call asks for the preset value or the default (`DEFAULT_MAX_TOKENS`), and never more than the ceiling. The story memory writer asks for `MEMORY_WRITER_ANSWER_TOKENS`, and never more than the ceiling. A call of the narrator can ask for less, because the response length cannot pass the free space in the context window.
+A Connection can set a ceiling on the response length (`max_tokens_ceiling`). A call asks for the response length of its preset, or the default of its preset type when the preset sets none (`PresetType::default_max_tokens`). It never asks for more than the ceiling. The story memory writer has no preset and asks for `MEMORY_WRITER_MAX_TOKENS`. When the free space in the context window is smaller, a call of the narrator or of the story memory writer asks for less.
 
 An Options preset can set `option_count`, the number of Options. The count must be at least 1, and no other preset type can set it. The count fills the `{{option_count}}` placeholder and caps the Options that the parser keeps. An Options preset with no count uses `DEFAULT_OPTION_COUNT`.
 

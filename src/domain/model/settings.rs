@@ -76,9 +76,8 @@ impl NarratorMode {
         })
     }
 
-    /// The perspective a fresh game of this mode starts at. Also the nudge
-    /// target when a game switches into this mode while sitting at the other
-    /// mode's default perspective.
+    /// The nudge target when a game switches into this mode while sitting at the other mode's
+    /// default perspective.
     pub fn default_perspective(&self) -> NarrativePerspective {
         match self {
             Self::Novel => NarrativePerspective::Third,
@@ -169,8 +168,7 @@ pub struct ModePresetBundle {
     pub impersonate_prompt_preset_id: String,
 }
 
-/// Mode-tagged JSON list of per-mode default preset bundles. The list may be
-/// partial (or empty) — `bundle_for` falls back to constructed defaults for a
+/// The list may be partial (or empty): `bundle_for` falls back to constructed defaults for a
 /// missing entry, so a missing mode never fails a lookup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModePresetRegistry(pub Vec<ModePresetBundle>);
@@ -379,14 +377,11 @@ pub struct LlmConnection {
     pub max_tokens_ceiling: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_context_tokens: Option<u32>,
-    /// The history size: the most tokens of story history a call may hold. `None` uses
-    /// `DEFAULT_MAX_HISTORY_TOKENS`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_history_tokens: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffort>,
-    /// The upstream hosts a routing provider tries, in order. Empty lets the
-    /// provider choose.
+    /// An empty list lets the provider choose the hosts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provider_order: Vec<String>,
     /// Use only the hosts of `provider_order`, with no fallback to others.
@@ -394,13 +389,22 @@ pub struct LlmConnection {
     pub pin_provider_order: bool,
 }
 
+/// The response length of a Narration, an Impersonate Input or an event Narration whose preset sets
+/// none. Reasoning counts against it: at reasoning effort low the largest such completion that
+/// finished was 876 tokens, and that plus 25 %, rounded up to a multiple of 1,024, is this value.
+/// It also takes room from the history space.
 pub const DEFAULT_MAX_TOKENS: u32 = 2048;
+
+/// The response length of a Quantifier or Options call whose preset sets none. Reasoning counts
+/// against it: at reasoning effort low the largest such completion that finished was 4,395 tokens,
+/// 4,270 of them reasoning, and that plus 25 %, rounded up to a multiple of 1,024, is this value.
+/// These calls hold no history space.
+pub const DEFAULT_AGENT_MAX_TOKENS: u32 = 6_144;
 
 pub const DEFAULT_MAX_HISTORY_TOKENS: u32 = 65536;
 
 impl LlmConnection {
-    pub fn max_tokens_for(&self, preset_value: Option<u32>) -> u32 {
-        let requested = preset_value.unwrap_or(DEFAULT_MAX_TOKENS);
+    pub fn max_tokens_for(&self, requested: u32) -> u32 {
         self.max_tokens_ceiling
             .map_or(requested, |ceiling| requested.min(ceiling))
     }
@@ -423,9 +427,8 @@ impl LlmConnection {
         }
     }
 
-    /// The key this connection authenticates with: its own, else its provider's
-    /// environment fallback. A blank value on either side counts as absent, so a
-    /// stray empty string cannot shadow the fallback.
+    /// A blank value on either side counts as absent, so a stray empty string cannot shadow the
+    /// provider's environment fallback.
     pub fn resolve_api_key(&self) -> Option<String> {
         let non_blank = |key: String| (!key.trim().is_empty()).then_some(key);
         self.api_key.clone().and_then(non_blank).or_else(|| {
@@ -514,7 +517,6 @@ enum SlotKind {
 struct ConnectionSlot {
     preset_type: PresetType,
     field: &'static str,
-    /// `None` for an empty optional slot.
     id: fn(&AppSettings) -> Option<&str>,
     kind: SlotKind,
 }

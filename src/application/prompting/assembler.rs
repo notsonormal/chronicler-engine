@@ -14,7 +14,7 @@ use crate::domain::model::state::message_types::{StoryRow, MessageType};
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::world::WorldCard;
 use crate::application::prompting::token_budget::{
-    estimate_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
+    estimate_tokens, message_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
 };
 use crate::application::prompting::builders::sections::{
     build_post_history_prompt, build_system_prompt, render_authors_note,
@@ -215,7 +215,7 @@ impl<'a> LayerRenderer<'a> {
         reserved: &ReservedCut,
     ) -> Result<(Vec<PromptPart>, u32), EngineError> {
         let system = self.render_system_layer();
-        let system_tokens = Self::part_tokens(&system);
+        let system_tokens = message_tokens(&system);
         let entries = self.render_history_entries();
         let parts = self.render_prompt(
             &system,
@@ -231,7 +231,7 @@ impl<'a> LayerRenderer<'a> {
 
     fn reserve_cut(&self, budget: TokenBudget) -> ReservedCut {
         let system = self.render_system_layer();
-        let system_tokens = Self::part_tokens(&system);
+        let system_tokens = message_tokens(&system);
         let entries = self.render_history_entries();
         self.cut_of(&system, &entries, budget, system_tokens)
     }
@@ -275,7 +275,7 @@ impl<'a> LayerRenderer<'a> {
         system_tokens: usize,
         reserve: MemorySpace,
     ) -> ReservedCut {
-        let entry_tokens: Vec<usize> = entries.iter().map(|e| Self::part_tokens(&e.text)).collect();
+        let entry_tokens: Vec<usize> = entries.iter().map(|e| message_tokens(&e.text)).collect();
         let space = budget.history_space(system_tokens, self.fixed_tokens() + reserve.tokens());
         let mut cut = HistoryCut::of(&entry_tokens, space);
 
@@ -310,15 +310,11 @@ impl<'a> LayerRenderer<'a> {
         }
     }
 
-    fn part_tokens(text: &str) -> usize {
-        estimate_tokens(text) + MESSAGE_OVERHEAD_TOKENS
-    }
-
     fn tokens_after_system(parts: &[PromptPart]) -> usize {
         parts
             .iter()
             .skip(1)
-            .map(|part| Self::part_tokens(&part.text))
+            .map(|part| message_tokens(&part.text))
             .sum()
     }
 

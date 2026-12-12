@@ -11,7 +11,10 @@ use chronicler_engine::application::prompt_preset_service::PromptPresetService;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::generation_parameters::GenerationParameters;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, NarratorMode};
+use chronicler_engine::application::prompting::token_budget::MAX_CONTEXT_TOKENS;
+use chronicler_engine::domain::model::settings::{
+    AppSettings, LlmConnection, NarratorMode, DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS,
+};
 use chronicler_engine::test_support::TestPromptPreset;
 use chronicler_engine::test_support::empty_sqlite_storage;
 use chronicler_engine::test_support::{assert_answers_nothing, body_text};
@@ -1615,12 +1618,11 @@ async fn test_update_preset_storage_failure_answers_non_2xx_and_keeps_the_preset
     );
 }
 
-/// Its `max_tokens` exceeds every ceiling in these tests, so the ceiling sets the
-/// response length.
 fn preset_with_parameters(
     id: &str,
     name: &str,
     preset_type: PresetType,
+    max_tokens: Option<u32>,
     temperature: f64,
 ) -> PromptPreset {
     PromptPreset {
@@ -1629,7 +1631,7 @@ fn preset_with_parameters(
         role: Some(format!("You are a test {name}.")),
         preset_type,
         parameters: GenerationParameters {
-            max_tokens: Some(900),
+            max_tokens,
             temperature: Some(temperature),
             ..Default::default()
         },
@@ -1644,17 +1646,22 @@ fn connection_with_ceiling(id: &str, model: &str, ceiling: u32) -> LlmConnection
     }
 }
 
-fn choose_presets(storage: &Storage, state: &AppState) {
+/// No ceiling, and a window that leaves room for the largest default response length.
+fn connection_with_room(id: &str, model: &str) -> LlmConnection {
+    LlmConnection {
+        max_context_tokens: Some(MAX_CONTEXT_TOKENS),
+        ..mock_connection(id, model)
+    }
+}
+
+fn choose_preset(storage: &Storage, state: &AppState, preset_type: PresetType, id: &str) {
     let mut game = storage
         .get_game(active_game_of(state).0)
         .expect("the Game row reads back")
         .expect("the seeded Game exists");
     game.settings
         .presets
-        .set_preset_id(PresetType::System, "system_ceiling".to_string());
-    game.settings
-        .presets
-        .set_preset_id(PresetType::Quantifier, "quantifier_ceiling".to_string());
+        .set_preset_id(preset_type, id.to_string());
     set_game_settings_row(storage, &game);
 }
 
@@ -1685,6 +1692,7 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
             "system_ceiling",
             "System Ceiling",
             PresetType::System,
+            Some(900),
             0.3,
         ))
         .expect("save the System preset");
@@ -1694,10 +1702,17 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
             "quantifier_ceiling",
             "Quantifier Ceiling",
             PresetType::Quantifier,
+            Some(900),
             0.5,
         ))
         .expect("save the Quantifier preset");
-    choose_presets(&storage, &state);
+    choose_preset(&storage, &state, PresetType::System, "system_ceiling");
+    choose_preset(
+        &storage,
+        &state,
+        PresetType::Quantifier,
+        "quantifier_ceiling",
+    );
 
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "the Action should settle");
@@ -1741,6 +1756,73 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
     assert_eq!(
         options.settings.max_tokens, 500,
         "the Options call reads the Options slot"
+    );
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.48
+#[tokio::test]
+async fn test_a_call_whose_preset_sets_no_response_length_asks_for_the_default_of_its_type() {
+    let settings = AppSettings {
+        connections: vec![
+            connection_with_room("narration-conn", "narration-model"),
+            connection_with_room("quantifier-conn", "quantifier-model"),
+            connection_with_room("options-conn", "options-model"),
+        ],
+        narration_connection_id: "narration-conn".into(),
+        quantifier_connection_id: "quantifier-conn".into(),
+        options_connection_id: Some("options-conn".into()),
+        ..AppSettings::default()
+    };
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("You look around.")
+            .options("<suggestion>Search the desk</suggestion>"),
+    );
+    let (app, state, storage) =
+        app_with_script_and_agents(Arc::clone(&model), settings, configured_runner);
+    for (id, name, preset_type) in [
+        ("system_plain", "System Plain", PresetType::System),
+        (
+            "quantifier_plain",
+            "Quantifier Plain",
+            PresetType::Quantifier,
+        ),
+        ("options_plain", "Options Plain", PresetType::Options),
+    ] {
+        state
+            .prompt_preset_service
+            .save_preset(&preset_with_parameters(id, name, preset_type, None, 0.3))
+            .expect("save the preset");
+        choose_preset(&storage, &state, preset_type, id);
+    }
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await, "the Action should settle");
+    assert!(post_action(&app, "/options").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await, "/options should settle");
+
+    let calls = model.calls();
+    let call_of = |role: Role| {
+        calls
+            .iter()
+            .find(|call| call.role == role)
+            .unwrap_or_else(|| panic!("the Job makes one {role:?} call"))
+    };
+
+    assert_eq!(
+        call_of(Role::Narrator).settings.max_tokens,
+        DEFAULT_MAX_TOKENS,
+        "the Narrator call asks for the default of the System preset type"
+    );
+    assert_eq!(
+        call_of(Role::Quantifier).settings.max_tokens,
+        DEFAULT_AGENT_MAX_TOKENS,
+        "the Quantifier call asks for the default of the Quantifier preset type"
+    );
+    assert_eq!(
+        call_of(Role::Options).settings.max_tokens,
+        DEFAULT_AGENT_MAX_TOKENS,
+        "the Options call asks for the default of the Options preset type"
     );
 }
 

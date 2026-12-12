@@ -12,8 +12,12 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
         --trial quantifier-base-none
     python scripts/eval/loop.py run --cases narration-issue73 --versions tmp/own-words.json \\
         --connection opencode-go-deepseek-v4.1-flash --trial parroting-2
+    python scripts/eval/loop.py run --cases <set> --connection opencode-go-deepseek-v4.1-flash \\
+        --reasoning-effort low --max-tokens 16000 --trial <trial> --out <folder>
     python scripts/eval/loop.py score ~/.local/share/chronicler-evidence/prompt-evals/parroting-2
+    python scripts/eval/loop.py tokens <trial folder>
     python scripts/eval/loop.py cases list
+    python scripts/eval/loop.py cases from-calls <database or calls.jsonl>... --name <set> --source-commit <sha>
     python scripts/eval/loop.py cases from-pack <pack folder> --name <set> --source-commit <sha>
     python scripts/eval/loop.py cases from-issue73-quantifier <issue-73/quantifier folder> --name <set> ...
     python scripts/eval/loop.py cases freeze <set>
@@ -27,7 +31,8 @@ judges each case ``--repeats`` times (default 3), because one run of a judge is 
 
 A versions file is described in ``versions.py``, a case set in ``case_sets.py``, the
 builders of its cases in ``case_builders.py``, the checkers in ``scoring.py`` and the
-``ctx`` they get in ``trial_context.py``. The raw answers, the verdicts and
+``ctx`` they get in ``trial_context.py``, and the token use report in ``token_use.py``.
+``--max-tokens`` replaces the ``max_tokens`` of every stored request. The raw answers, the verdicts and
 ``results.md`` go to ``~/.local/share/chronicler-evidence/prompt-evals/<trial>/`` unless
 ``--out`` names another folder. At most 4 calls are in flight at once.
 """
@@ -50,6 +55,7 @@ import evidence  # noqa: E402
 import reference_labels  # noqa: E402
 import replay  # noqa: E402
 import scoring  # noqa: E402
+import token_use  # noqa: E402
 from errors import EvalError  # noqa: E402
 from files import jsonl_text, read_jsonl_if_present, sha256_of_text  # noqa: E402
 import ticket07_reference  # noqa: E402
@@ -111,12 +117,15 @@ def cmd_run(args, make_ctx=make_context, out=print):
     case_set = case_sets.load_case_set(args.cases)
     if case_set.meta.get("kind") == reference_labels.KIND:
         raise LoopError(f"case set {case_set.name} holds outputs with reference labels, not requests; score a checker against it with `loop.py agreement`")
+    if args.kinds:
+        kinds = set(args.kinds.split(","))
+        case_set.cases = [case for case in case_set.cases if case["kind"] in kinds]
     if args.limit:
         case_set.cases = case_set.cases[: args.limit]
     if not case_set.cases:
         raise LoopError(f"case set {case_set.name} gives no case to replay")
     versions = load_versions(args.versions)
-    jobs = replay.build_jobs(case_set, versions, args.repeats, args.seed)
+    jobs = replay.build_jobs(case_set, versions, args.repeats, args.seed, args.max_tokens)
     folder = trial_folder(args)
     role = case_set.cases[0]["role"]
     setup = {
@@ -131,6 +140,8 @@ def cmd_run(args, make_ctx=make_context, out=print):
         "versions": [version.as_dict() for version in versions],
         "connection": connection,
         "repeats": args.repeats,
+        "max_tokens_replaced_by": args.max_tokens,
+        "kinds": args.kinds,
         "seed": args.seed,
         "budget": args.budget,
         "session": session_name(args.trial, role),
@@ -190,6 +201,19 @@ def cmd_agreement(args, make_ctx=make_context, out=print, checkers=scoring.CHECK
     return row
 
 
+def cmd_tokens(args, out=print):
+    folder = Path(args.folder).expanduser()
+    trial, _ = replay.read_trial(folder)
+    case_set = case_sets.load_case_set(trial["case_set"]["name"])
+    scoring.refuse_changed_case_set(trial, case_set)
+    uses = token_use.kind_use(case_set, replay.read_outputs(folder))
+    out(f"trial {trial['trial']}: max_tokens sent {trial.get('max_tokens_replaced_by') or 'as stored'}, "
+        f"reasoning effort {trial['connection'].get('reasoning_effort')}")
+    for line in token_use.report_lines(uses):
+        out(line)
+    return uses
+
+
 def cmd_cases_list(args, out=print):
     for meta in case_sets.list_case_sets():
         out(f"{meta['name']}: {meta['cases']} {meta['kind']} cases, source commit {meta.get('source_commit')}, label sha256 {meta.get('labels_sha256')}")
@@ -247,6 +271,20 @@ def cmd_cases_from_ticket07_reference(args, out=print):
     out(f"{args.name}: {meta['cases']} cases, {len(rows)} label rows, labels sha256 {meta['labels_sha256']}")
 
 
+def cmd_cases_from_calls(args, out=print):
+    cases = case_builders.build_from_calls(args.sources, tuple(args.kinds.split(",")))
+    source = case_sets.CaseSetSource(
+        description=args.description or f"Stored calls of {', '.join(args.sources)}",
+        source=", ".join(str(Path(path).resolve()) for path in args.sources),
+        source_commit=args.source_commit,
+        source_commit_basis=args.source_commit_basis,
+        made_by=made_by(),
+    )
+    kinds = sorted({case["kind"] for case in cases})
+    meta = case_sets.write_case_set(args.name, "+".join(kinds), source, cases)
+    out(f"{args.name}: {meta['cases']} cases of kinds {', '.join(kinds)}")
+
+
 def cmd_cases_freeze(args, out=print):
     meta = case_sets.freeze_labels(args.name)
     out(f"{meta['name']}: labels frozen, sha256 {meta['labels_sha256']}")
@@ -263,9 +301,11 @@ def parser():
     run.add_argument("--reasoning-effort", choices=REASONING_EFFORTS)
     run.add_argument("--trial", required=True, help="the trial name, also its evidence folder name")
     run.add_argument("--repeats", type=int, default=DEFAULT_REPEATS)
+    run.add_argument("--max-tokens", type=int, help="send this max_tokens instead of the stored one")
     run.add_argument("--budget", type=float, default=DEFAULT_BUDGET)
     run.add_argument("--workers", type=int, default=replay.DEFAULT_WORKERS)
     run.add_argument("--seed", type=int, default=replay.DEFAULT_SEED)
+    run.add_argument("--kinds", help="replay only the cases of these comma-separated kinds")
     run.add_argument("--limit", type=int, help="replay only the first N cases, for a smoke replay")
     run.add_argument("--out", help="the trial folder; default the evidence folder of the trial")
     run.set_defaults(handler=cmd_run)
@@ -289,6 +329,10 @@ def parser():
     agree.add_argument("--out", help="the run folder; default the evidence folder of the run")
     agree.set_defaults(handler=cmd_agreement)
 
+    tokens = commands.add_parser("tokens", help="report the reasoning and answer tokens of a trial per call kind")
+    tokens.add_argument("folder")
+    tokens.set_defaults(handler=cmd_tokens)
+
     cases = commands.add_parser("cases", help="list, make or freeze case sets")
     case_commands = cases.add_subparsers(dest="cases_command", required=True)
     case_commands.add_parser("list").set_defaults(handler=cmd_cases_list)
@@ -302,6 +346,16 @@ def parser():
     from_pack.add_argument("--call-ids")
     from_pack.add_argument("--description")
     from_pack.set_defaults(handler=cmd_cases_from_pack)
+    from_calls = case_commands.add_parser(
+        "from-calls", help="make a case set of stored calls of any kind from databases or calls.jsonl files"
+    )
+    from_calls.add_argument("sources", nargs="+", help="engine databases, read-only, or calls.jsonl files of packs")
+    from_calls.add_argument("--name", required=True)
+    from_calls.add_argument("--source-commit", required=True, help="the commit the calls were made with")
+    from_calls.add_argument("--source-commit-basis", default="named by the person who made the set")
+    from_calls.add_argument("--kinds", default=",".join(case_builders.CALL_CASE_KINDS))
+    from_calls.add_argument("--description")
+    from_calls.set_defaults(handler=cmd_cases_from_calls)
     issue73 = case_commands.add_parser(
         "from-issue73-quantifier", help="carry over the labelled Quantifier cases of issue 73 with their frozen labels"
     )

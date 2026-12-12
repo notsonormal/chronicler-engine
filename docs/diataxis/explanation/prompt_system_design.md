@@ -25,6 +25,8 @@ The history tags cost a little of the cache. `</ConversationHistory>` and `<Last
 
 The history space leaves out the `<PlayerInput>` layer and the Guide. The Input changes on every call, and the Guide shows only on a Guided Generation. A space that depended on them would move the history start on every call. A reserve for them keeps the history start still on an ordinary Input.
 
+Reasoning counts against the response length, so the default of each preset type leaves room for it. The Quantifier and Options defaults are the largest, because those calls reason longer than they answer.
+
 ## The story memory before the history
 
 The story memory stands before the history, after Layer 3 in the first `user` message. The memory entries only grow at a cut, and a cut already moves the history start. So between two cuts the cache still reaches the history.

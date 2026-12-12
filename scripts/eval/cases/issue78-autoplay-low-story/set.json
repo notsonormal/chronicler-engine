@@ -1,0 +1,11 @@
+{
+ "kind": "impersonate+narration+quantifier",
+ "description": "The Narration, Impersonate and Quantifier requests of the two issue 78 Autoplay runs at reasoning low (Novel third person, Options on, 25 and 60 Cycles).",
+ "source": "/workspace/worktrees/chronicler-engine/memory-budget/tmp/issue78-autoplay/redmist_julian/trial-1/calls.jsonl, /workspace/worktrees/chronicler-engine/memory-budget/tmp/issue78-autoplay-60/redmist_julian/trial-1/calls.jsonl",
+ "source_commit": "34a4d848",
+ "source_commit_basis": "known: the probe server ran from the worktree issue-78-memory-budget at 34a4d848 with the uncommitted issue 78 budgets; the requests do not depend on the budgets except for their max_tokens",
+ "made_by": "python scripts/eval/loop.py cases from-calls tmp/issue78-autoplay/redmist_julian/trial-1/calls.jsonl tmp/issue78-autoplay-60/redmist_julian/trial-1/calls.jsonl --kinds narration,impersonate,quantifier --name issue78-autoplay-low-story --source-commit 34a4d848 --source-commit-basis 'known: the probe server ran from the worktree issue-78-memory-budget at 34a4d848 with the uncommitted issue 78 budgets; the requests do not depend on the budgets except for their max_tokens' --description 'The Narration, Impersonate and Quantifier requests of the two issue 78 Autoplay runs at reasoning low (Novel third person, Options on, 25 and 60 Cycles).'",
+ "name": "issue78-autoplay-low-story",
+ "cases": 339,
+ "labels_sha256": null
+}

@@ -6,12 +6,14 @@ use crate::adapters::driven::storage::Storage;
 use crate::application::agents::memory::agent::StoryMemoryWriter;
 use crate::application::agents::memory::parser::SCENE_STARTS_FORMAT;
 use crate::application::agents::trait_def::BeforeNarrationAgent;
+use crate::application::prompting::token_budget::{TokenBudget, MAX_CONTEXT_TOKENS};
 use crate::domain::model::agent::{Cast, Role, StoryMemoryHookInput};
 use crate::domain::model::game::GameId;
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::memory_entry::MemoryEntry;
+use crate::domain::model::settings::DEFAULT_MAX_HISTORY_TOKENS;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::error::{EngineError, LlmFailure};
 use crate::test_support::fixtures::{default_story_row, TestCharacter};
@@ -73,6 +75,15 @@ fn settings() -> CallSettings {
     }
 }
 
+/// A window far larger than any prompt here, so the call keeps the `max_tokens` it gets.
+fn budget() -> TokenBudget {
+    TokenBudget {
+        max_context_tokens: MAX_CONTEXT_TOKENS,
+        max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
+        max_tokens: settings().max_tokens,
+    }
+}
+
 fn answer_entry(from: u64, to: u64) -> serde_json::Value {
     json!({
         "from": from,
@@ -116,7 +127,7 @@ fn run_with(
         &cast,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
-    writer(Arc::clone(model)).run(&input, &settings())
+    writer(Arc::clone(model)).run(&input, &settings(), budget())
 }
 
 fn entries_of(model: ScriptedModel) -> Vec<MemoryEntry> {
@@ -146,7 +157,7 @@ fn recorded_run(model: ScriptedModel) -> Vec<LlmMessage> {
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     let recorder = make_test_recorder_with_storage(Arc::new(model), Arc::clone(&storage));
-    let _ = StoryMemoryWriter::new(recorder).run(&input, &settings());
+    let _ = StoryMemoryWriter::new(recorder).run(&input, &settings(), budget());
     let mut recorded = storage
         .list_latest_llm_messages(10)
         .expect("the LLM message read back");
@@ -292,7 +303,7 @@ fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
     );
 
     writer(Arc::clone(&model))
-        .run(&input, &settings())
+        .run(&input, &settings(), budget())
         .expect("a good answer gives entries");
 
     let user = model
@@ -327,7 +338,7 @@ fn test_a_character_with_no_name_is_not_labelled_player_in_the_prompt() {
     );
 
     writer(Arc::clone(&model))
-        .run(&input, &settings())
+        .run(&input, &settings(), budget())
         .expect("a good answer gives entries");
 
     let user = model
@@ -482,7 +493,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     StoryMemoryWriter::new(make_test_recorder_with_storage(model, Arc::clone(&storage)))
-        .run(&input, &settings())
+        .run(&input, &settings(), budget())
         .expect("a good answer gives entries");
 
     let recorded = storage
@@ -565,7 +576,7 @@ fn replay(measured: &MeasuredAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
     writer(Arc::new(
         ScriptedModel::new().story_memory(measured.answer.clone()),
     ))
-    .run(&input, &settings())
+    .run(&input, &settings(), budget())
 }
 
 /// The engine sets the first start to the first Message of the call, whatever the file recorded.
