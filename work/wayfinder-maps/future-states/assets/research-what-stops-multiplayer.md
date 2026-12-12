@@ -117,7 +117,7 @@ The idea is the owner's idea 6: player 1 writes, player 2 writes or skips, then 
 ### Also in
 
 - `docs/diataxis/reference/game_flow.md` and the gate model in `.agents/skills/verify-gate/`.
-- [Issue 02](../../../issues/pending/02-narrator-role-health-after-a-stop.md) on what a stop leaves behind.
+- [Issue 02](../../../issues/closed/02-narrator-role-health-after-a-stop.md) on what a stop leaves behind.
 
 ## 4. One Game, two players
 
@@ -176,7 +176,7 @@ Two shapes, and the ticket names both:
 ### Also in
 
 - [Issue 30 stream the narration](../../../issues/pending/30-feature-stream-the-narration-to-the-screen.md) touches the same status and screen paths.
-- [Issue 58 a failed turn gives the action back](../../../issues/pending/58-feature-a-failed-turn-gives-the-action-back.md).
+- [Issue 58 a failed turn gives the action back](../../../issues/closed/58-feature-a-failed-turn-gives-the-action-back.md).
 
 ## 6. Live updates
 

@@ -18,3 +18,7 @@ So a change that locks Autoplay together with Send while a text check runs passe
 - A scenario in `docs/specs/browser_autoplay.md` (or in `browser_dashboard.md`) states the rule in Given, When and Then form.
 - A stub-tier browser test with that scenario's tag holds the check request, as 16.62 does, and finds that `#autoplay-btn` takes clicks while the area is Checking.
 - The same test, or a second one, opens the preview, as 16.66 does, starts a run, and finds that the run starts while the preview stays open.
+
+## Comments
+
+- 2026-12-12, closed: consolidated into [the turn-flow map](../../wayfinder-maps/turn-flow/map.md), ticket [Harden the action-area state and the failure-line writes](../../wayfinder-maps/turn-flow/issues/04-task-harden-action-area-state-and-failure-writes.md). The question and the "Done when" above carry over there.

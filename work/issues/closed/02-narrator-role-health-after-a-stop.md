@@ -13,3 +13,7 @@ After a Stop, the model call that the Stop did not cancel still returns, and its
 - The role health reads the result of the call, so the answer of a stopped call can mark the Narrator healthy or failed after the player stopped the work.
 - Autoplay makes this more visible: a Stop is the normal end of a long run.
 - Not in scope of the review-fixes plan (section 6b). A cancel of the in-flight call is a separate decision.
+
+## Comments
+
+- 2026-12-12, closed: consolidated into [the turn-flow map](../../wayfinder-maps/turn-flow/map.md), ticket [Decide the boundary between Role health and failure feedback](../../wayfinder-maps/turn-flow/issues/03-grilling-role-health-and-failure-feedback-boundary.md). The question and the "Done when" above carry over there.

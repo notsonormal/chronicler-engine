@@ -15,3 +15,9 @@ Goal: the stateful parts of the engine (the gate, the Job, the Autoplay run, and
 - The next state machines: tickets 01 to 04 were resolved. Ticket 05 (the dashboard) had been done on 2026-11-09 but still read `claimed`; on 2026-12-05 it was marked resolved. Ticket 06, the owner's grilling on the behaviour questions and the dispositions that cost work, was open and was the next step. The TLA+ extension of `verify-gate` for two races (B1, B12) waits for it.
 - Of the 11 defect issues the next state machines filed, 4 were closed (07, 12, 13, 14) and 7 pending (05, 06, 09, 10, 11, 15, 16).
 - Invariant audit: the gate ticket 05 was resolved. Tickets 08 (the create and delete races) and 13 (the gate locks group) were open.
+
+## Updates after 2026-12-05
+
+- **2026-12-12 (verified at `9eac382e`).** The 50-row retention half of `B10` (Role health) had been superseded by issue 80 (`c33a416a`: retention raised to 1,000 rows and per-Role lookup `newest_llm_message_of_role`), while `B10/Q11` (empty Narration saved as a healthy call) and `B10/Q12` (failed log save only warns) remained open. `B1` (two-step status read), `B12` (`check_presets` outside the hold) and `G1`/`G5` remained open waiting on ticket `06`.
+- **2026-12-12 (consolidation into `turn-flow`).** The owner charted [The turn flow](../../wayfinder-maps/turn-flow/map.md) (see [Turn flow](turn-flow.md)) as a build-included map for the turn lifecycle, action area and Role health, rather than expanding `state-machines-next`. Ticket `06` of `state-machines-next` remains the last step to close that map and graduates its turn, gate, action-area and Role-health work items into `turn-flow` instead of `work/issues/pending/`.
+

@@ -15,3 +15,7 @@ The Game rules need the Quantifier result before the next Narration: who is pres
 ## Done when
 
 - A decision of the owner: keep the Game busy until the Quantifier and the Options end (today), or let the player send earlier, and what happens to the Options then.
+
+## Comments
+
+- 2026-12-12, closed: consolidated into [the turn-flow map](../../wayfinder-maps/turn-flow/map.md). The new measurement of the span after the Narration (Quantifier, Options, story memory) moves to [Research the generation facts and the cost of an early Send](../../wayfinder-maps/turn-flow/issues/01-research-generation-facts-and-early-send-cost.md), and the owner's decision to [Decide the turn lifecycle: atomic save, Stop and early Send](../../wayfinder-maps/turn-flow/issues/02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md).

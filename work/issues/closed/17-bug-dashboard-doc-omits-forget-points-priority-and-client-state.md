@@ -19,3 +19,7 @@ Low. A reader of the doc gets an incomplete picture of the refresh rules. If the
 
 - The four sentences name the facts above.
 - `python build.py validate-docs` and `python build.py vale` pass.
+
+## Comments
+
+- 2026-12-12, closed: consolidated into [the turn-flow map](../../wayfinder-maps/turn-flow/map.md), ticket [Harden the action-area state and the failure-line writes](../../wayfinder-maps/turn-flow/issues/04-task-harden-action-area-state-and-failure-writes.md). The question and the "Done when" above carry over there.

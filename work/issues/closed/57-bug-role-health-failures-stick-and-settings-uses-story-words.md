@@ -58,3 +58,7 @@ Known, as of `055aeb3c`: `role_health_cell` in `src/adapters/driving/http/builde
 - A Settings role row describes a failed call in Connection words (time, model, raw error behind Details), not in story words. The story-effect sentence is used only on the Game tab and the banner.
 - A Settings role row offers the clear or test action that triage picks.
 - `docs/specs/failure_display.md` and the "Role health" section of `docs/diataxis/reference/frontend/dashboard.md` state the dismiss rule, and a browser scenario covers it.
+
+## Comments
+
+- 2026-12-12, closed: consolidated into [the turn-flow map](../../wayfinder-maps/turn-flow/map.md), ticket [Decide the boundary between Role health and failure feedback](../../wayfinder-maps/turn-flow/issues/03-grilling-role-health-and-failure-feedback-boundary.md). The question and the "Done when" above carry over there.

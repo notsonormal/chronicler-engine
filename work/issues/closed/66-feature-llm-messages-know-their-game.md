@@ -30,3 +30,7 @@ Two facts make it worse:
 - Each LLM message made for a Game records that Game.
 - The LLM Messages tab shows the calls of one Game without reading the prompts.
 - An existing database migrates, and its old rows read with no Game.
+
+## Comments
+
+- 2026-12-12, closed: consolidated into [the turn-flow map](../../wayfinder-maps/turn-flow/map.md), ticket [Decide the boundary between Role health and failure feedback](../../wayfinder-maps/turn-flow/issues/03-grilling-role-health-and-failure-feedback-boundary.md). The question and the "Done when" above carry over there.

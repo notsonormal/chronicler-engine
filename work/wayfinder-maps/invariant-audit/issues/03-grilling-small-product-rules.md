@@ -28,3 +28,7 @@ Rules 1 to 3 graduate their own task tickets. Rules 4 and 5 unblock [Make an emp
 - Use `/grilling`. Five rules fit one round. Read the findings in the code again first (map Notes).
 
 ## Answer
+
+## Comments
+
+- 2026-12-12 (coordinator, charting [the turn-flow map](../../turn-flow/map.md)): rules 1 (a config change during a plain Job) and 5 (a Job that panics) touch the turn lifecycle. [Decide the turn lifecycle: atomic save, Stop and early Send](../../turn-flow/issues/02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md) asks about both together with the atomic save and single-Job Stop. If this ticket runs first, that ticket takes its answers; if not, record here the answers it gives. Rules 2 to 4 stay here.

@@ -17,3 +17,7 @@ What does the player see on the Game tab from Send to the landed Narration, and 
 - Show 2–3 versions in the chosen direction ([Choose the direction of the Game tab](03-choose-the-direction.md)). Motion, if any, respects `prefers-reduced-motion`. The live regions (`#narration-announcer`, `#status-announcer`) keep working.
 
 Done when the owner has picked a version, the answer records it with the words of each step, the decision on Stop for a single Job, and the build tickets it needs.
+
+## Comments
+
+- 2026-12-12 (coordinator, charting [the turn-flow map](../../turn-flow/map.md)): the behaviour of the pending row, single-Job Stop and empty Send is decided in [Decide the turn lifecycle: atomic save, Stop and early Send](../../turn-flow/issues/02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md), with the facts of [Research the generation facts and the cost of an early Send](../../turn-flow/issues/01-research-generation-facts-and-early-send-cost.md). This ticket keeps the look: the versions, the words of each step on screen, and the motion. Owner rule of that map: the pending row stays in memory and is replaced whole when the committed Message lands, so streaming can plug in later.

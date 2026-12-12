@@ -77,7 +77,7 @@ Two areas are clearly above the rest:
 
 | Where | Comment | Why it is stale |
 |---|---|---|
-| `Cargo.toml:68` | "Integration test harness - temporary home for HTTP-observable tests while ticket 02 moves them to `tests/http/`. Once ticket 02/03 complete, this entry will be removed." | Ticket 02 is now `work/issues/pending/02-narrator-role-health-after-a-stop.md`, which is unrelated. The ticket this comment meant belongs to a closed map. The comment also sits above the `storage` test entry, not above an integration harness. It is an Excuse too: it promises a removal that never happened. |
+| `Cargo.toml:68` | "Integration test harness - temporary home for HTTP-observable tests while ticket 02 moves them to `tests/http/`. Once ticket 02/03 complete, this entry will be removed." | Ticket 02 is now `work/issues/closed/02-narrator-role-health-after-a-stop.md`, which is unrelated. The ticket this comment meant belongs to a closed map. The comment also sits above the `storage` test entry, not above an integration harness. It is an Excuse too: it promises a removal that never happened. |
 | `tests/http/requires_migration/server_impl_wiring.rs:1` | "HTTP wiring tests for `server_impl.rs`" | There is no `server_impl.rs`. The file is now `src/adapters/driving/http/bootstrap/server.rs`. |
 
 Some history wording that is **not** stale:

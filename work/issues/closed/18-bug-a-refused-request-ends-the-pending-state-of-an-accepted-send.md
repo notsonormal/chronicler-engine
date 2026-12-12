@@ -26,3 +26,7 @@ The behaviour of the overlap is not in a scenario. Scenario 16.70 starts from an
 - A refused or failed answer ends only the pending state of its own request.
 - A browser test starts a Retry, sends a second Retry before the screen shows the first stamp, gets the `409`, and sees `#action-status` still show "Thinking..." until the screen shows the first stamp.
 - This is the first piece of the explicit form of G1 (ticket 05, work ticket A): `pending` becomes a count.
+
+## Comments
+
+- 2026-12-12, closed: consolidated into [the turn-flow map](../../wayfinder-maps/turn-flow/map.md), ticket [Harden the action-area state and the failure-line writes](../../wayfinder-maps/turn-flow/issues/04-task-harden-action-area-state-and-failure-writes.md). The question and the "Done when" above carry over there.

@@ -32,3 +32,7 @@ The owner wants to keep the ability to have the model rewrite a typed Action. It
 - The failure line says the Action was not sent.
 - The rewrite of a typed Action is a separate, named action, and Retry no longer offers it.
 - `docs/specs/swipe_new.md`, the failure display spec, `CONTEXT.md` (Retry) and the gate model agree with the change.
+
+## Comments
+
+- 2026-12-12, closed: consolidated into [the turn-flow map](../../wayfinder-maps/turn-flow/map.md), ticket [Decide the turn lifecycle: atomic save, Stop and early Send](../../wayfinder-maps/turn-flow/issues/02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md). The question and the "Done when" above carry over there.

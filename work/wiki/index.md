@@ -8,7 +8,8 @@ The one wiki of this repo. An effort page under `efforts/` ties together the map
 - [Test quality](efforts/test-quality.md): the maps of the test and quality tool work, open and closed, and its turning points.
 - [Build and test speed](efforts/build-and-test-speed.md): the issues that keep `python build.py` quick, with the outcome of each.
 - [Future states](efforts/future-states.md): the standing map of ideas about where Chronicler Engine could go, issue 79 that made its sources, and its turning points from 2026-12-12.
-- [State charts and state machines](efforts/state-charts.md): the four maps of the gate's TLA+ model, the `verify-gate` skill and the other implicit state machines, and where each stood on 2026-12-05.
+- [State charts and state machines](efforts/state-charts.md): the four maps of the gate's TLA+ model, the `verify-gate` skill and the other implicit state machines, and where each stood on 2026-12-05 (with the 2026-12-12 `turn-flow` handoff).
+- [Turn flow and failure feedback](efforts/turn-flow.md): the build-included `turn-flow` map charted on 2026-12-12, the ten one-off issues consolidated into it, and its boundaries with sibling maps.
 
 ## Overviews
 

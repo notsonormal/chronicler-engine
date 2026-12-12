@@ -34,7 +34,7 @@ The owner answered the questions of this audit on 2026-11-29. Each finding went 
 | Merge the integration test roots into one binary | [issue 36](../../closed/36-chore-merge-the-integration-test-roots-into-one-binary.md) |
 | Run only the tests that a change can reach | [issue 37](../../pending/37-feature-run-only-the-tests-a-change-can-reach.md) |
 | SQLite WAL and `synchronous=NORMAL` | [issue 38](../../closed/38-question-sqlite-wal-and-synchronous-normal.md) |
-| Release Send when the Narration is saved | [issue 39](../../pending/39-question-release-send-when-the-narration-is-saved.md) |
+| Release Send when the Narration is saved | [issue 39](../../closed/39-question-release-send-when-the-narration-is-saved.md) |
 | The passing properties and the Kani proofs | [issue 40](../../pending/40-chore-keep-the-audit-properties-and-proofs-as-regular-checks.md) |
 | The probe database ran a draft of migration step 35 | [issue 41](../../closed/41-bug-the-probe-database-ran-a-draft-of-migration-step-35.md) |
 | The deletion ideas that the audit did not try | [issue 42](../../pending/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md) |

@@ -2,7 +2,7 @@
 
 Source: the owner, 2026-12-12: "it's not associated with a game and also it's limited to about 50 messages … We should really just keep the last 500 or something instead of 50. Or even a thousand."
 
-**Overlaps [issue 66](../pending/66-feature-llm-messages-know-their-game.md)** (filed 2026-12-08, found by the code review on 2026-12-12). Issue 80 builds its storage part: each LLM message records its Game, and old rows read with no Game. Two parts of issue 66 stay there: the LLM Messages tab shows the calls of one Game, and a row records the kind of call (an Impersonate call is recorded as `narrator`).
+**Overlaps [issue 66](66-feature-llm-messages-know-their-game.md)** (filed 2026-12-08, found by the code review on 2026-12-12). Issue 80 builds its storage part: each LLM message records its Game, and old rows read with no Game. Two parts of issue 66 stay there: the LLM Messages tab shows the calls of one Game, and a row records the kind of call (an Impersonate call is recorded as `narrator`).
 
 ## Why
 
@@ -33,4 +33,4 @@ Merged to `main` as `1acb8ce3` (code commit `c33a416a`).
 - **Role health:** queries only the newest row per Role (`newest_llm_message_of_role`). The dashboard panel still shows the newest 50 rows.
 - **`scripts/trial.py`:** writes each call of its Game to `calls.jsonl` as a trial plays, refuses a database without the `game_id` column, and adds `trial.py rebuild <pack> --db <db>` to rebuild `calls.jsonl`, `story.json` and `run.json` after a dead client and export the pack.
 - **Checks:** full gate passed before merge (19 steps, 962 integration tests, 49 browser tests).
-- **Remaining in [issue 66](../pending/66-feature-llm-messages-know-their-game.md):** filtering the LLM Messages tab by Game, and recording the kind of call.
+- **Remaining in [issue 66](66-feature-llm-messages-know-their-game.md):** filtering the LLM Messages tab by Game, and recording the kind of call.

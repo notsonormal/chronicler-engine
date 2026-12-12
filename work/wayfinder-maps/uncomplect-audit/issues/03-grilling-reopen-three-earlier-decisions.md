@@ -17,3 +17,7 @@ For each of these, does the earlier decision stand, or does the owner reopen it?
 - Findings in full: U5 in [the report](../assets/REPORT.md), U7 in [the model call report](../assets/areas/llm.md) (F3), U26 in [the storage report](../assets/areas/storage.md) (F5).
 - U5 also sits in state-machines-next ticket 06 (questions 6, 11 and 12 of B10).
 - The answer graduates one task for each decision that is reopened. A reopened U7 unblocks [ticket 07](07-task-narrow-the-second-try.md).
+
+## Comments
+
+- 2026-12-12 (coordinator, charting [the turn-flow map](../../turn-flow/map.md)): question 1 (U5, a rare Role ages out of the LLM log, now 1,000 rows) is also question 8 of [Decide the boundary between Role health and failure feedback](../../turn-flow/issues/03-grilling-role-health-and-failure-feedback-boundary.md), which decides the boundary between Role health and failure feedback. Answer it once and link the answer from the other ticket.
