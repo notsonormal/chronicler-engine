@@ -21,6 +21,7 @@ work/
 ```
 
 - **Map**: the plan of one piece of work, in `work/wayfinder-maps/<map>/map.md`. Its Destination is the end of that piece of work. Here, a map means a wayfinder map, not a game Map. A map that closes gets `Status: closed` and stays in `work/wayfinder-maps/`. No new map goes to `work/_closed/`.
+- **Standing map**: a map that stays `open` until the owner retires it. Its Destination says what it keeps and what ends one pass through it. A direction it finds that needs many steps graduates into a map of its own. The first one is `work/wayfinder-maps/future-states/` (owner, 2026-12-12).
 - **Ticket**: one step of a map, in `work/wayfinder-maps/<map>/issues/NN-<slug>.md`, numbered from `01` in each map.
 - **One-off issue**: an issue that belongs to no map, in `work/issues/<status>/NN-<slug>.md`.
 - **Wiki**: the one wiki of the repo. `work/wiki/index.md` lists its pages. Pages follow the Remember section of the chief-of-staff skill (`.agents/skills/chief-of-staff/SKILL.md`): its page kinds, the history voice, and the ingest, query and lint operations.
