@@ -14,6 +14,10 @@ Two facts make it worse:
 - The table keeps only the newest 50 rows over all Games (`LLM_MESSAGE_RETENTION_LIMIT` in `src/adapters/driven/storage/llm_messages.rs`). Another Game's calls push out the rows of the Game under study.
 - An Impersonate call is recorded under the agent name `narrator`, because Impersonate has no Role of its own (`src/application/narration/narrator.rs`). So a row does not say whether it wrote a Narration or an Impersonate Input either.
 
+## Partly built by issue 80 (2026-12-12)
+
+[Issue 80](../closed/80-feature-link-each-llm-message-to-its-game-and-keep-1000.md) records the Game of each LLM message (a call made outside a Game keeps none), keeps 1,000 rows over all Games, and migrates old rows with no Game. What stays here: the LLM Messages tab shows the calls of one Game, and a row records the kind of call.
+
 ## To decide in the plan
 
 - Whether every call has a Game. A connection test (`src/application/connection_test_service.rs`) has none, so the column is optional or that call is not recorded.
