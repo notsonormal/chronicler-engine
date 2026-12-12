@@ -8,6 +8,8 @@ that name alone:
   command that made the set, the number of cases and the label checksum.
 - ``cases.jsonl`` holds one case per line: its id, kind, the stored request (its
   ``max_tokens`` and its messages) and what a checker or the Quantifier scorer reads.
+  A judge-reference set (``reference_labels.py``) stores no request: its cases are
+  outputs, each with its ``answer`` in ``item``.
   A message text is kept once, by its sha256, in ``texts.jsonl``, because the requests of
   one story repeat the same history.
 - ``labels.jsonl``, when the set has labels. Its sha256 is written in ``set.json`` when
@@ -98,11 +100,11 @@ def existing_set_folder(name):
 
 
 def with_texts_replaced(case, text_key, new_text_key, replace):
-    """The text of each message moves from ``text_key`` to ``new_text_key``."""
     copy = {key: value for key, value in case.items() if key not in ("messages", "item")}
-    copy["messages"] = [
-        {"role": message["role"], new_text_key: replace(message[text_key])} for message in case["messages"]
-    ]
+    if "messages" in case:
+        copy["messages"] = [
+            {"role": message["role"], new_text_key: replace(message[text_key])} for message in case["messages"]
+        ]
     if "item" in case:
         item = dict(case["item"])
         item["previous"] = [
@@ -112,7 +114,8 @@ def with_texts_replaced(case, text_key, new_text_key, replace):
     return copy
 
 
-def write_case_set(name, kind, source, cases, labels_text=None, frozen_at=None):
+def write_case_set(name, kind, source, cases, labels_text=None, frozen_at=None, reference=None):
+    """``reference`` is the ``set.json`` entry of a judge-reference set (``reference_labels.py``)."""
     folder = set_folder(name)
     if folder.exists():
         raise CaseSetError(f"{folder} exists; a case set is made once")
@@ -130,6 +133,8 @@ def write_case_set(name, kind, source, cases, labels_text=None, frozen_at=None):
     write_jsonl(folder / CASES_FILE, stored)
     write_jsonl(folder / TEXTS_FILE, [{"sha256": key, "text": texts[key]} for key in sorted(texts)])
     meta = {"kind": kind, **asdict(source), "name": name, "cases": len(cases), "labels_sha256": None}
+    if reference is not None:
+        meta["reference"] = reference
     if labels_text is not None:
         (folder / LABELS_FILE).write_text(labels_text, encoding="utf-8")
         meta["labels_sha256"] = sha256_of_file(folder / LABELS_FILE)

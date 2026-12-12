@@ -1,5 +1,5 @@
-"""False reference: in an Impersonate Input the Persona refers to something nobody said, or acts against a fact
-on the page.
+"""False reference: in an Impersonate Input the Persona refers to something that the page shows did not happen
+or was not said, or acts against a fact on the page.
 
 An LLM judge with the whole earlier story, because the reference can be to any earlier Message.
 """

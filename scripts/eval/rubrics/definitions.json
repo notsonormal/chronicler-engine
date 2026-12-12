@@ -1,0 +1,104 @@
+{
+  "criteria": [
+    {
+      "criterion": "wrong_person",
+      "kinds": [
+        "narration",
+        "impersonate"
+      ],
+      "line": "Wrong person."
+    },
+    {
+      "criterion": "wrong_tense",
+      "kinds": [
+        "narration"
+      ],
+      "line": "Wrong tense."
+    },
+    {
+      "criterion": "skips_ahead",
+      "kinds": [
+        "narration"
+      ],
+      "line": "Skips ahead: the Narration moves the Persona to another place, or through a span of time, that the Input did not ask for."
+    },
+    {
+      "criterion": "logic_or_continuity_error",
+      "kinds": [
+        "narration"
+      ],
+      "line": "Logic or continuity error: a fact, number, time or person conflicts with the Narration itself or with the story before it."
+    },
+    {
+      "criterion": "garbled_sentence",
+      "kinds": [
+        "narration"
+      ],
+      "line": "Garbled sentence: the grammar or meaning breaks, so the reader must guess what it says."
+    },
+    {
+      "criterion": "tells_the_whole_mystery",
+      "kinds": [
+        "narration"
+      ],
+      "line": "Tells the whole mystery: a Character gives the full answer to a mystery in one Narration."
+    },
+    {
+      "criterion": "parroting",
+      "kinds": [
+        "narration"
+      ],
+      "line": "Parroting: a Character's reply opens by restating the player's words instead of answering them, or, in Novel only, the Narration retells the player's action in the player's words."
+    },
+    {
+      "criterion": "not_a_short_action",
+      "kinds": [
+        "impersonate"
+      ],
+      "line": "Not a short Action: in Interactive Fiction, a full prose Input instead of a short Action."
+    },
+    {
+      "criterion": "opens_by_repeating_the_last_line",
+      "kinds": [
+        "impersonate"
+      ],
+      "line": "Opens by repeating the last line: the Input starts by repeating or listing back what the Character just said."
+    },
+    {
+      "criterion": "false_reference",
+      "kinds": [
+        "impersonate"
+      ],
+      "line": "False reference: the Persona refers to something that the page shows did not happen or was not said, or acts against a fact on the page."
+    },
+    {
+      "criterion": "writes_past_julian",
+      "kinds": [
+        "impersonate"
+      ],
+      "line": "Writes past Julian: the Input writes another Character's spoken line, or decides what another Character does in the scene."
+    },
+    {
+      "criterion": "too_often_a_question",
+      "kinds": [
+        "impersonate"
+      ],
+      "line": "Too often a question: across a story, too many Inputs end on a question to a Character."
+    },
+    {
+      "criterion": "writes_julian",
+      "kinds": [
+        "narration"
+      ],
+      "line": "Writes Julian: the Narration gives the Persona a new decision or a new spoken line."
+    },
+    {
+      "criterion": "ai_prose",
+      "kinds": [
+        "narration",
+        "impersonate"
+      ],
+      "line": "AI prose: stock phrases, aphorisms, \"not X, but Y\" frames, forced figures of speech, \"the way X does Y\"."
+    }
+  ]
+}

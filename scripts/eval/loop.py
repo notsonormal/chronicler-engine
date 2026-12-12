@@ -17,6 +17,13 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
     python scripts/eval/loop.py cases from-pack <pack folder> --name <set> --source-commit <sha>
     python scripts/eval/loop.py cases from-issue73-quantifier <issue-73/quantifier folder> --name <set> ...
     python scripts/eval/loop.py cases freeze <set>
+    python scripts/eval/loop.py cases from-ticket07-reference <ticket-07 evidence folder> --name <set> ...
+    python scripts/eval/loop.py agreement judge-reference-ticket07 --criterion skips_ahead \\
+        --model glm-5.3-flash --half tuning --run agreement-skips-base
+
+``agreement`` scores one checker against the frozen reference labels of a judge-reference
+case set and prints its row of judges.md (``agreement.py``); it replays nothing, and it
+judges each case ``--repeats`` times (default 3), because one run of a judge is noise.
 
 A versions file is described in ``versions.py``, a case set in ``case_sets.py``, the
 builders of its cases in ``case_builders.py``, the checkers in ``scoring.py`` and the
@@ -36,13 +43,16 @@ from pathlib import Path
 EVAL_DIR = Path(__file__).resolve().parent
 sys.path.append(str(EVAL_DIR.parent))
 
+import agreement  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
 import evidence  # noqa: E402
+import reference_labels  # noqa: E402
 import replay  # noqa: E402
 import scoring  # noqa: E402
 from errors import EvalError  # noqa: E402
-from files import read_jsonl_if_present, sha256_of_text  # noqa: E402
+from files import jsonl_text, read_jsonl_if_present, sha256_of_text  # noqa: E402
+import ticket07_reference  # noqa: E402
 from provider import OpenCodeGo, read_key  # noqa: E402
 from trial_context import TrialContext  # noqa: E402
 from versions import load_versions  # noqa: E402
@@ -51,6 +61,7 @@ SETTINGS = EVAL_DIR.parents[1] / "data/settings.json"
 EVIDENCE = evidence.EVIDENCE_ROOT / "prompt-evals"
 DEFAULT_BUDGET = 2.0
 DEFAULT_REPEATS = 3
+DEFAULT_AGREEMENT_BUDGET = 0.5
 SUPPORTED_PROVIDER = "OpenCodeGo"
 REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
 JUDGE_SESSION = "judge"
@@ -98,6 +109,8 @@ def make_context(trial_name, session_owner, budget, spent):
 def cmd_run(args, make_ctx=make_context, out=print):
     connection = load_connection(args.connection, args.reasoning_effort)
     case_set = case_sets.load_case_set(args.cases)
+    if case_set.meta.get("kind") == reference_labels.KIND:
+        raise LoopError(f"case set {case_set.name} holds outputs with reference labels, not requests; score a checker against it with `loop.py agreement`")
     if args.limit:
         case_set.cases = case_set.cases[: args.limit]
     if not case_set.cases:
@@ -152,6 +165,31 @@ def cmd_score(args, make_ctx=make_context, out=print, checkers=scoring.CHECKERS)
     return report
 
 
+def cmd_agreement(args, make_ctx=make_context, out=print, checkers=scoring.CHECKERS):
+    case_set = case_sets.load_case_set(args.cases)
+    [checker] = scoring.load_checkers(checkers, {args.criterion})
+    folder = Path(args.out).expanduser() if args.out else EVIDENCE / args.run
+    ctx = make_ctx(args.run, JUDGE_SESSION, args.budget, spent_in(folder))
+    row, report = agreement.score_agreement(folder, case_set, checker, args.model, args.half, ctx, args.workers, args.repeats)
+    out(f"run folder: {folder}")
+    out(
+        f"{report.done} of {report.total} verdicts of the {args.half} half, "
+        f"{args.repeats} {'repeat' if args.repeats == 1 else 'repeats'}, ${ctx.spent:.4f} spent in the run"
+    )
+    if report.stop:
+        out(f"stopped: {report.stop}")
+    if report.failed_at_provider:
+        out(f"{report.failed_at_provider} checker calls failed at the provider; run the same command again to send them again")
+    if row is None:
+        return None
+    first = row.repeats[0]
+    missing = sum(one.missing_verdicts for one in row.repeats)
+    out(f"missing verdicts: {missing}; flagged labelled outputs: {first.precision.total}; labelled faults: {first.missed.total}")
+    out(agreement.TABLE_HEAD)
+    out(row.markdown())
+    return row
+
+
 def cmd_cases_list(args, out=print):
     for meta in case_sets.list_case_sets():
         out(f"{meta['name']}: {meta['cases']} {meta['kind']} cases, source commit {meta.get('source_commit')}, label sha256 {meta.get('labels_sha256')}")
@@ -195,6 +233,20 @@ def cmd_cases_from_issue73(args, out=print):
     out(f"{args.name}: {meta['cases']} cases, labels sha256 {meta['labels_sha256']}")
 
 
+def cmd_cases_from_ticket07_reference(args, out=print):
+    cases, rows, reference = ticket07_reference.build_ticket07_reference(args.folder, args.seed)
+    source = case_sets.CaseSetSource(
+        description=args.description,
+        source=str(Path(args.folder).expanduser().resolve()),
+        source_commit=args.source_commit,
+        source_commit_basis=args.source_commit_basis,
+        made_by=made_by(),
+    )
+    labels = jsonl_text(rows)
+    meta = case_sets.write_case_set(args.name, reference_labels.KIND, source, cases, labels, reference=reference)
+    out(f"{args.name}: {meta['cases']} cases, {len(rows)} label rows, labels sha256 {meta['labels_sha256']}")
+
+
 def cmd_cases_freeze(args, out=print):
     meta = case_sets.freeze_labels(args.name)
     out(f"{meta['name']}: labels frozen, sha256 {meta['labels_sha256']}")
@@ -225,6 +277,18 @@ def parser():
     score.add_argument("--budget", type=float, help="raise the trial's budget to finish a stopped scoring pass")
     score.set_defaults(handler=cmd_score)
 
+    agree = commands.add_parser("agreement", help="score a checker against the reference labels of a judge-reference set")
+    agree.add_argument("cases", help="a judge-reference case set name under scripts/eval/cases/")
+    agree.add_argument("--criterion", required=True)
+    agree.add_argument("--model", help="the judge model; default the checker's own judge")
+    agree.add_argument("--half", choices=(*reference_labels.HALVES, reference_labels.BOTH_HALVES), default=reference_labels.TUNING)
+    agree.add_argument("--run", required=True, help="the run name, also its evidence folder name; a changed judge needs a new one")
+    agree.add_argument("--budget", type=float, default=DEFAULT_AGREEMENT_BUDGET)
+    agree.add_argument("--repeats", type=int, default=agreement.DEFAULT_REPEATS, help="how many times each case is judged; the row judges the mean")
+    agree.add_argument("--workers", type=int, default=replay.DEFAULT_WORKERS)
+    agree.add_argument("--out", help="the run folder; default the evidence folder of the run")
+    agree.set_defaults(handler=cmd_agreement)
+
     cases = commands.add_parser("cases", help="list, make or freeze case sets")
     case_commands = cases.add_subparsers(dest="cases_command", required=True)
     case_commands.add_parser("list").set_defaults(handler=cmd_cases_list)
@@ -247,6 +311,16 @@ def parser():
     issue73.add_argument("--source-commit-basis", required=True)
     issue73.add_argument("--description", required=True)
     issue73.set_defaults(handler=cmd_cases_from_issue73)
+    ticket07 = case_commands.add_parser(
+        "from-ticket07-reference", help="make the judge-reference set of prompt-evals ticket 07, labels frozen and split in two halves"
+    )
+    ticket07.add_argument("folder", help="the ticket 07 evidence folder")
+    ticket07.add_argument("--name", required=True)
+    ticket07.add_argument("--seed", type=int, required=True, help="the seed of the split into a tuning and a held-out half")
+    ticket07.add_argument("--source-commit", required=True)
+    ticket07.add_argument("--source-commit-basis", required=True)
+    ticket07.add_argument("--description", required=True)
+    ticket07.set_defaults(handler=cmd_cases_from_ticket07_reference)
     freeze = case_commands.add_parser("freeze", help="freeze the labels of a case set")
     freeze.add_argument("name")
     freeze.set_defaults(handler=cmd_cases_freeze)

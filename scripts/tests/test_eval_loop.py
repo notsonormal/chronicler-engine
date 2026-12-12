@@ -557,6 +557,21 @@ class RunTests(unittest.TestCase):
             self.run_trial(AnsweringProvider(quantifier_answer), connection="conn-or")
 
 
+class RunChecksTests(unittest.TestCase):
+    def test_a_verdicts_file_does_not_count_a_key_that_no_pending_verdict_has_as_done(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        folder = Path(directory.name)
+        files.write_jsonl(folder / scoring.VERDICTS_FILE, [{"key": "other|c9", "verdict": {"fault": False}, "invalid": None}])
+        checker = scoring.checker_of(checker_module("s", "spy", lambda item, ctx: {"fault": False}))
+        pending = [scoring.PendingVerdict(f"spy|c{n}", "spy", "base", 1, {"case_id": f"c{n}"}, checker) for n in (1, 2)]
+
+        report = scoring.run_checks(folder, pending, trial_context.TrialContext(None, 1.0), workers=1)
+
+        self.assertEqual((report.done, report.total), (2, 2))
+        self.assertEqual(len(files.read_jsonl(folder / scoring.VERDICTS_FILE)), 3)
+
+
 class CommandLineTests(unittest.TestCase):
     def test_an_error_of_the_eval_modules_is_one_message_and_exit_code_1(self):
         use_cases_root(self)
