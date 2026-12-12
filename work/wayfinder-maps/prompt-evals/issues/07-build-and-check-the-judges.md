@@ -1,7 +1,7 @@
 # Build and check the judges
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 02, 03, 06
 
 ## Question
@@ -27,9 +27,13 @@ For each criterion of [Agree the criteria for good story text](06-agree-the-crit
 
 ## Answer (2026-12-12)
 
-Report: [judges.md](../assets/judges.md). Raw data: `~/.local/share/chronicler-evidence/prompt-evals/ticket-07/`. The checkers are in the worktree `eval-judges` (branch `prompt-evals-07-judges`) and are not merged yet.
+Report: [judges.md](../assets/judges.md). Raw data: `~/.local/share/chronicler-evidence/prompt-evals/ticket-07/`. The checkers are in `scripts/eval/checkers/` and their rubrics in `scripts/eval/rubrics/`, merged as `dbd186d0` (2026-12-12). The tests are in `scripts/tests/test_eval_checkers.py`.
 
 - 9 of the 16 criteria have a checker that passes: person (Jev, for the Narration and Impersonate), tense (Hy4 Flash), Opens by repeating the last line (GLM 5.3 Flash), the short Action and the question rate (scripts), and AI prose (Jev's comparison scale, for both).
 - 7 criteria have none, and Parroting fails as a report count. The cheap judges agree with Opus on 30 to 57 % of what they flag. Part of the gap is the reference: in 4 of 9 disagreements read, the judge quoted a fault that Opus did not mark. The work goes on in [Make the failing judges agree with the reference](13-make-the-failing-judges-agree.md).
 - The step 2 list was cut from 180 records in 11 parts to 122 records for one reader: the clean sample was dropped, because the first-run labels already hold 24 to 75 outputs per criterion that both judges call clean, and each earlier story is written once.
-- Spend: $2.27 for the cheap judges, plus one `judge-opus` agent.
+- Spend: $2.27 for the cheap judges, plus one `judge-opus` agent, plus $0.09 for the end-to-end run.
+- The end-to-end run (2026-12-12) scored the 20 fixed points of `narration-issue73` with every Narration checker through the eval loop: 180 of 180 verdicts, none missing. The case set holds no Impersonate Input, so the 5 Impersonate-only checkers ran only against a fake provider in the tests.
+- The field renames rewrote the two outside-check folders of ticket 08 in place (`ticket08-outside-check-none` and `-low`: `role` in `jobs.jsonl`, and the new case-set checksum in `trial.json`, which now also covers the cases). Their scores did not change: 82.1 % and 80.5 %. No copy of the old files was kept.
+- A document review of the 10 rubrics found sentences that widen or narrow the agreed criteria. The rubrics merge as measured; [ticket 13](13-make-the-failing-judges-agree.md) changes them and measures again.
+- Merge: approved by the owner (2026-12-12), once the after-build checks and the full gate pass. The 7 checkers that do not pass merge too, marked as not passed, so the keep-or-drop rule leaves them out.

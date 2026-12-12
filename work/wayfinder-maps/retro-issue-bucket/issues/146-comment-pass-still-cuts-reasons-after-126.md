@@ -87,3 +87,10 @@ A rewrite, not a deletion, made the comment wrong. And a cut inside a rewrite le
 
 - **known** The comment fixer classified 41 comment lines in new Python files (`scripts/eval/`, `scripts/tests/test_eval_*.py`): 11 deleted, 4 rewritten, 26 kept. Every deletion was a docstring that restated its function. The coordinator checked the 4 rewrites and read the reasons for the 11 deletions, and undid none. The two reviews after it found no lost reason.
 - **inferred** New code written in one session has fewer old reasons to lose than the migration files of ticket 05. This pass does not show that the rate of 1 in 6 to 1 in 13 has changed for older code.
+
+## Recurrence on new code (2026-12-12, prompt-evals ticket 07, coordinator `01a25c6f`)
+
+- **known** The comment fixer classified 77 comments in new Python files (`scripts/eval/checkers/`, `scripts/eval/*.py`, `scripts/tests/test_eval_*.py`): 27 deleted, 5 rewritten. Its DELETED REASONS list quoted a symbol for each cut.
+- **known** 7 of the 32 changes were undone, about 1 in 5. The coordinator restored 4: why the case-set checksum also covers the cases (`CaseSet.set_sha256`), what a `None` scoring field means (`KindScoring`), why the cost meter counts per thread (`TrialContext.metered`), and the exact rule of `ends_on_question`. The Standards review restored 3 more as hidden constraints: `HttpReply.status` `None` means no HTTP answer came; `drop_failed_provider_rows` rewrites its file; `with_texts_replaced` moves each text to a new key.
+- **inferred** The pass treats "the body shows it" as enough when the body shows the mechanism but not the reason or the side effect. Ticket 08's clean pass on new code did not hold for ticket 07's new code, so the rate is not a property of old code alone.
+

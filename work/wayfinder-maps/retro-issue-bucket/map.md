@@ -186,3 +186,4 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [160 — A stub scenario started from a state the engine cannot produce, so it did not test the bug](./issues/160-a-stub-scenario-starts-from-a-state-the-engine-cannot-make.md)
 - [161 — An agent that cannot start a sub-agent starts `pi` itself, and the machine runs out of memory](./issues/161-an-agent-starts-pi-itself-and-escapes-the-agent-limit.md)
 - [162 — A trial client that dies leaves Autoplay playing, and its pack is lost](./issues/162-a-dead-trial-client-leaves-autoplay-spending.md)
+- [163 — A passing test prints a work-record violation, and agents report it as a real problem](./issues/163-a-passing-test-prints-a-work-record-violation.md)
