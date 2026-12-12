@@ -25,14 +25,16 @@ The player can rewrite the last Message by talking about it in the Rewrite panel
 
 ## Decisions so far
 
-All from the owner, 2026-12-12.
+- [Write the Rewrite spec](issues/01-task-write-the-rewrite-spec.md): the scenarios are in three files. These are [rewrite.md](assets/spec/rewrite.md) (section 47), [browser_rewrite.md](assets/spec/browser_rewrite.md) (section 48) and [story_memory-changes.md](assets/spec/story_memory-changes.md). A Swipe made from a Draft gets copies of the old Swipe's memory entries. The owner fixed the closing block's wording, and the panel's writing, failed and refused states. The two corrections below came from this ticket.
+
+The decisions below are all from the owner, 2026-12-12.
 
 **What a Rewrite is**
 
 - A Rewrite starts from the Message's current text. It keeps what happens and changes how it is told. It is a new action beside Retry. A Retry with a direction was rejected: it cannot shorten or lengthen a text, and on the opening Narration it throws away the World's text.
 - Only the last Message can be rewritten. This covers the opening Narration before the first Action, and the latest Message at any time. An earlier Message would need rules for the Messages after it and for its memory entries.
 - Narrations and Inputs can be rewritten. A Rewrite of a Narration uses the Narration Connection slot, and a Rewrite of an Input uses the Impersonate slot, as their Retries do.
-- The model sees the whole story as a Narration call shows it. That is the Game's System preset, the Author's Note, the Characters and the history before the Message. A closing block holds the Message's current text and the chat so far. Its wording is fixed in code, as the `<Guide>` block's is. The opening Narration does not appear twice: the story memory block already shows it.
+- The model sees the whole story as a Narration call shows it. That is the Game's preset, the Author's Note, the Characters and the history before the Message. A Draft of a Narration uses the System preset, and a Draft of an Input uses the Impersonate preset. The System preset forbids the narrator to write the player's actions (corrected by ticket 01). A closing block holds the Message's current text and the chat so far. Its wording is fixed in code, as the `<Guide>` block's is. The opening Narration does not appear twice: the story memory block already shows it.
 - Every request is free text, and a request is required. There are no fixed choices such as Shorter or Longer.
 
 **The Rewrite panel**
@@ -46,7 +48,7 @@ All from the owner, 2026-12-12.
 **Jobs**
 
 - Writing a Draft is a Job. While it runs, the Game is busy: the status line shows it, Stop works, and the player cannot send an Action.
-- Using a Draft works like a Retry whose text is already written. The Draft becomes the active Swipe at once. Then the Quantifier and the Game rules run, while the Game is busy. Then new Options are made, if Options are on. The owner's reason: the Quantifier does not hold up the rewrite on screen. It only stops the next Action for a moment.
+- Using a Draft works like a Retry whose text is already written. The Draft becomes the active Swipe at once. Then the Quantifier and the Game rules run, while the Game is busy. Then new Options are made, if Options are on and the Message is a Narration. A used Draft of an Input leaves the Options as they are, as a Retry of an Input does (corrected by ticket 01). The owner's reason: the Quantifier does not hold up the rewrite on screen. It only stops the next Action for a moment.
 - A Draft used on a typed Input skips the Quantifier, as the Retry of a typed Input does. A Draft used on an Impersonate Input runs it.
 - If the Game rules fire a Trigger, an event Narration follows. The Message is then no longer the last one, so the panel says so and writes no more Drafts.
 - The panel stays open after a Draft is used, and marks that Draft.
@@ -62,10 +64,7 @@ All from the owner, 2026-12-12.
 
 ## Not yet specified
 
-- **The memory entries of a Swipe made from a Draft.** A Retry's Job writes the entries for its own history cut, and they belong to its new Swipe. A Draft is written in one Job and becomes a Swipe in a later one. Ticket 01 decides between copying the entries of the old Swipe and running the story memory writer in the Job that uses the Draft.
-- **The wording of the closing block.** Ticket 01.
-- **What the panel shows while a Draft is written, and after a failed Draft Job.** Ticket 01.
-- **An open panel when the story changes under it.** For example, the player presses Retry on the Message, deletes it, or switches Game. Ticket 01.
+- **The look of the panel and its share of the width.** [Prototype the look of the Rewrite panel](issues/04-prototype-the-look-of-the-rewrite-panel.md). Scenario 48.3 waits for it.
 - **The phone layout.** Desktop comes first, as for the rest of the dashboard.
 
 ## Out of scope
