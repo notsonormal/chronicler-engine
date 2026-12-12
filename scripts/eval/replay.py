@@ -69,7 +69,7 @@ def build_jobs(case_set, versions, repeats, seed=DEFAULT_SEED):
                         "case_id": case["case_id"],
                         "version": version.name,
                         "repeat": repeat,
-                        "agent": case["agent"],
+                        "role": case["role"],
                         "max_tokens": case["max_tokens"],
                         "messages": messages,
                     }
@@ -129,8 +129,8 @@ def failed_at_provider(row):
 
 
 def drop_failed_provider_rows(path):
-    """Rewrites ``path`` without the rows of failed provider calls, so they are sent again,
-    and returns the rows that stay."""
+    """It rewrites the file at ``path`` without the rows of failed provider calls, so that they are sent
+    again, and returns the rows that stay."""
     rows = read_jsonl_if_present(path)
     kept = [row for row in rows if not failed_at_provider(row)]
     if len(kept) != len(rows):

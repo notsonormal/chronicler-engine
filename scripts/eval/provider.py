@@ -7,10 +7,11 @@ which calls share the prompt cache. The key comes from ``~/.pi/agent/auth.json``
 ``opencode-go``; it is never printed, logged or written, and an error text never holds it.
 
 A rate-limited call (429) retries in one lane, one call at a time, so that the waiting
-calls do not all hit the limit again together. A server error or a network error
-retries in place. A call that still fails raises ``ProviderError``; the trial context
-counts those and stops the replay or the scoring pass when they repeat. Jev's fallback through OpenRouter is
-not built: the auth file holds no OpenRouter key.
+calls do not all hit the limit again together. A server error, a network error, or a 200
+whose body is not a whole answer (empty, or an upstream ``error``) retries in place. A
+call that still fails raises ``ProviderError``; the trial context counts those and stops
+the replay or the scoring pass when they repeat. Jev's fallback through OpenRouter is not
+built: the auth file holds no OpenRouter key.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ USER_AGENT = "chronicler-engine-eval/1.0"
 AUTH_PATH = Path.home() / ".pi/agent/auth.json"
 AUTH_PROVIDER = "opencode-go"
 SESSION_HEADER = "x-opencode-session"
+OK = 200
 RATE_LIMITED = 429
 RETRY_IN_PLACE = frozenset({500, 502, 503, 504, 529})
 ATTEMPTS = 5
@@ -51,7 +53,7 @@ class KeyMissing(EvalError):
 
 
 class HttpReply(NamedTuple):
-    """``status`` is ``None`` when no HTTP answer came (a network error or a timeout)."""
+    """``status`` is ``None`` when no HTTP answer came: a network error or a timeout."""
 
     status: int | None
     body: bytes
@@ -94,7 +96,6 @@ def chat_payload(model, messages, max_tokens, reasoning_effort):
 
 
 def list_cost_of(response):
-    """``usage.opencode.list_cost`` of a chat or a Jev answer, or ``None`` when it is not there."""
     list_cost = ((response.get("usage") or {}).get("opencode") or {}).get("list_cost")
     return float(list_cost) if list_cost is not None else None
 
@@ -113,7 +114,6 @@ def read_chat(response):
 
 
 def is_cut_off(result):
-    """An answer that stopped at ``max_tokens``, read from a ``read_chat`` result."""
     return result["finish_reason"] == CUT_OFF_FINISH_REASON
 
 
@@ -145,7 +145,7 @@ class OpenCodeGo:
 
     def _describe(self, reply):
         detail = reply.body.decode("utf-8", "replace").replace(self._key, KEY_PLACEHOLDER)
-        detail = detail[:ERROR_DETAIL_CHARS]
+        detail = detail[:ERROR_DETAIL_CHARS] or "(empty body)"
         return f"HTTP {reply.status}: {detail}" if reply.status else f"network: {detail}"
 
     def _send(self, url, payload, extra_headers):
@@ -154,12 +154,13 @@ class OpenCodeGo:
         last = ""
         for attempt in range(1, self._attempts + 1):
             reply = self._post(url, headers, body, REQUEST_TIMEOUT)
-            if reply.status == 200:
-                return self._decode(reply)
+            answer = whole_answer(reply)
+            if answer is not None:
+                return answer
             last = self._describe(reply)
             if reply.status == RATE_LIMITED:
                 return self._retry_in_lane(url, headers, body)
-            if reply.status is not None and reply.status not in RETRY_IN_PLACE:
+            if reply.status not in RETRY_IN_PLACE | {OK, None}:
                 raise ProviderError(last)
             if attempt < self._attempts:
                 self._sleep(backoff_seconds(attempt))
@@ -171,15 +172,24 @@ class OpenCodeGo:
             for attempt in range(1, self._attempts + 1):
                 self._sleep(backoff_seconds(attempt))
                 reply = self._post(url, headers, body, REQUEST_TIMEOUT)
-                if reply.status == 200:
-                    return self._decode(reply)
+                answer = whole_answer(reply)
+                if answer is not None:
+                    return answer
                 last = self._describe(reply)
-                if reply.status not in RETRY_IN_PLACE | {RATE_LIMITED, None}:
+                if reply.status not in RETRY_IN_PLACE | {OK, RATE_LIMITED, None}:
                     raise ProviderError(last)
             raise ProviderError(f"rate limited, gave up after {self._attempts} tries: {last}")
 
-    def _decode(self, reply):
-        try:
-            return json.loads(reply.body)
-        except json.JSONDecodeError as error:
-            raise ProviderError(f"the answer is not JSON: {error}") from error
+
+def whole_answer(reply):
+    """Jev at times sends 200 with an empty body, and OpenCode Go sends 200 with an upstream
+    ``error``; both answer when sent again (prompt-evals ticket 07, 6,404 calls)."""
+    if reply.status != OK:
+        return None
+    try:
+        answer = json.loads(reply.body)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(answer, dict) or "error" in answer:
+        return None
+    return answer

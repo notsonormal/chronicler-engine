@@ -10,10 +10,14 @@ the trial started.
 Each call kind has its own way to be scored (``SCORING_OF_KIND``). A Quantifier case is
 scored by the criteria of ``quantifier.py`` against its frozen label. A Narration or
 Impersonate case is scored by the checkers in ``scripts/eval/checkers/``: each module
-there names ``CRITERION``, ``KINDS``, ``SCOPE`` and ``check(item, ctx)`` (checker contract
-of prompt-evals ticket 08). A checker with ``SCOPE == "story"`` gets the answers of one
-story, one version and one repeat together. A cut-off or failed answer gets no checker
-verdict; the table counts it as invalid.
+there names ``CRITERION``, ``KINDS``, ``SCOPE``, ``JUDGE`` and ``check(item, ctx)``
+(checker contract of prompt-evals ticket 08). The ``item`` holds
+``case_id``, ``kind``, ``narrator_mode`` (``"novel"`` or ``"interactive_fiction"``),
+``perspective`` (``"second"`` or ``"third"``), ``tense``, ``persona``, ``input``,
+``previous`` and ``answer``. A checker with ``SCOPE == "story"`` gets the answers of one
+story, one version and one repeat together, as ``answers``. A cut-off or failed answer
+gets no checker verdict; the table counts it as invalid. The table marks a criterion
+whose judge has not passed the check of ``JUDGES_REPORT`` as not passed.
 
 The verdicts go to ``verdicts.jsonl`` as they come, so a stopped scoring pass continues
 where it stopped. A checker call that failed at the provider leaves a row that the next
@@ -33,6 +37,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable
 
+from case_sets import SET_CHECKSUM_FILES
 from errors import EvalError
 from files import epoch_of_utc_timestamp, read_jsonl_if_present
 from provider import ProviderError
@@ -50,6 +55,8 @@ CHECKER_KINDS = frozenset({"narration", "impersonate"})
 SCOPES = frozenset({"answer", "story"})
 VERDICT_KEYS = ("fault", "score", "probability", "detail", "invalid")
 MEASURED_KEYS = ("fault", "score", "probability")
+CHECKER_FIELDS = ("CRITERION", "KINDS", "SCOPE", "check", "JUDGE")
+JUDGES_REPORT = "work/wayfinder-maps/prompt-evals/assets/judges.md"
 
 
 class ScoreRefused(EvalError):
@@ -57,8 +64,6 @@ class ScoreRefused(EvalError):
 
 
 class FaultShare(Enum):
-    """Which share of the ``fault`` verdicts a table line shows."""
-
     RIGHT = "% right"
     WITH_FAULT = "% with the fault"
 
@@ -67,17 +72,28 @@ CHECKER_SHARE = FaultShare.WITH_FAULT
 
 
 @dataclass(frozen=True)
+class Judge:
+    """Who gives the verdicts of a criterion, and whether that judge passed the check of ``JUDGES_REPORT``."""
+
+    name: str
+    passed_check: bool
+
+
+LABEL_JUDGE = Judge("frozen label", passed_check=True)
+SCRIPT = "script"
+
+
+@dataclass(frozen=True)
 class Checker:
     criterion: str
     kinds: frozenset
     scope: str
     check: object
+    judge: Judge
 
 
 @dataclass(frozen=True)
 class CheckerPackage:
-    """The folder of the checker modules and the package name they import under."""
-
     folder: Path
     name: str
 
@@ -93,13 +109,15 @@ CHECKERS = CheckerPackage(EVAL_DIR / "checkers", "checkers")
 
 
 def checker_of(module):
-    missing = [name for name in ("CRITERION", "KINDS", "SCOPE", "check") if not hasattr(module, name)]
+    missing = [name for name in CHECKER_FIELDS if not hasattr(module, name)]
     if missing:
         raise ScoreRefused(f"checker {module.__name__} lacks {', '.join(missing)}")
     kinds = frozenset(module.KINDS)
     if not kinds or not kinds <= CHECKER_KINDS or module.SCOPE not in SCOPES:
         raise ScoreRefused(f"checker {module.__name__} has KINDS {sorted(kinds)} or SCOPE {module.SCOPE!r} outside the contract")
-    return Checker(module.CRITERION, kinds, module.SCOPE, module.check)
+    if not isinstance(module.JUDGE, Judge):
+        raise ScoreRefused(f"checker {module.__name__} needs JUDGE as a Judge such as Judge('script', passed_check=True)")
+    return Checker(module.CRITERION, kinds, module.SCOPE, module.check, module.JUDGE)
 
 
 def load_checkers(package=CHECKERS, only=None):
@@ -115,7 +133,7 @@ def load_checkers(package=CHECKERS, only=None):
 def refuse_changed_case_set(trial, case_set):
     recorded = trial["case_set"]
     if case_set.set_sha256 != recorded["set_sha256"]:
-        raise ScoreRefused(f"set.json of case set {case_set.name} changed after the trial started")
+        raise ScoreRefused(f"case set {case_set.name} changed after the trial started ({', '.join(SET_CHECKSUM_FILES)})")
     if case_set.labels_sha256 != recorded["labels_sha256"]:
         raise ScoreRefused(f"the labels of {case_set.name} changed after the trial froze them")
     if case_set.labels_sha256:
@@ -167,12 +185,8 @@ def quantifier_verdicts(case, label, row):
 
 @dataclass(frozen=True)
 class KindScoring:
-    """How the answers of one call kind are scored.
-
-    ``label_verdicts(case, label, row)`` scores an answer against its frozen label; when it
-    is ``None``, the checkers score the kind. ``answer_problem(case, text)`` names why a
-    reply that came back whole is still no answer. ``counts_words`` adds the word counts
-    to the table."""
+    """``label_verdicts`` ``None``: the kind has no labels, and only the checkers score it.
+    ``answer_problem`` names why a reply that came back whole is still no answer."""
 
     label_verdicts: Callable | None
     answer_problem: Callable
@@ -198,7 +212,7 @@ def item_of(case, answers, case_id=None, story=False):
     item = {
         "case_id": case_id or case["case_id"],
         "kind": case["kind"],
-        **{key: case["item"][key] for key in ("mode", "person", "tense", "persona", "input")},
+        **{key: case["item"][key] for key in ("narrator_mode", "perspective", "tense", "persona", "input")},
         "previous": [dict(message) for message in case["item"]["previous"]],
     }
     if story:
@@ -294,7 +308,6 @@ def label_verdict_rows(cases, labels, outputs):
 
 
 def measured_key(results):
-    """The first verdict key, in ``MEASURED_KEYS`` order, that any of ``results`` fills."""
     return next((key for key in MEASURED_KEYS if any(result[key] is not None for result in results)), None)
 
 
@@ -315,6 +328,7 @@ def measure_of(results, share):
 @dataclass
 class CriterionLine:
     criterion: str
+    judge: Judge
     measure: str
     per_repeat: list
     verdicts: int
@@ -329,7 +343,7 @@ class CriterionLine:
         return max(self.per_repeat) - min(self.per_repeat) if self.per_repeat else None
 
 
-def criterion_lines(verdict_rows, version, repeats):
+def criterion_lines(verdict_rows, version, repeats, judges):
     lines = []
     names = list(dict.fromkeys(row["criterion"] for row in verdict_rows))
     for name in names:
@@ -344,7 +358,7 @@ def criterion_lines(verdict_rows, version, repeats):
             if values:
                 per_repeat.append(statistics.mean(values))
         missing = sum(1 for row in rows if value_of(row["verdict"], share) is None)
-        lines.append(CriterionLine(name, measure_of([row["verdict"] for row in rows], share), per_repeat, len(rows) - missing, missing))
+        lines.append(CriterionLine(name, judges[name], measure_of([row["verdict"] for row in rows], share), per_repeat, len(rows) - missing, missing))
     return lines
 
 
@@ -387,7 +401,11 @@ def version_summary(version, rows, verdict_rows, cases):
     )
 
 
-def results_markdown(trial, outputs, verdict_rows, cases):
+def passed_cell(judge):
+    return "yes" if judge.passed_check else "**not passed**"
+
+
+def results_markdown(trial, outputs, verdict_rows, cases, judges):
     versions = [version["name"] for version in trial["versions"]]
     repeats = list(range(1, trial["repeats"] + 1))
     connection = trial["connection"]
@@ -404,27 +422,30 @@ def results_markdown(trial, outputs, verdict_rows, cases):
         "The spread is the highest repeat value minus the lowest. An invalid Quantifier answer "
         "counts as wrong, as in issue 73; an invalid Narration or Impersonate answer gets no "
         "checker verdict.",
+        "",
+        "A row whose judge is **not passed** has a judge that did not pass the check of "
+        f"`{JUDGES_REPORT}`, so the keep-or-drop rule leaves it out.",
     ]
     table = {}
     for version in versions:
         rows = [row for row in outputs if row["version"] == version]
-        criteria = criterion_lines(verdict_rows, version, repeats)
+        criteria = criterion_lines(verdict_rows, version, repeats, judges)
         lines += ["", f"## Version `{version}`", "", version_summary(version, rows, verdict_rows, cases), ""]
         if not criteria:
             lines.append("No criterion scored these answers.")
             continue
         lines += [
-            "| Criterion | Measure | Mean | Repeats | Spread | Verdicts | Missing verdicts |",
-            "|---|---|---|---|---|---|---|",
+            "| Criterion | Judge | Judge passed | Measure | Mean | Repeats | Spread | Verdicts | Missing verdicts |",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
         for line in criteria:
             repeat_values = " / ".join(table_value(value) for value in line.per_repeat)
-            lines.append(f"| {line.criterion} | {line.measure} | {table_value(line.mean)} | {repeat_values} | {table_value(line.spread)} | {line.verdicts} | {line.missing} |")
+            lines.append(f"| {line.criterion} | {line.judge.name} | {passed_cell(line.judge)} | {line.measure} | {table_value(line.mean)} | {repeat_values} | {table_value(line.spread)} | {line.verdicts} | {line.missing} |")
             table.setdefault(line.criterion, {})[version] = line
     if len(versions) > 1 and table:
         lines += ["", "## All versions", "", "Mean (lowest–highest repeat).", ""]
-        lines.append("| Criterion | " + " | ".join(f"`{version}`" for version in versions) + " |")
-        lines.append("|---|" + "---|" * len(versions))
+        lines.append("| Criterion | Judge passed | " + " | ".join(f"`{version}`" for version in versions) + " |")
+        lines.append("|---|---|" + "---|" * len(versions))
         for criterion, by_version in table.items():
             cells = []
             for version in versions:
@@ -434,7 +455,8 @@ def results_markdown(trial, outputs, verdict_rows, cases):
                     if line
                     else "–"
                 )
-            lines.append(f"| {criterion} | " + " | ".join(cells) + " |")
+            judge = judges[criterion]
+            lines.append(f"| {criterion} | {passed_cell(judge)} | " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 
 
@@ -449,7 +471,9 @@ def score_trial(folder, trial, jobs, outputs, case_set, ctx, checkers, workers=D
         return report
     keys = {one.key for one in pending}
     checker_rows = [row for row in read_jsonl_if_present(Path(folder) / VERDICTS_FILE) if row["key"] in keys]
-    markdown = results_markdown(trial, outputs, label_rows + checker_rows, cases)
+    judges = {criterion.name: LABEL_JUDGE for criterion in QUANTIFIER_CRITERIA}
+    judges.update({checker.criterion: checker.judge for checker in checkers})
+    markdown = results_markdown(trial, outputs, label_rows + checker_rows, cases, judges)
     (Path(folder) / RESULTS_FILE).write_text(markdown, encoding="utf-8")
     report.results_written = True
     return report
