@@ -188,3 +188,5 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [162 — A trial client that dies leaves Autoplay playing, and its pack is lost](./issues/162-a-dead-trial-client-leaves-autoplay-spending.md)
 - [163 — A passing test prints a work-record violation, and agents report it as a real problem](./issues/163-a-passing-test-prints-a-work-record-violation.md)
 - [164 — A commit links to work records that are not committed, and every other branch fails the gate](./issues/164-a-commit-links-to-work-records-that-are-not-committed.md)
+- [165 — Duplicate scenario numbers in one spec file pass spec validation](./issues/165-duplicate-scenario-ids-pass-spec-validation.md)
+- [166 — The comment finder reports Python triple-quoted SQL strings as docstrings](./issues/166-comment-finder-flags-python-sql-strings-as-docstrings.md)
