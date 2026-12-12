@@ -1,7 +1,7 @@
 # Research: what stops two people from playing one Game today
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -25,3 +25,15 @@ What is missing in Chronicler Engine for two people, each at their own computer,
 ## Output
 
 `work/wayfinder-maps/future-states/assets/research-what-stops-multiplayer.md`: one section for each part above, each with what exists, what is missing, a size (small, medium, large, labelled guessed unless measured), and the open maps and issues it touches, listed as "also in". Mark each claim known, inferred or guessed.
+
+## Answer
+
+- Every part exists in some form, but each one is built for one person.
+- The server listens on every address with no protection, so any visitor reads the provider keys and drives every Game (known).
+- The screen, the active pointer and the change numbers belong to the server, not to a person, so two people change each other's view (known).
+- Two Games in one process already work; a Game for each person is `medium` (guessed).
+- One Game with two players means one shared Persona, because a Game names one Persona for its life (known); a second Persona is `large` (guessed).
+- The 1 s poll already reaches a second screen (inferred), and a skipped turn is already expressible in the engine (known).
+
+The full research, with a size and the open maps for each of the seven parts, is in [research-what-stops-multiplayer.md](../assets/research-what-stops-multiplayer.md). Code read at commit `376db49d`.
+

@@ -28,6 +28,11 @@ None that ends the map. This is a standing map (owner, 2026-12-12): it keeps eve
 
 ## Decisions so far
 
+- [Research: how SillyTavern rewrites a written Message, and what Chronicler already has for it](issues/01-research-how-sillytavern-rewrites-a-message.md): the extension overwrites the text with the whole story as context; `inSTead` and Marinara keep the original. Chronicler has a text edit of any Message, but it leaves the Swipe state and the memory entries as they were; Retry and the swipe switch take the last Message only. Eight open choices for ticket 02.
+- [Research: what works as a mode today, in Chronicler and in the family](issues/06-research-what-works-as-a-mode-today.md): a Narrator Mode reaches the model only as the System preset (its two presets differ in role, agency rule and output format) plus Perspective and Tense. Eleven things behave like a mode; seven change who writes the Persona's Message. A dialogue-only Input sits between Novel and Interactive Fiction, like AI Dungeon's Say. The family uses "mode" for four different things. Prompt evals never tested Interactive Fiction with short Actions.
+- [Research: how other apps let several people play one AI story](issues/04-research-how-other-apps-share-a-story.md): a group settles who acts by a timer, by a person who picks, or not at all; every app shares one history; the model learns who acts from a name in the text, and the common failure is that it merges the players. Most single-player apps add multiplayer later, if at all.
+- [Research: what stops two people from playing one Game today](issues/03-research-what-stops-two-people-playing-one-game.md): one process can already run two Games; what is missing first is a Game for each person (issue 01) and a screen that follows a Game, not the server. The server has no guard and shows the stored API keys, so a guard is needed before it leaves the local machine. One shared Persona is nearly free; two Personas is large. A skipped turn and a second screen already work.
+
 ## Not yet specified
 
 - **Every idea in [ideas.md](assets/ideas.md) that has no ticket.** That list is the fog of this map. An idea graduates to a ticket when the owner turns to it.

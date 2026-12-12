@@ -1,7 +1,7 @@
 # Research: how other apps let several people play one AI story
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -19,3 +19,13 @@ How do other AI story and roleplay apps let several people play one story togeth
 ## Output
 
 `work/wayfinder-maps/future-states/assets/research-how-others-do-multiplayer.md`. Mark each claim known, inferred or guessed.
+
+## Answer
+
+Nine entries were read on 2026-12-12: AI Dungeon, Voyage, SillyTavern, Marinara Engine, NovelAI, Character.AI, Kindroid Rooms, five Discord bots, and Friends & Fables.
+A group settles who acts with a timer (Party Lore, Quillroll, Voyage, Kindroid's wait), with a person who picks the next speaker (Kindroid Manual, SillyTavern Manual), or not at all (AI Dungeon, which has no order).
+A skip is silence plus a clock, or an explicit pass (Marinara), or nothing at all (AI Dungeon).
+The narrator learns who acts from a name in the text: a per-player Persona name, a swapped character card, or a Room bio in shared context. Every app shares one history, so more players means the story forgets sooner (known for AI Dungeon, inferred for the rest).
+The failure that repeats in three of the apps is that the model merges the players, or writes for one of them. Several humans in one story is usually an add-on: SillyTavern needs a mod, Marinara's support is work in progress, NovelAI has none.
+
+Output: [research-how-others-do-multiplayer.md](../assets/research-how-others-do-multiplayer.md)

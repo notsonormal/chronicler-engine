@@ -1,7 +1,7 @@
 # Research: how SillyTavern rewrites a written Message, and what Chronicler already has for it
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -23,3 +23,12 @@ What does the SillyTavern rewrite extension do with a Message that is already wr
 ## Output
 
 `work/wayfinder-maps/future-states/assets/research-rewrite-a-message.md`. Mark each claim known, inferred or guessed. End with the open choices for ticket 02, each with a recommendation, labelled as a recommendation.
+
+## Answer
+
+The SillyTavern Rewrite extension rewrites a selected range inside one Message of any kind: the
+whole normal prompt with the selection quoted, then the answer over that text in place, with no
+new swipe and only an in-memory undo. `inSTead` is closer to the owner's idea, as its typed
+instruction becomes a new Swipe that keeps the original. Chronicler has the text edit, Retry,
+the Swipe state and the Author's Note, but no rule covers the state and the memory entries after
+a rewrite of an earlier Message. [The research](../assets/research-rewrite-a-message.md).
