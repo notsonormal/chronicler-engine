@@ -66,7 +66,7 @@ flowchart LR
 - **Builds.** A build ticket works in a linked worktree under `/workspace/worktrees/chronicler-engine/<name>/` and merges to `main` with the owner's approval.
 - **Names (charting, as in Layout trials).** "Eval loop", "test case", "failure mode", "criterion" and "judge" are working names. No `CONTEXT.md` changes.
 - **Skills.** `/grilling` and `/domain-modeling` for a grilling ticket. `/chronicler-ui-investigator` for a probe server. `/simple-after-plan` for a build ticket.
-- **Numbering.** Restructured on 2026-12-10 into 11 tickets (the first chart had 16; see git history). Ticket 12 added 2026-12-10, ticket 13 on 2026-12-12. The next ticket is 14. A new prompt idea becomes a line in [Run the prompt trials](issues/09-run-the-prompt-trials.md), not a new ticket.
+- **Numbering.** Restructured on 2026-12-10 into 11 tickets (the first chart had 16; see git history). Ticket 12 added 2026-12-10, ticket 13 on 2026-12-12, and ticket 14 on 2026-12-12. The next ticket is 15. A new prompt idea becomes a line in [Run the prompt trials](issues/09-run-the-prompt-trials.md), not a new ticket.
 
 ## Decisions so far
 
