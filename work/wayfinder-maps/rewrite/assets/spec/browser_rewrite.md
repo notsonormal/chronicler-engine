@@ -15,7 +15,7 @@ The owner decided these points on 2026-12-12. [rewrite.md](rewrite.md) holds the
 - **A Message that is gone.** After a delete of the Message, a reset or a Game switch, the panel shows only `.rewrite-gone`, "This Message is no longer in the story."
 - **While a Draft is written, and after a failed or stopped Draft Job.** See the "Decisions of the owner" section of [rewrite.md](rewrite.md).
 - **After a page reload.** The panel is closed. The Rewrite control opens it again with the stored chat.
-- **The look of the panel and the share of the width** wait for ticket 04, `issues/04-prototype-the-look-of-the-rewrite-panel.md`.
+- **The look of the panel and the share of the width.** The panel uses look A ("Chat"), at half the width beside the story log. Requests sit on one side and Drafts on the other. Drafts show plain text by default. Each Draft has a "Show changes" toggle (`.rewrite-diff-toggle`). Turning it on marks cut and added words against the Draft it revised, or against `.rewrite-current` for the first request. Decided in ticket 04, `issues/04-prototype-the-look-of-the-rewrite-panel.md`.
 
 ## Scenarios
 
@@ -42,15 +42,13 @@ And .rewrite-current shows the text of the active Swipe of that Message
 And #rewrite-request has focus
 ```
 
-#### Scenario 48.3: The story log and the panel share the width while the panel is open
-
-> The share of the width and the look of the panel wait for ticket 04.
+#### Scenario 48.3: The story log and the panel split the width in half while the panel is open
 
 ```gherkin
 Given a desktop window
 When the client opens #rewrite-panel
 Then #story-log and #rewrite-panel sit side by side inside .main-container
-And each of them is wider than .visual-sidebar was
+And each takes about half of the width of .main-container
 And together they fill the width of .main-container
 ```
 
@@ -145,6 +143,20 @@ Examples:
 | clicks the right arrow of the newest Draft | The last Message changed, so the Draft was not started. |
 | clicks the left arrow of .rewrite-arrows | The last Message changed, so the Draft was not shown. |
 | clicks a .rewrite-use | The last Message changed, so the Draft was not used. |
+```
+
+#### Scenario 48.16: Each Draft shows plain text by default, and Show changes highlights what changed
+
+```gherkin
+Given #rewrite-panel shows a first Draft and a second Draft after a follow-up request
+Then both Drafts show plain text, with no del or ins change marks
+When the client clicks .rewrite-diff-toggle on the first Draft
+Then the first Draft highlights cut and added words against the text of .rewrite-current
+And the second Draft still shows plain text
+When the client clicks .rewrite-diff-toggle on the second Draft
+Then the second Draft highlights cut and added words against the first Draft
+When the client clicks .rewrite-diff-toggle on the first Draft again
+Then the first Draft shows plain text again
 ```
 
 ### Using a Draft

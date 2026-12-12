@@ -49,7 +49,7 @@ The owner decided these points on 2026-12-12.
 
   ```
   <Rewrite>
-  Write a new text of the last Message of the story. That Message is {a Narration | an Input of {{user}}, written as {{user}}}. Keep what happens in it. Change how it is told, as the player asks.
+  Write a new text of the last Message of the story. That Message is {a Narration | an Input of {{user}}, written as {{user}}}. Keep what happens in it. Change only what the request asks for, and keep the rest word for word. A request about the whole text, such as a new tone or style, may change every sentence.
   <CurrentText>
   {the text of the active Swipe}
   </CurrentText>

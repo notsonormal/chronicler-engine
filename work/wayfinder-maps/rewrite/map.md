@@ -27,6 +27,8 @@ The player can rewrite the last Message by talking about it in the Rewrite panel
 
 - [Write the Rewrite spec](issues/01-task-write-the-rewrite-spec.md): the scenarios are in three files. These are [rewrite.md](assets/spec/rewrite.md) (section 47), [browser_rewrite.md](assets/spec/browser_rewrite.md) (section 48) and [story_memory-changes.md](assets/spec/story_memory-changes.md). A Swipe made from a Draft gets copies of the old Swipe's memory entries. The owner fixed the closing block's wording, and the panel's writing, failed and refused states. The two corrections below came from this ticket.
 
+- [Prototype the look of the Rewrite panel](issues/04-prototype-the-look-of-the-rewrite-panel.md): the owner picked look A ("Chat"), at half the width. Drafts show plain text by default, with a "Show changes" toggle on each Draft. The real-rewrites probe also replaced the closing block's instruction with a middle-ground wording (S3). It keeps untouched text on small edits, and allows full rewrites for tone or style.
+
 The decisions below are all from the owner, 2026-12-12.
 
 **What a Rewrite is**
@@ -64,7 +66,6 @@ The decisions below are all from the owner, 2026-12-12.
 
 ## Not yet specified
 
-- **The look of the panel and its share of the width.** [Prototype the look of the Rewrite panel](issues/04-prototype-the-look-of-the-rewrite-panel.md). Scenario 48.3 waits for it.
 - **The phone layout.** Desktop comes first, as for the rest of the dashboard.
 
 ## Out of scope
