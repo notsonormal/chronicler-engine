@@ -12,7 +12,8 @@ A checker gets it as ``ctx`` (checker contract of prompt-evals ticket 08):
   instructions of one question named ``answer``: a Noul when ``choices`` is ``None``, a
   Choice when ``choices`` maps names to texts, and a score scale when ``choices`` is a
   list of levels. ``nouls`` adds Nouls, as a mapping of names to texts or as a list
-  (named ``noul_1``, ``noul_2``, ...).
+  (named ``noul_1``, ``noul_2``, ...). With ``question`` ``None``, the Nouls are the only
+  questions.
 - ``ctx.rubric(name)`` returns the text of ``scripts/eval/rubrics/<name>.md``.
 
 At most ``MAX_IN_FLIGHT`` calls are in flight at once, however many worker threads call.
@@ -61,13 +62,16 @@ def jev_questions(question, choices=None, nouls=None):
         if choices is not None or nouls:
             raise ValueError("a whole Jev questions object takes no choices or nouls")
         return question
-    if choices is None:
-        main = {"type": "noul", "instructions": question}
+    questions = {}
+    if question is None:
+        if choices is not None or not nouls:
+            raise ValueError("Jev needs a question or nouls")
+    elif choices is None:
+        questions["answer"] = {"type": "noul", "instructions": question}
     elif isinstance(choices, dict):
-        main = {"type": "choice", "instructions": question, "criteria": dict(choices)}
+        questions["answer"] = {"type": "choice", "instructions": question, "criteria": dict(choices)}
     else:
-        main = {"type": "score", "instructions": question, "criteria": list(choices)}
-    questions = {"answer": main}
+        questions["answer"] = {"type": "score", "instructions": question, "criteria": list(choices)}
     if isinstance(nouls, dict):
         named = nouls.items()
     else:
@@ -102,8 +106,7 @@ class TrialContext:
 
     @contextlib.contextmanager
     def metered(self):
-        """Per-thread, so a verdict carries the cost of its own checker calls while other threads
-        call too."""
+        """Per thread, so a verdict carries the cost of its own checker calls while other threads call."""
         tally = {"cost": 0.0}
         self._meter.tally = tally
         try:
@@ -120,8 +123,7 @@ class TrialContext:
         return result
 
     def answer(self, payload):
-        """A cut-off answer comes back marked, not raised as ``chat`` raises it: the replay counts
-        it."""
+        """A cut-off answer comes back in the row, so the replay counts it."""
         response = self._call(self._provider.chat, payload)
         return {**read_chat(response), "response": response}
 

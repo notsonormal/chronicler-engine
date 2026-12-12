@@ -42,6 +42,7 @@ SET_FILE = "set.json"
 CASES_FILE = "cases.jsonl"
 TEXTS_FILE = "texts.jsonl"
 LABELS_FILE = "labels.jsonl"
+SET_CHECKSUM_FILES = (SET_FILE, CASES_FILE, TEXTS_FILE)
 
 
 class CaseSetError(EvalError):
@@ -58,8 +59,6 @@ class LabelsChanged(CaseSetError):
 
 @dataclass(frozen=True)
 class CaseSetSource:
-    """Where the cases of a set came from, as ``set.json`` records it."""
-
     description: str | None
     source: str
     source_commit: str
@@ -81,7 +80,8 @@ class CaseSet:
 
     @property
     def set_sha256(self):
-        return sha256_of_file(self.folder / SET_FILE)
+        """Covers the cases too: a scorer reads them, so a case edited after a trial started must show."""
+        return sha256_of_text("".join(sha256_of_file(self.folder / name) for name in SET_CHECKSUM_FILES))
 
 
 def set_folder(name):
@@ -98,8 +98,7 @@ def existing_set_folder(name):
 
 
 def with_texts_replaced(case, text_key, new_text_key, replace):
-    """The case with each message text and each earlier-Message text passed through
-    ``replace``; the message text moves from ``text_key`` to ``new_text_key``."""
+    """The text of each message moves from ``text_key`` to ``new_text_key``."""
     copy = {key: value for key, value in case.items() if key not in ("messages", "item")}
     copy["messages"] = [
         {"role": message["role"], new_text_key: replace(message[text_key])} for message in case["messages"]

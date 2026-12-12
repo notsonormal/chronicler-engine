@@ -41,7 +41,7 @@ def quantifier_case(stored):
     return {
         "case_id": stored["case"],
         "kind": "quantifier",
-        "agent": "quantifier",
+        "role": "quantifier",
         "story": "/".join(Path(stored["run"]).parts[-2:]),
         "source_call_id": int(stored["call_id"]),
         "max_tokens": request["max_tokens"],
@@ -91,20 +91,20 @@ def story_case(pack, call, persona, story_name):
         previous = pack.story[:index]
     request = json.loads(call["raw_request_json"] or "{}")
     try:
-        person, tense = trial.person_and_tense_of(pack.setup["posture"])
+        perspective, tense = trial.person_and_tense_of(pack.setup["posture"])
     except trial.TrialError as error:
         raise CaseSetError(str(error)) from error
     return {
         "case_id": f"{call['kind']}-{call['id']}",
         "kind": call["kind"],
-        "agent": call["agent_name"],
+        "role": call["agent_name"],
         "story": story_name,
         "source_call_id": call["id"],
         "max_tokens": request.get("max_tokens"),
         "messages": [{"role": m["role"], "content": m["text"]} for m in call["messages"]],
         "item": {
-            "mode": pack.setup["narrator_mode"],
-            "person": person,
+            "narrator_mode": pack.setup["narrator_mode"],
+            "perspective": perspective,
             "tense": tense,
             "persona": persona,
             "input": input_text,

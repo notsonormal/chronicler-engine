@@ -53,7 +53,7 @@ DEFAULT_BUDGET = 2.0
 DEFAULT_REPEATS = 3
 SUPPORTED_PROVIDER = "OpenCodeGo"
 REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
-JUDGE_AGENT = "judge"
+JUDGE_SESSION = "judge"
 
 
 class LoopError(EvalError):
@@ -85,14 +85,14 @@ def trial_folder(args):
     return Path(args.out).expanduser() if args.out else EVIDENCE / args.trial
 
 
-def session_name(trial_name, agent):
-    """The ``x-opencode-session`` header: the calls of one trial and one agent share a cache."""
-    return f"eval-{trial_name}:{agent}"
+def session_name(trial_name, session_owner):
+    """Calls that share this ``x-opencode-session`` value share a provider cache."""
+    return f"eval-{trial_name}:{session_owner}"
 
 
-def make_context(trial_name, agent, budget, spent):
-    provider = OpenCodeGo(read_key(), session_name(trial_name, agent))
-    return TrialContext(provider, budget, spent=spent, judge_session=session_name(trial_name, JUDGE_AGENT))
+def make_context(trial_name, session_owner, budget, spent):
+    provider = OpenCodeGo(read_key(), session_name(trial_name, session_owner))
+    return TrialContext(provider, budget, spent=spent, judge_session=session_name(trial_name, JUDGE_SESSION))
 
 
 def cmd_run(args, make_ctx=make_context, out=print):
@@ -105,7 +105,7 @@ def cmd_run(args, make_ctx=make_context, out=print):
     versions = load_versions(args.versions)
     jobs = replay.build_jobs(case_set, versions, args.repeats, args.seed)
     folder = trial_folder(args)
-    agent = case_set.cases[0]["agent"]
+    role = case_set.cases[0]["role"]
     setup = {
         "trial": args.trial,
         "case_set": {
@@ -120,11 +120,11 @@ def cmd_run(args, make_ctx=make_context, out=print):
         "repeats": args.repeats,
         "seed": args.seed,
         "budget": args.budget,
-        "session": session_name(args.trial, agent),
+        "session": session_name(args.trial, role),
         "checkout_commit": replay.checkout_commit(),
     }
     replay.start_trial(folder, setup, jobs)
-    ctx = make_ctx(args.trial, agent, args.budget, spent_in(folder))
+    ctx = make_ctx(args.trial, role, args.budget, spent_in(folder))
     report = replay.run_jobs(folder, jobs, ctx, connection, args.workers)
     out(f"trial folder: {folder}")
     for line in report.lines():
@@ -140,7 +140,7 @@ def cmd_score(args, make_ctx=make_context, out=print, checkers=scoring.CHECKERS)
     only = set(args.criteria.split(",")) if args.criteria else None
     loaded = scoring.load_checkers(checkers, only)
     budget = args.budget if args.budget is not None else trial["budget"]
-    ctx = make_ctx(trial["trial"], JUDGE_AGENT, budget, spent_in(folder))
+    ctx = make_ctx(trial["trial"], JUDGE_SESSION, budget, spent_in(folder))
     report = scoring.score_trial(folder, trial, jobs, outputs, case_set, ctx, loaded, args.workers)
     out(f"{report.done} of {report.total} checker verdicts, ${ctx.spent:.4f} spent in the trial")
     if report.stop:

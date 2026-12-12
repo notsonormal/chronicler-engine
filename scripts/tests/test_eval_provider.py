@@ -107,6 +107,25 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(len(post.sent), 3)
         self.assertIn("gave up after 3 tries", str(caught.exception))
 
+    def test_an_answer_whose_body_is_not_json_is_sent_again(self):
+        post = ScriptedPost(provider.HttpReply(200, b""), provider.HttpReply(200, b'{"answers": {"answer": {"noul": 0.5}}}'))
+
+        response = client(post).jev({"state": "s", "questions": {}})
+
+        self.assertEqual(response["answers"], {"answer": {"noul": 0.5}})
+        self.assertEqual(len(post.sent), 2)
+
+    def test_an_answer_that_holds_an_error_is_sent_again_and_then_fails(self):
+        error_body = b'{"error": {"type": "server_error", "message": "Upstream request failed: [502]"}}'
+        post = ScriptedPost(*[provider.HttpReply(200, error_body)] * 3)
+        three_tries = provider.OpenCodeGo(KEY, "s", post=post, sleep=lambda seconds: None, attempts=3)
+
+        with self.assertRaises(provider.ProviderError) as caught:
+            three_tries.chat({})
+
+        self.assertEqual(len(post.sent), 3)
+        self.assertIn("Upstream request failed", str(caught.exception))
+
     def test_rate_limited_calls_retry_one_at_a_time(self):
         state = {"in_retry": 0, "most": 0, "first": set()}
         lock = threading.Lock()
@@ -306,6 +325,13 @@ class JevQuestionTests(unittest.TestCase):
 
         self.assertEqual(named["carla"], {"type": "noul", "instructions": "Carla is here."})
         self.assertEqual(sorted(numbered), ["answer", "noul_1", "noul_2"])
+
+    def test_nouls_without_a_question_are_the_only_questions(self):
+        questions = trial_context.jev_questions(None, nouls={"carla": "Carla is here."})
+
+        self.assertEqual(questions, {"carla": {"type": "noul", "instructions": "Carla is here."}})
+        with self.assertRaises(ValueError):
+            trial_context.jev_questions(None)
 
     def test_a_whole_questions_object_is_sent_as_it_is(self):
         whole = {"room": {"type": "choice", "instructions": "x", "criteria": {}}}

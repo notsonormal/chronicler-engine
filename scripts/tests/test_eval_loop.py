@@ -59,7 +59,7 @@ def quantifier_case(case_id, latest):
     return {
         "case_id": case_id,
         "kind": "quantifier",
-        "agent": "quantifier",
+        "role": "quantifier",
         "story": "lt01",
         "max_tokens": 2048,
         "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
@@ -81,7 +81,7 @@ def narration_case(case_id, story="pack-a"):
     return {
         "case_id": case_id,
         "kind": "narration",
-        "agent": "narrator",
+        "role": "narrator",
         "story": story,
         "max_tokens": 2048,
         "messages": [
@@ -90,8 +90,8 @@ def narration_case(case_id, story="pack-a"):
             {"role": "user", "content": f"<LastMessage>\nJulian asks {case_id}.\n</LastMessage>"},
         ],
         "item": {
-            "mode": "novel",
-            "person": "third",
+            "narrator_mode": "novel",
+            "perspective": "third",
             "tense": "past",
             "persona": "Julian",
             "input": f"Julian asks {case_id}.",
@@ -101,7 +101,6 @@ def narration_case(case_id, story="pack-a"):
 
 
 def use_cases_root(test):
-    """A temporary folder stands in for scripts/eval/cases/ for the length of the test."""
     directory = tempfile.TemporaryDirectory()
     test.addCleanup(directory.cleanup)
     patch = unittest.mock.patch.object(case_sets, "CASES_ROOT", Path(directory.name))
@@ -176,7 +175,7 @@ class FakeSettings:
 
 
 def context_maker(fake, budget_override=None, failure_limit=3):
-    def make(trial_name, agent, budget, spent):
+    def make(trial_name, session_owner, budget, spent):
         return trial_context.TrialContext(fake, budget_override or budget, spent=spent, failure_limit=failure_limit)
 
     return make
@@ -355,13 +354,14 @@ class FromPackTests(unittest.TestCase):
         by_id = {case["case_id"]: case for case in cases}
         self.assertEqual(sorted(by_id), ["impersonate-6", "narration-4", "narration-8"])
         narration = by_id["narration-8"]["item"]
-        self.assertEqual((narration["mode"], narration["person"], narration["tense"], narration["persona"]), ("interactive_fiction", "second", "present", "Julian"))
+        self.assertEqual((narration["narrator_mode"], narration["perspective"], narration["tense"], narration["persona"]), ("interactive_fiction", "second", "present", "Julian"))
         self.assertEqual(narration["input"], "Julian climbs the steps and knocks twice.")
         self.assertEqual([m["kind"] for m in narration["previous"]], ["narration", "input", "narration"])
         impersonate = by_id["impersonate-6"]["item"]
         self.assertIsNone(impersonate["input"])
         self.assertEqual(len(impersonate["previous"]), 3)
         self.assertEqual(by_id["narration-4"]["max_tokens"], 2048)
+        self.assertEqual(by_id["narration-8"]["role"], "narrator")
 
     def test_a_pack_whose_posture_does_not_read_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -401,6 +401,7 @@ class JobTests(unittest.TestCase):
         self.assertEqual(len(jobs), 12)
         self.assertEqual(len({job["id"] for job in jobs}), 12)
         self.assertEqual(jobs, replay.build_jobs(case_set, [versions.BASE, edit], repeats=3, seed=1))
+        self.assertEqual({job["role"] for job in jobs}, {"quantifier"})
         g2 = [job for job in jobs if job["version"] == "G2"]
         self.assertTrue(all("IMPORTANT" not in job["messages"][0]["content"] for job in g2))
         self.assertNotEqual([job["version"] for job in jobs], sorted(job["version"] for job in jobs))
@@ -453,10 +454,9 @@ class RunTests(unittest.TestCase):
         self.run_trial(AnsweringProvider(quantifier_answer))
 
         recorded = json.loads((self.out / replay.TRIAL_FILE).read_text(encoding="utf-8"))["case_set"]
-        set_text = (case_sets.CASES_ROOT / "q" / case_sets.SET_FILE).read_text(encoding="utf-8")
         self.assertNotIn("folder", recorded)
         self.assertEqual(recorded["name"], "q")
-        self.assertEqual(recorded["set_sha256"], sha256_hex(set_text))
+        self.assertEqual(recorded["set_sha256"], case_sets.load_case_set("q").set_sha256)
 
     def test_at_most_four_calls_are_in_flight_with_ten_workers(self):
         state = {"now": 0, "most": 0}
@@ -578,19 +578,18 @@ class CommandLineTests(unittest.TestCase):
 
         self.assertEqual(shlex.split(command), ["python", "scripts/eval/loop.py", *argv[1:]])
 
-    def test_the_session_names_the_trial_and_the_agent(self):
+    def test_the_session_names_the_trial_and_the_session_owner(self):
         self.assertEqual(loop.session_name("t1", "quantifier"), "eval-t1:quantifier")
 
 
-def checker_module(name, criterion, check, scope="answer", kinds=("narration",)):
+def checker_module(name, criterion, check, scope="answer", kinds=("narration",), judge="script", judge_passed_check=True):
     module = types.ModuleType(name)
     module.CRITERION, module.KINDS, module.SCOPE, module.check = criterion, set(kinds), scope, check
+    module.JUDGE = scoring.Judge(judge, passed_check=judge_passed_check)
     return module
 
 
 class InMemoryCheckers:
-    """Stands in for a ``CheckerPackage``: the checker modules without a folder."""
-
     def __init__(self, *modules):
         self._modules = list(modules)
 
@@ -669,7 +668,7 @@ class ScoreTests(unittest.TestCase):
         self.score()
 
         text = self.results()
-        self.assertIn("| Movement right, clear cases | % right | 75.0 | 50.0 / 100.0 | 50.0 | 4 | 0 |", text)
+        self.assertIn("| Movement right, clear cases | frozen label | yes | % right | 75.0 | 50.0 / 100.0 | 50.0 | 4 | 0 |", text)
         self.assertIn("Invalid answers: 1 (refused 1).", text)
         self.assertIn("Reasoning tokens per answer: median 20, max 30.", text)
 
@@ -694,16 +693,30 @@ class ScoreTests(unittest.TestCase):
 
         text = self.results()
         self.assertEqual((report.done, report.total), (2 + 4 + 4 + 4, 14))
-        self.assertIn("| ends_on_question | % with the fault | 50.0 | 50.0 / 50.0 | 0.0 | 4 | 0 |", text)
-        self.assertIn("| ai_prose | mean score | 1.5 |", text)
-        self.assertIn("| garbled_sentence | no verdict | – |  | – | 0 | 4 |", text)
-        self.assertIn("| too_often_a_question | mean score | 0.5 | 0.5 / 0.5 | 0.0 | 2 | 0 |", text)
+        self.assertIn("| ends_on_question | script | yes | % with the fault | 50.0 | 50.0 / 50.0 | 0.0 | 4 | 0 |", text)
+        self.assertIn("| ai_prose | script | yes | mean score | 1.5 |", text)
+        self.assertIn("| garbled_sentence | script | yes | no verdict | – |  | – | 0 | 4 |", text)
+        self.assertIn("| too_often_a_question | script | yes | mean score | 0.5 | 0.5 / 0.5 | 0.0 | 2 | 0 |", text)
         verdicts = files.read_jsonl(self.out / scoring.VERDICTS_FILE)
         cut = [row for row in verdicts if row["criterion"] == "garbled_sentence"]
         self.assertEqual({row["verdict"]["invalid"] for row in cut}, {"cut_off"})
         story_items = [row for row in verdicts if row["criterion"] == "too_often_a_question"]
         self.assertEqual({row["case_id"] for row in story_items}, {"pack-a"})
         self.assertGreater(sum(row["cost"] for row in verdicts if row["criterion"] == "ai_prose"), 0)
+
+    def test_the_table_marks_a_criterion_whose_judge_did_not_pass_its_check_as_not_passed(self):
+        self.replay([narration_case("n1")], lambda payload: chat_response("The porter nods."), labels=None, repeats=1)
+        modules = [
+            checker_module("e", "ends_on_question", ends_on_question),
+            checker_module("g", "garbled_sentence", ends_on_question, judge="glm-5.3-flash", judge_passed_check=False),
+        ]
+
+        self.score(modules)
+
+        text = self.results()
+        self.assertIn("| ends_on_question | script | yes | % with the fault |", text)
+        self.assertIn("| garbled_sentence | glm-5.3-flash | **not passed** | % with the fault |", text)
+        self.assertIn(scoring.JUDGES_REPORT, text)
 
     def test_a_checker_gets_the_item_of_the_contract(self):
         seen = []
@@ -713,7 +726,7 @@ class ScoreTests(unittest.TestCase):
 
         self.assertEqual(
             seen,
-            [{"case_id": "n1", "kind": "narration", "mode": "novel", "person": "third", "tense": "past", "persona": "Julian", "input": "Julian asks n1.", "previous": [{"kind": "narration", "text": "The gate stands open."}], "answer": "The porter nods."}],
+            [{"case_id": "n1", "kind": "narration", "narrator_mode": "novel", "perspective": "third", "tense": "past", "persona": "Julian", "input": "Julian asks n1.", "previous": [{"kind": "narration", "text": "The gate stands open."}], "answer": "The porter nods."}],
         )
 
     def test_a_scoring_pass_stopped_by_the_budget_writes_no_table_and_continues_later(self):
@@ -730,7 +743,7 @@ class ScoreTests(unittest.TestCase):
         self.assertIn("budget", stopped.stop)
         self.assertEqual((stopped.done, stopped.total), (1, 2))
         self.assertEqual((finished.done, finished.stop), (2, None))
-        self.assertIn("| ai_prose | mean score |", self.results())
+        self.assertIn("| ai_prose | script | yes | mean score |", self.results())
 
     def test_a_checker_that_raises_stops_the_scoring_with_its_message_and_writes_no_table(self):
         self.replay([narration_case("n1")], lambda payload: chat_response("Plain."), labels=None, repeats=1)
@@ -782,7 +795,17 @@ class ScoreTests(unittest.TestCase):
         with self.assertRaises(scoring.ScoreRefused) as caught:
             self.score()
 
-        self.assertIn("set.json", str(caught.exception))
+        self.assertIn("changed after the trial started", str(caught.exception))
+
+    def test_a_case_changed_after_the_trial_started_is_refused(self):
+        self.replay([narration_case("n1")], lambda payload: chat_response("Plain."), labels=None, repeats=1)
+        cases_path = case_sets.CASES_ROOT / "set" / case_sets.CASES_FILE
+        cases_path.write_text(cases_path.read_text(encoding="utf-8").replace('"persona": "Julian"', '"persona": "Carla"'), encoding="utf-8")
+
+        with self.assertRaises(scoring.ScoreRefused) as caught:
+            self.score()
+
+        self.assertIn("changed after the trial started", str(caught.exception))
 
     def test_labels_frozen_after_the_trial_started_are_refused(self):
         self.replay([quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")], quantifier_answer)
@@ -791,7 +814,7 @@ class ScoreTests(unittest.TestCase):
         set_path.write_text(json.dumps({**meta, "labels_frozen_at": "2999-01-01T00:00:00Z"}, indent=1), encoding="utf-8")
         trial_path = self.out / replay.TRIAL_FILE
         trial = json.loads(trial_path.read_text(encoding="utf-8"))
-        trial["case_set"]["set_sha256"] = sha256_hex(set_path.read_text(encoding="utf-8"))
+        trial["case_set"]["set_sha256"] = case_sets.load_case_set("set").set_sha256
         trial_path.write_text(json.dumps(trial), encoding="utf-8")
 
         with self.assertRaises(scoring.ScoreRefused) as caught:
@@ -802,6 +825,14 @@ class ScoreTests(unittest.TestCase):
     def test_a_checker_module_outside_the_contract_is_refused(self):
         with self.assertRaises(scoring.ScoreRefused):
             scoring.checker_of(checker_module("x", "c", ends_on_question, scope="paragraph"))
+        without_judge = checker_module("x", "c", ends_on_question)
+        del without_judge.JUDGE
+        with self.assertRaises(scoring.ScoreRefused):
+            scoring.checker_of(without_judge)
+        named_without_a_judge = checker_module("x", "c", ends_on_question)
+        named_without_a_judge.JUDGE = "jev"
+        with self.assertRaises(scoring.ScoreRefused):
+            scoring.checker_of(named_without_a_judge)
         with self.assertRaises(scoring.ScoreRefused):
             scoring.checker_of(checker_module("x", "c", ends_on_question, kinds=("quantifier",)))
 
@@ -811,7 +842,7 @@ class ScoreTests(unittest.TestCase):
             folder.mkdir()
             (folder / "__init__.py").write_text("", encoding="utf-8")
             (folder / "wrong_person.py").write_text(
-                '"""Fake."""\nCRITERION = "wrong_person"\nKINDS = {"narration", "impersonate"}\nSCOPE = "answer"\n\n\ndef check(item, ctx):\n    return {"fault": False}\n',
+                '"""Fake."""\nfrom scoring import Judge\n\nCRITERION = "wrong_person"\nKINDS = {"narration", "impersonate"}\nSCOPE = "answer"\nJUDGE = Judge("jev", passed_check=True)\n\n\ndef check(item, ctx):\n    return {"fault": False}\n',
                 encoding="utf-8",
             )
             sys.path.insert(0, directory)
