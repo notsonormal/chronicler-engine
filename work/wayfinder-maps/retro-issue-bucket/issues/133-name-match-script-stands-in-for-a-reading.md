@@ -10,7 +10,7 @@ When a cleanup rule keeps items for a reason that no automatic proof sees, how m
 
 ## Context
 
-Source: `/retro` 2026-12-05, the chief-of-staff session of unclebob tickets 26, 27 and 29 ([map](../../unclebob-quality-tools/map.md)).
+Source: `/retro` 2026-12-05, the chief-of-staff session of unclebob tickets 26, 27 and 29 ([map](../../../_closed/unclebob-quality-tools/map.md)).
 
 - **known** Ticket 29's rule keeps a non-spec test when it checks a stored format or the edge inputs of an exception function. The owner chose: read only those candidates, delete the rest, prove each batch.
 - **known** `assets/20-run/spec_first.py` found those candidates by name in the test body. The coordinator's brief let it decide alone. The proof (every caught mutant still caught) cannot see a stored format, so it passed.

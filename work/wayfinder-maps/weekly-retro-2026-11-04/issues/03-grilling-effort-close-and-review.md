@@ -22,7 +22,7 @@ What must happen before an effort's branch merges into `main`? Which defect clas
   - On prompt-flexibility, a review of the whole branch ran after the ticket reviews. Its findings needed an 8-phase fix plan (`old-docs/archived-plans/prompt-flexibility-review-fixes.md`).
   - Layout-trials merged on 2026-11-03 with per-ticket reviews only (inferred: no record of a whole-branch review exists).
   - The owner corrected a fast-forward merge on 2026-10-30. The next 3 merges were fast-forwards, and the owner did not object to them.
-- **Not decided here.** Whether a mutation run enters the gate (R3) belongs to the open grilling tickets of [Unclebob quality tools](../../unclebob-quality-tools/map.md) on the value and the shared-tree safety of mutation testing. This ticket decides only the route of the R3 evidence, and whether anything is needed until those tickets close.
+- **Not decided here.** Whether a mutation run enters the gate (R3) belongs to the open grilling tickets of [Unclebob quality tools](../../../_closed/unclebob-quality-tools/map.md) on the value and the shared-tree safety of mutation testing. This ticket decides only the route of the R3 evidence, and whether anything is needed until those tickets close.
 
 ## Answer
 

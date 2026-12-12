@@ -64,13 +64,13 @@ The audits rarely cite each other. Each problem below was found by two or more a
   - llm-07. A byte slice at index 500 panics a model call.
   - llm-08. A config error makes both Agents disappear without a message.
   - llm-04. An empty Message text reaches the provider.
-- Went to: world-04 was fixed through issue 14 (`5202a557`). llm-07 was fixed through [Uncle Bob quality tools ticket 13](../wayfinder-maps/unclebob-quality-tools/issues/13-task-fix-error-body-slice.md) (`38ae6aa8`, 2026-11-29).
+- Went to: world-04 was fixed through issue 14 (`5202a557`). llm-07 was fixed through [Uncle Bob quality tools ticket 13](../_closed/unclebob-quality-tools/issues/13-task-fix-error-body-slice.md) (`38ae6aa8`, 2026-11-29).
 - On 2026-12-06: llm-08 and llm-04 were not fixed, and fable ticket 02 was open. Invariant tickets 01 and 06 had no answer for the two fixes made elsewhere.
 
 ### 2.5. One model call reads its Connection twice, and the second try follows every kind of error
 
 - Found by: the uncomplect audit (U4 and U7) and the nuance audit (N13, in which each model call decides for itself whether to record and retry). Outside the audits, the weekly retro of 2026-11-04 found it too (R12, in its [ticket 05](../wayfinder-maps/weekly-retro-2026-11-04/issues/05-grilling-product-fault-routes.md)).
-- Went to: commit `1fa05a1c` (2026-11-28) shared the second try across the Agent calls, as [long-term memory ticket 20](../wayfinder-maps/long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). [Uncomplect ticket 07](../wayfinder-maps/uncomplect-audit/issues/07-task-narrow-the-second-try.md) narrows the second try. [Nuance ticket 05](../wayfinder-maps/nuance-audit/issues/05-grilling-model-calls-and-lists.md) chooses the policy.
+- Went to: commit `1fa05a1c` (2026-11-28) shared the second try across the Agent calls, as [long-term memory ticket 20](../_closed/long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). [Uncomplect ticket 07](../wayfinder-maps/uncomplect-audit/issues/07-task-narrow-the-second-try.md) narrows the second try. [Nuance ticket 05](../wayfinder-maps/nuance-audit/issues/05-grilling-model-calls-and-lists.md) chooses the policy.
 - On 2026-12-06: uncomplect ticket 07, nuance ticket 05, and weekly retro ticket 05 were open.
 
 ### 2.6. The guardrail exemption lists held dead entries
@@ -151,7 +151,7 @@ On 2026-12-06, 19 grilling tickets in audit maps waited for the owner, and none 
 | Comment audit | [04 each compatibility path](../wayfinder-maps/comment-audit/issues/04-grill-decide-each-compatibility-path.md) | no, after research ticket 03 |
 | Comment audit | [05 enum variant doc guardrail](../wayfinder-maps/comment-audit/issues/05-grill-enum-variant-doc-guardrail.md), [06 module summary](../wayfinder-maps/comment-audit/issues/06-grill-what-a-module-summary-says.md) | no, after 02 |
 | State-machine sweep | [06 behaviour and costly dispositions](../wayfinder-maps/state-machines-next/issues/06-grilling-decide-the-behaviour-and-review-the-dispositions.md), with about 10 open questions | yes |
-| Metacognitive audit | [07 confirm the rule](../wayfinder-maps/metacognitive-audit/issues/07-confirm-vulnerability-and-derive-rule.md) | yes |
+| Metacognitive audit | [07 confirm the rule](../_closed/metacognitive-audit/issues/07-confirm-vulnerability-and-derive-rule.md) | yes |
 | Character and Persona editor | [01 stored shape of the Swipe state](../wayfinder-maps/character-and-persona-editor/issues/01-grilling-stored-shape-of-the-swipe-state.md), with uncomplect U20 | yes |
 | Weekly retro 2026-11-04 | [05 product fault routes](../wayfinder-maps/weekly-retro-2026-11-04/issues/05-grilling-product-fault-routes.md), with uncomplect U4, U8, and U10 | yes |
 
@@ -177,7 +177,7 @@ This work had a decision, or needed none, and nobody had started it on 2026-12-0
 Each record below disagreed with git or with another record, or did not exist. This page repairs none of them.
 
 1. [Uncomplect ticket 04](../wayfinder-maps/uncomplect-audit/issues/04-task-the-uncommitted-model-call-work-lands.md) was open with no answer. The work that it waits for is commit `1fa05a1c` of 2026-11-28, with parent `e42069cf` and 19 `.rs` files. Ticket 04 blocks ticket 05, and ticket 05 blocks tickets 06 and 07.
-2. The [invariant audit map](../wayfinder-maps/invariant-audit/map.md) called statechart-models tickets 14 and 15 open. The [statechart-models map](../wayfinder-maps/statechart-models/map.md) was closed, with all 16 tickets resolved.
+2. The [invariant audit map](../wayfinder-maps/invariant-audit/map.md) called statechart-models tickets 14 and 15 open. The [statechart-models map](../_closed/statechart-models/map.md) was closed, with all 16 tickets resolved.
 3. Invariant tickets 01 and 06 had no answer for world-04 and llm-07, which were fixed through other records (section 2.4).
 4. [Comment ticket 06](../wayfinder-maps/comment-audit/issues/06-grill-what-a-module-summary-says.md) asked about a rule that `56415d33` deleted. Commits `56415d33` and `dafcf56c` fixed two of the four comments in comment ticket 01.
 5. [Weekly retro ticket 04](../wayfinder-maps/weekly-retro-2026-11-04/issues/04-grilling-tooling-trial-harness-target-dirs.md) named Won't do 09, which keeps the structure index, as a decision in force. `56415d33` deleted the index (section 2.9).
@@ -390,7 +390,7 @@ These smaller audits sit inside closed maps of the old layout. Their records are
 
 These records review the code or the ideas, but they do not ask one question and report findings. This page leaves them out.
 
-- [Conceptual integrity](../wayfinder-maps/conceptual-integrity/map.md) and [reframe](../wayfinder-maps/reframe/map.md), both open. On 2026-12-03 they replaced the [code concepts](../wayfinder-maps/code-concepts/map.md) map, which is closed.
+- [Conceptual integrity](../wayfinder-maps/conceptual-integrity/map.md) and [reframe](../wayfinder-maps/reframe/map.md), both open. On 2026-12-03 they replaced the [code concepts](../_closed/code-concepts/map.md) map, which is closed.
 - [Comparison research](../wayfinder-maps/comparison-research/map.md), open. It decided 191 ideas from two comparison pages, and its overlap list cites the state-machine sweep.
 - The closed dashboard UI reviews, `work/_closed/dashboard-ui-review/` and `work/_closed/dashboard-ui-review-phase2/`.
-- The mutation runs ([Mutation testing](mutation-testing.md)) and the [Uncle Bob quality tools map](../wayfinder-maps/unclebob-quality-tools/map.md) ([Effort: test quality](efforts/test-quality.md)). Neither calls its work an audit.
+- The mutation runs ([Mutation testing](mutation-testing.md)) and the [Uncle Bob quality tools map](../_closed/unclebob-quality-tools/map.md) ([Effort: test quality](efforts/test-quality.md)). Neither calls its work an audit.

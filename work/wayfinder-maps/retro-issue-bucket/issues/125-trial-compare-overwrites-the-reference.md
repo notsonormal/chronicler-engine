@@ -10,7 +10,7 @@ Blocked by: —
 
 ## Context
 
-Source: `/retro` 2026-11-22 of [Build the scene entries](../../long-term-memory-and-state/issues/17-build-scene-entries.md), retro session `e91f4262`.
+Source: `/retro` 2026-11-22 of [Build the scene entries](../../../_closed/long-term-memory-and-state/issues/17-build-scene-entries.md), retro session `e91f4262`.
 
 - **known** `scripts/trial.py:1499` sets the default path (help at :1542). The column name is the folder name (:1468), so two packs both read `trial-1`.
 - **known** The trial of ticket 17 put the reference first, as the map Note says, and overwrote `tmp/ltm09/redmist_julian/compare.md` at 18:59.

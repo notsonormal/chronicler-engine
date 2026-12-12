@@ -10,7 +10,7 @@ Should every `scripts/` entry point parse its arguments, so `--help` never runs 
 
 ## Context
 
-Source: `/retro` 2026-12-05, the chief-of-staff session of unclebob tickets 26, 27 and 29 ([map](../../unclebob-quality-tools/map.md)).
+Source: `/retro` 2026-12-05, the chief-of-staff session of unclebob tickets 26, 27 and 29 ([map](../../../_closed/unclebob-quality-tools/map.md)).
 
 - **known** A read-only reviewer ran `scripts/generate_tests_structure_index.py --help` to learn its flags. The script ignores its arguments and rewrote `tests/AGENTS.md` in the worktree under review. The reviewer restored it by hand.
 - **inferred** Other generator scripts may do the same; not checked.

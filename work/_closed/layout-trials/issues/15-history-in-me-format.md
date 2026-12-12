@@ -113,7 +113,7 @@ Resolved on 2026-11-02. **Owner verdict: keep.** The build is committed on `layo
 - Comment pass (session `43fd9d06`): 22 comments deleted, 15 rewritten, all accepted. Doc review (`daa16705`): 4 must-fix and 8 nice-to-have, all fixed.
 - `/code-review`, Standards (`2eafa64c`) and Spec (`1f17a179`). Accepted: the "part" names, the legacy tests moved to seam cases, one clause per case, the shared helpers, two names, and `trial.py` read by tags (both axes). Rejected: merge of `ChatCompletionFailure` and `LlmCallFailure` (layer rule), the read order of `trial.py` (it needs the old user text), a test for the dev mock fallback (legacy file), and two `user` messages after a cut (the trial tested it). Found by the coordinator: spec 33.1 went against D4. Fixes in session `4d83cb10`, and one missing case added (`narrator-after-blocks-join-the-first-user-message`).
 - Full gate `python build.py`: guardrails 309, integration 1648, browser 44, all passed.
-- Retro: new [102 — A spec scenario that the ticket's rule changes stays as it was](../../retro-issue-bucket/issues/102-spec-scenario-against-the-ticket-rule.md). Recurrences added to 98 (tests in legacy files) and 100 (the review bundle takes the whole tree).
+- Retro: new [102 — A spec scenario that the ticket's rule changes stays as it was](../../../wayfinder-maps/retro-issue-bucket/issues/102-spec-scenario-against-the-ticket-rule.md). Recurrences added to 98 (tests in legacy files) and 100 (the review bundle takes the whole tree).
 
 ### The trials
 

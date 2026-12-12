@@ -5,9 +5,14 @@ A map keeps its evidence in ``<root>/<map>/``, and a one-off issue in ``<root>/i
 folder of a closed owner expires a set number of days after the owner closed, so a review after
 the close can still read it.
 
-The close date comes from git: the last commit that set the map's ``Status: closed`` line, or the
-commit that added the issue to ``work/issues/closed/``. An owner that is closed only in the working
-tree closed now.
+A map is ``work/wayfinder-maps/<map>/map.md`` or, once closed, ``work/_closed/<map>/map.md``. A map
+is closed when it is in ``work/_closed/`` or has a ``Status: closed`` line.
+
+The close date comes from git. For a map, it is the last commit that set its ``Status: closed``
+line in either folder. A move to ``work/_closed/`` that keeps the line is a rename, not a new
+close, so it does not reset the date. A closed map of the old layout has no such line, and its
+date is the commit that added it to ``work/_closed/``. For an issue, it is the commit that added
+it to ``work/issues/closed/``. An owner that is closed only in the working tree closed now.
 
 The cleanup never removes:
 
@@ -37,7 +42,7 @@ from pathlib import Path
 from typing import Callable
 
 from live_use import LiveUse, is_inside
-from work_records import STATUS_FOLDERS
+from work_records import CLOSED_MAPS, LIVE_MAPS, STATUS_FOLDERS
 
 ENGINE_ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE_ROOT = Path.home() / ".local" / "share" / "chronicler-evidence"
@@ -97,12 +102,17 @@ def evidence_folders(root: Path, repo: Path) -> list[EvidenceFolder]:
 
 
 def _map_owner(repo: Path, name: str) -> Owner | None:
-    record = repo / "work" / "wayfinder-maps" / name / "map.md"
+    live = repo / LIVE_MAPS / name / "map.md"
+    closed = repo / CLOSED_MAPS / name / "map.md"
+    record = live if live.is_file() else closed
     if not record.is_file():
         return None
-    if not CLOSED_STATUS_LINE.search(record.read_text(encoding="utf-8")):
+    if record == live and not CLOSED_STATUS_LINE.search(record.read_text(encoding="utf-8")):
         return Owner(record, None)
-    committed = _last_commit_time(repo, ["-G", CLOSED_STATUS_GIT_REGEX, "--", str(record)])
+    # -M pairs the two paths of a move, so a move that keeps the line adds no `Status: closed` line.
+    committed = _last_commit_time(repo, ["-M", "-G", CLOSED_STATUS_GIT_REGEX, "--", str(live), str(closed)])
+    if committed is None and record == closed:
+        committed = _last_commit_time(repo, ["--diff-filter=AR", "--", str(closed)])
     return Owner(record, committed or time.time())
 
 

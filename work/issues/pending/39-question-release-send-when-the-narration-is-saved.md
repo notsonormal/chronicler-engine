@@ -10,7 +10,7 @@ The Narration shows on the screen when it is saved. The Job then runs the Quanti
 
 The Game rules need the Quantifier result before the next Narration: who is present, movement and the Triggers. So a Send during the Quantifier must wait for it, or the next Job must run the Quantifier of the previous turn first. Either way the busy rule changes, and the TLA+ model of the gate (`/verify-gate`) must cover it. The Options also belong to the turn that is on screen.
 
-[Long-term memory ticket 21](../../wayfinder-maps/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md) adds the story memory writer to the same span after the Narration. Decide the two together.
+[Long-term memory ticket 21](../../_closed/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md) adds the story memory writer to the same span after the Narration. Decide the two together.
 
 ## Done when
 

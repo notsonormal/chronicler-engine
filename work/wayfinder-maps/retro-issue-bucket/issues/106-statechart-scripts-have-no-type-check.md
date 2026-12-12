@@ -15,7 +15,7 @@ Source: `/retro` 2026-11-08, the coordinator session of statechart-models ticket
 - **known** `.agents/skills/statechart/package.json`: the `test` script runs `test/*.test.ts`, but no `test/` folder exists.
 - **known** `tsconfig.json` asks for `types: ["node"]`, but nothing installs `@types/node`. t13: `npx tsc` gave "Cannot find type definition file for 'node'". t13 installed TypeScript into `~/.local/share/chronicler-evidence/statechart-models/t13/tc`, and t16 used that copy again.
 - **known** That type check found an error that is already in HEAD: `exit` typed `number` in `scripts/run.ts`. t13 and t16 report "only the 2 errors that were there before".
-- **known** t13 and t16 each compared the outputs of the three TLA+ models of `work/wayfinder-maps/statechart-models/assets/00-code-models/` before and after by hand (`diff -rq -x tlc.out`).
+- **known** t13 and t16 each compared the outputs of the three TLA+ models of `work/_closed/statechart-models/assets/00-code-models/` before and after by hand (`diff -rq -x tlc.out`).
 
 ## Options to decide
 

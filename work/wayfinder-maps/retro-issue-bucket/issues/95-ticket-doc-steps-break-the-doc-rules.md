@@ -10,7 +10,7 @@ An engine ticket says which sentences a doc must get. The implementer writes the
 
 ## Context
 
-Source: the wayfinder session of 2026-10-31 that resolved "Fix the prompt text" (`work/wayfinder-maps/prompt-flexibility/issues/19-fix-the-prompt-text.md`). Implementer session `63d80157`, doc-review session `9820602b`.
+Source: the wayfinder session of 2026-10-31 that resolved "Fix the prompt text" (`work/_closed/prompt-flexibility/issues/19-fix-the-prompt-text.md`). Implementer session `63d80157`, doc-review session `9820602b`.
 
 - Step 9 of the ticket listed the doc sentences. It asked for the reason of one label value (`Scenario:`) in `prompt_system_design.md`. `docs/AGENTS.md` ("Where a fact lives", "Values stay in the code") puts that reason in a code comment beside the value.
 - The implementer added a paragraph to `prompt_system.md` that told the history of the change ("Layer 6 is the blank case today", "stay"). A Diátaxis doc states no plan and no history.
@@ -31,13 +31,13 @@ New evidence, 2026-11-01 (tickets 22 and 23, doc-review session `7d165829`):
 - The implementer of ticket 22 also wrote that the preset service checks a seed file. The seed calls `PromptPreset::validate` directly.
 - The Standards and Spec reviews ran after the doc fixes, so they did not show whether they would catch these faults.
 
-New evidence, 2026-11-01 (layout-trials ticket 09, `work/wayfinder-maps/layout-trials/issues/09-move-changing-blocks-after-history.md`; implementer session `f6c26d0f`, doc-review session `f640621a`, Standards session `b2d72e25`):
+New evidence, 2026-11-01 (layout-trials ticket 09, `work/_closed/layout-trials/issues/09-move-changing-blocks-after-history.md`; implementer session `f6c26d0f`, doc-review session `f640621a`, Standards session `b2d72e25`):
 
 - The coordinator's plan review wrote the doc step. It said "Give the measured gain (Narrator-role cached share 55.2 % to 78.8 %, ticket 03)". The implementer copied the figures into `prompt_system_design.md`. `chronicler-docs-hygiene` flags "PR-style validation metrics". The doc review did not flag the figures. It only corrected their method. The Standards review caught them.
 - The implementer also wrote a false claim: a Room change "can move the history start by one block". `HistoryCut::of` makes the whole cut again from the space, so the start can move by any number of Messages. The doc review caught it.
 - The doc review found 14 problems in two docs: 3 errors and 6 warnings. Here the fault came from the plan review, not from a Decision of the ticket. So option A must also reach the agent that writes the plan review (`/improve-ai-plan`).
 
-New evidence, 2026-11-03 (long-term-memory ticket 09, `work/wayfinder-maps/long-term-memory-and-state/issues/09-history-size-field.md`; implementer session `876bb59e`, doc-review session `5b0c85b9`, Standards session `dda2215d`, Spec session `4587d0e0`):
+New evidence, 2026-11-03 (long-term-memory ticket 09, `work/_closed/long-term-memory-and-state/issues/09-history-size-field.md`; implementer session `876bb59e`, doc-review session `5b0c85b9`, Standards session `dda2215d`, Spec session `4587d0e0`):
 
 - The ticket's glossary step said "the tokens of history that one Narrator-role call may hold". "Narrator-role" is not a glossary term, and the scope is false: an event Narration is a Trigger Role call with the same history space. The implementer copied the term into `CONTEXT.md`, the field doc comment, `settings.schema.json` and the `trial.py` docstrings. The doc review caught the glossary entry, and the Spec review caught the other places.
 - The ticket's doc step named two docs that do not exist: "the Settings reference of the Connection form" and "the setup-file fields of the trial in its docs". The implementer and the doc review each spent a search to confirm it.

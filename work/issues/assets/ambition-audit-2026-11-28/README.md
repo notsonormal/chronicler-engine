@@ -19,7 +19,7 @@ The owner answered the questions of this audit on 2026-11-29. Each finding went 
 | The two slowest integration tests | [issue 32](../../closed/32-chore-the-slowest-integration-tests-read-the-story-again-for-each-message.md) |
 | Stream the Narration to the screen | [issue 30](../../pending/30-feature-stream-the-narration-to-the-screen.md) |
 | One shared HTTP client | [fable-audit ticket 06](../../../wayfinder-maps/fable-audit/issues/06-task-engine-fixes-second-group.md), Comments |
-| The story memory writer after the response (owner decision) | [long-term memory ticket 21](../../../wayfinder-maps/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md) |
+| The story memory writer after the response (owner decision) | [long-term memory ticket 21](../../../_closed/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md) |
 | The deletion patches of track 02 | [issue 33](../../pending/33-chore-land-the-ambition-audit-deletions.md) |
 | The Windows dev-dependency gap | [issue 34](../../pending/34-bug-the-lib-tests-need-dev-dependencies-that-windows-does-not-get.md) |
 | Owner decisions on issues 07, 12, 13 and 14 | [issue 07](../../closed/07-bug-times-met-counts-every-entry.md), [issue 12](../../closed/12-bug-failed-job-with-no-failure-line.md), [issue 13](../../closed/13-question-accept-keeps-the-options-failure.md), [issue 14](../../closed/14-bug-trigger-choice-follows-hash-order.md) |

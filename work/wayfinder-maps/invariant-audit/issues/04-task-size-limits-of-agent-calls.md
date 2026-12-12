@@ -17,7 +17,7 @@ The candidate fixes, from the report: a `TokenBudget` and the narrator's `Histor
 ## Context
 
 - Findings in full: llm-05, llm-06, llm-10 in [the llm report](../assets/llm.md). The coordinator did not read these in the code.
-- Do not decide again what other maps own. [Decide the parameters of each call](../../prompt-flexibility/issues/07-call-parameters.md) put `max_tokens` on each preset. [Long-term memory and state](../../long-term-memory-and-state/map.md) decides the size and the point of the history cut.
+- Do not decide again what other maps own. [Decide the parameters of each call](../../../_closed/prompt-flexibility/issues/07-call-parameters.md) put `max_tokens` on each preset. [Long-term memory and state](../../../_closed/long-term-memory-and-state/map.md) decides the size and the point of the history cut.
 - An "accept" verdict (likely for llm-06, because the count is an estimate) stops the task and asks the owner (map Notes, decide-and-do rule).
 - The six end conditions of the map Notes apply.
 

@@ -89,7 +89,7 @@ Each term has five parts: the meaning, the part of Chronicler it names, a real u
 - **It names.** The answers of the Quantifier and the story memory writer. Today they are free text, a tolerant parser and a second try.
 - **Real use.** `response_format` with `type: json_schema` on Chat Completions ([OpenRouter docs](https://openrouter.ai/docs/features/structured-outputs)). A `format` field that takes a JSON schema on the native Ollama API ([Ollama blog](https://ollama.com/blog/structured-outputs)).
 - **It lets you ask for.** "Send the Quantifier schema with the request on each Connection that supports it, and keep the parser for the rest. Count the refused answers before and after."
-- **In the repo today.** Named as an option in one work record (`work/wayfinder-maps/code-concepts/assets/research-01-lens.md`). `src/` sends no schema (known). I do not know whether OpenCode Go supports it, or whether the OpenAI-compatible Ollama endpoint that the engine uses takes the schema. An answer cut off at the length limit stays a failure either way (inferred).
+- **In the repo today.** Named as an option in one work record (`work/_closed/code-concepts/assets/research-01-lens.md`). `src/` sends no schema (known). I do not know whether OpenCode Go supports it, or whether the OpenAI-compatible Ollama endpoint that the engine uses takes the schema. An answer cut off at the length limit stays a failure either way (inferred).
 
 ### 6. User simulator
 
@@ -239,7 +239,7 @@ The rule that I recommend: **the product word names the thing, and the field wor
 | memory entry, world fact | episodic, semantic memory | a literature search | For search only |
 | scene start | conversation segmentation | a score of the scene starts | For search only |
 | history cut | context compaction | nothing new: the repo already made its choices here | No |
-| Swipe state for each Swipe | Memento, snapshot | nothing new: `work/wayfinder-maps/code-concepts/` holds it | No |
+| Swipe state for each Swipe | Memento, snapshot | nothing new: `work/_closed/code-concepts/` holds it | No |
 | id check | fencing token | see section 9: the word is in the work records only | Yes, section 9 |
 
 **Where the field words could live.** This is not decided, and it touches two open maps (conceptual integrity, and the concepts the code follows). Three options:
@@ -291,7 +291,7 @@ Added on 2026-12-03, after the owner's question. Sections 1 to 8 are about the w
 
 ### 9.1 The finding
 
-The map "the concepts the code follows" already named 97 software concepts, each with its well-known name, its opposite and code evidence (`work/wayfinder-maps/code-concepts/assets/research-10-synthesis.md`). So the knowledge exists. But the names stay in `work/`. The files that an agent reads to do a task say the same things in local plain words, or not at all.
+The map "the concepts the code follows" already named 97 software concepts, each with its well-known name, its opposite and code evidence (`work/_closed/code-concepts/assets/research-10-synthesis.md`). So the knowledge exists. But the names stay in `work/`. The files that an agent reads to do a task say the same things in local plain words, or not at all.
 
 The table counts files that hold each name (known, from a search on 2026-12-03). "Always read" means `AGENTS.md`, `CONTEXT.md`, `CODING_STANDARDS.md`, `README.md`, `VISION.md`, `ENVIRONMENT.md`, `tests/STRATEGY.md` and the two index files.
 
@@ -410,7 +410,7 @@ Items 2 and 5 are the destination of the map "the concepts the code follows", an
 Added after the owner's reply. The unit of work is one concept, taken through four steps. The repo did this once already: the 15 design rules of `work/_closed/turn-state-model/assets/sketch-25-new-design.md` §6.2 each have a reason, a level and a check, and six of them are now rows of `tests/infrastructure/guardrails/walker_rows.rs`.
 
 1. **State it** in the reference doc where the mechanism is defined: the name, its limit and its opposite, in one or two sentences. The reference doc is the right place because each source file names its doc on line 1 (`[DOC: ...]`). For example, 26 files name `game_flow.md`, 49 name `storage.md` and 14 name `architecture_system.md`. (Whether an agent opens the named doc is not measured.)
-2. **Audit the code** against the sentence. A first list exists: `work/wayfinder-maps/code-concepts/assets/research-10-docs-vs-code.md` section 2 holds 23 places where a doc states a concept and the code follows it in part. The list is from October and needs a new check.
+2. **Audit the code** against the sentence. A first list exists: `work/_closed/code-concepts/assets/research-10-docs-vs-code.md` section 2 holds 23 places where a doc states a concept and the code follows it in part. The list is from October and needs a new check.
 3. **Decide each difference:** change the code, or narrow the sentence. This is the owner's decision.
 4. **Give it a check:** a guardrail row when a walker can see it. Otherwise say "review-only", as `tests/STRATEGY.md` does for each of its rules.
 

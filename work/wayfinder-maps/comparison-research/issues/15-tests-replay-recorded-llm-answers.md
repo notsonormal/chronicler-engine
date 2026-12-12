@@ -14,7 +14,7 @@ A test of a model call replays a real answer that was recorded once, instead of 
 
 These records cover nearby ground. They do not decide this ticket.
 
-- The replay rule of the [long-term memory map](../../long-term-memory-and-state/map.md): a seam case reads the recorded writer answers through the engine's reader.
+- The replay rule of the [long-term memory map](../../../_closed/long-term-memory-and-state/map.md): a seam case reads the recorded writer answers through the engine's reader.
 - `src/test_support/scripted_model.rs`: the scripted model fake, with hand-written answers.
 
 ## Not yet decided

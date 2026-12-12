@@ -5,7 +5,7 @@ Source: the owner, 2026-12-06 (chat).
 
 ## The problem
 
-The World field `global_rules` holds lore, not rules. Known (at `d74d8d9e`): the six lines of `data/worlds/redmist_estate/world.json` are facts. They describe the starting situation (Bernard's death and will), the Characters (Gabriella, Carla, Jezebel, the staff) and the city (Islaport). The field came from the conversion of the original SillyTavern cards: their lorebooks became the World `description` and these always-on lines (`work/wayfinder-maps/prompt-flexibility/assets/card-and-world-format.md`).
+The World field `global_rules` holds lore, not rules. Known (at `d74d8d9e`): the six lines of `data/worlds/redmist_estate/world.json` are facts. They describe the starting situation (Bernard's death and will), the Characters (Gabriella, Carla, Jezebel, the staff) and the city (Islaport). The field came from the conversion of the original SillyTavern cards: their lorebooks became the World `description` and these always-on lines (`work/_closed/prompt-flexibility/assets/card-and-world-format.md`).
 
 The name "rules" also puts the lines in the system message, beside the narrator's real rules (`docs/diataxis/reference/narrative/prompt_system.md`, Layer 0). SillyTavern has no such field.
 

@@ -10,8 +10,8 @@ What is AgNesse, how does it work, and could Chronicler Engine use it, or an ide
 
 ## Context
 
-- Repo: https://github.com/unclebob/agnesse, cloned at `/tmp/research/agnesse/` (`091a89c`, 2026-11-24). Read the README, `AGENTS.md`/`CONTRIBUTING.md` if present, the in-wiki user guide (`AgNesseRoot/AgNesse/UserGuide` or similar), the MCP part, and enough source to confirm claims. Follow each claim to the source that owns it. Note its relation to FitNesse and to Uncle Bob's other tools (this repo already took ideas from crapper, mutator and dryer: [Uncle Bob quality tools](../../unclebob-quality-tools/map.md)).
-- Chronicler: read `VISION.md`, `CONTEXT.md`, `tests/STRATEGY.md`, `tests/AGENTS.md`, `docs/specs/` (the scenario specs) and how tests map to spec scenarios (`rg -n "scenario" tests/ src/ | head`, `docs/agents/`, the spec-first test rule in [Uncle Bob quality tools](../../unclebob-quality-tools/map.md) tickets 28 to 31). Chronicler is Rust; AgNesse's default Slim server is Java. Find out what Slim servers exist for Rust or over HTTP, and whether a page can drive Chronicler's HTTP API.
+- Repo: https://github.com/unclebob/agnesse, cloned at `/tmp/research/agnesse/` (`091a89c`, 2026-11-24). Read the README, `AGENTS.md`/`CONTRIBUTING.md` if present, the in-wiki user guide (`AgNesseRoot/AgNesse/UserGuide` or similar), the MCP part, and enough source to confirm claims. Follow each claim to the source that owns it. Note its relation to FitNesse and to Uncle Bob's other tools (this repo already took ideas from crapper, mutator and dryer: [Uncle Bob quality tools](../../../_closed/unclebob-quality-tools/map.md)).
+- Chronicler: read `VISION.md`, `CONTEXT.md`, `tests/STRATEGY.md`, `tests/AGENTS.md`, `docs/specs/` (the scenario specs) and how tests map to spec scenarios (`rg -n "scenario" tests/ src/ | head`, `docs/agents/`, the spec-first test rule in [Uncle Bob quality tools](../../../_closed/unclebob-quality-tools/map.md) tickets 28 to 31). Chronicler is Rust; AgNesse's default Slim server is Java. Find out what Slim servers exist for Rust or over HTTP, and whether a page can drive Chronicler's HTTP API.
 
 ## What to answer
 

@@ -103,7 +103,7 @@ What held (section 5): the busy gate on every story route, the escape of story t
 **Known or new.** Known, and partly decided.
 
 - `docs/specs/actions.md`, scenario 2.5, specifies that an unparseable Quantifier answer still completes the Action with the Characters as they were.
-- `work/wayfinder-maps/prompt-flexibility/issues/10-quantifier-options-layout.md:43` records your decision that the answer format stays preset text, and says of a changed format: "The state then stays as it was, and the banner shows". The banner does not show for this case. That is the gap between the decision and the code.
+- `work/_closed/prompt-flexibility/issues/10-quantifier-options-layout.md:43` records your decision that the answer format stays preset text, and says of a changed format: "The state then stays as it was, and the banner shows". The banner does not show for this case. That is the gap between the decision and the code.
 - `work/wayfinder-maps/state-machines-next/assets/scan2-application.md:116` names it: "A Quantifier that always answers unparseable text shows as healthy."
 - The movement type and the name-for-id case are in `scout-2-application.md:60` and in `llm-01` of the invariant audit.
 
@@ -219,7 +219,7 @@ The form does refuse a map that is not valid JSON and a Scenario with no `id` (4
 
 **Read it.** The settings handler ends with `_ => TextCheckMode::Disabled`. The template sends `spell_grammar`, so the page itself is right; a typo in a hand-made request, or a future rename on one side, turns the check off with a success answer.
 
-**Known or new.** The two bad keys are `http.md:169` of the invariant audit, and the text-check mode is `work/wayfinder-maps/code-concepts/assets/research-10-synthesis.md:262`. The exit to a missing Room and the duplicate Room id are new.
+**Known or new.** The two bad keys are `http.md:169` of the invariant audit, and the text-check mode is `work/_closed/code-concepts/assets/research-10-synthesis.md:262`. The exit to a missing Room and the duplicate Room id are new.
 
 **Why it matters.** Each check that exists lives in `scripts/validate_data.py`, which runs in the gate on the repository's `data/`. The form and the boot seed run none of them. The `code-lenses.md` report shows the full comparison.
 

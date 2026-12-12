@@ -19,7 +19,7 @@ The owner has approved a design for optional game rules: facts, Triggers that as
   - The Quantifier runs at reasoning "low" since `7e3de527` (2026-12-11).
   - Jev, a decision model on OpenCode Go, answers typed questions in a median of 0.24 s. Its request shape, its endpoint and three traps (user agent, session header, cost field) are in [jev.md](../prompt-evals/assets/jev.md).
   - Stored Narrations to test questions on: the prompt-evals evidence under `~/.local/share/chronicler-evidence/prompt-evals/` (`ticket-01/`, `ticket-12/`).
-- **Related work on other maps.** [Prompt evals](../prompt-evals/map.md) owns the Jev Quantifier (its tickets 04 and 12) and the judges. [Long-term memory and state](../long-term-memory-and-state/map.md) owns the memory entries. Its rule that a new kind of state needs a trial fault first applies to that map only (owner, 2026-12-12).
+- **Related work on other maps.** [Prompt evals](../prompt-evals/map.md) owns the Jev Quantifier (its tickets 04 and 12) and the judges. [Long-term memory and state](../../_closed/long-term-memory-and-state/map.md) owns the memory entries. Its rule that a new kind of state needs a trial fault first applies to that map only (owner, 2026-12-12).
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at a recorded commit, or a measurement. Model calls go through scripts in the map's evidence folder `~/.local/share/chronicler-evidence/game-rules/`. Packs go to `assets/`.
 - **Skills.** `grilling` and `domain-modeling` for the HITL tickets. New words go into `CONTEXT.md` only when a design ticket settles them.
 

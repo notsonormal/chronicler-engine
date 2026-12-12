@@ -137,7 +137,7 @@ All three pass conditions of the Check hold. An earlier trial, with a prompt tha
 - The full `python build.py`, browser tier included, passed on 2026-11-13 on the uncommitted build, after the last code change (`logs/build_20261113_000838_4184055.log`: 309 guardrail tests, 1,708 integration tests with 3 skipped, 44 browser tests).
 - The formal model of the gate has the writer call. On 2026-11-14, `python scripts/verify_coverage.py check` reports that every listed function matches its recorded hash.
 - No full gate ran on the commit itself, so it is inferred that the commit holds the tree of that run. A `--no-browser` run on 2026-11-14 passed every step before the guardrail tests. There, one guardrail failed on an untracked file of other work (`src/application/prompting/assembler_tests.rs`), and the integration tier did not run.
-- The comment pass, the doc review, `/code-review` (two rounds) and the retro are done. The retro of 2026-11-13 gave its findings to the [retro issue bucket](../../retro-issue-bucket/map.md).
+- The comment pass, the doc review, `/code-review` (two rounds) and the retro are done. The retro of 2026-11-13 gave its findings to the [retro issue bucket](../../../wayfinder-maps/retro-issue-bucket/map.md).
 
 ### Open
 

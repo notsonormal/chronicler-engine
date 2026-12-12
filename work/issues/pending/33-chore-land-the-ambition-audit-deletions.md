@@ -19,7 +19,7 @@ The review restored one test that the quarantine had deleted (`test_create_game_
 
 - Only `A-free.patch` was checked alone. B, C and D passed only together (`cumulative.patch`).
 - The patches were made at `d0c84fc1`. They apply to `8e1f2c77` without conflict, but they were not compiled there.
-- `C-traits.patch` changes the Agent hook traits. [Long-term memory ticket 21](../../wayfinder-maps/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md) can add a writer step, so check the patch against it first.
+- `C-traits.patch` changes the Agent hook traits. [Long-term memory ticket 21](../../_closed/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md) can add a writer step, so check the patch against it first.
 
 ## Done when
 

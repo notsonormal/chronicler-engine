@@ -1,7 +1,7 @@
 # A Game holds its Game settings as one value
 
 Type: refactor
-Source: the end-to-end review of the Game management branch, 2026-12-07, deferred in the map's notes (`work/wayfinder-maps/game-management/map.md`, "Follow-ups from the branch review").
+Source: the end-to-end review of the Game management branch, 2026-12-07, deferred in the map's notes (`work/_closed/game-management/map.md`, "Follow-ups from the branch review").
 
 ## The problem
 

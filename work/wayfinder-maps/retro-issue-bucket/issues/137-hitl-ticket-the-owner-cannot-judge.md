@@ -10,7 +10,7 @@ What must a coordinator check before it graduates a grilling ticket?
 
 ## Context
 
-Source: `/retro` 2026-12-05, the chief-of-staff session of unclebob tickets 26, 27 and 29 ([map](../../unclebob-quality-tools/map.md)).
+Source: `/retro` 2026-12-05, the chief-of-staff session of unclebob tickets 26, 27 and 29 ([map](../../../_closed/unclebob-quality-tools/map.md)).
 
 - **known** Unclebob ticket 28 asked the owner which spec scenarios "matter". The owner: he cannot tell from reading tests, and "matters" was undefined. The coordinator's next proposal (a scenario needs a source sentence in `docs/specs/`) was circular: every scenario was written with its spec item. Ticket 28 closed out of scope.
 - **known** The lesson was in the Uncle Bob map run log of the wiki (2026-12-04), not in a skill. That page was removed on 2026-12-05.

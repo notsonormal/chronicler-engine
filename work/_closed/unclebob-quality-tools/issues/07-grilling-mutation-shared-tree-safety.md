@@ -22,7 +22,7 @@ Measured in 03:
 1. Where a run happens: a linked worktree for each run, or in place in the main checkout?
 2. Tree proof: must every result print git HEAD and a hash of `git status --porcelain`?
 3. Crash recovery: is restore-on-recover required, and is `git stash` still ruled out?
-4. Does this rule apply to hand-run mutation checks too (the 2026-10-22 failures were hand runs)? This relates to retro-issue-bucket [23 — unconditional mutation check](../../retro-issue-bucket/issues/23-unconditional-mutation-check.md).
+4. Does this rule apply to hand-run mutation checks too (the 2026-10-22 failures were hand runs)? This relates to retro-issue-bucket [23 — unconditional mutation check](../../../wayfinder-maps/retro-issue-bucket/issues/23-unconditional-mutation-check.md).
 
 ## Out of scope
 

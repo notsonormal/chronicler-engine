@@ -28,6 +28,9 @@ HTML_COMMENT_CLOSE = "-->"
 # The status folders of `work/issues/`. The folder of a one-off issue is its status.
 STATUS_FOLDERS = ("pending", "ready", "in-progress", "closed")
 
+LIVE_MAPS = Path("work") / "wayfinder-maps"
+CLOSED_MAPS = Path("work") / "_closed"
+
 BACKTICK_SPAN = re.compile(r"`([^`\n]+)`")
 # The lookbehind keeps a match from starting inside another path, such as `../work/x`.
 RECORD_PATH_TOKEN = re.compile(r"(?<![\w/.-])(work(?:/[^\s`'\")\],;:]*)?)")
@@ -269,3 +272,13 @@ def citing_files(root: Path) -> list[Path]:
     files.update((root / "docs").rglob("*.md"))
     files.update(path for path in (root / ".agents" / "skills").rglob("*") if path.is_file())
     return sorted(files)
+
+
+def rewritable_files(root: Path) -> list[Path]:
+    """The files whose links and cited paths a move rewrites: the citing files, and every `.md` under `work/` outside `work/_closed/`.
+
+    The closed maps are history, so a later move leaves their text as it was.
+    """
+    closed = root / CLOSED_MAPS
+    records = (path for path in (root / "work").rglob("*.md") if not path.is_relative_to(closed))
+    return sorted({*citing_files(root), *records})

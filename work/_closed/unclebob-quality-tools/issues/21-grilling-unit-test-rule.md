@@ -19,7 +19,7 @@ Should "The one rule" of `tests/STRATEGY.md` change, and to what? On 2026-11-29 
 | 2026-10-16 | The rule applies to the whole repository, with a legacy list for older tests. The prompt assembly is one box with `sections`, `sanitize`, `token_budget` and the context fitting. | [platform-choice ticket 08](../../../_closed/platform-choice/issues/08-decide-test-rule-outside-designed-scope.md), R1 and R3 |
 | 2026-10-17 | Outside reviewers called the rule non-standard and asked for plain unit tests on pure functions. The ruling allowed them for pure functions in `domain/model/`. | [platform-choice ticket 15](../../../_closed/platform-choice/issues/15-review-design-against-standard-practice.md), F2, Q2 = C; [GLM review](../../../_closed/platform-choice/assets/review-15/review-15-rev-glm.md) line 56 |
 | 2026-10-17 | The rule and its guardrail landed. | commit `977ba3f7` |
-| 2026-11-14 | `narrator_tests.rs` reached the 2,000-line limit; the assembler became its own box. | [retro bucket](../../retro-issue-bucket/map.md), entry 118 |
+| 2026-11-14 | `narrator_tests.rs` reached the 2,000-line limit; the assembler became its own box. | [retro bucket](../../../wayfinder-maps/retro-issue-bucket/map.md), entry 118 |
 
 **What changed since then:**
 

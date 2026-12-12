@@ -10,7 +10,7 @@ Blocked by: —
 
 ## Context
 
-Source: `/retro` 2026-12-05 of [Write the story memory after the response, while the player reads](../../long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md), the coordinator session that resolved it.
+Source: `/retro` 2026-12-05 of [Write the story memory after the response, while the player reads](../../../_closed/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md), the coordinator session that resolved it.
 
 - **known** The full gate runs `remove-worktrees` (`python scripts/remove_worktrees.py --apply --prune-targets`) before any check (`_plan_gate_steps` and the `REGISTRY` entry in `build.py`). Its end also cleans old files in the `tmp/` folder of the checkout's parent directory (`_gate_tail`). No flag skips either step.
 - **known** The coordinator ran in a linked worktree with a standing rule to leave the owner's checkout and the other trees alone. So it ran each gate check as its own step (`python build.py <step>` for the 13 checks of `_GATE_CHECKS`, `duplicates`, `guardrails`, `integration`, then `browser`). That is 16 commands in place of one, and nothing checks that the list matches the gate's plan.

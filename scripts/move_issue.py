@@ -6,8 +6,9 @@ status folders, so the number alone finds it. The links to the issue change,
 and so do its own links to the issues it leaves behind in its old folder.
 
 The incoming links are rewritten in every `.md` under `work/` and `docs/`, in
-`AGENTS.md` and in every file under `.agents/skills/`. Backticked
-`work/issues/…` paths in the same files are rewritten too.
+the root `*.md` files and in every file under `.agents/skills/`. Backticked
+`work/issues/…` paths in the same files are rewritten too. The closed maps in
+`work/_closed/` are history and stay as they are.
 
 Exit codes:
     0  the issue moved (or already sat in that folder)
@@ -25,7 +26,7 @@ import re
 import sys
 from pathlib import Path
 
-from work_records import STATUS_FOLDERS, citing_files, rewrite_backticked, rewrite_links_in_text
+from work_records import STATUS_FOLDERS, rewritable_files, rewrite_backticked, rewrite_links_in_text
 
 ENGINE_ROOT = Path(__file__).resolve().parent.parent
 
@@ -43,11 +44,6 @@ def find_issue(root: Path, number: str) -> Path:
     return matches[0]
 
 
-def files_that_cite(root: Path) -> list[Path]:
-    """The citing files of the validator, and every `.md` under `work/`."""
-    return sorted({*citing_files(root), *(root / "work").rglob("*.md")})
-
-
 def issue_number(text: str) -> str:
     """The argparse type of the number: two or more digits."""
     if not re.fullmatch(r"\d{2,}", text):
@@ -61,7 +57,7 @@ def move_issue(root: Path, number: str, status: str) -> Path:
     if new == old:
         return new
     moves = {old: new}
-    for file in files_that_cite(root):
+    for file in rewritable_files(root):
         try:
             text = file.read_text(encoding="utf-8")
         except UnicodeDecodeError:

@@ -34,7 +34,7 @@ The choices to put to the owner:
   - `evaluate_triggers` iterates `characters.values()` of a `HashMap`, and `fired_trigger` takes `.next()` (`game_rules.rs:87-90,166-174`).
   - `Tail::retrigger_record` allows a Narration or an Impersonate Input with an event record in its current state (`src/domain/model/tail.rs:47-58`).
 - Earlier decisions and specs:
-  - [Keep the state when a state writer fails](../../prompt-flexibility/issues/23-keep-state-when-a-writer-fails.md) (prompt-flexibility) says that a failed or missing after-narration Agent keeps the Room and the Characters present. It bounds choice 1.
+  - [Keep the state when a state writer fails](../../../_closed/prompt-flexibility/issues/23-keep-state-when-a-writer-fails.md) (prompt-flexibility) says that a failed or missing after-narration Agent keeps the Room and the Characters present. It bounds choice 1.
   - The spec of Retrigger is `docs/specs/retrigger.md`. Read it before choice 5: the answer may already be there.
 - [Ticket 02](02-grilling-runtime-world-validation.md) waits for choice 3. If exits matter, the World validation must check that each exit names a Room.
 - The default Quantifier preset is `data/prompt_presets/quantifier/default.json`. An author can edit the preset, and the parser has only one alias (`npcs_in_room`).

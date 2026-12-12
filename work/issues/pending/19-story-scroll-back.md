@@ -1,6 +1,6 @@
 # Idea: Scroll back through the whole story
 
-**Before the move:** seed, 2026-11-03. From [Long-term memory and state](../../wayfinder-maps/long-term-memory-and-state/map.md) (owner: a separate effort).
+**Before the move:** seed, 2026-11-03. From [Long-term memory and state](../../_closed/long-term-memory-and-state/map.md) (owner: a separate effort).
 
 ## Why
 
@@ -10,7 +10,7 @@ The owner thinks that the limit was a cheap fix for slow refreshes of the whole 
 
 ## What is separate
 
-What the dashboard can scroll back to is not what the prompt holds (owner). The prompt history is a different limit: the history cut ([Decide the size and the point of the history cut](../../wayfinder-maps/long-term-memory-and-state/issues/08-history-cut.md)). This effort changes only the view.
+What the dashboard can scroll back to is not what the prompt holds (owner). The prompt history is a different limit: the history cut ([Decide the size and the point of the history cut](../../_closed/long-term-memory-and-state/issues/08-history-cut.md)). This effort changes only the view.
 
 ## Open questions
 

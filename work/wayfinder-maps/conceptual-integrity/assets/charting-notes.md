@@ -4,7 +4,7 @@ Record of the charting conversation of 2026-10-21/22, written by the coordinator
 
 ## Summary
 
-- The map [the concepts the code follows](../../code-concepts/map.md) finished its research: 97 merged concepts, 22 meeting points across areas, and 114 questions.
+- The map [the concepts the code follows](../../../_closed/code-concepts/map.md) finished its research: 97 merged concepts, 22 meeting points across areas, and 114 questions.
 - The owner judged that a grilling session over that many items is not practical, and that "add this concept or not" is not the useful level.
 - The owner wants a framework: models that apply to this repo, to `CONTEXT.md`, and to work in general.
 - The owner's starting position: when a concept exists, every writer aligns on it. At a gap, an agent reasons and makes its own choice.

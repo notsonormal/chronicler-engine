@@ -24,7 +24,7 @@ Audit of 2026-11-10 at commit `b0c8fe41`. This report covers group D of the cata
 - **Few lint escapes.** The source has 24 `#[allow]` attributes outside tests. Most are `clippy::expect_used` on a fixed regular expression.
 - **The `.env` rule holds for bash too.** The permission log shows `cat .env`, `sed … .env` and `grep -c … .env` blocked with `policy_denied`. The path rule applies to commands, not only to the read tool.
 - **The build slot works as documented.** One compile step at a time across all checkouts, with a fail-open after the wait limit.
-- **The mutation research exists.** `work/wayfinder-maps/unclebob-quality-tools/assets/03-mutation-engines.md` has the method and the rules. My run of this audit follows them (a copy of the tree, the build slot, no stash).
+- **The mutation research exists.** `work/_closed/unclebob-quality-tools/assets/03-mutation-engines.md` has the method and the rules. My run of this audit follows them (a copy of the tree, the build slot, no stash).
 
 ## 3. Text that is wrong today
 
@@ -164,8 +164,8 @@ A scout listed the 41 skill folders. I checked the rows that this report uses.
 | Boundaries | 3 | `Lt` in `Encounters::check_condition` at the threshold, one `>` in `HistoryCut::of`, one `<` in the Quantifier retry on a Low reading |
 
 - **The first group is the useful one.** A missed mutant that replaces a whole function is evidence that the function is not needed. This agrees with two points of the other reports: `currently_meeting` has no reader, and the Quantifier parser has more steps than its inputs need.
-- **The run answers D2 in part.** Your wiki states the risk that tests which the same agent wrote pass by design. On these twelve files the unit tests catch 88 % of small changes, and on the plan rules they catch all of them. I have no reference figure to judge 88 % against, and no figure for the other files of this repository. The owner's earlier run found 10 survivors on `parser.rs` and `gate.rs` (`work/wayfinder-maps/unclebob-quality-tools/map.md:28`).
-- **Cost.** About 35 seconds for each mutant on this machine with the build slot. The whole of `src/` would take days. A run on the files of one change is affordable. `work/wayfinder-maps/unclebob-quality-tools/` already has this plan.
+- **The run answers D2 in part.** Your wiki states the risk that tests which the same agent wrote pass by design. On these twelve files the unit tests catch 88 % of small changes, and on the plan rules they catch all of them. I have no reference figure to judge 88 % against, and no figure for the other files of this repository. The owner's earlier run found 10 survivors on `parser.rs` and `gate.rs` (`work/_closed/unclebob-quality-tools/map.md:28`).
+- **Cost.** About 35 seconds for each mutant on this machine with the build slot. The whole of `src/` would take days. A run on the files of one change is affordable. `work/_closed/unclebob-quality-tools/` already has this plan.
 - **To repeat it:** `~/.local/share/chronicler-evidence/fable-audit/evidence/mutants/run_shards.sh`. The lists are in `~/.local/share/chronicler-evidence/fable-audit/evidence/mutants/<part>/mutants.out/`.
 
 ## 6. Rows that could go to the retro bucket

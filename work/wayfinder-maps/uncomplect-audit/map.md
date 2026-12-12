@@ -48,5 +48,5 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 ## Out of scope
 
 - **A ban on clock reads in the domain (U1, the fence only).** The owner measured this ban and did not adopt it: [Confirm the recommendations](../../_closed/hex-comparison/issues/16-grilling-confirm-the-recommendations.md) (hex-comparison, C-31). The fix of U1 itself is still in scope.
-- **The Quantifier fallback written twice (U18).** The `Low` reading that keeps the Characters present is the accepted path: [Keep the state when a state writer fails](../prompt-flexibility/issues/23-keep-state-when-a-writer-fails.md), and D20 of [fable-audit's decisions](../fable-audit/decisions.md).
+- **The Quantifier fallback written twice (U18).** The `Low` reading that keeps the Characters present is the accepted path: [Keep the state when a state writer fails](../../_closed/prompt-flexibility/issues/23-keep-state-when-a-writer-fails.md), and D20 of [fable-audit's decisions](../fable-audit/decisions.md).
 - **The three hook traits with one implementation each (U21).** The traits are a design preference: [Confirm the recommendations](../../_closed/hex-comparison/issues/16-grilling-confirm-the-recommendations.md) (hex-comparison, C-30).

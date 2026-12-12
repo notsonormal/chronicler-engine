@@ -13,7 +13,7 @@ For each idea that the owner picks from [the full list of candidate ideas](08-li
 - The research is in [the review ideas](03-willison-review-ideas.md), [the process and safety ideas](04-willison-process-ideas.md), [spec drift](05-vibestack-spec-drift.md) and [the model and property checks](06-vibestack-model-checks.md). Each pack ends with questions for the owner. Read those first.
 - Decide each idea here, on its merit. Other work on the same ground is shown as "also in" and does not decide it (see the map's Notes). Two ideas have an open decision ticket on another map, and they are still decided here:
   - Make each new test fail once, as proof. Also in: [Make the mutation check unconditional](../../retro-issue-bucket/issues/23-unconditional-mutation-check.md), deferred by the owner on 2026-10-25.
-  - The spec-drift warning. Also in: [A rule quote in a TLA+ model drifts from its spec scenario, and no check finds it](../../retro-issue-bucket/issues/105-rule-quote-drifts-from-the-spec.md). Adopting it means reopening part of [Decide the role of the statechart skill](../../statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md).
+  - The spec-drift warning. Also in: [A rule quote in a TLA+ model drifts from its spec scenario, and no check finds it](../../retro-issue-bucket/issues/105-rule-quote-drifts-from-the-spec.md). Adopting it means reopening part of [Decide the role of the statechart skill](../../../_closed/statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md).
 - The owner first picks from the full list which ideas get a decision here and which need research first. The table below holds only the ideas that tickets 03 to 06 researched.
 - The other eleven researched ideas, with the research recommendation for each (recommendations, not decisions):
 
@@ -108,7 +108,7 @@ Adopted, each with its own ticket on this map:
 - V-6: extend an existing journey test first. [Ticket 25](25-extend-a-journey-test-first.md).
 - V-11: malformed input is refused and changes nothing. [Ticket 26](26-malformed-input-is-refused.md).
 - V-40: storage data only through a validating parser. [Ticket 27](27-validated-reads-from-storage.md).
-- V-18: warn when a quoted spec sentence changes. [Ticket 28](28-warn-when-a-quoted-spec-sentence-changes.md). This reopens one case of [statechart ticket 04](../../statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md), noted in its Comments.
+- V-18: warn when a quoted spec sentence changes. [Ticket 28](28-warn-when-a-quoted-spec-sentence-changes.md). This reopens one case of [statechart ticket 04](../../../_closed/statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md), noted in its Comments.
 - V-43: one table of what each build step proves. [Ticket 29](29-what-a-green-build-step-proves.md).
 
 Deferred:

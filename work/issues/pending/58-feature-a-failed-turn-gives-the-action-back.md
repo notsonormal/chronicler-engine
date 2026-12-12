@@ -1,7 +1,7 @@
 # A failed turn gives the Action back to the Action input
 
 Type: feature
-Source: the owner and the Game tab review, 2026-12-06 ([the Game tab review](../../wayfinder-maps/game-management/assets/game-tab-review/report.md), P1-1).
+Source: the owner and the Game tab review, 2026-12-06 ([the Game tab review](../../_closed/game-management/assets/game-tab-review/report.md), P1-1).
 
 ## What the player sees (known, at `055aeb3c`)
 

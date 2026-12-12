@@ -9,7 +9,7 @@ The owner endorses a framework note, and three worked cases test it. The note na
 
 ## Notes
 
-- **Origin:** the charting conversation of 2026-10-21/22, after the research of the map [the concepts the code follows](../code-concepts/map.md). Record: [charting notes](assets/charting-notes.md).
+- **Origin:** the charting conversation of 2026-10-21/22, after the research of the map [the concepts the code follows](../../_closed/code-concepts/map.md). Record: [charting notes](assets/charting-notes.md).
 - **Purpose:** this repo is a test-bed. The note must transfer to larger projects at work and to future projects (owner, 2026-10-22, Q9).
 - **Reference context for transfer:** a team of 7 that works with several other teams. They communicate through Jira, Slack, GitHub and Confluence (owner, 2026-10-22).
 - **Framework:** a set of named models, where they agree and disagree, and the questions they give the owner to ask in a real case. It is not a rule list and not a checklist (owner, charting).
@@ -17,12 +17,12 @@ The owner endorses a framework note, and three worked cases test it. The note na
 - **Scope:** conceptual integrity across many writers: shared vocabularies, the other ways that writers align (precedent in the code, tests and guardrails, review), and the forces that a writer reasons from at a gap (owner, charting Q3). Writers range from people who remember and can talk, to agent sessions that share a prior but have no shared memory. This repo is at the agent end of that range. The map's name keeps that end, because this test-bed studies it (owner, Q9).
 - **Writer assumptions:** every ticket records what each claim assumes about its writers: whether they remember, whether they can talk to each other, and whether they share a prior. This is how the note says which of its parts transfer (owner, Q9).
 - **Open endings:** a ticket may end with a sharper question, or with two models that disagree, instead of an answer. Research and drafts come before grilling. Only the owner closes a question. The section "Open questions" lists every open question, also the ones that have a ticket; it takes the place of "Not yet specified" (owner, charting Q4).
-- **Execution:** this map writes the note and the worked cases. Changes to the repo are hand-offs: the catalogue goes back to the map [the concepts the code follows](../code-concepts/map.md); a change to the `/domain-modeling` rule becomes a separate small change (owner, charting Q1).
-- **The catalogue hand-off changed** (owner, 2026-12-03): the map [the concepts the code follows](../code-concepts/map.md) is closed, and the map [reframe](../reframe/map.md) took over its destination with another form than a catalogue. That map does not wait for this one. Its first concept pass is a worked case for the framework note.
+- **Execution:** this map writes the note and the worked cases. Changes to the repo are hand-offs: the catalogue goes back to the map [the concepts the code follows](../../_closed/code-concepts/map.md); a change to the `/domain-modeling` rule becomes a separate small change (owner, charting Q1).
+- **The catalogue hand-off changed** (owner, 2026-12-03): the map [the concepts the code follows](../../_closed/code-concepts/map.md) is closed, and the map [reframe](../reframe/map.md) took over its destination with another form than a catalogue. That map does not wait for this one. Its first concept pass is a worked case for the framework note.
 - **The owner's starting position:** when a concept exists, every writer aligns on it. At a gap, an agent reasons from the forces and makes its own choice (owner, charting).
 - **Sources:** Brooks, Jackson, Evans, Schelling, Naur, the common-law method, controlled vocabularies, Alexander and design-rationale practice. The list is a minimum, not a limit (owner, charting Q7). Fowler, "Semantic Diffusion" (owner, 2026-10-22).
 - **Outside check:** evidence from history early ([Research: does a `CONTEXT.md` entry make writers align?](issues/03-research-names-and-alignment.md)), and a second reader after the draft ([Research: outside check, a second reader](issues/08-research-second-reader.md)) (owner, charting Q5). [Prototype: worked case outside this repo](issues/09-prototype-worked-case-outside.md) tests transfer (owner, Q10).
-- **Evidence:** the research assets of the map [the concepts the code follows](../code-concepts/map.md) (`../code-concepts/assets/`). Tickets read them and do not change them.
+- **Evidence:** the research assets of the map [the concepts the code follows](../../_closed/code-concepts/map.md) (`../code-concepts/assets/`). Tickets read them and do not change them.
 - **Asset shape:** each asset starts with a summary of at most ten lines; the detail follows it. The owner reads every asset.
 - **Working terms** (they can change; Chronicler domain words follow `CONTEXT.md`):
   - **writer:** an agent session or a person that changes a codebase.

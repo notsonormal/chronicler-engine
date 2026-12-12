@@ -44,4 +44,4 @@ Add two checks that compute a fact (owner, 2026-11-10, D14 b and c of [the decis
 ## What already exists
 
 - Finding 4 of [the product report](../assets/product-content-and-release.md) and the protocol rows of [the lenses report](../assets/code-lenses.md).
-- `work/wayfinder-maps/layout-trials/map.md`: the trial method of the owner.
+- `work/_closed/layout-trials/map.md`: the trial method of the owner.

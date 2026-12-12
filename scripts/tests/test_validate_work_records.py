@@ -148,8 +148,25 @@ class RecordFieldTests(TempRootTestCase):
         [(_, detail)] = self.details()
         self.assertEqual(detail, "open map has no `Decisions so far` heading; add it")
 
-    def test_a_closed_map_needs_no_headings(self) -> None:
+    def test_a_closed_map_in_the_live_folder_fails(self) -> None:
         write(self.root, "work/wayfinder-maps/alpha/map.md", "# Map\n\nStatus: closed\n")
+        [(rule, detail)] = self.details()
+        self.assertEqual(rule, "WORK_RECORD_FIELD")
+        self.assertEqual(detail, "a closed map moves to `work/_closed/`: run `python scripts/close_map.py alpha`")
+
+    def test_an_open_map_in_closed_fails(self) -> None:
+        write(self.root, "work/_closed/old/map.md", OPEN_MAP)
+        [(rule, detail)] = self.details()
+        self.assertEqual(rule, "WORK_RECORD_FIELD")
+        self.assertEqual(detail, "a map in `work/_closed/` is closed: set `Status: closed`")
+
+    def test_a_closed_map_in_closed_needs_no_headings_and_may_keep_open_tickets(self) -> None:
+        write(self.root, "work/_closed/old/map.md", "# Map\n\nStatus: closed\n")
+        write(self.root, "work/_closed/old/issues/01-left.md", ticket())
+        self.assertEqual(self.details(), [])
+
+    def test_an_old_layout_map_in_closed_without_a_status_line_passes(self) -> None:
+        write(self.root, "work/_closed/old/map.md", "# Map\n\nAll done.\n")
         self.assertEqual(self.details(), [])
 
     def test_a_ticket_type_must_start_with_a_known_type(self) -> None:
@@ -204,6 +221,16 @@ class CitedWorkPathTests(TempRootTestCase):
 
     def rules(self) -> list[tuple[str, str]]:
         return [(v.rule, v.detail) for v in validate_work_records.validate(self.root)]
+
+    def test_a_broken_link_in_a_doc_fails(self) -> None:
+        write(self.root, "docs/agents/tracker.md", "[table](../../work/wayfinder-maps/gone/assets/t.md) [ok](tracker.md)\n")
+        self.assertEqual(self.rules(), [("BROKEN_DOC_LINK", "../../work/wayfinder-maps/gone/assets/t.md")])
+
+    def test_a_broken_link_in_a_root_doc_or_a_skill_fails(self) -> None:
+        write(self.root, "AGENTS.md", "[gone](work/gone.md)\n")
+        write(self.root, ".agents/skills/x/SKILL.md", "[gone](gone.md)\n")
+        write(self.root, ".agents/skills/x/notes.txt", "[not markdown](gone.md)\n")
+        self.assertEqual(self.rules(), [("BROKEN_DOC_LINK", "gone.md"), ("BROKEN_DOC_LINK", "work/gone.md")])
 
     def test_a_stale_backticked_path_in_a_doc_fails(self) -> None:
         write(self.root, "docs/agents/tracker.md", "See `work/issues/ready/01-one.md`.\n")

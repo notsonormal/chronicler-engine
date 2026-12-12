@@ -26,7 +26,7 @@ For each way, record:
 - **How a writer meets it:** always loaded, on a trigger, at build time, at review, or by chance.
 - **How it fails:** it goes stale, a writer does not meet it, or it is too weak or too strong. Give evidence (`path:line` or a commit).
 
-Use the research assets of the map [the concepts the code follows](../../code-concepts/map.md) where they cover a way, especially `research-06-composition-and-cross-cutting.md`, `research-07-test-infrastructure.md`, `research-10-synthesis.md` and `research-10-docs-vs-code.md` in `../../code-concepts/assets/`. Cite them, and do not repeat their detail.
+Use the research assets of the map [the concepts the code follows](../../../_closed/code-concepts/map.md) where they cover a way, especially `research-06-composition-and-cross-cutting.md`, `research-07-test-infrastructure.md`, `research-10-synthesis.md` and `research-10-docs-vs-code.md` in `../../code-concepts/assets/`. Cite them, and do not repeat their detail.
 
 Write `assets/research-04-ways-to-align.md`:
 

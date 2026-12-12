@@ -14,4 +14,4 @@ One table, next to the `build.py` command table, that says for each step what it
 
 These records cover nearby ground. They do not decide this ticket.
 
-- The [statechart models map](../../statechart-models/map.md): records what a green `verify-gate` check covers.
+- The [statechart models map](../../../_closed/statechart-models/map.md): records what a green `verify-gate` check covers.

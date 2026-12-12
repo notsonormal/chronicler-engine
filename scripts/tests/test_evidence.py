@@ -104,6 +104,45 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(self.clean().removed, [])
         self.assertTrue(folder.exists())
 
+    def test_a_map_moved_to_closed_keeps_the_date_it_closed(self):
+        self.commit("close", days_ago=40, files={"work/wayfinder-maps/moved/map.md": self.map_text("closed")})
+        (self.repo / "work/_closed").mkdir(parents=True)
+        self.git("mv", "work/wayfinder-maps/moved", "work/_closed/moved")
+        self.commit("move", days_ago=1, files={})
+        folder = self.evidence_of("moved")
+
+        [found] = evidence.evidence_folders(self.root, self.repo)
+        self.assertEqual(found.owner.record, self.repo / "work/_closed/moved/map.md")
+        self.assertEqual(self.clean().removed, [folder])
+
+    def test_a_map_that_closes_as_it_moves_closed_at_the_move(self):
+        self.commit("open", days_ago=60, files={"work/wayfinder-maps/late/map.md": self.map_text("open")})
+        (self.repo / "work/_closed").mkdir(parents=True)
+        self.git("mv", "work/wayfinder-maps/late", "work/_closed/late")
+        self.commit("close and move", days_ago=10, files={"work/_closed/late/map.md": self.map_text("closed")})
+        folder = self.evidence_of("late")
+
+        [found] = evidence.evidence_folders(self.root, self.repo)
+        self.assertAlmostEqual(found.owner.closed_since, NOW - 10 * DAY, delta=5)
+        self.assertEqual(self.clean().removed, [])
+        self.assertTrue(folder.exists())
+
+    def test_an_old_layout_map_in_closed_without_a_status_line_closed_when_it_was_added(self):
+        self.commit("archive", days_ago=40, files={"work/_closed/old-layout/map.md": "# Map\n"})
+        folder = self.evidence_of("old-layout")
+
+        self.assertEqual(self.clean().removed, [folder])
+
+    def test_a_live_map_wins_over_a_closed_map_of_the_same_name(self):
+        self.commit("both", days_ago=40, files={
+            "work/_closed/twin/map.md": self.map_text("closed"),
+            "work/wayfinder-maps/twin/map.md": self.map_text("open"),
+        })
+        folder = self.evidence_of("twin")
+
+        self.assertEqual(self.clean().removed, [])
+        self.assertTrue(folder.exists())
+
     def test_removes_the_evidence_of_an_issue_closed_longer_ago_than_the_limit(self):
         self.commit("file", days_ago=60, files={"work/issues/pending/07-bug-x.md": "# X\n"})
         (self.repo / "work/issues/closed").mkdir()

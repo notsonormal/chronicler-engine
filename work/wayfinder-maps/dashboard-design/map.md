@@ -61,12 +61,12 @@ All six tabs of the dashboard follow one chosen direction and one `DESIGN.md`. E
 
 - **The layouts of the five other tabs.** They graduate after [Score the five other tabs](issues/02-score-the-other-tabs.md) and [Decide the navigation and what a released player sees](issues/09-navigation.md): one ticket per tab or per group of tabs, from their scores and their place in the navigation.
 - **Reader settings.** Both reference apps let the reader set the text width and size. After [Write `DESIGN.md`](issues/04-write-design-md.md), decide whether one fixed default is enough.
-- **The first view of a new Game, and help for a stranger.** The critique did not see a new Game with only the opening Narration, and it scored help at 1 of 4. The navigation decision shows where help and the first-run state belong. On 2026-12-06 the owner kept the auto-made Game at first start, and [Game management](../game-management/map.md) owns the default World of the New Game dialog. Where the Game management controls live came back to [the navigation ticket](issues/09-navigation.md) on 2026-12-08.
+- **The first view of a new Game, and help for a stranger.** The critique did not see a new Game with only the opening Narration, and it scored help at 1 of 4. The navigation decision shows where help and the first-run state belong. On 2026-12-06 the owner kept the auto-made Game at first start, and [Game management](../../_closed/game-management/map.md) owns the default World of the New Game dialog. Where the Game management controls live came back to [the navigation ticket](issues/09-navigation.md) on 2026-12-08.
 - **A copy pass.** Player words for every label and message ("Enter an action…", "Retrigger Event", status lines), after the layouts settle (`/impeccable clarify`).
 - **The final check.** Re-run `/impeccable critique` on all six tabs with the fixed method, and run the test with a person (Notes). Both become tickets when the last build ticket exists.
 
 ## Out of scope
 
-- **The layout of the prompts** (review, 2026-11-01): [Layout trials](../layout-trials/map.md) owns it. "Layout" in this map means the layout of the screen only.
+- **The layout of the prompts** (review, 2026-11-01): [Layout trials](../../_closed/layout-trials/map.md) owns it. "Layout" in this map means the layout of the screen only.
 - **The phone layout** (owner, charting): a later effort. Inside this map, the phone is a rule only (Notes).
 - **The literal `</br>` in a Narration** (owner, review): a fault of the text handling, not a design decision. The plan is `work/issues/pending/21-narration-line-break-tags.md`. The probe DB fixture keeps the old tag in Swipe 300, so a critique on the fixture still sees it.

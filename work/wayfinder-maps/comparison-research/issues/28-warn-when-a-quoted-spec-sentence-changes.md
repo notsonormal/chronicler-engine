@@ -12,7 +12,7 @@ A warning-only text search, inside `scripts/verify_coverage.py`, that each fragm
 
 ## Reopens an earlier decision
 
-[Decide the role of the statechart skill](../../statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md) rejected a validator without separating drift detection from pairing. The owner reopened that part for this warning on 2026-11-28.
+[Decide the role of the statechart skill](../../../_closed/statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md) rejected a validator without separating drift detection from pairing. The owner reopened that part for this warning on 2026-11-28.
 
 ## Also in
 

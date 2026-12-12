@@ -1,7 +1,7 @@
 # An Author's Note for each Game
 
 Type: feature
-Source: the owner, 2026-12-06 (chat). Plan review at `d74d8d9e`, 2026-12-06. Checked again at `a4b4dc5c`, after [Game management](../../wayfinder-maps/game-management/map.md) merged and closed.
+Source: the owner, 2026-12-06 (chat). Plan review at `d74d8d9e`, 2026-12-06. Checked again at `a4b4dc5c`, after [Game management](../../_closed/game-management/map.md) merged and closed.
 
 The Author's Note is a Game setting, so it joins the Game settings dialog and its one Save, which Game management built.
 
@@ -21,7 +21,7 @@ In Chronicler the owner put such text into a copy of the system preset. The mode
 
 - **One text field on each Game**, as in SillyTavern's Author's Note of a chat. The next call uses the new text. This was chosen over a new preset type that the Game would pick: the owner wants a quick change for each Game, not a library.
 - **The name is "Author's Note"**, the family word (`VISION.md`). It is not limited to world alterations: style, pacing or reminders fit as well.
-- **A fixed place in the prompt.** No position, depth or frequency settings as in SillyTavern. The layout stays an engine rule, as the prompt-flexibility map chose (`work/wayfinder-maps/prompt-flexibility/issues/06-the-layout-model.md`).
+- **A fixed place in the prompt.** No position, depth or frequency settings as in SillyTavern. The layout stays an engine rule, as the prompt-flexibility map chose (`work/_closed/prompt-flexibility/issues/06-the-layout-model.md`).
 - **The Quantifier does not see it.** It reads only movement and the Characters present.
 
 ## Decisions (plan review, 2026-12-06)

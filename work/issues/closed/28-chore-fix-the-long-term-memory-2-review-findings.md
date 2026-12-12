@@ -67,7 +67,7 @@ Fix: remove `complete_checked` and `complete_read`, and rename the retry method 
 
 ## 9. Tests
 
-- `test_the_measured_writer_answers_read` (`memory/agent_tests.rs`) reads `work/wayfinder-maps/long-term-memory-and-state/assets/scene-entries` at run time and pins 25 answers. Write the 25 complete answers (`first`, `last`, `answer`, `entries`) into one fixture file beside the test, read it with `include_str!`, as `template_tests.rs` reads `data/`. The pin of 25 then goes. Its comparison with the entries that the Python tool's reader kept is a check against a second reader; keep it.
+- `test_the_measured_writer_answers_read` (`memory/agent_tests.rs`) reads `work/_closed/long-term-memory-and-state/assets/scene-entries` at run time and pins 25 answers. Write the 25 complete answers (`first`, `last`, `answer`, `entries`) into one fixture file beside the test, read it with `include_str!`, as `template_tests.rs` reads `data/`. The pin of 25 then goes. Its comparison with the entries that the Python tool's reader kept is a check against a second reader; keep it.
 - Scenario 46.13, `test_one_cut_writes_at_most_one_history_space` (`tests/http/story_memory.rs`): `writer_tokens < LONG.window` with a length/4 count can almost never fail. Use the engine's token count against the history space, as `cut_tokens_of` does, or delete the assertion.
 - `long_story_app` (`tests/http/support/app_wiring.rs`) ends its script with `.story_memory(..).optional()`, so its 8 callers accept a writer call that may not happen. Give the optional call only to the callers that need it, and a required one to the callers whose window always cuts.
 - A `quantifier/agent_tests.rs` case asserts the whole `serde_json` error text ("invalid type: string \"nobody\", expected a sequence at line 1 column 31"). Assert the part the engine writes, and that a JSON error is present.
@@ -99,7 +99,7 @@ Settled by the plan review, not asked:
 
 ## Not in scope
 
-- The migration code and the `assert_eq!(version, 35)` repeats: [Grilling: how should the schema change…](../../wayfinder-maps/unclebob-quality-tools/issues/12-grilling-migration-model.md).
+- The migration code and the `assert_eq!(version, 35)` repeats: [Grilling: how should the schema change…](../../_closed/unclebob-quality-tools/issues/12-grilling-migration-model.md).
 - The behaviour change of ticket 20 (a refused Quantifier or Options answer is a failed call). The owner accepted it.
 - The delegate queue bug and its limit per provider: [issue 29](../closed/29-bug-a-cancel-keeps-a-place-of-the-delegate-queue.md).
 - The overlap of `narrator_tests.rs::test_the_narrator_hands_over_the_world_global_rules` and `assembler_tests.rs::test_the_global_rules_render_into_the_system_prompt`. The two call different entry points, and the narrator case fails if the narrator stops passing the values.

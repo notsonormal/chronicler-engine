@@ -54,6 +54,12 @@ class MoveIssueTests(TempRootTestCase):
         move_issue.move_issue(self.root, "07", "closed")
         self.assertEqual(self.read("work/issues/closed/07-fix-it.md"), "[sibling](../pending/08-other.md)\n")
 
+    def test_a_closed_map_keeps_its_text(self) -> None:
+        history = "[fix](../../issues/pending/07-fix-it.md) and `work/issues/pending/07-fix-it.md`\n"
+        write(self.root, "work/_closed/old/map.md", history)
+        move_issue.move_issue(self.root, "07", "ready")
+        self.assertEqual(self.read("work/_closed/old/map.md"), history)
+
     def test_an_unknown_number_fails(self) -> None:
         with self.assertRaises(move_issue.IssueNotFound):
             move_issue.move_issue(self.root, "99", "ready")

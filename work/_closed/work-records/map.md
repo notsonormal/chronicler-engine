@@ -1,7 +1,7 @@
 # Map: Work records
 
 Labels: wayfinder:map
-Status: open
+Status: closed
 
 ## Destination
 

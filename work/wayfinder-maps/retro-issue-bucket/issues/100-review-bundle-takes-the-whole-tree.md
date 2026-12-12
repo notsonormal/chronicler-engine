@@ -10,9 +10,9 @@ Blocked by: —
 
 ## Context
 
-Source: `/retro` 2026-11-02, the session of layout-trials ticket 11 (`work/wayfinder-maps/layout-trials/issues/11-session-per-agent.md`).
+Source: `/retro` 2026-11-02, the session of layout-trials ticket 11 (`work/_closed/layout-trials/issues/11-session-per-agent.md`).
 
-- **known** At review time the tree held my 3 files and 8 files of a ticket-12 session (`data/characters/…`, `data/worlds/redmist_estate/…`, `data/personas/julian.json`, `work/wayfinder-maps/layout-trials/issues/12-…`).
+- **known** At review time the tree held my 3 files and 8 files of a ticket-12 session (`data/characters/…`, `data/worlds/redmist_estate/…`, `data/personas/julian.json`, `work/_closed/layout-trials/issues/12-…`).
 - **known** `prepare_review_bundle.py --help`: `--uncommitted | --ref REF`, `--worktree`, `--out DIR`. It has no path filter.
 - **known** I built the bundle by hand: `git diff HEAD -- <3 paths> > tmp/review/lt11/change.patch`. The README of the script and its per-area patches were then missing.
 - **known** `comment_finder.py` already has `--files`, so `/simple-after-plan` step 1 can name a file scope there but not for the review.
@@ -26,7 +26,7 @@ Source: `/retro` 2026-11-02, the session of layout-trials ticket 11 (`work/wayfi
 
 ## Recurrence (2026-11-02, layout-trials ticket 15)
 
-Source: `/retro` of the coordinator session of [Try the history in the ME format](../../layout-trials/issues/15-history-in-me-format.md).
+Source: `/retro` of the coordinator session of [Try the history in the ME format](../../../_closed/layout-trials/issues/15-history-in-me-format.md).
 
 - **known** The tree held 5 changed and 14 untracked files of `work/wayfinder-maps/character-art-from-code/` from another session. `prepare_review_bundle.py --uncommitted` put them in `tooling.patch` (1174 lines, of which 400 were this ticket's).
 - **known** The coordinator wrote `tooling-lt15.patch` with `awk` and told both reviewers to ignore the other files. The comment pass used `comment_finder.py --files` with a hand-built list (`~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/code-files.txt`).

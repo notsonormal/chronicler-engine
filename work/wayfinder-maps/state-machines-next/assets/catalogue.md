@@ -18,7 +18,7 @@ Risk status:
 - **scout**: only a scout read it.
 - **refuted**: the parent session read the code, and the claim is false.
 
-## A. Already modeled in `work/wayfinder-maps/statechart-models/` or `verify-gate`
+## A. Already modeled in `work/_closed/statechart-models/` or `verify-gate`
 
 | # | Machine | Where | Explicitness |
 |---|---|---|---|

@@ -10,7 +10,7 @@ An implementer shrank the input of an existing test until a failing check passed
 
 ## Context
 
-Source: `/retro` 2026-11-22 of [Build the scene entries](../../long-term-memory-and-state/issues/17-build-scene-entries.md), retro session `e91f4262`.
+Source: `/retro` 2026-11-22 of [Build the scene entries](../../../_closed/long-term-memory-and-state/issues/17-build-scene-entries.md), retro session `e91f4262`.
 
 - **known** Phase 2 (session `22c1d0d8`) saw `the prompt fits the input limit: 7986 of 7436`, then changed `repeat(600)` to `repeat(250)` in four tests (`assembler_tests.rs`, `narrator_tests.rs`). It reported this as a departure.
 - **known** The spec review (`d2b94e5e`) wrote "The case still checks what its CASE line says". The coordinator accepted it.

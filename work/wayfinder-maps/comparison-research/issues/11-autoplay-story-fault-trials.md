@@ -17,7 +17,7 @@ For Chronicler: run many Autoplay games of one setup, read them for story faults
 These records cover nearby ground. They do not decide this ticket.
 
 - `scripts/trial.py`: runs a test setup through Autoplay on a probe server and writes a reading pack.
-- [Decide how to read an output trial](../../layout-trials/issues/05-read-an-output-trial.md): a judge reads a run of trials, and the owner reads the findings.
+- [Decide how to read an output trial](../../../_closed/layout-trials/issues/05-read-an-output-trial.md): a judge reads a run of trials, and the owner reads the findings.
 - [Story damage and the false screen](../../fable-audit/assets/story-damage-and-false-screen.md): faults found in Autoplay runs.
 - [Autoplay runs history table](../../../issues/pending/03-autoplay-runs-history-table.md): a table of past Autoplay runs.
 

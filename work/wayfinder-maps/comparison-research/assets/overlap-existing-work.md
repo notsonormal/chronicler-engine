@@ -38,7 +38,7 @@ Ideas: W-1, W-2, W-6, W-9, W-75.
 
 Ideas: W-3, W-7, W-8, W-10.
 
-**No match found.** Search terms: "owner reads", "review the diff", "read the doc", "line comment", "trusted", every id of the group. No record decides what the owner reads in a diff, or in what order. Two records touch who reads, and neither is the same practice, so neither is counted: [R2 of the weekly retro](../../weekly-retro-2026-11-04/assets/dispositions.md:33) asks what review owns before an effort closes, and [Decide how to read an output trial](../../layout-trials/issues/05-read-an-output-trial.md) (resolved) lets the owner read a judge's findings instead of the whole output.
+**No match found.** Search terms: "owner reads", "review the diff", "read the doc", "line comment", "trusted", every id of the group. No record decides what the owner reads in a diff, or in what order. Two records touch who reads, and neither is the same practice, so neither is counted: [R2 of the weekly retro](../../weekly-retro-2026-11-04/assets/dispositions.md:33) asks what review owns before an effort closes, and [Decide how to read an output trial](../../../_closed/layout-trials/issues/05-read-an-output-trial.md) (resolved) lets the owner read a judge's findings instead of the whole output.
 
 ## 3. Agent self-review and review reports
 
@@ -56,13 +56,13 @@ Ideas: W-4, W-15, W-16, W-17, W-18, W-19, W-20, W-21, W-26, W-66.
 - [Fable audit map](../../fable-audit/map.md) — open — **Same idea** (W-16, W-18): every finding carries how it was proved, and the four labels are "ran it", "read it", "measured" and "scout only" (`map.md:15`).
 - [Decide the role of the UI investigator's probe server](../../../_closed/agent-workflow-friction/issues/07-isolated-probe-server.md) — closed — **Same idea** (W-15, W-66): the agent drives the running dashboard and keeps a shot, the DOM and the endpoint answers as the evidence.
 - [UI verification redesign](../../../_closed/ui-verification-redesign/map.md) — closed — **Part of it** (W-24 in group 7, W-66 here): the proof of a UI change is a green browser tier, not a picture.
-- [Decide how to read an output trial](../../layout-trials/issues/05-read-an-output-trial.md) — resolved — **Related problem** (W-19, W-20): a change is judged from a saved pack and a judge's findings, and the record states that no person compares the two stories.
+- [Decide how to read an output trial](../../../_closed/layout-trials/issues/05-read-an-output-trial.md) — resolved — **Related problem** (W-19, W-20): a change is judged from a saved pack and a judge's findings, and the record states that no person compares the two stories.
 
 ## 5. Test-first and failing proofs
 
 Ideas: W-11, W-12, W-13, V-7, V-15.
 
-- [Prompt flexibility map](../../prompt-flexibility/map.md) — closed — **Same idea** (W-12): "Each one is test first (`/tdd`)" (`map.md:24`).
+- [Prompt flexibility map](../../../_closed/prompt-flexibility/map.md) — closed — **Same idea** (W-12): "Each one is test first (`/tdd`)" (`map.md:24`).
 - [Fable audit decisions, D18](../../fable-audit/decisions.md:30) — decided — **Same idea** (W-11): "Each change has its failing test first".
 - [Invariant audit map](../../invariant-audit/map.md) — open — **Same idea** (W-11): "The breaking test fails first, then passes" (`map.md:38`).
 - [A test that was weakened to pass gets through both reviews](../../retro-issue-bucket/issues/124-a-weakened-test-passes-review.md) — open — **Same idea** (V-7): the record asks for a review step that judges each changed test as possibly weakened.
@@ -92,8 +92,8 @@ Ideas: W-24, W-25, V-10, V-17, W-65.
 Ideas: W-22, W-23, V-12, V-13, V-14.
 
 - [Long-term memory map, the replay rule](../../long-term-memory-and-state/map.md:37) — open — **Same idea** (W-22, V-13): the seam case `memory-replay-measured-answers` replays recorded writer answers through the engine's reader.
-- [Build the scene entries](../../long-term-memory-and-state/issues/17-build-scene-entries.md) — resolved — **Part of it** (W-22): the recorded answers found that the engine's reader is stricter than the tool that measured them.
-- [Decide how to read an output trial](../../layout-trials/issues/05-read-an-output-trial.md) — resolved — **Related problem** (W-23): a stored trial story is what a judge reads, and the record names no clip or input replay.
+- [Build the scene entries](../../../_closed/long-term-memory-and-state/issues/17-build-scene-entries.md) — resolved — **Part of it** (W-22): the recorded answers found that the engine's reader is stricter than the tool that measured them.
+- [Decide how to read an output trial](../../../_closed/layout-trials/issues/05-read-an-output-trial.md) — resolved — **Related problem** (W-23): a stored trial story is what a judge reads, and the record names no clip or input replay.
 - [Won't do 64](../../retro-issue-bucket/map.md:114) — won't do — **Decided against** (V-14): a script that prints one stored scenario by number was "Skipped by the user".
 
 ## 9. What earns a test its place
@@ -129,7 +129,7 @@ Ideas: V-8, V-18, V-19, V-37, V-38, V-39.
 - [A rule quote in a TLA+ model drifts from its spec scenario, and no check finds it](../../retro-issue-bucket/issues/105-rule-quote-drifts-from-the-spec.md) — open — **Same idea** (V-8, V-38): the record is the drift between quoted rule text and its source.
 - [Lint a spec scenario's shape and vocabulary](../../retro-issue-bucket/issues/35-lint-spec-scenario-shape.md) — open — **Part of it** (V-39): a check over the spec text itself.
 - [A spec scenario that the ticket's rule changes stays as it was](../../retro-issue-bucket/issues/102-spec-scenario-against-the-ticket-rule.md) — open — **Related problem** (V-18): a change lands without its spec scenario, and only the Spec review finds it.
-- [Statechart models map](../../statechart-models/map.md) — closed — **Same idea** (V-37): 15 rules quoted from the spec, each with a mutant, and 18 mutants when a covered function changes (`map.md:36`).
+- [Statechart models map](../../../_closed/statechart-models/map.md) — closed — **Same idea** (V-37): 15 rules quoted from the spec, each with a mutant, and 18 mutants when a covered function changes (`map.md:36`).
 
 ## 13. A record of what the owner signed off
 
@@ -138,13 +138,13 @@ Ideas: V-20, V-32, V-36, V-43.
 - [Fable audit decisions, D1 to D31](../../fable-audit/decisions.md:13) — decided — **Part of it** (V-20): a ledger of 31 owner answers, each with the alternative that was not taken and the tickets it produced. Nothing in it makes the owner clear a rule before a check passes.
 - [Dispositions of the weekly retro](../../weekly-retro-2026-11-04/assets/dispositions.md:3) — open — **Part of it** (V-20): "Each grilling ticket fills the `Decision` column of its rows."
 - [Decide the rule that chooses a disposition, and a limit on TLA+ models](../../state-machines-next/issues/01-grilling-decide-the-disposition-rule.md) — resolved — **Related problem** (V-32): a rule the owner approved is then applied by ticket, and the record keeps the reading the owner approved.
-- [Statechart models map](../../statechart-models/map.md) — closed — **Related problem** (V-43): the map records what a green `verify-gate` check does and does not cover (coverage by function, a hash over the covered functions), which is the material of a "what a green check means" table.
+- [Statechart models map](../../../_closed/statechart-models/map.md) — closed — **Related problem** (V-43): the map records what a green `verify-gate` check does and does not cover (coverage by function, a hash over the covered functions), which is the material of a "what a green check means" table.
 
 ## 14. Gate model checks
 
 Ideas: V-21, V-22, V-23, V-24, V-34, V-46.
 
-- [Statechart models map](../../statechart-models/map.md) — closed — **Same idea** (V-21, V-22, V-23): `VerifyGate.tla` with 15 spec-quoted rules, 24 mutants, coverage by function, and a warning in the gate when a covered function changes.
+- [Statechart models map](../../../_closed/statechart-models/map.md) — closed — **Same idea** (V-21, V-22, V-23): `VerifyGate.tla` with 15 spec-quoted rules, 24 mutants, coverage by function, and a warning in the gate when a covered function changes.
 - [State machines next map](../../state-machines-next/map.md) — open — **Same idea** (V-46): the map lists 53 machines and asks which one earns a model, a model test, a diagram or nothing (`map.md:12`).
 - [The first TLC run of `/statechart` has no bound](../../retro-issue-bucket/issues/107-statechart-first-run-has-no-bound.md) — open — **Related problem** (V-34): the search has no bound, which is the state-explosion question.
 - [The gate-model hash changes when only a comment changes](../../retro-issue-bucket/issues/127-gate-hash-changes-on-a-comment.md) — open — **Related problem** (V-24): keeping the model and the code in step is the record's subject.
@@ -153,7 +153,7 @@ Ideas: V-21, V-22, V-23, V-24, V-34, V-46.
 
 Ideas: V-25, V-26, V-27, V-28, V-29, V-30, V-31, V-33, V-35, V-42.
 
-- [Write the verify skill of the gate, and do its first run](../../statechart-models/issues/07-task-write-the-verify-skill-of-the-gate.md) — resolved — **Part of it** (V-25, V-42): rules named by role and quoted from the spec, in a skill that reads the model.
+- [Write the verify skill of the gate, and do its first run](../../../_closed/statechart-models/issues/07-task-write-the-verify-skill-of-the-gate.md) — resolved — **Part of it** (V-25, V-42): rules named by role and quoted from the spec, in a skill that reads the model.
 - [Ids are used as opaque uniqueness tokens](../../unclebob-quality-tools/assets/03-mutation-engines.md:169) — resolved — **Related problem** (V-29): a judgement the record leaves as a value with no law, which is the idea's ground.
 - [Fable audit decisions, D22](../../fable-audit/decisions.md:34) — decided — **Related problem** (V-27): a stored API key is written into the form, and the owner kept it; nothing types a secret.
 - [The newtype or raw id meeting point](../../code-concepts/assets/research-02-domain.md:60) — resolved — **Related problem** (V-25, V-26): the record asks where a newtype is worth it, and names both poles.
@@ -164,15 +164,15 @@ Ideas: V-25, V-26, V-27, V-28, V-29, V-30, V-31, V-33, V-35, V-42.
 Ideas: V-44, V-45, V-67, V-77, V-78, V-86.
 
 - [What Chronicler can learn from Hex](../../../_closed/hex-comparison/map.md) — closed — **Related problem**: the same question was asked of another project, and the answer is "No Hex practice is adopted" (`map.md:8`).
-- [Compare our card and World format with ST and ME](../../prompt-flexibility/issues/04-card-and-world-format.md) — resolved — **Related problem**: a prior comparison of an outside tool's model against this one, decided field by field.
+- [Compare our card and World format with ST and ME](../../../_closed/prompt-flexibility/issues/04-card-and-world-format.md) — resolved — **Related problem**: a prior comparison of an outside tool's model against this one, decided field by field.
 - **No match found** for V-44 (generate the code from the model), V-45, V-67, V-77, V-78 and V-86 (the Studio, the template). Search terms: the ids, "Quint", "Studio", "generate the code".
 
 ## 17. Agent playtests and game balance
 
 Ideas: W-30, W-31, W-32, W-36, W-37, W-42.
 
-- [Decide how to read an output trial](../../layout-trials/issues/05-read-an-output-trial.md) — resolved — **Same idea** (W-30, W-42): a run of trials is read by a judge, and the owner reads the findings and decides.
-- [Measure a short form of the story memory](../../long-term-memory-and-state/issues/18-short-form-memory-test.md) — open — **Same idea** (W-30): measured trials on stored stories decide a change.
+- [Decide how to read an output trial](../../../_closed/layout-trials/issues/05-read-an-output-trial.md) — resolved — **Same idea** (W-30, W-42): a run of trials is read by a judge, and the owner reads the findings and decides.
+- [Measure a short form of the story memory](../../../_closed/long-term-memory-and-state/issues/18-short-form-memory-test.md) — open — **Same idea** (W-30): measured trials on stored stories decide a change.
 - [Story damage and the false screen](../../fable-audit/assets/story-damage-and-false-screen.md) — open — **Same idea** (W-37): the faults are found in Autoplay runs, and they are the faults a player would meet.
 - [Fable audit decisions, D16](../../fable-audit/decisions.md:28) — decided — **Related problem** (W-42): the owner would not play by hand, so every report keeps the limit "measured in Autoplay only".
 - **No match found** for W-31 (AI-against-AI matches) and W-32 (LLMs play through a tools plugin). Search terms: "match", "player agent", "tools plugin", the ids.
@@ -194,7 +194,7 @@ Ideas: W-44, W-46, W-48, W-49, W-50, V-47, V-48, V-62, V-63, V-68.
 - [Won't do 16](../../retro-issue-bucket/map.md:72) — won't do — **Decided against** (W-46): "Validate a skill edit with a clean-context run. Not required; the first real run of the skill is its test."
 - [R22 unused and overlapping skills](../../weekly-retro-2026-11-04/assets/dispositions.md:37) — open — **Part of it** (W-46, V-68): 37 `SKILL.md` files, three of them unused or a copy, and a proposal to delete them.
 - [Skills inventory of the fable audit](../../fable-audit/assets/leads/d1-skills-inventory.md) — open — **Same idea** (V-47, V-68): every skill read at one commit, with the contradictions between a skill and `AGENTS.md` (line 433).
-- [Decide where the names are written and how skills find the folder](../../work-records/issues/08-names-in-docs-and-skills.md) — resolved — **Part of it** (V-48): the folder each record lives in, and how a skill names it.
+- [Decide where the names are written and how skills find the folder](../../../_closed/work-records/issues/08-names-in-docs-and-skills.md) — resolved — **Part of it** (V-48): the folder each record lives in, and how a skill names it.
 
 ## 20. Lessons turned into rules
 
@@ -202,7 +202,7 @@ Ideas: W-45, W-97, V-54, V-55, V-58.
 
 - ["Remember to check X" rules](../../retro-issue-bucket/map.md:74) — won't do — **Decided against** (V-54, V-58): "A rule in a skill or a brief does not hold, and the review already caught each case." Five findings (24, 34, 51, 75, 84) were dropped on that reason.
 - [Retro issue bucket map](../../retro-issue-bucket/map.md) — open — **Same idea** (W-45): each retro finding becomes a ticket in the same bucket, with a check of that bucket's own Won't do list before a new one is filed (`map.md:15`).
-- [Confirm primary vulnerability and derive the single actionable rule](../../metacognitive-audit/issues/07-confirm-vulnerability-and-derive-rule.md) — open — **Same idea** (W-45, V-58): a repeated failure in the owner's sessions becomes one rule, and this map is closed except for it.
+- [Confirm primary vulnerability and derive the single actionable rule](../../../_closed/metacognitive-audit/issues/07-confirm-vulnerability-and-derive-rule.md) — open — **Same idea** (W-45, V-58): a repeated failure in the owner's sessions becomes one rule, and this map is closed except for it.
 - [Comment audit map](../../comment-audit/map.md) — open — **Part of it** (V-58): a repeated comment finding is turned into a guardrail or a rule sentence (`map.md:14`).
 - [Won't do 82](../../retro-issue-bucket/map.md:71) — won't do — **Related problem** (V-58): turning a recurring review finding into a lint was measured and refused: "a lint would have saved 0 of 10 fix rounds".
 
@@ -214,8 +214,8 @@ Ideas: W-82, V-49, V-51, V-52, V-53, V-56, V-57, V-59, V-60, V-61, V-64.
 - [Decide the agent rules: the "better pattern" clause and the commit](../../nuance-audit/issues/01-grilling-agent-rules.md) — open — **Same idea** (V-49): the instruction the agent follows when the code and the brief disagree.
 - [Uncomplect audit map](../../uncomplect-audit/map.md) — open — **Part of it** (V-52, V-56): 29 findings, each a second path, a second plan or a second writer, with a fence for each (`map.md:8`).
 - [Comment audit map](../../comment-audit/map.md) — open — **Decided against** (V-57): the map decides which comments stay, against the "No code comments" rule (`map.md:8`).
-- [Set up the toolchain and the two pstack skills](../../statechart-models/issues/06-task-set-up-the-toolchain-and-the-pstack-skills.md) — resolved — **Same idea** (V-59): the pstack principles are installed as skills, and [their list](../../code-concepts/assets/pstack-principles.md) is a record in this work tree.
-- [The mutation engines record](../../unclebob-quality-tools/assets/03-mutation-engines.md) — resolved — **Related problem** (V-64, V-52): a fixed stack and one engine are chosen and measured rather than declared.
+- [Set up the toolchain and the two pstack skills](../../../_closed/statechart-models/issues/06-task-set-up-the-toolchain-and-the-pstack-skills.md) — resolved — **Same idea** (V-59): the pstack principles are installed as skills, and [their list](../../../_closed/code-concepts/assets/pstack-principles.md) is a record in this work tree.
+- [The mutation engines record](../../../_closed/unclebob-quality-tools/assets/03-mutation-engines.md) — resolved — **Related problem** (V-64, V-52): a fixed stack and one engine are chosen and measured rather than declared.
 
 ## 22. When the agent stops and what it reports
 
@@ -248,8 +248,8 @@ Ideas: W-60, W-61, W-62, W-63, V-84.
 
 Ideas: V-70 to V-76, V-79 to V-83, V-85.
 
-- [Unclebob quality tools map](../../unclebob-quality-tools/map.md) — open — **Same idea** (V-79, V-80): the CRAP report, the mutation engine and jscpd are measured on this codebase, with a value bar set by the owner after seeing the output.
-- [Build: production-first jscpd summary and a gate on new production duplicates](../../unclebob-quality-tools/issues/08-build-jscpd-summary-and-gate.md) — claimed — **Same idea** (V-79).
+- [Unclebob quality tools map](../../../_closed/unclebob-quality-tools/map.md) — open — **Same idea** (V-79, V-80): the CRAP report, the mutation engine and jscpd are measured on this codebase, with a value bar set by the owner after seeing the output.
+- [Build: production-first jscpd summary and a gate on new production duplicates](../../../_closed/unclebob-quality-tools/issues/08-build-jscpd-summary-and-gate.md) — claimed — **Same idea** (V-79).
 - [The build journal records which step failed](../../fable-audit/issues/08-task-failed-step-in-the-build-journal.md) — open — **Same idea** (V-71): one more column in the journal, which is the report the idea asks for.
 - [A step run of the tests stops at the first failure and does not say how to run the rest](../../retro-issue-bucket/issues/119-step-run-stops-at-first-failure-silently.md) — open — **Same idea** (V-71): the record is the missing "what to do next" line.
 - [The full gate regenerates the two generated docs instead of failing on them](../../retro-issue-bucket/issues/94-gate-regenerates-the-two-generated-docs.md) — open — **Same idea** (V-82): a generated file that is written whether or not its bytes change.
@@ -261,7 +261,7 @@ Ideas: V-70 to V-76, V-79 to V-83, V-85.
 
 Ideas: W-64, W-85, W-86, W-87, W-92, W-93, V-74.
 
-- [Work records map](../../work-records/map.md) — open — **Part of it** (V-74): the operations of the work records live in `scripts/move_issue.py` and `scripts/validate_work_records.py`, which an agent reruns (`map.md:54`).
+- [Work records map](../../../_closed/work-records/map.md) — open — **Part of it** (V-74): the operations of the work records live in `scripts/move_issue.py` and `scripts/validate_work_records.py`, which an agent reruns (`map.md:54`).
 - [Probe feasibility: measure the isolation mechanism](../../pi-explain/issues/04-isolation-mechanism-prototype.md) — open — **Same idea** (W-92): measure the mechanism before building on it.
 - [Prototype parts drawn by an agent](../../character-art-from-code/issues/07-prototype-agent-drawn-parts.md) — claimed — **Part of it** (W-92, W-93): the agent builds the tool that makes what it needs.
 - [The `grep * . *` denial costs a turn because its reason starts with the problem](../../retro-issue-bucket/issues/109-grep-denial-reason-names-no-fix-first.md) — open — **Related problem** (W-64): the tool's refusal text is the only instruction the agent gets.
@@ -292,9 +292,9 @@ Ideas: W-70 to W-74, W-76, W-77, W-89, W-90, W-91.
 
 Ideas: W-28, W-29, W-78 to W-81, W-83, W-84, V-50, V-89.
 
-- [Write the build plan for the engine changes](../../prompt-flexibility/issues/09-build-plan.md) — resolved — **Same idea** (W-28): the design is written before the engine tickets are cut.
+- [Write the build plan for the engine changes](../../../_closed/prompt-flexibility/issues/09-build-plan.md) — resolved — **Same idea** (W-28): the design is written before the engine tickets are cut.
 - [Write the build plan of the response](../../../_closed/rust-rebuild-build/issues/27-write-the-build-plan-of-the-response.md) — closed — **Same idea** (W-78, W-80): the plan is checked by a reviewer subagent before the work starts (`:37`).
-- [Build the scene entries](../../long-term-memory-and-state/issues/17-build-scene-entries.md) — resolved — **Same idea** (W-79): "Write a short plan under `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/plan.md`... If a decision above does not fit the code, stop and report it before you build" (`:31`).
+- [Build the scene entries](../../../_closed/long-term-memory-and-state/issues/17-build-scene-entries.md) — resolved — **Same idea** (W-79): "Write a short plan under `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/plan.md`... If a decision above does not fit the code, stop and report it before you build" (`:31`).
 - [State machines next map](../../state-machines-next/map.md) — open — **Same idea** (W-84): "Plan, don't do. The tickets make decisions. The work goes to `work/issues/pending/`" (`map.md:14`).
 - [Decide the direction of the Game tab](../../dashboard-design/issues/03-choose-the-direction.md) — open — **Same idea** (W-81): options are scored before one is chosen and built.
 - **No match found** for V-50 ("ask who it is for"). Search terms: "who it is for", "the reader", "audience".
@@ -304,7 +304,7 @@ Ideas: W-28, W-29, W-78 to W-81, W-83, W-84, V-50, V-89.
 Ideas: W-94, W-95, W-96, W-98, W-99, W-100, W-102.
 
 - [Pi Explain Panel map](../../pi-explain/map.md) — open — **Same idea** (W-94, W-95): `/explain` returns Markdown, a Mermaid diagram, or a self-contained HTML page in a side panel (`map.md:9`).
-- [Metacognitive audit: confirm the vulnerability and derive the rule](../../metacognitive-audit/issues/07-confirm-vulnerability-and-derive-rule.md) — open — **Same idea** (W-99, W-102): the audit measures how much of an AI-authored named concept the owner actually understood, and asks for a rule against it.
+- [Metacognitive audit: confirm the vulnerability and derive the rule](../../../_closed/metacognitive-audit/issues/07-confirm-vulnerability-and-derive-rule.md) — open — **Same idea** (W-99, W-102): the audit measures how much of an AI-authored named concept the owner actually understood, and asks for a rule against it.
 - [Hex risk gate](../../../_closed/hex-comparison/assets/findings.md:43) — closed — **Part of it** (W-100): a diff sorted into `clean`, `flagged` or `dax` is a risk lane, and the same record says "No step sorts a diff by risk" for this repo (`findings.md:48`).
 - [Research: worked case on `CONTEXT.md`](../../conceptual-integrity/issues/06-prototype-worked-case-context.md) — open — **Related problem** (W-102): whether a written entry makes a writer align, which is the question under "the owner's understanding of what the agent wrote".
 - **No match found** for W-96 (no AI-written prose under the owner's name). Search terms: "authorship", "unedited", "proofread", "under his own name", the id.

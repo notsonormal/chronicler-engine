@@ -13,7 +13,7 @@ Today `message_swipes.state` is the serde shape of the domain `SwipeState`. `Sce
 ## Context
 
 - Findings in full: [the storage report](../assets/areas/storage.md) F3, [the domain report](../assets/areas/domain-config.md) F7.
-- Overlap: [Card change](../../long-term-memory-and-state/issues/07-card-change.md) (long-term-memory-and-state, open) decides what a card change holds. fable-audit's decisions hold the note "Store the ids first". Read both before the first change.
+- Overlap: [Card change](../../../_closed/long-term-memory-and-state/issues/07-card-change.md) (long-term-memory-and-state, open) decides what a card change holds. fable-audit's decisions hold the note "Store the ids first". Read both before the first change.
 - This task changes stored data, so it stops and asks before the migration (map Notes).
 - Fence: a guardrail row: no `CharacterCard` under `domain/model/state/`.
 

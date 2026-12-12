@@ -1,6 +1,6 @@
 # Research 02: the October doc-and-code differences, checked against HEAD 0aebe1a9
 
-Ticket: [02-research-recheck-docs-against-code.md](../issues/02-research-recheck-docs-against-code.md). Source: [research-10-docs-vs-code.md](../../code-concepts/assets/research-10-docs-vs-code.md), sections 2 (23 rows) and 3 (25 rows).
+Ticket: [02-research-recheck-docs-against-code.md](../issues/02-research-recheck-docs-against-code.md). Source: [research-10-docs-vs-code.md](../../../_closed/code-concepts/assets/research-10-docs-vs-code.md), sections 2 (23 rows) and 3 (25 rows).
 
 **Summary.**
 

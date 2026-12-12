@@ -123,7 +123,7 @@ Sketch: no JVM in the build. Copy the *shape* of a `sequence` table with a `thre
 
 **What it adds:** a systematic check next to the hand-written race tests. Today the concurrency checks are hand-built: `tests/http/races.rs@8d8edcc` takes `model.hold(Role::Narrator)` and fires a second request, one test per known race.
 **Cost (guessed):** a model, a command generator, a shrinker, and a way to run branches against the real engine. That is model-based testing of the busy registry and the Job loop, which the map already named as possible work (`state-machines-next` ticket 01 mentions `proptest-state-machine`).
-**Fit:** the best of the four, but it is no longer AgNesse. It is a `proptest-state-machine` decision that the repo has not taken, and the earlier research ranked generated tests last ([02-tying-a-tla-model-to-code](../../statechart-models/issues/02-research-tying-a-tla-model-to-code.md)) because it duplicates the tier it replaces.
+**Fit:** the best of the four, but it is no longer AgNesse. It is a `proptest-state-machine` decision that the repo has not taken, and the earlier research ranked generated tests last ([02-tying-a-tla-model-to-code](../../../_closed/statechart-models/issues/02-research-tying-a-tla-model-to-code.md)) because it duplicates the tier it replaces.
 
 ## 3. Overlap with this repo
 
@@ -139,7 +139,7 @@ Each row is work that already covers ground AgNesse claims, so no one mistakes a
 | Property-based generation with shrinking and a seed | `proptest = "1.6"` in `Cargo.toml`, used in 7 files (for example `src/domain/model/utils/game_rules_tests.rs`, `src/domain/model/history_cut_tests.rs`) |
 | A machine-readable result an agent can read | nextest's JUnit report and `scripts/build_report.py`; `logs/build_history.txt`; the `Full build log:` line in every `build.py` run |
 | Choosing which tests to run on a change | `python build.py test-pattern "<pattern>" --test-target <name>`; `integration` (about 1-2 minutes per `build.py --help`); `browser` (about 4 minutes) |
-| The history of tying tests to specs | [closed map `work/_closed/http-test-spec-mapping/`](../../../_closed/http-test-spec-mapping/map.md), and the spec-first rule in [Uncle Bob quality tools tickets 29-31](../../unclebob-quality-tools/map.md) |
+| The history of tying tests to specs | [closed map `work/_closed/http-test-spec-mapping/`](../../../_closed/http-test-spec-mapping/map.md), and the spec-first rule in [Uncle Bob quality tools tickets 29-31](../../../_closed/unclebob-quality-tools/map.md) |
 | Where a missing test shows | the mutation runs (`python build.py mutants start`, never a gate) — AgNesse has no mutation surface |
 
 **Known gaps in that table.** AgNesse has no equivalent of the mutation run, no browser tier, and no architecture checks. This repo has no equivalent of AgNesse's in-wiki user guide that the suite proves (`README.md §User guide`: the guide pages are included from the suite, so guide and suite stay the same text). That last one is the one AgNesse idea this repo does not already have.

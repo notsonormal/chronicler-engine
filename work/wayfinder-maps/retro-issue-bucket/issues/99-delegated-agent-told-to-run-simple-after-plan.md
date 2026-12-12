@@ -10,7 +10,7 @@ A ticket said "End with `/simple-after-plan`". The coordinator put this line in 
 
 ## Context
 
-Source: `/retro` 2026-11-01, the coordinator session of layout-trials ticket 09 (`work/wayfinder-maps/layout-trials/issues/09-move-changing-blocks-after-history.md`), implementer session `f6c26d0f-a623-4a5e-87e2-6596387b6f7a`.
+Source: `/retro` 2026-11-01, the coordinator session of layout-trials ticket 09 (`work/_closed/layout-trials/issues/09-move-changing-blocks-after-history.md`), implementer session `f6c26d0f-a623-4a5e-87e2-6596387b6f7a`.
 
 - **known** `.pi/extensions/delegate/index.ts` (the header comment): "Child (PI_DELEGATE_JOB set by the parent): registers no tools." This is by design.
 - **known** The implementer ran the comment pass and a doc re-read by itself. It skipped the comment-fixer and document-review subagents, `/code-review` and `/retro`, and said so in its report.

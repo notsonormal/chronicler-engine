@@ -24,7 +24,7 @@ One or two concepts have gone through the **concept pass** (state, audit, decide
 - **Execution** (owner, charting Q1): the first pass makes its edits inside this map. All other edits are hand-off issues.
 - **The outside check** (owner, charting Q4): a fresh-agent test, for the concepts of the first pass only. A new agent session gets a task that touches the concept, in plain words, before the change and after it. A concept is also checked from the inside: its sentence is true of the code, and its check exists.
 - **Other maps** (owner, charting Q3):
-  - This map takes over the destination of the map [the concepts the code follows](../code-concepts/map.md), which is closed. Its research assets (`../code-concepts/assets/`) are evidence here. Tickets read them and do not change them.
+  - This map takes over the destination of the map [the concepts the code follows](../../_closed/code-concepts/map.md), which is closed. Its research assets (`../code-concepts/assets/`) are evidence here. Tickets read them and do not change them.
   - This map does not wait for the map [conceptual integrity across writers with no memory](../conceptual-integrity/map.md). The first pass is a worked case for that map's framework note.
 - **Evidence that is old:** `../code-concepts/assets/research-10-docs-vs-code.md` is from October 2026. A ticket that uses one of its rows checks the row against the code first. On 2026-12-03, [research-02](assets/research-02-differences-today.md) checked every row at HEAD `0aebe1a9`. Start from that file.
 - **Working rule, not yet ruled:** the local word names the mechanism in code and docs. The well-known name stands beside it once, where the mechanism is defined, with its limit. The first pass tests this rule.

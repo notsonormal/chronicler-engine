@@ -10,7 +10,7 @@ A Narration came back with its paragraphs wrapped in tags named after the Charac
 
 ## Context
 
-Source: layout-trials ticket 15, [Try the history in the ME format](../../layout-trials/issues/15-history-in-me-format.md), judge session `03640625`. This ticket is a product fault, so it does not fit this map's "Out of scope" line on product defects. The owner filed it here on 2026-11-02 so that a second case has one place to go.
+Source: layout-trials ticket 15, [Try the history in the ME format](../../../_closed/layout-trials/issues/15-history-in-me-format.md), judge session `03640625`. This ticket is a product fault, so it does not fit this map's "Out of scope" line on product defects. The owner filed it here on 2026-11-02 so that a second case has one place to go.
 
 - **known** Story entry #552 of `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new/trial-1` (Narration call 1088, `finish_reason` `stop`, 30 messages, history holds 28 entries) begins `<Jezebel>Jezebel closed the drawer…</Jezebel>` and then `<Carla>At the study door…</Carla>`. The rest of the entry is plain prose. The stored entry and the story log keep the tags.
 - **known** No other entry of any trial pack has such a tag: `tmp/lt01`, `tmp/lt03`, `tmp/lt10`, `tmp/lt11`, `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/reference`, `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/probe` and the other 200 entries of `~/.local/share/chronicler-evidence/long-term-memory-and-state/lt15/new`. The check was the regex `</?[A-Z][a-z]+>` on `story.json`.

@@ -50,7 +50,7 @@ The role of TLA+ models in this repo, decided and in place for the gate, for thr
 
 ## Out of scope
 
-- **TLA+ models of other areas, for goal (c).** Moved on 2026-11-08 to [the state-machines-next map](../state-machines-next/map.md), which decides the disposition of each implicit state machine of the code: leave it, make it explicit, give it a TLA+ model, or generate its diagram. The refresh rules of the dashboard go with it. The two writes of a new Swipe state stay here, because `verify-gate` has them (`TheTextIsSaved`, `TheStateIsSaved`).
+- **TLA+ models of other areas, for goal (c).** Moved on 2026-11-08 to [the state-machines-next map](../../wayfinder-maps/state-machines-next/map.md), which decides the disposition of each implicit state machine of the code: leave it, make it explicit, give it a TLA+ model, or generate its diagram. The refresh rules of the dashboard go with it. The two writes of a new Swipe state stay here, because `verify-gate` has them (`TheTextIsSaved`, `TheStateIsSaved`).
 
 - **Mutation tests of the code.** The unclebob-quality-tools map owns `mutator`.
 - **Storage transactions, prompts, JSON parsing, UI copy.** A TLA+ model cannot check them.

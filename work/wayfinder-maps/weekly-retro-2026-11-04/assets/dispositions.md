@@ -15,7 +15,7 @@ No row moved to another grilling. R21 stays in 04 although its `PINNED_WORDS` pa
 
 ## The evidence check
 
-`git diff --name-only 20d6d23c` lists 7 files: `.gitignore`, `.pi/extensions/delegate/lib.ts`, `.pi/extensions/delegate/lib.test.ts`, `docs/agents/issue-tracker.md`, and 3 files of `work/wayfinder-maps/long-term-memory-and-state/` (`map.md`, `issues/05-memory-candidates.md`, `issues/07-card-change.md`). No row cites the first four. Only two rows cite a changed file:
+`git diff --name-only 20d6d23c` lists 7 files: `.gitignore`, `.pi/extensions/delegate/lib.ts`, `.pi/extensions/delegate/lib.test.ts`, `docs/agents/issue-tracker.md`, and 3 files of `work/_closed/long-term-memory-and-state/` (`map.md`, `issues/05-memory-candidates.md`, `issues/07-card-change.md`). No row cites the first four. Only two rows cite a changed file:
 
 - **R1** cites `long-term-memory-and-state/map.md:74`. Re-read: the line still names `tmp/ltm09/redmist_julian/trial-1` as the new reference trial. It holds, at the same line. The other R1 citation, `assets/baseline-faults.md:5-7`, is in a resolved ticket's asset and is not on the diff list.
 - **R14** cites `map.md:25,58`. Re-read: `/tdd` is still at line 25. The "Standing rules" bullet moved from line 58 to line 57. It holds.
