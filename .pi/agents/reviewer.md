@@ -2,5 +2,5 @@
 name: reviewer
 model: anthropic/claude-opus-5-5
 thinking: high
-tools: ["read", "ls", "find", "grep", "bash"]
+tools: ["read", "ls", "find", "grep", "bash", "session_list", "session_search", "session_read"]
 ---
