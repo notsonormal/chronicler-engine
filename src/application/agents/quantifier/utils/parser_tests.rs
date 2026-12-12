@@ -245,3 +245,51 @@ fn test_parse_response_json_with_movement_null_type() {
     assert_eq!(result.movement.movement_type, None);
     assert_eq!(result.movement.destination, Some("hall".to_string()));
 }
+
+/// The eval loop scores Quantifier answers with a Python copy of this reader
+/// (`scripts/eval/quantifier.py`). Its test reads the same fixture, so a change here
+/// that the copy does not follow fails one of the two tests.
+const ENGINE_READINGS_FIXTURE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/scripts/tests/fixtures/eval/quantifier_answers_issue73.jsonl"
+);
+
+fn engine_reading_as_json(text: &str, known_character_ids: &[String]) -> serde_json::Value {
+    let sanitized = crate::application::prompting::sanitize::sanitize_llm_output(text);
+    let (reading, json_error) = read_answer(&sanitized, known_character_ids);
+    let movement_type = reading.movement.movement_type.map(|kind| match kind {
+        MovementType::Entering => "Entering",
+        MovementType::Leaving => "Leaving",
+    });
+    serde_json::json!({
+        "character_ids": reading.characters.character_ids,
+        "movement_type": movement_type,
+        "destination": reading.movement.destination,
+        "json_error": json_error,
+        "refused": reading.characters.confidence.is_low(),
+    })
+}
+
+#[test]
+fn the_engine_reads_each_fixture_answer_as_the_fixture_says() {
+    let fixture = std::fs::read_to_string(ENGINE_READINGS_FIXTURE).unwrap_or_default();
+    let rows: Vec<serde_json::Value> = fixture
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+
+    let mismatches: Vec<String> = rows
+        .iter()
+        .filter_map(|row| {
+            let text = row["text"].as_str().unwrap_or_default();
+            let known: Vec<String> =
+                serde_json::from_value(row["known_character_ids"].clone()).unwrap_or_default();
+            let actual = engine_reading_as_json(text, &known);
+            (actual != row["reading"]).then(|| format!("{text:?} reads as {actual}"))
+        })
+        .collect();
+
+    assert_eq!(rows.len(), fixture.lines().count());
+    assert!(rows.len() > 126, "the fixture holds {} rows", rows.len());
+    assert_eq!(mismatches, Vec::<String>::new());
+}

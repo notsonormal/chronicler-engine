@@ -1,0 +1,829 @@
+"""Unit tests for the eval loop in scripts/eval/: the text-edit versions, the case sets and
+their frozen labels, the case builders, the worker threads, the replay with its stops,
+the scorer and its results table, and the ``run``, ``score`` and ``cases`` commands.
+
+The provider is a fake behind the real trial context, so the budget, the failure count,
+the limit of calls in flight and the cut-off rule work as they do in a trial. The case
+sets go to a temporary folder that stands in for ``scripts/eval/cases/``. The checkers
+are fake modules defined here; the real ones belong to prompt-evals ticket 07.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import io
+import json
+import shlex
+import sys
+import tempfile
+import threading
+import time
+import types
+import unittest
+import unittest.mock
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS / "eval"))
+
+import case_builders  # noqa: E402
+import case_sets  # noqa: E402
+import errors  # noqa: E402
+import files  # noqa: E402
+import loop  # noqa: E402
+import provider  # noqa: E402
+import replay  # noqa: E402
+import scoring  # noqa: E402
+import trial_context  # noqa: E402
+import versions  # noqa: E402
+import workers  # noqa: E402
+
+SYSTEM = (
+    "<role>scene quantifier</role>\nIMPORTANT: Base your decision ONLY on <LatestMessage>.\n"
+    '<available_character_ids>\n  <Character id="carla" name="Carla"/>\n  <Character id="louise" name="Louise"/>\n'
+    '</available_character_ids>\n<available_rooms>\n  <Room id="kitchen" name="Mansion Kitchen"/>\n'
+    '  <Room id="guest_wing" name="Guest Wing"/>\n</available_rooms>'
+)
+CONNECTION = {"id": "conn-go", "provider": "OpenCodeGo", "model": "deepseek-v4.1-flash", "reasoning_effort": "none"}
+STAY_ANSWER = '{"characters_present": ["carla"], "movement": {"type": null}}'
+KITCHEN_ANSWER = '{"characters_present": ["carla"], "movement": {"type": "entering", "destination": "kitchen"}}'
+SOURCE = case_sets.CaseSetSource(
+    description="test cases", source="/x", source_commit="abc1234", source_commit_basis="test", made_by=None
+)
+
+
+def quantifier_case(case_id, latest):
+    user = f"<CurrentRoom>\n  <Name>Guest Wing</Name>\n</CurrentRoom>\n<LatestMessage>{latest}</LatestMessage>"
+    return {
+        "case_id": case_id,
+        "kind": "quantifier",
+        "agent": "quantifier",
+        "story": "lt01",
+        "max_tokens": 2048,
+        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
+        "quantifier": {
+            "rooms": {"kitchen": "Mansion Kitchen", "guest_wing": "Guest Wing"},
+            "known_character_ids": ["carla", "louise"],
+            "current_room": "Guest Wing",
+        },
+    }
+
+
+LABELS = (
+    '{"case": "c01", "present": ["carla"], "move": "stay", "amb": false}\n'
+    '{"case": "c02", "present": ["carla"], "move": "kitchen", "amb": false}\n'
+)
+
+
+def narration_case(case_id, story="pack-a"):
+    return {
+        "case_id": case_id,
+        "kind": "narration",
+        "agent": "narrator",
+        "story": story,
+        "max_tokens": 2048,
+        "messages": [
+            {"role": "system", "content": "Narrate. CRITICAL! DO NOT parrot."},
+            {"role": "assistant", "content": "The gate stands open."},
+            {"role": "user", "content": f"<LastMessage>\nJulian asks {case_id}.\n</LastMessage>"},
+        ],
+        "item": {
+            "mode": "novel",
+            "person": "third",
+            "tense": "past",
+            "persona": "Julian",
+            "input": f"Julian asks {case_id}.",
+            "previous": [{"kind": "narration", "text": "The gate stands open."}],
+        },
+    }
+
+
+def use_cases_root(test):
+    """A temporary folder stands in for scripts/eval/cases/ for the length of the test."""
+    directory = tempfile.TemporaryDirectory()
+    test.addCleanup(directory.cleanup)
+    patch = unittest.mock.patch.object(case_sets, "CASES_ROOT", Path(directory.name))
+    patch.start()
+    test.addCleanup(patch.stop)
+    return Path(directory.name)
+
+
+def make_set(name, cases, labels=LABELS):
+    case_sets.write_case_set(name, cases[0]["kind"], SOURCE, cases, labels)
+    return case_sets.CASES_ROOT / name
+
+
+def sha256_hex(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def chat_response(text, cost=0.01, finish="stop", reasoning=0):
+    return {
+        "choices": [{"finish_reason": finish, "message": {"content": text}}],
+        "usage": {"opencode": {"list_cost": cost}, "completion_tokens_details": {"reasoning_tokens": reasoning}},
+    }
+
+
+class AnsweringProvider:
+    def __init__(self, answer):
+        self.answer = answer
+        self.payloads = []
+
+    def chat(self, payload, session=None):
+        self.payloads.append(payload)
+        outcome = self.answer(payload)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    def jev(self, payload):
+        self.payloads.append(payload)
+        return {"answers": {"answer": {"noul": 0.9}}, "usage": {"opencode": {"list_cost": 0.001}}}
+
+
+def quantifier_answer(payload):
+    user = payload["messages"][-1]["content"]
+    return chat_response(KITCHEN_ANSWER if "goes to the kitchen" in user else STAY_ANSWER)
+
+
+def run_args(cases, out, **overrides):
+    values = {
+        "connection": "conn-go",
+        "reasoning_effort": None,
+        "cases": cases,
+        "limit": None,
+        "versions": None,
+        "repeats": 2,
+        "seed": 7,
+        "trial": "t1",
+        "out": str(out),
+        "budget": 2.0,
+        "workers": 2,
+    }
+    values.update(overrides)
+    return argparse.Namespace(**values)
+
+
+class FakeSettings:
+    def __init__(self, test, directory):
+        path = Path(directory) / "settings.json"
+        path.write_text(json.dumps({"connections": [CONNECTION, {"id": "conn-or", "provider": "OpenRouter", "model": "x"}]}), encoding="utf-8")
+        patch = unittest.mock.patch.object(loop, "SETTINGS", path)
+        patch.start()
+        test.addCleanup(patch.stop)
+
+
+def context_maker(fake, budget_override=None, failure_limit=3):
+    def make(trial_name, agent, budget, spent):
+        return trial_context.TrialContext(fake, budget_override or budget, spent=spent, failure_limit=failure_limit)
+
+    return make
+
+
+def quiet():
+    return contextlib.redirect_stdout(io.StringIO())
+
+
+class VersionTests(unittest.TestCase):
+    def test_an_edit_replaces_its_base_text_and_leaves_the_rest(self):
+        version = versions.Version("G2", (versions.TextEdit("IMPORTANT: Base your decision ONLY on", "Base your decision on"),))
+        messages = quantifier_case("c01", "x")["messages"]
+
+        edited = versions.apply_version(version, messages, "c01")
+
+        self.assertIn("Base your decision on <LatestMessage>", edited[0]["content"])
+        self.assertNotIn("IMPORTANT", edited[0]["content"])
+        self.assertEqual(edited[1], messages[1])
+        self.assertIn("IMPORTANT", messages[0]["content"])
+
+    def test_an_edit_whose_base_text_is_missing_or_repeated_is_refused_with_the_case(self):
+        messages = quantifier_case("c07", "x")["messages"]
+        for find, count in (("not in the prompt", 0), ("Guest Wing", 2)):
+            with self.subTest(find=find):
+                with self.assertRaises(versions.EditRefused) as caught:
+                    versions.apply_version(versions.Version("V", (versions.TextEdit(find, "y"),)), messages, "c07")
+                self.assertIn(f"appears {count} times in case c07", str(caught.exception))
+
+    def test_base_comes_first_and_a_name_is_used_once(self):
+        loaded = versions.versions_from({"versions": [{"name": "G2", "edits": [{"find": "a", "replace": "b"}]}]})
+
+        self.assertEqual([version.name for version in loaded], ["base", "G2"])
+        for bad in ("base", "G2"):
+            with self.subTest(name=bad), self.assertRaises(versions.EditRefused):
+                versions.versions_from({"versions": [{"name": "G2", "edits": [{"find": "a", "replace": "b"}]}, {"name": bad, "edits": [{"find": "a", "replace": "c"}]}]})
+
+    def test_a_version_without_edits_is_refused(self):
+        with self.assertRaises(versions.EditRefused):
+            versions.versions_from({"versions": [{"name": "empty", "edits": []}]})
+
+
+class CaseSetTests(unittest.TestCase):
+    def setUp(self):
+        use_cases_root(self)
+
+    def test_a_written_set_reads_back_with_its_texts_kept_once(self):
+        folder = make_set("q", [quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")])
+
+        loaded = case_sets.load_case_set("q")
+        texts = files.read_jsonl(folder / case_sets.TEXTS_FILE)
+
+        self.assertEqual([case["messages"] for case in loaded.cases], [quantifier_case("c01", "stays")["messages"], quantifier_case("c02", "goes to the kitchen")["messages"]])
+        self.assertEqual(len(texts), 3)
+        self.assertEqual(loaded.meta["source_commit"], "abc1234")
+        self.assertEqual(loaded.labels["c02"]["move"], "kitchen")
+
+    def test_the_earlier_messages_of_a_story_case_read_back_in_order(self):
+        make_set("n", [narration_case("n1")], labels=None)
+
+        loaded = case_sets.load_case_set("n")
+
+        self.assertEqual(loaded.cases[0]["item"], narration_case("n1")["item"])
+        self.assertIsNone(loaded.labels_sha256)
+
+    def test_a_case_set_is_made_once_and_never_empty(self):
+        make_set("q", [quantifier_case("c01", "x")])
+
+        with self.assertRaises(case_sets.CaseSetError) as again:
+            make_set("q", [quantifier_case("c01", "x")])
+        with self.assertRaises(case_sets.CaseSetError) as empty:
+            case_sets.write_case_set("e", "quantifier", SOURCE, [])
+
+        self.assertIn("made once", str(again.exception))
+        self.assertIn("no case", str(empty.exception))
+
+    def test_a_case_set_is_named_by_name_and_not_by_a_path(self):
+        with self.assertRaises(case_sets.CaseSetError):
+            case_sets.load_case_set("/tmp/q")
+
+    def test_labels_changed_after_the_freeze_stop_the_load(self):
+        folder = make_set("q", [quantifier_case("c01", "x")])
+        (folder / case_sets.LABELS_FILE).write_text(LABELS.replace("stay", "kitchen", 1), encoding="utf-8")
+
+        with self.assertRaises(case_sets.LabelsChanged):
+            case_sets.load_case_set("q")
+
+    def test_a_set_without_its_source_commit_is_refused(self):
+        source = case_sets.CaseSetSource(description=None, source="/x", source_commit="", source_commit_basis="", made_by=None)
+        case_sets.write_case_set("q", "quantifier", source, [quantifier_case("c01", "x")], LABELS)
+
+        with self.assertRaises(case_sets.CaseSetError) as caught:
+            case_sets.load_case_set("q")
+
+        self.assertIn("source_commit", str(caught.exception))
+
+    def test_labels_that_were_never_frozen_stop_the_load_until_freeze_runs_once(self):
+        folder = make_set("q", [quantifier_case("c01", "x")], labels=None)
+        (folder / case_sets.LABELS_FILE).write_text(LABELS, encoding="utf-8")
+
+        with self.assertRaises(case_sets.LabelsNotFrozen):
+            case_sets.load_case_set("q")
+        meta = case_sets.freeze_labels("q")
+        self.assertEqual(meta["labels_sha256"], sha256_hex(LABELS))
+        self.assertEqual(len(case_sets.load_case_set("q").labels), 2)
+        with self.assertRaises(case_sets.CaseSetError):
+            case_sets.freeze_labels("q")
+
+
+class Issue73BuilderTests(unittest.TestCase):
+    def test_an_issue_73_quantifier_case_keeps_its_request_and_reads_its_map(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "cases.jsonl"
+            stored = {"case": "c01", "run": "/x/evidence/lt03/redmist_julian", "call_id": "1231", "request": {"max_tokens": 2048, "model": "m", "messages": quantifier_case("c01", "x")["messages"]}}
+            path.write_text(json.dumps(stored) + "\n", encoding="utf-8")
+
+            built = case_builders.build_issue73_quantifier(path)
+
+        self.assertEqual(built, [quantifier_case("c01", "x") | {"story": "lt03/redmist_julian", "source_call_id": 1231}])
+
+
+def pack_call(call_id, agent, messages, answer):
+    return {
+        "id": call_id,
+        "agent_name": agent,
+        "backend_name": "OpenCodeGo",
+        "model_name": "m",
+        "system_prompt": "",
+        "user_prompt": "",
+        "raw_request_json": json.dumps({"max_tokens": 2048, "messages": messages}),
+        "raw_response_json": "{}",
+        "parsed_response": answer,
+        "error_message": None,
+        "created_at": f"2026-11-02T10:00:{call_id:02d}Z",
+    }
+
+
+def entry(entry_id, text, message_type, impersonated=False):
+    return {"id": entry_id, "text": text, "message_type": json.dumps(message_type), "impersonated": impersonated, "timestamp": f"2026-11-02T10:00:{entry_id:02d}Z", "state": "{}"}
+
+
+class FromPackTests(unittest.TestCase):
+    def write_pack(self, directory, posture="second person, present tense"):
+        opening, typed, reply, impersonated, reply_two = (
+            "The gate stands open and the lamps are lit.",
+            "Julian asks the porter about the gate.",
+            "The porter shrugs and points at the steps.",
+            "Julian climbs the steps and knocks twice.",
+            "A maid opens the door a hand's width.",
+        )
+        story = [entry(1, opening, "Narration"), entry(3, typed, "Input"), entry(5, reply, "Narration"), entry(7, impersonated, "Input", True), entry(9, reply_two, "Narration")]
+        system = {"role": "system", "content": "Narrate."}
+        calls = [
+            pack_call(4, "narrator", [system, {"role": "assistant", "content": opening}, {"role": "user", "content": f"<LastMessage>\n{typed}\n</LastMessage>"}], reply),
+            pack_call(6, "narrator", [{"role": "system", "content": "You write the player character."}, {"role": "user", "content": reply}], impersonated),
+            pack_call(8, "narrator", [system, {"role": "user", "content": f"<LastMessage>\n{impersonated}\n</LastMessage>"}], reply_two),
+            pack_call(10, "quantifier", [system, {"role": "user", "content": f"<LatestMessage>{reply_two}</LatestMessage>"}], STAY_ANSWER),
+        ]
+        folder = Path(directory) / "redmist" / "trial-1"
+        folder.mkdir(parents=True)
+        (folder / "setup.json").write_text(json.dumps({"persona": "julian", "narrator_mode": "interactive_fiction", "posture": posture}), encoding="utf-8")
+        (folder / "run.json").write_text("{}", encoding="utf-8")
+        (folder / "story.json").write_text(json.dumps(story), encoding="utf-8")
+        (folder / "calls.jsonl").write_text("".join(json.dumps(call) + "\n" for call in calls), encoding="utf-8")
+        personas = Path(directory) / "personas"
+        personas.mkdir()
+        (personas / "julian.json").write_text('{"name": "Julian"}', encoding="utf-8")
+        return folder, personas
+
+    def test_a_pack_gives_narration_and_impersonate_cases_with_the_voice_of_the_game(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder, personas = self.write_pack(directory)
+
+            cases = case_builders.build_from_pack(folder, points=5, personas=personas)
+
+        by_id = {case["case_id"]: case for case in cases}
+        self.assertEqual(sorted(by_id), ["impersonate-6", "narration-4", "narration-8"])
+        narration = by_id["narration-8"]["item"]
+        self.assertEqual((narration["mode"], narration["person"], narration["tense"], narration["persona"]), ("interactive_fiction", "second", "present", "Julian"))
+        self.assertEqual(narration["input"], "Julian climbs the steps and knocks twice.")
+        self.assertEqual([m["kind"] for m in narration["previous"]], ["narration", "input", "narration"])
+        impersonate = by_id["impersonate-6"]["item"]
+        self.assertIsNone(impersonate["input"])
+        self.assertEqual(len(impersonate["previous"]), 3)
+        self.assertEqual(by_id["narration-4"]["max_tokens"], 2048)
+
+    def test_a_pack_whose_posture_does_not_read_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder, personas = self.write_pack(directory, posture="second, present")
+
+            with self.assertRaises(case_sets.CaseSetError):
+                case_builders.build_from_pack(folder, points=5, personas=personas)
+
+    def test_named_call_ids_pick_those_calls_and_an_unknown_id_or_kind_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder, personas = self.write_pack(directory)
+
+            cases = case_builders.build_from_pack(folder, ("narration",), call_ids=[8], personas=personas)
+            with self.assertRaises(case_sets.CaseSetError):
+                case_builders.build_from_pack(folder, ("narration",), call_ids=[10], personas=personas)
+            with self.assertRaises(case_sets.CaseSetError):
+                case_builders.build_from_pack(folder, ("quantifier",), personas=personas)
+
+        self.assertEqual([case["case_id"] for case in cases], ["narration-8"])
+
+    def test_points_spread_evenly_over_the_calls(self):
+        calls = list(range(30))
+
+        self.assertEqual(case_builders.spread_evenly(calls, 3, skip=5), [5, 17, 29])
+        self.assertEqual(case_builders.spread_evenly(calls[:4], 10), [0, 1, 2, 3])
+
+
+class JobTests(unittest.TestCase):
+    def test_each_case_runs_in_each_version_each_repeat_with_its_edits(self):
+        use_cases_root(self)
+        make_set("q", [quantifier_case("c01", "x"), quantifier_case("c02", "y")])
+        case_set = case_sets.load_case_set("q")
+        edit = versions.Version("G2", (versions.TextEdit("IMPORTANT: ", ""),))
+
+        jobs = replay.build_jobs(case_set, [versions.BASE, edit], repeats=3, seed=1)
+
+        self.assertEqual(len(jobs), 12)
+        self.assertEqual(len({job["id"] for job in jobs}), 12)
+        self.assertEqual(jobs, replay.build_jobs(case_set, [versions.BASE, edit], repeats=3, seed=1))
+        g2 = [job for job in jobs if job["version"] == "G2"]
+        self.assertTrue(all("IMPORTANT" not in job["messages"][0]["content"] for job in g2))
+        self.assertNotEqual([job["version"] for job in jobs], sorted(job["version"] for job in jobs))
+
+
+class WorkerTests(unittest.TestCase):
+    def test_an_uncaught_error_of_a_worker_becomes_the_stop_with_its_message(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rows.jsonl"
+
+            def work(item):
+                if item == "b":
+                    raise ValueError("bad item")
+                return {"item": item}
+
+            outcome = workers.run_workers(["a", "b", "c"], work, lambda item: item, path, 1)
+
+            self.assertEqual(outcome.stop, "ValueError on b: bad item")
+            self.assertEqual(files.read_jsonl(path), [{"item": "a"}])
+
+
+class RunTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        FakeSettings(self, self.directory.name)
+        use_cases_root(self)
+        make_set("q", [quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")])
+        self.out = Path(self.directory.name) / "trial"
+
+    def run_trial(self, fake, budget=None, failure_limit=3, **overrides):
+        with quiet():
+            return loop.cmd_run(run_args("q", self.out, **overrides), make_ctx=context_maker(fake, budget, failure_limit))
+
+    def test_a_replay_answers_every_job_with_the_connection_model_and_effort(self):
+        fake = AnsweringProvider(quantifier_answer)
+
+        report = self.run_trial(fake, reasoning_effort="low")
+
+        rows = replay.read_outputs(self.out)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(report.lines()[-1], "complete")
+        self.assertEqual({p["model"] for p in fake.payloads}, {"deepseek-v4.1-flash"})
+        self.assertEqual({p["reasoning_effort"] for p in fake.payloads}, {"low"})
+        trial = json.loads((self.out / replay.TRIAL_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(trial["connection"]["reasoning_effort_replaced"], "none")
+        self.assertEqual(trial["case_set"]["labels_sha256"], sha256_hex(LABELS))
+
+    def test_the_trial_records_the_case_set_by_name_and_its_set_checksum(self):
+        self.run_trial(AnsweringProvider(quantifier_answer))
+
+        recorded = json.loads((self.out / replay.TRIAL_FILE).read_text(encoding="utf-8"))["case_set"]
+        set_text = (case_sets.CASES_ROOT / "q" / case_sets.SET_FILE).read_text(encoding="utf-8")
+        self.assertNotIn("folder", recorded)
+        self.assertEqual(recorded["name"], "q")
+        self.assertEqual(recorded["set_sha256"], sha256_hex(set_text))
+
+    def test_at_most_four_calls_are_in_flight_with_ten_workers(self):
+        state = {"now": 0, "most": 0}
+        lock = threading.Lock()
+
+        def slow_answer(payload):
+            with lock:
+                state["now"] += 1
+                state["most"] = max(state["most"], state["now"])
+            time.sleep(0.05)
+            with lock:
+                state["now"] -= 1
+            return quantifier_answer(payload)
+
+        report = self.run_trial(AnsweringProvider(slow_answer), repeats=6, workers=10)
+
+        self.assertEqual(report.answered, 12)
+        self.assertEqual(state["most"], 4)
+
+    def test_a_provider_failure_row_is_not_answered_and_the_replay_is_not_complete(self):
+        calls = iter([provider.ProviderError("HTTP 500: down")])
+
+        report = self.run_trial(AnsweringProvider(lambda payload: next(calls, quantifier_answer(payload))), workers=1)
+
+        self.assertEqual(report.lines()[0], "3 of 4 jobs answered (3 in this replay), $0.0300 spent")
+        self.assertEqual(report.lines()[1], "1 jobs failed at the provider; run the same command again to send them again")
+        self.assertNotIn("complete", report.lines())
+
+    def test_an_answer_without_a_list_cost_stops_the_replay(self):
+        answer = chat_response(STAY_ANSWER)
+        del answer["usage"]["opencode"]
+
+        report = self.run_trial(AnsweringProvider(lambda payload: answer), workers=1)
+
+        self.assertIn("list_cost", report.stop)
+        self.assertEqual(report.answered, 0)
+        self.assertEqual(replay.read_outputs(self.out), [])
+
+    def test_a_cut_off_answer_is_kept_as_invalid(self):
+        fake = AnsweringProvider(lambda payload: chat_response('{"characters_pre', finish="length"))
+
+        self.run_trial(fake)
+
+        self.assertEqual({row["invalid"] for row in replay.read_outputs(self.out)}, {"cut_off"})
+
+    def test_the_budget_stop_reports_how_far_the_replay_got_and_the_next_replay_continues(self):
+        fake = AnsweringProvider(lambda payload: chat_response(STAY_ANSWER, cost=0.6))
+
+        report = self.run_trial(fake, budget=1.0, workers=1)
+
+        self.assertEqual(report.answered, 2)
+        self.assertIn("2 of 4 jobs answered", report.lines()[0])
+        self.assertIn("the budget", report.stop)
+        report = self.run_trial(fake, budget=5.0, workers=1)
+        self.assertEqual((report.answered_before, report.answered), (2, 2))
+        self.assertEqual(len(replay.read_outputs(self.out)), 4)
+
+    def test_repeated_provider_failures_stop_the_replay_and_their_rows_are_sent_again(self):
+        failing = AnsweringProvider(lambda payload: provider.ProviderError("HTTP 500: down"))
+
+        report = self.run_trial(failing, workers=1, failure_limit=2)
+
+        self.assertIn("2 provider failures in a row", report.stop)
+        self.assertEqual(len(failing.payloads), 2)
+        self.assertEqual([row["invalid"] for row in replay.read_outputs(self.out)], ["provider_error"])
+        report = self.run_trial(AnsweringProvider(quantifier_answer))
+        self.assertEqual(report.answered, 4)
+        self.assertEqual({row["invalid"] for row in replay.read_outputs(self.out)}, {None})
+
+    def test_changed_labels_stop_the_replay_before_the_first_call(self):
+        (case_sets.CASES_ROOT / "q" / case_sets.LABELS_FILE).write_text(LABELS.replace("kitchen", "stay"), encoding="utf-8")
+        fake = AnsweringProvider(quantifier_answer)
+
+        with self.assertRaises(case_sets.LabelsChanged):
+            self.run_trial(fake)
+
+        self.assertEqual(fake.payloads, [])
+        self.assertFalse(self.out.exists())
+
+    def test_a_version_whose_edit_does_not_fit_stops_the_replay_before_the_first_call(self):
+        path = Path(self.directory.name) / "versions.json"
+        path.write_text(json.dumps({"versions": [{"name": "bad", "edits": [{"find": "nowhere", "replace": "x"}]}]}), encoding="utf-8")
+        fake = AnsweringProvider(quantifier_answer)
+
+        with self.assertRaises(versions.EditRefused):
+            self.run_trial(fake, versions=str(path))
+
+        self.assertEqual(fake.payloads, [])
+
+    def test_a_folder_of_another_trial_is_refused(self):
+        self.run_trial(AnsweringProvider(quantifier_answer))
+
+        with self.assertRaises(replay.TrialRefused):
+            self.run_trial(AnsweringProvider(quantifier_answer), repeats=3)
+
+    def test_a_connection_of_another_provider_is_refused(self):
+        with self.assertRaises(loop.LoopError):
+            self.run_trial(AnsweringProvider(quantifier_answer), connection="conn-or")
+
+
+class CommandLineTests(unittest.TestCase):
+    def test_an_error_of_the_eval_modules_is_one_message_and_exit_code_1(self):
+        use_cases_root(self)
+        stderr = io.StringIO()
+
+        with contextlib.redirect_stderr(stderr):
+            code = loop.main(["cases", "freeze", "no-such-set"])
+
+        self.assertEqual(code, 1)
+        self.assertTrue(stderr.getvalue().startswith("error: "))
+        self.assertNotIn("Traceback", stderr.getvalue())
+        self.assertTrue(issubclass(provider.KeyMissing, errors.EvalError))
+
+    def test_made_by_quotes_each_argument_so_it_reads_back_as_the_same_command(self):
+        argv = ["loop.py", "cases", "from-pack", "/p", "--description", "Two words; and more"]
+
+        with unittest.mock.patch.object(sys, "argv", argv):
+            command = loop.made_by()
+
+        self.assertEqual(shlex.split(command), ["python", "scripts/eval/loop.py", *argv[1:]])
+
+    def test_the_session_names_the_trial_and_the_agent(self):
+        self.assertEqual(loop.session_name("t1", "quantifier"), "eval-t1:quantifier")
+
+
+def checker_module(name, criterion, check, scope="answer", kinds=("narration",)):
+    module = types.ModuleType(name)
+    module.CRITERION, module.KINDS, module.SCOPE, module.check = criterion, set(kinds), scope, check
+    return module
+
+
+class InMemoryCheckers:
+    """Stands in for a ``CheckerPackage``: the checker modules without a folder."""
+
+    def __init__(self, *modules):
+        self._modules = list(modules)
+
+    def modules(self):
+        return list(self._modules)
+
+
+def ends_on_question(item, ctx):
+    return {"fault": item["answer"].rstrip().endswith("?"), "score": None, "probability": None, "detail": "", "invalid": None}
+
+
+def jev_prose(item, ctx):
+    answers = ctx.jev(item["answer"], "How much more does the text lean on stock phrases?", ["no more", "a little", "much"])
+    return {"fault": None, "score": 2.0 if "lamps" in item["answer"] else 1.0, "probability": answers["answer"]["noul"], "detail": "", "invalid": None}
+
+
+def judge_that_cuts_off(item, ctx):
+    ctx.chat("glm-5.3-flash", [{"role": "user", "content": item["answer"]}], 50, "low")
+    return {"fault": False}
+
+
+def question_rate(item, ctx):
+    rate = sum(answer.endswith("?") for answer in item["answers"]) / len(item["answers"])
+    return {"fault": None, "score": rate, "probability": None, "detail": f"{len(item['answers'])} answers", "invalid": None}
+
+
+class ScoreTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        FakeSettings(self, self.directory.name)
+        use_cases_root(self)
+        self.out = Path(self.directory.name) / "trial"
+
+    def replay(self, cases, answer, labels=LABELS, repeats=2, workers=2):
+        make_set("set", cases, labels)
+        with quiet():
+            loop.cmd_run(run_args("set", self.out, repeats=repeats, workers=workers), make_ctx=context_maker(AnsweringProvider(answer)))
+
+    def score(self, modules=(), answer=None, budget=None, out=None):
+        fake = AnsweringProvider(answer or (lambda payload: chat_response("judge says no", finish="length")))
+        args = argparse.Namespace(folder=str(self.out), criteria=None, workers=1, budget=budget)
+        with quiet():
+            report = loop.cmd_score(args, make_ctx=context_maker(fake), out=out or print, checkers=InMemoryCheckers(*modules))
+        return report, fake
+
+    def results(self):
+        return (self.out / scoring.RESULTS_FILE).read_text(encoding="utf-8")
+
+    def test_the_scorer_refuses_an_output_file_whose_rows_differ_from_the_jobs(self):
+        self.replay([quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")], quantifier_answer)
+        path = self.out / replay.OUTPUTS_FILE
+        rows = path.read_text(encoding="utf-8").splitlines()
+        path.write_text("\n".join(rows[:-1]) + "\n", encoding="utf-8")
+
+        with self.assertRaises(scoring.ScoreRefused) as caught:
+            self.score()
+
+        self.assertIn("3 rows for 4 jobs", str(caught.exception))
+        self.assertFalse((self.out / scoring.RESULTS_FILE).exists())
+        path.write_text("\n".join(rows[:-1] + [rows[0]]) + "\n", encoding="utf-8")
+        with self.assertRaises(scoring.ScoreRefused):
+            self.score()
+
+    def test_the_quantifier_table_gives_each_criterion_per_repeat_with_its_spread(self):
+        c01_answers = iter([STAY_ANSWER, "no idea"])
+
+        def answer(payload):
+            user = payload["messages"][-1]["content"]
+            if "kitchen" in user:
+                return chat_response(KITCHEN_ANSWER, reasoning=30)
+            return chat_response(next(c01_answers), reasoning=10)
+
+        self.replay([quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")], answer, repeats=2, workers=1)
+
+        self.score()
+
+        text = self.results()
+        self.assertIn("| Movement right, clear cases | % right | 75.0 | 50.0 / 100.0 | 50.0 | 4 | 0 |", text)
+        self.assertIn("Invalid answers: 1 (refused 1).", text)
+        self.assertIn("Reasoning tokens per answer: median 20, max 30.", text)
+
+    def test_checkers_score_valid_answers_and_a_cut_off_judge_is_a_missing_verdict(self):
+        cases = [narration_case("n1"), narration_case("n2")]
+
+        def answer(payload):
+            last = payload["messages"][-1]["content"]
+            if "n2" in last:
+                return chat_response("She stops. Who asked?")
+            return chat_response("The lamps are lit and the porter nods.")
+
+        self.replay(cases, answer, labels=None)
+        modules = [
+            checker_module("q", "too_often_a_question", question_rate, scope="story"),
+            checker_module("e", "ends_on_question", ends_on_question),
+            checker_module("p", "ai_prose", jev_prose),
+            checker_module("j", "garbled_sentence", judge_that_cuts_off),
+        ]
+
+        report, fake = self.score(modules)
+
+        text = self.results()
+        self.assertEqual((report.done, report.total), (2 + 4 + 4 + 4, 14))
+        self.assertIn("| ends_on_question | % with the fault | 50.0 | 50.0 / 50.0 | 0.0 | 4 | 0 |", text)
+        self.assertIn("| ai_prose | mean score | 1.5 |", text)
+        self.assertIn("| garbled_sentence | no verdict | – |  | – | 0 | 4 |", text)
+        self.assertIn("| too_often_a_question | mean score | 0.5 | 0.5 / 0.5 | 0.0 | 2 | 0 |", text)
+        verdicts = files.read_jsonl(self.out / scoring.VERDICTS_FILE)
+        cut = [row for row in verdicts if row["criterion"] == "garbled_sentence"]
+        self.assertEqual({row["verdict"]["invalid"] for row in cut}, {"cut_off"})
+        story_items = [row for row in verdicts if row["criterion"] == "too_often_a_question"]
+        self.assertEqual({row["case_id"] for row in story_items}, {"pack-a"})
+        self.assertGreater(sum(row["cost"] for row in verdicts if row["criterion"] == "ai_prose"), 0)
+
+    def test_a_checker_gets_the_item_of_the_contract(self):
+        seen = []
+        self.replay([narration_case("n1")], lambda payload: chat_response("The porter nods."), labels=None, repeats=1)
+
+        self.score([checker_module("s", "spy", lambda item, ctx: seen.append(item) or {"fault": False})])
+
+        self.assertEqual(
+            seen,
+            [{"case_id": "n1", "kind": "narration", "mode": "novel", "person": "third", "tense": "past", "persona": "Julian", "input": "Julian asks n1.", "previous": [{"kind": "narration", "text": "The gate stands open."}], "answer": "The porter nods."}],
+        )
+
+    def test_a_scoring_pass_stopped_by_the_budget_writes_no_table_and_continues_later(self):
+        self.replay([narration_case("n1"), narration_case("n2")], lambda payload: chat_response("Plain.", cost=0.9), labels=None, repeats=1)
+        module = checker_module("p", "ai_prose", jev_prose)
+
+        def jev_costly(self_, payload):
+            return {"answers": {"answer": {"noul": 0.5}}, "usage": {"opencode": {"list_cost": 0.5}}}
+
+        with unittest.mock.patch.object(AnsweringProvider, "jev", jev_costly):
+            stopped, _ = self.score([module])
+            finished, _ = self.score([module], budget=5.0)
+
+        self.assertIn("budget", stopped.stop)
+        self.assertEqual((stopped.done, stopped.total), (1, 2))
+        self.assertEqual((finished.done, finished.stop), (2, None))
+        self.assertIn("| ai_prose | mean score |", self.results())
+
+    def test_a_checker_that_raises_stops_the_scoring_with_its_message_and_writes_no_table(self):
+        self.replay([narration_case("n1")], lambda payload: chat_response("Plain."), labels=None, repeats=1)
+
+        def broken(item, ctx):
+            raise KeyError("no_such_field")
+
+        lines = []
+        report, _ = self.score([checker_module("b", "broken", broken)], out=lines.append)
+
+        self.assertIn("no_such_field", report.stop)
+        self.assertFalse(any(line.startswith("results:") for line in lines))
+        self.assertFalse((self.out / scoring.RESULTS_FILE).exists())
+        self.assertEqual(files.read_jsonl(self.out / scoring.VERDICTS_FILE) if (self.out / scoring.VERDICTS_FILE).exists() else [], [])
+
+    def test_a_checker_whose_call_fails_at_the_provider_is_not_marked_as_scored(self):
+        self.replay([narration_case("n1")], lambda payload: chat_response("Plain."), labels=None, repeats=1)
+
+        def judged(item, ctx):
+            return {"fault": ctx.chat("judge", [], 10, None)["text"] == "yes"}
+
+        module = checker_module("f", "judged", judged)
+        lines = []
+        failed, _ = self.score([module], answer=lambda payload: provider.ProviderError("HTTP 500: down"), out=lines.append)
+        self.assertEqual((failed.done, failed.failed_at_provider, failed.results_written), (0, 1, False))
+        self.assertFalse((self.out / scoring.RESULTS_FILE).exists())
+        self.assertIn("1 checker calls failed at the provider; run the same command again to send them again", lines)
+
+        finished, _ = self.score([module], answer=lambda payload: chat_response("yes"))
+
+        self.assertEqual((finished.done, finished.failed_at_provider, finished.results_written), (1, 0, True))
+        self.assertEqual(len(files.read_jsonl(self.out / scoring.VERDICTS_FILE)), 1)
+
+    def test_the_scorer_refuses_outputs_with_provider_failures_and_says_to_run_again(self):
+        calls = iter([provider.ProviderError("HTTP 500: down")])
+        self.replay([narration_case("n1")], lambda payload: next(calls, chat_response("Plain.")), labels=None, repeats=2)
+
+        with self.assertRaises(scoring.ScoreRefused) as caught:
+            self.score()
+
+        self.assertIn("run the same command again", str(caught.exception))
+
+    def test_a_case_set_changed_after_the_trial_started_is_refused(self):
+        self.replay([narration_case("n1")], lambda payload: chat_response("Plain."), labels=None, repeats=1)
+        set_path = case_sets.CASES_ROOT / "set" / case_sets.SET_FILE
+        meta = json.loads(set_path.read_text(encoding="utf-8"))
+        set_path.write_text(json.dumps({**meta, "description": "changed"}, indent=1), encoding="utf-8")
+
+        with self.assertRaises(scoring.ScoreRefused) as caught:
+            self.score()
+
+        self.assertIn("set.json", str(caught.exception))
+
+    def test_labels_frozen_after_the_trial_started_are_refused(self):
+        self.replay([quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")], quantifier_answer)
+        set_path = case_sets.CASES_ROOT / "set" / case_sets.SET_FILE
+        meta = json.loads(set_path.read_text(encoding="utf-8"))
+        set_path.write_text(json.dumps({**meta, "labels_frozen_at": "2999-01-01T00:00:00Z"}, indent=1), encoding="utf-8")
+        trial_path = self.out / replay.TRIAL_FILE
+        trial = json.loads(trial_path.read_text(encoding="utf-8"))
+        trial["case_set"]["set_sha256"] = sha256_hex(set_path.read_text(encoding="utf-8"))
+        trial_path.write_text(json.dumps(trial), encoding="utf-8")
+
+        with self.assertRaises(scoring.ScoreRefused) as caught:
+            self.score()
+
+        self.assertIn("after the trial's first call", str(caught.exception))
+
+    def test_a_checker_module_outside_the_contract_is_refused(self):
+        with self.assertRaises(scoring.ScoreRefused):
+            scoring.checker_of(checker_module("x", "c", ends_on_question, scope="paragraph"))
+        with self.assertRaises(scoring.ScoreRefused):
+            scoring.checker_of(checker_module("x", "c", ends_on_question, kinds=("quantifier",)))
+
+    def test_checker_modules_load_from_their_package_by_criterion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory) / "fake_checkers_pkg"
+            folder.mkdir()
+            (folder / "__init__.py").write_text("", encoding="utf-8")
+            (folder / "wrong_person.py").write_text(
+                '"""Fake."""\nCRITERION = "wrong_person"\nKINDS = {"narration", "impersonate"}\nSCOPE = "answer"\n\n\ndef check(item, ctx):\n    return {"fault": False}\n',
+                encoding="utf-8",
+            )
+            sys.path.insert(0, directory)
+            self.addCleanup(sys.path.remove, directory)
+            package = scoring.CheckerPackage(folder, "fake_checkers_pkg")
+
+            loaded = scoring.load_checkers(package)
+            with self.assertRaises(scoring.ScoreRefused):
+                scoring.load_checkers(package, {"no_such"})
+
+        self.assertEqual([checker.criterion for checker in loaded], ["wrong_person"])
+
+
+if __name__ == "__main__":
+    unittest.main()

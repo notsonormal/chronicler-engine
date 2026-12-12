@@ -1,0 +1,215 @@
+"""Unit tests for scripts/eval/quantifier.py: the Python copy of the engine's Quantifier
+answer reader, and the issue 73 rule that scores a reading against its label.
+
+The fixture holds the 126 distinct answers of issue 73's 1,600 Quantifier replies and a
+few hand-made answers for the error paths (``answers`` 0, with a ``note``), each with the
+reading the engine gives it. The Rust test
+``the_engine_reads_each_fixture_answer_as_the_fixture_says`` in ``parser_tests.rs`` reads
+the same fixture through the engine's own path, so the readings are the engine's. The
+JSON error text is serde's; the copy matches only whether there is one. The edge-case
+tests copy ``parser_tests.rs`` of the engine.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS / "eval"))
+
+import quantifier  # noqa: E402
+
+FIXTURE = Path(__file__).parent / "fixtures/eval/quantifier_answers_issue73.jsonl"
+KNOWN = ["carla", "gabriella", "louise"]
+
+MAP = {
+    "rooms": {"kitchen": "Mansion Kitchen", "library": "Library & Study", "guest_wing": "Guest Wing"},
+    "known_character_ids": KNOWN,
+    "current_room": "Guest Wing",
+}
+
+
+def reading(text, known=KNOWN):
+    return quantifier.read_answer(text, known)
+
+
+def comparable(reading):
+    return {**reading, "json_error": reading["json_error"] is not None}
+
+
+class StoredAnswersTests(unittest.TestCase):
+    def test_the_reader_gives_the_engine_reading_for_every_fixture_answer(self):
+        rows = [json.loads(line) for line in FIXTURE.read_text(encoding="utf-8").splitlines()]
+
+        mismatches = [
+            row["text"]
+            for row in rows
+            if comparable(quantifier.read_answer(row["text"], row["known_character_ids"]).as_dict())
+            != comparable(row["reading"])
+        ]
+
+        self.assertEqual(sum(row["answers"] for row in rows), 1600)
+        self.assertGreater(len(rows), 126)
+        self.assertEqual(mismatches, [])
+
+
+class ReaderEdgeTests(unittest.TestCase):
+    def test_unknown_ids_are_dropped_from_a_json_answer(self):
+        result = reading('{"characters_present": ["carla", "harry", "louise"]}')
+
+        self.assertEqual(result.character_ids, ["carla", "louise"])
+        self.assertFalse(result.refused)
+
+    def test_a_brace_outside_the_fence_does_not_stop_the_fence_from_reading(self):
+        text = (
+            "I read {the scene} as follows:\n```json\n"
+            '{"characters_present": ["carla"], "movement": {"type": "leaving", "destination": "tavern"}}\n```'
+        )
+
+        result = reading(text)
+
+        self.assertEqual(
+            (result.character_ids, result.movement_type, result.destination),
+            (["carla"], "Leaving", "tavern"),
+        )
+
+    def test_json_inside_prose_is_read_from_the_first_to_the_last_brace(self):
+        result = reading('Here:\n{"characters_present": ["carla"]}\nThat is all.')
+
+        self.assertEqual(result.character_ids, ["carla"])
+        self.assertIsNone(result.json_error)
+
+    def test_two_objects_in_prose_do_not_read_as_json_and_fall_back_to_the_text_scan(self):
+        result = reading('A {"characters_present": ["louise"]} and {"x": 1}.')
+
+        self.assertEqual(result.character_ids, ["louise"])
+        self.assertIsNotNone(result.json_error)
+        self.assertFalse(result.refused)
+
+    def test_a_text_answer_with_no_known_id_is_refused(self):
+        result = reading("I don't understand the question.")
+
+        self.assertTrue(result.refused)
+        self.assertEqual(result.character_ids, [])
+
+    def test_the_text_scan_ignores_case_and_keeps_the_known_order(self):
+        result = reading("Louise and Carla are in the room.")
+
+        self.assertEqual(result.character_ids, ["carla", "louise"])
+        self.assertIsNone(result.destination)
+
+    def test_the_movement_type_ignores_case_and_an_unknown_type_keeps_its_destination(self):
+        upper = reading('{"characters_present": [], "movement": {"type": "ENTERING", "destination": "hall"}}')
+        unknown = reading('{"characters_present": [], "movement": {"type": "teleporting", "destination": "castle"}}')
+
+        self.assertEqual(upper.movement_type, "Entering")
+        self.assertEqual((unknown.movement_type, unknown.destination), (None, "castle"))
+
+    def test_the_npcs_in_room_alias_reads_like_characters_present(self):
+        self.assertEqual(reading('{"npcs_in_room": ["carla"]}').character_ids, ["carla"])
+
+    def test_a_null_character_list_is_a_json_error_as_in_serde(self):
+        result = reading('{"characters_present": null, "movement": null}')
+
+        self.assertIsNotNone(result.json_error)
+        self.assertTrue(result.refused)
+
+    def test_both_names_of_the_character_field_are_a_duplicate_field_error(self):
+        result = reading('{"characters_present": ["carla"], "npcs_in_room": ["louise"]}')
+
+        self.assertIn("duplicate field", result.json_error)
+
+    def test_a_missing_or_empty_movement_is_no_movement(self):
+        for text in ('{"characters_present": ["carla"]}', '{"characters_present": ["carla"], "movement": {}}'):
+            with self.subTest(text=text):
+                result = reading(text)
+                self.assertEqual((result.movement_type, result.destination), (None, None))
+
+    def test_a_movement_list_of_fewer_than_two_items_is_a_json_error_as_in_serde(self):
+        for movement in ("[]", '["entering"]'):
+            with self.subTest(movement=movement):
+                result = reading('{"characters_present": ["carla"], "movement": ' + movement + "}")
+                self.assertIsNotNone(result.json_error)
+
+    def test_a_repeated_unknown_or_nested_key_is_ignored_as_in_serde(self):
+        for text in (
+            '{"characters_present": ["carla"], "note": 1, "note": 2}',
+            '{"characters_present": ["carla"], "extra": {"a": 1, "a": 2}}',
+            '{"characters_present": ["carla"], "movement": {"type": null, "why": 1, "why": 2}}',
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(reading(text).json_error)
+
+    def test_a_repeated_known_movement_key_is_a_duplicate_field_error(self):
+        result = reading('{"characters_present": ["carla"], "movement": {"type": "entering", "type": "leaving"}}')
+
+        self.assertIn("duplicate field", result.json_error)
+
+    def test_a_thought_block_and_the_leading_spaces_of_each_line_go_before_the_read(self):
+        text = '<thought>carla? {"no": 1}</thought>\n    {"characters_present":\n      ["louise"]}'
+
+        result = reading(text)
+
+        self.assertEqual(result.character_ids, ["louise"])
+        self.assertIsNone(result.json_error)
+
+
+def outcome(label, text):
+    case = {"quantifier": MAP}
+    return quantifier.outcome_of(case, label, reading(text))
+
+
+class OutcomeTests(unittest.TestCase):
+    def test_a_map_room_other_than_the_current_one_is_a_move_to_it(self):
+        result = outcome(
+            {"present": ["louise"], "move": "kitchen", "amb": False},
+            '{"characters_present": ["louise"], "movement": {"type": "entering", "destination": "kitchen"}}',
+        )
+
+        self.assertEqual(result, {"move": True, "characters": True, "move_any": True, "characters_any": True})
+
+    def test_the_current_room_by_id_or_by_name_is_a_stay(self):
+        label = {"present": [], "move": "stay", "amb": False}
+        for destination in ("guest_wing", "guest wing", None):
+            with self.subTest(destination=destination):
+                movement = {"type": "entering", "destination": destination} if destination else {"type": None}
+                text = json.dumps({"characters_present": [], "movement": movement})
+                self.assertTrue(outcome(label, text)["move"])
+
+    def test_a_destination_that_is_not_a_map_room_is_a_move_off_the_map(self):
+        room = quantifier.room_of(MAP, reading('{"characters_present": [], "movement": {"type": "entering", "destination": "chandlery"}}'))
+
+        self.assertEqual(room, quantifier.OFF_MAP)
+
+    def test_an_ambiguous_label_accepts_its_other_readings_only_in_the_any_reading_columns(self):
+        label = {"present": ["louise"], "move": "kitchen", "amb": True, "alt": {"move": ["stay"], "present": [[]]}}
+
+        result = outcome(label, '{"characters_present": [], "movement": {"type": null}}')
+
+        self.assertEqual(result, {"move": False, "characters": False, "move_any": True, "characters_any": True})
+
+    def test_a_refused_answer_is_wrong_everywhere(self):
+        label = {"present": [], "move": "stay", "amb": False}
+
+        self.assertEqual(set(outcome(label, "no idea").values()), {False})
+
+
+class MapOfRequestTests(unittest.TestCase):
+    def test_the_rooms_characters_and_current_room_come_from_the_request(self):
+        system = (
+            '<available_character_ids>\n  <Character id="carla" name="Carla"/>\n</available_character_ids>\n'
+            '<available_rooms>\n  <Room id="library" name="Library &amp; Study"/>\n</available_rooms>'
+        )
+        user = "<CurrentRoom>\n  <Name>Guest Wing</Name>\n</CurrentRoom>"
+
+        self.assertEqual(
+            quantifier.map_of_request(system, user),
+            {"rooms": {"library": "Library & Study"}, "known_character_ids": ["carla"], "current_room": "Guest Wing"},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

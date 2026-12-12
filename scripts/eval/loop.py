@@ -1,0 +1,267 @@
+"""The eval loop: replay stored chat calls with named text edits, then score the answers.
+
+A trial sends every case of a case set (``scripts/eval/cases/``), in the version
+``base`` and in each version of a versions file, ``--repeats`` times, straight to
+OpenCode Go with the model and the reasoning effort of a Connection. A Connection is read
+from ``data/settings.json`` by its id; ``--reasoning-effort`` replaces its effort for the
+trial, and ``trial.json`` records the effort that was sent. The trial stops at
+``--budget`` dollars (default 2) and reports how far it got; the same command continues it.
+
+    python scripts/eval/loop.py run --cases quantifier-issue73 \\
+        --connection opencode-go-deepseek-v4.1-flash --reasoning-effort none \\
+        --trial quantifier-base-none
+    python scripts/eval/loop.py run --cases narration-issue73 --versions tmp/own-words.json \\
+        --connection opencode-go-deepseek-v4.1-flash --trial parroting-2
+    python scripts/eval/loop.py score ~/.local/share/chronicler-evidence/prompt-evals/parroting-2
+    python scripts/eval/loop.py cases list
+    python scripts/eval/loop.py cases from-pack <pack folder> --name <set> --source-commit <sha>
+    python scripts/eval/loop.py cases from-issue73-quantifier <issue-73/quantifier folder> --name <set> ...
+    python scripts/eval/loop.py cases freeze <set>
+
+A versions file is described in ``versions.py``, a case set in ``case_sets.py``, the
+builders of its cases in ``case_builders.py``, the checkers in ``scoring.py`` and the
+``ctx`` they get in ``trial_context.py``. The raw answers, the verdicts and
+``results.md`` go to ``~/.local/share/chronicler-evidence/prompt-evals/<trial>/`` unless
+``--out`` names another folder. At most 4 calls are in flight at once.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shlex
+import sys
+from pathlib import Path
+
+EVAL_DIR = Path(__file__).resolve().parent
+sys.path.append(str(EVAL_DIR.parent))
+
+import case_builders  # noqa: E402
+import case_sets  # noqa: E402
+import evidence  # noqa: E402
+import replay  # noqa: E402
+import scoring  # noqa: E402
+from errors import EvalError  # noqa: E402
+from files import read_jsonl_if_present, sha256_of_text  # noqa: E402
+from provider import OpenCodeGo, read_key  # noqa: E402
+from trial_context import TrialContext  # noqa: E402
+from versions import load_versions  # noqa: E402
+
+SETTINGS = EVAL_DIR.parents[1] / "data/settings.json"
+EVIDENCE = evidence.EVIDENCE_ROOT / "prompt-evals"
+DEFAULT_BUDGET = 2.0
+DEFAULT_REPEATS = 3
+SUPPORTED_PROVIDER = "OpenCodeGo"
+REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
+JUDGE_AGENT = "judge"
+
+
+class LoopError(EvalError):
+    pass
+
+
+def load_connection(connection_id, reasoning_effort=None, settings=None):
+    settings = settings or SETTINGS
+    connections = json.loads(Path(settings).read_text(encoding="utf-8")).get("connections", [])
+    found = next((c for c in connections if c.get("id") == connection_id), None)
+    if found is None:
+        raise LoopError(f"{settings} has no Connection {connection_id}")
+    if found.get("provider") != SUPPORTED_PROVIDER:
+        raise LoopError(f"Connection {connection_id} uses {found.get('provider')}; the loop sends only to {SUPPORTED_PROVIDER}")
+    connection = {key: found.get(key) for key in ("id", "provider", "model", "reasoning_effort")}
+    if reasoning_effort is not None:
+        connection["reasoning_effort"] = reasoning_effort
+        connection["reasoning_effort_replaced"] = found.get("reasoning_effort")
+    return connection
+
+
+def spent_in(folder):
+    folder = Path(folder)
+    rows = replay.read_outputs(folder) + read_jsonl_if_present(folder / scoring.VERDICTS_FILE)
+    return sum(row.get("cost") or 0.0 for row in rows)
+
+
+def trial_folder(args):
+    return Path(args.out).expanduser() if args.out else EVIDENCE / args.trial
+
+
+def session_name(trial_name, agent):
+    """The ``x-opencode-session`` header: the calls of one trial and one agent share a cache."""
+    return f"eval-{trial_name}:{agent}"
+
+
+def make_context(trial_name, agent, budget, spent):
+    provider = OpenCodeGo(read_key(), session_name(trial_name, agent))
+    return TrialContext(provider, budget, spent=spent, judge_session=session_name(trial_name, JUDGE_AGENT))
+
+
+def cmd_run(args, make_ctx=make_context, out=print):
+    connection = load_connection(args.connection, args.reasoning_effort)
+    case_set = case_sets.load_case_set(args.cases)
+    if args.limit:
+        case_set.cases = case_set.cases[: args.limit]
+    if not case_set.cases:
+        raise LoopError(f"case set {case_set.name} gives no case to replay")
+    versions = load_versions(args.versions)
+    jobs = replay.build_jobs(case_set, versions, args.repeats, args.seed)
+    folder = trial_folder(args)
+    agent = case_set.cases[0]["agent"]
+    setup = {
+        "trial": args.trial,
+        "case_set": {
+            "name": case_set.name,
+            "cases": len(case_set.cases),
+            "source_commit": case_set.meta["source_commit"],
+            "labels_sha256": case_set.labels_sha256,
+            "set_sha256": case_set.set_sha256,
+        },
+        "versions": [version.as_dict() for version in versions],
+        "connection": connection,
+        "repeats": args.repeats,
+        "seed": args.seed,
+        "budget": args.budget,
+        "session": session_name(args.trial, agent),
+        "checkout_commit": replay.checkout_commit(),
+    }
+    replay.start_trial(folder, setup, jobs)
+    ctx = make_ctx(args.trial, agent, args.budget, spent_in(folder))
+    report = replay.run_jobs(folder, jobs, ctx, connection, args.workers)
+    out(f"trial folder: {folder}")
+    for line in report.lines():
+        out(line)
+    return report
+
+
+def cmd_score(args, make_ctx=make_context, out=print, checkers=scoring.CHECKERS):
+    folder = Path(args.folder).expanduser()
+    trial, jobs = replay.read_trial(folder)
+    outputs = replay.read_outputs(folder)
+    case_set = case_sets.load_case_set(trial["case_set"]["name"])
+    only = set(args.criteria.split(",")) if args.criteria else None
+    loaded = scoring.load_checkers(checkers, only)
+    budget = args.budget if args.budget is not None else trial["budget"]
+    ctx = make_ctx(trial["trial"], JUDGE_AGENT, budget, spent_in(folder))
+    report = scoring.score_trial(folder, trial, jobs, outputs, case_set, ctx, loaded, args.workers)
+    out(f"{report.done} of {report.total} checker verdicts, ${ctx.spent:.4f} spent in the trial")
+    if report.stop:
+        out(f"stopped: {report.stop}")
+    if report.failed_at_provider:
+        out(f"{report.failed_at_provider} checker calls failed at the provider; run the same command again to send them again")
+    if report.results_written:
+        out(f"results: {folder / scoring.RESULTS_FILE}")
+    return report
+
+
+def cmd_cases_list(args, out=print):
+    for meta in case_sets.list_case_sets():
+        out(f"{meta['name']}: {meta['cases']} {meta['kind']} cases, source commit {meta.get('source_commit')}, label sha256 {meta.get('labels_sha256')}")
+
+
+def made_by():
+    return shlex.join(["python", "scripts/eval/loop.py", *sys.argv[1:]]) if sys.argv[1:] else None
+
+
+def cmd_cases_from_pack(args, out=print):
+    kinds = tuple(args.kinds.split(","))
+    call_ids = [int(value) for value in args.call_ids.split(",")] if args.call_ids else None
+    cases = case_builders.build_from_pack(args.pack, kinds, args.points, call_ids)
+    source = case_sets.CaseSetSource(
+        description=args.description or f"Calls of {args.pack}",
+        source=str(Path(args.pack).resolve()),
+        source_commit=args.source_commit,
+        source_commit_basis=args.source_commit_basis,
+        made_by=made_by(),
+    )
+    meta = case_sets.write_case_set(args.name, "+".join(kinds), source, cases)
+    out(f"{args.name}: {meta['cases']} cases")
+
+
+def cmd_cases_from_issue73(args, out=print):
+    folder = Path(args.folder).expanduser()
+    labels = (folder / case_sets.LABELS_FILE).read_text(encoding="utf-8")
+    frozen = (folder / "labels.sha256").read_text(encoding="utf-8").split()[0]
+    if sha256_of_text(labels) != frozen:
+        raise LoopError(f"{folder}: {case_sets.LABELS_FILE} no longer matches labels.sha256")
+    source = case_sets.CaseSetSource(
+        description=args.description,
+        source=str(folder),
+        source_commit=args.source_commit,
+        source_commit_basis=args.source_commit_basis,
+        made_by=made_by(),
+    )
+    frozen_at = (folder / "labels.frozen-at").read_text(encoding="utf-8").strip()
+    cases = case_builders.build_issue73_quantifier(folder / case_sets.CASES_FILE)
+    meta = case_sets.write_case_set(args.name, "quantifier", source, cases, labels, frozen_at)
+    out(f"{args.name}: {meta['cases']} cases, labels sha256 {meta['labels_sha256']}")
+
+
+def cmd_cases_freeze(args, out=print):
+    meta = case_sets.freeze_labels(args.name)
+    out(f"{meta['name']}: labels frozen, sha256 {meta['labels_sha256']}")
+
+
+def parser():
+    top = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = top.add_subparsers(dest="command", required=True)
+
+    run = commands.add_parser("run", help="replay a case set in each version")
+    run.add_argument("--cases", required=True, help="a case set name under scripts/eval/cases/")
+    run.add_argument("--versions", help="a versions JSON file; without it only base is replayed")
+    run.add_argument("--connection", required=True, help="a Connection id of data/settings.json")
+    run.add_argument("--reasoning-effort", choices=REASONING_EFFORTS)
+    run.add_argument("--trial", required=True, help="the trial name, also its evidence folder name")
+    run.add_argument("--repeats", type=int, default=DEFAULT_REPEATS)
+    run.add_argument("--budget", type=float, default=DEFAULT_BUDGET)
+    run.add_argument("--workers", type=int, default=replay.DEFAULT_WORKERS)
+    run.add_argument("--seed", type=int, default=replay.DEFAULT_SEED)
+    run.add_argument("--limit", type=int, help="replay only the first N cases, for a smoke replay")
+    run.add_argument("--out", help="the trial folder; default the evidence folder of the trial")
+    run.set_defaults(handler=cmd_run)
+
+    score = commands.add_parser("score", help="score a finished trial and write results.md")
+    score.add_argument("folder")
+    score.add_argument("--criteria", help="comma-separated criteria; default every checker")
+    score.add_argument("--workers", type=int, default=replay.DEFAULT_WORKERS)
+    score.add_argument("--budget", type=float, help="raise the trial's budget to finish a stopped scoring pass")
+    score.set_defaults(handler=cmd_score)
+
+    cases = commands.add_parser("cases", help="list, make or freeze case sets")
+    case_commands = cases.add_subparsers(dest="cases_command", required=True)
+    case_commands.add_parser("list").set_defaults(handler=cmd_cases_list)
+    from_pack = case_commands.add_parser("from-pack", help="make a Narration or Impersonate case set from a trial.py pack")
+    from_pack.add_argument("pack")
+    from_pack.add_argument("--name", required=True)
+    from_pack.add_argument("--source-commit", required=True, help="the commit the Autoplay run played")
+    from_pack.add_argument("--source-commit-basis", default="named by the person who made the set")
+    from_pack.add_argument("--kinds", default=",".join(case_builders.PACK_CASE_KINDS))
+    from_pack.add_argument("--points", type=int, default=20)
+    from_pack.add_argument("--call-ids")
+    from_pack.add_argument("--description")
+    from_pack.set_defaults(handler=cmd_cases_from_pack)
+    issue73 = case_commands.add_parser(
+        "from-issue73-quantifier", help="carry over the labelled Quantifier cases of issue 73 with their frozen labels"
+    )
+    issue73.add_argument("folder", help="the issue 73 quantifier evidence folder")
+    issue73.add_argument("--name", required=True)
+    issue73.add_argument("--source-commit", required=True)
+    issue73.add_argument("--source-commit-basis", required=True)
+    issue73.add_argument("--description", required=True)
+    issue73.set_defaults(handler=cmd_cases_from_issue73)
+    freeze = case_commands.add_parser("freeze", help="freeze the labels of a case set")
+    freeze.add_argument("name")
+    freeze.set_defaults(handler=cmd_cases_freeze)
+    return top
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        args.handler(args)
+    except EvalError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

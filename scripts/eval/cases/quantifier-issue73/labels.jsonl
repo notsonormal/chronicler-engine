@@ -1,0 +1,80 @@
+{"case":"c01","present":["louise"],"move":"kitchen","amb":true,"alt":{"move":["offmap","stay"]},"note":"led down the kitchen corridor into the scullery; CurrentRoom is stale (Guest Wing)"}
+{"case":"c02","present":[],"move":"offmap","amb":false,"note":"Gabriella will not come; time skip to the chandlery on Salt Lane"}
+{"case":"c03","present":[],"move":"library","amb":true,"alt":{"move":["stay"]},"note":"he is in the study at the end; he was there before the message too; CurrentRoom stale"}
+{"case":"c04","present":["louise"],"move":"dining_room","amb":false,"note":"Lisette goes upstairs; next morning in the small dining room with Louise"}
+{"case":"c05","present":["carla"],"move":"dining_room","amb":true,"alt":{"move":["stay"]},"note":"Lisette leaves; the scene is the dining room, CurrentRoom says Entrance Hall"}
+{"case":"c06","present":["carla","jezebel"],"move":"offmap","amb":false,"note":"down to the strongroom below the stables"}
+{"case":"c07","present":["carla"],"move":"offmap","amb":false,"note":"Guildhall and Pell Street; CurrentRoom stale (kitchen)"}
+{"case":"c08","present":[],"move":"stay","amb":true,"alt":{"present":[["carla"]]},"note":"Carla heads for the guard station at the gate; left him or still in the room"}
+{"case":"c09","present":["carla"],"move":"offmap","amb":true,"alt":{"present":[[]]},"note":"carriage to the solicitor on Sable Street; Carla's presence at the door not stated"}
+{"case":"c10","present":["carla"],"move":"offmap","amb":false,"note":"night, Carla knocks, they drive to the harbour yard gate"}
+{"case":"c11","present":[],"move":"stay","amb":false,"note":"alone, unpacking"}
+{"case":"c12","present":["carla","jezebel"],"move":"stay","amb":false,"note":"about to leave, still in the office"}
+{"case":"c13","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"waits in Osric's shop in town; CurrentRoom stale (kitchen)"}
+{"case":"c14","present":["jezebel"],"move":"stay","amb":false,"note":"Carla steps out the front doors; Jezebel comes to the foot of the stairs"}
+{"case":"c15","present":["carla","gabriella"],"move":"stay","amb":true,"alt":{"move":["library","master_quarters"],"present":[["carla","gabriella","jezebel"],["carla","jezebel"],["carla"]]},"note":"Jezebel climbs and leaves the hall; Julian's own move is implied, not told"}
+{"case":"c16","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"in Fennick's office in town; CurrentRoom stale (Front Gates); Carla not mentioned"}
+{"case":"c17","present":["carla"],"move":"stay","amb":false,"note":"Carla follows him up into the study, which is the current room"}
+{"case":"c18","present":["lisette"],"move":"stay","amb":true,"alt":{"move":["library"]},"note":"Pemberton brings Lisette; he is in the study, CurrentRoom says Guest Wing, the message does not name the room"}
+{"case":"c19","present":[],"move":"stay","amb":true,"alt":{"present":[["louise"]],"move":["entrance_hall"]},"note":"on the stairs; Lisette leaves; Louise's footsteps approach"}
+{"case":"c20","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["kitchen","dining_room"]},"note":"Carla leads him into the service corridor under the house"}
+{"case":"c21","present":["gabriella","louise"],"move":"stay","amb":true,"alt":{"present":[["gabriella"]]},"note":"Gabriella in the library doorway; Louise hovers in the passage"}
+{"case":"c22","present":["carla"],"move":"stay","amb":false,"note":"talk at the top of the stair; Carla turns, then looks back and keeps talking"}
+{"case":"c23","present":["lisette"],"move":"stay","amb":true,"alt":{"present":[["gabriella","lisette"]]},"note":"Gabriella walks off toward the corridor while still talking"}
+{"case":"c24","present":["carla"],"move":"stay","amb":false,"note":"reading the diary, Carla at the door"}
+{"case":"c25","present":["lisette"],"move":"stay","amb":false,"note":"Lisette follows him into the corridor; no Room change"}
+{"case":"c26","present":["carla"],"move":"entrance_hall","amb":false,"note":"Carla pushes the door open and they step into the hall"}
+{"case":"c27","present":["carla"],"move":"offmap","amb":true,"alt":{"present":[[]],"move":["stay"]},"note":"Calloway's house in town; Carla not mentioned; CurrentRoom stale (Dining Room)"}
+{"case":"c28","present":["carla","jezebel","louise"],"move":"entrance_hall","amb":false,"note":"next morning, down to the entrance hall"}
+{"case":"c29","present":["carla","gabriella","louise"],"move":"stay","amb":false,"note":"Gabriella reads the filing; nobody leaves"}
+{"case":"c30","present":["carla"],"move":"offmap","amb":false,"note":"out of the vestry, across the yard into the parsonage kitchen"}
+{"case":"c31","present":["carla"],"move":"offmap","amb":false,"note":"leaves the records room for the steps, Carla waits there; CurrentRoom stale"}
+{"case":"c32","present":["lisette"],"move":"master_quarters","amb":true,"alt":{"present":[[]]},"note":"Lisette leads him up to his suite and says she will leave"}
+{"case":"c33","present":["carla","gabriella"],"move":"library","amb":true,"alt":{"move":["offmap","entrance_hall"]},"note":"through the entrance hall to the small sitting room off the library"}
+{"case":"c34","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"in the charity ward in town; CurrentRoom stale (Staff Quarters)"}
+{"case":"c35","present":["carla","gabriella"],"move":"stay","amb":false,"note":"Gabriella steps into the entrance hall"}
+{"case":"c36","present":["carla"],"move":"stay","amb":false,"note":"Carla steps in"}
+{"case":"c37","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"at Rennie's door in town; CurrentRoom stale (Guest Wing)"}
+{"case":"c38","present":["carla"],"move":"offmap","amb":false,"note":"out of Halvorsen's office onto King Street"}
+{"case":"c39","present":["carla","lisette"],"move":"entrance_hall","amb":true,"alt":{"present":[["lisette"]]},"note":"drive back; Lisette waits in the entrance hall; Carla not mentioned after arrival"}
+{"case":"c40","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"over the fence into the lime yard; the current dynamic room is the harbour road"}
+{"case":"c41","present":["carla"],"move":"stay","amb":false,"note":"talk with the stable boy"}
+{"case":"c42","present":["carla","gabriella","lisette"],"move":"stay","amb":false,"note":"Gabriella comes down into the hall and stops them"}
+{"case":"c43","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["guest_wing","master_quarters"]},"note":"Carla leads him into the small room next to Bernard's"}
+{"case":"c44","present":["carla"],"move":"entrance_hall","amb":false,"note":"in through the front door to the marble hall"}
+{"case":"c45","present":["carla"],"move":"stay","amb":false,"note":"Jezebel goes out"}
+{"case":"c46","present":["gabriella"],"move":"stay","amb":false,"note":"Gabriella comes in"}
+{"case":"c47","present":[],"move":"offmap","amb":false,"note":"into the almshouse day room; Carla stays in the yard; CurrentRoom stale"}
+{"case":"c48","present":[],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"in the almshouse day room; CurrentRoom stale (Front Gates)"}
+{"case":"c49","present":[],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"in Vickers' back room in town; CurrentRoom stale (Financial Office)"}
+{"case":"c50","present":["louise"],"move":"stay","amb":false,"note":"kitchen talk"}
+{"case":"c51","present":["carla"],"move":"stay","amb":false,"note":"Carla checks the phone"}
+{"case":"c52","present":["carla"],"move":"stay","amb":false,"note":"Carla comes in and sits"}
+{"case":"c53","present":["carla","lisette"],"move":"library","amb":true,"alt":{"move":["stay"]},"note":"in the estate study; Carla leaves and comes back last; CurrentRoom stale (Front Gates)"}
+{"case":"c54","present":["lisette"],"move":"entrance_hall","amb":false,"note":"from the study to the front hall; Lisette follows"}
+{"case":"c55","present":["carla"],"move":"stay","amb":false,"note":"talk at the gate"}
+{"case":"c56","present":[],"move":"stay","amb":true,"alt":{"move":["offmap"]},"note":"Carla slips out of the gate; the yard is in town, CurrentRoom may be stale"}
+{"case":"c57","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["stay"],"present":[[]]},"note":"at a harbour slip; Carla not mentioned; CurrentRoom stale (Front Gates)"}
+{"case":"c58","present":["louise"],"move":"dining_room","amb":true,"alt":{"move":["kitchen","offmap"]},"note":"Jezebel goes; he goes into the small dining room off the kitchen, where Louise is"}
+{"case":"c59","present":["louise"],"move":"kitchen","amb":true,"alt":{"move":["entrance_hall"],"present":[[]]},"note":"Carla drives off; he goes inside, Louise in the kitchen; time skip"}
+{"case":"c60","present":[],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"at the fish market stall; CurrentRoom stale (Front Gates)"}
+{"case":"c61","present":[],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"tea with Alina in town; CurrentRoom stale (Entrance Hall)"}
+{"case":"c62","present":["carla","jezebel","lisette"],"move":"library","amb":false,"note":"to the study; Carla fetches Jezebel"}
+{"case":"c63","present":["lisette"],"move":"stay","amb":false,"note":"Lisette brings the breakfast tray"}
+{"case":"c64","present":["gabriella","lisette"],"move":"stay","amb":false,"note":"Gabriella stops at the door, still talking"}
+{"case":"c65","present":["carla","jezebel"],"move":"stay","amb":true,"alt":{"move":["offmap"]},"note":"in the strongroom; the message does not name the place; CurrentRoom says Financial Office"}
+{"case":"c66","present":[],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"at the yard office door in town; CurrentRoom stale (Financial Office)"}
+{"case":"c67","present":["lisette"],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"down the attic stair to the linen store door"}
+{"case":"c68","present":["carla"],"move":"stay","amb":true,"alt":{"move":["offmap"]},"note":"walk back up from the pub; the estate gates rise ahead; CurrentRoom is Front Gates"}
+{"case":"c69","present":["carla"],"move":"stay","amb":false,"note":"Carla works on the phone"}
+{"case":"c70","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["stay"],"present":[[]]},"note":"at the chandler's stove on Quay Street; Carla not mentioned; CurrentRoom stale"}
+{"case":"c71","present":["lisette"],"move":"stay","amb":false,"note":"Lisette answers"}
+{"case":"c72","present":["gabriella"],"move":"stay","amb":false,"note":"Gabriella answers"}
+{"case":"c73","present":[],"move":"offmap","amb":true,"alt":{"move":["stay"]},"note":"almshouse day room; CurrentRoom stale (Front Gates)"}
+{"case":"c74","present":["carla"],"move":"courtyard","amb":true,"alt":{"move":["front_gates","offmap"]},"note":"ride through the estate gates and up the gravel drive; CurrentRoom stale (Library)"}
+{"case":"c75","present":["lisette"],"move":"stay","amb":false,"note":"Albert advises; Lisette not mentioned but did not leave"}
+{"case":"c76","present":["lisette"],"move":"stay","amb":false,"note":"Lisette answers"}
+{"case":"c77","present":["gabriella"],"move":"stay","amb":true,"alt":{"move":["offmap"]},"note":"meets Gabriella on the gallery; CurrentRoom is Entrance Hall"}
+{"case":"c78","present":["carla","jezebel"],"move":"stay","amb":false,"note":"Jezebel answers"}
+{"case":"c79","present":["carla"],"move":"offmap","amb":true,"alt":{"move":["stay"],"present":[[]]},"note":"at the chandler's stove; Carla not mentioned; CurrentRoom stale (Front Gates)"}
+{"case":"c80","present":["jezebel","louise"],"move":"stay","amb":false,"note":"Carla left before; Jezebel and Louise answer"}

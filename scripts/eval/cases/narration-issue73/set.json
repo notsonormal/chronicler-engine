@@ -1,0 +1,11 @@
+{
+ "kind": "narration",
+ "description": "The 20 Narration fixed points of issue 73: Novel, third person, past tense, the ltm21 reference run.",
+ "source": "/home/node/.config/infinitary/crewmates/4cf41a60/evidence/ltm21/reference/redmist_julian/trial-1",
+ "source_commit": "ce90c2cd",
+ "source_commit_basis": "inferred: the pack does not record the commit its run played (2026-12-05T05:38Z, a long-term-memory branch). ce90c2cd is the last commit before the run that changed a prompt preset, and the system preset has not changed since.",
+ "made_by": "python scripts/eval/loop.py cases from-pack /home/node/.config/infinitary/crewmates/4cf41a60/evidence/ltm21/reference/redmist_julian/trial-1 --name narration-issue73 --kinds narration --call-ids 39,59,75,95,115,135,151,173,193,215,231,251,273,293,311,331,351,373,389,411 --source-commit ce90c2cd --source-commit-basis 'inferred: the pack does not record the commit its run played (2026-12-05T05:38Z, a long-term-memory branch). ce90c2cd is the last commit before the run that changed a prompt preset, and the system preset has not changed since.' --description 'The 20 Narration fixed points of issue 73: Novel, third person, past tense, the ltm21 reference run.'",
+ "name": "narration-issue73",
+ "cases": 20,
+ "labels_sha256": null
+}

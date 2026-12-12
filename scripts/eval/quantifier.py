@@ -1,0 +1,310 @@
+"""The Quantifier answer reader in Python, and the Quantifier criteria of the eval loop.
+
+``read_answer`` follows the engine's path for an answer. First ``engine_sanitized`` copies
+``sanitize_llm_output`` of ``src/application/prompting/sanitize.rs``, which the LLM
+recorder runs on every answer: thought blocks and turn markers go, and so do the leading
+spaces of each line. Then ``read_answer`` copies ``read_answer`` of
+``src/application/agents/quantifier/utils/parser.rs``: the JSON shapes first (the whole
+answer, a ```` ```json ```` fence, then the text from the first ``{`` to the last ``}``),
+then a scan of the text for known Character ids. A reading with no Character found by
+the scan is the one ``read_room_report`` refuses.
+
+The JSON shapes read as serde reads the engine's structs. These rules were read from the
+serde derive and checked by the Rust test ``the_engine_reads_each_fixture_answer_as_the_fixture_says``
+in ``parser_tests.rs``:
+
+- an object field that the struct does not know is ignored, repeated or nested alike;
+  a known field given twice is an error, and ``npcs_in_room`` counts as
+  ``characters_present``;
+- a struct also reads from a list of its fields in order. The answer struct defaults its
+  missing fields, so ``[]`` reads; the movement struct does not, so a movement list of 0
+  or 1 items is an error.
+
+``scripts/tests/fixtures/eval/quantifier_answers_issue73.jsonl`` holds answers with the
+reading the engine gives each one. ``test_eval_quantifier.py`` and the Rust test read the
+same fixture, so the copy stays matched to the engine. The JSON error text is serde's in
+the fixture; the copy matches only whether there is one.
+
+The criteria score a reading against a frozen label with issue 73's rule
+(``score.py`` of ``issue-73/quantifier/`` in the evidence folder): a destination that is
+a map Room other than the current one is a move to it, the current Room or no
+destination is a stay, and any other destination is a move off the map. A label marked
+ambiguous accepts each reading it lists. An invalid answer counts as wrong, as issue 73
+counted it, so the shares stay comparable with its tables.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import NamedTuple
+
+FENCE_START = "```json"
+FENCE_END = "```"
+STAY = "stay"
+OFF_MAP = "offmap"
+MOVEMENT_TYPES = {"entering": "Entering", "leaving": "Leaving"}
+CHARACTERS_FIELD = "characters_present"
+CHARACTERS_ALIAS = "npcs_in_room"
+MOVEMENT_FIELD = "movement"
+MOVEMENT_FIELDS = ("type", "destination")
+# Rust's `trim` and the regex crate's `\s` take the Unicode White_Space set. Python's `\s`
+# and `strip()` take more (U+001C to U+001F), so the set is spelled out.
+RUST_WHITESPACE = (
+    "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
+    "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
+)
+RUST_WHITESPACE_CLASS = "[" + re.escape(RUST_WHITESPACE) + "]"
+LEADING_CHANNEL = re.compile(rf"\A{RUST_WHITESPACE_CLASS}*<channel\|>")
+THOUGHT_BLOCK = re.compile(r"<thought>.*?</thought>", re.S)
+CHANNEL_THOUGHT = re.compile(r"<\|channel>thought.*?<channel\|>", re.S)
+TURN_MARKERS = re.compile(r"<\|turn>model|<turn\|>|<\|turn>")
+
+
+class Reading(NamedTuple):
+    character_ids: list
+    movement_type: str | None
+    destination: str | None
+    json_error: str | None
+    refused: bool
+
+    def as_dict(self):
+        return self._asdict()
+
+
+class ShapeError(ValueError):
+    pass
+
+
+class JsonObject(list):
+    """A JSON object as its key-value pairs in order, so a repeated key is still there to
+    check against the struct that reads it."""
+
+
+def rust_lines(text):
+    """Rust's ``str::lines``: a line ends at ``\\n`` or ``\\r\\n``; a lone ``\\r`` stays."""
+    parts = text.split("\n")
+    lines = [part[:-1] if part.endswith("\r") else part for part in parts[:-1]] + [parts[-1]]
+    return lines[:-1] if text.endswith("\n") else lines
+
+
+def engine_sanitized(text):
+    result = LEADING_CHANNEL.sub("", text, count=1)
+    result = THOUGHT_BLOCK.sub("", result)
+    result = CHANNEL_THOUGHT.sub("", result)
+    result = TURN_MARKERS.sub("", result)
+    return "\n".join(line.lstrip(RUST_WHITESPACE) for line in rust_lines(result)).strip(RUST_WHITESPACE)
+
+
+def fenced_json(text):
+    start = text.find(FENCE_START)
+    if start < 0:
+        return None
+    rest = text[start + len(FENCE_START) :]
+    end = rest.find(FENCE_END)
+    return rest[:end].strip(RUST_WHITESPACE) if end >= 0 else None
+
+
+def json_object_in(text):
+    """The engine's ``sanitize::json_object_in``, unbalanced: a reading must match the Rust one."""
+    start = text.find("{")
+    end = text.rfind("}")
+    if start < 0 or end < start:
+        return None
+    return text[start : end + 1]
+
+
+def refuse_constant(name):
+    raise ShapeError(f"{name} is not JSON")
+
+
+def struct_fields(pairs, fields, aliases=None):
+    """The known fields of a serde struct read from an object; unknown keys are ignored."""
+    aliases = aliases or {}
+    found = {}
+    for key, value in pairs:
+        name = aliases.get(key, key)
+        if name not in fields:
+            continue
+        if name in found:
+            raise ShapeError(f"duplicate field `{name}`")
+        found[name] = value
+    return found
+
+
+def optional_text(value, field):
+    if value is None or isinstance(value, str):
+        return value
+    raise ShapeError(f"invalid type for `{field}`, expected a string")
+
+
+def movement_of(value):
+    if value is None:
+        return None
+    if isinstance(value, JsonObject):
+        fields = struct_fields(value, MOVEMENT_FIELDS)
+    elif isinstance(value, list):
+        if len(value) != len(MOVEMENT_FIELDS):
+            raise ShapeError(f"invalid length {len(value)}, expected struct MovementJson with 2 elements")
+        fields = dict(zip(MOVEMENT_FIELDS, value))
+    else:
+        raise ShapeError("invalid type for `movement`, expected struct MovementJson")
+    return tuple(optional_text(fields.get(name), name) for name in MOVEMENT_FIELDS)
+
+
+def characters_of(value):
+    if not isinstance(value, list) or isinstance(value, JsonObject) or not all(isinstance(item, str) for item in value):
+        raise ShapeError(f"invalid type for `{CHARACTERS_FIELD}`, expected a sequence of strings")
+    return value
+
+
+def room_report_of(parsed):
+    if isinstance(parsed, JsonObject):
+        fields = struct_fields(parsed, (CHARACTERS_FIELD, MOVEMENT_FIELD), {CHARACTERS_ALIAS: CHARACTERS_FIELD})
+        return characters_of(fields.get(CHARACTERS_FIELD, [])), movement_of(fields.get(MOVEMENT_FIELD))
+    if isinstance(parsed, list):
+        if len(parsed) > 2:
+            raise ShapeError("trailing fields in the answer")
+        characters = characters_of(parsed[0]) if parsed else []
+        return characters, movement_of(parsed[1] if len(parsed) > 1 else None)
+    raise ShapeError("invalid type, expected struct QuantifierJsonResponse")
+
+
+def parse_room_report(text):
+    last_error = ""
+    for shape in (text, fenced_json(text), json_object_in(text)):
+        if shape is None:
+            continue
+        try:
+            parsed = json.loads(shape, object_pairs_hook=JsonObject, parse_constant=refuse_constant)
+            return room_report_of(parsed), None
+        except (ValueError, ShapeError) as error:
+            last_error = str(error)
+    return None, last_error
+
+
+def read_answer(text, known_character_ids):
+    trimmed = engine_sanitized(text or "")
+    report, json_error = parse_room_report(trimmed)
+    if report is not None:
+        characters, movement = report
+        movement_type, destination = movement or (None, None)
+        return Reading(
+            [cid for cid in characters if cid in known_character_ids],
+            MOVEMENT_TYPES.get(movement_type.lower()) if movement_type else None,
+            destination,
+            None,
+            False,
+        )
+    lowered = trimmed.lower()
+    found = [cid for cid in known_character_ids if cid.lower() in lowered]
+    return Reading(found, None, None, json_error, not found)
+
+
+ROOM_PATTERN = re.compile(r'<Room id="([^"]+)" name="([^"]+)"/>')
+CHARACTER_PATTERN = re.compile(r'<Character id="([^"]+)" name="[^"]*"/>')
+CURRENT_ROOM_PATTERN = re.compile(r"<CurrentRoom>\s*<Name>(.*?)</Name>", re.S)
+
+
+def map_of_request(system_text, user_text):
+    rooms_block = system_text.split("<available_rooms>")[-1]
+    characters_block = system_text.split("<available_character_ids>")[-1].split(
+        "</available_character_ids>"
+    )[0]
+    current = CURRENT_ROOM_PATTERN.search(user_text)
+    return {
+        "rooms": {
+            room_id: name.replace("&amp;", "&")
+            for room_id, name in ROOM_PATTERN.findall(rooms_block)
+        },
+        "known_character_ids": CHARACTER_PATTERN.findall(characters_block),
+        "current_room": current.group(1).strip() if current else None,
+    }
+
+
+def room_of(quantifier_map, reading):
+    destination = reading.destination
+    rooms = quantifier_map["rooms"]
+    current_name = quantifier_map["current_room"] or ""
+    current_id = next(
+        (room_id for room_id, name in rooms.items() if name == current_name), current_name
+    )
+    if destination is None:
+        return STAY
+    if destination in rooms:
+        return STAY if destination == current_id else destination
+    if destination.strip().lower() in (current_name.lower(), current_id.lower()):
+        return STAY
+    return OFF_MAP
+
+
+def accepted_moves(label):
+    moves = {label["move"]}
+    if label.get("amb"):
+        moves |= set(label.get("alt", {}).get("move", []))
+    return moves
+
+
+def accepted_presents(label):
+    presents = [sorted(label["present"])]
+    if label.get("amb"):
+        presents += [sorted(alt) for alt in label.get("alt", {}).get("present", [])]
+    return presents
+
+
+def outcome_of(case, label, reading):
+    if reading is None or reading.refused:
+        return {"move": False, "characters": False, "move_any": False, "characters_any": False}
+    room = room_of(case["quantifier"], reading)
+    present = sorted(set(reading.character_ids))
+    return {
+        "move": room == label["move"],
+        "characters": present == sorted(label["present"]),
+        "move_any": room in accepted_moves(label),
+        "characters_any": present in accepted_presents(label),
+    }
+
+
+class QuantifierCriterion(NamedTuple):
+    name: str
+    selects: object
+    right: object
+
+
+def is_clear_label(label):
+    return not label.get("amb")
+
+
+CRITERIA = (
+    QuantifierCriterion(
+        "Movement right, clear cases", is_clear_label, lambda outcome: outcome["move"]
+    ),
+    QuantifierCriterion(
+        "Characters exact, clear cases", is_clear_label, lambda outcome: outcome["characters"]
+    ),
+    QuantifierCriterion(
+        "Both right, clear cases",
+        is_clear_label,
+        lambda outcome: outcome["move"] and outcome["characters"],
+    ),
+    QuantifierCriterion(
+        "Movement right, clear cases where the Persona moves",
+        lambda label: is_clear_label(label) and label["move"] != STAY,
+        lambda outcome: outcome["move"],
+    ),
+    QuantifierCriterion(
+        "Movement right, clear cases where the Persona stays",
+        lambda label: is_clear_label(label) and label["move"] == STAY,
+        lambda outcome: outcome["move"],
+    ),
+    QuantifierCriterion(
+        "Movement right, ambiguous cases (any reading the label accepts)",
+        lambda label: not is_clear_label(label),
+        lambda outcome: outcome["move_any"],
+    ),
+    QuantifierCriterion(
+        "Characters right, ambiguous cases (any reading the label accepts)",
+        lambda label: not is_clear_label(label),
+        lambda outcome: outcome["characters_any"],
+    ),
+)
