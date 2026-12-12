@@ -9,8 +9,10 @@ use chronicler_engine::test_support::{
     active_game_of, analysis_report, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
 };
 
-use crate::support::app_wiring::app_with_script;
-use crate::support::http_fixtures::{room_header_of, story_of, OFFERED_SET};
+use crate::support::app_wiring::{app_with_data_and_script, app_with_script};
+use crate::support::http_fixtures::{
+    create_game_in, room_header_of, story_of, two_scenario_data, OFFERED_SET,
+};
 use crate::support::http_requests::{
     assert_answers_nothing, fetch_status_label, post_action, post_empty, response_body,
     wait_settled, post_on_last_message, fetch_part,
@@ -302,4 +304,74 @@ async fn test_switch_swipe_clears_the_failure_line_and_the_options_failure_http(
         !dock.contains("options-notice-line"),
         "the switch cleared the Options failure: {dock}"
     );
+}
+
+fn room_of(state: &AppState) -> String {
+    state
+        .game_view_query
+        .get_debug_state(active_game_of(state))
+        .expect("get_debug_state should succeed")
+        .current_room_id
+}
+
+fn characters_present_of(state: &AppState) -> Vec<String> {
+    let mut present = state
+        .game_view_query
+        .get_debug_state(active_game_of(state))
+        .expect("get_debug_state should succeed")
+        .characters_present;
+    present.sort();
+    present
+}
+
+// [docs/specs/swipe_switch.md] SCENARIO: 36.9
+#[tokio::test]
+async fn test_switching_the_opening_to_another_scenario_changes_its_text_room_and_characters_http()
+{
+    let (app, state, _storage) = app_with_data_and_script(
+        two_scenario_data(Some("gates")),
+        Arc::new(ScriptedModel::new()),
+    );
+
+    let opening_id = create_game_in(&app, &state).await;
+    assert_eq!(
+        story_of(&state)[0].text(),
+        "Carla greets Test Player at the gates."
+    );
+    assert_eq!(room_of(&state), "room_1");
+    assert_eq!(characters_present_of(&state), vec!["carla"]);
+    assert_eq!(
+        room_header_of(&state, opening_id).as_deref(),
+        Some("Room room_1")
+    );
+
+    let response = post_empty(&app, &format!("/message/{opening_id}/swipe/1")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        story_of(&state)[0].text(),
+        "Giles leads Test Player into the hall."
+    );
+    assert_eq!(
+        room_of(&state),
+        "room2",
+        "the second Scenario's starting Room is where the player stands"
+    );
+    assert_eq!(
+        characters_present_of(&state),
+        vec!["giles"],
+        "the Characters present are those of the second Scenario"
+    );
+    assert_eq!(
+        room_header_of(&state, opening_id).as_deref(),
+        Some("Room room2")
+    );
+
+    let response = post_empty(&app, &format!("/message/{opening_id}/swipe/0")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        story_of(&state)[0].text(),
+        "Carla greets Test Player at the gates."
+    );
+    assert_eq!(room_of(&state), "room_1");
+    assert_eq!(characters_present_of(&state), vec!["carla"]);
 }

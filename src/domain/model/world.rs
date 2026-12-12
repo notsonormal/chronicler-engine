@@ -30,7 +30,8 @@ pub struct WorldCard {
     pub options_always_on: bool,
 }
 
-/// Bootstrap manifest deserialized from `worlds/<id>/world.json`; file-pointer fields are used only during seeding in `bootstrap/load.rs`.
+/// The `world.json` manifest; its file-pointer fields are read only during seeding in
+/// `bootstrap/load.rs`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorldManifest {
     pub id: String,
@@ -58,14 +59,15 @@ pub struct WorldManifest {
 }
 
 impl WorldCard {
-    pub fn default_scenario(&self) -> Option<&StartingScenario> {
-        self.scenarios.first()
-    }
-
-    pub fn starting_room_id(&self) -> String {
-        self.default_scenario()
-            .map(|s| s.starting_room_id.clone())
-            .unwrap_or_else(|| "start".to_string())
+    pub fn default_scenario_index(&self) -> usize {
+        self.default_scenario_id
+            .as_ref()
+            .and_then(|id| {
+                self.scenarios
+                    .iter()
+                    .position(|scenario| &scenario.id == id)
+            })
+            .unwrap_or(0)
     }
 }
 

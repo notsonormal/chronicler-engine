@@ -11,13 +11,11 @@ pub struct SwipeAt {
     pub swipe: usize,
 }
 
+/// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Maker {
-    /// The World's opening text, written at create.
     WorldOpening,
-    /// The player.
     Player,
-    /// The narrator.
     Narrator,
 }
 
@@ -62,13 +60,23 @@ pub struct Message {
 impl Message {
     /// The id is 0 until the storage gives one.
     pub fn new(message_type: MessageType, kind: MessageKind, swipe: Swipe) -> Self {
+        Self::with_swipes(message_type, kind, vec![swipe], 0)
+    }
+
+    pub fn with_swipes(
+        message_type: MessageType,
+        kind: MessageKind,
+        swipes: Vec<Swipe>,
+        active_swipe_index: usize,
+    ) -> Self {
+        debug_assert!(active_swipe_index < swipes.len());
         Self {
             id: 0,
             message_type,
             kind,
             timestamp: Utc::now(),
-            active_swipe_index: 0,
-            swipes: vec![swipe],
+            active_swipe_index,
+            swipes,
         }
     }
 

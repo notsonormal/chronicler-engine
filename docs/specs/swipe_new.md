@@ -97,6 +97,16 @@ Then the story log shows the room "Room room2" on the Narration entry
 
 A switch to another Swipe gives back the state of that Swipe. `swipe_switch.md` 36.4 covers it.
 
+#### Scenario 9.9: A Retry of the opening Narration starts from the Scenario the player switched to
+
+```gherkin
+Given a Game whose World holds two Scenarios in different Rooms, each with its own Character, and names the first as its default Scenario
+And the opening Narration has one Swipe for each Scenario
+When the client switches the opening Narration to its second Swipe
+And the client POST /swipe/new on the opening Narration
+Then the narrator call of the Retry shows the Room and the Characters present of the second Scenario
+```
+
 ### Event retry
 
 #### Scenario 10.1: Event retry replaces the event narration with a new swipe

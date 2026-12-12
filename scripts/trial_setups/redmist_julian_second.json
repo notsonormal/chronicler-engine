@@ -4,6 +4,7 @@
   "mode": "novel",
   "perspective": "second",
   "tense": "past",
+  "scenario": "bodyguard_intro_second",
   "presets": {
     "system": "system_default",
     "impersonate": "impersonate_default",

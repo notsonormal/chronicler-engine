@@ -12,7 +12,6 @@ fn test_world_card_serde() {
     let card: WorldCard = serde_json::from_str(json).unwrap();
     assert_eq!(card.name, "Test World");
     assert_eq!(card.global_rules.len(), 1);
-    assert!(card.default_scenario().is_none());
 }
 
 #[test]
@@ -65,7 +64,6 @@ fn test_world_manifest_to_card() {
     assert_eq!(card.name, "Test");
     assert_eq!(card.description, "Test desc");
     assert_eq!(card.global_rules.len(), 1);
-    assert!(card.default_scenario().is_none());
 }
 
 #[test]
@@ -123,4 +121,22 @@ fn a_world_card_without_options_always_on_reads_it_as_off() {
             .unwrap();
 
     assert!(!card.options_always_on);
+}
+
+#[test]
+fn an_unmatched_default_scenario_id_falls_back_to_zero() {
+    let card = WorldCard {
+        name: "Test World".to_string(),
+        scenarios: ["intro", "second_intro"]
+            .into_iter()
+            .map(|id| StartingScenario {
+                id: id.to_string(),
+                ..Default::default()
+            })
+            .collect(),
+        default_scenario_id: Some("gone".to_string()),
+        ..Default::default()
+    };
+
+    assert_eq!(card.default_scenario_index(), 0);
 }

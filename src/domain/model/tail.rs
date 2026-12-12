@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
-use crate::domain::model::message::{Message, SwipeAt};
+use crate::domain::model::message::{Maker, Message, SwipeAt};
 use crate::domain::model::state::message_types::{MessageKind, MessageType};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::EventRecord;
@@ -8,9 +8,8 @@ use crate::domain::model::state::event_record::EventRecord;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tail {
     pub last: Message,
-    /// The active Swipe of the Message before the last, with its id. The id comes
-    /// with the state, because a `SwipeState` carries none and a generation that
-    /// starts from it must name the Swipe it starts from.
+    /// The active Swipe before the last, paired with its id: a `SwipeState` carries none, and
+    /// a generation that starts from it must name its Swipe.
     pub state_before_last: Option<(SwipeAt, SwipeState)>,
     pub count: usize,
 }
@@ -30,22 +29,32 @@ impl Tail {
         }
     }
 
-    /// The state the last Message was written from: the active Swipe of the Message
-    /// before it, or the opening's first Swipe for a story that holds only its
-    /// opening.
+    /// The state the last Message was written from: the active Swipe of the Message before it.
+    /// A story that holds only its opening starts from a World-written Swipe, because a Retry of
+    /// the opening adds Narrator Swipes beside the Scenarios'.
     pub fn start_at(&self) -> SwipeAt {
         match &self.state_before_last {
             Some((at, _)) => *at,
             None => SwipeAt {
                 message: self.last.id,
-                swipe: 0,
+                swipe: self.opening_swipe_index(),
             },
         }
     }
 
-    /// The event record a Retrigger repeats (R-65): a Narration that is not an event
-    /// Narration, or an Impersonate Input, with an event record in its current
-    /// state.
+    fn opening_swipe_index(&self) -> usize {
+        self.last
+            .swipes
+            .iter()
+            .enumerate()
+            .take(self.last.active_swipe_index + 1)
+            .rev()
+            .find(|(_, swipe)| swipe.maker == Maker::WorldOpening)
+            .map(|(index, _)| index)
+            .unwrap_or(0)
+    }
+
+    /// The event record a Retrigger repeats (R-65).
     pub fn retrigger_record(&self) -> Option<&EventRecord> {
         let kind_allows = matches!(
             self.last.kind,
@@ -65,7 +74,7 @@ impl Tail {
         self.last.message_type == MessageType::Input
     }
 
-    /// The story keeps its last Message: a delete needs more than one.
+    /// The story keeps its last Message.
     pub fn can_delete(&self) -> bool {
         self.count > 1
     }
