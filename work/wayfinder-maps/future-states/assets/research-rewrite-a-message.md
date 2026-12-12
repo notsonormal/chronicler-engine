@@ -218,7 +218,7 @@ unmaintained since 2025-09-02 (known. The last commit is `019f5f53` of that day)
   Quantifier, the Options, or any later Message.
 - **It works on any Message, not only the last one** (known). `gate.edit` has no last-Message check.
   It asks only that the Game is idle, so the Busy state refuses it while a Job runs.
-- **The Edit button is on every entry of the story log** (`ChatLogTemplate` in
+- **The Edit button is on every entry of the story log** (`NarrationLogTemplate` in
   `src/adapters/driving/http/templates.rs`). The Delete and Retrigger buttons carry `loop.last`,
   and the Edit button does not. (known)
 - **A save of the text moves only the `story` number**, and no other number of the change record

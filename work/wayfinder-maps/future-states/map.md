@@ -28,6 +28,7 @@ None that ends the map. This is a standing map (owner, 2026-12-12): it keeps eve
 
 ## Decisions so far
 
+- [Decide how the player rewrites a written Message](issues/02-decide-how-the-player-rewrites-a-message.md): the player talks about the last Message in a Rewrite panel, and uses the Draft he likes as a new Swipe. It moved to [the rewrite map](../rewrite/map.md), which holds the decisions and three build tickets.
 - [Research: how SillyTavern rewrites a written Message, and what Chronicler already has for it](issues/01-research-how-sillytavern-rewrites-a-message.md): the extension overwrites the text with the whole story as context; `inSTead` and Marinara keep the original. Chronicler has a text edit of any Message, but it leaves the Swipe state and the memory entries as they were; Retry and the swipe switch take the last Message only. Eight open choices for ticket 02.
 - [Research: what works as a mode today, in Chronicler and in the family](issues/06-research-what-works-as-a-mode-today.md): a Narrator Mode reaches the model only as the System preset (its two presets differ in role, agency rule and output format) plus Perspective and Tense. Eleven things behave like a mode; seven change who writes the Persona's Message. A dialogue-only Input sits between Novel and Interactive Fiction, like AI Dungeon's Say. The family uses "mode" for four different things. Prompt evals never tested Interactive Fiction with short Actions.
 - [Research: how other apps let several people play one AI story](issues/04-research-how-other-apps-share-a-story.md): a group settles who acts by a timer, by a person who picks, or not at all; every app shares one history; the model learns who acts from a name in the text, and the common failure is that it merges the players. Most single-player apps add multiplayer later, if at all.
@@ -37,7 +38,7 @@ None that ends the map. This is a standing map (owner, 2026-12-12): it keeps eve
 
 - **Every idea in [ideas.md](assets/ideas.md) that has no ticket.** That list is the fog of this map. An idea graduates to a ticket when the owner turns to it.
 - **The player's seat.** The player as the narrator, or as a god who moves the Characters only indirectly (the owner's ideas 1 and 2). The question of what a mode is (tickets 06 and 07) may make this sharp.
-- **Work on the whole story as text.** An agent that reviews the whole story and offers changes as a diff, or a conversation about the story with an agent that has a personality (the owner's idea 4). The rewrite of one Message (tickets 01 and 02) comes first.
+- **Work on the whole story as text.** An agent that reviews the whole story and offers changes as a diff, or a conversation about the story with an agent that has a personality (the owner's idea 4). The Rewrite panel of [the rewrite map](../rewrite/map.md) is meant as its first step (owner, 2026-12-12).
 - **Forks.** Whether a fork is a new Game or a branch inside one Game (the owner's idea 5).
 - **When the owner comes back to the idea list.** Not decided.
 
