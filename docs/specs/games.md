@@ -104,6 +104,17 @@ And the active Game is the Game that was active before
 And no Game was made
 ```
 
+#### Scenario 17.10: An empty create form answers 400 and makes no Game
+
+```gherkin
+Given an active game
+When the client POST /games with an empty urlencoded body
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "The Game settings are incomplete"
+And the active Game is the Game that was active before
+And no Game was made
+```
+
 ### The opening Narration
 
 #### Scenario 20.76: A new Game in a World with several Scenarios opens on one Swipe for each

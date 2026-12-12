@@ -199,7 +199,9 @@ pub async fn new_game_form_handler(
 
 #[derive(Debug, serde::Deserialize)]
 pub struct CreateGameForm {
+    #[serde(default)]
     pub world_key: String,
+    #[serde(default)]
     pub persona_key: String,
     #[serde(default)]
     pub display_name: Option<String>,

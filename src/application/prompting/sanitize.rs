@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
+
 use regex::Regex;
 
 use crate::domain::model::prompt_part::PromptPart;
@@ -22,7 +23,7 @@ pub fn sanitize_prompt(prompt: &[PromptPart]) -> Vec<PromptPart> {
 /// paragraphs leaves one blank line between them.
 #[allow(clippy::expect_used)]
 fn without_images(text: &str) -> String {
-    static RE_IMAGE: Lazy<Regex> = Lazy::new(|| {
+    static RE_IMAGE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"!\[[^\]\n]*\]\([^\s()]+\)[ \t]*(\r?\n[ \t]*)*").expect("valid regex")
     });
     RE_IMAGE.replace_all(text, "").into_owned()
@@ -30,14 +31,14 @@ fn without_images(text: &str) -> String {
 
 #[allow(clippy::expect_used)]
 pub fn sanitize_llm_output(text: &str) -> String {
-    static RE_LEADING_CHANNEL: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"^\s*<channel\|>").expect("valid regex"));
-    static RE_THOUGHT_BLOCK: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"(?s)<thought>.*?</thought>").expect("valid regex"));
-    static RE_CHANNEL_THOUGHT: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"(?s)<\|channel>thought.*?<channel\|>").expect("valid regex"));
-    static RE_TURN_MARKERS: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"<\|turn>model|<turn\|>|<\|turn>").expect("valid regex"));
+    static RE_LEADING_CHANNEL: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^\s*<channel\|>").expect("valid regex"));
+    static RE_THOUGHT_BLOCK: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?s)<thought>.*?</thought>").expect("valid regex"));
+    static RE_CHANNEL_THOUGHT: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?s)<\|channel>thought.*?<channel\|>").expect("valid regex"));
+    static RE_TURN_MARKERS: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"<\|turn>model|<turn\|>|<\|turn>").expect("valid regex"));
 
     let result = RE_LEADING_CHANNEL.replace(text, "");
     let result = RE_THOUGHT_BLOCK.replace_all(&result, "");
