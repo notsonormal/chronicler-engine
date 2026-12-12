@@ -1,0 +1,12 @@
+{
+ "kind": "quantifier",
+ "description": "The 80 labelled Quantifier cases of issue 73: stored requests and the labels frozen on 2026-12-09 (41 clear, 39 ambiguous).",
+ "source": "/home/node/.local/share/chronicler-evidence/prompt-evals/issue-73/quantifier",
+ "source_commit": "3d3a61ed",
+ "source_commit_basis": "inferred: the 80 cases come from 15 packs made between lt01 (2026-11-01) and ltm21 (2026-12-05), and the commits they played are not recorded. The system text of every case equals data/prompt_presets/quantifier/default.json from 3d3a61ed until 10b094a3 (prompt-evals ticket 05) changed it.",
+ "made_by": "python scripts/eval/loop.py cases from-issue73-quantifier /home/node/.local/share/chronicler-evidence/prompt-evals/issue-73/quantifier --name quantifier-issue73 --source-commit 3d3a61ed --source-commit-basis 'inferred: the 80 cases come from 15 packs made between lt01 (2026-11-01) and ltm21 (2026-12-05), and the commits they played are not recorded. The system text of every case equals data/prompt_presets/quantifier/default.json from 3d3a61ed until 10b094a3 (prompt-evals ticket 05) changed it.' --description 'The 80 labelled Quantifier cases of issue 73: stored requests and the labels frozen on 2026-12-09 (41 clear, 39 ambiguous).'",
+ "name": "quantifier-issue73",
+ "cases": 80,
+ "labels_sha256": "caf77ba28477a67d8b60179dc5125ddeb3818530332339133bc11cf047e14dbf",
+ "labels_frozen_at": "2026-12-09T22:15:25Z"
+}

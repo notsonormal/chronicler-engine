@@ -230,6 +230,18 @@ class SchemaReplayTests(unittest.TestCase):
             engine_tables(source)
 
 
+class PostureTests(unittest.TestCase):
+    def test_the_posture_of_a_snapshot_reads_back_as_its_perspective_and_tense(self):
+        posture = trial.posture_of("second", "present")
+
+        self.assertEqual(posture, "second person, present tense")
+        self.assertEqual(trial.person_and_tense_of(posture), ("second", "present"))
+
+    def test_a_posture_of_another_form_is_refused(self):
+        with self.assertRaises(trial.TrialError):
+            trial.person_and_tense_of("second, present")
+
+
 class SetupFileTests(unittest.TestCase):
     def test_a_file_of_the_required_fields_takes_the_decided_defaults(self):
         with tempfile.TemporaryDirectory() as directory:

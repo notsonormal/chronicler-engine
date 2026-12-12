@@ -554,6 +554,21 @@ def apply_setup(client, setup, conn):
     return client.for_game(game_id)
 
 
+POSTURE_PATTERN = re.compile(r"^(\w+) person, (\w+) tense$")
+
+
+def posture_of(perspective, tense):
+    return f"{perspective} person, {tense} tense"
+
+
+def person_and_tense_of(posture):
+    """The perspective and the tense back from the ``posture`` of a pack's ``setup.json``."""
+    found = POSTURE_PATTERN.match(posture)
+    if found is None:
+        raise TrialError(f"the posture {posture!r} is not '<perspective> person, <tense> tense'")
+    return found.group(1), found.group(2)
+
+
 def setup_snapshot(conn, setup, game_id):
     settings = rows(conn, "select * from settings")[0]
     game = rows(conn, "select * from games where id = ?", (game_id,))[0]
@@ -570,7 +585,7 @@ def setup_snapshot(conn, setup, game_id):
         "world": setup["world"],
         "persona": setup["persona"],
         "narrator_mode": setup["mode"],
-        "posture": f'{setup["perspective"]} person, {setup["tense"]} tense',
+        "posture": posture_of(setup["perspective"], setup["tense"]),
         "options_always_on": bool(game["options_always_on"]),
         "cycles": setup["cycles"],
         "token_limit": setup["token_limit"],
