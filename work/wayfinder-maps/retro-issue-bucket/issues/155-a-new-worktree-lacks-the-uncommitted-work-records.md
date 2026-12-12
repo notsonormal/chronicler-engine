@@ -22,3 +22,7 @@ Source: `/retro` 2026-12-08, the coordinator session of issue 68 (`01a25333`, br
 - **B.** A script makes the worktree and copies the issue file plus the work records it links, and prints what it copied.
 - **C.** The worktree branch owns the copies, and the coordinator deletes the originals in the main checkout once the copies exist.
 - **D.** Nothing: a hand copy works when the coordinator says what it copied.
+
+## More evidence (2026-12-12)
+
+- **known** Prompt-evals ticket 08's worktree `eval-loop` was made from `main` while the checker contract existed only as an uncommitted edit of the ticket in the main checkout. The briefs pointed the agents at the main checkout's paths. The Standards reviewer read the worktree and reported "the ticket 08 file has no checker contract" as a finding. The coordinator rejected it for that reason.

@@ -184,3 +184,5 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [158 — A migration bumps the schema version in ten test literals, and a missed one fails only in the gate](./issues/158-a-migration-bumps-the-schema-version-in-ten-test-literals.md)
 - [159 — The document review reads a moving tree and a two-dot diff, so it reports work that is not in the change](./issues/159-document-review-reads-a-moving-tree.md)
 - [160 — A stub scenario started from a state the engine cannot produce, so it did not test the bug](./issues/160-a-stub-scenario-starts-from-a-state-the-engine-cannot-make.md)
+- [161 — An agent that cannot start a sub-agent starts `pi` itself, and the machine runs out of memory](./issues/161-an-agent-starts-pi-itself-and-escapes-the-agent-limit.md)
+- [162 — A trial client that dies leaves Autoplay playing, and its pack is lost](./issues/162-a-dead-trial-client-leaves-autoplay-spending.md)

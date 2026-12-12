@@ -60,10 +60,19 @@ A Game offers 8 combinations: Novel or Interactive Fiction, second or third pers
 
 ## How a judge is shown to be right
 
-Option C (owner, 2026-12-11). A checker counts when both hold:
+Option C (owner, 2026-12-11), amended the same day. A checker counts when both hold:
 
-1. It catches faults planted on purpose into good outputs.
-2. It agrees with a reference reader, Claude Opus (`judge-opus`), on a sample of about 40 real outputs for each criterion. Opus reads the sample once; the owner does not read it.
+1. It catches faults planted on purpose into good outputs. This measures what it misses.
+2. A reference reader, Claude Opus (`judge-opus`), agrees with what it flags on real outputs. The owner does not read them.
+
+How the reading is done (amendment, owner, 2026-12-11). The first plan, about 40 real outputs per criterion read by Opus, needed 13 Opus readers and still found only 1 to 9 faults for the rare Narration criteria. So agreement there mostly counted clean outputs. The reading now goes like this:
+
+- A criterion that a measured checker already settles gets no new Opus reading. These are person and tense (ticket 02, Part 2), the question rate (a script) and Parroting (the 180 Opus labels of the parroting trial).
+- For the other criteria, two cheap judges read every real output, as plain script calls. Opus then reads only the outputs that a judge flags, the outputs where the two judges disagree, and about 20 that both call clean.
+- Opus gets only the context a criterion needs. Only Logic error and False reference get the whole earlier story.
+- One `judge-opus` agent does the reading, started by the coordinator. No agent starts other agents or `pi` processes.
+
+A fault that appears in about 2 % of Narrations changes by 1 or 2 cases in a 60-Narration trial, which is inside the spread between repeats (inferred). Such a criterion can stop a change that makes it clearly worse, but it cannot be the target of a change unless the trial uses many more cases.
 
 Planted faults alone are not enough: on the prose habits, Jev and an LLM judge caught every planted fault and then disagreed with the reader on real Narrations (ticket 02, Part 2).
 

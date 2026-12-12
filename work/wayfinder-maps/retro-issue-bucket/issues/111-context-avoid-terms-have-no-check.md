@@ -41,3 +41,10 @@ Source: `/retro` 2026-12-09 of the follow-ups branch (issues 67, 69, 70, 71), do
 
 - **known** The coordinator wrote the Narrator Mode sentences into the plan of issue 70: "The narrator plays the World and every other Character" and "You give short commands". The build copied them into `NarratorMode::description`, a spec, two tests and `CONTEXT.md`. The document review caught both: a Persona is never a Character (`CONTEXT.md`, Persona, *Avoid*), and "Command (alone)" is an *Avoid* term of Action.
 - **inferred** Option A would have flagged "commands" in the spec and in `CONTEXT.md` itself at the first `--no-browser` run. "every other Character" is a meaning error, not a term, and only a review finds it.
+
+## More evidence (2026-12-12)
+
+Source: `/retro` 2026-12-12 of prompt-evals ticket 08, coordinator session `01a25c6f`.
+
+- **known** The coordinator wrote a checker contract into prompt-evals ticket 08 with the fields `mode`, `person` and `agent`. `CONTEXT.md` names the concepts Narrator Mode and Role, and lists "Agent (for the Narrator)" under Role's *Avoid*. Two agents then built against the contract. The Standards review of ticket 08 found the words; the rename waits for the merge of tickets 07 and 08, because a parallel agent depends on the names.
+- **inferred** A check that runs on a ticket file when it is written would have caught `agent` before two agents copied it. `mode` and `person` are not *Avoid* terms, so only a review finds them.

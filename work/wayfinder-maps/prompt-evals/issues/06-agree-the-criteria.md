@@ -41,9 +41,10 @@ The owner reads a list of failure modes with examples, not blocks of prose. The 
 - **Length: Option A.** A length-options trial in ticket 09 copies Marinara's length prompts. The owner: in hindsight a length choice would be useful, because stories and writing styles want different lengths.
 - **Copying: reframed by the owner.** He meant a near copy-paste; the examples are parroting, which sometimes makes sense, so a ban will not stop it. The behaviour needs its own leading word (`/writing-for-agents`). The criterion is "Parroting" (kind 1; kind 2 in Novel only), and a ticket 09 trial replaces the negated ban with a positive target.
 - **Combinations: Option A. Judge check: Option C. Keep or drop: Option A.**
+- **Judge check amended (owner, 2026-12-11, after ticket 07's first run).** Opus no longer reads 40 outputs per criterion. Cheap judges read everything; Opus reads what they flag or disagree on plus a clean sample; one Opus reader, no nested agents. The reason and the rule are in [criteria.md](../assets/criteria.md), "How a judge is shown to be right".
 - The agreed list is in [criteria.md](../assets/criteria.md).
 - **Q9, the positive wording against parroting: Option C.** Try both "in their own words" and "yes, and" as two versions. The owner asked for the trial now ("Do a trial"), ahead of the eval loop; see ticket 09.
 
 ## Answer (2026-12-11)
 
-The agreed list, the Persona rule for each Mode, the length trial, the combination trial, the judge check (Option C: planted faults plus agreement with `judge-opus` on about 40 real outputs per criterion) and the keep-or-drop rule (Option A) are in [criteria.md](../assets/criteria.md). The new trials are lines in [Run the prompt trials](09-run-the-prompt-trials.md).
+The agreed list, the Persona rule for each Mode, the length trial, the combination trial, the judge check (Option C: planted faults plus agreement with `judge-opus` on real outputs, amended 2026-12-11) and the keep-or-drop rule (Option A) are in [criteria.md](../assets/criteria.md). The new trials are lines in [Run the prompt trials](09-run-the-prompt-trials.md).

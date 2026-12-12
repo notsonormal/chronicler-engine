@@ -82,3 +82,8 @@ A rewrite, not a deletion, made the comment wrong. And a cut inside a rewrite le
 - **known** The Spec review (`01a262e5-7844`) found one lost reason. In `create_memory_entries`, the pass cut "The entries hang on the Swipe whose cut wrote them". The quoted carrier was the DDL `swipe_id … ON DELETE CASCADE`, which shows the cascade but not which Swipe owns the entries. The coordinator restored the sentence.
 - **known** The coordinator also undid a rewrite. "`snapshot_id` is deliberately not a FOREIGN KEY: a cascade would delete a swipe whenever its snapshot is deleted" had become "A FOREIGN KEY on `snapshot_id` would cascade a snapshot delete onto its swipes", which reads as if the key exists. The fixer called the old text a negative frame. It is now "`snapshot_id` has no FOREIGN KEY, so a snapshot delete keeps its swipes."
 - **inferred** 2 of 27 changes were wrong, the same rate as before. Both failures are already recorded above: a carrier that shows the mechanism but not the reason, and a rewrite that nothing checks.
+
+## A clean pass (2026-12-12, prompt-evals ticket 08, coordinator `01a25c6f`)
+
+- **known** The comment fixer classified 41 comment lines in new Python files (`scripts/eval/`, `scripts/tests/test_eval_*.py`): 11 deleted, 4 rewritten, 26 kept. Every deletion was a docstring that restated its function. The coordinator checked the 4 rewrites and read the reasons for the 11 deletions, and undid none. The two reviews after it found no lost reason.
+- **inferred** New code written in one session has fewer old reasons to lose than the migration files of ticket 05. This pass does not show that the rate of 1 in 6 to 1 in 13 has changed for older code.
