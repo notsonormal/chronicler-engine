@@ -8,6 +8,7 @@ Goal: tests that catch real faults, and tools that show where tests are missing.
 - [CRAP reporting and mutation-testing pilot](../../_closed/crap-mutation-pilot/map.md): closed on 2026-10-25, not built. Its mutation ticket moved to the Uncle Bob map.
 - [Test strategy execution](../../_closed/test-strategy-execution/map.md) and [Assign leftover HTTP tests to specs](../../_closed/http-test-spec-mapping/map.md): closed on 2026-10-25. [Issue 20](../../issues/pending/20-drain-requires-migration-quarantine.md) holds what remains.
 - [Enforce the test-file-pairing guardrail](../../_closed/enforce-test-pairing/map.md): closed.
+- [What Chronicler could take from AgNesse and Tear](../../wayfinder-maps/agnesse-and-tear/map.md): opened on 2026-12-11 at the owner's request. Research on AgNesse (agent-written acceptance tests, a FitNesse fork) and Tear (deterministic model-based and property tests for concurrency bugs). Tear also touches the [state charts](state-charts.md) effort.
 - `tests/STRATEGY.md`: the test rules. `python build.py mutants`: the mutation command. [Mutation testing](../mutation-testing.md) holds its history and runs.
 
 ## Turning points

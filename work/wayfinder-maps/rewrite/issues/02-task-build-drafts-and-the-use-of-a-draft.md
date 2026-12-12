@@ -1,7 +1,7 @@
 # Build Drafts and the use of a Draft
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
