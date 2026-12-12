@@ -1,0 +1,11 @@
+{
+ "kind": "narration",
+ "description": "Calls of /home/node/.local/share/chronicler-evidence/prompt-evals/ticket-08/autoplay-p2/third/trial-1",
+ "source": "/home/node/.local/share/chronicler-evidence/prompt-evals/ticket-08/autoplay-p2/third/trial-1",
+ "source_commit": "9eac382e",
+ "source_commit_basis": "known: 100-Cycle Autoplay run played on main commit 9eac382e at reasoning effort low",
+ "made_by": "python scripts/eval/loop.py cases from-pack /home/node/.local/share/chronicler-evidence/prompt-evals/ticket-08/autoplay-p2/third/trial-1 --name narration-third-low --kinds narration --points 20 --source-commit 9eac382e --source-commit-basis 'known: 100-Cycle Autoplay run played on main commit 9eac382e at reasoning effort low'",
+ "name": "narration-third-low",
+ "cases": 20,
+ "labels_sha256": null
+}
