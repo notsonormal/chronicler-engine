@@ -5,7 +5,7 @@ the scorer and its results table, and the ``run``, ``score`` and ``cases`` comma
 The provider is a fake behind the real trial context, so the budget, the failure count,
 the limit of calls in flight and the cut-off rule work as they do in a trial. The case
 sets go to a temporary folder that stands in for ``scripts/eval/cases/``. The checkers
-are fake modules defined here; the real ones belong to prompt-evals ticket 07.
+are fake modules defined here.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import hashlib
 import io
 import json
 import shlex
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -36,6 +37,7 @@ import loop  # noqa: E402
 import provider  # noqa: E402
 import replay  # noqa: E402
 import scoring  # noqa: E402
+import token_use  # noqa: E402
 import trial_context  # noqa: E402
 import versions  # noqa: E402
 import workers  # noqa: E402
@@ -155,6 +157,8 @@ def run_args(cases, out, **overrides):
         "limit": None,
         "versions": None,
         "repeats": 2,
+        "max_tokens": None,
+        "kinds": None,
         "seed": 7,
         "trial": "t1",
         "out": str(out),
@@ -387,6 +391,182 @@ class FromPackTests(unittest.TestCase):
 
         self.assertEqual(case_builders.spread_evenly(calls, 3, skip=5), [5, 17, 29])
         self.assertEqual(case_builders.spread_evenly(calls[:4], 10), [0, 1, 2, 3])
+
+
+def write_engine_database(path, calls, story):
+    """The columns that ``trial.story_rows`` and ``case_builders.stored_calls_of`` read."""
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        "create table games (id integer primary key);"
+        "create table messages (id integer primary key, game_id integer, message_type text, kind text,"
+        " timestamp text, active_swipe_index integer);"
+        "create table message_swipes (id integer primary key, message_id integer, swipe_index integer, text text,"
+        " event_header text, impersonated integer, state text, maker text);"
+        "create table llm_messages (id integer primary key, agent_name text, backend_name text, model_name text,"
+        " system_prompt text, user_prompt text, raw_request_json text, raw_response_json text,"
+        " parsed_response text, error_message text, created_at text);"
+        "insert into games (id) values (1);"
+    )
+    for item in story:
+        conn.execute(
+            "insert into messages values (?, 1, ?, null, ?, 0)", (item["id"], item["message_type"], item["timestamp"])
+        )
+        conn.execute(
+            "insert into message_swipes (message_id, swipe_index, text, impersonated, state) values (?, 0, ?, ?, '{}')",
+            (item["id"], item["text"], int(item["impersonated"])),
+        )
+    for call in calls:
+        conn.execute("insert into llm_messages values (:id, :agent_name, :backend_name, :model_name, :system_prompt,"
+                     " :user_prompt, :raw_request_json, :raw_response_json, :parsed_response, :error_message, :created_at)", call)
+    conn.commit()
+    conn.close()
+
+
+class FromCallsTests(unittest.TestCase):
+    NARRATION = "The porter shrugs and points at the steps."
+    IMPERSONATED = "Julian climbs the steps and knocks twice."
+
+    def stored(self):
+        system = {"role": "system", "content": "Narrate."}
+        memory = [{"role": "system", "content": "Write the memory entries."}, {"role": "user", "content": "Messages 3 to 9"}]
+        failed_memory = pack_call(5, "memory", memory, "") | {"error_message": "the model spent its whole token budget"}
+        failed_memory["raw_request_json"] = json.dumps({"max_tokens": 2000, "messages": memory})
+        retried_memory = dict(failed_memory, id=6)
+        calls = [
+            pack_call(3, "narrator", [system, {"role": "user", "content": "Julian asks."}], self.NARRATION),
+            pack_call(4, "narrator", [{"role": "system", "content": "Write Julian's next message."}, {"role": "user", "content": self.NARRATION}], self.IMPERSONATED),
+            failed_memory,
+            retried_memory,
+            pack_call(7, "trigger", [system, {"role": "user", "content": "The bell rings."}], "A bell rings."),
+            pack_call(8, "options", [], "") | {"raw_request_json": ""},
+        ]
+        story = [entry(1, "The gate stands open.", "Narration"), entry(2, self.NARRATION, "Narration"), entry(9, self.IMPERSONATED, "Input", True)]
+        return calls, story
+
+    def test_a_database_gives_one_case_per_distinct_request_with_its_kind_failed_calls_included(self):
+        calls, story = self.stored()
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "eval08_third.db"
+            write_engine_database(database, calls, story)
+
+            cases = case_builders.build_from_calls([database])
+
+        by_id = {case["case_id"]: case for case in cases}
+        self.assertEqual(
+            sorted(by_id),
+            ["event-narration-eval08_third-7", "impersonate-eval08_third-4", "memory-eval08_third-5", "narration-eval08_third-3"],
+        )
+        memory = by_id["memory-eval08_third-5"]
+        self.assertEqual((memory["max_tokens"], memory["role"], memory["source_call_id"]), (2000, "memory", 5))
+        self.assertEqual(memory["messages"][1], {"role": "user", "content": "Messages 3 to 9"})
+
+    def test_named_kinds_keep_only_those_and_an_unknown_kind_is_refused(self):
+        calls, _ = self.stored()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "third" / "trial-1" / "calls.jsonl"
+            path.parent.mkdir(parents=True)
+            path.write_text("".join(json.dumps(call) + "\n" for call in calls), encoding="utf-8")
+
+            cases = case_builders.build_from_calls([path], ("memory", "event-narration"))
+            with self.assertRaises(case_sets.CaseSetError):
+                case_builders.build_from_calls([path], ("dialogue",))
+
+        self.assertEqual([case["kind"] for case in cases], ["memory", "event-narration"])
+        self.assertTrue(cases[0]["case_id"].endswith("-5"))
+
+    def test_the_command_writes_a_set_named_by_the_kinds_it_holds(self):
+        use_cases_root(self)
+        calls, story = self.stored()
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "second.db"
+            write_engine_database(database, calls, story)
+            args = argparse.Namespace(
+                sources=[str(database)], name="stored", source_commit="cab4ef0d", source_commit_basis="test",
+                kinds="memory,narration", description=None,
+            )
+
+            with quiet():
+                loop.cmd_cases_from_calls(args)
+
+        case_set = case_sets.load_case_set("stored")
+        self.assertEqual(case_set.meta["kind"], "memory+narration")
+        self.assertEqual(len(case_set.cases), 2)
+
+
+def usage_response(text, reasoning, completion, finish="stop"):
+    response = chat_response(text, cost=0.001, finish=finish, reasoning=reasoning)
+    response["usage"]["completion_tokens"] = completion
+    return response
+
+
+class TokenUseTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        FakeSettings(self, self.directory.name)
+        use_cases_root(self)
+        make_set("mixed", [quantifier_case("c01", "stays"), narration_case("n01") | {"max_tokens": 2000}])
+        self.out = Path(self.directory.name) / "trial"
+
+    def test_the_trial_sends_the_replaced_max_tokens_and_records_it(self):
+        fake = AnsweringProvider(quantifier_answer)
+
+        with quiet():
+            loop.cmd_run(run_args("mixed", self.out, max_tokens=16000), make_ctx=context_maker(fake))
+
+        self.assertEqual({payload["max_tokens"] for payload in fake.payloads}, {16000})
+        trial = json.loads((self.out / replay.TRIAL_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(trial["max_tokens_replaced_by"], 16000)
+
+    def test_the_report_gives_each_kind_its_reasoning_answers_and_the_answers_over_the_stored_max_tokens(self):
+        spent = {"c01": iter([(300, 340), (500, 560), (100, 130)]), "n01": iter([(1900, 2400), (40, 240), (40, 240)])}
+
+        def answer(payload):
+            case_id = "n01" if "Julian asks" in payload["messages"][-1]["content"] else "c01"
+            reasoning, completion = next(spent[case_id])
+            return usage_response(STAY_ANSWER, reasoning, completion)
+
+        with quiet():
+            loop.cmd_run(run_args("mixed", self.out, repeats=3, max_tokens=16000, workers=1), make_ctx=context_maker(AnsweringProvider(answer)))
+        replay.append_jsonl(self.out / replay.OUTPUTS_FILE, {"id": "n01|base|r4", "case_id": "n01", "invalid": replay.PROVIDER_ERROR})
+        lines = []
+
+        uses = loop.cmd_tokens(argparse.Namespace(folder=str(self.out)), out=lines.append)
+
+        by_kind = {use.kind: use for use in uses}
+        quantifier, narration = by_kind["quantifier"], by_kind["narration"]
+        self.assertEqual((quantifier.requests, quantifier.answers), (1, 3))
+        self.assertEqual((quantifier.reasoning_median, quantifier.reasoning_p90, quantifier.largest_reasoning), (300, 500, 500))
+        self.assertEqual((quantifier.largest_answer, quantifier.largest_completion, quantifier.over_stored_max_tokens), (60, 560, 0))
+        self.assertEqual((narration.answers, narration.largest_reasoning, narration.largest_answer), (3, 1900, 500))
+        self.assertEqual((narration.stored_max_tokens, narration.over_stored_max_tokens), ((2000,), 1))
+        self.assertIn("max_tokens sent 16000, reasoning effort none", lines[0])
+        self.assertEqual(len(lines), 4)
+
+    def test_named_kinds_replay_only_the_cases_of_those_kinds(self):
+        fake = AnsweringProvider(quantifier_answer)
+
+        with quiet():
+            loop.cmd_run(run_args("mixed", self.out, kinds="narration", repeats=5), make_ctx=context_maker(fake))
+
+        self.assertEqual({row["case_id"] for row in replay.read_outputs(self.out)}, {"n01"})
+        self.assertEqual(len(fake.payloads), 5)
+
+    def test_the_report_refuses_a_case_set_changed_after_the_trial_started(self):
+        with quiet():
+            loop.cmd_run(run_args("mixed", self.out, repeats=1), make_ctx=context_maker(AnsweringProvider(quantifier_answer)))
+        set_path = case_sets.CASES_ROOT / "mixed" / case_sets.SET_FILE
+        meta = json.loads(set_path.read_text(encoding="utf-8"))
+        set_path.write_text(json.dumps({**meta, "description": "changed"}, indent=1), encoding="utf-8")
+
+        with self.assertRaises(scoring.ScoreRefused) as caught:
+            loop.cmd_tokens(argparse.Namespace(folder=str(self.out)))
+
+        self.assertIn("changed after the trial started", str(caught.exception))
+
+    def test_the_ninetieth_percentile_is_the_nearest_rank(self):
+        self.assertEqual(token_use.nearest_rank(list(range(1, 11)), 0.9), 9)
+        self.assertEqual(token_use.nearest_rank([7], 0.9), 7)
 
 
 class JobTests(unittest.TestCase):

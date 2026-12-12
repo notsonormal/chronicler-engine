@@ -25,7 +25,6 @@ pub fn history_reserve_tokens(max_context_tokens: u32) -> usize {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TokenBudget {
     pub max_context_tokens: u32,
-    /// The Connection's size of the history. The room in the window can be smaller.
     pub max_history_tokens: u32,
     pub max_tokens: u32,
 }
@@ -88,7 +87,10 @@ pub const CHARS_PER_TOKEN: usize = 4;
 /// Keeps each writer call of a large history cut far inside any context window.
 pub const MEMORY_WRITER_CALL_TOKENS: usize = 4_000;
 
-pub const MEMORY_WRITER_ANSWER_TOKENS: u32 = 2_000;
+/// Reasoning counts against it: at reasoning effort low the largest writer completion that
+/// finished was 11,759 tokens (10,736 of them reasoning), and that plus 25 %, rounded up to a
+/// multiple of 1,024, is this value.
+pub const MEMORY_WRITER_MAX_TOKENS: u32 = 15_360;
 
 /// Longer than the Persona Inputs of the trials, and far under a quarter of the history space,
 /// so the write ahead does not plan a cut on every turn.
@@ -96,4 +98,8 @@ pub const STAND_IN_INPUT_TOKENS: usize = 300;
 
 pub fn estimate_tokens(text: &str) -> usize {
     text.chars().count().div_ceil(CHARS_PER_TOKEN)
+}
+
+pub fn message_tokens(text: &str) -> usize {
+    estimate_tokens(text) + MESSAGE_OVERHEAD_TOKENS
 }

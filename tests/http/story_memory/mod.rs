@@ -4,8 +4,7 @@ use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
 use axum::http::StatusCode;
 use chronicler_engine::application::prompting::token_budget::{
-    estimate_tokens, MESSAGE_OVERHEAD_TOKENS, MEMORY_WRITER_ANSWER_TOKENS,
-    MEMORY_WRITER_CALL_TOKENS,
+    estimate_tokens, MESSAGE_OVERHEAD_TOKENS, MEMORY_WRITER_MAX_TOKENS, MEMORY_WRITER_CALL_TOKENS,
 };
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
@@ -172,8 +171,8 @@ impl StoryApp {
     }
 }
 
-/// One read of the story. A test that looks at many Messages of a long story reads it once:
-/// each read of a story of 2,000 Messages takes a large part of a second.
+/// One read of the story: each read of a story of 2,000 Messages takes a large part of a
+/// second, so a test that looks at many Messages reads it once.
 struct StoryRead {
     messages: Vec<Message>,
 }
@@ -470,7 +469,7 @@ async fn test_a_later_cut_gives_the_writer_the_last_entry_and_only_the_uncovered
 #[tokio::test]
 async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_names_the_game() {
     const CEILING: u32 = 700;
-    const { assert!(CEILING < MEMORY_WRITER_ANSWER_TOKENS) };
+    const { assert!(CEILING < MEMORY_WRITER_MAX_TOKENS) };
     let model = Arc::new(
         ScriptedModel::new()
             .story_memory(scene(FIRST_ENTRY))
@@ -494,12 +493,41 @@ async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_n
 
     assert_eq!(
         capped.settings.max_tokens, CEILING,
-        "the writer call asks for the ceiling, not the answer size of a writer call"
+        "the writer call asks for the ceiling, not the response length of a writer call"
     );
     assert_eq!(
         capped.settings.game,
         Some(story.game),
         "the writer call names the Game, so the provider keeps one session for it"
+    );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.27
+#[tokio::test]
+async fn test_a_writer_call_under_no_ceiling_asks_for_the_whole_response_length_of_a_writer_call() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("You look around."),
+    );
+    let connection = LlmConnection {
+        max_history_tokens: ONE_CUT.history,
+        ..story_connection(Some(ONE_CUT.window))
+    };
+    let (app, state, storage, game) = padded_story_app_over(
+        Arc::clone(&model),
+        connection,
+        TestDataBuilder::default_test().build(),
+        empty_sqlite_storage(),
+        ONE_CUT.padding,
+    );
+    let story = StoryApp::of(model, app, state, storage, game);
+
+    let writer = of_role(&story.calls_of_action("look").await, Role::StoryMemory);
+
+    assert_eq!(
+        writer.settings.max_tokens, MEMORY_WRITER_MAX_TOKENS,
+        "no ceiling and a wide window leave the writer the whole response length of a writer call"
     );
 }
 
@@ -768,7 +796,6 @@ async fn test_a_writer_call_that_fails_once_is_tried_again() {
     );
 }
 
-/// Gives the ids the writer calls missed.
 fn assert_the_job_goes_on(story: &StoryApp, calls: &[ModelCall], narration: &str) -> Vec<u64> {
     assert_eq!(
         roles(calls),

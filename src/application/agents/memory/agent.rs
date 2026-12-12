@@ -7,6 +7,7 @@ use crate::application::agents::memory::prompt::StoryMemoryPrompt;
 use crate::application::agents::trait_def::BeforeNarrationAgent;
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::ports::llm_provider::AGENT_STORY_MEMORY;
+use crate::application::prompting::token_budget::{message_tokens, TokenBudget};
 use crate::domain::model::agent::StoryMemoryHookInput;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::memory_entry::MemoryEntry;
@@ -33,8 +34,14 @@ impl BeforeNarrationAgent for StoryMemoryWriter {
         &self,
         input: &StoryMemoryHookInput,
         call: &CallSettings,
+        budget: TokenBudget,
     ) -> Result<Vec<MemoryEntry>, EngineError> {
         let (system_prompt, user_prompt) = StoryMemoryPrompt::new(input).build();
+        let call = CallSettings {
+            max_tokens: budget
+                .response_tokens(message_tokens(&system_prompt), message_tokens(&user_prompt))?,
+            ..call.clone()
+        };
         let prompt = PromptPart::system_and_user(system_prompt, user_prompt);
         let answer = MemoryEntriesAnswer::new(input);
         tracing::info!(
@@ -44,7 +51,7 @@ impl BeforeNarrationAgent for StoryMemoryWriter {
             input.newest()
         );
         self.recorder
-            .complete_and_read(AGENT_STORY_MEMORY, &prompt, call, |result| {
+            .complete_and_read(AGENT_STORY_MEMORY, &prompt, &call, |result| {
                 answer.read(result)
             })
     }

@@ -1,9 +1,16 @@
-"""The builders of the cases of a case set: from a reading pack of ``scripts/trial.py``, and
-from the labelled Quantifier cases of issue 73.
+"""The builders of the cases of a case set: from a reading pack of ``scripts/trial.py``, from
+the labelled Quantifier cases of issue 73, and from stored calls of any kind.
+
+A case set of stored calls is made from the ``llm_messages`` table of an engine database,
+read-only, or from the ``calls.jsonl`` of a pack whose run stopped before its pack was
+written. It keeps each distinct request once, failed calls included, so a trial can
+measure the token use of the calls that failed::
+
+    python scripts/eval/loop.py cases from-calls db/eval08_third.db <pack>/calls.jsonl \\
+        --name <set name> --source-commit <commit> [--kinds memory,event-narration]
 
 A Narration or Impersonate case set is made from a pack, read with that script's own
-pack code. This is the command for the case sets of the Autoplay runs that wait for
-issue 78::
+pack code::
 
     python scripts/eval/loop.py cases from-pack <pack folder> --name <set name> \\
         --source-commit <commit the Autoplay run played> [--kinds narration,impersonate] \\
@@ -16,6 +23,7 @@ issue 78::
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -30,6 +38,7 @@ import trial  # noqa: E402
 
 PERSONAS = EVAL_DIR.parents[1] / "data/personas"
 PACK_CASE_KINDS = ("narration", "impersonate")
+CALL_CASE_KINDS = tuple(trial.CALL_KINDS)
 DEFAULT_SKIP = 5
 
 
@@ -111,6 +120,69 @@ def story_case(pack, call, persona, story_name):
             "previous": [{"kind": message_kind(entry), "text": entry["text"]} for entry in previous],
         },
     }
+
+
+def stored_calls_of_database(path):
+    """The Narrator records ``narrator`` for a Narration and an Impersonate Input alike, so the
+    story of every Game of the database comes along for ``trial.call_kind``."""
+    conn = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
+    try:
+        calls = trial.rows(conn, "select * from llm_messages order by id")
+        story = [
+            entry
+            for game in trial.rows(conn, "select id from games order by id")
+            for entry in trial.story_rows(conn, game["id"])
+        ]
+    finally:
+        conn.close()
+    return calls, story
+
+
+def stored_calls_of(path):
+    path = Path(path)
+    if path.suffix == ".jsonl":
+        return read_jsonl(path), [], "/".join(path.resolve().parts[-4:-1])
+    calls, story = stored_calls_of_database(path)
+    return calls, story, path.stem
+
+
+def stored_call_case(call, kind, source_label):
+    request = json.loads(call["raw_request_json"])
+    return {
+        "case_id": f"{kind}-{source_label}-{call['id']}",
+        "kind": kind,
+        "role": call["agent_name"],
+        "story": source_label,
+        "source_call_id": call["id"],
+        "max_tokens": request.get("max_tokens"),
+        "messages": [{"role": m["role"], "content": m["content"]} for m in request["messages"]],
+    }
+
+
+def build_from_calls(sources, kinds=CALL_CASE_KINDS):
+    unknown = set(kinds) - set(CALL_CASE_KINDS)
+    if unknown:
+        raise CaseSetError(f"stored calls give only {CALL_CASE_KINDS} cases, not {sorted(unknown)}")
+    cases, seen = [], set()
+    for source in sources:
+        calls, story, label = stored_calls_of(source)
+        for call in calls:
+            if not call.get("raw_request_json"):
+                continue
+            try:
+                trial.read_prompts(call)
+            except trial.TrialError as error:
+                raise CaseSetError(f"{source}: {error}") from error
+            kind = trial.call_kind(call, story)
+            if kind not in kinds:
+                continue
+            case = stored_call_case(call, kind, label)
+            request_key = json.dumps([case["max_tokens"], case["messages"]], sort_keys=True)
+            if request_key in seen:
+                continue
+            seen.add(request_key)
+            cases.append(case)
+    return cases
 
 
 def build_from_pack(pack_folder, kinds=PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):

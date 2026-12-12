@@ -566,3 +566,19 @@ And the "Quantifier Prompts" section shows the name of the Quantifier preset
 And the "Impersonate Prompts" section shows the name of the Impersonate preset
 And the "Options Prompts" section shows the name of the Options preset
 ```
+
+### A preset with no response length
+
+A preset that sets no response length leaves its call to ask for the default of the preset type.
+
+#### Scenario 21.48: A call whose preset sets no response length asks for the default of its preset type
+
+```gherkin
+Given a Game whose System, Quantifier and Options presets set no response length
+And Connections with no ceiling, whose context windows leave room for the defaults
+When the client POST /action with command="look"
+And the client POST /action with command="/options"
+Then the Narrator call carries the default response length of the System preset type
+And the Quantifier call carries the default response length of the Quantifier preset type
+And the Options call carries the default response length of the Options preset type
+```

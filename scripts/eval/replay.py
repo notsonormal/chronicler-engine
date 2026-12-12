@@ -57,7 +57,9 @@ def job_id(case_id, version, repeat):
     return f"{case_id}|{version}|r{repeat}"
 
 
-def build_jobs(case_set, versions, repeats, seed=DEFAULT_SEED):
+def build_jobs(case_set, versions, repeats, seed=DEFAULT_SEED, max_tokens=None):
+    """A trial with ``max_tokens`` measures how many tokens a kind of call uses when nothing
+    cuts it off."""
     jobs = []
     for case in case_set.cases:
         for version in versions:
@@ -70,7 +72,7 @@ def build_jobs(case_set, versions, repeats, seed=DEFAULT_SEED):
                         "version": version.name,
                         "repeat": repeat,
                         "role": case["role"],
-                        "max_tokens": case["max_tokens"],
+                        "max_tokens": max_tokens or case["max_tokens"],
                         "messages": messages,
                     }
                 )
@@ -129,8 +131,7 @@ def failed_at_provider(row):
 
 
 def drop_failed_provider_rows(path):
-    """It rewrites the file at ``path`` without the rows of failed provider calls, so that they are sent
-    again, and returns the rows that stay."""
+    """The rows of failed provider calls go, so that the next replay sends them again."""
     rows = read_jsonl_if_present(path)
     kept = [row for row in rows if not failed_at_provider(row)]
     if len(kept) != len(rows):
