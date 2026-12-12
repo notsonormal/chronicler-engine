@@ -1,4 +1,5 @@
-"""Text rules the script checkers share: quoted speech, word runs shared with another text, sentences.
+"""Text rules the script checkers share: quoted speech, word runs shared with another text, sentences, and
+whether a judge's quote is in a text.
 
 The stop list and the shared-run rule are ticket 01's (prompt-evals, `reading/count.py`), unchanged, so the
 counts here match the counts in failure-modes.md and the parroting trial.
@@ -79,3 +80,22 @@ def ends_on_question(text: str) -> bool:
         and not re.search(r"[.!?]\s", tail)
     )
     return quoted_end.endswith("?") and is_tag
+
+
+_QUOTE_MARKS = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2014": "-", "\u2013": "-"})
+_ELLIPSIS = re.compile(r"\.\.\.|\u2026|\[\.\.\.\]")
+_FRAGMENT_EDGE = " \t\n\"'.,;:!?-()[]"
+_SHORTEST_FRAGMENT = 3
+
+
+def _normalized(text: str) -> str:
+    return " ".join(text.translate(_QUOTE_MARKS).lower().split())
+
+
+def quote_is_in(quote: str, texts: list[str]) -> bool:
+    """Every part of the quote between ellipses is in one of the texts, up to case, curly quote marks, dashes and
+    spaces. An empty quote is in no text."""
+    haystacks = [_normalized(text) for text in texts if text]
+    fragments = [_normalized(part).strip(_FRAGMENT_EDGE) for part in _ELLIPSIS.split(quote or "")]
+    fragments = [fragment for fragment in fragments if len(fragment) >= _SHORTEST_FRAGMENT]
+    return bool(fragments) and all(any(fragment in haystack for haystack in haystacks) for fragment in fragments)

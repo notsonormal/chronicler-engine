@@ -143,7 +143,7 @@ class CheckerContractTests(unittest.TestCase):
     def test_an_llm_checker_asks_its_named_judge_by_default(self):
         for name in LLM_FAULT_CRITERIA + ("wrong_tense",):
             module = importlib.import_module(f"checkers.{name}")
-            ctx = FakeContext([reply('{"fault": false, "tense": "past", "evidence": ""}')])
+            ctx = FakeContext([reply('{"fault": false, "tense": "past", "quote": ""}')])
             module.check(item_for(module, "Some answer."), ctx)
             with self.subTest(name=name):
                 self.assertEqual(ctx.chat_calls[0]["model"], module.JUDGE.name)
@@ -161,7 +161,23 @@ class CheckerContractTests(unittest.TestCase):
             with self.subTest(name=name):
                 rubric = FakeContext().rubric(name)
                 self.assertIn("Fault when:", rubric)
-                self.assertIn('"evidence"', rubric)
+                self.assertIn('"quote"', rubric)
+                self.assertIn("Do not flag them here", rubric)
+
+    def test_the_other_judges_list_is_built_from_the_definitions_file(self):
+        narration = _llm_judge.rubric_prompt(FakeContext(), "garbled_sentence")
+        impersonate = _llm_judge.rubric_prompt(FakeContext(), "false_reference")
+        self.assertNotIn(_llm_judge.OTHER_JUDGES, narration)
+        self.assertIn("- Wrong tense.\n", narration)
+        self.assertNotIn("- Wrong tense.\n", impersonate)
+        self.assertNotIn("- Garbled sentence:", narration)
+        self.assertNotIn("- Garbled sentence:", impersonate)
+        self.assertIn("- Skips ahead:", narration)
+        self.assertNotIn("- Skips ahead:", impersonate)
+        self.assertIn("- Opens by repeating the last line:", impersonate)
+        self.assertNotIn("- Opens by repeating the last line:", narration)
+        self.assertIn("- Wrong person.", impersonate)
+        self.assertNotIn(_llm_judge.OTHER_JUDGES, _llm_judge.rubric_prompt(FakeContext(), "wrong_tense"))
 
 
 class StoryTextTests(unittest.TestCase):
@@ -258,6 +274,16 @@ class WrongPersonTests(unittest.TestCase):
         self.assertEqual(verdict["invalid"], "jev_no_answer")
 
 
+class QuoteIsInTests(unittest.TestCase):
+    def test_a_quote_matches_up_to_case_curly_marks_dashes_spaces_and_ellipses(self):
+        text = 'He said \u201cno\u201d \u2014 twice.\n\nThen   he left the room.'
+        self.assertTrue(_story_text.quote_is_in('he said "no" - twice', [text]))
+        self.assertTrue(_story_text.quote_is_in("He said ... he left the room", [text]))
+        self.assertFalse(_story_text.quote_is_in("He said ... she left", [text]))
+        self.assertFalse(_story_text.quote_is_in("", [text]))
+        self.assertFalse(_story_text.quote_is_in("...", [text]))
+
+
 class LlmJudgeTests(unittest.TestCase):
     def story(self):
         return [
@@ -283,31 +309,96 @@ class LlmJudgeTests(unittest.TestCase):
         self.assertNotIn("I sit down.", alone)
         self.assertIn("The answer.", alone)
 
+    def test_answer_alone_shows_no_earlier_message_and_so_drops_an_earlier_quote(self):
+        item = narration_item("The answer.", previous=self.story())
+        self.assertEqual(_llm_judge.shown_messages(item, _llm_judge.ANSWER_ALONE), [])
+        self.assertEqual(_llm_judge.shown_messages(item, None), item["previous"])
+        self.assertEqual(_llm_judge.shown_messages(item, 2), item["previous"][-2:])
+        answer = {"fault": True, "quote": "The answer.", "earlier_quote": "FIRST message"}
+        self.assertEqual(_llm_judge.unquoted_flag(answer, item, _llm_judge.ANSWER_ALONE), "its earlier quote is not in the story")
+        self.assertIsNone(_llm_judge.unquoted_flag(answer, item, None))
+
     def test_read_judge_answer_takes_the_last_json_object(self):
-        text = 'Maybe {"fault": true} at first.\nThen: {"fault": false, "evidence": ""}'
-        self.assertEqual(_llm_judge.read_judge_answer(text), {"fault": False, "evidence": ""})
+        text = 'Maybe {"fault": true} at first.\nThen: {"fault": false, "quote": ""}'
+        self.assertEqual(_llm_judge.read_judge_answer(text), {"fault": False, "quote": ""})
         self.assertIsNone(_llm_judge.read_judge_answer("no object here"))
 
     def test_every_llm_fault_checker_maps_the_judge_answer_to_the_verdict(self):
         for name in LLM_FAULT_CRITERIA:
             module = importlib.import_module(f"checkers.{name}")
             with self.subTest(name=name):
-                ctx = FakeContext([reply('Reasoning.\n{"fault": true, "evidence": "the words"}')])
-                verdict = module.check(item_for(module, "Some answer."), ctx)
+                ctx = FakeContext([reply('Reasoning.\n{"fault": true, "quote": "the words"}')])
+                verdict = module.check(item_for(module, "Some answer with the words in it."), ctx)
                 self.assertTrue(verdict["fault"])
                 self.assertIsNone(verdict["invalid"])
                 self.assertIn("the words", verdict["detail"])
                 self.assertEqual(ctx.chat_calls[0]["reasoning_effort"], "low")
-                self.assertIn("Some answer.", ctx.chat_calls[0]["messages"][0]["content"])
+                self.assertIn("Some answer with the words in it.", ctx.chat_calls[0]["messages"][0]["content"])
+
+    def long_story(self):
+        fillers = [{"kind": "narration", "text": f"Filler message {n}."} for n in range(6)]
+        return self.story() + fillers
 
     def test_only_logic_error_and_false_reference_see_the_whole_story(self):
         for name in LLM_FAULT_CRITERIA:
             module = importlib.import_module(f"checkers.{name}")
-            ctx = FakeContext([reply('{"fault": false, "evidence": ""}')])
-            module.check(item_for(module, "Some answer.", previous=self.story()), ctx)
+            ctx = FakeContext([reply('{"fault": false, "quote": ""}')])
+            module.check(item_for(module, "Some answer.", previous=self.long_story()), ctx)
             with self.subTest(name=name):
                 sees_first = "FIRST" in ctx.chat_calls[0]["messages"][0]["content"]
                 self.assertEqual(sees_first, name in {"logic_or_continuity_error", "false_reference"})
+
+    def test_the_mystery_and_persona_judges_see_the_last_six_messages_and_the_others_two(self):
+        window = {name: 2 for name in LLM_FAULT_CRITERIA}
+        window.update(tells_the_whole_mystery=6, writes_julian=6, writes_past_julian=6)
+        for name, shown in window.items():
+            if name in {"logic_or_continuity_error", "false_reference"}:
+                continue
+            module = importlib.import_module(f"checkers.{name}")
+            ctx = FakeContext([reply('{"fault": false, "quote": ""}')])
+            module.check(item_for(module, "Some answer.", previous=self.long_story()), ctx)
+            content = ctx.chat_calls[0]["messages"][0]["content"]
+            with self.subTest(name=name):
+                self.assertIn(f"Filler message {6 - shown}.", content)
+                self.assertNotIn(f"Filler message {5 - shown}.", content)
+
+    def test_a_flag_whose_quote_is_not_in_the_answer_is_dropped_as_a_missing_verdict(self):
+        cases = {
+            '{"fault": true, "quote": "words the answer never had"}': "quote_not_in_text",
+            '{"fault": true, "quote": ""}': "quote_not_in_text",
+            '{"fault": true, "quote": "\u201cHalf a day\u2019s drive,\u201d she said"}': None,
+            '{"fault": true, "quote": "Half a day ... she said"}': None,
+            '{"fault": false, "quote": ""}': None,
+        }
+        for answer, invalid in cases.items():
+            with self.subTest(answer=answer):
+                verdict = importlib.import_module("checkers.garbled_sentence").check(
+                    narration_item('"Half a day\'s drive," she said.'), FakeContext([reply(answer)])
+                )
+                self.assertEqual(verdict["invalid"], invalid)
+                self.assertEqual(verdict["fault"] is None, invalid is not None)
+
+    def test_an_earlier_quote_must_be_in_the_story_or_the_answer(self):
+        item = narration_item("It was a full day's drive.", previous=self.story())
+        cases = {"FIRST message of the story": None, "It was a full": None, "a line nobody wrote": "quote_not_in_text"}
+        for earlier, invalid in cases.items():
+            with self.subTest(earlier=earlier):
+                answer = '{"fault": true, "quote": "a full day\'s drive", "earlier_quote": "%s"}' % earlier
+                verdict = importlib.import_module("checkers.logic_or_continuity_error").check(item, FakeContext([reply(answer)]))
+                self.assertEqual(verdict["invalid"], invalid)
+
+    def test_an_unescaped_double_quote_inside_a_quote_is_still_read(self):
+        text = 'Thinking.\n{"fault": true, "quote": "he said "no" twice", "earlier_quote": "Half a day\'s drive"}'
+        self.assertEqual(
+            _llm_judge.read_judge_answer(text),
+            {"fault": True, "quote": 'he said "no" twice', "earlier_quote": "Half a day's drive"},
+        )
+
+    def test_a_narration_with_no_input_says_so_in_the_input_block(self):
+        item = narration_item("The bell rang.", input_text=None)
+        content = _llm_judge.render_story_context(item, 2)
+        self.assertIn("<input>", content)
+        self.assertIn(_llm_judge.NO_INPUT, content)
 
     def test_a_cut_off_answer_reaches_the_scoring_as_cut_off(self):
         checker = importlib.import_module("checkers.garbled_sentence")
@@ -329,7 +420,7 @@ class LlmJudgeTests(unittest.TestCase):
                 self.assertEqual(verdict["invalid"], invalid)
 
     def test_the_model_can_be_chosen_per_call(self):
-        ctx = FakeContext([reply('{"fault": false, "evidence": ""}')])
+        ctx = FakeContext([reply('{"fault": false, "quote": ""}')])
         importlib.import_module("checkers.skips_ahead").check(narration_item("Text."), ctx, model="hy4-flash")
         self.assertEqual(ctx.chat_calls[0]["model"], "hy4-flash")
 
@@ -369,10 +460,18 @@ class ParrotingTests(unittest.TestCase):
         expected = {(1, "novel"): True, (2, "novel"): True, (2, "interactive_fiction"): False, (3, "novel"): False}
         for (kind, mode), fault in expected.items():
             with self.subTest(kind=kind, narrator_mode=mode):
-                ctx = FakeContext([reply(f'{{"kind": {kind}, "evidence": "good boots"}}')])
+                ctx = FakeContext([reply(f'{{"kind": {kind}, "quote": "Good boots"}}')])
                 verdict = parroting.check(narration_item(answer, narrator_mode=mode, input_text=self.input_text), ctx)
                 self.assertEqual(verdict["fault"], fault)
                 self.assertIn('"good boots no"', ctx.chat_calls[0]["messages"][0]["content"])
+
+    def test_a_parroting_flag_whose_quote_is_not_in_the_answer_is_dropped(self):
+        answer = '"Good boots, no first name," she said.'
+        ctx = FakeContext([reply('{"kind": 1, "quote": "nineteen years back"}')])
+        verdict = parroting.check(narration_item(answer, input_text=self.input_text), ctx)
+        self.assertIsNone(verdict["fault"])
+        self.assertEqual(verdict["invalid"], "quote_not_in_text")
+        self.assertIn("kind 1 dropped, its quote is not in the answer", verdict["detail"])
 
     def test_a_kind_outside_zero_to_three_is_a_missing_verdict(self):
         answer = '"Good boots, no first name," she said.'
@@ -385,7 +484,7 @@ class OpensByRepeatingTests(unittest.TestCase):
     def test_the_detail_records_the_first_sentence_runs_beside_the_judge_verdict(self):
         previous = [{"kind": "narration", "text": '"Honest, not clever. And don\'t step on her grief," Carla said.'}]
         item = impersonate_item('"Honest, not clever. Don\'t step on her grief." He nodded.', previous=previous)
-        verdict = opens_by_repeating_the_last_line.check(item, FakeContext([reply('{"fault": true, "evidence": "x"}')]))
+        verdict = opens_by_repeating_the_last_line.check(item, FakeContext([reply('{"fault": true, "quote": "Honest, not clever."}')]))
         self.assertTrue(verdict["fault"])
         self.assertIn("script: ", verdict["detail"])
         self.assertIn("honest not clever", verdict["detail"])
@@ -451,7 +550,7 @@ def stored_case(case_id, kind, answer_input):
 
 
 class StoryProvider:
-    JUDGE_ANSWER = '{"fault": false, "tense": "past", "kind": 0, "evidence": "none"}'
+    JUDGE_ANSWER = '{"fault": false, "tense": "past", "kind": 0, "quote": ""}'
 
     def __init__(self):
         self.jev_payloads = []

@@ -1,0 +1,90 @@
+{
+ "kind": "judge-reference",
+ "description": "The reference labels of prompt-evals ticket 07 (judge-opus first run and step 2, ticket 02 tense labels, the parroting trial's labels) and its planted faults, as a frozen set split into a tuning and a held-out half before any rubric change (ticket 13).",
+ "source": "/home/node/.local/share/chronicler-evidence/prompt-evals/ticket-07",
+ "source_commit": "34a4d848",
+ "source_commit_basis": "the commit that merged prompt-evals ticket 07: its checkers and rubrics gave the cheap-judge verdicts that chose what step 2 read. The outputs come from the runs of ticket 01, issue 73, ticket 02 and the parroting trial, whose own records name their commits.",
+ "made_by": "python scripts/eval/loop.py cases from-ticket07-reference /home/node/.local/share/chronicler-evidence/prompt-evals/ticket-07 --name judge-reference-ticket07 --seed 2026121213 --source-commit 34a4d848 --source-commit-basis 'the commit that merged prompt-evals ticket 07: its checkers and rubrics gave the cheap-judge verdicts that chose what step 2 read. The outputs come from the runs of ticket 01, issue 73, ticket 02 and the parroting trial, whose own records name their commits.' --description 'The reference labels of prompt-evals ticket 07 (judge-opus first run and step 2, ticket 02 tense labels, the parroting trial'\"'\"'s labels) and its planted faults, as a frozen set split into a tuning and a held-out half before any rubric change (ticket 13).'",
+ "name": "judge-reference-ticket07",
+ "cases": 723,
+ "labels_sha256": "a1558d3caef5b430d3e3e8bafa462515f4da6aef56c0250daa1f11369f42a6e2",
+ "reference": {
+  "split": {
+   "seed": 2026121213,
+   "rule": "per criterion, labels grouped by reader, stratum and fault; each group shuffled and dealt to the halves in turn (reference_labels.assign_halves)"
+  },
+  "readers": {
+   "opus-first-run": "judge-opus, first run of prompt-evals ticket 07: saw at most the last 6 earlier Messages",
+   "opus-whole-story": "judge-opus, step 2 of prompt-evals ticket 07: saw the whole earlier story when the criterion needs it",
+   "ticket-02": "the frozen tense labels of prompt-evals ticket 02",
+   "parroting-trial": "judge-opus, the parroting trial: every Narration of that trial",
+   "planted": "a fault planted on purpose into an unchanged copy (prompt-evals ticket 07, build_planted.py)"
+  },
+  "criteria": {
+   "skips_ahead": {
+    "misses_estimable": true,
+    "note": "every one of the 33 outputs a cheap judge flagged is labelled; the 250 both call clean are represented by the 67 first-run labels among them (each stands for 3.73)"
+   },
+   "logic_or_continuity_error": {
+    "misses_estimable": false,
+    "note": "only the 45 step 2 labels, which saw the whole story and cover only outputs a cheap judge flagged; 238 of 283 outputs have no whole-story label"
+   },
+   "garbled_sentence": {
+    "misses_estimable": true,
+    "note": "every one of the 15 outputs a cheap judge flagged is labelled; the 268 both call clean are represented by the 69 first-run labels among them (each stands for 3.88)"
+   },
+   "tells_the_whole_mystery": {
+    "misses_estimable": true,
+    "note": "every one of the 15 outputs a cheap judge flagged is labelled; the 268 both call clean are represented by the 70 first-run labels among them (each stands for 3.83)"
+   },
+   "writes_julian": {
+    "misses_estimable": true,
+    "note": "every one of the 1 outputs a cheap judge flagged is labelled; the 282 both call clean are represented by the 75 first-run labels among them (each stands for 3.76); the labels (Opus and planted) follow the wording before the owner's 2026-12-12 change, so an agreement row for this criterion is not a measure of the new rubric"
+   },
+   "parroting": {
+    "misses_estimable": true,
+    "note": "step 2 did not read this criterion; each label stands for itself: the 75 first-run labels and every Narration of the parroting trial"
+   },
+   "wrong_tense": {
+    "misses_estimable": true,
+    "note": "step 2 did not read this criterion; each label stands for itself: the 75 first-run labels and ticket 02's tense cases"
+   },
+   "opens_by_repeating_the_last_line": {
+    "misses_estimable": true,
+    "note": "every one of the 53 outputs a cheap judge flagged is labelled; the 67 both call clean are represented by the 29 first-run labels among them (each stands for 2.31)"
+   },
+   "false_reference": {
+    "misses_estimable": false,
+    "note": "only the 27 step 2 labels, which saw the whole story and cover only outputs a cheap judge flagged; 93 of 120 outputs have no whole-story label; the labels (Opus and planted) follow the wording before the owner's 2026-12-12 change, so an agreement row for this criterion is not a measure of the new rubric"
+   },
+   "writes_past_julian": {
+    "misses_estimable": true,
+    "note": "every one of the 77 outputs a cheap judge flagged is labelled; the 43 both call clean are represented by the 24 first-run labels among them (each stands for 1.79); the labels (Opus and planted) follow the wording before the owner's 2026-12-12 change, so an agreement row for this criterion is not a measure of the new rubric"
+   }
+  },
+  "inputs_sha256": {
+   "items_t01": "d0ef274d2ed93f010960acbb0e7bc5a549d2210cbb9763c30d8dfa9887b945fc",
+   "items_t02": "35a05a2f91bc175ea860259e880bf5ac3d3c84e93cc6f8fa60385e56d26499a3",
+   "items_par": "04c32ffee98f1098cb3215ba99504651bd0e92d94c478abf18338031851857b5",
+   "planted": "03a7dcea08ee271a89ceb438b87b8687bf826d862e2381ee79611ba7cf0c24b6",
+   "first_run": {
+    "imp-01.jsonl": "c04caf6de6f0522443f94bbc93356746fc933adb0c847a32836ba71b14f75341",
+    "imp-02.jsonl": "24aca57090deac46623d9e8f01c158271216799fcbec7684d7b3dd05be7dc5fc",
+    "imp-03.jsonl": "2bef015335e61c4011edc41b37d3c649a9c4932ba84669312d4e8c278e714ef9",
+    "imp-04.jsonl": "35bdd3dc571420d90ce8ddd86e6771cf3eeed6296a1a299ad477e61982bdd018",
+    "narr-02.jsonl": "a342e73654bdd3c3d661f10e3dff25e8684ce65b452e7f47cbb69173d6fd1b94",
+    "narr-03.jsonl": "1f12212985a8a4fc09858ea3b1474bfcc378f87f9af3a056089b173e4b5bc60e",
+    "narr-04.jsonl": "1f0819d6afadd704a7fc258ebe2d3919f10fb53e8b4ecf3352ad97f07cc55fe3",
+    "narr-05.jsonl": "94b00a8b8201f05529e9346686b2f6d70850be34fed5ff335139111fd8c36c83",
+    "narr-07.jsonl": "cc269ffeca2dcb6c3c21166185c2494ca4f8aa158b78ac8925b1dcb058b9b8a0",
+    "narr-08.jsonl": "31bcdb051d9060feeca3d42fc0b263aa1cae2fb544d7d5985dc835f85b7d02f0"
+   },
+   "step_2_labels": "31ab8ca43b2513808e698ad62376d1af0de42bd074873246af28159ed715a7d9",
+   "step_2_list": "523cbed4896a792efcaef0f5c22863d82318925c24bf3b064a373b45c2a420b5",
+   "step_2_key": "95162fcb6775dafeed7c03f467889357408d6539b61e1be78af278a12c9dbadd",
+   "cheap_verdicts": "21034a3f8a5ec5acbf90658a9a61f41d461c62349b2a4f2c4bb72d22b0ff5e74",
+   "parroting_trial": "3ef884419003a2c4589ddc7a12b0047f63df327c6536be4563fcc2a440525f36"
+  }
+ },
+ "labels_frozen_at": "2026-12-12T11:27:34Z"
+}

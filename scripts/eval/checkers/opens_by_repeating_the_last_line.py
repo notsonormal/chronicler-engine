@@ -10,13 +10,13 @@ from __future__ import annotations
 
 from scoring import Judge
 
-from ._llm_judge import GLM_5_3_FLASH, RECENT_MESSAGES, judge_fault_verdict
+from ._llm_judge import GLM_5_3_FLASH, LAST_EXCHANGE_MESSAGES, judge_fault_verdict
 from ._story_text import first_sentence, shared_content_runs
 
 CRITERION = "opens_by_repeating_the_last_line"
 KINDS = {"impersonate"}
 SCOPE = "answer"
-JUDGE = Judge(GLM_5_3_FLASH, passed_check=True)
+JUDGE = Judge(GLM_5_3_FLASH, passed_check=False)
 
 
 def first_sentence_runs(item: dict) -> list[tuple[str, ...]]:
@@ -25,7 +25,7 @@ def first_sentence_runs(item: dict) -> list[tuple[str, ...]]:
 
 
 def check(item: dict, ctx, model: str = JUDGE.name) -> dict:
-    judged = judge_fault_verdict(item, ctx, CRITERION, model=model, earlier_messages_shown=RECENT_MESSAGES)
+    judged = judge_fault_verdict(item, ctx, CRITERION, model=model, earlier_messages_shown=LAST_EXCHANGE_MESSAGES)
     runs = first_sentence_runs(item)
     judged["detail"] += f" | script: {len(runs)} shared run(s) in the first sentence" + (
         ": " + "; ".join(" ".join(run) for run in runs[:3]) if runs else ""

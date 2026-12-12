@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from scoring import Judge, verdict
 
-from ._llm_judge import GLM_5_3_FLASH, LAST_MESSAGE, ask_llm_judge, evidence_of
+from ._llm_judge import GLM_5_3_FLASH, LAST_MESSAGE, ask_llm_judge, dropped_verdict, quotes_of
 from ._story_text import shared_content_runs
 
 CRITERION = "parroting"
@@ -24,11 +24,11 @@ _SHOWN_RUNS = 12
 
 
 def check(item: dict, ctx, model: str = JUDGE.name) -> dict:
-    runs = shared_content_runs(item["answer"], item["input"])
+    runs = shared_content_runs(item["answer"], item["input"] or "")
     if not runs:
         return verdict(fault=False, detail="script: no shared run with the Input")
     shown = "; ".join(f'"{" ".join(run)}"' for run in runs[:_SHOWN_RUNS])
-    note = f"A script found these runs of words that the answer shares with the player's Input: {shown}."
+    note = f"A script found these runs of words in both the answer and <input>: {shown}."
     answer, missing = ask_llm_judge(item, ctx, CRITERION, model=model, earlier_messages_shown=LAST_MESSAGE, note=note)
     if missing is not None:
         return missing
@@ -36,4 +36,7 @@ def check(item: dict, ctx, model: str = JUDGE.name) -> dict:
     if kind not in (0, 1, 2, 3):
         return verdict(detail=f"{model}: kind {kind!r} is not 0, 1, 2 or 3", invalid="unparsed")
     fault = kind == 1 or (kind == 2 and item["narrator_mode"] == "novel")
-    return verdict(fault=fault, detail=f"{model}: kind {kind}; {len(runs)} run(s); {evidence_of(answer)}")
+    dropped = dropped_verdict(answer, item, model=model, earlier_messages_shown=LAST_MESSAGE, prefix=f"kind {kind} dropped, ") if fault else None
+    if dropped is not None:
+        return dropped
+    return verdict(fault=fault, detail=f"{model}: kind {kind}; {len(runs)} run(s); {quotes_of(answer)}")
