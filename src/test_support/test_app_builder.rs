@@ -12,7 +12,6 @@ use crate::test_support::scripted_model::ScriptedModel;
 use crate::bootstrap::wiring::build_app_graph_for_tests;
 use crate::domain::model::game::GameId;
 use crate::domain::model::settings::AppSettings;
-use crate::domain::model::message::SwipeAt;
 use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::adapters::driving::http::builders::router::build_router;
@@ -115,29 +114,27 @@ impl TestAppBuilder {
         (build_router(app_state.clone()), app_state)
     }
 
-    /// The design's Game always holds an opening Narration, and the app's reads
-    /// are the story reads, so a seeded Game gets one: the create unit's own
-    /// build, with the state this fixture seeds.
+    /// The design's Game always holds an opening Narration and the app reads the story, so a
+    /// seeded Game gets one, with the fixture's starting state in the Swipe it shows.
     fn seed_opening(
         storage: &Arc<Storage>,
         game_id: GameId,
         data: &TestData,
         state: &SwipeState,
     ) -> crate::error::Result<()> {
+        let characters = data
+            .characters
+            .iter()
+            .map(|character| (character.id.clone(), character.clone()))
+            .collect();
         storage.transaction(game_id, crate::test_support::tx_token(), |tx| {
-            let opening = crate::domain::model::utils::opening::opening_message(
+            let mut opening = crate::domain::model::utils::opening::opening_message(
                 &data.world,
                 &data.persona.sheet.name,
-                state.clone(),
+                &characters,
             );
-            let message_id = tx.insert_message(&opening)?;
-            tx.insert_swipe(
-                SwipeAt {
-                    message: message_id,
-                    swipe: 0,
-                },
-                &opening.swipes[0],
-            )?;
+            opening.swipes[opening.active_swipe_index].state = state.clone();
+            tx.insert_message_with_swipes(&opening)?;
             Ok(())
         })
     }

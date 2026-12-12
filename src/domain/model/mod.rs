@@ -57,6 +57,8 @@ mod scenario_tests;
 #[cfg(test)]
 mod settings_tests;
 #[cfg(test)]
+mod tail_tests;
+#[cfg(test)]
 mod template_tests;
 #[cfg(test)]
 mod trigger_tests;

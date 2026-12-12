@@ -219,6 +219,22 @@ impl<'a> Tx<'a> {
         })
     }
 
+    /// A Message lands with every Swipe it holds, so a reader never finds a Message whose
+    /// Swipes are still missing.
+    pub fn insert_message_with_swipes(&mut self, message: &Message) -> Result<u64, EngineError> {
+        let message_id = self.insert_message(message)?;
+        for (swipe, entry) in message.swipes.iter().enumerate() {
+            self.insert_swipe(
+                SwipeAt {
+                    message: message_id,
+                    swipe,
+                },
+                entry,
+            )?;
+        }
+        Ok(message_id)
+    }
+
     /// Appends after the entries the Swipe already holds, so the entries that the write
     /// ahead saves call by call read back in the order they were written.
     pub fn insert_memory_entries(

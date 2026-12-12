@@ -129,6 +129,14 @@ def engine_tables(source=None):
     return tables
 
 
+# The starting scenarios the seeded World holds, in the order of the World: the opening
+# Message of a created Game holds one Swipe for each of them.
+OPENING_SCENARIOS = (
+    ("bodyguard_intro", "front_gates"),
+    ("bodyguard_intro_second", "front_gates"),
+)
+
+
 def make_db(game_column=True):
     """`game_column=False` makes the DB of an engine before the Game column of LLM messages."""
     tables = engine_tables()
@@ -151,9 +159,17 @@ def make_db(game_column=True):
         (json.dumps(CONNECTIONS),),
     )
     conn.execute(
-        """insert into worlds (key, name, created_at, updated_at, options_always_on)
+        """insert into worlds (key, name, created_at, updated_at, options_always_on, scenarios)
            values ('redmist_estate', 'Redmist', '2026-10-31T00:00:00Z',
-                   '2026-10-31T00:00:00Z', 1)"""
+                   '2026-10-31T00:00:00Z', 1, ?)""",
+        (
+            json.dumps(
+                [
+                    {"id": scenario, "starting_room_id": room}
+                    for scenario, room in OPENING_SCENARIOS
+                ]
+            ),
+        ),
     )
     conn.execute(
         """insert into games (world_name, world_key, name, created_at, updated_at)
@@ -192,13 +208,24 @@ def insert_entry(conn, game_id, message_type, text="text"):
 
 
 def create_game_2(conn):
-    """The Game of a trial: `make_db` seeds Game 1, so the trial's Game takes the next id."""
     conn.execute(
         """insert into games (world_name, world_key, name, display_name,
                               created_at, updated_at)
            values ('Redmist', 'redmist_estate', 'Trial 2', 'Redmist 2',
                    '2026-10-31T00:00:01Z', '2026-10-31T00:00:01Z')"""
     )
+    opening = conn.execute(
+        """insert into messages (game_id, message_type, kind, timestamp,
+                                 active_swipe_index)
+           values (2, '"Narration"', '"Narration"', '2026-10-31T00:00:01Z', 0)"""
+    ).lastrowid
+    for index, (scenario, _room) in enumerate(OPENING_SCENARIOS):
+        conn.execute(
+            """insert into message_swipes (message_id, swipe_index, text, state, maker)
+               values (?, ?, ?, '{}', '"WorldOpening"')""",
+            (opening, index, f"opening of {scenario}"),
+        )
+    conn.commit()
 
 
 class RecordingServer:
@@ -325,6 +352,42 @@ class ApplySetupTests(unittest.TestCase):
                     {},
                 ),
             ],
+        )
+
+    def test_a_setup_that_names_a_scenario_switches_the_opening_message(self):
+        conn = make_db()
+        server = RecordingServer(conn)
+        with tempfile.TemporaryDirectory() as directory:
+            setup = trial.load_setup(write_setup(directory, scenario="bodyguard_intro_second"))
+
+            client = trial.apply_setup(probe_client(server), setup, conn)
+
+        self.assertEqual(client.game_id, 2)
+        self.assertEqual(
+            server.requests[-1],
+            (
+                "POST",
+                "/message/1/swipe/1",
+                {},
+                {"X-Chronicler-Game": "2"},
+            ),
+            "the setup switches the opening Message to the second scenario's Swipe",
+        )
+
+    def test_a_scenario_the_world_lacks_is_refused_before_any_request(self):
+        conn = make_db()
+        server = RecordingServer(conn)
+        with tempfile.TemporaryDirectory() as directory:
+            setup = trial.load_setup(write_setup(directory, scenario="no_such_scenario"))
+            with self.assertRaisesRegex(
+                trial.TrialError,
+                r"no starting scenario `no_such_scenario`.*bodyguard_intro,.*fresh DB",
+            ):
+                trial.apply_setup(probe_client(server), setup, conn)
+        self.assertEqual(
+            server.requests,
+            [],
+            "an unknown scenario leaves the DB untouched: no Settings, no Game",
         )
 
     def test_a_setup_that_names_options_always_on_overrides_the_world(self):
@@ -762,7 +825,6 @@ class FakeClock:
 def add_call(
     conn, agent_name, finish="stop", error=None, prompt=100, completion=50, game_id=2
 ):
-    """The trial's Game is 2, the Game that `create_game_2` seeds."""
     raw = json.dumps(
         {
             "provider": "OpenCodeGo",
@@ -960,10 +1022,14 @@ class PlayTrialTests(unittest.TestCase):
     def test_the_token_limit_marks_the_last_cycle_as_cut(self):
         _, run, pack = self.spend_the_token_limit()
 
-        self.assertEqual(run["cut_entries"], [3, 4])
+        self.assertEqual(
+            run["cut_entries"],
+            [4, 5],
+            "the opening Message takes id 1, so the last Cycle holds Messages 4 and 5",
+        )
         text = (pack / "pack.md").read_text(encoding="utf-8")
         marked = re.findall(r"^### #(\d+) .*cut by the token limit", text, re.M)
-        self.assertEqual(marked, ["3", "4"])
+        self.assertEqual(marked, ["4", "5"])
         self.assertIn("The token limit cut the last Cycle", text)
 
     def test_a_trial_that_stays_under_the_token_limit_marks_no_cycle(self):
@@ -971,6 +1037,20 @@ class PlayTrialTests(unittest.TestCase):
 
         self.assertEqual(run["cut_entries"], [])
         self.assertNotIn("cut by the token limit", (pack / "pack.md").read_text("utf-8"))
+
+    def test_the_pack_shows_the_scenario_the_opening_switched_to(self):
+        _, _, pack = self.play(
+            [lambda c: play_cycles(c, 5)], scenario="bodyguard_intro_second"
+        )
+
+        text = (pack / "pack.md").read_text(encoding="utf-8")
+        self.assertIn("| Scenario | `bodyguard_intro_second` |", text)
+
+    def test_the_pack_says_when_the_opening_kept_the_world_default_scenario(self):
+        _, _, pack = self.play([lambda c: play_cycles(c, 5)])
+
+        text = (pack / "pack.md").read_text(encoding="utf-8")
+        self.assertIn("| Scenario | World default |", text)
 
     def stop_by_timeout(self):
         def run_that_never_ends(conn):
@@ -1094,7 +1174,9 @@ class RebuildTests(unittest.TestCase):
             "the stored rows and the live copy of calls.jsonl, merged by id",
         )
         self.assertEqual(built.run["cycles_played"], 2)
-        self.assertEqual(len(built.story), 4, "the story comes from the database")
+        self.assertEqual(
+            len(built.story), 5, "the story comes from the database"
+        )
         self.assertEqual(built.run["tokens_total"], 4 * 150)
         self.assertEqual(built.run["budget"], 5)
         self.assertEqual(built.run["token_limit"], 6_000_000)

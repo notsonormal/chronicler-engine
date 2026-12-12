@@ -10,7 +10,9 @@ the value of its World. The optional field ``history_tokens`` is the only
 place that sets the history size of the Connections of a call that writes a
 Narration, an Impersonate Input or an event Narration. The script writes it in the
 probe DB before the run, or removes the size when the field is absent, so the
-default applies. The pack shows the size.
+default applies. The pack shows the size. The optional field ``scenario`` names a
+starting scenario of the World, and the script switches the opening Message of the
+new Game to that scenario's Swipe before Autoplay starts.
 
     python scripts/trial.py run scripts/trial_setups/redmist_julian.json
     python scripts/trial.py export tmp/pf18/redmist_julian/trial-1
@@ -74,6 +76,7 @@ SETUP_FIELDS = {
     "mode",
     "perspective",
     "tense",
+    "scenario",
     "options_always_on",
     "presets",
     "connections",
@@ -220,7 +223,7 @@ class ProbeClient:
         print(f"Autoplay {cycles} cycles started on Game {self.game_id}")
 
     def reset_busy(self):
-        """The route also clears the failure line of the Game."""
+        """Clears the failure line of the Game along with its busy state."""
         self.send_during_run(TrialRequest("POST", "/status/reset-busy", {}))
 
 
@@ -411,6 +414,14 @@ def options_always_on_field(given):
     return value
 
 
+def scenario_field(given):
+    """`None` when the setup does not name one: the Game then opens on the World's
+    default scenario."""
+    if "scenario" not in given:
+        return None
+    return text_field(given, "scenario")
+
+
 def load_setup(path, cycles_override=None):
     """Refuses a field that cannot be applied before any request goes out."""
     try:
@@ -430,6 +441,7 @@ def load_setup(path, cycles_override=None):
         "mode": text_field(given, "mode"),
         "perspective": text_field(given, "perspective"),
         "tense": text_field(given, "tense"),
+        "scenario": scenario_field(given),
         "options_always_on": options_always_on_field(given),
         "presets": text_fields(
             given, "presets", ("system", "impersonate", "quantifier", "options")
@@ -519,7 +531,7 @@ def slot_connection(settings, setup, slot):
 
 
 def connection_requests(setup):
-    """These routes set a global setting, so they carry no Game header."""
+    """Both routes set a setting for every Game, so neither takes the Game header."""
     return [
         TrialRequest(
             "POST",
@@ -542,8 +554,7 @@ def world_options_always_on(conn, world_key):
 
 
 def create_game_request(setup, options_always_on):
-    """The create carries every Game setting, as the New Game form does. An unchecked
-    "Generate options after each narration" sends no field, as a browser does."""
+    """An unchecked "Generate options after each narration" sends no field, as a browser does."""
     fields = {
         "world_key": setup["world"],
         "persona_key": setup["persona"],
@@ -561,12 +572,54 @@ def create_game_request(setup, options_always_on):
 
 
 def game_header(game_id):
-    """The header that ties a request to the trial's Game, so another active Game
-    cannot take the trial's writes."""
+    """Ties a request to the trial's Game, so another active Game cannot take its writes."""
     return {GAME_HEADER: str(game_id)}
 
 
+def scenario_swipe_index(conn, setup):
+    """The World's starting scenarios are the Swipes of the opening Message, in the order of
+    the World. The index is read before any request goes out, so a scenario the World lacks
+    leaves the DB untouched."""
+    if setup["scenario"] is None:
+        return None
+    scenarios = rows(
+        conn, "select scenarios from worlds where key = ?", (setup["world"],)
+    )
+    if not scenarios:
+        raise TrialError(f"the database holds no World `{setup['world']}`")
+    found = json.loads(scenarios[0]["scenarios"] or "[]")
+    index = next(
+        (
+            position
+            for position, scenario in enumerate(found)
+            if scenario.get("id") == setup["scenario"]
+        ),
+        None,
+    )
+    if index is None:
+        known = ", ".join(scenario.get("id", "") for scenario in found) or "none"
+        raise TrialError(
+            f"the World `{setup['world']}` holds no starting scenario "
+            f"`{setup['scenario']}`; it holds {known}. start the probe with a fresh DB "
+            "(-- --db db/<name>.db) if the World changed."
+        )
+    return index
+
+
+def opening_swipe_request(conn, game_id, index):
+    """The opening Message of the new Game is its oldest Message."""
+    opening = rows(
+        conn,
+        "select id from messages where game_id = ? order by id asc limit 1",
+        (game_id,),
+    )
+    if not opening:
+        raise TrialError(f"the Game {game_id} holds no opening Message")
+    return TrialRequest("POST", f"/message/{opening[0]['id']}/swipe/{index}", {})
+
+
 def apply_setup(client, setup, conn):
+    scenario_index = scenario_swipe_index(conn, setup)
     for request in connection_requests(setup):
         client.send(request)
     options_always_on = setup["options_always_on"]
@@ -579,7 +632,10 @@ def apply_setup(client, setup, conn):
         raise TrialError(
             "POST /games answered 200, but the newest Game id did not rise"
         )
-    return client.for_game(game_id)
+    client = client.for_game(game_id)
+    if scenario_index is not None:
+        client.send(opening_swipe_request(conn, game_id, scenario_index))
+    return client
 
 
 POSTURE_PATTERN = re.compile(r"^(\w+) person, (\w+) tense$")
@@ -613,6 +669,7 @@ def setup_snapshot(conn, setup, game_id):
         "persona": setup["persona"],
         "narrator_mode": setup["mode"],
         "posture": posture_of(setup["perspective"], setup["tense"]),
+        "scenario": setup["scenario"],
         "options_always_on": bool(game["options_always_on"]),
         "cycles": setup["cycles"],
         "token_limit": setup["token_limit"],
@@ -647,7 +704,7 @@ class TrialState:
         self.run_failed_call = None
 
     def copy_new_calls(self, conn):
-        """Copy each new row of the debug record out, before the record drops it."""
+        """Copies new rows out before retention drops them from `llm_messages`."""
         new_calls = rows(
             conn,
             "select * from llm_messages where id > ? and game_id = ? order by id",
@@ -978,8 +1035,8 @@ def owner_entry(call, story):
 
 
 def history_block(call):
-    """The tags find the history, not a position: an empty system message is skipped, so
-    positions move. The last closing tag ends the last entry, or the placeholder text of an
+    """An empty system message is skipped, so positions move: the tags find the history,
+    not a position. The last closing tag ends the last entry, or the placeholder text of an
     empty history."""
     if call["old_row"]:
         match = re.search(
@@ -1366,6 +1423,11 @@ def setup_lines(pack):
         f'Options always on: {setup["options_always_on"]} |'
     )
     lines.append(
+        f'| Scenario | `{setup["scenario"]}` |'
+        if setup["scenario"]
+        else "| Scenario | World default |"
+    )
+    lines.append(
         f'| Narration connection | {narration_connection.get("provider")} '
         f'`{narration_connection.get("model")}` '
         f'reasoning={narration_connection.get("reasoning_effort")} '
@@ -1400,7 +1462,6 @@ def setup_lines(pack):
 
 
 def shown(value):
-    """A field that a rebuild cannot know prints as unknown, never as `None`."""
     return "unknown" if value is None else value
 
 
@@ -1773,11 +1834,6 @@ def cmd_compare(args):
 
 
 def rebuilt_run(setup, story, calls):
-    """`run.json` of a pack that its client did not finish.
-
-    The DB knows the story and the calls, and `setup.json` knows the limits. Every
-    other field reads as null, and the stop detail names those fields.
-    """
     budget = setup.get("cycles")
     token_limit = setup.get("token_limit")
     restart_limit = setup.get("restart_limit")
@@ -1822,8 +1878,8 @@ def rebuilt_run(setup, story, calls):
 
 
 def rebuild(conn, pack):
-    """The live copy of `calls.jsonl` stays: it can hold rows that retention has dropped
-    from the DB since."""
+    """A rebuild keeps the live `calls.jsonl`, which can hold rows that retention has
+    dropped from the DB since."""
     pack = Path(pack)
     setup_path = pack / "setup.json"
     if not setup_path.is_file():

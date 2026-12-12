@@ -13,6 +13,7 @@ mod games_authors_note;
 mod games_create;
 mod games_delete;
 mod games_fragment;
+mod games_opening;
 mod games_pages;
 mod games_settings;
 mod games_switch;
