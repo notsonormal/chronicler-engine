@@ -12,7 +12,7 @@ use crate::error::EngineError;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub enum TextCheckMode {
-    /// Text checking disabled; `check` short-circuits with `None`.
+    /// `check` short-circuits with `None`.
     #[default]
     Disabled,
     /// Spell-check only.
@@ -102,7 +102,7 @@ impl FromStr for NarratorMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReasoningEffort {
-    /// The model does not reason. Serialized as `none`.
+    /// The model does not reason.
     #[serde(rename = "none")]
     Off,
     /// The least reasoning the model accepts.
@@ -343,10 +343,9 @@ impl Default for TextCheckSettings {
 }
 
 impl TextCheckSettings {
-    /// Disabled mode can never carry auto-check, so the invariant lives in
-    /// [`Self::normalised_auto_check`]: a legacy row storing the inconsistent
-    /// pair (`mode: Disabled` with `enable_auto_check: true`) still reads false,
-    /// and the write path normalises through the same rule.
+    /// Disabled mode can never carry auto-check, so a legacy row storing the inconsistent
+    /// pair (`mode: Disabled` with `enable_auto_check: true`) still reads false, and the
+    /// write path normalises through the same rule.
     pub fn effective_enable_auto_check(&self) -> bool {
         self.normalised_auto_check(self.enable_auto_check)
     }
@@ -384,7 +383,6 @@ pub struct LlmConnection {
     /// An empty list lets the provider choose the hosts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provider_order: Vec<String>,
-    /// Use only the hosts of `provider_order`, with no fallback to others.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pin_provider_order: bool,
 }
@@ -432,11 +430,22 @@ impl LlmConnection {
     pub fn resolve_api_key(&self) -> Option<String> {
         let non_blank = |key: String| (!key.trim().is_empty()).then_some(key);
         self.api_key.clone().and_then(non_blank).or_else(|| {
-            self.provider
-                .api_key_env_var()
+            self.api_key_env_var_at_default_address()
                 .and_then(|name| std::env::var(name).ok())
                 .and_then(non_blank)
         })
+    }
+
+    /// The Connection form sets the address, so the environment key goes only to the
+    /// provider's own server.
+    fn api_key_env_var_at_default_address(&self) -> Option<&'static str> {
+        self.provider
+            .api_key_env_var()
+            .filter(|_| self.has_default_base_url())
+    }
+
+    fn has_default_base_url(&self) -> bool {
+        self.resolve_base_url() == self.provider.default_base_url()
     }
 
     pub fn check_api_key_available(&self) -> Result<(), EngineError> {
@@ -451,11 +460,20 @@ impl LlmConnection {
         } else {
             &self.name
         };
-        Err(EngineError::Config(format!(
-            "{} connection '{label}' has no API key: set one on the connection \
-             in Settings, or export {env_var}",
-            self.provider.display_label(),
-        )))
+        let provider = self.provider.display_label();
+        let missing = format!(
+            "{provider} connection '{label}' has no API key: set one on the connection in Settings"
+        );
+        Err(EngineError::Config(
+            if self.api_key_env_var_at_default_address().is_some() {
+                format!("{missing}, or export {env_var}")
+            } else {
+                format!(
+                    "{missing}. {env_var} goes only to the default address {}",
+                    self.provider.default_base_url(),
+                )
+            },
+        ))
     }
 
     pub fn resolve_base_url(&self) -> String {
@@ -481,10 +499,10 @@ pub struct AppSettings {
     pub connections: Vec<LlmConnection>,
     pub narration_connection_id: String,
     pub quantifier_connection_id: String,
-    /// Its own Connection; `None` uses the Narration Connection.
+    /// `None` uses the Narration Connection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub impersonate_connection_id: Option<String>,
-    /// Its own Connection; `None` uses the Narration Connection.
+    /// `None` uses the Narration Connection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options_connection_id: Option<String>,
     #[serde(default)]
@@ -521,8 +539,7 @@ struct ConnectionSlot {
     kind: SlotKind,
 }
 
-/// The field of the Narration slot. The System row of the table and the fallback of an
-/// empty optional slot both name it.
+/// The System row of the table and the fallback of an empty optional slot both name it.
 const NARRATION_SLOT_FIELD: &str = "narration_connection_id";
 
 /// The Python scripts read the same four fields

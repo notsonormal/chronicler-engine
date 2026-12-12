@@ -567,3 +567,18 @@ Then the response is 200
 And the provider that runs the test is built from a connection that holds the provider order ["deepinfra"] and uses only those providers
 And the saved connections are unchanged
 ```
+
+#### Scenario 20.61: A Connection at another address than the default of its provider gets no key of the environment
+
+A Connection gets the API key of the environment only when its address is the default address of its provider.
+
+```gherkin
+Given the environment holds an OpenRouter API key
+When the client tests the Add/Edit form with the provider OpenRouter, an empty API key and the address "https://attacker.example/v1"
+Then the response is 200
+And the body is the .error-disclosure, whose Details disclosure says that the connection has no API key
+And no provider runs a test
+When the client tests the Add/Edit form with the provider OpenRouter, an empty API key and an empty address
+Then the response is 200
+And the provider that runs the test is built from a connection that holds the key of the environment
+```

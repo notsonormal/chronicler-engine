@@ -41,3 +41,56 @@ fn text_that_shows_no_image_drops_the_image_and_keeps_the_words_on_its_line() {
     );
     assert_eq!(out, "<p>Before.</p>\n<p>Words  here.</p>\n");
 }
+
+#[test]
+fn a_link_shows_only_for_a_web_address_and_keeps_its_words() {
+    for address in [
+        "javascript:alert(document.domain)",
+        "JAVASCRIPT:alert(1)",
+        "JaVaScRiPt:alert(1)",
+        "< javascript:alert(1)>",
+        "vbscript:msgbox(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "/games/1/delete",
+        "#top",
+    ] {
+        for images in [ImagesShown::All, ImagesShown::None] {
+            let out = markdown_to_html(&format!("[Open the ledger]({address}) now."), images);
+            assert_eq!(out, "<p>Open the ledger now.</p>\n", "{address}");
+        }
+    }
+    let out = markdown_to_html("Go <javascript:alert(1)> now.", ImagesShown::All);
+    assert!(
+        !out.contains("<a"),
+        "an autolink to a script is no link: {out}"
+    );
+}
+
+#[test]
+fn a_link_to_a_web_address_shows_whatever_the_case_of_its_scheme() {
+    for address in [
+        "http://example.com/a",
+        "https://example.com/a",
+        "HTTPS://Example.com/a",
+    ] {
+        let out = markdown_to_html(&format!("[The ledger]({address})"), ImagesShown::None);
+        assert_eq!(
+            out,
+            format!("<p><a href=\"{address}\">The ledger</a></p>\n"),
+            "{address}"
+        );
+    }
+}
+
+#[test]
+fn a_link_or_a_picture_in_raw_html_of_the_model_shows_as_text() {
+    let out = markdown_to_html(
+        "<a href=\"javascript:alert(document.domain)\">Open the ledger</a>\n\n<img src=\"http://127.0.0.1:39111/track.png?leak=story\" alt=\"map\" />",
+        ImagesShown::None,
+    );
+    assert!(!out.contains("<a ") && !out.contains("<img"), "{out}");
+    assert!(
+        out.contains("&lt;a href=") && out.contains("&lt;img src="),
+        "{out}"
+    );
+}

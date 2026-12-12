@@ -188,6 +188,7 @@ Drift indicates a regression even if all scenarios pass.
 
 - **I.1** The answer carries `X-Revision: <server>:<revision>`. `<server>` and `<revision>` are the `server` and the `revision` of `GET /changes` (`docs/specs/changes.md`), read after the handler has ended. A success, a refusal and a failure all carry it. A request that wrote nothing carries the current stamp.
 - **I.2** A Game that a Job or a run holds refuses a write with `409`. The first line of the body is "The Game is busy, so <the words of the route>." and the second line is "Still thinking...". The refusal writes nothing.
+- **I.7** A `POST` is refused with `403` before any other check when its `Origin` header is not `http://` or `https://` followed by its `Host` header. It is also refused when `Sec-Fetch-Site` is not `same-origin` or `none`. A request with neither header passes. The refusal reads and writes nothing.
 
 These properties hold across every Game-bound route (the endpoints above) and are observable through HTTP.
 
@@ -354,4 +355,19 @@ When the client POST /history/{id} with an id that is 2000 letters and no number
 Then the response is a 400
 And the first line of the body is the sentence of its route
 And the second line holds the text of the rejection, which names the 2000 letters whole
+```
+
+#### Scenario 45.26: A form test from another site is refused and calls no provider
+
+```gherkin
+Given a saved mock connection
+When the client tests the Add/Edit form with an Origin of another site, an Origin of another port of the same host, or the Origin "null"
+Then the response is 403
+And the response carries X-Revision
+When the client tests the Add/Edit form with a Sec-Fetch-Site of "cross-site" or "same-site"
+Then the response is 403
+And no provider runs a test
+When the client tests the Add/Edit form with an Origin that names its Host, with a Sec-Fetch-Site of "none", or with neither header
+Then the response is 200
+And a provider runs each of the three tests
 ```
