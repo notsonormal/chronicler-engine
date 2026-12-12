@@ -33,3 +33,4 @@ Every database created since `cab4ef0d` writes no story memory, so long Games lo
 ## Comments
 
 - **Owner, 2026-12-11.** Fix this after prompt-evals tickets 07 and 08 are done. The fix gives reasoning room (the first option): the owner expects the budget to need at least doubling. Measure the token use at "low" first to set the number.
+- **Owner, 2026-12-12.** Keep reasoning effort "low" on the story memory writer (as built), accepting the occasional 1 to 1.5 minute wait instead of a separate reasoning-off setting.

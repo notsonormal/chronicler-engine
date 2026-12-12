@@ -4,11 +4,11 @@ Ticket: [Build and check the judges](../issues/07-build-and-check-the-judges.md)
 
 ## Short answer
 
-- **9 of the 16 criteria have a checker that passes.** These are person, tense, the question rate, the short Action, Opens by repeating the last line, and AI prose. Person and AI prose count once for the Narration and once for Impersonate.
-- **7 criteria have no checker that passes.** These are Skips ahead, Logic or continuity error, Garbled sentence, Tells the whole mystery, Writes Julian, False reference and Writes past Julian. Parroting fails too, but it is a report count only. On these criteria, the two cheap judges (Hy4 Flash and GLM 5.3 Flash) agree with Opus on only 30 to 57 % of the outputs they flag.
+- **After ticket 13, 7 of the 16 criteria have a checker that passes.** These are person, tense, the question rate, the short Action and AI prose. Person and AI prose count once for the Narration and once for Impersonate. Opens by repeating the last line passed on one run here, and failed on the mean of three runs in ticket 13 ([After ticket 13](#after-ticket-13-2026-12-12)).
+- **8 criteria have no checker that passes, and they are report only.** These are Skips ahead, Logic or continuity error, Garbled sentence, Tells the whole mystery, Writes Julian, False reference, Writes past Julian and Opens by repeating the last line. Parroting fails too, but it is a report count only. On the first seven, the two cheap judges (Hy4 Flash and GLM 5.3 Flash) agree with Opus on only 30 to 57 % of the outputs they flag.
 - **The failures are not only the cheap judges' fault.** The coordinator read 9 outputs that both cheap judges flag and Opus calls clean. In 5, the judge was wrong: it flagged a fault of another criterion, or a plain question from Julian. In 4, the judge quoted a fault that Opus did not mark. One of them is clear: "That's a day's drive" against an earlier "Half a day's drive".
 - **The 139 first-run Opus labels cannot be the reference for Logic or continuity error and False reference (known).** That reader saw at most the last 6 earlier Messages, and for the fixed points only 1. The cheap judges saw the whole story. For these two criteria, this report uses only the step 2 labels, which saw the whole story.
-- **Next:** [Make the failing judges agree with the reference](../issues/13-make-the-failing-judges-agree.md). Until a checker passes, its criterion is reported but does not decide keep or drop.
+- **What replaces a passing checker (owner, 2026-12-12):** one blind `judge-opus` reading scores the report-only criteria in tickets 10 and 11 ([criteria.md](criteria.md), "A criterion with no passing checker").
 
 ## How a checker passes
 
@@ -48,7 +48,7 @@ Planted: planted faults caught. False alarms: flags on the unchanged copies of t
 |---|---|---|---|---|---|---|---|
 | Wrong person | as for the Narration | | | | | | **passes** |
 | Not a short Action (Interactive Fiction) | script | 100 % (17/17) | 0/10 | 94 % (17/18) | 0 of 17 | $0 | **passes** |
-| Opens by repeating the last line | **GLM 5.3 Flash** | 100 % (20/20) | 2/20 | 82 % (31/38) | 33 % | $0.017 | **passes** (5) |
+| Opens by repeating the last line | **GLM 5.3 Flash** | 100 % (20/20) | 2/20 | 82 % (31/38) | 33 % | $0.017 | passed on one run; report only after ticket 13 (5) |
 | | Hy4 Flash | 100 % (20/20) | 4/20 | 78 % (36/46) | 22 % | $0.051 | passes |
 | False reference | Hy4 Flash | 100 % (20/20) | 6/20 | 29 % (7/24) (2) | unknown (2) | $0.145 | fails |
 | | GLM 5.3 Flash | 100 % (19/19) | 2/20 | 36 % (5/14) (2) | unknown (2) | $0.046 | fails |
@@ -64,6 +64,27 @@ Notes:
 3. Too rare to show right: Opus finds about 4 faults in 283 Narrations for each of these two criteria (about 1.4 %).
 4. A scale, not a yes or no. It passes because its order matches Opus's levels and it rose on every planted text. Opus used level 3 once, so the top of the scale is not checked.
 5. The pick: GLM 5.3 Flash is a third of the cost, 4 to 12 times faster and has fewer false alarms. Hy4 Flash misses fewer faults. Both pass.
+
+## After ticket 13 (2026-12-12)
+
+[Make the failing judges agree with the reference](../issues/13-make-the-failing-judges-agree.md) scored the checkers again with `python scripts/eval/loop.py agreement`. The reference is the labels of this report, frozen as the case set `judge-reference-ticket07` and split once into a tuning half and a held-out half. The rows are the held-out half. A judge now passes on the mean of three runs.
+
+| Criterion | Checker | Planted | False alarms | Precision | Missed | Cost | Result |
+|---|---|---|---|---|---|---|---|
+| Wrong tense | Hy4 Flash, three runs | 100 % (31/31 each run) | – | no real tense fault in the set (1) | no real tense fault in the set | $0.021 | **passes** (1) |
+| Opens by repeating the last line | GLM 5.3 Flash, three runs | 90 to 100 % | 0 to 1 of 10 | 86 to 93 % | about 36 to 42 % | $0.015 to $0.020 | report only: it misses more than a third on each run |
+| Skips ahead | GLM 5.3 Flash, one run (2) | 100 % (10/10) | 0/10 | 38 % (3/8) | about 57 % (4/7) | $0.022 | report only |
+| Logic or continuity error | GLM 5.3 Flash, one run (2) | 100 % (8/8) | 1/10 | 57 % (4/7) | unknown | $0.134 | report only |
+| Garbled sentence | GLM 5.3 Flash, one run (2) | 100 % (10/10) | 0/10 | 100 % (1/1) | about 85 % | $0.021 | report only |
+| Tells the whole mystery | GLM 5.3 Flash, one run (2) | 100 % (10/10) | 0/10 | 100 % (1/1) | about 0 % (0/1) | $0.031 | report only: 1 flag and 1 labelled fault, and it fails on the tuning half (precision 44 %) |
+| Writes Julian | GLM 5.3 Flash, one run (2) | 100 % (10/10) | 0/10 | no flag | no labelled fault in this half | $0.033 | report only (3) |
+| Parroting (report count) | GLM 5.3 Flash, one run (2) | 60 % (6/10) | 0/10 | 0 % (0/1) | about 100 % (11/11) | $0.011 | report only |
+| False reference | GLM 5.3 Flash, one run (2) | 100 % (10/10) | 1/10 | 33 % (1/3) | unknown | $0.074 | report only (3) |
+| Writes past Julian | GLM 5.3 Flash, one run (2) | 100 % (10/10) | 0/10 | 61 % (11/18) | about 21 % (3/14) | $0.031 | report only (3) |
+
+1. The set holds no real tense fault, so any flag on a real output makes the precision 0 %. On the tuning half the judge flags one real output per run, always the same text: "the seat Julian chose" is a past verb inside present-tense narration, which is correct. That is 1 false alarm in 115 real outputs. By the letter of the rule the tuning half fails. The coordinator keeps the pass (his judgement, 2026-12-12): no checker can meet the precision part on a set with no real fault, and a criterion at 10 % with 70 % precision has about 4 false alarms in 100 outputs (inferred).
+2. One run of ticket 13's phase 1, before its phase 2 changed the rubrics. These rows are report only either way, so they were not run again.
+3. The reference labels follow the wording before the owner narrowed this criterion (2026-12-12), so the row does not measure the new rubric.
 
 ## Why the cheap judges and Opus disagree
 
@@ -82,5 +103,4 @@ Step 1 spent $2.27 over 6,404 calls: two cheap judges on 403 real outputs, the t
 ## What this means for the trials
 
 - The trials of [Run the prompt trials](../issues/09-run-the-prompt-trials.md) that need only passing checkers can start after ticket 08 merges: the length options (a script), person and tense, and the AI prose score.
-- The trial of the Persona rule targets Writes Julian, so it waits for ticket 13. The parroting wordings were already scored by Opus in the parroting trial.
-- The keep-or-drop rule's guard ("no other criterion worsens") covers only the passing criteria until ticket 13 is done.
+- The trial of the Persona rule targets Writes Julian, which is report only after ticket 13: the trial reports its count, and the blind `judge-opus` reading of ticket 10 checks it. The parroting wordings were already scored by Opus in the parroting trial.
