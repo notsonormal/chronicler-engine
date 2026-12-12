@@ -135,15 +135,16 @@ async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
 #[tokio::test]
 async fn test_a_part_whose_read_fails_answers_the_failure_of_that_read_not_a_configuration_error() {
     let _guard = SettingsTestGuard::new();
-    for part in ["failure-banner", "settings", "llm-messages"] {
+    for (part, read) in [
+        ("failure-banner", StorageCall::NewestLlmMessageOfRole),
+        ("settings", StorageCall::NewestLlmMessageOfRole),
+        ("llm-messages", StorageCall::ListLatestLlmMessages),
+    ] {
         let storage = Arc::new(empty_sqlite_storage());
         let app = TestAppBuilder::default_test()
             .storage(Arc::clone(&storage))
             .build();
-        storage.add_failure(
-            StorageCall::ListLatestLlmMessages,
-            TestOverride::internal("messages read failure"),
-        );
+        storage.add_failure(read, TestOverride::internal("messages read failure"));
 
         let response = get(&app, &format!("/screen?parts={part}")).await;
 

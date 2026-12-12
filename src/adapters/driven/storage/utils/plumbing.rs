@@ -83,6 +83,7 @@ const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep::at(35, create_memory_entries),
     MigrationStep::at(36, add_game_authors_note),
     MigrationStep::at(37, replace_quantifier_movement_steps_with_a_rule),
+    MigrationStep::at(38, add_llm_message_game),
 ];
 
 const _: () = {
@@ -1021,4 +1022,25 @@ fn replace_quantifier_movement_steps_with_a_rule(conn: &Connection) -> Result<()
     let old_passage = format!("{MOVEMENT_STEPS}{RULES}");
     let new_passage = format!("{RULES}{UNCLEAR_MOVEMENT_RULE}\n");
     replace_in_preset_texts(conn, &old_passage, &new_passage)
+}
+
+fn add_llm_message_game(conn: &Connection) -> Result<(), EngineError> {
+    // A row from before this step keeps no Game: nothing records which Game made it.
+    if !column_exists(conn, "llm_messages", "game_id") {
+        exec(
+            conn,
+            "ALTER TABLE llm_messages ADD COLUMN game_id INTEGER REFERENCES games(id) ON DELETE CASCADE",
+        )?;
+    }
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_llm_messages_game ON llm_messages(game_id)",
+    )?;
+    // Role health reads the newest LLM message of each Role.
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_llm_messages_agent_created_at ON llm_messages(agent_name, created_at DESC)",
+    )?;
+
+    Ok(())
 }

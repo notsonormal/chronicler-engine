@@ -32,6 +32,7 @@ pub enum TxWrite {
     SetGameSettings,
     PutDock,
     PutOptionsFailure,
+    GiveLlmMessagesTo,
 }
 
 /// A unit opens only in `gate.rs`; a test gets its token from `test_support`.
@@ -134,6 +135,20 @@ impl<'a> Tx<'a> {
                 rusqlite::params![game.0 as i64],
             )
             .db_context("Failed to delete game")?;
+            Ok(())
+        })
+    }
+
+    /// The move shares the transaction of the delete, because a transaction holds the backend
+    /// mutex: a model call of this Game's Job writes `llm_messages` through that mutex, so its
+    /// save cannot land between the move and the cascade of the delete.
+    pub fn give_llm_messages_to(&mut self, new_game: GameId) -> Result<(), EngineError> {
+        self.write(TxWrite::GiveLlmMessagesTo, |conn, game| {
+            conn.execute(
+                "UPDATE llm_messages SET game_id = ?1 WHERE game_id = ?2",
+                rusqlite::params![new_game.0 as i64, game.0 as i64],
+            )
+            .db_context("Failed to move the LLM messages to the new Game")?;
             Ok(())
         })
     }

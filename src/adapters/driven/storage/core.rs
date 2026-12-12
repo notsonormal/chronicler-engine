@@ -47,6 +47,7 @@ pub enum StorageCall {
     ListSavedGames,
     ListWorlds,
     NewestGameOfWorld,
+    NewestLlmMessageOfRole,
     SaveLlmMessage,
     SavePreset,
     SaveSettings,

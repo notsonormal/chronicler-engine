@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use crate::adapters::driven::storage::llm_messages::LLM_MESSAGE_RETENTION_LIMIT;
 use crate::adapters::driven::storage::Storage;
 use crate::application::debug::DebugStateView;
 use crate::application::errors::ApplicationError;
@@ -245,25 +244,18 @@ impl GameViewQuery {
     }
 
     pub fn role_health(&self) -> Result<Vec<RoleHealth>, ApplicationError> {
-        // Retention keeps the whole table inside one window, so reading it
-        // whole sees every role's newest attempt however long ago it ran.
-        let messages = self
-            .storage
-            .list_latest_llm_messages(LLM_MESSAGE_RETENTION_LIMIT)?;
-        let health = Role::ALL
+        Role::ALL
             .iter()
             .map(|role| {
-                let newest = messages
-                    .iter()
-                    .filter(|message| message.agent_name == role.agent_name())
-                    .max_by_key(|message| (message.created_at, message.id));
-                RoleHealth {
+                let newest = self.storage.newest_llm_message_of_role(*role)?;
+                Ok(RoleHealth {
                     role: *role,
-                    backend_model: newest.map(|m| format!("{} {}", m.backend_name, m.model_name)),
-                    last_error: newest.and_then(|m| m.error_message.clone()),
-                }
+                    backend_model: newest
+                        .as_ref()
+                        .map(|m| format!("{} {}", m.backend_name, m.model_name)),
+                    last_error: newest.and_then(|m| m.error_message),
+                })
             })
-            .collect();
-        Ok(health)
+            .collect()
     }
 }

@@ -153,6 +153,7 @@ impl ChangeCounters {
             | StorageCall::ListSavedGames
             | StorageCall::ListWorlds
             | StorageCall::NewestGameOfWorld
+            | StorageCall::NewestLlmMessageOfRole
             | StorageCall::SeedPersona
             | StorageCall::StoriesActiveSwipe
             | StorageCall::StoriesEntries
@@ -181,9 +182,11 @@ impl ChangeCounters {
             | TxWrite::SetActiveSwipe => &[ChangeKind::STORY],
             TxWrite::PutDock | TxWrite::PutOptionsFailure => &[ChangeKind::OPTIONS],
             TxWrite::SetGameFailure => &[ChangeKind::BUSY_STATE],
-            TxWrite::InsertGame | TxWrite::DeleteGame | TxWrite::SetGameSettings => {
-                &[ChangeKind::GAMES]
-            }
+            TxWrite::InsertGame | TxWrite::SetGameSettings => &[ChangeKind::GAMES],
+            // The delete takes the Game's LLM messages with it.
+            TxWrite::DeleteGame => &[ChangeKind::GAMES, ChangeKind::LLM_MESSAGES],
+            // The rows change only their Game, which no view of LLM messages shows.
+            TxWrite::GiveLlmMessagesTo => &[],
         }
     }
 }

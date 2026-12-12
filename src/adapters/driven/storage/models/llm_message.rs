@@ -12,6 +12,7 @@ pub struct DbLlmMessage {
     pub parsed_response: String,
     pub error_message: Option<String>,
     pub created_at: String,
+    pub game_id: Option<i64>,
 }
 
 impl DbLlmMessage {
@@ -28,6 +29,7 @@ impl DbLlmMessage {
             parsed_response: row.get(8)?,
             error_message: row.get(9)?,
             created_at: row.get(10)?,
+            game_id: row.get(11)?,
         })
     }
 }

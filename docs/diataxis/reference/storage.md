@@ -69,7 +69,7 @@ The tables form three logical clusters:
 
 1. **Game state** — the records of a Game (the table above), rooted at `games`.
 2. **World catalogue** — the static world definitions and Characters, rooted at `worlds`.
-3. **Standalone** — settings, prompt presets, and LLM messages. They are independent of any game or world.
+3. **Engine-wide** — settings, prompt presets and LLM messages. Settings and prompt presets belong to no Game or World.
 
 ### World catalogue cluster
 
@@ -78,9 +78,9 @@ The tables form three logical clusters:
 - **`characters`** — Character definitions per world. Each Character has a unique `key` within its world.
 - **`personas`** — the Personas, identified by a unique `key`.
 
-### Standalone tables
+### Engine-wide tables
 
-- **`llm_messages`** — the LLM messages: one row for each model call, for debugging and prompt engineering. Pruned automatically to a fixed row cap.
+- **`llm_messages`** — the LLM messages. A row can name one Game, through a foreign key that cascades. A delete of a Game deletes its LLM messages. A reset moves the LLM messages of the old Game to the new Game. Storage keeps a fixed number of the newest rows over all Games.
 - **`prompt_presets`** — the prompt presets of every type. `id` is a text key.
 
 ## Relationships

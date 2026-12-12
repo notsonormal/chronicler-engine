@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
 use crate::domain::model::agent::Role;
+use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::prompt_part::PromptPart;
@@ -59,7 +60,7 @@ impl LlmCallResult {
 
     /// `raw_request_json` is the one record of what was sent: a new row writes
     /// no `system_prompt` and no `user_prompt`.
-    pub fn to_message(&self) -> LlmMessage {
+    pub fn to_message(&self, game: Option<GameId>) -> LlmMessage {
         LlmMessage {
             id: 0,
             agent_name: self.agent_name.clone(),
@@ -72,6 +73,7 @@ impl LlmCallResult {
             parsed_response: self.text.clone(),
             error_message: None,
             created_at: chrono::Utc::now(),
+            game,
         }
     }
 }

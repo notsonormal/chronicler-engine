@@ -4,6 +4,8 @@ Endpoints:
 - `POST /action`
 - `GET /screen?parts=llm-messages`
 - `GET /fragment/llm-messages/:id`
+- `POST /games/:id/delete` (it removes the attempts of the Game)
+- `POST /reset` (it keeps the attempts of the Game)
 
 `GET /screen?parts=llm-messages` answers a header for each of the 50 newest attempts.
 A header holds the Agent, the backend and model, and the time. A header of a failed
@@ -89,4 +91,35 @@ Given an active Game with a recorded LLM attempt whose request payload holds a s
 When the client GET /fragment/llm-messages/{id}
 Then the body shows the four messages in order, each under its role label
 And the body carries the Raw Request JSON
+```
+
+### The Game of an attempt
+
+#### Scenario 33.7: A delete of a Game removes its attempts and keeps the attempts of the other Games
+
+```gherkin
+Given an active Game and a second saved Game
+And a recorded LLM attempt of each Game
+When the client POST /games/{id}/delete for the second Game
+Then GET /screen?parts=llm-messages shows the attempt of the active Game
+And it does not show the attempt of the deleted Game
+```
+
+#### Scenario 33.8: A reset keeps the attempts of the old Game and gives them to the new Game
+
+```gherkin
+Given an active Game whose narrator backend answers every request
+When the client POST /action with command="look"
+And the Game is no longer busy
+And the client POST /reset
+Then GET /screen?parts=llm-messages shows the same attempts
+```
+
+#### Scenario 33.9: The LLM Messages list shows only the 50 newest attempts
+
+```gherkin
+Given 60 recorded LLM attempts
+When the client GET /screen?parts=llm-messages
+Then the body holds a header for each of the 50 newest attempts
+And it holds no header for the 10 oldest attempts
 ```

@@ -35,7 +35,7 @@ fn gate_memory_entry() -> MemoryEntry {
 
 /// Every kind of write, each once. `write_case` has no wildcard arm, so a new `TxWrite`
 /// does not compile until it has a case there, and the slots keep this list whole.
-const ALL_WRITES: [TxWrite; 13] = [
+const ALL_WRITES: [TxWrite; 14] = [
     TxWrite::InsertGame,
     TxWrite::DeleteGame,
     TxWrite::InsertMessage,
@@ -49,6 +49,7 @@ const ALL_WRITES: [TxWrite; 13] = [
     TxWrite::PutDock,
     TxWrite::PutOptionsFailure,
     TxWrite::InsertMemoryEntries,
+    TxWrite::GiveLlmMessagesTo,
 ];
 
 /// `slot` is the position of the write in `ALL_WRITES`.
@@ -60,7 +61,7 @@ struct WriteCase {
 fn write_case(write: TxWrite) -> WriteCase {
     let (slot, raises): (usize, &'static [ChangeKind]) = match write {
         TxWrite::InsertGame => (0, &[ChangeKind::GAMES]),
-        TxWrite::DeleteGame => (1, &[ChangeKind::GAMES]),
+        TxWrite::DeleteGame => (1, &[ChangeKind::GAMES, ChangeKind::LLM_MESSAGES]),
         TxWrite::InsertMessage => (2, &[ChangeKind::STORY, ChangeKind::GAMES]),
         TxWrite::SetActiveSwipe => (3, &[ChangeKind::STORY]),
         TxWrite::DeleteMessage => (4, &[ChangeKind::STORY, ChangeKind::GAMES]),
@@ -72,6 +73,7 @@ fn write_case(write: TxWrite) -> WriteCase {
         TxWrite::PutDock => (10, &[ChangeKind::OPTIONS]),
         TxWrite::PutOptionsFailure => (11, &[ChangeKind::OPTIONS]),
         TxWrite::InsertMemoryEntries => (12, &[ChangeKind::STORY]),
+        TxWrite::GiveLlmMessagesTo => (13, &[]),
     };
     WriteCase { slot, raises }
 }
@@ -121,6 +123,7 @@ fn commit_alone(storage: &Storage, game: GameId, message: u64, write: TxWrite) {
         TxWrite::InsertMemoryEntries => {
             unit(&|tx| tx.insert_memory_entries(at, &[gate_memory_entry()]))
         }
+        TxWrite::GiveLlmMessagesTo => unit(&|tx| tx.give_llm_messages_to(GameId(game.0 + 1))),
     }
 }
 

@@ -15,10 +15,15 @@ default applies. The pack shows the size.
     python scripts/trial.py run scripts/trial_setups/redmist_julian.json
     python scripts/trial.py export tmp/pf18/redmist_julian/trial-1
     python scripts/trial.py compare tmp/pf18/redmist_julian/trial-*
+    python scripts/trial.py rebuild tmp/pf18/redmist_julian/trial-1 --db db/x.db
 
 ``run`` needs a probe server (see ``/chronicler-ui-investigator``) and reads its
-DB directly. ``llm_messages`` keeps only the newest 50 rows, so ``run`` copies
-each new row out while the trial plays.
+DB directly. It reads only the calls of the Game it plays. ``llm_messages`` keeps
+the newest 1,000 rows over all Games, so ``run`` copies each new row of its Game
+into ``calls.jsonl`` while the trial plays. The client writes ``story.json`` and
+``run.json`` after the last Cycle, so a client that dies leaves a pack without
+them. ``rebuild`` writes both from the DB, adds the rows of the pack's Game that
+are still in the DB to ``calls.jsonl``, and exports the pack.
 """
 
 from __future__ import annotations
@@ -138,6 +143,10 @@ class Stop(Enum):
         "probe_refused",
         "the probe server refused a request of the run, so the script stopped",
     )
+    CLIENT_DIED = (
+        "client_died",
+        "the client of the trial died, so the script rebuilt the pack from the database",
+    )
 
 
 class TrialError(Exception):
@@ -240,6 +249,21 @@ def newest_call_id(conn):
     return rows(conn, "select coalesce(max(id), 0) as id from llm_messages")[0]["id"]
 
 
+def has_game_column(conn):
+    return any(
+        column["name"] == "game_id"
+        for column in rows(conn, "pragma table_info(llm_messages)")
+    )
+
+
+def require_game_column(conn):
+    if not has_game_column(conn):
+        raise TrialError(
+            "the database has no Game column in llm_messages; start the probe server "
+            "once, so its engine migrates the database"
+        )
+
+
 def stored_failure(conn, game_id):
     """Read before a stop: `reset-busy` clears it."""
     found = rows(conn, "select failure from games where id = ?", (game_id,))
@@ -292,6 +316,10 @@ def with_memory_entries(conn, game_id, story):
     for memory_entry in memory_entry_rows(conn, game_id):
         by_message.setdefault(memory_entry["message_id"], []).append(memory_entry)
     return [{**entry, "memory_entries": by_message.get(entry["id"], [])} for entry in story]
+
+
+def game_story(conn, game_id):
+    return with_memory_entries(conn, game_id, story_rows(conn, game_id))
 
 
 def message_type_of(raw):
@@ -562,7 +590,6 @@ def posture_of(perspective, tense):
 
 
 def person_and_tense_of(posture):
-    """The perspective and the tense back from the ``posture`` of a pack's ``setup.json``."""
     found = POSTURE_PATTERN.match(posture)
     if found is None:
         raise TrialError(f"the posture {posture!r} is not '<perspective> person, <tense> tense'")
@@ -602,9 +629,10 @@ def setup_snapshot(conn, setup, game_id):
 
 
 class TrialState:
-    def __init__(self, calls_path, last_call_id, token_limit):
+    def __init__(self, calls_path, last_call_id, token_limit, game_id):
         self.calls_path = calls_path
         self.last_call_id = last_call_id
+        self.game_id = game_id
         self.token_limit = token_limit
         self.tokens = 0
         self.failure_line = None
@@ -622,8 +650,8 @@ class TrialState:
         """Copy each new row of the debug record out, before the record drops it."""
         new_calls = rows(
             conn,
-            "select * from llm_messages where id > ? order by id",
-            (self.last_call_id,),
+            "select * from llm_messages where id > ? and game_id = ? order by id",
+            (self.last_call_id, self.game_id),
         )
         with self.calls_path.open("a", encoding="utf-8") as handle:
             for call in new_calls:
@@ -705,6 +733,47 @@ def last_cycle_entries(story):
     return []
 
 
+def run_record(
+    *,
+    game_id,
+    started,
+    seconds,
+    budget,
+    story,
+    token_limit,
+    restart_limit,
+    tokens_total,
+    stopped_by_limit,
+    cut_entries,
+    restarts,
+    stop,
+    detail,
+    failed,
+    game_failure,
+):
+    """`run.json`, which a played run and a rebuild share so the two cannot drift."""
+    return {
+        "game_id": game_id,
+        "started": started,
+        "seconds": seconds,
+        "budget": budget,
+        "cycles_played": cycles_played(story),
+        "token_limit": token_limit,
+        "restart_limit": restart_limit,
+        "tokens_total": tokens_total,
+        "stopped_by_limit": stopped_by_limit,
+        "cut_entries": cut_entries,
+        "restarts": restarts,
+        "stop": {
+            "reason": stop.value,
+            "detail": detail,
+            "failed_call": failed["id"] if failed else None,
+            "finish_reason": usage_of(failed).get("finish") if failed else None,
+            "game_failure": game_failure,
+        },
+    }
+
+
 def play_trial(client, conn, setup, pack, timeout, clock):
     pack.mkdir(parents=True, exist_ok=True)
     client = apply_setup(client, setup, conn)
@@ -714,7 +783,7 @@ def play_trial(client, conn, setup, pack, timeout, clock):
 
     calls_path = pack / "calls.jsonl"
     calls_path.write_text("", encoding="utf-8")
-    state = TrialState(calls_path, newest_call_id(conn), setup["token_limit"])
+    state = TrialState(calls_path, newest_call_id(conn), setup["token_limit"], game_id)
 
     budget = setup["cycles"]
     started = clock.now()
@@ -759,28 +828,24 @@ def play_trial(client, conn, setup, pack, timeout, clock):
             continue
         stop = decision
 
-    story = with_memory_entries(conn, game_id, story_rows(conn, game_id))
-    failed = state.run_failed_call
-    run = {
-        "game_id": game_id,
-        "started": started,
-        "seconds": round(clock.now() - started),
-        "budget": budget,
-        "cycles_played": cycles_played(story),
-        "token_limit": setup["token_limit"],
-        "restart_limit": setup["restart_limit"],
-        "tokens_total": state.tokens,
-        "stopped_by_limit": state.stopped_by_limit,
-        "cut_entries": last_cycle_entries(story) if state.stopped_by_limit else [],
-        "restarts": restarts,
-        "stop": {
-            "reason": stop.reason.value,
-            "detail": interruption,
-            "failed_call": failed["id"] if failed else None,
-            "finish_reason": usage_of(failed).get("finish") if failed else None,
-            "game_failure": state.failure_line or stored_failure(conn, game_id),
-        },
-    }
+    story = game_story(conn, game_id)
+    run = run_record(
+        game_id=game_id,
+        started=started,
+        seconds=round(clock.now() - started),
+        budget=budget,
+        story=story,
+        token_limit=setup["token_limit"],
+        restart_limit=setup["restart_limit"],
+        tokens_total=state.tokens,
+        stopped_by_limit=state.stopped_by_limit,
+        cut_entries=last_cycle_entries(story) if state.stopped_by_limit else [],
+        restarts=restarts,
+        stop=stop.reason,
+        detail=interruption,
+        failed=state.run_failed_call,
+        game_failure=state.failure_line or stored_failure(conn, game_id),
+    )
     (pack / "story.json").write_text(json.dumps(story, indent=2), encoding="utf-8")
     (pack / "run.json").write_text(json.dumps(run, indent=2), encoding="utf-8")
     export_pack(pack)
@@ -800,6 +865,7 @@ def cmd_run(
             f"the database {db_path} does not exist; --db names the probe server's DB"
         )
     with contextlib.closing(connect(str(db_path))) as conn:
+        require_game_column(conn)
         check_connections(conn, setup)
         set_history_size(conn, setup)
         out = Path(setup["out"])
@@ -1215,15 +1281,22 @@ def kind_totals(calls):
     return kinds
 
 
+def read_calls(folder):
+    calls_path = Path(folder) / "calls.jsonl"
+    if not calls_path.is_file():
+        return []
+    return [
+        json.loads(line)
+        for line in calls_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
 def load_pack(folder):
     setup = json.loads((folder / "setup.json").read_text(encoding="utf-8"))
     run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     story = read_story(folder)
-    calls = [
-        json.loads(line)
-        for line in (folder / "calls.jsonl").read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    calls = read_calls(folder)
     by_entry = {entry["id"]: [] for entry in story}
     trailing = []
     for call in calls:
@@ -1326,6 +1399,15 @@ def setup_lines(pack):
     return lines
 
 
+def shown(value):
+    """A field that a rebuild cannot know prints as unknown, never as `None`."""
+    return "unknown" if value is None else value
+
+
+def duration_text(seconds):
+    return "unknown" if seconds is None else f"{seconds} s"
+
+
 def summary_lines(pack):
     run = pack.run
     stop = Stop(run["stop"]["reason"])
@@ -1341,13 +1423,13 @@ def summary_lines(pack):
     lines = ["## Summary\n"]
     lines.append(
         f'- Cycles played: {run["cycles_played"]} of {pack.setup["cycles"]}. '
-        f'Story entries: {len(pack.story)}. Wall time: {run["seconds"]} s.'
+        f'Story entries: {len(pack.story)}. Wall time: {duration_text(run["seconds"])}.'
     )
     lines.append(
-        f'- Stopped by the token limit: {run["stopped_by_limit"]}. '
+        f'- Stopped by the token limit: {shown(run["stopped_by_limit"])}. '
         f'Game failure at the end: {run["stop"]["game_failure"] or "none"}.'
     )
-    cut = run.get("cut_entries", [])
+    cut = run["cut_entries"] or []
     if cut:
         lines.append(
             f"- The token limit cut the last Cycle: entries #{cut[0]} to #{cut[-1]} may be "
@@ -1359,23 +1441,24 @@ def summary_lines(pack):
         + f'. Newest failed call: {run["stop"]["failed_call"] or "none"} '
         f'(finish_reason `{run["stop"]["finish_reason"] or "none"}`).'
     )
-    lines.append(
-        f'- Restarts: {len(run["restarts"])} of {run["restart_limit"]}.'
-        + "".join(
-            f'\n    - after cycle {gap["cycle"]}: finish_reason `{gap["finish_reason"]}`'
-            for gap in run["restarts"]
+    if run["restarts"] is None:
+        lines.append(
+            f'- Restarts: unknown. Restart limit: {shown(run["restart_limit"])}.'
         )
-    )
+    else:
+        lines.append(
+            f'- Restarts: {len(run["restarts"])} of {shown(run["restart_limit"])}.'
+            + "".join(
+                f'\n    - after cycle {gap["cycle"]}: finish_reason `{gap["finish_reason"]}`'
+                for gap in run["restarts"]
+            )
+        )
     lines.append(
         f'- Tokens: {tokens_in:,} in, {pack.tokens_out:,} out, '
         f'{pack.tokens_cached:,} cached '
         f'({(100 * pack.tokens_cached / tokens_in if tokens_in else 0):.0f} % of input). '
-        f'Hosts: {", ".join(hosts) or "?"}.'
-    )
-    lines.append(
-        "- The token count covers every model call that the server made during the "
-        "trial, because `llm_messages` has no Game column. The trial expects a probe "
-        "server with no other client."
+        f'Hosts: {", ".join(hosts) or "?"}. The count covers the calls of the trial\'s '
+        "Game only."
     )
     if allowances:
         lines.append(
@@ -1524,7 +1607,7 @@ def story_lines(pack):
         "list after them, then the call that wrote it and the Quantifier call that judged it. "
         "A failed call with no entry is listed under the last entry before it.\n"
     )
-    cut = set(pack.run.get("cut_entries", []))
+    cut = set(pack.run.get("cut_entries") or [])
     prev_room, prev_present = None, None
     listed = []
     for entry in pack.story:
@@ -1629,7 +1712,7 @@ def compare_packs(packs, out):
 
     row("Cycles played", lambda s: s["cycles"])
     row("Story entries", lambda s: s["entries"])
-    row("Wall time (s)", lambda s: s["seconds"])
+    row("Wall time (s)", lambda s: shown(s["seconds"]))
     row("Tokens in / out", lambda s: f'{s["tokens_in"]:,} / {s["tokens_out"]:,}')
     row(
         "Cached input",
@@ -1689,6 +1772,92 @@ def cmd_compare(args):
     print(f"Wrote {compare_packs(args.packs, args.out)}")
 
 
+def rebuilt_run(setup, story, calls):
+    """`run.json` of a pack that its client did not finish.
+
+    The DB knows the story and the calls, and `setup.json` knows the limits. Every
+    other field reads as null, and the stop detail names those fields.
+    """
+    budget = setup.get("cycles")
+    token_limit = setup.get("token_limit")
+    restart_limit = setup.get("restart_limit")
+    unknown = [
+        "the start time",
+        "the wall time",
+        "the token-limit stop",
+        "the cut entries",
+        "the restarts",
+    ]
+    for name, value in (
+        ("the Budget", budget),
+        ("the token limit", token_limit),
+        ("the restart limit", restart_limit),
+    ):
+        if value is None:
+            unknown.append(name)
+    tokens_total = 0
+    for call in calls:
+        usage = usage_of(call)
+        tokens_total += usage["prompt"] + usage["completion"]
+    return run_record(
+        game_id=setup["game_id"],
+        started=None,
+        seconds=None,
+        budget=budget,
+        story=story,
+        token_limit=token_limit,
+        restart_limit=restart_limit,
+        tokens_total=tokens_total,
+        stopped_by_limit=None,
+        cut_entries=None,
+        restarts=None,
+        stop=Stop.CLIENT_DIED,
+        detail=(
+            "the database and `setup.json` cannot know these fields, so they are null: "
+            + ", ".join(unknown)
+        ),
+        failed=None,
+        game_failure=None,
+    )
+
+
+def rebuild(conn, pack):
+    """The live copy of `calls.jsonl` stays: it can hold rows that retention has dropped
+    from the DB since."""
+    pack = Path(pack)
+    setup_path = pack / "setup.json"
+    if not setup_path.is_file():
+        raise TrialError(f"{setup_path} does not exist; the pack names no Game")
+    require_game_column(conn)
+    setup = json.loads(setup_path.read_text(encoding="utf-8"))
+    game_id = setup["game_id"]
+    live = read_calls(pack)
+    stored = rows(
+        conn, "select * from llm_messages where game_id = ? order by id", (game_id,)
+    )
+    by_id = {call["id"]: call for call in live}
+    by_id.update({call["id"]: call for call in stored})
+    calls = [by_id[call_id] for call_id in sorted(by_id)]
+    (pack / "calls.jsonl").write_text(
+        "".join(json.dumps(call) + "\n" for call in calls), encoding="utf-8"
+    )
+    story = game_story(conn, game_id)
+    (pack / "story.json").write_text(json.dumps(story, indent=2), encoding="utf-8")
+    (pack / "run.json").write_text(
+        json.dumps(rebuilt_run(setup, story, calls), indent=2), encoding="utf-8"
+    )
+    return export_pack(pack)
+
+
+def cmd_rebuild(args, connect=sqlite3.connect):
+    db_path = Path(args.db)
+    if not db_path.is_file():
+        raise TrialError(f"the database {db_path} does not exist")
+    with contextlib.closing(connect(str(db_path))) as conn:
+        pack = rebuild(conn, args.pack)
+    print(f"Rebuilt {pack.folder} from the database")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -1725,9 +1894,23 @@ def main():
     compare_parser.add_argument(
         "--out", default=None, help="the summary path (compare.md beside the first pack)"
     )
+    rebuild_parser = commands.add_parser(
+        "rebuild",
+        help="rebuild a pack from its database, after its client died",
+    )
+    rebuild_parser.add_argument("pack")
+    rebuild_parser.add_argument(
+        "--db", default=DEFAULT_DB, help=f"the probe server's DB ({DEFAULT_DB})"
+    )
     args = parser.parse_args()
+    commands_by_name = {
+        "run": cmd_run,
+        "export": cmd_export,
+        "compare": cmd_compare,
+        "rebuild": cmd_rebuild,
+    }
     try:
-        {"run": cmd_run, "export": cmd_export, "compare": cmd_compare}[args.cmd](args)
+        commands_by_name[args.cmd](args)
     except TrialError as refusal:
         sys.exit(f"trial: {refusal}")
 

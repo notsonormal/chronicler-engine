@@ -28,6 +28,9 @@ use crate::domain::model::game::GameId;
 use crate::domain::model::settings::AppSettings;
 use crate::error::{EngineError, Result};
 
+/// The panel reads fewer LLM messages than storage keeps, so one render stays small.
+const LLM_MESSAGES_PANEL_SIZE: usize = 50;
+
 #[derive(Clone)]
 pub struct AppState {
     pub settings_service: SettingsService,
@@ -129,7 +132,7 @@ impl AppState {
             .game_view_query
             .dock(game_id)
             .map_err(ApplicationError::into_engine_error)?;
-        // The one registry, not a saved record, answers "is something generating?".
+        // The single in-memory registry answers "is something generating?".
         let is_busy = self.game_view_query.is_busy(game_id);
 
         let vm = OptionsDockViewModel::new(dock.offered, is_busy, dock.failure);
@@ -142,7 +145,7 @@ impl AppState {
     pub fn render_llm_messages(&self) -> Result<String> {
         let messages = self
             .game_view_query
-            .list_latest_llm_messages(50)
+            .list_latest_llm_messages(LLM_MESSAGES_PANEL_SIZE)
             .map_err(ApplicationError::into_engine_error)?;
 
         let template = LlmMessagesTemplate::new(&messages);

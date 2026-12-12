@@ -135,7 +135,7 @@ The setting that names the Connection of one kind of call: Narration, Impersonat
 _Avoid_: Role connection, backend selector
 
 **LLM message**:
-The stored record of one model call: what the engine sent, what came back and any failure. It belongs to no story.
+The stored record of one model call: what the engine sent, what came back and any failure. It belongs to at most one Game.
 _Avoid_: Forensics record, call log
 
 ## Used only in the code and docs

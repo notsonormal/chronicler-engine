@@ -33,7 +33,7 @@ functions = [
   { name = "GameWriter::edit", hash = "b8fc106344f7baa9" },
   { name = "GameWriter::delete_last", hash = "a0848fee644d823b" },
   { name = "GameWriter::clear_failure_and_put_dock", hash = "fa3ce380bb84ec9f" },
-  { name = "GameWriter::replace", hash = "fad3ce9022a5305b" },
+  { name = "GameWriter::replace", hash = "7c2d76968c791615" },
   { name = "GameWriter::delete", hash = "2739d26a015587d4" },
   { name = "JobWriter::hold", hash = "19042e283611ba3c" },
   { name = "JobWriter::save_input", hash = "0472126e63595b94" },
