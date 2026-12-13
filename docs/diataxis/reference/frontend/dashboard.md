@@ -30,7 +30,7 @@ Every request ends in one of five outcomes. The status chooses the outcome:
 
 Every `POST` answer carries `X-Revision`, the stamp `<server>:<revision>` of the engine after the request. A confirmation shows only when the screen shows that stamp. When the engine refuses, it takes nothing and writes nothing. The first line of a failed answer is the summary of its report.
 
-A request names what its control showed. Delete, Retry, Retrigger and a swipe switch name the Message that their page rendered them on. Every request that is not a read names a Game in `X-Chronicler-Game`. A draft names the Game that it was written for. The engine refuses a request for a Game that is not active, or for a Message that is not the last one.
+A request names what its control showed. Delete, Retry, Retrigger, a swipe switch and the four Rewrite routes name the Message that their page rendered them on. Every request that is not a read names a Game in `X-Chronicler-Game`. A draft names the Game that it was written for. The engine refuses a request for a Game that is not active, or for a Message that is not the last one.
 
 The shell owns only client state:
 
@@ -69,7 +69,7 @@ The screen is the header, the failure banner and the parts of the visible tab. E
 | Section | Parts |
 |---|---|
 | none | `header`, `failure-banner` |
-| Game | `story-log`, `visual-sidebar`, `options-dock`, `send-control`, `autoplay-controls`, `status-display` |
+| Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `send-control`, `autoplay-controls`, `status-display` |
 | Settings | `settings` |
 | Prompt Presets | `prompt-presets` |
 | Worlds | `worlds` |

@@ -203,6 +203,26 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             format!("message={message}"),
         ),
         (
+            "/rewrite",
+            "/rewrite".into(),
+            format!("message={message}&request="),
+        ),
+        (
+            "/rewrite/new-draft",
+            "/rewrite/new-draft".into(),
+            format!("message={message}"),
+        ),
+        (
+            "/rewrite/show",
+            "/rewrite/show".into(),
+            format!("message={message}&draft=999"),
+        ),
+        (
+            "/rewrite/use",
+            "/rewrite/use".into(),
+            format!("message={message}&draft=999"),
+        ),
+        (
             "/games/:id/switch",
             format!("/games/{second}/switch"),
             String::new(),
@@ -376,6 +396,14 @@ pub(crate) fn game_bound_rows(message: u64) -> Vec<(&'static str, String, String
             "text=Edited",
         ),
         row("/history/delete", "/history/delete", &named),
+        row("/rewrite", "/rewrite", &format!("{named}&request=Shorter")),
+        row("/rewrite/new-draft", "/rewrite/new-draft", &named),
+        row(
+            "/rewrite/show",
+            "/rewrite/show",
+            &format!("{named}&draft=1"),
+        ),
+        row("/rewrite/use", "/rewrite/use", &format!("{named}&draft=1")),
         row("/status/reset-busy", "/status/reset-busy", ""),
     ]
 }
@@ -390,7 +418,7 @@ async fn test_a_stale_game_header_is_refused_on_each_game_bound_route() {
     let stale = second.to_string();
 
     let rows = game_bound_rows(message);
-    assert_eq!(rows.len(), 10, "the router has 10 Game-bound POST routes");
+    assert_eq!(rows.len(), 14, "the router has 14 Game-bound POST routes");
     let post_rows = rows
         .iter()
         .map(|(route, _, _)| *route)

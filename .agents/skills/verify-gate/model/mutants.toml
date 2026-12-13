@@ -245,7 +245,7 @@ new = '''                              [] OTHER -> "jobFailed"]'''
 
 [[mutant]]
 name = "memory-writer-failure-fails-the-job"
-code = "Job::write_story_memory turns a failed writer call into a failure of the Job"
+code = "Job::narrate_over_one_cut turns a failed writer call into a failure of the Job"
 config = "runs"
 breaks = ["RunEndReasons"]
 old = '''
@@ -370,3 +370,66 @@ old = '''
 new = '''
   CASE job[j].text -> "ahead"
     [] job[j].fail = "line" -> "endfail"'''
+
+[[mutant]]
+name = "show-draft-without-busy-check"
+code = "GameWriter::show_draft with no require_idle"
+config = "drafts"
+breaks = ["BusyRefusesStory"]
+old = '''
+YouShowADraft(g) ==
+  /\ "story" \in Env
+  /\ g \in exists
+  /\ holder[g].kind = "none"                         \* `require_idle`'''
+new = '''
+YouShowADraft(g) ==
+  /\ "story" \in Env
+  /\ g \in exists'''
+
+[[mutant]]
+name = "draft-save-without-id-check"
+code = "JobWriter::save_draft writes with no job id check"
+config = "drafts"
+breaks = ["StoppedJobWritesNothing"]
+old = '''
+  /\ job[j].pc = "draftsave"
+  /\ IF Own(j)'''
+new = '''
+  /\ job[j].pc = "draftsave"
+  /\ IF TRUE'''
+
+[[mutant]]
+name = "draft-memory-save-without-id-check"
+code = "JobWriter::save_memory_entries of a Draft Job (EntriesLand::InRewrittenSwipe) writes with no job id check"
+config = "drafts"
+breaks = ["StoppedJobWritesNothing"]
+old = '''
+  /\ job[j].pc = "memsave"
+  /\ more \in BOOLEAN
+  /\ IF Own(j)'''
+new = '''
+  /\ job[j].pc = "memsave"
+  /\ more \in BOOLEAN
+  /\ IF TRUE'''
+
+[[mutant]]
+name = "used-draft-save-without-id-check"
+code = "JobWriter::save_used_draft writes with no job id check"
+config = "drafts"
+breaks = ["StoppedJobWritesNothing"]
+old = '''
+         savesNarr == last[g] = "narr"
+     IN IF Own(j)'''
+new = '''
+         savesNarr == last[g] = "narr"
+     IN IF TRUE'''
+
+[[mutant]]
+name = "accept-saves-no-draft-request"
+code = "GameWriter::accept_in_tx saves no request of a Draft Job"
+config = "drafts"
+breaks = ["DraftJobKeepsRequest"]
+old = '''
+                  !.asked = (k = "draft")]]'''
+new = '''
+                  !.asked = FALSE]]'''

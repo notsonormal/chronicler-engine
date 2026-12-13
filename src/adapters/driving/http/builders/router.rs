@@ -15,6 +15,7 @@ use crate::adapters::driving::http::games;
 use crate::adapters::driving::http::history;
 use crate::adapters::driving::http::layout;
 use crate::adapters::driving::http::prompt_presets;
+use crate::adapters::driving::http::rewrite;
 use crate::adapters::driving::http::screen;
 use crate::adapters::driving::http::settings;
 use crate::adapters::driving::http::utils::current_game::read_active_game_once;
@@ -51,6 +52,13 @@ fn game_bound_routes() -> Router<AppState> {
                 "/history/delete",
                 post(history::handlers::delete_history_handler),
             )
+            .route("/rewrite", post(rewrite::handlers::rewrite_handler))
+            .route(
+                "/rewrite/new-draft",
+                post(rewrite::handlers::new_draft_handler),
+            )
+            .route("/rewrite/show", post(rewrite::handlers::show_draft_handler))
+            .route("/rewrite/use", post(rewrite::handlers::use_draft_handler))
             .route(
                 "/status/reset-busy",
                 post(layout::handlers::reset_busy_handler),

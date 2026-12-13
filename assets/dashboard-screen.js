@@ -18,7 +18,6 @@ function askTimeoutMs() {
 // limit is "No answer", the Unreachable banner. The limit counts only silence: an
 // answer that is still arriving shows that the engine is reachable, and on a slow
 // connection a large screen takes longer than the limit to arrive.
-// Resolves with the response and body of a 2xx answer, and with null otherwise.
 async function readGoodAnswer(label, send) {
   let answer;
   try {
@@ -93,9 +92,17 @@ function visibleSection() {
 function visibleParts() {
   const section = visibleSection();
   return Array.from(document.querySelectorAll("[data-part]")).filter((part) => {
+    if (part.hidden) return false;
     const owner = part.closest(".tab-content");
     return !owner || owner === section;
   });
+}
+
+function partQuery(parts) {
+  const panel = parts.find((part) => part.dataset.rewriteMessage);
+  return panel
+    ? "&rewrite_message=" + encodeURIComponent(panel.dataset.rewriteMessage)
+    : "";
 }
 
 // The server renders a view-state attribute at most as the first value of a new
@@ -285,7 +292,10 @@ async function loadScreen() {
   const names = parts.map((part) => part.dataset.part);
   const number = (loadsStarted += 1);
   const query =
-    "parts=" + names.join(",") + (gamesPage ? "&games_page=" + gamesPage : "");
+    "parts=" +
+    names.join(",") +
+    (gamesPage ? "&games_page=" + gamesPage : "") +
+    partQuery(parts);
   const answer = await readGoodAnswer("GET /screen", (signal) =>
     fetch("/screen?" + query, { cache: "no-store", signal: signal }),
   );

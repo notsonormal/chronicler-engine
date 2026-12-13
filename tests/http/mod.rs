@@ -24,6 +24,7 @@ mod prompt_presets;
 mod races;
 mod reset;
 mod retrigger;
+mod rewrite;
 mod screen;
 mod screen_load;
 mod settings;

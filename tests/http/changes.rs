@@ -420,3 +420,62 @@ async fn test_a_job_in_a_game_that_is_not_active_raises_the_revision() {
     )
     .await;
 }
+
+// [docs/specs/rewrite.md] SCENARIO: 47.70
+#[tokio::test]
+async fn test_a_rewrite_chat_write_raises_the_revision() {
+    for row in ["request", "new-draft", "show", "use"] {
+        let model = ScriptedModel::new()
+            .turn("The door creaks open.")
+            .narration("Draft one.")
+            .narration("Draft two.");
+        let model = match row {
+            "request" | "new-draft" => model.narration("Draft three."),
+            "use" => {
+                model.after_narration(chronicler_engine::test_support::analysis_report(&[], None))
+            }
+            _ => model,
+        };
+        let (app, state, _storage) = app_with_script(model);
+        assert!(
+            post_action(&app, "open the door")
+                .await
+                .status()
+                .is_success()
+        );
+        assert!(
+            wait_settled(&state, 2000).await,
+            "{row}: the Action settles"
+        );
+        let narration = story_of(&state).pop().expect("a story").id;
+        let named = format!("message={narration}");
+        for (uri, body) in [
+            ("/rewrite", format!("{named}&request=Shorter")),
+            ("/rewrite/new-draft", named.clone()),
+        ] {
+            assert_eq!(post_form(&app, uri, &body).await.status(), StatusCode::OK);
+            assert!(wait_settled(&state, 2000).await, "{row}: {uri} settles");
+        }
+        let first_draft = state
+            .game_view_query
+            .rewrite_panel(active_game_of(&state), narration)
+            .expect("the panel reads")
+            .expect("the Narration is in the story")
+            .chat
+            .requests[0]
+            .drafts[0]
+            .id;
+
+        let (uri, body) = match row {
+            "request" => ("/rewrite", format!("{named}&request=Darker")),
+            "new-draft" => ("/rewrite/new-draft", named.clone()),
+            "show" => ("/rewrite/show", format!("{named}&draft={first_draft}")),
+            _ => ("/rewrite/use", format!("{named}&draft={first_draft}")),
+        };
+        let before = revision_of(&app).await;
+        let response = post_form(&app, uri, &body).await;
+        assert_eq!(response.status(), StatusCode::OK, "{row}");
+        assert!(wait_settled(&state, 2000).await, "{row}: the Job settles");
+        assert_revision_went_up_since(&app, before, row).await;
+    }
+}

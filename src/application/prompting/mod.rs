@@ -8,7 +8,7 @@ pub mod token_budget;
 pub mod types;
 
 pub use assembler::{AssembledPrompt, PromptAssembler, PromptContext, ReservedCut};
-pub use types::CharacterContext;
+pub use types::{CharacterContext, RewriteBlock};
 
 #[cfg(test)]
 mod assembler_tests;

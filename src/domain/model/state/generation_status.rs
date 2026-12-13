@@ -225,4 +225,6 @@ pub enum Step {
     GeneratingEvent,
     /// Options LLM producing the Options to pick from.
     Options,
+    /// The narrator writing a Draft of the last Message.
+    WritingDraft,
 }

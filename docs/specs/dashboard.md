@@ -86,6 +86,8 @@ Examples:
 | Retry of a typed Input | the narrator call | Generating narration… | the Messages of the story before the Retry |
 | event Narration | the event narrator call | Generating event… | the Narration that fired the Trigger, and no event Narration |
 | event Narration | the analysis call | Quantifying… | the Input of the Job, the Narration that fired the Trigger and the event Narration, with the one-shot Trigger fired in the state of the event Narration |
+| Draft | the Draft call | Writing a Draft… | the request of the Job, and no Draft |
+| use of a Draft | the analysis call | Quantifying… | the Swipe made from the Draft, with no room on it, and the Draft marked as used |
 
 A stop inside a transaction is not observable: a transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
 ```

@@ -1,10 +1,15 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
 use axum::body::Body;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use uuid::Uuid;
 
 use super::error::invalid_answer;
+use super::response::ok;
+use crate::adapters::driving::http::AppState;
+use crate::application::pipeline::job::Job;
+use crate::domain::model::game::GameId;
+use crate::domain::model::generation::JobRequest;
 
 /// An omitted id is an invalid answer, not a form rejection: the field is optional here.
 #[derive(serde::Deserialize)]
@@ -21,6 +26,13 @@ impl LastMessageForm {
 
 pub fn names_no_message() -> Response<Body> {
     invalid_answer("The request names no Message")
+}
+
+pub fn start_job(state: &AppState, game_id: GameId, request: JobRequest) -> Response<Body> {
+    match Job::start(&state.game_writer, state.job_deps.clone(), game_id, request) {
+        Ok(()) => ok(""),
+        Err(not_accepted) => not_accepted.into_response(),
+    }
 }
 
 pub(crate) fn opt_string(value: &str) -> Option<String> {

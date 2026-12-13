@@ -22,7 +22,10 @@ pub(crate) struct MigrationStep {
     pub(crate) apply: fn(&Connection) -> Result<(), EngineError>,
 }
 
-pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[];
+pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[MigrationStep {
+    version: 39,
+    apply: create_rewrite_chats,
+}];
 
 const _: () = {
     let mut index = 0;
@@ -81,5 +84,21 @@ pub(crate) fn migrate_up_to(
 
     tx.commit().db_context("Failed to commit migrations")?;
 
+    Ok(())
+}
+
+fn create_rewrite_chats(conn: &Connection) -> Result<(), EngineError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS rewrite_rows (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            request_id INTEGER REFERENCES rewrite_rows(id) ON DELETE CASCADE,
+            text TEXT NOT NULL,
+            shown INTEGER NOT NULL DEFAULT 0,
+            used INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_rewrite_rows_message ON rewrite_rows(message_id);",
+    )
+    .db_context("Migration 39 (create_rewrite_chats) failed")?;
     Ok(())
 }

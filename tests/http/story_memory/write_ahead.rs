@@ -70,7 +70,7 @@ fn assert_the_inputs_hold_their_sizes() {
     );
 }
 
-/// As long as the stand-in, so the next cut is the one the write ahead planned.
+/// Sized so the next cut is the one the write ahead planned.
 fn input_as_long_as_the_stand_in() -> String {
     INPUT_LONGER_THAN_THE_STAND_IN
         .chars()
@@ -88,7 +88,7 @@ async fn look_writes_ahead(story: &StoryApp) -> Vec<u64> {
     story.transcribed_ids(&of_role(&calls, Role::StoryMemory))
 }
 
-async fn edit_history_space(story: &StoryApp, tokens: u32) {
+pub(super) async fn edit_history_space(story: &StoryApp, tokens: u32) {
     let edited = post_form(
         &story.app,
         "/connections/narration-conn/edit",
@@ -144,8 +144,7 @@ async fn test_a_narration_before_a_cut_writes_the_entries_after_it_is_saved() {
     }
 }
 
-/// The Narration of the write ahead has one Swipe, so its Previous swipe control is
-/// disabled whatever the Game does.
+/// The Narration of the write ahead has one Swipe, so its Previous swipe control is disabled.
 fn edit_delete_and_retry(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let mut controls = story_changing_controls(story_log);
     controls.retain(|(kind, _)| *kind != "Previous swipe");

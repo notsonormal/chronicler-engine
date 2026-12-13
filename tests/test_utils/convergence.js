@@ -1,4 +1,4 @@
-// The body of the convergence check, run inside the page by `convergence.rs`: it waits until the page is quiet, then compares each visible part with a fresh GET /screen of that part, checks that the parts of a closed tab are empty, and compares the attributes of each part element with the shell.
+// Evaluated in the page by `convergence.rs`, which `include_str!`s it.
 async ({ timeoutMs }) => {
   const HTMX_CLASSES = ["htmx-request", "htmx-settling", "htmx-swapping", "htmx-added"];
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -6,14 +6,14 @@ async ({ timeoutMs }) => {
 
   const partName = (part) => part.dataset.part;
 
+  // As in dashboard-screen.js, a closed part (`hidden`) is not asked for, so it stays empty.
   const visibleParts = () =>
     Array.from(document.querySelectorAll("[data-part]")).filter((part) => {
+      if (part.hidden) return false;
       const section = part.closest(".tab-content");
       return !section || section.classList.contains("active");
     });
 
-  // The page is quiet when no ask or load is in flight and the stamp of the page
-  // equals the `server:revision` of GET /changes.
   async function reasonsNotQuiet() {
     const root = document.documentElement;
     if (root.hasAttribute("data-screen-busy")) return ["an ask or a load is in flight"];
@@ -32,9 +32,9 @@ async ({ timeoutMs }) => {
     return [];
   }
 
-  // A load keeps these two kinds of state (`Idiomorph.defaults.callbacks` in
-  // dashboard-screen.js): the attributes that the element's `data-keep` names, and a
-  // story-log entry in edit (`data-editing`), which it skips.
+  // `Idiomorph.defaults.callbacks` in dashboard-screen.js keeps the attributes that the
+  // element's `data-keep` names and skips a story-log entry in edit (`data-editing`), so a
+  // fresh render legitimately differs there.
 
   function comparableAttributes(element) {
     const keep = (element.getAttribute("data-keep") || "").split(/\s+/);
@@ -121,10 +121,12 @@ async ({ timeoutMs }) => {
 
   async function diffPart(part) {
     const name = partName(part);
-    // The Games part shows the page that the page asks for.
     const gamesPage = document.documentElement.dataset.gamesPage;
+    const message = part.dataset.rewriteMessage;
     const route =
-      "/screen?parts=" + name + (name === "games" && gamesPage ? "&games_page=" + gamesPage : "");
+      "/screen?parts=" + name +
+      (name === "games" && gamesPage ? "&games_page=" + gamesPage : "") +
+      (message ? "&rewrite_message=" + encodeURIComponent(message) : "");
     const response = await fetch(route, { cache: "no-store" });
     if (!response.ok) return "GET " + route + " answered " + response.status;
     const answer = document.createElement("template");
@@ -137,9 +139,8 @@ async ({ timeoutMs }) => {
     );
   }
 
-  // A script sets these on a part element: the focus fallback of a load, and the lock
-  // of the Edit controls while a story-log entry is in edit. The lock is expected
-  // exactly when the part holds an entry in edit.
+  // A script sets these on the part element (the focus fallback of a load, the lock of the
+  // Edit controls), so the shell does not carry them.
   const SCRIPT_ATTRIBUTES = ["tabindex", "data-editing-entry"];
 
   function diffPartElement(part, shellPart) {
@@ -189,8 +190,8 @@ async ({ timeoutMs }) => {
         if (part.childNodes.length > 0) {
           blocking.push({
             part: partName(part),
-            route: "(closed tab)",
-            diff: "a part of a closed tab holds " + part.childNodes.length + " nodes",
+            route: "(closed tab or part)",
+            diff: "a part of a closed tab, or a closed part, holds " + part.childNodes.length + " nodes",
           });
         }
       }

@@ -11,6 +11,7 @@ pub mod mappers;
 pub mod models;
 pub mod personas;
 pub mod presets;
+pub mod rewrite;
 pub mod settings;
 pub mod stories;
 pub mod transaction;
@@ -33,5 +34,7 @@ mod characters_tests;
 mod core_tests;
 #[cfg(test)]
 mod db_tests;
+#[cfg(test)]
+mod rewrite_tests;
 #[cfg(test)]
 mod settings_tests;

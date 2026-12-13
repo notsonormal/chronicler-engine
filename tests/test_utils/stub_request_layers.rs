@@ -10,7 +10,7 @@ use chronicler_engine::adapters::driving::http::utils::response::refused;
 /// The `POST` routes of `game_bound_routes` in `router.rs`, as that function
 /// writes them. A test compares this list with those routes. The stub server
 /// serves no `/debug/is_busy`, so the check here stays on `POST`.
-pub const GAME_BOUND_ROUTES: [&str; 10] = [
+pub const GAME_BOUND_ROUTES: [&str; 14] = [
     "/action",
     "/action/check",
     "/autoplay",
@@ -20,6 +20,10 @@ pub const GAME_BOUND_ROUTES: [&str; 10] = [
     "/message/:id/swipe/:index",
     "/history/:id",
     "/history/delete",
+    "/rewrite",
+    "/rewrite/new-draft",
+    "/rewrite/show",
+    "/rewrite/use",
     "/status/reset-busy",
 ];
 

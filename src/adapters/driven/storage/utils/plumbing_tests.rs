@@ -1,7 +1,9 @@
 use rusqlite::Connection;
 
-use super::plumbing::{BASE_VERSION, MigrationStep, migrate_up_to, run_migrations};
+use super::plumbing::{BASE_VERSION, MIGRATION_STEPS, MigrationStep, migrate_up_to, run_migrations};
 use crate::error::{DatabaseContext, EngineError};
+
+const LATEST: i32 = BASE_VERSION + MIGRATION_STEPS.len() as i32;
 
 fn user_version(conn: &Connection) -> i32 {
     conn.query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -31,12 +33,12 @@ fn count_games(conn: &Connection) -> i64 {
 }
 
 #[test]
-fn test_a_fresh_database_gets_the_base_schema_at_the_base_version() {
+fn test_a_fresh_database_gets_the_base_schema_and_migrations() {
     let conn = Connection::open_in_memory().unwrap();
 
     run_migrations(&conn).unwrap();
 
-    assert_eq!(user_version(&conn), BASE_VERSION);
+    assert_eq!(user_version(&conn), LATEST);
     assert_eq!(
         table_names(&conn),
         [
@@ -50,6 +52,7 @@ fn test_a_fresh_database_gets_the_base_schema_at_the_base_version() {
             "messages",
             "personas",
             "prompt_presets",
+            "rewrite_rows",
             "settings",
             "sqlite_sequence",
             "worlds",
@@ -60,13 +63,14 @@ fn test_a_fresh_database_gets_the_base_schema_at_the_base_version() {
 #[test]
 fn test_a_database_at_the_base_version_opens_again_and_keeps_its_rows() {
     let conn = Connection::open_in_memory().unwrap();
-    run_migrations(&conn).unwrap();
+    migrate_up_to(&conn, &[], BASE_VERSION).unwrap();
     insert_game(&conn);
 
     run_migrations(&conn).unwrap();
 
-    assert_eq!(user_version(&conn), BASE_VERSION);
+    assert_eq!(user_version(&conn), LATEST);
     assert_eq!(count_games(&conn), 1);
+    assert!(table_names(&conn).iter().any(|name| name == "rewrite_rows"));
 }
 
 #[test]
@@ -124,7 +128,7 @@ fn has_game_column(conn: &Connection, column: &str) -> bool {
 #[test]
 fn test_a_database_at_the_base_version_runs_each_later_step_once_in_order() {
     let conn = Connection::open_in_memory().unwrap();
-    run_migrations(&conn).unwrap();
+    migrate_up_to(&conn, &[], BASE_VERSION).unwrap();
     insert_game(&conn);
 
     migrate_up_to(&conn, STEPS_AFTER_THE_BASE, BASE_VERSION + 1).unwrap();

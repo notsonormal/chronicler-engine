@@ -1479,6 +1479,8 @@ async fn screen_part_html(state: &Arc<StubState>, name: &str, games_page: u64) -
         "failure-banner" => failure_banner_fragment(state()).await.0,
         "story-log" => story_log_fragment(state()).await.0,
         "visual-sidebar" => FIXTURE_VISUAL_SIDEBAR.to_string(),
+        // The stub holds no chat, so the panel renders as with no active Game.
+        "rewrite-panel" => String::new(),
         "options-dock" => options_dock_fragment(state()).await.0,
         "send-control" => send_control_answer(stub_busy(&state().0).as_ref()),
         "autoplay-controls" => autoplay_controls_answer(stub_busy(&state().0).as_ref()),

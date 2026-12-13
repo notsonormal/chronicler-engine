@@ -46,6 +46,8 @@ pub enum StorageCall {
     ListPresets,
     ListSavedGames,
     ListWorlds,
+    RewriteChat,
+    RewriteMessageChat,
     NewestGameOfWorld,
     NewestLlmMessageOfRole,
     SaveLlmMessage,
@@ -61,6 +63,7 @@ pub enum StorageCall {
     StoriesHasText,
     StoriesMessages,
     StoriesMemoryEntries,
+    StoriesSwipeMemoryEntries,
     StoriesSwipeState,
     StoriesTail,
     StoriesWindow,
@@ -105,6 +108,8 @@ impl StorageCall {
             | Self::ListPresets
             | Self::ListSavedGames
             | Self::ListWorlds
+            | Self::RewriteChat
+            | Self::RewriteMessageChat
             | Self::NewestGameOfWorld
             | Self::NewestLlmMessageOfRole
             | Self::StoriesActiveSwipe
@@ -112,6 +117,7 @@ impl StorageCall {
             | Self::StoriesHasText
             | Self::StoriesMessages
             | Self::StoriesMemoryEntries
+            | Self::StoriesSwipeMemoryEntries
             | Self::StoriesSwipeState
             | Self::StoriesTail
             | Self::StoriesWindow

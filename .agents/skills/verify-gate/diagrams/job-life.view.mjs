@@ -8,8 +8,10 @@ const part = (j) => {
   const ev = j.gen === "event";
   switch (j.pc) {
     case "idle": return "Not started";
-    case "memory": case "memnext": case "memstep": return ev ? "Event Narration: story memory writer call" : "Narration: story memory writer call";
+    case "memory": case "memsave": case "memnext": case "memstep": return ev ? "Event Narration: story memory writer call" : "Narration: story memory writer call";
     case "start": case "call": case "save": return ev ? "Event Narration" : "Narration";
+    case "draftcall": case "draftsave": return "Draft";
+    case "usesave": return "Use of a Draft";
     case "analyse": case "quant": case "update": return "Quantifier call and state update";
     case "afterGens": return "After the generations";
     case "optstart": case "optcall": case "optsave": return "Options run";
@@ -50,6 +52,11 @@ const labels = {
   TheNarrationStepReturns: "the narrator call starts",
   TheNarratorAnswers: "the narrator answers",
   TheNarratorFails: "the narrator call fails",
+  TheDraftMemoryWriterAnswers: "the story memory writer answers",
+  TheDraftCallAnswers: "the Draft call answers",
+  TheDraftCallFails: "the Draft call fails",
+  TheDraftIsSaved: "the Draft is saved",
+  TheUsedDraftIsSaved: "the used Draft is saved as a new Swipe",
   TheTextIsSaved: "the text is saved",
   TheAnalysisStarts: "the Quantifier call starts",
   TheAnalysisAnswers: "the Quantifier answers",
@@ -73,6 +80,7 @@ export const step = (action, from, to) => {
   if (action === "TheStateIsSaved") return b.gen === "event" && a.gen === "first" ? "the state is saved, a Trigger fired" : "the state is saved";
   if (action === "TheMemoryWriterAnswers") return b.pc === "memnext" ? "the story memory writer answers, a further call follows" : "the story memory writer answers";
   if (action === "TheWriteAheadPlans") return b.pc === "aheadcall" ? "Messages leave at the next cut: the story memory writer call starts" : "nothing to write ahead";
+  if (action === "TheDraftMemoryIsSaved") return b.pc === "memnext" ? "the memory entries are saved, a further call follows" : "the memory entries are saved";
   if (action === "TheWriteAheadIsSaved") return b.pc === "aheadnext" ? "the memory entries are saved, a further call follows" : "the memory entries are saved";
   return labels[action] ?? action;
 };

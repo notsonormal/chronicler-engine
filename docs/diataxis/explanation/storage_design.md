@@ -65,7 +65,7 @@ The current state is the Swipe state of the active Swipe of the last Message. A 
 
 ### Memory entries beside the Swipe state
 
-The memory entries of the story memory form a list that grows with the story. The entries sit in their own table, tied to the Swipe whose Job wrote them. A Swipe state is copied into every new Swipe, and the table holds each entry once. The same rule that picks the current state also picks the entries. A swipe switch, a Retry or a delete changes the active Swipes, and the prompt shows the entries of the active Swipes only. The database cascade removes the entries of a deleted Swipe together with it.
+The memory entries of the story memory form a list that grows with the story. The entries sit in their own table, tied to one Swipe. A Swipe state is copied into every new Swipe, and a Swipe made from a Draft also gets copies of the old Swipe's entries. The same rule that picks the current state also picks the entries. A swipe switch, a Retry or a delete changes the active Swipes, and the prompt shows the entries of the active Swipes only. The database cascade removes the entries of a deleted Swipe together with it.
 
 ### Two writes to one Swipe state
 

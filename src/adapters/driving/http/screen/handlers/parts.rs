@@ -5,6 +5,7 @@ use crate::adapters::driving::http::layout::handlers::{
     render_autoplay_controls, render_send_control, render_status_display,
 };
 use crate::adapters::driving::http::prompt_presets::handlers::render_prompt_presets_panel;
+use crate::adapters::driving::http::rewrite::handlers::render_rewrite_panel;
 use crate::adapters::driving::http::settings::handlers::render_settings_panel;
 use crate::adapters::driving::http::worlds::handlers::render_worlds_panel;
 use crate::adapters::driving::http::AppState;
@@ -14,17 +15,24 @@ use crate::error::Result;
 pub struct ScreenView {
     pub game: Option<GameId>,
     pub games_page: u64,
+    /// The Message of the Rewrite panel. The screen handler refuses a request for the
+    /// panel that names none.
+    pub rewrite_message: Option<u64>,
 }
 
 pub type PartRenderer = fn(&AppState, &ScreenView) -> Result<String>;
 
 /// In the order of the shell. A part has one name and one renderer, so a name with no
 /// renderer cannot exist.
-pub const SCREEN_PARTS: [(&str, PartRenderer); 13] = [
+pub const SCREEN_PARTS: [(&str, PartRenderer); 14] = [
     ("header", render_header_part as PartRenderer),
     ("failure-banner", render_failure_banner_part as PartRenderer),
     ("story-log", render_story_log_part as PartRenderer),
     ("visual-sidebar", render_visual_sidebar_part as PartRenderer),
+    (
+        REWRITE_PANEL_PART,
+        render_rewrite_panel_part as PartRenderer,
+    ),
     ("options-dock", render_options_dock_part as PartRenderer),
     ("send-control", render_send_control_part as PartRenderer),
     (
@@ -63,6 +71,15 @@ fn render_visual_sidebar_part(state: &AppState, view: &ScreenView) -> Result<Str
         || Ok(String::new()),
         |game_id| state.render_visual_sidebar(game_id),
     )
+}
+
+pub const REWRITE_PANEL_PART: &str = "rewrite-panel";
+
+fn render_rewrite_panel_part(state: &AppState, view: &ScreenView) -> Result<String> {
+    match (view.game, view.rewrite_message) {
+        (Some(game_id), Some(message)) => render_rewrite_panel(state, game_id, message),
+        _ => Ok(String::new()),
+    }
 }
 
 fn render_options_dock_part(state: &AppState, view: &ScreenView) -> Result<String> {

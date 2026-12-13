@@ -11,13 +11,15 @@ The TLA+ model of the gate, `.agents/skills/verify-gate/model/`, holds the order
 
 ## The Job
 
-A free-text Action, `/guide`, `/impersonate`, `/options`, Retry and Retrigger start a Job. An Autoplay run starts plain Jobs one after the other, and it owns the budget and the cycles.
+A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Rewrite and the use of a Draft start a Job. An Autoplay run starts plain Jobs one after the other, and it owns the budget and the cycles.
 
 - A Job runs on the Game that its request named, and every write of the Job names that Game.
 - A Job runs at most two generations: the Narration, and the event Narration of a fired Trigger. Then it runs at most one Options run.
 - Last, a Job that saved a text with no failure line runs the **write ahead**. The write ahead keeps the Game busy, so the story controls wait until it ends.
 - A part that fails ends the Job. A failed state writer is the exception: the Job keeps that part of the previous state and continues. Every transaction that landed before the failure stays.
 - A failed Job saves a **failure line**, and the line stays until the player acts.
+- A **Draft Job** writes a Draft of the last Message, and no Message, Swipe or Swipe state. It reads the story as a Retry of that Message does.
+- The use of a Draft runs as a Retry whose text is given: the text save, then the parts after it.
 
 `JobPlan::for_request` makes the plan of a request, as a pure function of the request and the end of the story. A `GenerationOrder` holds the ids and the texts of one generation. `GenerationOrder::write` is the one place that decides the new Swipe of a generation.
 
@@ -47,6 +49,7 @@ flowchart TD
     Start([Request accepted]) --> Room[room check]
     Room --> Input[Input save: free text only]
     Input --> Narrate[narration: the story memory writer calls, then the narrator call]
+    Narrate -->|Draft| DraftSave[Draft save] --> End
     Narrate --> TextSave[text save]
     TextSave --> AfterNarration[after-narration hook]
     AfterNarration --> Rules[game rules]
@@ -69,7 +72,7 @@ Each Swipe holds one **Swipe state**. The **current state** is the Swipe state o
 - The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
 - Only the Job or the create that makes a Swipe writes its Swipe state. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
 - A Retry adds a Swipe to the last Message, from the start state of that Message.
-- The **memory entries** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. A call reads the memory entries of the active Swipes of the Messages before its place. So a swipe switch or a delete changes them with the Swipe.
+- The **memory entries** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. A Draft Job saves its entries on the active Swipe of the last Message. A Swipe made from a Draft starts with a copy of the entries of the Swipe it came from. A call reads the memory entries of the active Swipes of the Messages before its place. So a swipe switch or a delete changes them with the Swipe.
 
 The story log shows the **story window**, the newest Messages of the Game. The entries of the window and the end-of-story facts always come from the same moment of the story.
 
