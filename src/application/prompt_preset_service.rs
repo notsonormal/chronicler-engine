@@ -3,15 +3,13 @@
 use std::sync::Arc;
 
 use crate::adapters::driven::storage::Storage;
-use crate::application::errors::ApplicationError;
+use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::error::Result;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::utils::name_is_available;
 use crate::error::EngineError;
 
-/// The fields of a preset an edit sets. The type, the id and the default flag
-/// stay as stored.
 #[derive(Debug, Clone)]
 pub struct PresetEdit {
     pub name: String,
@@ -19,7 +17,6 @@ pub struct PresetEdit {
     pub instructions: Option<String>,
     pub writing_style: Option<String>,
     pub output_format: Option<String>,
-    /// `None` keeps the stored modes.
     pub allowed_modes: Option<Vec<NarratorMode>>,
 }
 
@@ -52,35 +49,28 @@ impl PromptPresetService {
     }
 
     pub fn save_preset(&self, preset: &PromptPreset) -> std::result::Result<(), ApplicationError> {
-        preset
-            .validate()
-            .map_err(ApplicationError::from_engine_error)?;
-        self.storage
-            .save_preset(preset)
-            .map_err(ApplicationError::from_engine_error)
+        preset.validate()?;
+        self.storage.save_preset(preset)?;
+        Ok(())
     }
 
-    /// A missing preset is an error: a Game names its preset by an id that no check keeps
-    /// alive.
     pub fn require_preset(&self, id: &str) -> Result<PromptPreset> {
         self.storage
             .get_preset(id)?
             .ok_or_else(|| EngineError::PresetNotFound(id.to_string()))
     }
 
-    /// The stored preset an edit may change: one that exists and is not a default.
     pub fn editable(&self, id: &str) -> std::result::Result<PromptPreset, ApplicationError> {
         let preset = self
             .get_preset(id)?
-            .ok_or_else(|| ApplicationError::validation("Preset not found"))?;
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Preset(None)))?;
         Self::ensure_editable(&preset)?;
         Ok(preset)
     }
 
-    /// An edit may change a preset that is not a default.
     pub fn ensure_editable(preset: &PromptPreset) -> std::result::Result<(), ApplicationError> {
         if preset.is_default {
-            return Err(ApplicationError::validation("Cannot edit default presets"));
+            return Err(ApplicationError::invalid("Cannot edit default presets"));
         }
         Ok(())
     }
@@ -103,31 +93,27 @@ impl PromptPresetService {
         Ok(preset)
     }
 
-    /// A delete is refused for a default preset, for a preset that a mode or the
-    /// Options setting names as its default, and for a preset that a Game uses.
     pub fn delete_preset(&self, id: &str) -> std::result::Result<(), ApplicationError> {
         let preset = self
             .get_preset(id)?
-            .ok_or_else(|| ApplicationError::validation("Preset not found"))?;
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Preset(None)))?;
         if preset.is_default {
-            return Err(ApplicationError::validation(
-                "Cannot delete default presets",
-            ));
+            return Err(ApplicationError::invalid("Cannot delete default presets"));
         }
         let settings = self.storage.get_settings()?;
         if settings.mode_preset_registry.references(id) {
-            return Err(ApplicationError::validation(
+            return Err(ApplicationError::in_use(
                 "Preset is a mode default; change the default before deleting",
             ));
         }
         if settings.active_options_preset_id() == id {
-            return Err(ApplicationError::validation(
+            return Err(ApplicationError::in_use(
                 "Preset is the default Options preset; change the default before deleting",
             ));
         }
         let game_count = self.storage.count_games_using_preset(id)?;
         if game_count > 0 {
-            return Err(ApplicationError::validation(format!(
+            return Err(ApplicationError::in_use(format!(
                 "Cannot delete preset used by {}",
                 EngineError::count_of_games(game_count)
             )));

@@ -1,18 +1,18 @@
 use crate::error::{EngineError, LlmFailure, NarrationFailure};
 
 #[test]
-fn test_llm_error_string_maps_user_facing_messages() {
+fn test_llm_failure_display_maps_user_facing_messages() {
     let cases = [
         (
             EngineError::Llm(LlmFailure::Timeout),
-            "LLM Error: request timed out",
+            "LLM error: LLM request timed out",
         ),
         (
             EngineError::Llm(LlmFailure::Network {
                 url: "http://localhost:11434".to_string(),
                 detail: "connection refused".to_string(),
             }),
-            "LLM Error: network error (http://localhost:11434) — connection refused",
+            "LLM error: LLM network error contacting http://localhost:11434: connection refused",
         ),
         (
             EngineError::Llm(LlmFailure::ParseError {
@@ -20,14 +20,14 @@ fn test_llm_error_string_maps_user_facing_messages() {
                 expected_format: "JSON",
                 reason: "expected value at line 1 column 1".to_string(),
             }),
-            "LLM Error: unexpected response format (expected JSON): expected value at line 1 column 1",
+            "LLM error: Failed to parse LLM response as JSON: expected value at line 1 column 1",
         ),
         (
             EngineError::Llm(LlmFailure::EmptyResponse {
                 raw_response: "{}".to_string(),
                 finish_reason: None,
             }),
-            "LLM Error: empty response",
+            "LLM error: LLM returned an empty response",
         ),
         (
             EngineError::Llm(LlmFailure::TokenBudgetSpent {
@@ -35,7 +35,7 @@ fn test_llm_error_string_maps_user_facing_messages() {
                 completion_tokens: Some(2048),
                 reasoning_tokens: Some(2041),
             }),
-            "LLM Error: the model spent its whole token budget before writing an answer (2048 completion tokens, 2041 of them reasoning)",
+            "LLM error: LLM returned no answer after spending its whole token budget (2048 completion tokens, 2041 of them reasoning)",
         ),
         (
             EngineError::Llm(LlmFailure::TokenBudgetSpent {
@@ -43,36 +43,36 @@ fn test_llm_error_string_maps_user_facing_messages() {
                 completion_tokens: None,
                 reasoning_tokens: None,
             }),
-            "LLM Error: the model spent its whole token budget before writing an answer",
+            "LLM error: LLM returned no answer after spending its whole token budget",
         ),
         (
             EngineError::Llm(LlmFailure::AnswerTooLong {
                 raw_response: "{}".to_string(),
             }),
-            "LLM Error: the answer is longer than its size limit (finish_reason: length)",
+            "LLM error: LLM answer is longer than its size limit (finish_reason: length)",
         ),
         (
             EngineError::Llm(LlmFailure::Http {
                 status: 503,
                 body: "unavailable".to_string(),
             }),
-            "LLM Error: HTTP 503 — unavailable",
+            "LLM error: LLM API returned HTTP 503: unavailable",
         ),
         (
             EngineError::Narration(NarrationFailure::PromptBuild {
                 stage: "assembly",
                 reason: "budget",
             }),
-            "LLM Error: Prompt build failed at stage 'assembly': budget",
+            "Narration generation error: Prompt build failed at stage 'assembly': budget",
         ),
         (
             EngineError::Config("missing preset".to_string()),
-            "LLM Error: Configuration error: missing preset",
+            "Configuration error: missing preset",
         ),
     ];
 
     for (error, expected) in cases {
-        assert_eq!(error.llm_error_string(), expected);
+        assert_eq!(error.to_string(), expected);
     }
 }
 

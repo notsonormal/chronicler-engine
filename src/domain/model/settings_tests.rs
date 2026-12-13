@@ -330,3 +330,24 @@ fn a_stored_bundle_without_its_slots_reads_the_default_preset_ids() {
     assert_eq!(stored.quantifier_prompt_preset_id, "quantifier_default");
     assert_eq!(stored.impersonate_prompt_preset_id, "impersonate_default");
 }
+
+#[test]
+fn small_context_windows_cap_history_sharing_defaults_only() {
+    use crate::domain::model::prompt_preset::PresetType;
+
+    let openrouter = LlmConnection::new("or", "OR", LlmBackendType::OpenRouter);
+    let ollama = LlmConnection::new("ol", "OL", LlmBackendType::Ollama);
+
+    assert_eq!(openrouter.default_max_tokens_for(PresetType::System), 6_144);
+    assert_eq!(
+        openrouter.default_max_tokens_for(PresetType::Impersonate),
+        6_144
+    );
+    assert_eq!(ollama.default_max_tokens_for(PresetType::System), 2_048);
+    assert_eq!(
+        ollama.default_max_tokens_for(PresetType::Impersonate),
+        2_048
+    );
+    assert_eq!(ollama.default_max_tokens_for(PresetType::Quantifier), 6_144);
+    assert_eq!(ollama.default_max_tokens_for(PresetType::Options), 6_144);
+}

@@ -19,6 +19,29 @@ static POST_HANDLER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bpost\(\s*(?:\w+::)*(\w+)\s*\)").expect("post handler pattern"));
 static FN_DEFINITION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bfn\s+(\w+)\s*\(").expect("fn definition pattern"));
+static NOT_FOUND_LITERAL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)"[^"]*\bnot found\b[^"]*""#).expect("not found pattern"));
+
+/// HTTP handlers report missing records through `MissingRecord`, so `"not found"`
+/// wording lives in one place and a missing dialog record never turns into ad-hoc prose.
+pub fn check_http_answers_no_ad_hoc_not_found(path: &str, content: &str) -> Vec<Violation> {
+    content
+        .lines()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            if line.trim().starts_with("//") {
+                return None;
+            }
+            NOT_FOUND_LITERAL.is_match(line).then(|| {
+                Violation::new(
+                    path,
+                    index + 1,
+                    "the HTTP adapter writes an ad-hoc `not found` string; use `MissingRecord` via `not_found_answer` or `ApplicationError::not_found`.",
+                )
+            })
+        })
+        .collect()
+}
 
 /// A route without a row would answer a failure with no sentence of what was not done.
 pub fn check_post_routes_have_words(path: &str, source: &str, rows: &[&str]) -> Vec<Violation> {
@@ -73,7 +96,6 @@ pub fn check_words_rows_are_router_routes(
         .collect()
 }
 
-/// `None` for a segment that is wholly a placeholder, which stands for any parameter.
 fn comparable_segment(segment: &str) -> Option<String> {
     let literal = PLACEHOLDER.replace_all(segment, "");
     (!literal.is_empty() || segment.is_empty()).then(|| literal.into_owned())

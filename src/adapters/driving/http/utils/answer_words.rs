@@ -7,6 +7,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 
 use super::error::error_fragment;
+use crate::application::errors::MissingRecord;
 use crate::application::generation::gate::NotAccepted;
 
 const UNBUILT_TEXT_LIMIT_BYTES: usize = 64 * 1024;
@@ -43,13 +44,28 @@ impl RefusalKind {
 pub(crate) enum AnswerOutcome {
     /// `409`: the engine did nothing for the request.
     Refused(RefusalKind),
-    /// `400`, or `404` for a dialog opener: the request named a value or a record the engine cannot use.
+    /// `404`: a dialog opener named a record that does not exist.
+    NotFound,
+    /// `400`: the request named a value or a state that the engine cannot use.
     Invalid,
+    /// `403`: the request came from another site.
+    Forbidden,
     /// `500`: the engine failed.
     Failed,
 }
 
-/// Carried as a response extension; `describe_answers` writes the body from it.
+impl AnswerOutcome {
+    pub(crate) fn status(self) -> StatusCode {
+        match self {
+            Self::Refused(_) => StatusCode::CONFLICT,
+            Self::NotFound => StatusCode::NOT_FOUND,
+            Self::Invalid => StatusCode::BAD_REQUEST,
+            Self::Forbidden => StatusCode::FORBIDDEN,
+            Self::Failed => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct ErrorAnswer {
     outcome: AnswerOutcome,
@@ -59,7 +75,15 @@ pub struct ErrorAnswer {
 }
 
 impl ErrorAnswer {
-    /// The message names what to fix, so it joins the first line.
+    pub fn not_found(record: MissingRecord) -> Self {
+        Self {
+            outcome: AnswerOutcome::NotFound,
+            message: Some(record.to_string()),
+            detail: None,
+            item: None,
+        }
+    }
+
     pub fn invalid(message: impl std::fmt::Display) -> Self {
         Self {
             outcome: AnswerOutcome::Invalid,
@@ -78,7 +102,15 @@ impl ErrorAnswer {
         }
     }
 
-    /// The sentence then reads correctly away from the control that failed.
+    pub fn forbidden(message: impl std::fmt::Display) -> Self {
+        Self {
+            outcome: AnswerOutcome::Forbidden,
+            message: Some(message.to_string()),
+            detail: None,
+            item: None,
+        }
+    }
+
     pub fn with_item(mut self, item: Option<String>) -> Self {
         self.item = item;
         self
@@ -93,7 +125,7 @@ impl ErrorAnswer {
         }
     }
 
-    fn unbuilt(status: StatusCode, text: &str) -> Self {
+    fn from_framework_rejection(status: StatusCode, text: &str) -> Self {
         let outcome = if status.is_server_error() {
             AnswerOutcome::Failed
         } else {
@@ -118,9 +150,9 @@ impl ErrorAnswer {
     }
 }
 
-pub fn answer_response(status: StatusCode, answer: ErrorAnswer) -> Response<Body> {
+pub fn answer_response(answer: ErrorAnswer) -> Response<Body> {
     let mut response = Response::new(Body::from(answer.fallback_body()));
-    *response.status_mut() = status;
+    *response.status_mut() = answer.outcome.status();
     response.extensions_mut().insert(answer);
     response
 }
@@ -146,7 +178,6 @@ impl RouteWords {
     }
 }
 
-/// Each `post` route of the router, each `GET` route that a dialog opener names, and the Game-bound `GET` read of the busy state.
 pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/action", "Action", "was not sent"),
     RouteWords::new("/action/check", "Action", "was not sent"),
@@ -240,7 +271,7 @@ fn first_line(answer: &ErrorAnswer, words: &RouteWords) -> String {
     let what = format!("the {named} {}", words.predicate);
     match answer.outcome {
         AnswerOutcome::Refused(kind) => format!("{}, so {what}.", kind.reason()),
-        AnswerOutcome::Invalid => match &answer.message {
+        AnswerOutcome::NotFound | AnswerOutcome::Invalid => match &answer.message {
             Some(message) => {
                 let message = message.trim();
                 let stop = if message.ends_with('.') { "" } else { "." };
@@ -248,7 +279,7 @@ fn first_line(answer: &ErrorAnswer, words: &RouteWords) -> String {
             }
             None => format!("{}.", capitalised(&what)),
         },
-        AnswerOutcome::Failed => format!("{}.", capitalised(&what)),
+        AnswerOutcome::Forbidden | AnswerOutcome::Failed => format!("{}.", capitalised(&what)),
     }
 }
 
@@ -281,7 +312,7 @@ pub async fn describe_answers(request: Request, next: Next) -> Response {
             let bytes = to_bytes(body, UNBUILT_TEXT_LIMIT_BYTES)
                 .await
                 .unwrap_or_default();
-            ErrorAnswer::unbuilt(status, &String::from_utf8_lossy(&bytes))
+            ErrorAnswer::from_framework_rejection(status, &String::from_utf8_lossy(&bytes))
         }
     };
     parts.headers.remove(header::CONTENT_LENGTH);

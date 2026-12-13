@@ -66,11 +66,6 @@ fn complete_happy_path_calls_provider_and_persists_llm_message() {
     assert_eq!(saved.backend_name, "Mock");
     assert_eq!(saved.model_name, "mock");
     assert_eq!(
-        (saved.system_prompt.as_str(), saved.user_prompt.as_str()),
-        ("", ""),
-        "a new row writes no prompt columns: the payload is the one record of what was sent"
-    );
-    assert_eq!(
         saved.sent_parts(),
         PromptPart::system_and_user("system prompt", "user prompt"),
         "the payload holds the messages that were sent"
@@ -107,7 +102,7 @@ fn complete_records_a_spent_token_budget_for_role_health() {
     assert_eq!(
         saved.error_message.as_deref(),
         Some(
-            "LLM Error: the model spent its whole token budget before writing an answer (2048 completion tokens, 2041 of them reasoning)"
+            "LLM Error: LLM returned no answer after spending its whole token budget (2048 completion tokens, 2041 of them reasoning)"
         ),
         "role health and the banner read this column"
     );

@@ -828,8 +828,8 @@ body {
 
 #status-display,
 #action-status {
-    flex: 0 0 240px;
-    width: 240px;
+    flex: 0 0 300px;
+    width: 300px;
     /* One line is reserved while the part is empty, so the stacked action area
        of a narrow screen does not grow when the label arrives. */
     min-height: 1lh;
@@ -879,6 +879,7 @@ body {
     -webkit-line-clamp: 2;
     overflow: hidden;
     white-space: normal;
+    overflow-wrap: anywhere;
     text-align: left;
     text-overflow: clip;
     line-height: 1.4;

@@ -125,8 +125,6 @@ pub(crate) fn line_of(content: &str, offset: usize) -> usize {
     content[..offset].matches('\n').count() + 1
 }
 
-/// A guardrail that guards nothing would otherwise pass by checking nothing, or hide
-/// the next file that breaks the rule.
 pub(crate) fn guards_nothing(file: &str, guardrail: &str, because: impl Into<String>) -> Violation {
     Violation::new(
         file,
@@ -148,7 +146,6 @@ pub(crate) fn discover_rs_files(root: &str) -> Vec<String> {
         .collect()
 }
 
-/// The walker entry points need every file at once.
 pub(crate) fn src_snapshot() -> Vec<SourceFile> {
     tree_snapshot("src")
 }
@@ -363,6 +360,11 @@ fn guardrails_sweep_src() {
             scope: HTTP_ADAPTER_PRODUCTION,
             check: SweepCheck::Text(check_dialog_fragments_carry_the_title),
         },
+        SweepRule {
+            name: "no HTTP production file writes an ad-hoc not-found string",
+            scope: HTTP_ADAPTER_PRODUCTION,
+            check: SweepCheck::Text(check_http_answers_no_ad_hoc_not_found),
+        },
     ];
     assert_sweep("src/", &sweep(src_snapshot(), &rules));
 }
@@ -385,8 +387,7 @@ fn guardrails_sweep_tests() {
         },
         SweepRule {
             name: "browser interactions use the htmx settle counter",
-            // Exempt the stub tier by path, not by a `with_test_page` mention: a
-            // mention-keyed scan lets a differently named builder escape the ban.
+            // Exempt by path rather than `with_test_page` mention so a differently named builder cannot escape the ban.
             scope: Scope {
                 under: &["browser/"],
                 except: &["browser/stub/"],
@@ -405,7 +406,6 @@ fn guardrails_sweep_tests() {
         },
         SweepRule {
             name: "sleep has a reason (tests)",
-            // The LLM tests and the wait helpers sleep by design.
             scope: Scope {
                 except: &["llm/", "test_utils/"],
                 ..Scope::TREE
@@ -546,11 +546,8 @@ fn guardrails_scripts_listen_no_part_swaps() {
     );
 }
 
-/// A script that writes `disabled` on purpose, with the reason. A control inside a part is
-/// re-rendered by the load that changes its state, so its state comes from the server. The
-/// Game settings form is the exception: it lives in the edit dialog, outside every part, so a
-/// run that starts or ends while the dialog is open reaches it only through a server-rendered
-/// marker of the Games panel.
+/// Controls inside parts get `disabled` from server re-renders; the Game settings edit dialog
+/// lives outside every part, so JS updates its Save button from `data-run-held`.
 const WRITES_DISABLED_ALLOWED: &[(&str, &str)] = &[(
     "assets/dashboard-game-settings.js",
     "the Save of the open Game settings form follows the `data-run-held` marker of its Game",

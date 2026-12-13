@@ -20,8 +20,7 @@ pub async fn debug_state_handler(
         .game_view_query
         .get_debug_state(game_id)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    // The Game's record holds no call, so the name and model come from the
-    // provider the app itself runs on, as `debug_backend_handler` reports it.
+    // The Game record holds no call, so backend info comes from the app's narrator provider.
     let (backend_name, model_name) = state.job_deps.narrator.backend_info();
     view.backend_name = Some(backend_name);
     view.model_name = Some(model_name);
@@ -32,12 +31,10 @@ pub async fn debug_is_busy_handler(
     State(state): State<AppState>,
     CurrentGame(game_id): CurrentGame,
 ) -> String {
-    // The holder is the live truth: a Game is busy while a Job or an Autoplay run holds it.
-    state.game_view_query.is_busy(game_id).to_string()
+    state.game_view_query.busy(game_id).is_some().to_string()
 }
 
 pub async fn debug_backend_handler(State(state): State<AppState>) -> Json<DebugBackendResponse> {
-    // arch-lint: debug-direct — intentional exemption, see the hexagonal architecture docs.
     let (name, model) = state.job_deps.narrator.backend_info();
     Json(DebugBackendResponse {
         backend_name: name,

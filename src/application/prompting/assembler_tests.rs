@@ -222,13 +222,13 @@ fn test_a_small_budget_drops_the_oldest_history() {
         &scene,
         &history,
         "I look around.",
-        window(6144, DEFAULT_MAX_TOKENS),
+        window(10_240, DEFAULT_MAX_TOKENS),
     );
 
     let kept = fitted.user_prompt().matches("Entry ").count();
     assert!(
         0 < kept && kept < history.len(),
-        "a 6144-token window keeps some of 200 entries: {kept} kept"
+        "a 10,240-token window keeps some of 200 entries: {kept} kept"
     );
     assert!(
         fitted.user_prompt().contains("Entry 199 "),
@@ -883,8 +883,6 @@ fn test_a_small_window_splits_its_room_evenly() {
     );
 }
 
-/// The history size of the window between the two kinds: the room is more than this and
-/// less than half as much again.
 const MIDDLE_WINDOW_HISTORY_TOKENS: u32 = 1_500;
 
 #[test]

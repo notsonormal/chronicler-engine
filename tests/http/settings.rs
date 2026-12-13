@@ -30,7 +30,6 @@ async fn get_body(app: &axum::Router, uri: &str) -> String {
     body_text(response).await
 }
 
-/// Added Connections get a `conn-` id; the seeded ones carry author-chosen ids.
 fn added_connection_id(panel: &str) -> String {
     let prefix = "hx-get=\"/fragment/connections/";
     let marker = format!("{prefix}conn-");
@@ -42,7 +41,6 @@ fn added_connection_id(panel: &str) -> String {
     panel[start..end].to_string()
 }
 
-/// Rows carry no data-id, so the slice is anchored on the connection's own edit link.
 fn connection_row<'a>(panel: &'a str, id: &str) -> &'a str {
     let anchor = format!(r#"hx-get="/fragment/connections/{id}/edit"#);
     card_html_slice(panel, "connection-row", &anchor)
@@ -593,6 +591,48 @@ async fn test_the_panel_warns_about_a_slot_connection_with_no_api_key() {
     );
 }
 
+fn rendered_connection_ids(panel: &str) -> Vec<&str> {
+    panel
+        .split(r#"<div class="connection-row" id="connection-"#)
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .collect()
+}
+
+// [docs/specs/settings.md] SCENARIO: 20.79
+#[tokio::test]
+async fn test_connections_list_orders_active_connections_first() {
+    let _guard = SettingsTestGuard::new();
+    let settings = AppSettings {
+        connections: vec![
+            mock_connection("alpha", "mock-a"),
+            mock_connection("beta", "mock-b"),
+            mock_connection("gamma", "mock-g"),
+            mock_connection("delta", "mock-d"),
+        ],
+        narration_connection_id: "delta".into(),
+        quantifier_connection_id: "beta".into(),
+        ..AppSettings::default()
+    };
+    let app = TestAppBuilder::default_test().settings(settings).build();
+
+    let body = fetch_part(&app, "settings").await;
+    assert_eq!(
+        rendered_connection_ids(&body),
+        vec!["delta", "beta", "alpha", "gamma"],
+        "Narration first, then Quantifier, then remaining connections in stored order: {body}"
+    );
+
+    let switched = post_form(&app, "/connections/set-quantifier", "connection_id=delta").await;
+    assert_eq!(switched.status(), StatusCode::OK);
+    let body = fetch_part(&app, "settings").await;
+    assert_eq!(
+        rendered_connection_ids(&body),
+        vec!["delta", "alpha", "beta", "gamma"],
+        "shared Narration and Quantifier connection appears once first, remaining in stored order: {body}"
+    );
+}
+
 // [docs/specs/settings.md] SCENARIO: 20.9
 #[tokio::test]
 async fn test_connection_add_duplicate_name_is_refused() {
@@ -1068,8 +1108,6 @@ async fn test_form_connection_test_uses_the_typed_values_before_save() {
     assert_eq!(stored.connections[0].id, "saved-conn");
 }
 
-/// Each Connection has its own model name, so the recorded model names the Connection that
-/// served the call.
 fn slot_settings(options: Option<&str>, impersonate: Option<&str>) -> AppSettings {
     AppSettings {
         connections: vec![

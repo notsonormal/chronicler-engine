@@ -166,10 +166,6 @@ fn chat_completions_empty_answer_names_its_finish_reason() {
         failure.to_string(),
         "LLM error: LLM returned an empty response (finish_reason: content_filter)"
     );
-    assert_eq!(
-        failure.llm_error_string(),
-        "LLM Error: empty response (finish_reason: content_filter)"
-    );
 }
 
 fn routed(

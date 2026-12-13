@@ -134,7 +134,8 @@ pub fn app_with_production_graph_over(
     );
 
     storage.save_settings(&settings).expect("seed settings");
-    let wired = build_app_graph(Arc::clone(&storage), None).expect("production graph should build");
+    let wired = build_app_graph(Arc::clone(&storage), None, Vec::new())
+        .expect("production graph should build");
     let state = AppState::from_wired(wired);
     (build_router(state.clone()), state, storage)
 }

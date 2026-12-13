@@ -17,7 +17,7 @@ The revision is a counter, not a date, so it does not depend on the system clock
 
 ## One base schema and few migration steps
 
-An engine update can discard the saved Games, so an upgrade path from each old version earns nothing. A squash therefore folds the migration steps into the base schema. Checking the version at open turns an old database into one clear startup error instead of late SQL failures.
+An engine update can discard the saved Games, so an upgrade path from each old version earns nothing. A squash therefore folds the migration steps into the base schema. Checking the version at open turns a database from an older or newer schema version into one clear startup error instead of late SQL failures.
 
 ## The database as the sole source of truth at runtime
 

@@ -1,6 +1,5 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
-use askama::Template;
 use axum::{
     body::Body,
     extract::{Form, State},
@@ -17,7 +16,7 @@ use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::templates::TextCheckPreviewTemplate;
 
 use crate::adapters::driving::http::utils::current_game::CurrentGame;
-use crate::adapters::driving::http::utils::error::failed_answer;
+use crate::adapters::driving::http::utils::fragment::render_response;
 use crate::adapters::driving::http::utils::response::ok;
 
 #[derive(Deserialize, Serialize)]
@@ -85,11 +84,7 @@ pub async fn action_check_handler(
 
     match result {
         Some(check_result) => {
-            let template = TextCheckPreviewTemplate::from_check_result(&check_result);
-            match template.render() {
-                Ok(html) => ok(html),
-                Err(e) => failed_answer(format!("Template error: {e}")),
-            }
+            render_response(&TextCheckPreviewTemplate::from_check_result(&check_result))
         }
         None => dispatch_action(&state, game_id, command),
     }

@@ -19,9 +19,13 @@ fn make_test_app_state_with_storage(
 ) -> crate::adapters::driving::http::AppState {
     let _ = storage.save_preset(&preset);
 
-    let wired =
-        crate::bootstrap::wiring::build_app_graph_for_tests(Arc::clone(&storage), None, None)
-            .expect("build_app_graph_for_tests should succeed");
+    let wired = crate::bootstrap::wiring::build_app_graph_for_tests(
+        Arc::clone(&storage),
+        None,
+        None,
+        Vec::new(),
+    )
+    .expect("build_app_graph_for_tests should succeed");
     crate::adapters::driving::http::AppState::from_wired(wired)
 }
 

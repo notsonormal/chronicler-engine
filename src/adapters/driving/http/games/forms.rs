@@ -8,8 +8,6 @@ use crate::application::errors::ApplicationError;
 use crate::domain::model::game::{GameSettings, GameSettingsDefaults, PresetSelection};
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 
-/// A browser posts the "Generate options after each narration" checkbox only when it is
-/// checked, as "true".
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameSettingsFields {
     #[serde(default)]
@@ -28,8 +26,7 @@ pub struct GameSettingsFields {
     pub options_preset_id: Option<String>,
     #[serde(default)]
     pub options_always_on: Option<String>,
-    /// Left out of the JSON when empty: a World option's defaults carry no note, so a World
-    /// change in the New Game form keeps the note that the player typed.
+    /// Omitted from JSON when empty so a World change in New Game keeps the player's note.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub authors_note: Option<String>,
 }
@@ -53,8 +50,8 @@ impl From<&GameSettings> for GameSettingsFields {
 
 impl GameSettingsFields {
     pub fn read(self) -> Result<GameSettings, ApplicationError> {
-        let incomplete = || ApplicationError::validation("The Game settings are incomplete");
-        let parse_failure = |e: String| ApplicationError::validation(e);
+        let incomplete = || ApplicationError::invalid("The Game settings are incomplete");
+        let parse_failure = |e: String| ApplicationError::invalid(e);
         let narrator_mode = NarratorMode::from_str(&self.narrator_mode.ok_or_else(incomplete)?)
             .map_err(parse_failure)?;
         let narrative_perspective =
@@ -72,7 +69,7 @@ impl GameSettingsFields {
         let options_always_on = match self.options_always_on {
             None => false,
             Some(value) => value.parse::<bool>().map_err(|_| {
-                ApplicationError::validation(format!(
+                ApplicationError::invalid(format!(
                     "Invalid value for Generate options after each narration: {value}"
                 ))
             })?,

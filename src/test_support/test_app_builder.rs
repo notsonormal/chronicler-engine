@@ -1,6 +1,7 @@
 #![allow(clippy::expect_used)]
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Router;
@@ -28,6 +29,7 @@ pub struct TestAppBuilder {
     model: Option<Arc<ScriptedModel>>,
     skip_seeding: bool,
     active_game: Option<GameId>,
+    seed_dirs: Vec<PathBuf>,
 }
 
 impl TestAppBuilder {
@@ -43,6 +45,7 @@ impl TestAppBuilder {
             model: None,
             skip_seeding: false,
             active_game: None,
+            seed_dirs: Vec::new(),
         }
     }
 
@@ -62,7 +65,6 @@ impl TestAppBuilder {
         Self::default_test().build()
     }
 
-    /// The record the status reads when no Job runs.
     pub fn failure(mut self, failure: GenerationFailure) -> Self {
         self.failure = Some(failure);
         self
@@ -73,15 +75,12 @@ impl TestAppBuilder {
         self
     }
 
-    /// An injected `JobDeps` is rebound to this storage instance.
     pub fn storage(mut self, storage: Arc<Storage>) -> Self {
         self.storage = Some(storage);
         self
     }
 
-    /// The Job's collaborators are rebound to this builder's storage: pass the
-    /// same `Arc` via `.storage(...)` when the test mutates storage the Job
-    /// should read.
+    /// Overwrites `job_deps.storage` with this builder's storage; pass the same `Arc` via `.storage(...)` when the test mutates storage the Job reads.
     pub fn job_deps(mut self, job_deps: JobDeps) -> Self {
         self.job_deps = Some(job_deps);
         self
@@ -97,10 +96,13 @@ impl TestAppBuilder {
         self
     }
 
-    /// Only needed with `skip_seeding(true)`: the builder cannot see the Game a
-    /// test seeds itself.
     pub fn active_game(mut self, game_id: GameId) -> Self {
         self.active_game = Some(game_id);
+        self
+    }
+
+    pub fn seed_dirs(mut self, dirs: Vec<PathBuf>) -> Self {
+        self.seed_dirs = dirs;
         self
     }
 
@@ -114,8 +116,6 @@ impl TestAppBuilder {
         (build_router(app_state.clone()), app_state)
     }
 
-    /// The design's Game always holds an opening Narration and the app reads the story, so a
-    /// seeded Game gets one, with the fixture's starting state in the Swipe it shows.
     fn seed_opening(
         storage: &Arc<Storage>,
         game_id: GameId,
@@ -144,7 +144,6 @@ impl TestAppBuilder {
         app_state
     }
 
-    /// The returned storage is the instance the wired app holds.
     pub fn build_service_with_storage(mut self) -> (AppState, Arc<Storage>) {
         let test_data = self.test_data.expect(
             "test setup: TestAppBuilder requires test_data (use default_test() or with_data())",
@@ -198,10 +197,13 @@ impl TestAppBuilder {
         }
 
         let game_id = self.active_game.or(seeded_game);
-        // Point the app before wiring, so the wired graph names the Game the test
-        // seeded.
-        let wired = build_app_graph_for_tests(Arc::clone(&storage), job_deps_override, game_id)
-            .expect("build_app_graph_for_tests should succeed");
+        let wired = build_app_graph_for_tests(
+            Arc::clone(&storage),
+            job_deps_override,
+            game_id,
+            self.seed_dirs,
+        )
+        .expect("build_app_graph_for_tests should succeed");
 
         if let (Some(game_id), Some(failure)) = (game_id, self.failure.take()) {
             let _ = storage.transaction(game_id, crate::test_support::tx_token(), |tx| {

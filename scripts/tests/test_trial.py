@@ -59,8 +59,6 @@ CONNECTIONS = [
 ]
 
 
-# The starting scenarios the seeded World holds, in the order of the World: the opening
-# Message of a created Game holds one Swipe for each of them.
 OPENING_SCENARIOS = (
     ("bodyguard_intro", "front_gates"),
     ("bodyguard_intro_second", "front_gates"),
@@ -75,8 +73,8 @@ def make_db(game_column=True):
             """drop index idx_llm_messages_game;
                alter table llm_messages rename to llm_messages_with_game;
                create table llm_messages as
-                   select id, agent_name, backend_name, model_name, system_prompt,
-                          user_prompt, raw_request_json, raw_response_json,
+                   select id, agent_name, backend_name, model_name,
+                          raw_request_json, raw_response_json,
                           parsed_response, error_message, created_at
                    from llm_messages_with_game;
                drop table llm_messages_with_game;"""
@@ -755,10 +753,10 @@ def add_call(
     )
     conn.execute(
         """insert into llm_messages (agent_name, backend_name, model_name,
-                                     system_prompt, user_prompt, raw_request_json,
-                                     raw_response_json, parsed_response, error_message,
+                                     raw_request_json, raw_response_json,
+                                     parsed_response, error_message,
                                      created_at, game_id)
-           values (?, 'OpenCodeGo', 'model', '', '', '{}', ?, '', ?,
+           values (?, 'OpenCodeGo', 'model', '{}', ?, '', ?,
                    '2026-10-31T00:00:00Z', ?)""",
         (agent_name, raw, error, game_id),
     )
@@ -785,8 +783,6 @@ def set_failure(conn, text):
 
 
 class ProbeServer(RecordingServer):
-    """`reset-busy` clears the failure line, as the engine does."""
-
     def __init__(self, conn, runs, busy_polls=1, busy_answer=None):
         super().__init__(conn)
         self.runs = list(runs)
@@ -1303,7 +1299,6 @@ def payload_of(*messages):
 
 
 def stored_call(call_id, agent, system="", user="", payload="", answer="", created="2026-11-02T10:00:10Z"):
-    """An old row fills the two prompt columns; a new row fills `raw_request_json`."""
     return {
         "id": call_id,
         "agent_name": agent,
@@ -1593,8 +1588,6 @@ class PackOfNewRowsTests(unittest.TestCase):
 
 
 
-# The end stamps of the first cut of a recorded trial: two writer calls that failed before
-# an Impersonate, then two before a Narration.
 FIRST_CUT_STAMPS = {
     "narration": "2026-11-22T18:47:29.391692574+00:00",
     "quantifier": "2026-11-22T18:47:30.675027346+00:00",

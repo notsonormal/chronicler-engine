@@ -17,13 +17,11 @@ pub struct AgentRunner {
 }
 
 impl AgentRunner {
-    /// Builds the configured Agents. An empty config keeps the defaults, so a
-    /// settings file without an `[agents]` section still runs them.
     pub fn from_configs(
         configs: &[AgentConfig],
         quantifier_recorder: Arc<LlmCallRecorder>,
         options_recorder: Arc<LlmCallRecorder>,
-    ) -> Result<Self, EngineError> {
+    ) -> Self {
         let default_configs = AgentConfig::defaults();
         let effective_configs = if configs.is_empty() {
             &default_configs[..]
@@ -56,14 +54,16 @@ impl AgentRunner {
                     }
                 }
                 other => {
-                    return Err(EngineError::Config(format!("Unknown agent type: {other}")));
+                    tracing::warn!(
+                        "Unknown agent type '{other}', skipping Agent '{}'",
+                        config.name
+                    );
                 }
             }
         }
-        Ok(runner)
+        runner
     }
 
-    /// A failed or missing Agent keeps the Room and the Characters present, and the Job continues.
     pub fn after_narration(&self, input: &HookInput, settings: &AgentSettings) -> QuantifierResult {
         let Some(agent) = self.after_narration.as_ref() else {
             return QuantifierResult::keeping_present(input.world.present);
@@ -74,9 +74,6 @@ impl AgentRunner {
         })
     }
 
-    /// `Ok(None)` says the runner holds no end-of-Job Agent, so the caller reports
-    /// that Agent as unavailable; a failed Agent is logged and reported as the
-    /// error it is.
     pub fn end_of_job(
         &self,
         input: &HookInput,

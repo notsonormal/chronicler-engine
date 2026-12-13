@@ -10,26 +10,22 @@ use crate::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType};
 use crate::domain::model::utils::settings_defaults;
 use crate::error::EngineError;
 
+/// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub enum TextCheckMode {
-    /// `check` short-circuits with `None`.
     #[default]
     Disabled,
-    /// Spell-check only.
     Spell,
-    /// Grammar-check only.
     Grammar,
-    /// Spell and grammar checks both applied.
     SpellGrammar,
 }
 
+/// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum NarratorMode {
-    /// Novel/RP posture — default.
     #[default]
     Novel,
-    /// Interactive-fiction/CYOA posture (second-person narration of commanded actions).
     InteractiveFiction,
 }
 
@@ -44,8 +40,6 @@ impl NarratorMode {
         }
     }
 
-    /// The mode select's option text, the allowed-mode checkbox and the preset badges all
-    /// derive from this label.
     pub fn display_label(&self) -> &'static str {
         match self {
             Self::Novel => "Novel",
@@ -53,8 +47,6 @@ impl NarratorMode {
         }
     }
 
-    /// The Game settings dialog shows it under the mode select, so these words must match
-    /// the glossary.
     pub fn description(&self) -> &'static str {
         match self {
             Self::Novel => {
@@ -75,8 +67,6 @@ impl NarratorMode {
         })
     }
 
-    /// The nudge target when a game switches into this mode while sitting at the other mode's
-    /// default perspective.
     pub fn default_perspective(&self) -> NarrativePerspective {
         match self {
             Self::Novel => NarrativePerspective::Third,
@@ -98,23 +88,17 @@ impl FromStr for NarratorMode {
 }
 
 /// OpenRouter's `reasoning_effort` values.
+/// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReasoningEffort {
-    /// The model does not reason.
     #[serde(rename = "none")]
     Off,
-    /// The least reasoning the model accepts.
     Minimal,
-    /// Light reasoning.
     Low,
-    /// Moderate reasoning.
     Medium,
-    /// Heavy reasoning.
     High,
-    /// Heavier reasoning than `High`.
     XHigh,
-    /// The most reasoning the model accepts.
     Max,
 }
 
@@ -130,7 +114,6 @@ impl ReasoningEffort {
         Self::Max,
     ];
 
-    /// The value the provider receives in `reasoning_effort`.
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Off => "none",
@@ -167,8 +150,6 @@ pub struct ModePresetBundle {
     pub impersonate_prompt_preset_id: String,
 }
 
-/// The list may be partial (or empty): `bundle_for` falls back to constructed defaults for a
-/// missing entry, so a missing mode never fails a lookup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModePresetRegistry(pub Vec<ModePresetBundle>);
 
@@ -226,12 +207,11 @@ impl ModePresetRegistry {
     }
 }
 
+/// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum NarrativePerspective {
-    /// Second person ("you walked") — classic interactive-fiction/CYOA voice.
     Second,
-    /// Third person ("she walked") — default novel/RP voice.
     #[default]
     Third,
 }
@@ -273,12 +253,11 @@ impl FromStr for NarrativePerspective {
     }
 }
 
+/// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum NarrativeTense {
-    /// Present tense ("she walks").
     Present,
-    /// Past tense ("she walked") — default.
     #[default]
     Past,
 }
@@ -347,18 +326,19 @@ pub struct LlmConnection {
     pub max_history_tokens: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffort>,
-    /// An empty list lets the provider choose the hosts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provider_order: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pin_provider_order: bool,
 }
 
+const DEFAULT_RESPONSE_WINDOW_PART: u32 = 4;
+
 /// The response length of a Narration, an Impersonate Input or an event Narration whose preset sets
-/// none. Reasoning counts against it: at reasoning effort low the largest such completion that
-/// finished was 876 tokens, and that plus 25 %, rounded up to a multiple of 1,024, is this value.
-/// It also takes room from the history space.
-pub const DEFAULT_MAX_TOKENS: u32 = 2048;
+/// none. Reasoning counts against it, and `2,048` tokens could be spent on reasoning alone at
+/// reasoning effort low, so this matches `DEFAULT_AGENT_MAX_TOKENS` to leave room for both
+/// reasoning and the answer. It also takes room from the history space.
+pub const DEFAULT_MAX_TOKENS: u32 = 6_144;
 
 /// The response length of a Quantifier or Options call whose preset sets none. Reasoning counts
 /// against it: at reasoning effort low the largest such completion that finished was 4,395 tokens,
@@ -372,6 +352,16 @@ impl LlmConnection {
     pub fn max_tokens_for(&self, requested: u32) -> u32 {
         self.max_tokens_ceiling
             .map_or(requested, |ceiling| requested.min(ceiling))
+    }
+
+    /// Caps history-sharing defaults so small context windows keep room for the story.
+    pub fn default_max_tokens_for(&self, preset_type: PresetType) -> u32 {
+        let default = preset_type.default_max_tokens();
+        match preset_type {
+            PresetType::System | PresetType::Impersonate => default
+                .min((self.resolve_max_context_tokens() / DEFAULT_RESPONSE_WINDOW_PART).max(1)),
+            PresetType::Quantifier | PresetType::Options => default,
+        }
     }
 
     pub fn new(id: impl Into<String>, name: impl Into<String>, provider: LlmBackendType) -> Self {
@@ -401,8 +391,6 @@ impl LlmConnection {
         })
     }
 
-    // The environment key goes only to the provider's own host, so a custom Base URL cannot
-    // receive it.
     fn api_key_env_var_at_default_address(&self) -> Option<&'static str> {
         self.provider
             .api_key_env_var()
@@ -429,16 +417,20 @@ impl LlmConnection {
         let missing = format!(
             "{provider} connection '{label}' has no API key: set one on the connection in Settings"
         );
-        Err(EngineError::MissingApiKey(
-            if self.api_key_env_var_at_default_address().is_some() {
-                format!("{missing}, or export {env_var}")
-            } else {
-                format!(
-                    "{missing}. {env_var} goes only to the default address {}",
-                    self.provider.default_base_url(),
-                )
-            },
-        ))
+        let env_var_at_default = self.api_key_env_var_at_default_address();
+        let detail = if env_var_at_default.is_some() {
+            format!("{missing}, or export {env_var}")
+        } else {
+            format!(
+                "{missing}. {env_var} goes only to the default address {}",
+                self.provider.default_base_url(),
+            )
+        };
+        Err(EngineError::MissingApiKey {
+            connection: label.to_string(),
+            env_var: env_var_at_default.map(str::to_string),
+            detail,
+        })
     }
 
     pub fn resolve_base_url(&self) -> String {
@@ -490,10 +482,9 @@ pub enum RemoveConnectionError {
     InUse(Vec<Role>),
 }
 
+/// [TRIVIAL_ENUM]
 enum SlotKind {
-    /// The Role that a refused removal names.
     Required(Role),
-    /// An empty slot uses the Narration Connection. A removal clears it.
     Optional(fn(&mut AppSettings) -> &mut Option<String>),
 }
 
@@ -629,7 +620,6 @@ impl AppSettings {
             .unwrap_or((NARRATION_SLOT_FIELD, &self.narration_connection_id))
     }
 
-    /// The field of the slot that `preset_type` names, even while that slot is empty.
     pub(crate) fn slot_field(preset_type: PresetType) -> &'static str {
         CONNECTION_SLOTS
             .iter()
@@ -660,8 +650,6 @@ impl AppSettings {
         missing
     }
 
-    /// Every refusal comes before the first change, so a refused removal leaves the
-    /// settings as they were.
     pub fn remove_connection(&mut self, id: &str) -> Result<(), RemoveConnectionError> {
         let Some(index) = self.connections.iter().position(|c| c.id == id) else {
             return Err(RemoveConnectionError::NotFound);
