@@ -86,15 +86,13 @@ const OPEN_NEW_GAME_FORM: &str = concat!(
 const THE_SECOND_WORLD: &str = "test";
 const THE_TEST_PERSONA: &str = "test_player";
 
-/// The World and the Persona that the New Game form shows.
 const NEW_GAME_CHOICE: &str = r#"() => {
     const world = document.getElementById('game-settings-world');
     const persona = document.getElementById('game-settings-persona');
     return [world.value, persona.value];
 }"#;
 
-/// Opens the New Game dialog and fills it with a typed name, the second World and the test
-/// Persona. An empty answer means the form took the choice.
+/// An empty answer means the form took the choice.
 pub(super) async fn open_new_game(page: &playwright_rs::Page) -> String {
     let opened = eval_string(page, OPEN_NEW_GAME_FORM).await;
     if !opened.is_empty() {
@@ -445,7 +443,6 @@ async fn check_the_description_under_the_world_and_the_persona_selects_follows_e
     );
 }
 
-/// The description that the dialog shows under the select of the element's id.
 async fn read_the_description(page: &playwright_rs::Page, id: &str) -> String {
     page.evaluate::<String, String>(
         r#"(id) => {

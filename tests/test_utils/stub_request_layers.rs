@@ -42,8 +42,8 @@ fn is_game_bound(path: &str) -> bool {
 pub struct StubRequestLayers {
     /// The `X-Chronicler-Game` header of each `POST`, by path, in arrival order.
     headers: std::sync::Mutex<Vec<(String, Option<String>)>>,
-    /// The Game that the Game-bound routes treat as active. `None` means the Game of
-    /// `GET /changes`.
+    /// The Game that the Game-bound routes treat as active. `None` means the stub's
+    /// active Game.
     game_of_requests: std::sync::Mutex<Option<u64>>,
 }
 
@@ -65,9 +65,9 @@ impl StubRequestLayers {
             .expect("stub request game lock poisoned") = Some(game);
     }
 
-    /// `read_changes` gives the stamp and the active Game of the stub's `GET /changes`
-    /// state. The layer reads it before the handler for the Game check and after the
-    /// handler for the stamp, as the engine's layers do.
+    /// `read_changes` gives the stamp and the stub's active Game. The layer reads it
+    /// before the handler for the Game check and after the handler for the stamp, as the
+    /// engine's layers do.
     pub async fn answer(
         &self,
         request: Request,

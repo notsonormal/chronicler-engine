@@ -200,7 +200,6 @@ async fn wait_for_select_value(page: &playwright_rs::Page, expected: &str) -> St
     select_state(page).await.0
 }
 
-/// The tabs.
 const TABS: [&str; 6] = [
     "game",
     "settings",

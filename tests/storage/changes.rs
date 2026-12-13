@@ -51,7 +51,6 @@ const ALL_WRITES: [TxWrite; 14] = [
     TxWrite::GiveLlmMessagesTo,
 ];
 
-/// The position of the write in `ALL_WRITES`.
 fn slot(write: TxWrite) -> usize {
     match write {
         TxWrite::InsertGame => 0,

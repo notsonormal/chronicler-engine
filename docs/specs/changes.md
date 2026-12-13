@@ -3,25 +3,23 @@
 Endpoints:
 - `GET /changes`
 
-The server keeps one **revision** for the whole engine. It only goes up. It goes up once a write is committed, so a client that reads a new revision then reads the new data. A change of the busy state of any Game also raises it. A read, a failed save and a rolled-back transaction leave it as it was.
+The server keeps one **revision** for the whole engine. It goes up once a write is committed, so a client that reads a new revision then reads the new data. A change of the busy state of any Game also raises it. A read and a rolled-back transaction leave it as it was. A failed save leaves it as it was, unless the engine saves a failure line for the Game. That save raises it.
 
 `GET /changes` answers one JSON object with no HTML:
 
 | Field | Meaning |
 |---|---|
 | `server` | The id of this server process. It is the same in every answer of one process. |
-| `revision` | The revision of the engine. |
+| `revision` | One number for the whole engine. It only goes up. |
 
-A new server process starts its count again. So a client compares the `revision` together with the `server` id.
-
-The scenarios read `GET /changes` before and after one step, and compare the two answers.
+A new server process starts the revision again. So a client compares the `revision` together with the `server` id.
 
 ## Scenarios
 
 #### Scenario 43.1: The answer holds the server id and the revision
 
 ```gherkin
-Given an active Game
+Given a server
 When the client GET /changes
 Then the response status is 200
 And the response body is a JSON object with exactly the fields `server` and `revision`
@@ -48,7 +46,8 @@ Given an active Game with a story, a World, a prompt preset and an LLM message
 When the client reads, one after the other:
   GET /changes, GET /screen?parts=header, GET /screen?parts=failure-banner, GET /screen?parts=story-log, GET /screen?parts=visual-sidebar,
   GET /screen?parts=options-dock, GET /screen?parts=games, GET /screen?parts=worlds, GET /screen?parts=settings,
-  GET /screen?parts=prompt-presets, GET /screen?parts=llm-messages, GET /screen?parts=status-display and GET /debug/state
+  GET /screen?parts=prompt-presets, GET /screen?parts=llm-messages, GET /screen?parts=status-display,
+  GET /screen?parts=send-control,autoplay-controls and GET /debug/state
 Then each response status is 200
 And the `revision` of GET /changes stayed the same after each of them
 ```
@@ -107,8 +106,9 @@ Then the `revision` went up again
 #### Scenario 43.7: A Job raises the revision when it starts and again when it ends
 
 ```gherkin
-Given an active Game, and a Job that is held at its narrator call
+Given an active Game, and a model that holds the narrator call
 When the client POST /action with command="look"
+And the Job reaches its narrator call
 Then the `revision` went up
 
 When the Job's model answer arrives

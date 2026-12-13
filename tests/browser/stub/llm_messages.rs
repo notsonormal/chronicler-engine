@@ -4,9 +4,7 @@
 // real list holds.
 //
 // The panel loads when the revision moves. The page's timer stops in the
-// checks that move it, so each load is one the check asked for. Every assertion
-// polls the state it wants rather than sampling once, and reads the live DOM
-// rather than a Playwright element handle.
+// checks that move it, so each load is one the check asked for.
 
 use std::time::Duration;
 

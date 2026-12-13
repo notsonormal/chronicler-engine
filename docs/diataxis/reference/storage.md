@@ -39,14 +39,11 @@ A transaction lands **whole, or not at all**. A closure that fails and a closure
 
 ## Change revision
 
-`Storage` owns the change revision: a server id, made when `Storage` is built, and one engine-wide number, the **revision**. So a client can tell that anything changed with one comparison. The stamp of a snapshot is `<server>:<revision>`.
+`Storage` owns the change revision: a server id, made when `Storage` is built, and one engine-wide number, the **revision**. The stamp of a snapshot is `<server>:<revision>`.
 
-The screen load reads the revision before it renders, so the screen holds at least that revision. A request answers the revision after its commit in `X-Revision`. `GET /changes` answers the snapshot, and the dashboard screen loads when the stamp moves.
-
-- **The revision rises only after a write is committed.** `Storage` bumps it after a `StorageCall` that writes returns `Ok`, while the backend mutex is still held. A transaction bumps it once, after a commit that wrote. A read, a failed call and a rolled-back transaction leave it.
+- **The revision rises only after a write is committed.** `Storage` raises it after a `StorageCall` that writes returns `Ok`, while the backend mutex is still held. A transaction raises it once, after a commit that wrote. A read, a failed call and a rolled-back transaction leave it as it was.
 - **One exhaustive map says which `StorageCall` writes.** It has no wildcard arm, so a new call does not compile until it says whether it writes.
-- **The busy-state registry bumps the revision through `Storage`.** It bumps it when the busy value of any Game changes.
-- **A Game that the server deletes or replaces loses its per-Game numbers.**
+- **The busy-state registry raises the revision through `Storage`.** It raises it when the busy value of any Game changes.
 
 ## Settings Persistence
 

@@ -1538,7 +1538,6 @@ async fn screen_answer(
         .into_response()
 }
 
-/// The page loads its screen once more.
 async fn touch_revision(State(state): State<Arc<StubState>>) -> Response<Body> {
     state
         .changes

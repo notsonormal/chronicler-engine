@@ -410,7 +410,6 @@ async fn check_a_load_keeps_the_engaged_state_of_each_part(
     assert_engaged_state_survives(&page, &changes, &SUBTAB_ENGAGED).await;
 }
 
-/// The select saves on change. The script returns the value it shows once the save has ended.
 const CHOOSE_THE_OTHER_QUANTIFIER: &str = r#"async () => {
     const select = document.getElementById('role-select-quantifier');
     const other = Array.from(select.options).find((option) => option.value !== select.value);

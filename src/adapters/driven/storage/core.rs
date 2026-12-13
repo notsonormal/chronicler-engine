@@ -125,8 +125,8 @@ pub enum BackendKind {
     Direct(Backend),
     #[cfg(feature = "testing")]
     Test {
-        // `Box<Backend>`, not `Box<BackendKind>`: pins the replace-not-nest
-        // invariant, so at most one `Test` layer wraps one `Direct` backend.
+        // `Box<Backend>`, not `Box<BackendKind>`: pins the replace-not-nest invariant, so at
+        // most one `Test` layer wraps one `Direct` backend.
         base: Box<Backend>,
         overrides: Arc<Mutex<HashMap<StorageCall, TestOverride>>>,
         // Checked inside the unit, unlike `overrides`, which keys on the storage

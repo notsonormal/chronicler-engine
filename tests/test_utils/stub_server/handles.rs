@@ -67,8 +67,8 @@ impl StubChangesHandle {
         self.state.request_layers.game_headers(path)
     }
 
-    /// Makes the Game-bound routes treat `game` as the active Game while `GET /changes`
-    /// still names the old one: the page that has not asked since a switch.
+    /// Makes the Game-bound routes treat `game` as the active Game while the stub's
+    /// screen still shows the old one: the page that has not asked since a switch.
     pub fn set_game_of_requests(&self, game: u64) {
         self.state.request_layers.set_game_of_requests(game);
     }
@@ -149,9 +149,6 @@ impl StubGamesHandle {
             .switches_refused = refused;
     }
 
-    /// An Autoplay run holds the Game with `game_id` from now on, or no run holds a Game. The
-    /// `games` number moves, as `raise_busy_changes` moves it when the set of run-held Games
-    /// changes.
     pub fn set_run_held(&self, game_id: Option<u64>) {
         self.state
             .games
@@ -161,8 +158,6 @@ impl StubGamesHandle {
         self.state.bump();
     }
 
-    /// The saved Games are `count` Games named "Saga 01", "Saga 02", ..., listed in
-    /// that order. The `games` number moves.
     pub fn set_saved_games(&self, count: u64) {
         self.state
             .games

@@ -11,9 +11,9 @@ A `Storage` holds no Game, so each caller names the Game it reads or writes. A J
 
 ## The change revision in the storage layer
 
-Every save of data passes the one wrapper that dispatches a `Storage` method, or the commit of a transaction. The revision rises at those two points. So the LLM message recorder, Settings, prompt presets and Worlds raise it with no code of their own. One exhaustive map says which call writes. So a new save path that forgets to say so fails the build. It does not leave the screen stale.
+Every save of data passes the one wrapper that dispatches a `Storage` method, or the commit of a transaction. The revision rises at those two points. So the LLM message recorder, Settings, prompt presets and Worlds raise it with no code of their own. One exhaustive map says which `StorageCall` writes. So the build stops a new call that does not say whether it writes, before the screen can go stale.
 
-The revision is a counter, not a date, so it does not depend on the system clock. The application layer holds no revision port, because the storage adapter may not depend on the application layer.
+The revision is a counter, not a date, so it does not depend on the system clock. The revision lives in the storage adapter, because the storage adapter may not depend on the application layer.
 
 ## The database as the sole source of truth at runtime
 

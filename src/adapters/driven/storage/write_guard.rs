@@ -19,7 +19,6 @@ impl WriteGuard {
         }
     }
 
-    /// Fails with the injected failure of `write` before `body` runs.
     pub(super) fn write<T>(
         &mut self,
         write: TxWrite,

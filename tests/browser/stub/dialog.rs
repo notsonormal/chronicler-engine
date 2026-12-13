@@ -422,7 +422,6 @@ async fn check_an_opener_keeps_its_id_through_a_load_that_removes_a_row_above_it
     );
 }
 
-/// The Game 2 of the stub is in Novel mode with the Options preset `options_two`.
 const CHANGE_MODE_AND_PRESETS_IN_THE_FORM: &str = r#"() => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     const choose = (name, value) => {

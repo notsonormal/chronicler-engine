@@ -9,8 +9,6 @@ use super::support::{
     start_current, story_load_count,
 };
 
-/// An open editor marks its entry `data-editing` and the root of the story log
-/// `data-editing-entry`.
 async fn story_log_marks_an_edit(page: &playwright_rs::Page) -> (bool, bool) {
     page.evaluate::<(), (bool, bool)>(
         "(() => [!!document.querySelector('#story-log .log-entry[data-editing]'), document.getElementById('story-log').hasAttribute('data-editing-entry')])()",
@@ -28,8 +26,6 @@ async fn narration_text(page: &playwright_rs::Page) -> String {
         .unwrap_or_default()
 }
 
-/// The fixture's first entry is the narration entry and carries the swipe
-/// controls.
 async fn enter_narration_edit(page: &playwright_rs::Page) {
     page.locator(".log-entry.narration .edit-btn")
         .await

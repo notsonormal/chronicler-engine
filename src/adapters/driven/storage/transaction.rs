@@ -218,8 +218,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// A Message lands with every Swipe it holds, so a reader never finds a Message whose
-    /// Swipes are still missing.
     pub fn insert_message_with_swipes(&mut self, message: &Message) -> Result<u64, EngineError> {
         let message_id = self.insert_message(message)?;
         for (swipe, entry) in message.swipes.iter().enumerate() {
@@ -398,7 +396,6 @@ impl<'a> Tx<'a> {
         Ok(())
     }
 
-    /// Answers whether the unit wrote anything.
     fn commit(self) -> Result<bool, EngineError> {
         self.conn
             .commit()

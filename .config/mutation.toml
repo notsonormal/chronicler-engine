@@ -27,10 +27,6 @@ function_pattern = '<impl (std::fmt::|fmt::)?Debug for .+>::fmt'
 reason = "Debug output only reaches logs and assertion messages."
 
 [[exclude]]
-function = "ChangeCounters::log"
-reason = "Log-only: it writes one tracing::debug! line."
-
-[[exclude]]
 function = "AutoplayRun::log_cycles"
 reason = "Log-only: it writes one tracing::info! line per ended cycle."
 

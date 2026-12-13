@@ -39,7 +39,7 @@ And the Games panel loads exactly once
 And the Game's row shows the new name
 ```
 
-#### Scenario 27.6: The New Game dialog keeps the player's name, World and Persona through a load
+#### Scenario 27.6: The New Game dialog keeps the player's name, World and Persona through three loads
 
 ```gherkin
 Given the Games tab is open
