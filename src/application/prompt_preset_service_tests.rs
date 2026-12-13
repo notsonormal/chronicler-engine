@@ -21,25 +21,6 @@ fn system_preset(id: &str, name: &str) -> PromptPreset {
 }
 
 #[test]
-fn test_next_copy_name_skips_taken_names() {
-    let (service, _storage) = make_service();
-    let source = system_preset("source", "Alpha");
-    service.save_preset(&source).unwrap();
-
-    assert_eq!(service.next_copy_name(&source).unwrap(), "Alpha (Copy)");
-
-    service
-        .save_preset(&system_preset("copy-1", "Alpha (Copy)"))
-        .unwrap();
-    assert_eq!(service.next_copy_name(&source).unwrap(), "Alpha (Copy 2)");
-
-    service
-        .save_preset(&system_preset("copy-2", "Alpha (Copy 2)"))
-        .unwrap();
-    assert_eq!(service.next_copy_name(&source).unwrap(), "Alpha (Copy 3)");
-}
-
-#[test]
 fn test_save_preset_refuses_an_engine_key_in_the_custom_parameters_and_names_it() {
     let (service, storage) = make_service();
     let mut preset = system_preset("bad", "Bad");

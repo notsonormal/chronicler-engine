@@ -22,22 +22,19 @@ pub fn default_active_options_prompt_preset_id() -> String {
     DEFAULT_OPTIONS_PROMPT_PRESET_ID.to_string()
 }
 
-/// Must stay in step with [`default_bundle_for_mode`]; the Options slot has no bundle
-/// of its own.
 pub fn default_preset_id(
-    preset_type: crate::domain::model::prompt_preset::PresetType,
+    preset_type: crate::domain::model::prompt_preset::ModeTaggedPresetType,
     mode: crate::domain::model::settings::NarratorMode,
 ) -> &'static str {
-    use crate::domain::model::prompt_preset::PresetType;
+    use crate::domain::model::prompt_preset::ModeTaggedPresetType;
     use crate::domain::model::settings::NarratorMode;
     match preset_type {
-        PresetType::System => match mode {
+        ModeTaggedPresetType::System => match mode {
             NarratorMode::Novel => DEFAULT_SYSTEM_PROMPT_PRESET_ID,
             NarratorMode::InteractiveFiction => DEFAULT_IF_SYSTEM_PROMPT_PRESET_ID,
         },
-        PresetType::Quantifier => DEFAULT_QUANTIFIER_PROMPT_PRESET_ID,
-        PresetType::Impersonate => DEFAULT_IMPERSONATE_PROMPT_PRESET_ID,
-        PresetType::Options => DEFAULT_OPTIONS_PROMPT_PRESET_ID,
+        ModeTaggedPresetType::Quantifier => DEFAULT_QUANTIFIER_PROMPT_PRESET_ID,
+        ModeTaggedPresetType::Impersonate => DEFAULT_IMPERSONATE_PROMPT_PRESET_ID,
     }
 }
 
@@ -52,12 +49,14 @@ pub fn default_narrator_mode() -> crate::domain::model::settings::NarratorMode {
 pub fn default_bundle_for_mode(
     mode: crate::domain::model::settings::NarratorMode,
 ) -> crate::domain::model::settings::ModePresetBundle {
-    use crate::domain::model::prompt_preset::PresetType;
+    use crate::domain::model::prompt_preset::ModeTaggedPresetType;
     use crate::domain::model::settings::ModePresetBundle;
     ModePresetBundle {
         mode,
-        system_prompt_preset_id: default_preset_id(PresetType::System, mode).to_string(),
-        quantifier_prompt_preset_id: default_preset_id(PresetType::Quantifier, mode).to_string(),
-        impersonate_prompt_preset_id: default_preset_id(PresetType::Impersonate, mode).to_string(),
+        system_prompt_preset_id: default_preset_id(ModeTaggedPresetType::System, mode).to_string(),
+        quantifier_prompt_preset_id: default_preset_id(ModeTaggedPresetType::Quantifier, mode)
+            .to_string(),
+        impersonate_prompt_preset_id: default_preset_id(ModeTaggedPresetType::Impersonate, mode)
+            .to_string(),
     }
 }

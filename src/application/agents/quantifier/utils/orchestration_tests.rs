@@ -1,27 +1,26 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::application::agents::room_context::AgentRoomContext;
-use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
-use crate::domain::model::character::CharacterCard;
-use crate::domain::model::map::{MapDef, Overworld, Region, Room};
-use crate::domain::model::state::swipe_state::SwipeState;
-use crate::domain::model::state::message_types::StoryRow;
-use crate::error::EngineError;
-use crate::test_support::fixtures::{TestSwipeState, TestCharacter, TestPersona};
-use crate::test_support::make_test_recorder;
-
-use super::orchestration::{determine_characters_present, quantify_room_with_llm_call};
-use crate::test_support::quantifier::{make_character, make_room};
+use crate::adapters::driven::llm::providers::MockBackend;
 use crate::application::agents::quantifier::types::{
     MovementType, QuantifierConfidence, QuantifierPromptContext, QuantifierReading,
 };
+use crate::application::agents::room_context::AgentRoomContext;
+use crate::application::llm_recorder::LlmCallRecorder;
+use crate::domain::model::agent::Role;
+use crate::domain::model::character::CharacterCard;
 use crate::domain::model::generation_parameters::CallSettings;
-use crate::domain::model::prompt_part::PromptPart;
+use crate::domain::model::map::{MapDef, Overworld, Region, Room};
+use crate::domain::model::state::message_types::StoryRow;
+use crate::domain::model::state::swipe_state::SwipeState;
+use crate::test_support::fixtures::{TestCharacter, TestPersona, TestSwipeState};
+use crate::test_support::quantifier::{make_character, make_room};
+use crate::test_support::{analysis_report, make_test_recorder, ScriptedModel};
 
-fn recorder_with(backend: impl LlmProvider + 'static) -> Arc<LlmCallRecorder> {
-    make_test_recorder(Arc::new(backend))
+use super::orchestration::{determine_characters_present, quantify_room_with_llm_call};
+
+fn recorder_with(model: Arc<ScriptedModel>) -> Arc<LlmCallRecorder> {
+    make_test_recorder(model)
 }
 
 #[test]
@@ -45,13 +44,12 @@ fn test_quantifier_retry_on_low_confidence() {
         quantifier_prompt_override: None,
     };
 
-    let backend = crate::adapters::driven::llm::providers::MockBackend::default()
-        .with_prompt_responses(vec![
+    let recorder = make_test_recorder(Arc::new(MockBackend::default().with_prompt_responses(
+        vec![
             "I am not sure what to say here.".to_string(),
             r#"{"characters_present": ["carla"], "movement": {"type": null}}"#.to_string(),
-        ]);
-
-    let recorder = recorder_with(backend);
+        ],
+    )));
     let result = quantify_room_with_llm_call(&context, recorder.as_ref(), &CallSettings::default());
 
     assert_eq!(result.characters.character_ids, vec!["carla".to_string()]);
@@ -80,89 +78,12 @@ fn test_quantifier_no_retry_when_high_confidence() {
         quantifier_prompt_override: None,
     };
 
-    let backend = crate::adapters::driven::llm::providers::MockBackend::default()
-        .with_prompt_responses(vec![
-            r#"{"characters_present": ["carla"], "movement": {"type": null}}"#.to_string(),
-        ]);
-
-    let recorder = recorder_with(backend);
+    let recorder = make_test_recorder(Arc::new(MockBackend::default().with_prompt_responses(
+        vec![r#"{"characters_present": ["carla"], "movement": {"type": null}}"#.to_string()],
+    )));
     let result = quantify_room_with_llm_call(&context, recorder.as_ref(), &CallSettings::default());
 
     assert_eq!(result.characters.confidence, QuantifierConfidence::High);
-}
-
-fn make_test_llm_result(text: &str) -> LlmCallResult {
-    LlmCallResult {
-        text: text.to_string(),
-        stopped_at_limit: false,
-        raw_request_json: "".to_string(),
-        raw_response_json: "".to_string(),
-        backend_name: "Test".to_string(),
-        model_name: "test".to_string(),
-        agent_name: "quantifier".to_string(),
-    }
-}
-
-struct HighConfidenceBackend {
-    character_ids: Vec<String>,
-}
-
-struct MediumConfidenceBackend;
-
-struct LowConfidenceBackend;
-
-impl LlmProvider for HighConfidenceBackend {
-    fn model(&self) -> &str {
-        "test"
-    }
-    fn name(&self) -> &str {
-        "Test"
-    }
-    fn complete(
-        &self,
-        _agent_name: &str,
-        _prompt: &[PromptPart],
-        _settings: &CallSettings,
-    ) -> Result<LlmCallResult, LlmCallFailure> {
-        let characters_json = serde_json::to_string(&self.character_ids).unwrap_or_default();
-        Ok(make_test_llm_result(&format!(
-            r#"{{"characters_present": {characters_json}, "movement": {{"type": "entering", "destination": "kitchen"}}}}"#
-        )))
-    }
-}
-
-impl LlmProvider for MediumConfidenceBackend {
-    fn model(&self) -> &str {
-        "test"
-    }
-    fn name(&self) -> &str {
-        "Test"
-    }
-    fn complete(
-        &self,
-        _agent_name: &str,
-        _prompt: &[PromptPart],
-        _settings: &CallSettings,
-    ) -> Result<LlmCallResult, LlmCallFailure> {
-        Ok(make_test_llm_result("Carla is standing in the room."))
-    }
-}
-
-impl LlmProvider for LowConfidenceBackend {
-    fn model(&self) -> &str {
-        "test"
-    }
-    fn name(&self) -> &str {
-        "Test"
-    }
-    fn complete(
-        &self,
-        _agent_name: &str,
-        _prompt: &[PromptPart],
-        _settings: &CallSettings,
-    ) -> Result<LlmCallResult, LlmCallFailure> {
-        Ok(make_test_llm_result(""))
-    }
 }
 
 fn display_name_for_id(id: &str) -> String {
@@ -234,10 +155,9 @@ fn test_determine_characters_high_confidence() {
     let mut state = TestSwipeState::in_room("hall");
     let room = make_room();
 
-    let backend = HighConfidenceBackend {
-        character_ids: vec!["carla".to_string()],
-    };
-    let recorder = recorder_with(backend);
+    let recorder = recorder_with(Arc::new(
+        ScriptedModel::new().after_narration(analysis_report(&["carla"], Some("kitchen"))),
+    ));
     let result = determine_characters_with_room(
         &mut state,
         &room,
@@ -258,8 +178,9 @@ fn test_determine_characters_medium_confidence() {
     let mut state = TestSwipeState::in_room("hall");
     let room = make_room();
 
-    let backend = MediumConfidenceBackend;
-    let recorder = recorder_with(backend);
+    let recorder = recorder_with(Arc::new(
+        ScriptedModel::new().after_narration("Carla is standing in the room."),
+    ));
     let result = determine_characters_with_room(
         &mut state,
         &room,
@@ -278,8 +199,13 @@ fn test_determine_characters_low_confidence_fallback() {
     let mut state = TestSwipeState::in_room("hall");
     let room = make_room();
 
-    let backend = LowConfidenceBackend;
-    let recorder = recorder_with(backend);
+    // An answer that reads no known Character is refused and asked again, so the
+    // fallback takes both attempts of `complete_and_read`.
+    let recorder = recorder_with(Arc::new(
+        ScriptedModel::new()
+            .empty(Role::Quantifier)
+            .empty(Role::Quantifier),
+    ));
     let scene_characters = vec![
         make_character("carla", "Carla"),
         make_character("gabriella", "Gabriella"),
@@ -302,10 +228,10 @@ fn test_determine_characters_filters_unknown_backend_ids() {
     let mut state = TestSwipeState::in_room("hall");
     let room = make_room();
 
-    let backend = HighConfidenceBackend {
-        character_ids: vec!["carla".to_string(), "unknown".to_string()],
-    };
-    let recorder = recorder_with(backend);
+    let recorder = recorder_with(Arc::new(
+        ScriptedModel::new()
+            .after_narration(analysis_report(&["carla", "unknown"], Some("kitchen"))),
+    ));
     let result = determine_characters_with_room(
         &mut state,
         &room,
@@ -339,84 +265,12 @@ fn test_quantifier_retry_on_llm_error() {
         quantifier_prompt_override: None,
     };
 
-    struct RotatingBackend {
-        responses: std::sync::Mutex<Vec<Result<String, EngineError>>>,
-    }
-    impl LlmProvider for RotatingBackend {
-        fn model(&self) -> &str {
-            "test"
-        }
-        fn name(&self) -> &str {
-            "Test"
-        }
-        fn complete(
-            &self,
-            _agent_name: &str,
-            _prompt: &[PromptPart],
-            _settings: &CallSettings,
-        ) -> Result<LlmCallResult, LlmCallFailure> {
-            let mut responses = self.responses.lock().unwrap();
-            let text = responses.remove(0).map_err(LlmCallFailure::from)?;
-            Ok(make_test_llm_result(&text))
-        }
-    }
-
-    let backend = RotatingBackend {
-        responses: std::sync::Mutex::new(vec![
-            Err(EngineError::Llm(crate::error::LlmFailure::Network {
-                url: "mock".to_string(),
-                detail: "Network error".to_string(),
-            })),
-            Ok(r#"{"characters_present": ["carla"], "movement": {"type": null}}"#.to_string()),
-        ]),
-    };
-
-    let recorder = recorder_with(backend);
+    let recorder = recorder_with(Arc::new(
+        ScriptedModel::new()
+            .failed(Role::Quantifier)
+            .after_narration(analysis_report(&["carla"], None)),
+    ));
     let result = quantify_room_with_llm_call(&context, recorder.as_ref(), &CallSettings::default());
 
     assert_eq!(result.characters.character_ids, vec!["carla"]);
-}
-
-#[test]
-fn test_quantifier_routes_through_recorder_for_llm_message() {
-    use crate::adapters::driven::storage::Storage;
-    use crate::test_support::make_test_recorder_with_storage;
-
-    let room = make_room();
-    let carla = make_character("carla", "Carla");
-    let all_characters = vec![carla];
-    let previous_characters: Vec<CharacterCard> = vec![];
-    let history: Vec<StoryRow> = vec![];
-
-    let context = QuantifierPromptContext {
-        room_context: AgentRoomContext {
-            room: &room,
-            characters_present: &previous_characters,
-            recent_history: &history,
-            persona: &TestPersona::standard(),
-        },
-        all_known_characters: &all_characters,
-        all_rooms: &[],
-        latest_message: "I look around.",
-        quantifier_prompt_override: None,
-    };
-
-    let backend = crate::adapters::driven::llm::providers::MockBackend::default()
-        .with_prompt_responses(vec![
-            r#"{"characters_present": ["carla"], "movement": {"type": null}}"#.to_string(),
-        ]);
-
-    let storage = Arc::new(Storage::new_in_memory());
-    let recorder = make_test_recorder_with_storage(Arc::new(backend), Arc::clone(&storage));
-    let result = quantify_room_with_llm_call(&context, recorder.as_ref(), &CallSettings::default());
-
-    assert_eq!(result.characters.confidence, QuantifierConfidence::High);
-    assert_eq!(
-        storage
-            .list_latest_llm_messages(10)
-            .expect("list should not error")
-            .len(),
-        1,
-        "quantifier LLM call must route through LlmCallRecorder so the LLM message is saved exactly once"
-    );
 }

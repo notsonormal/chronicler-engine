@@ -1,7 +1,7 @@
 # Research: audit unit tests and Prompt Preset registry for dead weight
 
 Type: research (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -27,3 +27,7 @@ Write a concrete report at `work/wayfinder-maps/simplify/assets/unit-tests-and-p
 
 - `work/wayfinder-maps/simplify/assets/unit-tests-and-presets-audit.md` is written and linked from [map.md](../map.md).
 - Every line count and duplication claim is verified directly from the current tree.
+
+## Answer
+
+Report written at [unit-tests-and-presets-audit.md](../assets/unit-tests-and-presets-audit.md). The report measures all 418 unit tests across 71 files (11,158 lines) and the Prompt Preset / Mode registry stack. Proposed cuts are grouped into Buckets A, B, and C.

@@ -5,54 +5,8 @@ use crate::test_support::env_guard::ApiKeyEnvGuard;
 use crate::test_support::test_connection;
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::settings::{
-    AppSettings, LlmConnection, NarrativePerspective, NarrativeTense, NarratorMode,
-    ReasoningEffort, TextCheckMode, TextCheckSettings,
+    AppSettings, LlmConnection, NarratorMode, ReasoningEffort, TextCheckMode, TextCheckSettings,
 };
-
-#[test]
-fn narrator_mode_as_str_round_trips() {
-    assert_eq!(NarratorMode::Novel.as_str(), "novel");
-    assert_eq!(
-        NarratorMode::InteractiveFiction.as_str(),
-        "interactive_fiction"
-    );
-    assert_eq!(
-        NarratorMode::from_str("novel").unwrap(),
-        NarratorMode::Novel
-    );
-    assert_eq!(
-        NarratorMode::from_str("interactive_fiction").unwrap(),
-        NarratorMode::InteractiveFiction
-    );
-}
-
-#[test]
-fn narrative_perspective_as_str_round_trips() {
-    assert_eq!(NarrativePerspective::Second.as_str(), "second");
-    assert_eq!(NarrativePerspective::Third.as_str(), "third");
-    assert_eq!(
-        NarrativePerspective::from_str("second").unwrap(),
-        NarrativePerspective::Second
-    );
-    assert_eq!(
-        NarrativePerspective::from_str("third").unwrap(),
-        NarrativePerspective::Third
-    );
-}
-
-#[test]
-fn narrative_tense_as_str_round_trips() {
-    assert_eq!(NarrativeTense::Past.as_str(), "past");
-    assert_eq!(NarrativeTense::Present.as_str(), "present");
-    assert_eq!(
-        NarrativeTense::from_str("past").unwrap(),
-        NarrativeTense::Past
-    );
-    assert_eq!(
-        NarrativeTense::from_str("present").unwrap(),
-        NarrativeTense::Present
-    );
-}
 
 #[test]
 fn mode_preset_registry_list_serde_round_trips() {

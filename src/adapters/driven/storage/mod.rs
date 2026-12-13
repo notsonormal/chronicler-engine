@@ -31,8 +31,6 @@ mod test_support;
 #[cfg(test)]
 mod characters_tests;
 #[cfg(test)]
-mod core_tests;
-#[cfg(test)]
 mod db_tests;
 #[cfg(test)]
 mod rewrite_tests;

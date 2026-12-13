@@ -106,7 +106,7 @@ impl PromptPresetService {
                 "Preset is a mode default; change the default before deleting",
             ));
         }
-        if settings.active_preset_id(PresetType::Options, NarratorMode::Novel) == id {
+        if settings.active_options_preset_id() == id {
             return Err(ApplicationError::in_use(
                 "Preset is the default Options preset; change the default before deleting",
             ));
