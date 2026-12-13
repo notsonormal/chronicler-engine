@@ -1,6 +1,3 @@
--- The base schema at user_version 38. A later change appends a migration step in
--- plumbing.rs, and a squash folds those steps back into this file.
-
 CREATE TABLE games (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     world_name TEXT NOT NULL DEFAULT 'default',

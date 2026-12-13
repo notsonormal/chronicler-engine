@@ -68,7 +68,6 @@ OPENING_SCENARIOS = (
 
 
 def make_db(game_column=True):
-    """`game_column=False` makes the DB of an engine before the Game column of LLM messages."""
     conn = sqlite3.connect(":memory:")
     conn.executescript(SCHEMA.read_text(encoding="utf-8"))
     if not game_column:
@@ -1047,7 +1046,6 @@ class PlayTrialTests(unittest.TestCase):
 
 
 class RebuildTests(unittest.TestCase):
-    """A pack whose client died: its `setup.json` and part of `calls.jsonl`, and the DB."""
 
     def db(self):
         conn = make_db()

@@ -13,8 +13,6 @@ pub(crate) fn parse_datetime(
         .map(|dt| dt.with_timezone(&chrono::Utc))
 }
 
-/// The version that `schema.sql` creates. Saved Games may be discarded on an update, so a
-/// squash folds the steps into `schema.sql` and raises this version to the last step.
 const BASE_VERSION: i32 = 38;
 
 const BASE_SCHEMA: &str = include_str!("schema.sql");
