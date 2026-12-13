@@ -498,13 +498,15 @@ class OpensByRepeatingTests(unittest.TestCase):
 
 class NotAShortActionTests(unittest.TestCase):
     def test_the_script_flags_long_turns_paragraphs_and_asterisks_in_interactive_fiction_only(self):
-        long_turn = " ".join(["word"] * 31)
+        at_limit = " ".join(["word"] * not_a_short_action.SHORT_ACTION_MAX_WORDS)
+        over_limit = " ".join(["word"] * (not_a_short_action.SHORT_ACTION_MAX_WORDS + 1))
         cases = {
             ("Ask Carla about the ledger.", "interactive_fiction"): False,
-            (long_turn, "interactive_fiction"): True,
+            (at_limit, "interactive_fiction"): False,
+            (over_limit, "interactive_fiction"): True,
             ("Look.\n\nWait.", "interactive_fiction"): True,
             ("*You nod.*", "interactive_fiction"): True,
-            (long_turn, "novel"): False,
+            (over_limit, "novel"): False,
         }
         for (text, mode), fault in cases.items():
             with self.subTest(text=text[:20], narrator_mode=mode):

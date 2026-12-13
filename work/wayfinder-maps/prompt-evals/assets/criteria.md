@@ -54,11 +54,13 @@ Length is not a criterion of the normal trials (owner, 2026-12-11). A separate l
 - **Long:** "above 300 words"
 - **Chapter** ("chapter long, between 4000 and 8000 words") is left out: the engine's answer limit is 2,048 tokens.
 
-The criterion of the length trial is "stays in the range it asked for" (a script; Flexible needs an LLM judge to say if the scene is a conversation). Today's rule in the Narrator preset is an older Marinara Flexible text. The owner thinks a length choice for each Game would be useful, because stories and writing styles want different lengths; if the options give clearly different lengths, that choice becomes an engine issue.
+The criterion of the length trial is "stays in the range it asked for" (a script; Flexible needs an LLM judge to say if the scene is a conversation). Today's rule in the Narrator preset is an older Marinara Flexible text. The owner thinks a length choice for each Game would be useful, because stories and writing styles want different lengths; ticket 09's length trial confirmed Short (<150 words) and Moderate (150–300 words) hit their range in 60 of 60 answers, and the owner approved filing [issue 88](../../../issues/pending/88-feature-per-game-response-length-option.md) (2026-12-13).
 
 ## Person and tense combinations
 
 A Game offers 8 combinations: Novel or Interactive Fiction, second or third person, past or present tense. A voice trial in ticket 09 first gives the opening greeting a version for each person (today it is fixed in the third person, and the model follows it), then runs all 8 and scores Wrong person and Wrong tense. A combination with more than 1 wrong answer in 10 after that fix is proposed to the owner for removal from the Game. Owner (2026-12-11): "If some things just don't work, maybe there is a problem with what we are doing."
+
+**Result (owner, 2026-12-13):** 6 of 8 combinations passed at 0–6.7 %, and only `second person × past tense` exceeded 10 % (26.7 % Novel, 30.0 % Interactive Fiction). Because only one person × tense pair struggles, the owner decided to keep it for now and let the player choose.
 
 ## How a judge is shown to be right
 
