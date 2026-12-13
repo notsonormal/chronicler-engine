@@ -1,6 +1,8 @@
 use rusqlite::Connection;
 
-use super::plumbing::{BASE_VERSION, LATEST_VERSION, MigrationStep, migrate_up_to, run_migrations};
+use super::plumbing::{
+    BASE_VERSION, LATEST_VERSION, MIGRATION_STEPS, MigrationStep, migrate_up_to, run_migrations,
+};
 use crate::error::{DatabaseContext, EngineError};
 
 fn user_version(conn: &Connection) -> i32 {
