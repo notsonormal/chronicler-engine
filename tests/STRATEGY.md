@@ -115,18 +115,18 @@ the frontend or a browser test selects on. A change to that `id` or `class`
 breaks the client.
 **Check:** review-only.
 
-**Shared rules.** A route's spec covers each response that is specific to its
-route: each success shape, and each refusal or error status that only this
-route gives. A response that a shared mechanism gives to many routes is stated
-once, not once per route. Such responses are the busy `409`, the stale Game
-`409`, a bad message `400` or `422`, `415`, `403` and a failed part `500`. A
-shared mechanism is a Property of the spec that owns it, `screen.md`. One
+**Shared rules.** A route's spec covers the responses that are specific to its
+route. These are each success shape, and each refusal or error status that only
+this route gives. A response that a shared mechanism gives to many routes is
+stated once, not once per route. Such responses are the busy `409`, the stale
+Game `409`, a bad message `400` or `422`, `415`, `403` and a failed part `500`.
+A shared mechanism is a Property of the spec that owns it, `screen.md`. One
 sweep scenario checks the Property. The route table of that scenario is
 checked against the router, so a route that the table omits fails the test.
 The exemplar is Scenario 45.4 of `docs/specs/screen.md`, in
 `tests/http/screen.rs`. The same rule holds for the client failure reports of
-the browser tiers: one sweep scenario checks how each kind of answer is
-reported, and a control keeps its own scenario only for an effect beyond the
+the browser tiers. One sweep scenario checks how each kind of answer is
+reported. A control keeps its own scenario only for an effect beyond the
 report. Fine-grained UI behaviour inside one response stays in the code and
 its tests. Behaviour that a spec omits gets no end-to-end coverage. A spec
 describes the system as it is. **Check:** review-only. A sweep test fails when
@@ -196,10 +196,10 @@ that spec's stub-tier scenarios. Dashboard-chrome scenarios that no feature
 panel owns live in `docs/specs/browser_dashboard.md`.
 
 **One scenario, one test.** A scenario has exactly one tagged test, and a test
-carries exactly one tag. Two tests for one scenario are either one rule, so
-merge them into one test (a loop of passes, or steps in a row), or two rules,
-so split the scenario into two scenarios. A test that checks two rules gets one
-scenario for each rule. **Check:** `spec-coverage` fails when a scenario has
+carries exactly one tag. Two tests for one scenario check one rule or two
+rules. For one rule, merge them into one test: a loop of passes, or steps in a
+row. For two rules, split the scenario into two scenarios. A test that checks
+two rules gets one scenario for each rule. **Check:** `spec-coverage` fails when a scenario has
 more than one tagged test or a test has more than one tag.
 
 **Numbering.** A scenario number is `N.M`, and it is unique inside its spec
