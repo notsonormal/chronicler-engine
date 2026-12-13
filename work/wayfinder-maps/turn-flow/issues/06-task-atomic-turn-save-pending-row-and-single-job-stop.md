@@ -1,7 +1,7 @@
 # Build the atomic turn save, the pending row and single-Job Stop
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -30,3 +30,12 @@ Build decisions 1, 2, 4, 6, 7 and 9 of [Decide the turn lifecycle: atomic save, 
 2. `VerifyGate.tla` saves the turn at `TheTextIsSaved`, the mutant fails TLC, and `/verify-gate` passes.
 3. `CONTEXT.md` **Retry** matches item 5.
 4. `python build.py test-pattern` for each new test, `python build.py integration`, `python build.py browser` and `python build.py validate-docs` pass, and the answer lists them.
+
+## Answer
+
+Merged into `main` at `d5caea49` (2026-12-13), including reconciliation with `rewrite-02` and `rewrite-03-panel` (`Generation::TypedInputDraft` for trailing-Input Drafts while keeping `POST /swipe/new` restricted to model-written Messages; `JobProgress` + `PendingRow` beside `Busy::Draft`; single-Job Stop beside Send including Draft Jobs; `.rewrite-btn` preserved on trailing typed Inputs).
+
+Verification on the merged branch before merging to `main`:
+
+- `/verify-gate`: all 8 TLC configs hold (`delete-race`, `drafts`, `games-run`, `games`, `jobs`, `run-and-jobs`, `runs`, `two-runs`), all 36 mutants caught (including `action-saved-at-the-start` breaking `ActionSavedWhole`), all 18 diagrams regenerated, and `python scripts/verify_coverage.py check` OK.
+- Full `python build.py` gate (`RC=0`): formatting, `http_routes.md`, JSON data, clippy, test structure, spec coverage, Python docstrings, Python tests, pi extension tests, markdown docs, work-record links, Vale, duplicate code, 260/260 guardrail tests, 1,023/1,023 integration tests, and 47/47 browser tests (including `tests/browser/stub/job_lifecycle.rs` and updated `tests/browser/rewrite.rs`).

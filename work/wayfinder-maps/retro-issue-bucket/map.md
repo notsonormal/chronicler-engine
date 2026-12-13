@@ -70,6 +70,8 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 
 - **157 — moved out (2026-12-10).** The replay question moved to the [`prompt-evals`](../prompt-evals/map.md) map, ticket [Decide what the eval loop must do](../prompt-evals/issues/03-eval-loop-design.md), which holds its options. The file is deleted.
 - **167 — comment-fixer verification matches touched file types (2026-12-13).** `.agents/skills/chronicler-comment-fixer/SKILL.md` §3 (`Verify`) now picks checks by edited file type: `clippy` for `.rs`, `docstrings` + `py-tests` (scoped to matching test modules when clear) for `.py`, `guardrails` for `assets/*.js` or `assets/*.html` when no `.rs` changed, and finder re-run only for `.css`. The ticket file is deleted.
+- **168 — `/simple-after-plan` is model-invocable (2026-12-13).** Removed `disable-model-invocation: true` from `.agents/skills/simple-after-plan/SKILL.md` and noted in its description to run it after a build branch finishes and before proposing a merge to `main`. The ticket file is deleted.
+- **105 and 156 — no comments in `VerifyGate.tla`; keep rule docs only in `verify-gate/SKILL.md` (2026-12-13).** Checking verbatim spec quotes automates three-way copy-paste, and any comment edit inside `.tla` invalidates all 15 diagram hashes (156). Instead, `VerifyGate.tla` holds pure TLA+ with no comments, and `.agents/skills/verify-gate/SKILL.md` owns the rule-to-scenario index (scenario IDs plus short, stable invariant lines, with explicit rules on what belongs there). Existing comments and quotes are stripped in [`turn-flow` ticket 05](../turn-flow/issues/05-task-extend-verify-gate-for-status-read-preset-check-and-draft-game.md). Both ticket files are deleted.
 
 ## Won't do
 
@@ -157,7 +159,6 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [100 — The review bundle takes the whole tree, also the files of another session](./issues/100-review-bundle-takes-the-whole-tree.md)
 - [102 — A spec scenario that the ticket's rule changes stays as it was, and the Spec review passes it](./issues/102-spec-scenario-against-the-ticket-rule.md)
 - [103 — A Narration wraps its paragraphs in XML speaker tags](./issues/103-narration-writes-xml-speaker-tags.md) (a product fault, filed here by the owner to track a second case)
-- [105 — A rule quote in a TLA+ model drifts from its spec scenario, and no check finds it](./issues/105-rule-quote-drifts-from-the-spec.md)
 - [106 — The `/statechart` TypeScript has no working type check and no tests](./issues/106-statechart-scripts-have-no-type-check.md)
 - [107 — The first TLC run of `/statechart` has no bound](./issues/107-statechart-first-run-has-no-bound.md)
 - [108 — A doc sentence that fails Vale reaches a commit and blocks every gate after it](./issues/108-vale-runs-only-in-the-gate.md)
@@ -181,7 +182,6 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [150 — Compaction keeps only the first 256 words of a brief, so the steps at its end are lost](./issues/150-compaction-keeps-only-the-start-of-a-brief.md)
 - [151 — A screenshot of a native confirm dialog hangs, and the browser notes do not say so](./issues/151-native-confirm-dialog-blocks-the-shot.md)
 - [152 — A look prototype assumed a structure that no ticket had decided, and a whole build was undone](./issues/152-look-prototype-assumed-an-undecided-structure.md)
-- [156 — A comment edit in the gate model makes every diagram stale, and the rewrite takes minutes](./issues/156-comment-edit-in-the-gate-model-stales-every-diagram.md)
 - [158 — A migration bumps the schema version in ten test literals, and a missed one fails only in the gate](./issues/158-a-migration-bumps-the-schema-version-in-ten-test-literals.md)
 - [159 — The document review reads a moving tree and a two-dot diff, so it reports work that is not in the change](./issues/159-document-review-reads-a-moving-tree.md)
 - [160 — A stub scenario started from a state the engine cannot produce, so it did not test the bug](./issues/160-a-stub-scenario-starts-from-a-state-the-engine-cannot-make.md)

@@ -1,7 +1,6 @@
 ---
 name: simple-after-plan
-description: Post-implementation pass — comment cleanup, doc review, code review, full build, then a retro
-disable-model-invocation: true
+description: Post-implementation pass — comment cleanup, doc review, code review, full build, then a retro. Run after finishing a build branch or code plan, before proposing a merge to main.
 ---
 
 Create a checklist (using `TaskCreate` in `pi` or `update_steps` in Antigravity) for all these steps.

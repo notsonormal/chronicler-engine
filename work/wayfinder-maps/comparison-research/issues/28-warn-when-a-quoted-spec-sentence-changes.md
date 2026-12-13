@@ -18,5 +18,9 @@ A warning-only text search, inside `scripts/verify_coverage.py`, that each fragm
 
 These records cover nearby ground. They do not decide this ticket.
 
-- [A rule quote in a TLA+ model drifts from its spec scenario, and no check finds it](../../retro-issue-bucket/issues/105-rule-quote-drifts-from-the-spec.md).
+- Retro ticket 105 (closed 2026-12-13 in [retro-issue-bucket](../../retro-issue-bucket/map.md#decisions-so-far)).
 - [Research: catch spec drift](05-vibestack-spec-drift.md) and [its pack](../assets/research-vibestack-spec-drift.md): the counts and the shapes of the quotes.
+
+## Comments
+
+- 2026-12-13 (coordinator): owner decided under retro decision 105 to drop verbatim spec quotes from `VerifyGate.tla` and `verify-gate/SKILL.md` (keeping scenario IDs + short invariant lines instead, cleaned up in [`turn-flow` ticket 05](../../turn-flow/issues/05-task-extend-verify-gate-for-status-read-preset-check-and-draft-game.md)), which removes the need for a verbatim-quote warning check. Ready to close as out of scope / superseded.

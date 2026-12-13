@@ -28,6 +28,11 @@ Source: `/retro` 2026-11-29, the chief-of-staff session of [issue 45](../../../i
 
 - **known** Ticket 08 "Build the Game settings dialog" went to one `strong-implementer` with six parts: the dialog, the removal of the settings strip and the Rename dialog, the removal of four routes with their specs and tests, the rename of the gate model words through `/verify-gate`, a mutation proof for each group of values, and screenshots.
 - **known** The run took 65 minutes and 389 turns, and cost $18.54. Its context was compacted 4 times, each at about 200k tokens (18:31, 18:40, 18:49, 19:09). The tool results held 1.3 million characters.
+
+## Recurrence (2026-12-13, `turn-flow` ticket 06, builder `01a26f7c-6548`)
+
+- **known** Ticket `06` had 7 parts (atomic `save_text`, `PendingRow` + `#pending-row`, single-Job Stop, Action/Impersonate restore, `"Continue"` label, model-only `Retry`, specs + `/verify-gate` pass 1) and went to one `strong-implementer` (`a1`, session `01a26f7c-6548`).
+- **known** Across its initial build plus three review/fix turns, `a1` ran 336 assistant turns and 337 tool calls with 3 compactions. The final code and full gate passed cleanly, though splitting into 2–3 slices would have kept diffs smaller and caught the `PendingTurn` naming drift before all 66 hits landed.
 - **known** The gate passed. But the document review found 20 problems, among them 9 scenarios whose Then could not fail. The code review found 12 more items.
 - **inferred** The mutation proof, the step that guards the test values, ran at 19:11, after the fourth compaction. The builder found its earlier work with `recall`. See [147](147-carry-over-test-red-on-one-value-only.md).
 

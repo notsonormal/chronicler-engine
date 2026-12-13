@@ -48,3 +48,12 @@ Source: `/retro` 2026-12-12 of prompt-evals ticket 08, coordinator session `01a2
 
 - **known** The coordinator wrote a checker contract into prompt-evals ticket 08 with the fields `mode`, `person` and `agent`. `CONTEXT.md` names the concepts Narrator Mode and Role, and lists "Agent (for the Narrator)" under Role's *Avoid*. Two agents then built against the contract. The Standards review of ticket 08 found the words; the rename waits for the merge of tickets 07 and 08, because a parallel agent depends on the names.
 - **inferred** A check that runs on a ticket file when it is written would have caught `agent` before two agents copied it. `mode` and `person` are not *Avoid* terms, so only a review finds them.
+
+## More evidence (2026-12-13, `turn-flow` ticket 06, session `01a26c72`)
+
+Source: `/retro` 2026-12-13 of `turn-flow` ticket `06`, build `01a26f7c-6548`, document review `01a26fbb-799d`, Standards review `01a27076-92f1`.
+
+- **known** The deprecated term **Turn** (`CONTEXT.md:214`, *"Don't use"*) entered via the build ticket (`PendingTurn`, `"turn"`) and spread to 66 hits across Rust (`PendingTurn`, `PendingTurnView`, `NarratedTurn`), DOM/CSS (`#pending-turn`, `.pending-turn*`), JS (`storyLogShowsPendingTurn`), the browser test filename (`turn_lifecycle.rs`), the TLA+ invariant (`TurnSavedWhole`), and spec headings, even though `CONTEXT.md:155` named the concept **Pending row**.
+- **known** `PendingRowView.placeholder` and `.pending-row-placeholder` also reused the *Avoid* word `"placeholder message"` of `Pending row`.
+- **known** Only `/document-review` and Standards review caught both, forcing a full cross-layer rename and another `/verify-gate` + diagram run.
+- **inferred** Any automated term check under option A should cover **Deprecated Terms** as well as `_Avoid_` lines, and ideally run on `work/` tickets when written.
