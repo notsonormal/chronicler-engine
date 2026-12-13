@@ -128,7 +128,13 @@ fn seed_library(storage: &Storage) {
             "impersonate_default",
             "Impersonate Default",
             PresetType::Impersonate,
-            settings_defaults::default_allowed_modes(),
+            vec![NarratorMode::Novel],
+        ),
+        (
+            "impersonate_if_default",
+            "Impersonate IF",
+            PresetType::Impersonate,
+            vec![NarratorMode::InteractiveFiction],
         ),
         (
             "system_custom",
@@ -190,7 +196,7 @@ fn test_save_game_settings_ignores_an_options_presets_allowed_modes() {
                 presets: PresetSelection::new(
                     "system_if_default",
                     "quantifier_default",
-                    "impersonate_default",
+                    "impersonate_if_default",
                     "options_novel_only",
                 ),
                 ..stored.settings.clone()

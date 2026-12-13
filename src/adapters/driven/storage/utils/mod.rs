@@ -1,8 +1,11 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
+pub(crate) mod interactive_fiction_impersonate_migration;
 pub(crate) mod plumbing;
 pub(crate) mod records;
 
+#[cfg(test)]
+mod interactive_fiction_impersonate_migration_tests;
 #[cfg(test)]
 mod plumbing_tests;
 

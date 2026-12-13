@@ -7,7 +7,7 @@
   "scenario": "bodyguard_intro_second",
   "presets": {
     "system": "system_if_default",
-    "impersonate": "impersonate_default",
+    "impersonate": "impersonate_if_default",
     "quantifier": "quantifier_default",
     "options": "options_default"
   },

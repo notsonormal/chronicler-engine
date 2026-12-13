@@ -95,7 +95,7 @@ fn resolve_game_id_inherits_world_posture_and_mode_matched_bundle() {
     assert_eq!(narrator_mode, "interactive_fiction");
     assert_eq!(system_preset_id, "system_if_default");
     assert_eq!(quantifier_preset_id, "quantifier_default");
-    assert_eq!(impersonate_preset_id, "impersonate_default");
+    assert_eq!(impersonate_preset_id, "impersonate_if_default");
 }
 
 #[test]

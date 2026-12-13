@@ -2,6 +2,7 @@
 
 use rusqlite::Connection;
 
+use super::interactive_fiction_impersonate_migration::rewrite_default_presets_and_add_interactive_fiction_impersonate;
 use crate::error::{DatabaseContext, EngineError};
 
 pub(crate) fn parse_datetime(
@@ -22,10 +23,16 @@ pub(crate) struct MigrationStep {
     pub(crate) apply: fn(&Connection) -> Result<(), EngineError>,
 }
 
-pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[MigrationStep {
-    version: 39,
-    apply: create_rewrite_chats,
-}];
+pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
+    MigrationStep {
+        version: 39,
+        apply: create_rewrite_chats,
+    },
+    MigrationStep {
+        version: 40,
+        apply: rewrite_default_presets_and_add_interactive_fiction_impersonate,
+    },
+];
 
 const _: () = {
     let mut index = 0;
