@@ -68,7 +68,6 @@
   "quantifier_connection_id": "opencode-go-deepseek-v4.1-flash",
   "text_check": {
     "mode": "Disabled",
-    "enable_auto_check": true,
     "ignored_words": []
   },
   "agents": [

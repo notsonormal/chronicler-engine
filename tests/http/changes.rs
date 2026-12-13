@@ -220,7 +220,7 @@ async fn test_a_committed_save_raises_the_revision() {
             ),
             "text check" => (
                 "/settings/text-check".to_string(),
-                "check_mode=spell&enable_auto_check=true".to_string(),
+                "check_mode=spell".to_string(),
             ),
             "preset create" => (
                 "/prompt-presets".to_string(),
@@ -293,7 +293,7 @@ async fn test_a_save_that_fails_leaves_the_revision() {
             "text check" => (
                 FailingWrite::Call(StorageCall::UpdateSettings),
                 "/settings/text-check".to_string(),
-                "check_mode=spell&enable_auto_check=true".to_string(),
+                "check_mode=spell".to_string(),
             ),
             "preset create" => (
                 FailingWrite::Call(StorageCall::SavePreset),

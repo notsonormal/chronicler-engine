@@ -6,7 +6,7 @@ use crate::application::generation::gate::Busy;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::game::GameId;
 use crate::domain::model::story_window::StoryWindow;
-use crate::application::ports::text_checker::CheckResult;
+use crate::adapters::driven::text_check::CheckResult;
 use crate::adapters::driving::http::view_models::{
     LlmMessageRecordView, LlmMessageRowView, OptionsDockViewModel, PreviewIssueView, SafeHtml,
     StoryRowView, VisualSidebarViewModel,

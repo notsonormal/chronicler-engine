@@ -116,6 +116,26 @@ impl GameViewQuery {
         Ok(character_data)
     }
 
+    pub fn game_names(&self, game_id: GameId) -> Result<Vec<String>, ApplicationError> {
+        let game = self.storage.require_game(game_id.0)?;
+        let world_with_map = self.storage.require_world(&game.world_key)?;
+        let characters = self.storage.list_characters(world_with_map.world_id)?;
+        let state = self.current_state(game_id)?;
+
+        let map_rooms = world_with_map
+            .map
+            .overworld
+            .regions
+            .iter()
+            .flat_map(|region| &region.rooms);
+        let added_rooms = state.movement.dynamic_rooms.values();
+        Ok([game.world_name, game.persona_name]
+            .into_iter()
+            .chain(characters.into_iter().map(|character| character.sheet.name))
+            .chain(map_rooms.chain(added_rooms).map(|room| room.name.clone()))
+            .collect())
+    }
+
     pub fn get_debug_state(&self, game_id: GameId) -> Result<DebugStateView, ApplicationError> {
         let state = self.current_state(game_id)?;
         let tail = self.storage.stories().tail(game_id)?;
@@ -213,7 +233,6 @@ impl GameViewQuery {
         )
     }
 
-    /// Reads memory only.
     pub fn revision_snapshot(&self) -> RevisionSnapshot {
         self.storage.changes().snapshot()
     }

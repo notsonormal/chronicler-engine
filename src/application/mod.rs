@@ -17,7 +17,6 @@ pub mod ports;
 pub mod prompt_preset_service;
 pub mod prompting;
 pub mod settings_service;
-pub mod text_check_service;
 pub mod world_catalogue;
 
 pub use debug::DebugStateView;

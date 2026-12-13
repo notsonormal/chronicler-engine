@@ -2,6 +2,7 @@
 
 Endpoints:
 - `POST /action`
+- `POST /action/check`
 - `GET /screen?parts=llm-messages` (the LLM call records)
 
 ## Scenarios
@@ -367,7 +368,7 @@ And the generation status is Idle
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
-And text check mode is Spell with auto-check enabled
+And text check mode is Spell
 And a narrator backend that returns a non-empty narration for any prompt
 When the client POST /action/check with command="/guide look at the casle" (a deliberate misspelling the spell check would flag)
 Then the response is 200 with an empty body, and it contains no text-check preview
@@ -382,18 +383,35 @@ When the client POST /action/check with command="look at the casle" (same words,
 Then the response contains a text-check preview
 ```
 
-Engine commands are the slash commands the dispatch layer itself handles —
+Engine commands are the slash commands that the dispatch layer itself handles:
 `/guide`, `/impersonate` and `/options`. An unknown slash command stays free
 text and is checked like ordinary player input.
 
 #### Scenario 1.19: The text-check preview lists each issue with its kind
 
 ```gherkin
-Given a Game whose text check mode is Spell with auto-check enabled
+Given a Game
+And text check mode is Spell
 When the client POST /action/check with command="look at the casle"
 Then the response contains a text-check preview
 And the preview lists the spelling issue as an issue tag of the kind "spell", with its message
 ```
+
+#### Scenario 1.20: The text check ignores the names of the active Game's World, Persona, Characters and Rooms
+
+```gherkin
+Given a Game whose World is "Vexmoor Reach" and whose Persona is "Thrandil"
+And the World has a Character "Qorvath Ilsen" and a Room "Brindlemark Hall" on its map
+And the Persona stands in an added Room named "Glimmerfell Hollow"
+And a narrator backend that returns a non-empty narration for any prompt
+When the text check mode is Spell, and again when it is SpellGrammar
+And the client POST /action/check with a command that holds each of those names
+Then the response is 200 with an empty body, and it contains no text-check preview
+When the client POST /action/check with command="Ask Qorvath about the casle."
+Then the response contains a text-check preview that lists one issue, for "casle"
+```
+
+The text check ignores each word of the World, Persona, Character, and Room names, including added Rooms.
 
 ### Confirm
 

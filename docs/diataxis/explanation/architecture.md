@@ -7,11 +7,11 @@ title: Architecture Overview
 
 The engine is organised around one rule: **domain code imports no adapter, and application code imports no LLM or text-check adapter**. The rule buys two things and costs one.
 
-It buys testability. Domain logic runs without an HTTP server, without SQLite, without an LLM endpoint. The LLM seam and the text-check seam are traits that the application owns and the adapters implement. Tests substitute fakes at those traits. Storage is the concrete `Storage`, and tests run it on SQLite `:memory:`.
+It buys testability. Domain logic runs without an HTTP server, without SQLite, without an LLM endpoint. The LLM seam is a trait that the application owns and the adapters implement. Tests substitute fakes at that trait. Storage is the concrete `Storage`, and tests run it on SQLite `:memory:`.
 
 It buys substitutability. A backend for another wire format is a new impl and one wiring arm in `bootstrap/`. No application-layer code is edited. The LLM impls exist because the seam makes them cheap. Without the seam, every consumer would carry its own dispatch, and the impls would fan out through the codebase.
 
-It costs a fixed amount of indirection. The application layer reaches the LLM and the text check through port traits. The cost is one trait declaration per seam and one impl per backend. Storage has one impl, so it has no trait. The rule says you only pay for indirection where the substitution is the point.
+It costs a fixed amount of indirection. The application layer reaches the LLM through a port trait. The cost is one trait declaration per seam and one impl per backend. Storage has one impl, so it has no trait. The text check has one impl, and only the HTTP adapter calls it, so it has no trait either. The rule says you only pay for indirection where the substitution is the point.
 
 ## The single-process deployment contract
 

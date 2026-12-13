@@ -5,7 +5,7 @@ title: Architecture System
 
 ## Overview
 
-Dependency arrows point inward, toward the application and the domain. `bootstrap/` is the composition root: it wires the adapters into the application.
+`bootstrap/` is the composition root: it wires the adapters into the application.
 
 ```mermaid
 flowchart LR
@@ -21,25 +21,23 @@ flowchart LR
 
     subgraph ports["application::ports (traits)"]
         llm["LlmProvider"]
-        tc["TextChecker"]
     end
 
     subgraph driven["adapters/driven"]
         storage["Storage<br/>(Backend enum)"]
         chat["ChatCompletionsBackend<br/>(OpenRouter, OpenCode Go, Ollama)"]
-        harper["harper_text_checker"]
+        harper["HarperTextChecker"]
     end
 
     bootstrap["bootstrap<br/>composition root"]
 
     http --> app
+    http --> harper
 
     app -. uses .-> llm
-    app -. uses .-> tc
     app --> storage
 
     chat -.-> llm
-    harper -.-> tc
 
     bootstrap -. wires .-> driving
     bootstrap -. wires .-> driven
@@ -51,8 +49,9 @@ flowchart LR
 ## Dependency Invariant
 
 - `domain/` imports no adapter.
-- `application/` imports the port traits `LlmProvider` and `TextChecker`. It imports the concrete `Storage` only in the files of `APPLICATION_STORAGE_IMPORTERS`, and a guardrail fails any other application file.
+- `application/` imports the port trait `LlmProvider`. It imports the concrete `Storage` only in the files of `APPLICATION_STORAGE_IMPORTERS`, and a guardrail fails any other application file.
 - Adapters implement the port traits. `application/ports/` owns them.
+- The HTTP adapter calls the text-check adapter `HarperTextChecker` directly.
 - Only `bootstrap/` wires the adapter impls into the application.
 
 `[[deny-scope-dep]]` rows in `arch-lint.toml` stop `domain/model` and `application` from importing the LLM and text-check adapters.
@@ -78,7 +77,7 @@ Each part owns one thing and writes only what its row names.
 | `PromptPresetService` | The preset a Game uses for the Narrator and for each hook, and the rules of a preset save, edit and delete. | Preset rows, through `Storage` |
 | `Storage` | The records on disk, the backend mutex, the change revision, and the read handles `stories()` and `docks()` | Its own tables. It writes a Game's story records only inside a `Tx`. It raises the revision after a `StorageCall` that writes succeeds, and after a commit that wrote. |
 | `LlmCallRecorder` | The LLM message of each LLM call | `llm_messages` rows, through `SaveLlmMessageFn` |
-| HTTP handlers | Request parsing and response rendering | Nothing. They call `Job::start`, `AutoplayRun::start`, `GameWriter`, the catalogues and `PromptPresetService`. |
+| HTTP handlers | Request parsing and response rendering | Nothing. |
 
 ## Module Shape
 

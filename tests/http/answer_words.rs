@@ -650,7 +650,7 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             label: "the text-check save",
             method: Method::POST,
             uri: "/settings/text-check",
-            form: "check_mode=spell&enable_auto_check=true",
+            form: "check_mode=spell",
             call: StorageCall::UpdateSettings,
         },
         HoldCase {
