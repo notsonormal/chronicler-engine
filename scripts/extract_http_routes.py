@@ -13,6 +13,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+# Order matters: `_render_document` emits H2 sections in this sequence, and any
+# unmapped handler-module prefix lands in `_unknown` so the operator sees it.
 AREA_GROUPS: tuple[tuple[str, str], ...] = (
     ("chat_window::", "Core"),
     ("debug::", "Core"),
@@ -246,6 +248,8 @@ def route_prefixes(routes: list[list[str]]) -> set[str]:
 
 
 def route_pattern(prefixes: set[str]) -> re.Pattern[str]:
+    """Consumes a URL or `localhost` host and port before the path (so `curl localhost:8080/x`
+    matches) and requires a lookbehind boundary so `http/action` in a source path is not a route."""
     alternatives = "|".join(re.escape(prefix) for prefix in sorted(prefixes, key=len, reverse=True))
     return re.compile(
         r"(?:(?:https?://[\w.-]+|localhost|127\.0\.0\.1)(?::[\w${}]+)?(?=/)|(?<![\w./:{}~>\-]))"

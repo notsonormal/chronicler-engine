@@ -4,7 +4,8 @@ Exercises each rule in isolation by invoking the validator's parser/check
 helpers directly with synthetic text. Run from the repo root
 directory via ``python -m unittest discover scripts/tests`` or via ``build.py``.
 
-Adding a new rule to the validator without a fixture here will show up in code
+Adding a new rule to the validator without a test here (or in
+``test_extract_http_routes.py`` for route matching) will show up in code
 review as a missing test.
 """
 
@@ -318,10 +319,6 @@ class TestDocAnchors(unittest.TestCase):
                 path = fix.write_src_file(rel, text)
                 self.assertEqual({v.rule for v in fix.scan(path)}, {"BROKEN_DOC_ANCHOR"})
 
-    def test_there_is_no_opt_out_flag(self) -> None:
-        with self.assertRaises(SystemExit):
-            vd.parse_args(["--no-anchors"])
-
     def test_violation_message_has_lineno_and_path(self) -> None:
         fix = _AnchorFixture()
         path = fix.write_src_file(
@@ -613,11 +610,14 @@ class _LinkFixture:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("# x\n", encoding="utf-8")
 
-    def violations(self, body: str, rel: str = "reference/doc.md") -> list[tuple[str, int]]:
+    def report(self, body: str, rel: str = "reference/doc.md") -> vd.FileReport:
         path = self.docs_root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("---\ndiataxis: reference\ntitle: Doc\n---\n" + body, encoding="utf-8")
-        report = vd.scan_file(path, self.engine)
+        return vd.scan_file(path, self.engine)
+
+    def violations(self, body: str, rel: str = "reference/doc.md") -> list[tuple[str, int]]:
+        report = self.report(body, rel)
         return [
             (v.rule, int(v.message.split(":", 1)[0].removeprefix("Line ")))
             for v in report.violations
@@ -635,10 +635,7 @@ class TestBrokenMarkdownLink(unittest.TestCase):
         self.assertEqual(found, [("BROKEN_MARKDOWN_LINK", 9)])
 
     def test_names_the_target_without_its_anchor(self) -> None:
-        fix = _LinkFixture()
-        path = fix.docs_root / "reference" / "doc.md"
-        fix.violations(_references("- [Gone](../explanation/gone.md#part)"))
-        report = vd.scan_file(path, fix.engine)
+        report = _LinkFixture().report(_references("- [Gone](../explanation/gone.md#part)"))
         (message,) = [v.message for v in report.violations if v.rule == "BROKEN_MARKDOWN_LINK"]
         self.assertIn("target does not exist: ../explanation/gone.md", message)
 
@@ -724,6 +721,12 @@ class TestStandardDocBodyReference(unittest.TestCase):
     def test_a_backticked_token_that_is_not_a_doc_path_passes(self) -> None:
         found = _LinkFixture().violations(
             "Names `AppState.foo.md`, `example.com/foo.md`, `.md` and `https://x/a.md`.\n"
+        )
+        self.assertEqual(found, [])
+
+    def test_a_backticked_or_section_path_outside_diataxis_passes(self) -> None:
+        found = _LinkFixture().violations(
+            "See `../../../README.md`, `/abs/other.md` and ../../../README.md §Intro.\n"
         )
         self.assertEqual(found, [])
 

@@ -88,9 +88,9 @@ script handles deterministic checks. CI / pre-commit can run this in <1s.
 
 DOC anchor rule (applied to src/**/*.rs, tests/**/*.rs, *.toml):
 
-  BROKEN_DOC_ANCHOR        — `[DOC: <path>.md]` target file missing. Where an
-                              anchor may sit and where it may point is the Rust
-                              guardrail `tests/infrastructure/guardrails/structure.rs`.
+  BROKEN_DOC_ANCHOR        — `[DOC: <path>.md]` target file missing. Production
+                              `src/` line-1 path rules and `tests/` first-line
+                              anchor bans live in `tests/infrastructure/guardrails/structure.rs`.
 
 Usage:
     python scripts/validate_docs.py
@@ -185,10 +185,12 @@ ROOT_DOCS: tuple[str, ...] = (
 )
 
 # A verify skill's `check.py` regenerates these from its verified TLA+ model, so
-# a hand edit here is lost on the next run.
+# a hand edit in these folders is lost on the next run.
 GENERATED_DOC_DIRS: tuple[str, ...] = (
     "reference/diagrams/",  # .agents/skills/verify-gate/check.py
 )
+
+MOVE_TO_DOC_REFERENCES = "Move to `## Document References` section at the bottom of the file."
 
 
 def is_generated_doc(rel: Path | None) -> bool:
@@ -383,11 +385,6 @@ def parse_frontmatter(text: str) -> FrontmatterResult:
     )
 
 
-def body_text(text: str, fm: FrontmatterResult) -> str:
-    lines = text.splitlines()
-    return "\n".join(lines[fm.body_offset:])
-
-
 def local_doc_target(raw: str) -> str | None:
     path = raw.strip().split(" ", 1)[0].split("#", 1)[0]
     if not path.endswith(".md") or path.startswith(URI_SCHEMES):
@@ -403,9 +400,6 @@ def is_backticked_doc_path(token: str) -> bool:
     if token.startswith(("./", "../", "/")):
         return True
     return all(c.isalnum() or c in "_-" for c in token[:-3])
-
-
-MOVE_TO_DOC_REFERENCES = "Move to `## Document References` section at the bottom of the file."
 
 
 def body_references(line: str, in_docs_tree: Callable[[str], bool]) -> list[str]:
@@ -437,7 +431,7 @@ def body_references(line: str, in_docs_tree: Callable[[str], bool]) -> list[str]
         preceding = [p.group(0) for p in paths if p.start() < section_match.start()]
         if not preceding or not in_docs_tree(preceding[-1]):
             continue
-        section = section_match.group(0).rstrip(".,;:!?")
+        section = section_match.group(0)
         references.append(
             f"body-prose `{section}` cross-ref preceded by `{preceding[-1]}` on the same "
             f"line. {MOVE_TO_DOC_REFERENCES}"
@@ -445,16 +439,19 @@ def body_references(line: str, in_docs_tree: Callable[[str], bool]) -> list[str]
     return references
 
 
-def check_links(report: FileReport, docs_root: Path) -> None:
+def check_links(report: FileReport, docs_root: Path, engine_root: Path) -> None:
     text = read_text(report)
     if text is None:
         return
 
     docs_tree = docs_root.resolve()
-    transient_roots = [docs_tree.parent.parent / name for name in TRANSIENT_DIR_NAMES]
+    transient_roots = [(engine_root / name).resolve() for name in TRANSIENT_DIR_NAMES]
+
+    def resolve_target(target: str) -> Path:
+        return (report.path.parent / target).resolve()
 
     def in_docs_tree(path: str) -> bool:
-        return (report.path.parent / path).resolve().is_relative_to(docs_tree)
+        return resolve_target(path).is_relative_to(docs_tree)
 
     def add(rule: str, message: str) -> None:
         report.violations.append(Violation(ERROR, rule, message))
@@ -468,7 +465,7 @@ def check_links(report: FileReport, docs_root: Path) -> None:
             target = local_doc_target(match.group(1))
             if target is None:
                 continue
-            resolved = (report.path.parent / target).resolve()
+            resolved = resolve_target(target)
             if any(resolved.is_relative_to(root) for root in transient_roots):
                 add(
                     "STANDARD_PLAN_LINK",
@@ -514,8 +511,9 @@ class Fence(NamedTuple):
 def split_fences(text: str) -> tuple[list[tuple[int, str]], list[Fence]]:
     """Split `text` into its prose lines, as (lineno, line), and its fenced blocks.
 
-    Every prose/code decision reads this split, so a line is prose for all
-    checks or for none.
+    A fence closes only on a bare marker of the same kind, so a ```` ```rust ```` line
+    inside a ```` ``` ```` block stays body. Every prose/code decision reads this split,
+    so a line is prose for all checks or for none.
     """
     prose: list[tuple[int, str]] = []
     fences: list[Fence] = []
@@ -664,10 +662,12 @@ def check_source_paths(report: FileReport, engine_root: Path) -> None:
     for lineno, line in prose:
         for span in BACKTICK_SPAN.finditer(line):
             inner = span.group(1)
+            # Spans with glob/template punctuation or `:` are patterns or `path:line` citations.
             if any(char in inner for char in ":*<>{}\u2026"):
                 continue
             for match in SOURCE_PATH_TOKEN.finditer(inner):
                 token = match.group(1)
+                # Trailing `_` or `-` is a partial prefix (e.g. `src/foo_`), not a concrete path.
                 if token.endswith(("_", "-")):
                     continue
                 if (engine_root / token).exists():
@@ -835,7 +835,7 @@ def scan_file(
     if role != "STANDARD":
         return report
 
-    check_links(report, docs_root)
+    check_links(report, docs_root, engine_root)
     check_line_citations(report, docs_root)
     check_source_paths(report, engine_root)
     check_spec_scenario_citations(report)
