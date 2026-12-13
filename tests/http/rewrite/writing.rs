@@ -16,7 +16,6 @@ use super::{
 use crate::support::app_wiring::app_with_production_graph_over;
 use crate::support::http_fixtures::{mock_connection, post_create_game, seed_offered_set, story_of};
 use crate::support::http_requests::{fetch_part, fetch_status_label, post_form, wait_settled};
-use crate::SettingsTestGuard;
 
 const LONGER: &str = "The old door opens with a long, slow creak.";
 
@@ -283,7 +282,6 @@ const IMPERSONATE_MARK: &str = "You are writing as";
 // [docs/specs/rewrite.md] SCENARIO: 47.7
 #[tokio::test]
 async fn test_a_draft_of_a_narration_uses_the_system_preset_and_of_an_input_the_impersonate_slot() {
-    let _guard = SettingsTestGuard::new();
     let (app, state) = production_game().await;
     settled_post(&app, &state, "/action", "command=look").await;
     let record = draft_record_of(&app, &state, "Shorter").await;

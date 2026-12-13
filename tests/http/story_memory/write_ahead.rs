@@ -2,7 +2,6 @@ use chronicler_engine::application::prompting::token_budget::{CHARS_PER_TOKEN, S
 
 use super::*;
 use chronicler_engine::adapters::driven::storage::{TestOverride, TxWrite};
-use crate::SettingsTestGuard;
 use crate::support::app_wiring::{
     story_near_a_cut_app, INPUT_SHORTER_THAN_THE_STAND_IN, NEAR_A_CUT_HISTORY_TOKENS,
     NEAR_A_CUT_NARRATION,
@@ -70,7 +69,6 @@ fn assert_the_inputs_hold_their_sizes() {
     );
 }
 
-/// Sized so the next cut is the one the write ahead planned.
 fn input_as_long_as_the_stand_in() -> String {
     INPUT_LONGER_THAN_THE_STAND_IN
         .chars()
@@ -262,7 +260,6 @@ async fn test_an_input_longer_than_the_stand_in_leaves_the_rest_to_the_writer_be
 // [docs/specs/story_memory.md] SCENARIO: 46.20
 #[tokio::test]
 async fn test_an_entry_whose_messages_are_all_in_the_history_stays_out_of_the_prompt() {
-    let _guard = SettingsTestGuard::new();
     let story = StoryApp::near_a_cut(
         ScriptedModel::new()
             .turn(NEAR_A_CUT_NARRATION)

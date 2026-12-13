@@ -22,7 +22,6 @@ use crate::support::http_fixtures::{
 use crate::support::http_requests::{
     post_action, post_form, response_body, wait_for_jobs, wait_settled,
 };
-use crate::SettingsTestGuard;
 
 async fn fetch_changes(app: &axum::Router) -> Value {
     let request = Request::builder()
@@ -140,7 +139,6 @@ async fn test_the_server_id_is_the_same_in_one_server_and_differs_between_two() 
 // [docs/specs/changes.md] SCENARIO: 43.3
 #[tokio::test]
 async fn test_a_read_leaves_the_revision() {
-    let _guard = SettingsTestGuard::new();
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
     let (app, state, _storage) = app_with_script(model);
     assert!(post_action(&app, "look").await.status().is_success());
@@ -173,7 +171,6 @@ async fn test_a_read_leaves_the_revision() {
 // [docs/specs/changes.md] SCENARIO: 43.4
 #[tokio::test]
 async fn test_a_committed_save_raises_the_revision() {
-    let _guard = SettingsTestGuard::new();
     let map = TestMap::single_room("start");
     for row in [
         "create",
@@ -264,7 +261,6 @@ enum FailingWrite {
 // [docs/specs/changes.md] SCENARIO: 43.5
 #[tokio::test]
 async fn test_a_save_that_fails_leaves_the_revision() {
-    let _guard = SettingsTestGuard::new();
     for row in [
         "rename",
         "text check",

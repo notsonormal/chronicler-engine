@@ -17,7 +17,6 @@ use chronicler_engine::test_support::fixtures::llm_message;
 use chronicler_engine::test_support::empty_sqlite_storage;
 use chronicler_engine::TestAppBuilder;
 
-use crate::SettingsTestGuard;
 use crate::support::app_wiring::{app_with_production_graph, production_graph_with_a_game};
 use crate::support::http_fixtures::{keyless_connection, mock_connection};
 use crate::support::http_requests::{fetch_part, post_action, post_form, wait_settled};
@@ -160,7 +159,6 @@ async fn test_panel_controls_swap_nothing_into_the_panel() {
 // [docs/specs/settings.md] SCENARIO: 20.36
 #[tokio::test]
 async fn test_connection_forms_answer_dialog_fragments() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let add = get_body(&app, "/fragment/connections/new").await;
@@ -205,7 +203,6 @@ async fn test_connection_forms_answer_dialog_fragments() {
 // [docs/specs/settings.md] SCENARIO: 20.12
 #[tokio::test]
 async fn test_text_check_autosave_stores_the_mode() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(&app, "/settings/text-check", "check_mode=spell").await;
@@ -222,7 +219,6 @@ async fn test_text_check_autosave_stores_the_mode() {
 // [docs/specs/settings.md] SCENARIO: 20.22
 #[tokio::test]
 async fn test_failed_text_check_save_answers_non_2xx_and_swaps_no_card() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage().with_failure(
         StorageCall::UpdateSettings,
         TestOverride::internal("text check save failure"),
@@ -246,7 +242,6 @@ async fn test_failed_text_check_save_answers_non_2xx_and_swaps_no_card() {
 // [docs/specs/settings.md] SCENARIO: 20.23
 #[tokio::test]
 async fn test_failed_settings_panel_load_reports_inside_the_panel() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     let app = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -282,7 +277,6 @@ async fn test_failed_settings_panel_load_reports_inside_the_panel() {
 // [docs/specs/settings.md] SCENARIO: 20.24
 #[tokio::test]
 async fn test_unknown_connection_edit_form_answers_not_found_and_opens_no_dialog() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let request = Request::builder()
@@ -310,8 +304,6 @@ async fn test_unknown_connection_edit_form_answers_not_found_and_opens_no_dialog
 // [docs/specs/settings.md] SCENARIO: 20.8
 #[tokio::test]
 async fn test_narrator_role_select_applies_at_once() {
-    let _guard = SettingsTestGuard::new();
-
     let settings = AppSettings {
         connections: vec![
             mock_connection("mock-a", "mock-model-a"),
@@ -351,8 +343,6 @@ async fn test_narrator_role_select_applies_at_once() {
 // [docs/specs/settings.md] SCENARIO: 20.14
 #[tokio::test]
 async fn test_quantifier_role_select_applies_at_once() {
-    let _guard = SettingsTestGuard::new();
-
     let settings = AppSettings {
         connections: vec![
             mock_connection("mock-a", "mock-model-a"),
@@ -386,8 +376,6 @@ async fn test_quantifier_role_select_applies_at_once() {
 // [docs/specs/settings.md] SCENARIO: 20.15
 #[tokio::test]
 async fn test_delete_connection_used_by_a_role_is_refused() {
-    let _guard = SettingsTestGuard::new();
-
     let settings = AppSettings {
         connections: vec![
             mock_connection("mock-a", "mock-model-a"),
@@ -437,8 +425,6 @@ async fn test_delete_connection_used_by_a_role_is_refused() {
 // [docs/specs/settings.md] SCENARIO: 20.53
 #[tokio::test]
 async fn test_delete_connection_of_an_optional_slot_empties_the_slot() {
-    let _guard = SettingsTestGuard::new();
-
     let settings = AppSettings {
         connections: vec![
             mock_connection("mock-a", "mock-model-a"),
@@ -537,7 +523,6 @@ async fn test_role_rows_show_each_roles_health() {
 // [docs/specs/settings.md] SCENARIO: 20.78
 #[tokio::test]
 async fn test_the_panel_warns_about_a_slot_connection_with_no_api_key() {
-    let _guard = SettingsTestGuard::new();
     let settings = AppSettings {
         connections: vec![
             keyless_connection("keyless-go", "Keyless Go"),
@@ -602,7 +587,6 @@ fn rendered_connection_ids(panel: &str) -> Vec<&str> {
 // [docs/specs/settings.md] SCENARIO: 20.79
 #[tokio::test]
 async fn test_connections_list_orders_active_connections_first() {
-    let _guard = SettingsTestGuard::new();
     let settings = AppSettings {
         connections: vec![
             mock_connection("alpha", "mock-a"),
@@ -636,7 +620,6 @@ async fn test_connections_list_orders_active_connections_first() {
 // [docs/specs/settings.md] SCENARIO: 20.9
 #[tokio::test]
 async fn test_connection_add_duplicate_name_is_refused() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let first = post_form(
@@ -675,7 +658,6 @@ async fn test_connection_add_duplicate_name_is_refused() {
 // [docs/specs/settings.md] SCENARIO: 20.10
 #[tokio::test]
 async fn test_connection_add_case_and_space_variant_is_refused() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let first = post_form(
@@ -707,7 +689,6 @@ async fn test_connection_add_case_and_space_variant_is_refused() {
 // [docs/specs/settings.md] SCENARIO: 20.11
 #[tokio::test]
 async fn test_connection_edit_keeps_its_own_name() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let added = post_form(
@@ -742,7 +723,6 @@ async fn test_connection_edit_keeps_its_own_name() {
 // [docs/specs/settings.md] SCENARIO: 20.17
 #[tokio::test]
 async fn test_connection_add_unknown_provider_answers_non_2xx() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(
@@ -772,7 +752,6 @@ async fn test_connection_add_unknown_provider_answers_non_2xx() {
 // [docs/specs/settings.md] SCENARIO: 20.18
 #[tokio::test]
 async fn test_connection_edit_unknown_provider_answers_non_2xx() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let added = post_form(
@@ -809,7 +788,6 @@ async fn test_connection_edit_unknown_provider_answers_non_2xx() {
 // [docs/specs/settings.md] SCENARIO: 20.46
 #[tokio::test]
 async fn test_connection_edit_failure_names_the_typed_name() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let added = post_form(
@@ -856,7 +834,6 @@ async fn test_connection_edit_failure_names_the_typed_name() {
 // [docs/specs/settings.md] SCENARIO: 20.47
 #[tokio::test]
 async fn test_a_gone_connection_is_invalid_and_a_setup_fault_is_a_failure() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let edit = post_form(
@@ -919,7 +896,6 @@ async fn test_a_gone_connection_is_invalid_and_a_setup_fault_is_a_failure() {
 // [docs/specs/settings.md] SCENARIO: 20.48
 #[tokio::test]
 async fn test_connection_edit_with_an_invalid_form_names_the_typed_name() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(
@@ -940,7 +916,6 @@ async fn test_connection_edit_with_an_invalid_form_names_the_typed_name() {
 // [docs/specs/settings.md] SCENARIO: 20.49
 #[tokio::test]
 async fn test_connection_add_with_an_invalid_form_names_the_typed_name() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(
@@ -977,7 +952,6 @@ fn failing_connection_test_factory() -> ProviderFactory {
 // [docs/specs/settings.md] SCENARIO: 20.19
 #[tokio::test]
 async fn test_saved_connection_test_reports_success_and_records_nothing() {
-    let _guard = SettingsTestGuard::new();
     let (app, state, _storage) =
         app_with_production_graph(single_mock_settings("mock-a", "mock-model-a"));
 
@@ -1025,7 +999,6 @@ async fn test_saved_connection_test_reports_success_and_records_nothing() {
 // [docs/specs/settings.md] SCENARIO: 20.20
 #[tokio::test]
 async fn test_failed_saved_connection_test_renders_the_error_disclosure() {
-    let _guard = SettingsTestGuard::new();
     let (state, _storage) = TestAppBuilder::default_test()
         .settings(single_mock_settings("mock-a", "mock-model-a"))
         .build_service_with_storage();
@@ -1072,7 +1045,6 @@ async fn test_failed_saved_connection_test_renders_the_error_disclosure() {
 // [docs/specs/settings.md] SCENARIO: 20.21
 #[tokio::test]
 async fn test_form_connection_test_uses_the_typed_values_before_save() {
-    let _guard = SettingsTestGuard::new();
     let (state, _storage) = TestAppBuilder::default_test()
         .settings(single_mock_settings("saved-conn", "saved-model"))
         .build_service_with_storage();
@@ -1136,7 +1108,6 @@ fn recorded_model_of(state: &AppState, agent_name: &str) -> String {
 // [docs/specs/settings.md] SCENARIO: 20.54
 #[tokio::test]
 async fn test_options_connection_slot_decides_the_options_call_model() {
-    let _guard = SettingsTestGuard::new();
     let (app, state) = production_graph_with_a_game(slot_settings(Some("slot-conn"), None)).await;
 
     assert!(post_action(&app, "look").await.status().is_success());
@@ -1154,7 +1125,6 @@ async fn test_options_connection_slot_decides_the_options_call_model() {
 // [docs/specs/settings.md] SCENARIO: 20.55
 #[tokio::test]
 async fn test_impersonate_connection_slot_decides_the_impersonate_call_model() {
-    let _guard = SettingsTestGuard::new();
     let (app, state) = production_graph_with_a_game(slot_settings(None, Some("slot-conn"))).await;
 
     assert!(
