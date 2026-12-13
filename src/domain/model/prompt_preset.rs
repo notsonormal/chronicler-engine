@@ -37,9 +37,37 @@ impl PresetType {
     }
 
     /// Options presets serve both narrator modes from one settings-level slot,
-    /// so `allowed_modes` does not gate them.
+    /// so `allowed_modes` does not gate them and no Mode names their default.
+    pub fn mode_tagged(self) -> Option<ModeTaggedPresetType> {
+        match self {
+            PresetType::System => Some(ModeTaggedPresetType::System),
+            PresetType::Quantifier => Some(ModeTaggedPresetType::Quantifier),
+            PresetType::Impersonate => Some(ModeTaggedPresetType::Impersonate),
+            PresetType::Options => None,
+        }
+    }
+
     pub fn is_mode_tagged(self) -> bool {
-        !matches!(self, PresetType::Options)
+        self.mode_tagged().is_some()
+    }
+}
+
+/// A preset type whose default is chosen per Narrator Mode.
+/// [TRIVIAL_ENUM]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModeTaggedPresetType {
+    System,
+    Quantifier,
+    Impersonate,
+}
+
+impl From<ModeTaggedPresetType> for PresetType {
+    fn from(preset_type: ModeTaggedPresetType) -> Self {
+        match preset_type {
+            ModeTaggedPresetType::System => PresetType::System,
+            ModeTaggedPresetType::Quantifier => PresetType::Quantifier,
+            ModeTaggedPresetType::Impersonate => PresetType::Impersonate,
+        }
     }
 }
 
@@ -128,16 +156,6 @@ impl PromptPreset {
 
     pub fn allows(&self, mode: NarratorMode) -> bool {
         self.allowed_modes.contains(&mode)
-    }
-
-    /// No-arg [`Self::allows`] form for askama templates (per-mode activation buttons).
-    pub fn allows_novel(&self) -> bool {
-        self.allows(NarratorMode::Novel)
-    }
-
-    /// No-arg [`Self::allows`] form for askama templates (per-mode activation buttons).
-    pub fn allows_interactive_fiction(&self) -> bool {
-        self.allows(NarratorMode::InteractiveFiction)
     }
 
     pub fn preview_text(&self) -> &str {

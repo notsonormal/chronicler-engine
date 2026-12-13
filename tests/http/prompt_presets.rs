@@ -10,7 +10,7 @@ use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::application::prompt_preset_service::PromptPresetService;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::generation_parameters::GenerationParameters;
-use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
+use chronicler_engine::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType, PromptPreset};
 use chronicler_engine::application::prompting::token_budget::MAX_CONTEXT_TOKENS;
 use chronicler_engine::domain::model::settings::{
     AppSettings, LlmConnection, NarratorMode, DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS,
@@ -709,7 +709,10 @@ async fn test_delete_refuses_a_preset_referenced_as_a_mode_default() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.37
 #[tokio::test]
 async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonate_slot() {
-    for preset_type in [PresetType::Quantifier, PresetType::Impersonate] {
+    for preset_type in [
+        ModeTaggedPresetType::Quantifier,
+        ModeTaggedPresetType::Impersonate,
+    ] {
         let _guard = SettingsTestGuard::new();
         let storage = Arc::new(empty_sqlite_storage());
         storage
@@ -718,7 +721,7 @@ async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonat
                 name: "Slot Ref".to_string(),
                 instructions: Some("Slot.".to_string()),
                 is_default: false,
-                preset_type,
+                preset_type: preset_type.into(),
                 ..Default::default()
             })
             .expect("seed a preset");
@@ -731,7 +734,7 @@ async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonat
                 let mut bundle = settings
                     .mode_preset_registry
                     .bundle_for(NarratorMode::Novel);
-                *bundle.slot_mut(preset_type).expect("a mode slot") = "slot_ref".to_string();
+                *bundle.slot_mut(preset_type) = "slot_ref".to_string();
                 settings.mode_preset_registry.set_bundle(bundle);
                 Ok(())
             })

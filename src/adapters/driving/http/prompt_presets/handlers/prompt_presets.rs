@@ -271,24 +271,35 @@ pub async fn activate_preset_handler(
     axum::extract::Query(query): axum::extract::Query<ActivateQuery>,
 ) -> Response<Body> {
     let preset = require_preset_or_invalid!(app_state.prompt_preset_service, &id);
-
-    // Absent or invalid mode falls back to Novel (the single panel button).
-    // An Options preset is mode-agnostic, so its flags do not gate activation.
-    let mode = NarratorMode::parse_or_default(query.mode.as_deref().unwrap_or("novel"));
     let name = item_named(&preset.name);
 
-    // Answer `400` before any write so a rejected activation leaves settings
-    // untouched.
-    if preset.preset_type.is_mode_tagged() && !preset.allows(mode) {
-        return answer_for_error(
-            ApplicationError::validation(format!("Preset not allowed for {} mode", mode.as_str())),
-            name,
-            AnswerPolicy::EngineText,
-        );
-    }
+    // An Options preset has no Mode: the one settings-level slot takes it. A mode-tagged
+    // preset takes an absent or invalid `?mode=` as Novel, the panel's single button.
+    let mode_slot = match preset.preset_type.mode_tagged() {
+        Some(preset_type) => {
+            let mode = NarratorMode::parse_or_default(query.mode.as_deref().unwrap_or("novel"));
+            // Answer `400` before any write so a rejected activation leaves settings
+            // untouched.
+            if !preset.allows(mode) {
+                return answer_for_error(
+                    ApplicationError::validation(format!(
+                        "Preset not allowed for {} mode",
+                        mode.as_str()
+                    )),
+                    name,
+                    AnswerPolicy::EngineText,
+                );
+            }
+            Some((preset_type, mode))
+        }
+        None => None,
+    };
 
     let outcome = app_state.settings_service.update_settings(|settings| {
-        settings.set_active_preset(preset.preset_type, mode, id.clone());
+        match mode_slot {
+            Some((preset_type, mode)) => settings.set_active_preset(preset_type, mode, id.clone()),
+            None => settings.set_active_options_preset(id.clone()),
+        }
         Ok(settings.clone())
     });
 
