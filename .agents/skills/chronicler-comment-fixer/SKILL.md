@@ -151,5 +151,5 @@ Severity levels:
 # DELETED REASONS:
   FILE:LINE - the deleted comment, in full - the KEEP part it fails
     (part 2: the symbol and the quoted words of the reason it carries)
-  (every deleted comment or rewrite-cut sentence that states a why; the caller checks each one)
+  (every deleted comment or rewrite-cut sentence that states a why)
 ```
