@@ -9,7 +9,6 @@ use crate::{ParsedFile, Violation};
 /// Checks all files in `src/` for inherent impls that violate the module-per-type rule.
 ///
 /// An inherent impl is allowed only in the type's defining file or inside a folder named after the type.
-/// Paths are relative to `src/`. Unit-test files and `main.rs` are skipped.
 pub fn check_inherent_impl_locality(files: &[&ParsedFile]) -> Vec<Violation> {
     let checked: Vec<&ParsedFile> = files
         .iter()

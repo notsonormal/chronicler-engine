@@ -107,9 +107,8 @@ pub fn check_parts_in_shell(path: &str, content: &str) -> Vec<Violation> {
 }
 
 pub struct ShellPart {
-    /// The value of `data-part`.
     pub name: String,
-    /// `#id`, else `.class`: the selector the tests use.
+    /// `#id`, else `.class`.
     pub selector: String,
 }
 
@@ -132,9 +131,8 @@ pub fn parts_of_shell(index_html: &str) -> Vec<ShellPart> {
         .collect()
 }
 
-/// The names under which a script can reach a part element: the `id` (else the
-/// first class) of each element with `data-part`, and the `data-part` value itself,
-/// which a script uses in `[data-part="settings"]`.
+/// Every name a script reaches a part by: the `id` (else the first class), and the
+/// `data-part` value.
 pub fn part_element_names(index_html: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for part in parts_of_shell(index_html) {
@@ -287,15 +285,13 @@ pub fn check_part_table_matches_shell(
     violations
 }
 
-/// A quoted string of a script or a template; its group is the text between the quotes.
 static QUOTED_STRING: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#""([^"]*)"|'([^']*)'|`([^`]*)`"#).expect("quoted string pattern")
 });
 
-/// The names of the parts as one pattern, built once for a run. A sweep calls a rule once for each file.
+/// The sweep calls a rule once for each file, so the pattern is built once.
 pub struct PartNames {
     parts: Vec<String>,
-    /// `None` when there is no part.
     whole_word: Option<Regex>,
 }
 
@@ -319,10 +315,6 @@ impl PartNames {
         self.parts.iter().any(|part| part == name)
     }
 
-    /// True when `text` holds a quoted string that names a part: an id, a class, a
-    /// `data-part` value or a selector that contains the name as a whole word, or a
-    /// selector on the attribute itself (`[data-part]`, `[data-part="games"]`), which
-    /// names every part.
     fn named_in(&self, text: &str) -> bool {
         QUOTED_STRING.captures_iter(text).any(|capture| {
             let literal = capture
@@ -366,10 +358,6 @@ impl<'a> ScriptDeclarations<'a> {
         Self { by_name }
     }
 
-    /// True when `expression` names a part, or uses an identifier (outside its quoted
-    /// strings) that the script declares from an expression that does, up to `depth`
-    /// declarations deep: `const root = el.closest(CONTAINERS)` reaches a part when
-    /// `CONTAINERS` is a selector that lists `[data-part]`.
     fn resolves_to_part(&self, expression: &str, parts: &PartNames, depth: usize) -> bool {
         if parts.named_in(expression) {
             return true;
@@ -621,10 +609,6 @@ pub fn check_no_out_of_band_swaps(path: &str, content: &str) -> Vec<Violation> {
         .collect()
 }
 
-/// A field-builder file of the HTTP adapter that renders a draft control without
-/// a form marker, with the reason. Its literals hold no `<form`, and the screen
-/// sweep checks where its fields render. A row whose file renders no such control
-/// any more fails the guardrail.
 pub struct DraftControlException {
     pub path: &'static str,
     pub reason: &'static str,

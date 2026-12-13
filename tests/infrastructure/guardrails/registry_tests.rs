@@ -133,7 +133,6 @@ fn rules_called_in_tests(content: &str, all_names: &BTreeSet<String>) -> BTreeSe
     all_names.intersection(&visitor.called).cloned().collect()
 }
 
-/// What one guardrail file defines, references and runs in its tests, from one parse.
 struct GuardrailFile {
     is_rule_file: bool,
     defines: BTreeSet<String>,

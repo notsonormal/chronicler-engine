@@ -168,8 +168,6 @@ fn test_to_snake_case_simple() {
 
 #[test]
 fn test_to_snake_case_acronym_run() {
-    // The `prev_upper && next_lower` rule inserts `_` only at the last
-    // uppercase of an acronym run, so the run stays together.
     assert_eq!(to_snake_case("XMLHttpRequest"), "xml_http_request");
     assert_eq!(to_snake_case("APIKey"), "api_key");
     assert_eq!(to_snake_case("LLMMessage"), "llm_message");
@@ -183,10 +181,8 @@ fn test_to_snake_case_edge_shapes() {
 
 #[test]
 fn test_to_snake_case_digit_breaks_acronym_chain() {
-    // A digit is neither upper nor lower case, so it breaks the acronym
-    // detection: the uppercase after the digit gets no leading `_`.
-    // No digit-containing type names exist in `src/` today; this locks in
-    // current behaviour so a future addition surfaces the gap explicitly.
+    // No digit-containing type name exists in `src/` today: this locks in the
+    // current behaviour, so a future addition surfaces the gap here.
     assert_eq!(to_snake_case("Foo2Bar"), "foo2bar");
     assert_eq!(to_snake_case("OAuth2Token"), "o_auth2token");
 }

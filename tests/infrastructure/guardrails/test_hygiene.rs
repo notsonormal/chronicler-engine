@@ -39,8 +39,7 @@ pub fn check_sleep_has_reason(path: &str, content: &str) -> Vec<Violation> {
         .collect()
 }
 
-/// The source with each comment, string and char literal blanked to spaces, so that
-/// offsets and line numbers stay those of the source.
+/// Each literal becomes spaces, so offsets and line numbers stay those of the source.
 fn blank_comments_and_literals(content: &str) -> String {
     static TOKEN: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
@@ -58,7 +57,6 @@ fn blank_comments_and_literals(content: &str) -> String {
         .into_owned()
 }
 
-/// `line` is 1-based; the line above it must be a `//` comment.
 fn has_comment_above(lines: &[&str], line: usize) -> bool {
     line >= 2
         && lines

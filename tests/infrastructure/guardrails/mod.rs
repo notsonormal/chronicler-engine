@@ -72,7 +72,7 @@ mod sweep_tests;
 #[cfg(test)]
 mod walker_tests;
 
-/// A `src/` or `tests/` file, with the path relative to that tree.
+/// The path is relative to its own tree.
 pub struct SourceFile {
     pub path: String,
     pub content: String,
@@ -94,7 +94,6 @@ impl ParsedFile {
     }
 }
 
-/// The borrowed view that a `SweepCheck::Trees` rule reads.
 #[cfg(test)]
 pub fn refs<T>(items: &[T]) -> Vec<&T> {
     items.iter().collect()
@@ -122,9 +121,8 @@ impl Violation {
     }
 }
 
-/// The violation of a guardrail that guards nothing: a scope, a row or an exception
-/// that matches no code any more. It would otherwise pass by checking nothing, or
-/// hide the next file that breaks the rule.
+/// A guardrail that guards nothing would otherwise pass by checking nothing, or hide
+/// the next file that breaks the rule.
 pub(crate) fn guards_nothing(file: &str, guardrail: &str, because: impl Into<String>) -> Violation {
     Violation::error(
         file,
@@ -146,12 +144,11 @@ pub(crate) fn discover_rs_files(root: &str) -> Vec<String> {
         .collect()
 }
 
-/// The `src/` tree as a snapshot: the walker entry points need every file at once.
+/// The walker entry points need every file at once.
 pub(crate) fn src_snapshot() -> Vec<SourceFile> {
     tree_snapshot("src")
 }
 
-/// Snapshot with paths relative to `tests/`.
 pub(crate) fn tests_snapshot() -> Vec<SourceFile> {
     tree_snapshot("tests")
 }
@@ -185,10 +182,8 @@ pub(crate) fn assert_violations(violations: &[Violation], rule_name: &str) {
     }
 }
 
-/// The part names of the dashboard shell, read once for the whole test binary.
 static SHELL_PART_NAMES: LazyLock<PartNames> = LazyLock::new(|| PartNames::new(&shell_parts()));
 
-/// The HTTP adapter without its tests: the files that render markup.
 const HTTP_ADAPTER_PRODUCTION: Scope = Scope {
     under: &[HTTP_ADAPTER_SCOPE],
     files: Files::Production,

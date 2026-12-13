@@ -121,8 +121,6 @@ pub fn check_request_paths_have_words(path: &str, content: &str, rows: &[&str]) 
         .collect()
 }
 
-/// The `post` handlers whose result is content and not a request outcome, each with its
-/// reason.
 pub const HTML_ANSWER_ALLOWED: &[(&str, &str)] = &[
     (
         "test_saved_connection_handler",

@@ -153,8 +153,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
         )],
         names: &[],
     },
-    // The case mirrors the rule-6 row: the writer file names no narrator and no
-    // Agent, not even behind a trait object.
+    // The case mirrors the rule-6 row of `BANNED_NAME_ROWS`.
     WalkerCase {
         row: BannedNameRow {
             rule: 6,
@@ -194,8 +193,6 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
             "type `EndOfJobAgent`",
         ],
     },
-    // The `NameContains` kind catches a family of names that share one word, and
-    // leaves other names alone.
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
@@ -209,7 +206,6 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
         )],
         names: &[],
     },
-    // The trait-bound walk reaches a bound's own path, which is not a type path.
     WalkerCase {
         row: BannedNameRow {
             rule: FIXTURE_RULE,
@@ -383,8 +379,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
         ],
         names: &["call to `TxToken::new`"],
     },
-    // The case mirrors the rule-13 row: only `job.rs` calls the narrator and the
-    // hooks of the Agent runner, by path or through a receiver named for the type.
+    // The case mirrors the rule-13 row of `CALL_SITE_ROWS`.
     WalkerCase {
         row: CallSiteRow {
             rule: 13,
@@ -436,8 +431,6 @@ fn call_site_walker_detects_every_fixture() {
     });
 }
 
-// A Job field or a Job method parameter of a record type is caught, a field or a
-// parameter of an id or a text is not.
 #[test]
 fn check_job_passes_ids_not_records_catches_a_record_field_and_parameter() {
     let job = parsed(
@@ -460,7 +453,6 @@ fn check_job_passes_ids_not_records_catches_a_record_field_and_parameter() {
     );
 }
 
-// A second `hold` is caught when it is a method or a free call, also inside a closure.
 #[test]
 fn check_writer_holds_the_guard_once_catches_a_second_hold() {
     for (body, calls) in [

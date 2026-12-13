@@ -3,18 +3,16 @@ use syn::visit::Visit;
 
 use crate::{guards_nothing, ParsedFile, Violation};
 
-/// The file that holds the allowlists, named in every violation so a reader knows where to edit.
+/// Named in every violation, so a reader knows where to edit the allowlist.
 const ALLOWLIST_FILE: &str = "tests/infrastructure/guardrails/core_boundaries.rs";
 
-/// A file that an allowlist lets break a core boundary, and why.
 pub struct AllowedFile {
     /// A path relative to `src/`.
     pub path: &'static str,
     pub reason: &'static str,
 }
 
-/// One violation for each entry of `allowed` whose file is not in `needed`: the
-/// boundary no longer needs the entry, so it must go before it hides a new file.
+/// A stale entry must go before it hides the next file that breaks the boundary.
 fn stale_allowed_files(
     allowed: &[AllowedFile],
     needed: &[&str],
@@ -34,9 +32,8 @@ fn stale_allowed_files(
         .collect()
 }
 
-/// The folders of the synchronous core, relative to `src/`. Async I/O stays in the
-/// HTTP layer, and the application runs on the blocking pool, so the services and
-/// storage need no async trait and no runtime in a unit test.
+/// Async I/O stays in the HTTP layer, and the application runs on the blocking pool,
+/// so the services and storage need no async trait and no runtime in a unit test.
 pub const SYNCHRONOUS_CORE_SCOPES: &[&str] =
     &["application/", "domain/", "adapters/driven/storage/"];
 
@@ -134,11 +131,9 @@ impl<'ast> Visit<'ast> for AsyncCode {
     }
 }
 
-/// The application folder, relative to `src/`.
 pub const APPLICATION_SCOPE: &str = "application/";
 
-/// The production files of `src/application/` that may import the storage
-/// adapter. `Storage` has no port trait, so review decides which files sit on
+/// `Storage` has no port trait, so review decides which files sit on
 /// the persistence boundary; this list makes each decision a visible edit.
 pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
     AllowedFile {

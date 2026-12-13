@@ -28,7 +28,6 @@ pub struct Scope {
     /// selects no file fails the sweep, so a stale scope cannot pass by checking
     /// nothing.
     pub under: &'static [&'static str],
-    /// The path prefixes that the rule skips.
     pub except: &'static [&'static str],
     pub files: Files,
 }

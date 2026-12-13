@@ -16,9 +16,7 @@ pub enum BannedName {
 }
 
 pub struct BannedNameRow {
-    /// The design-rule number this row enforces.
     pub rule: u8,
-    /// Why the rule holds, printed in every violation of the row.
     pub reason: &'static str,
     /// A path prefix relative to `src/`.
     pub scope: &'static str,
@@ -26,9 +24,7 @@ pub struct BannedNameRow {
 }
 
 pub struct CallSiteRow {
-    /// The design-rule number this row enforces.
     pub rule: u8,
-    /// Why the rule holds, printed in every violation of the row.
     pub reason: &'static str,
     /// A path prefix relative to `src/`.
     pub scope: &'static str,
@@ -63,8 +59,6 @@ fn row_violation(
     )
 }
 
-/// Whether `path` is selected by an allowlist entry: a folder entry (ending in
-/// `/`) covers everything under it, any other entry names one file.
 fn allowed(path: &str, allowed: &[&str]) -> bool {
     allowed.iter().any(|entry| match entry.strip_suffix('/') {
         Some(_) => path.starts_with(entry),
@@ -72,8 +66,6 @@ fn allowed(path: &str, allowed: &[&str]) -> bool {
     })
 }
 
-/// Runs one row over the files under its scope, and reports the row when its scope
-/// selects no file.
 fn scan_row<'a>(
     files: &[&'a ParsedFile],
     kind: &str,
@@ -237,7 +229,6 @@ fn path_matches_callee(path: &syn::Path, callee: &str) -> bool {
         .all(|(found, want)| found == want)
 }
 
-/// The type of an associated callee: the segment before the last one.
 fn associated_type(callee: &str) -> Option<&str> {
     let parts: Vec<&str> = callee.split("::").collect();
     parts.len().checked_sub(2).map(|index| parts[index])
@@ -248,7 +239,6 @@ fn callee_name(callee: &str) -> &str {
     parts[parts.len() - 1]
 }
 
-/// How a type name appears when it is stored in a variable or a field.
 fn snake_case(name: &str) -> String {
     let mut rendered = String::new();
     for (index, character) in name.chars().enumerate() {
@@ -283,8 +273,7 @@ fn receiver_names_type(receiver: &syn::Expr, type_name: &str) -> bool {
     }
 }
 
-/// The calls to any of `callees` in one traversal, each with its line and the callee
-/// it matched.
+/// Each hit is the line and the callee that matched.
 struct CallCollector<'a> {
     callees: &'a [&'a str],
     hits: Vec<(usize, &'a str)>,
@@ -445,7 +434,6 @@ pub fn check_writer_holds_the_guard_once(file: &ParsedFile) -> Vec<Violation> {
         .collect()
 }
 
-/// Every function definition in `ast`, with the number of `hold` calls in its body.
 fn function_hold_counts(ast: &syn::File) -> Vec<(String, usize, usize)> {
     let mut functions: Vec<(&syn::Ident, &syn::Block)> = Vec::new();
     for item in &ast.items {

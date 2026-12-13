@@ -527,8 +527,6 @@ fn test_check_draft_controls_accepts_a_form_of_the_shell() {
 
 #[test]
 fn test_check_draft_controls_judges_the_literal_not_its_first_tag() {
-    // The marker sits on an inner tag of a different literal, so the first
-    // literal holds a draft control with no marker of its own.
     let source = r##"r#"<div class="a"><input type="text" name="x"></div>"#; r#"<div data-dialog-form></div>"#"##;
     assert_eq!(
         check_draft_controls_only_in_dialog_forms("a.rs", source).len(),

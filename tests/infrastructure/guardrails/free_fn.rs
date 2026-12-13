@@ -12,7 +12,7 @@ const ALLOWED_FREE_FN_FOLDERS: &[&str] = &[
     "handlers",
 ];
 
-/// Composition-root entry points that are filename-exempt regardless of folder.
+/// Composition-root entry points, filename-exempt in any folder.
 const PATH_EXEMPT_FILES: &[&str] = &["main.rs"];
 
 // Grandfathered files: do not add to this list. The plan is to keep only `main.rs`.
@@ -39,8 +39,8 @@ pub fn check_free_fn_location(file: &ParsedFile) -> Vec<Violation> {
         return violations;
     }
 
-    // Immediate-parent rule: the file's parent directory must be in the allowlist.
-    // Ancestor match is not enough — resists deep-nesting gaming.
+    // The immediate parent counts, not any ancestor: an ancestor match would let a
+    // deeply nested file pass.
     let parent_dir = Path::new(path)
         .parent()
         .and_then(|p| p.file_name())

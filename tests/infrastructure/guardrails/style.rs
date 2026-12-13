@@ -25,7 +25,6 @@ impl Default for CfgTestTracker {
 }
 
 impl CfgTestTracker {
-    /// Process a line and return `true` if we are inside a `#[cfg(test)]` block.
     pub fn process_line(&mut self, line: &str) -> bool {
         let trimmed = line.trim();
         if trimmed.starts_with("#[cfg(test)]") {
@@ -121,9 +120,8 @@ static TASK_REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
-/// The comment part of one line: the text from the first `//` that is outside a
-/// string literal. The scan sees one line only and knows `"` and `\"`, so a `//`
-/// inside a raw string, a multi-line string or a `'"'` char literal can be misread.
+/// The scan sees one line only and knows `"` and `\"`, so a `//` inside a raw string,
+/// a multi-line string or a `'"'` char literal can be misread.
 fn comment_part(line: &str) -> Option<&str> {
     let bytes = line.as_bytes();
     let mut inside_string = false;

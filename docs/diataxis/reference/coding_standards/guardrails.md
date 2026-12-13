@@ -21,11 +21,11 @@ Clippy lints are denied at the crate root in `src/lib.rs` via `#![deny(...)]`. T
 
 ## 3. Custom syn-Based Convention Tests
 
-`tests/infrastructure/guardrails/` holds the AST walkers and the registered convention set (see `tests/infrastructure/guardrails/mod.rs` for the current rule count and per-rule registration). Per-rule details (which patterns are checked, which scopes apply, which exemptions exist) live in the individual rule files alongside the walker code. The walker code is the source for each rule's standard. Every violation fails the build: no guardrail only warns.
+`tests/infrastructure/guardrails/mod.rs` registers each convention rule with the files it reads. The rule files beside it hold what each rule checks. Every violation fails the build.
 
-The sweep parses each tree once and gives each rule the files that its `Scope` selects. A scope prefix that selects no file fails the rule, so a stale scope cannot pass by checking nothing.
+A rule scope or a design-rule row that selects no file fails its guardrail, so a stale scope cannot pass by checking nothing.
 
-Two table-driven walkers enforce design rules of the game-state lifecycle: banned name in a scope, and call-site allowlist. Their rows live in `tests/infrastructure/guardrails/walker_rows.rs`, one row per rule. Each row carries its rule number and its reason as typed fields, so the compiler requires both. A violation prints the reason of its row. Design rules 7 (a Job step passes ids, not records) and 18 (the writer holds the guard once) have one rule each, so each is a plain `check_*` function in `walkers.rs` with its reason in its doc comment.
+The design rules of the game-state lifecycle have their guardrails in `walker_rows.rs` and `walkers.rs`. Each row of `walker_rows.rs` carries its design rule number and its reason as typed fields, so the compiler requires both. A violation prints the reason of its row.
 
 ## 4. Coverage Exclusion Policy
 

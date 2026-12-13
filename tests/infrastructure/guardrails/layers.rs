@@ -43,8 +43,7 @@ pub fn check_wiredapp_scope(file_path: &str, content: &str) -> Vec<Violation> {
     violations
 }
 
-/// The HTTP adapter, relative to `src/`: the scope of the HTTP rules in the sweep. The
-/// sweep fails a rule whose scope selects no file.
+/// The scope of the HTTP rules in the sweep, relative to `src/`.
 pub const HTTP_ADAPTER_SCOPE: &str = "adapters/driving/http/";
 
 const WHOLE_STATE_TYPES: [&str; 1] = ["SwipeState"];

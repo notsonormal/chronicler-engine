@@ -55,13 +55,13 @@ pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
     },
 ];
 
-/// The file of the Job, relative to `src/`: the scope of design rule 7.
+/// The scope of design rule 7, relative to `src/`.
 pub const JOB_FILE: &str = "application/pipeline/job.rs";
 
-/// The file of the writer, relative to `src/`: the scope of design rule 18.
+/// The scope of design rule 18, relative to `src/`.
 pub const WRITER_FILE: &str = "application/generation/gate.rs";
 
-/// The record types that a Job step loads by id, so `job.rs` never holds one.
+/// A Job step loads these by id, so `job.rs` holds none of them.
 pub const JOB_RECORD_TYPES: &[&str] = &[
     "Game",
     "Message",

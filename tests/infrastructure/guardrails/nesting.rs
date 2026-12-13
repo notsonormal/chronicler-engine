@@ -40,9 +40,8 @@ impl<'ast> Visit<'ast> for ControlFlowDetector {
         self.found = true;
     }
 
-    // Do NOT descend into nested closures/async blocks — each is analysed
-    // independently by NestingVisitor, and we don't want one closure's body
-    // to be considered control flow for the enclosing closure.
+    // Each closure body is analysed on its own, so its control flow must not count for
+    // the enclosing closure.
     fn visit_expr_closure(&mut self, _: &'ast ExprClosure) {}
     fn visit_expr_async(&mut self, _: &'ast ExprAsync) {}
 }
@@ -203,9 +202,6 @@ fn f() {
 
     #[test]
     fn check_nesting_depth_else_if_chain_increments_each_level() {
-        // if / else if / else if / else if / else if — depths 1, 2, 3, 4, 5.
-        // The walker re-enters visit_expr_if for each `else if`, so depths 4 and 5
-        // both produce violations. Two violations total.
         let src = r#"
 fn f() {
     if a {
@@ -228,8 +224,6 @@ fn f() {
 
     #[test]
     fn check_nesting_depth_match_arm_bodies_dont_increment_for_match() {
-        // The match itself counts as 1; arm-body `if`s each add 1 from depth 1 → 2.
-        // Three arm-bodies with `if`s: max depth is 2, no violation.
         let src = r#"
 fn f(x: Option<i32>) -> i32 {
     match x {
@@ -266,7 +260,6 @@ fn f() {
 
     #[test]
     fn check_nesting_depth_nested_closure_can_violate() {
-        // function body → closure (depth 1) → if (2) → if (3) → if (4). Violation at 4.
         let src = r#"
 fn f() {
     let c = || {
@@ -361,8 +354,6 @@ impl Foo {
 
     #[test]
     fn check_nesting_depth_predicate_closure_does_not_bump() {
-        // for(1) → predicate-closure(at depth 2, no bump) → inner if chain via outer if at depth 3, not 4.
-        // Predicate-only closures should NOT count toward depth.
         let src = r#"
 fn f() {
     let xs: Vec<i32> = vec![1, 2, 3];
@@ -408,8 +399,6 @@ fn f() {
 
     #[test]
     fn check_nesting_depth_map_err_in_for_loop_no_violation() {
-        // closure(1)→match(2)→for(3)→map_err-closure(skip): the predicate
-        // `.map_err(|e| ...)` does not bump.
         let src = r#"
 fn f(backend: &mut Backend) -> Result<(), ()> {
     let closure = |b: &mut Backend| match b {

@@ -56,10 +56,10 @@ pub fn check_clippy_deny_rationales(path: &str, source: &str) -> Vec<Violation> 
     violations
 }
 
-/// The folder of the guardrail checks, relative to `tests/`.
+/// Relative to `tests/`.
 pub const GUARDRAIL_CHECKS_SCOPE: &str = "infrastructure/guardrails/";
 
-/// The registry of the guardrail checks, relative to `tests/`: it runs checks and defines none.
+/// The registry, relative to `tests/`: it runs checks and defines none.
 pub const GUARDRAIL_REGISTRY: &str = "infrastructure/guardrails/mod.rs";
 
 /// Requires a `///` doc comment with text on each public `check_*` function of a guardrail file. The sweep gives it the files under `GUARDRAIL_CHECKS_SCOPE` but `GUARDRAIL_REGISTRY` and the `*_tests.rs` files.
