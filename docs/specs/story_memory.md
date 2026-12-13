@@ -281,7 +281,8 @@ And Send renders enabled with the Send label (not "Generating…")
 #### Scenario 46.19: An Input longer than the stand-in leaves the rest of the cut to the writer before the narrator call
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`, whose last Job wrote a memory entry ahead
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+And its last Job wrote a memory entry ahead
 When the client sends POST /action with an Input longer than the stand-in
 Then the story memory writer is called before the narrator
 And its prompt holds only the Messages that leave the history and that no memory entry covers
@@ -291,7 +292,8 @@ And its previous entry is the memory entry written ahead
 #### Scenario 46.20: A memory entry whose Messages are all still in the history stays out of the narrator's prompt
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`, whose last Job wrote a memory entry ahead
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+And its last Job wrote a memory entry ahead
 And a history space widened with POST /connections/:id/edit so that the next Action keeps every Message
 When the client sends POST /action with command="wait"
 Then the narrator's prompt does not hold the memory entry
@@ -304,7 +306,8 @@ Then the narrator's prompt holds the memory entry
 #### Scenario 46.21: A Retry hides the memory entries that the Job of the retried Narration wrote ahead, and its own Job writes ahead again
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`, whose last Job wrote a memory entry ahead
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+And its last Job wrote a memory entry ahead
 When the client retries the last Narration with POST /swipe/new
 Then the narrator's prompt does not hold that memory entry
 And after the new Narration, the story memory writer writes ahead for the same Messages

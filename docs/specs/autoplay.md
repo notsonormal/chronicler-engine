@@ -260,7 +260,7 @@ And the Game is idle
 
 #### Scenario 41.18: While a run holds the Game, the story log and the options dock render their story-changing controls disabled
 
-While a plain Job runs, the story log and the Game settings controls render enabled (the server still refuses a story write as busy), and the options dock renders disabled. The write ahead at the end of a plain Job is the exception: the story log renders disabled, as Scenario 46.18 of `docs/specs/story_memory.md` states. While an Autoplay run holds the Game, the story log, the dock and the Game settings controls render disabled. The reason (owner, Q4): a plain Job is short and the player stays in control of it. An Autoplay run is long and writes the story by itself, so the Game is view-only. This rule covers Scenarios 41.18 to 41.22.
+While a plain Job runs, the story log and the Game settings controls render enabled (the server still refuses a story write as busy), and the options dock renders disabled. The write ahead at the end of a plain Job is the exception: the story log renders disabled, as Scenario 46.18 of `docs/specs/story_memory.md` states. While an Autoplay run holds the Game, the story log, the dock and the Game settings controls render disabled. The reason (owner, Q4): a plain Job is short and the player stays in control of it. An Autoplay run is long and writes the story by itself, so the Game is view-only. This rule covers Scenarios 41.18 to 41.22 of `docs/specs/autoplay.md`.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active

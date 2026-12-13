@@ -89,7 +89,6 @@ And the slot of the entry in edit holds no report
 
 ```gherkin
 Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
-
 When the client presses the Previous swipe control
 Then #notice shows a line that names the busy Game
 And the story log still shows the Swipe it showed
@@ -99,7 +98,6 @@ And the story log still shows the Swipe it showed
 
 ```gherkin
 Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
-
 When the client presses the Delete control and confirms
 Then #notice shows a line that names the busy Game
 And the story log still shows every entry it showed

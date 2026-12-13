@@ -366,7 +366,7 @@ And the preview stays open with the corrected text
 And the command input still holds the typed command
 ```
 
-#### Scenario 16.98: A confirm that the server fails reports in the notice and keeps the preview open
+#### Scenario 16.98: A confirm that the engine fails reports in the notice and keeps the preview open
 
 ```gherkin
 Given the dashboard is loaded with text check enabled and the preview is open
@@ -474,7 +474,7 @@ When the client saves and the engine accepts the save
 Then the edit dialog is closed and its body is empty
 ```
 
-A save that the engine answers with 400 keeps the dialog open: see Scenarios 16.29 and 16.35.
+A save that the engine answers with 400 keeps the dialog open: see Scenarios 16.29 and 16.35 of `docs/specs/browser_dashboard.md`.
 
 #### Scenario 16.49: An answer that comes from outside never replaces the form of the open dialog
 
@@ -731,7 +731,7 @@ The scenarios of each kind of control pin where it reports a refusal or a failur
 - 16.25 and 44.18: a control that saves on change.
 - 16.29: an invalid dialog form.
 - 16.32 and 16.34: row buttons.
-- 16.40: a preview confirm.
+- 16.40 and 16.98: a preview confirm.
 - 16.58 and 16.59: a Game that is no longer active.
 - 44.17: a dialog form that fails.
 - 16.42 and 42.6: the busy refusal, with only the second line in Details.
@@ -740,6 +740,8 @@ A failure with no lead and a refusal with both lines are pinned there too.
 
 #### Scenario 16.73: A refused dialog form reports in the notice and stays open with its draft
 
+The Save of the Game settings answers 409 while an Autoplay run holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md`), so this scenario is the fallback for a run that starts while the dialog is open.
+
 ```gherkin
 Given the Game settings dialog of a Game is open with a typed name
 When the client saves the form and the engine refuses it with 409
@@ -747,8 +749,6 @@ Then #notice shows "The Game is busy, so the Game settings were not saved." with
 And that is the only report on the page, and the banner is not raised
 And the dialog stays open with its draft, and its status line repeats the sentence
 ```
-
-The Save of the Game settings answers 409 while an Autoplay run holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md`), so this scenario is the fallback for a run that starts while the dialog is open.
 
 #### Scenario 16.99: An invalid answer of a form with typed input reports in that form
 
