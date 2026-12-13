@@ -20,7 +20,7 @@ When the stamp of the answer differs from the stamp of the page, the page sends 
 
 A tab's parts exist only while the tab is open. A tab change empties each part of the tab that closes and loads the tab that opens. No part holds a dialog form. A form that waits for a Save is in the edit dialog, outside every part. The story-log entry in edit is the one draft inside a part.
 
-A load keeps what it does not change. It skips two kinds of element: the story-log entry in edit (`data-editing`), and a control whose request is in flight. When a load starts, it carries the tab that was visible and the page of the saved Games that was asked for (`<html data-games-page>`, `docs/specs/browser_games.md`). The load drops an answer for another tab or page.
+A load keeps what it does not change. It skips two kinds of element: the story-log entry in edit (`data-editing`), and a control whose request is in flight. When a load starts, it carries the tab that was visible and the requested Games page (`<html data-games-page>`, `docs/specs/browser_games.md`). It also carries the Game filter of the LLM Messages panel (`<html data-llm-game>`, `docs/specs/browser_llm_messages.md`). The load drops an answer for another tab, page, or Game filter.
 
 A load always records the stamp of what it rendered. Five events clear that stamp until the next load. Three are a completed non-read request, a tab close, and a Games pager click. The other two are the end of a story-log edit and opening the Rewrite panel on a Message.
 

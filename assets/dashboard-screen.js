@@ -286,11 +286,12 @@ function clearScreenError() {
   if (place && place.dataset.source === "screen") clearNotice();
 }
 
-// An answer that arrives after a tab change or a click on Previous or Next is
-// dropped, and that change has already asked again.
+// An answer that arrives after a tab change, a page change, or a Game filter
+// change is dropped, and that change has already asked again.
 async function loadScreen() {
   const section = visibleSection();
   const gamesPage = screenRoot.dataset.gamesPage;
+  const llmGame = screenRoot.dataset.llmGame;
   const parts = visibleParts();
   const names = parts.map((part) => part.dataset.part);
   const number = (loadsStarted += 1);
@@ -298,13 +299,19 @@ async function loadScreen() {
     "parts=" +
     names.join(",") +
     (gamesPage ? "&games_page=" + gamesPage : "") +
+    (llmGame ? "&llm_game=" + encodeURIComponent(llmGame) : "") +
     partQuery(parts);
   const answer = await readGoodAnswer("GET /screen", (signal) =>
     fetch("/screen?" + query, { cache: "no-store", signal: signal }),
   );
   if (!answer) return;
   const { response, body } = answer;
-  if (visibleSection() !== section || screenRoot.dataset.gamesPage !== gamesPage) return;
+  if (
+    visibleSection() !== section ||
+    screenRoot.dataset.gamesPage !== gamesPage ||
+    screenRoot.dataset.llmGame !== llmGame
+  )
+    return;
   try {
     morphParts(parts, body, response, number);
   } catch (error) {
@@ -331,12 +338,21 @@ function morphParts(parts, body, response, loadNumber) {
     htmx.process(part);
   });
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
-  screenRoot.dataset.game = response.headers.get("X-Game") || "";
+  const previousGame = screenRoot.dataset.game;
+  const nextGame = response.headers.get("X-Game") || "";
+  const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
+  const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
+  if (activeGameChanged) delete screenRoot.dataset.llmGame;
+  screenRoot.dataset.game = nextGame;
   const stamp = response.headers.get("X-Revision");
   if (stamp) screenRoot.dataset.revision = stamp;
   clearScreenError();
   fireScreenEvent("screen:loaded", { parts: names });
   resolveScreenWaiters(loadNumber);
+  if (hadLlmFilter && names.includes("llm-messages")) {
+    forgetScreenStamp();
+    askNow();
+  }
 }
 
 async function runAsk() {
@@ -416,6 +432,28 @@ document.addEventListener("click", function (event) {
   rememberGamesPage(control.dataset.page);
   forgetScreenStamp();
   askNow();
+});
+
+document.addEventListener("change", function (event) {
+  const filter = event.target.closest("#llm-messages-game-filter");
+  if (!filter) return;
+  screenRoot.dataset.llmGame = filter.value;
+  forgetScreenStamp();
+  askNow();
+});
+
+document.addEventListener("screen:loaded", function (event) {
+  if (!event.detail.parts.includes("llm-messages")) return;
+  const filter = document.getElementById("llm-messages-game-filter");
+  if (!filter) return;
+  const chosen = screenRoot.dataset.llmGame;
+  if (chosen && Array.from(filter.options).some((opt) => opt.value === chosen)) {
+    filter.value = chosen;
+  } else {
+    delete screenRoot.dataset.llmGame;
+    const serverSelected = filter.querySelector("option[selected]");
+    if (serverSelected) filter.value = serverSelected.value;
+  }
 });
 
 function leaveSection(section) {

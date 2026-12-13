@@ -677,7 +677,8 @@ fn tag_without_template_syntax(tag: &str) -> String {
 /// Checks one source file of the HTTP adapter. A draft control is a form control
 /// whose value waits for a Save: an `input`, `textarea` or `select` that is not
 /// hidden, a button, or always read-only or disabled, and that does not save on
-/// change (its own `hx-trigger="change"`, or the one of its form). A load of a
+/// change (its own `hx-trigger="change"`, the one of its form, or a
+/// `data-screen-filter` whose selected value lives in the screen query). A load of a
 /// part replaces what it renders, so a literal that holds a draft control passes
 /// only if the same literal carries `data-dialog-form` (the edit dialog is outside
 /// every part) or `data-shell-form` (a form of the shell).
@@ -709,7 +710,9 @@ pub fn check_draft_controls_only_in_dialog_forms(path: &str, source: &str) -> Ve
                 in_autosave_form = false;
                 continue;
             }
-            let saves_on_change = in_autosave_form || tag.contains(r#"hx-trigger="change""#);
+            let saves_on_change = in_autosave_form
+                || tag.contains(r#"hx-trigger="change""#)
+                || tag.contains("data-screen-filter");
             let holds_no_draft = [r#"type="hidden""#, r#"type="button""#, r#"type="submit""#]
                 .iter()
                 .any(|marker| tag.contains(marker))

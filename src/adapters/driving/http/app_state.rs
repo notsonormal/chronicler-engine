@@ -26,6 +26,7 @@ use crate::application::settings_service::SettingsService;
 use crate::application::world_catalogue::WorldCatalogue;
 use crate::bootstrap::wiring::WiredApp;
 use crate::domain::model::game::GameId;
+use crate::domain::model::llm_message::LlmMessagesFilter;
 use crate::domain::model::settings::AppSettings;
 use crate::error::{EngineError, Result as EngineResult};
 
@@ -129,12 +130,24 @@ impl AppState {
             .map_err(|e| Self::template_error("options dock", e))
     }
 
-    pub fn render_llm_messages(&self) -> Result<String, ApplicationError> {
+    pub fn render_llm_messages(
+        &self,
+        active_game: Option<GameId>,
+        llm_messages_filter: Option<LlmMessagesFilter>,
+    ) -> Result<String, ApplicationError> {
+        let games = self.game_catalogue.list_games()?;
+        let game_choices: Vec<(GameId, &str)> = games
+            .iter()
+            .map(|game| (GameId(game.id), game.display_name.as_str()))
+            .collect();
+        let filter = LlmMessagesFilter::resolve(llm_messages_filter, active_game, |id| {
+            game_choices.iter().any(|(known_id, _)| *known_id == id)
+        });
         let messages = self
             .game_view_query
-            .list_latest_llm_messages(LLM_MESSAGES_PANEL_SIZE)?;
+            .list_latest_llm_messages(filter, LLM_MESSAGES_PANEL_SIZE)?;
 
-        let template = LlmMessagesTemplate::new(&messages);
+        let template = LlmMessagesTemplate::new(&messages, &game_choices, active_game, filter);
         template
             .render()
             .map_err(|e| Self::template_error("LLM messages", e))

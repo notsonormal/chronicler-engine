@@ -7,6 +7,7 @@ use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::{GameId, GameSettings, PresetSelection};
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::message::Message;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
@@ -656,7 +657,7 @@ async fn test_the_event_narration_call_uses_the_preset_active_when_it_runs() {
 
     let calls = state
         .game_view_query
-        .list_latest_llm_messages(20)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 20)
         .expect("the LLM call records read back");
     let event_call = calls
         .iter()

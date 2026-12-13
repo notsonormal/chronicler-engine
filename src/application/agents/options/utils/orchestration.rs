@@ -4,6 +4,7 @@ use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::domain::model::agent::{AgentSettings, HookInput};
 use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::llm_message::CallKind;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::template::DEFAULT_OPTION_COUNT;
 use crate::error::EngineError;
@@ -50,9 +51,10 @@ fn options_with_llm_call(
 
     tracing::info!("[Options] Calling provider: {}", recorder.provider_label());
 
-    let options = recorder.complete_and_read(AGENT_OPTIONS, &prompt, call, |answer| {
-        read_options(answer, context.option_count)
-    })?;
+    let options =
+        recorder.complete_and_read(AGENT_OPTIONS, CallKind::Options, &prompt, call, |answer| {
+            read_options(answer, context.option_count)
+        })?;
     tracing::info!("[Options] Parsed {} options", options.len());
     Ok(options)
 }

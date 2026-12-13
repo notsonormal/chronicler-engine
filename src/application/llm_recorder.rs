@@ -6,7 +6,7 @@ use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, Llm
 use crate::application::prompting::sanitize::{sanitize_llm_output, sanitize_prompt};
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
-use crate::domain::model::llm_message::LlmMessage;
+use crate::domain::model::llm_message::{CallKind, LlmMessage};
 use crate::domain::model::prompt_part::PromptPart;
 use crate::error::EngineError;
 
@@ -55,28 +55,30 @@ impl LlmCallRecorder {
     pub fn complete(
         &self,
         agent_name: &str,
+        call_kind: CallKind,
         prompt: &[PromptPart],
         settings: &CallSettings,
     ) -> Result<LlmCallResult, EngineError> {
-        self.complete_judged(agent_name, prompt, settings, |_| Ok(()))
+        self.complete_judged(agent_name, call_kind, prompt, settings, |_| Ok(()))
             .map(|(result, ())| result)
     }
 
     pub fn complete_and_read<T>(
         &self,
         agent_name: &str,
+        call_kind: CallKind,
         prompt: &[PromptPart],
         settings: &CallSettings,
         read: impl Fn(&LlmCallResult) -> Result<T, EngineError>,
     ) -> Result<T, EngineError> {
-        let mut outcome = self.complete_judged(agent_name, prompt, settings, &read);
+        let mut outcome = self.complete_judged(agent_name, call_kind, prompt, settings, &read);
         for attempt in 2..=AGENT_CALL_TRIES {
             let Err(error) = &outcome else { break };
             tracing::warn!(
                 "[LLM] {agent_name} try {} of {AGENT_CALL_TRIES} failed: {error}",
                 attempt - 1
             );
-            outcome = self.complete_judged(agent_name, prompt, settings, &read);
+            outcome = self.complete_judged(agent_name, call_kind, prompt, settings, &read);
         }
         outcome.map(|(_, value)| value)
     }
@@ -84,6 +86,7 @@ impl LlmCallRecorder {
     fn complete_judged<T>(
         &self,
         agent_name: &str,
+        call_kind: CallKind,
         prompt: &[PromptPart],
         settings: &CallSettings,
         judge: impl FnOnce(&LlmCallResult) -> Result<T, EngineError>,
@@ -103,6 +106,7 @@ impl LlmCallRecorder {
                     raw_request_json,
                     &error,
                     settings.game,
+                    call_kind,
                 );
                 if let Err(save_error) = (*self.save_fn)(&failure) {
                     tracing::warn!(
@@ -116,7 +120,7 @@ impl LlmCallRecorder {
         result.text = sanitize_llm_output(&result.text);
         let verdict = judge(&result);
 
-        let mut message = result.to_message(settings.game);
+        let mut message = result.to_message(settings.game, call_kind);
         message.error_message = verdict.as_ref().err().map(Self::recorded_error_message);
         (*self.save_fn)(&message)?;
 
@@ -130,6 +134,7 @@ impl LlmCallRecorder {
         raw_request_json: String,
         error: &EngineError,
         game: Option<GameId>,
+        call_kind: CallKind,
     ) -> LlmMessage {
         let raw_response_json = error.raw_response_body().unwrap_or_default().to_string();
         LlmMessage {
@@ -143,6 +148,7 @@ impl LlmCallRecorder {
             error_message: Some(Self::recorded_error_message(error)),
             created_at: chrono::Utc::now(),
             game,
+            call_kind: Some(call_kind),
         }
     }
 

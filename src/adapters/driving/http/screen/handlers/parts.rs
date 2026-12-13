@@ -12,6 +12,7 @@ use crate::adapters::driving::http::AppState;
 use crate::application::errors::ApplicationError;
 use crate::application::generation::gate::BusySnapshot;
 use crate::domain::model::game::{Game, GameId};
+use crate::domain::model::llm_message::LlmMessagesFilter;
 
 pub struct ScreenView {
     pub game: Option<GameId>,
@@ -19,6 +20,7 @@ pub struct ScreenView {
     pub busy: BusySnapshot,
     pub games_page: u64,
     pub rewrite_message: Option<u64>,
+    pub llm_messages_filter: Option<LlmMessagesFilter>,
 }
 
 pub type PartRenderer = fn(&AppState, &ScreenView) -> Result<String, String>;
@@ -140,6 +142,8 @@ fn render_games_part(state: &AppState, view: &ScreenView) -> Result<String, Stri
     )
 }
 
-fn render_llm_messages_part(state: &AppState, _view: &ScreenView) -> Result<String, String> {
-    state.render_llm_messages().map_err(|e| e.to_string())
+fn render_llm_messages_part(state: &AppState, view: &ScreenView) -> Result<String, String> {
+    state
+        .render_llm_messages(view.game, view.llm_messages_filter)
+        .map_err(|e| e.to_string())
 }

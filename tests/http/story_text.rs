@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{ModelCall, ScriptedModel, TestData, TestDataBuilder};
 
@@ -273,7 +274,7 @@ async fn test_no_image_line_of_the_author_reaches_a_prompt() {
         "the Options prompt reads the opening: {options}"
     );
     let records = storage
-        .list_latest_llm_messages(50)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 50)
         .expect("the LLM messages read back");
     assert!(!records.is_empty(), "the calls are recorded");
     for record in &records {

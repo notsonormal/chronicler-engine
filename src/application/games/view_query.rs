@@ -10,7 +10,7 @@ use crate::domain::model::agent::Role;
 use crate::domain::model::change::RevisionSnapshot;
 use crate::domain::model::dock::DockRecord;
 use crate::domain::model::game::GameId;
-use crate::domain::model::llm_message::LlmMessage;
+use crate::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 use crate::domain::model::message::Message;
 use crate::domain::model::rewrite::RewriteChat;
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationStatus};
@@ -279,10 +279,11 @@ impl GameViewQuery {
 
     pub fn list_latest_llm_messages(
         &self,
+        filter: LlmMessagesFilter,
         limit: usize,
     ) -> Result<Vec<LlmMessage>, ApplicationError> {
         self.storage
-            .list_latest_llm_messages(limit)
+            .list_latest_llm_messages(filter, limit)
             .map_err(Into::into)
     }
 

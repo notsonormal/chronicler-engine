@@ -191,6 +191,36 @@ impl StubLlmHandle {
             .llm_records_pruned
             .store(true, std::sync::atomic::Ordering::SeqCst);
     }
+
+    pub fn add_message(
+        &self,
+        game: Option<chronicler_engine::domain::model::game::GameId>,
+        call_kind: Option<chronicler_engine::domain::model::llm_message::CallKind>,
+        agent_name: &str,
+        model_name: &str,
+    ) {
+        let mut extra = self
+            .state
+            .llm_extra_messages
+            .lock()
+            .expect("stub llm extra messages lock poisoned");
+        let id = 100 + extra.len() as i64;
+        extra.push(chronicler_engine::domain::model::llm_message::LlmMessage {
+            id,
+            agent_name: agent_name.to_string(),
+            backend_name: "Mock".to_string(),
+            model_name: model_name.to_string(),
+            raw_request_json: "{}".to_string(),
+            raw_response_json: "{}".to_string(),
+            parsed_response: "extra".to_string(),
+            error_message: None,
+            created_at: chrono::Utc::now(),
+            game,
+            call_kind,
+        });
+        drop(extra);
+        self.state.bump();
+    }
 }
 
 #[derive(Clone)]

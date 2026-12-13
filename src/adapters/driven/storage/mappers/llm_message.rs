@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::error::EngineError;
 use crate::domain::model::game::GameId;
-use crate::domain::model::llm_message::LlmMessage;
+use crate::domain::model::llm_message::{CallKind, LlmMessage};
 use crate::adapters::driven::storage::models::llm_message::DbLlmMessage;
 
 impl TryFrom<&DbLlmMessage> for LlmMessage {
@@ -16,6 +16,7 @@ impl TryFrom<&DbLlmMessage> for LlmMessage {
                 EngineError::Parse(format!("Failed to parse llm_message created_at: {e}"))
             })?
             .with_timezone(&Utc);
+        let call_kind = db.call_kind.as_deref().map(CallKind::parse).transpose()?;
 
         Ok(LlmMessage {
             id: db.id,
@@ -28,6 +29,7 @@ impl TryFrom<&DbLlmMessage> for LlmMessage {
             error_message: db.error_message.clone(),
             created_at,
             game: db.game_id.map(|id| GameId(id as u64)),
+            call_kind,
         })
     }
 }
@@ -45,6 +47,7 @@ impl From<&LlmMessage> for DbLlmMessage {
             error_message: msg.error_message.clone(),
             created_at: msg.created_at.to_rfc3339(),
             game_id: msg.game.map(|game| game.0 as i64),
+            call_kind: msg.call_kind.map(|kind| kind.as_str().to_string()),
         }
     }
 }

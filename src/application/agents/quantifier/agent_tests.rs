@@ -17,6 +17,7 @@ use crate::test_support::{
 };
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::game::GameId;
+use crate::domain::model::llm_message::{CallKind, LlmMessagesFilter};
 
 const CHARACTER_ID: &str = "character_1";
 
@@ -267,12 +268,13 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
         .expect("a parsed report is an output");
 
     let recorded = storage
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("the LLM message read back");
     let call = recorded
         .last()
         .expect("the call is recorded, so the panel can show it");
     assert_eq!(call.agent_name, "quantifier");
+    assert_eq!(call.call_kind, Some(CallKind::Quantifier));
     assert!(call.error_message.is_none());
     assert!(sent_user_text(call).contains("<CurrentRoom>"));
     assert!(!sent_system_text(call).is_empty());
@@ -296,9 +298,14 @@ fn test_a_low_confidence_answer_is_recorded_with_the_readers_error() {
         .expect("the second answer is an output");
 
     let mut recorded = storage
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("the LLM message read back");
     recorded.sort_by_key(|call| call.id);
+    assert!(
+        recorded
+            .iter()
+            .all(|call| call.call_kind == Some(CallKind::Quantifier))
+    );
     let errors: Vec<_> = recorded
         .iter()
         .map(|call| call.error_message.as_deref())

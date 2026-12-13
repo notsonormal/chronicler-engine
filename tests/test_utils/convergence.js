@@ -122,10 +122,12 @@ async ({ timeoutMs }) => {
   async function diffPart(part) {
     const name = partName(part);
     const gamesPage = document.documentElement.dataset.gamesPage;
+    const llmGame = document.documentElement.dataset.llmGame;
     const message = part.dataset.rewriteMessage;
     const route =
       "/screen?parts=" + name +
       (name === "games" && gamesPage ? "&games_page=" + gamesPage : "") +
+      (name === "llm-messages" && llmGame ? "&llm_game=" + encodeURIComponent(llmGame) : "") +
       (message ? "&rewrite_message=" + encodeURIComponent(message) : "");
     const response = await fetch(route, { cache: "no-store" });
     if (!response.ok) return "GET " + route + " answered " + response.status;

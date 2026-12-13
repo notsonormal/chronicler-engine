@@ -48,7 +48,8 @@ use chronicler_engine::application::generation::gate::{
 };
 use chronicler_engine::application::games::view_query::RoleHealth;
 use chronicler_engine::domain::model::agent::{Kind, Role};
-use chronicler_engine::domain::model::llm_message::LlmMessage;
+use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use chronicler_engine::domain::model::message::Maker;
 use chronicler_engine::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, NarratorMode};
@@ -158,16 +159,52 @@ fn canned_llm_messages(count: usize) -> Vec<LlmMessage> {
             parsed_response: "canned narration".to_string(),
             error_message: None,
             created_at: Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, id as u32).unwrap(),
-            game: None,
+            game: Some(GameId(1)),
+            call_kind: Some(CallKind::Narration),
         })
         .collect()
 }
 
-fn llm_messages_html(count: usize) -> String {
+fn all_stub_llm_messages(state: &StubState) -> Vec<LlmMessage> {
+    let count = state
+        .llm_message_count
+        .load(std::sync::atomic::Ordering::SeqCst);
+    let mut messages = canned_llm_messages(count);
+    let extra = state
+        .llm_extra_messages
+        .lock()
+        .expect("stub llm extra messages lock poisoned");
+    messages.extend(extra.iter().cloned());
+    messages
+}
+
+fn llm_messages_html(state: &StubState, llm_messages_filter: Option<LlmMessagesFilter>) -> String {
     use askama::Template;
     use chronicler_engine::adapters::driving::http::templates::LlmMessagesTemplate;
 
-    LlmMessagesTemplate::new(&canned_llm_messages(count))
+    let active_game = state
+        .changes
+        .lock()
+        .expect("stub changes lock poisoned")
+        .game
+        .map(GameId);
+    let games = state.games.lock().expect("stub games lock poisoned");
+    let mut game_choices: Vec<(GameId, &str)> = vec![(GameId(1), games.active_name.as_str())];
+    for (id, name) in &games.saved {
+        game_choices.push((GameId(*id), name.as_str()));
+    }
+    let filter = LlmMessagesFilter::resolve(llm_messages_filter, active_game, |id| {
+        game_choices.iter().any(|(known_id, _)| *known_id == id)
+    });
+    let filtered: Vec<LlmMessage> = all_stub_llm_messages(state)
+        .into_iter()
+        .filter(|message| match filter {
+            LlmMessagesFilter::All => true,
+            LlmMessagesFilter::Game(id) => message.game == Some(id),
+        })
+        .collect();
+
+    LlmMessagesTemplate::new(&filtered, &game_choices, active_game, filter)
         .render()
         .expect("render LLM messages")
 }
@@ -489,6 +526,7 @@ struct StubState {
     presets: std::sync::Mutex<StubPresets>,
     worlds: std::sync::Mutex<StubWorlds>,
     llm_message_count: std::sync::atomic::AtomicUsize,
+    llm_extra_messages: std::sync::Mutex<Vec<LlmMessage>>,
     llm_records_pruned: std::sync::atomic::AtomicBool,
 }
 
@@ -613,6 +651,7 @@ impl StubServer {
             presets: std::sync::Mutex::new(StubPresets::new()),
             worlds: std::sync::Mutex::new(StubWorlds::new()),
             llm_message_count: std::sync::atomic::AtomicUsize::new(1),
+            llm_extra_messages: std::sync::Mutex::new(Vec::new()),
             llm_records_pruned: std::sync::atomic::AtomicBool::new(false),
         });
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
@@ -937,11 +976,11 @@ async fn game_settings_form_fragment(
     }
 }
 
-async fn llm_messages_fragment(State(state): State<Arc<StubState>>) -> Html<String> {
-    let count = state
-        .llm_message_count
-        .load(std::sync::atomic::Ordering::SeqCst);
-    Html(llm_messages_html(count))
+async fn llm_messages_fragment(
+    State(state): State<Arc<StubState>>,
+    llm_messages_filter: Option<LlmMessagesFilter>,
+) -> Html<String> {
+    Html(llm_messages_html(&state, llm_messages_filter))
 }
 
 async fn llm_message_record_fragment(
@@ -952,8 +991,7 @@ async fn llm_message_record_fragment(
     use chronicler_engine::adapters::driving::http::templates::LlmMessageRecordTemplate;
     use std::sync::atomic::Ordering::SeqCst;
 
-    let count = state.llm_message_count.load(SeqCst);
-    let record = canned_llm_messages(count)
+    let record = all_stub_llm_messages(&state)
         .into_iter()
         .find(|message| message.id == id)
         .filter(|_| !state.llm_records_pruned.load(SeqCst));
@@ -1434,7 +1472,12 @@ async fn index() -> impl IntoResponse {
     )
 }
 
-async fn screen_part_html(state: &Arc<StubState>, name: &str, games_page: u64) -> Option<String> {
+async fn screen_part_html(
+    state: &Arc<StubState>,
+    name: &str,
+    games_page: u64,
+    llm_messages_filter: Option<LlmMessagesFilter>,
+) -> Option<String> {
     let state = || State(Arc::clone(state));
     Some(match name {
         "header" => header_html(&state().0.games.lock().expect("stub games lock poisoned")),
@@ -1453,7 +1496,7 @@ async fn screen_part_html(state: &Arc<StubState>, name: &str, games_page: u64) -
             &state().0.games.lock().expect("stub games lock poisoned"),
             games_page,
         ),
-        "llm-messages" => llm_messages_fragment(state()).await.0,
+        "llm-messages" => llm_messages_fragment(state(), llm_messages_filter).await.0,
         _ => return None,
     })
 }
@@ -1470,6 +1513,13 @@ async fn screen_answer(
         .get("games_page")
         .and_then(|page| page.parse().ok())
         .unwrap_or(1);
+    let llm_messages_filter =
+        match chronicler_engine::adapters::driving::http::screen::handlers::parse_llm_game_query(
+            query.get("llm_game").map(String::as_str),
+        ) {
+            Ok(filter) => filter,
+            Err(message) => return invalid_answer(message),
+        };
     let (stamp, game) = {
         let changes = state.changes.lock().expect("stub changes lock poisoned");
         (changes.snapshot.stamp(), changes.game)
@@ -1481,7 +1531,8 @@ async fn screen_answer(
         .push(names.clone());
     let mut body = String::new();
     for name in &names {
-        let Some(html) = screen_part_html(&state, name, games_page).await else {
+        let Some(html) = screen_part_html(&state, name, games_page, llm_messages_filter).await
+        else {
             return (StatusCode::BAD_REQUEST, format!("unknown part {name}")).into_response();
         };
         body.push_str(&format!("<template data-part=\"{name}\">{html}</template>"));

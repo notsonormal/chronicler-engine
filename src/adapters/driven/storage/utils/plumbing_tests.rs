@@ -3,7 +3,10 @@ use rusqlite::Connection;
 use super::plumbing::{
     BASE_VERSION, LATEST_VERSION, MIGRATION_STEPS, MigrationStep, migrate_up_to, run_migrations,
 };
+use crate::adapters::driven::storage::{db::DbPool, Storage};
+use crate::domain::model::llm_message::{CallKind, LlmMessagesFilter};
 use crate::error::{DatabaseContext, EngineError};
+use crate::test_support::fixtures::llm_message;
 
 fn user_version(conn: &Connection) -> i32 {
     conn.query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -225,4 +228,50 @@ fn test_a_v39_database_with_prompt_columns_upgrades_to_v40_and_keeps_raw_request
         )
         .unwrap();
     assert_eq!(saved_payload, payload);
+}
+
+#[test]
+fn test_a_v41_database_upgrades_to_v42_and_old_rows_read_with_no_call_kind() {
+    let db_file = tempfile::NamedTempFile::new().unwrap();
+    {
+        let conn = Connection::open(db_file.path()).unwrap();
+        migrate_up_to(&conn, MIGRATION_STEPS, 41).unwrap();
+        conn.execute_batch("ALTER TABLE llm_messages DROP COLUMN call_kind;")
+            .unwrap();
+        assert!(!has_column(&conn, "llm_messages", "call_kind"));
+        conn.execute(
+            "INSERT INTO llm_messages
+             (agent_name, backend_name, model_name, raw_request_json, raw_response_json,
+              parsed_response, error_message, created_at, game_id)
+             VALUES ('narrator', 'Mock', 'legacy-model', '{}', '{}', 'answer', NULL,
+                     '2026-01-01T00:00:00Z', NULL)",
+            [],
+        )
+        .unwrap();
+    }
+
+    let pool = DbPool::new(db_file.path().to_str().unwrap()).unwrap();
+    {
+        let conn = pool.conn();
+        assert_eq!(user_version(&conn), LATEST_VERSION);
+        assert!(has_column(&conn, "llm_messages", "call_kind"));
+    }
+    let storage = Storage::new_sqlite(pool);
+    let rows = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].model_name, "legacy-model");
+    assert_eq!(rows[0].call_kind, None);
+
+    let mut newer = llm_message("quantifier", "new-model", None, 0);
+    newer.call_kind = Some(CallKind::Quantifier);
+    storage.save_llm_message(&newer).unwrap();
+
+    let rows = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].call_kind, None);
+    assert_eq!(rows[1].call_kind, Some(CallKind::Quantifier));
 }
