@@ -432,6 +432,8 @@ impl LlmConnection {
         })
     }
 
+    // The environment key goes only to the provider's own host, so a custom Base URL cannot
+    // receive it.
     fn api_key_env_var_at_default_address(&self) -> Option<&'static str> {
         self.provider
             .api_key_env_var()
