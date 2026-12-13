@@ -137,8 +137,7 @@ async fn run_layout() {
     runner.finish().await;
 }
 
-/// A line of a Narration and of the World description stays short at a desktop
-/// width, so the eye follows it back to the left of the column.
+/// The measure keeps the eye returning to the left of the column.
 async fn check_the_story_text_and_the_world_description_keep_one_reading_measure(
     page: Page,
     stub: StubServer,
@@ -824,7 +823,6 @@ async fn check_every_edit_button_sits_at_the_right_edge_of_its_entry(
     );
 }
 
-/// The button parts are empty before the first load and after a tab change.
 async fn check_the_action_row_keeps_its_layout_while_the_button_parts_are_empty(
     page: Page,
     _stub: StubServer,
@@ -966,8 +964,7 @@ async fn check_a_changing_number_does_not_change_the_width_of_its_text(
     );
 }
 
-/// At this width the action area does not fit on one row. Autoplay running
-/// swaps the Send and Autoplay buttons for one wider Stop button.
+/// A running Autoplay swaps the Send and Autoplay buttons for one wider Stop button.
 async fn check_every_action_control_fits_a_tablet_width(page: Page, _stub: StubServer) {
     page.set_viewport_size(Viewport {
         width: 600,
@@ -1005,6 +1002,7 @@ async fn check_every_action_control_fits_a_tablet_width(page: Page, _stub: StubS
                 const shown = Array.from(controls.childNodes);
                 const stop = document.createElement('button');
                 stop.id = 'stop-btn';
+                stop.dataset.autoplay = '';
                 stop.textContent = 'Stop';
                 controls.replaceChildren(stop);
                 const running = cutControls('Autoplay running');
@@ -1021,7 +1019,6 @@ async fn check_every_action_control_fits_a_tablet_width(page: Page, _stub: StubS
     );
 }
 
-/// The Save of the Game settings, as the engine renders it while a run holds the Game.
 async fn check_a_disabled_save_looks_disabled(page: Page, stub: StubServer) {
     stub.games_handle().set_run_held(Some(1));
     open_games_tab(&page).await;
@@ -1049,8 +1046,6 @@ async fn check_a_disabled_save_looks_disabled(page: Page, stub: StubServer) {
     );
 }
 
-/// At 1280×800 the Advanced section pushes the New Game form past the bottom of the
-/// dialog, so the action row must stay in view while the form scrolls.
 async fn check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_open(
     page: Page,
     _stub: StubServer,

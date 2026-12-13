@@ -84,7 +84,6 @@ pub enum OptionsResult {
     Unavailable { reason: String, raw: String },
 }
 
-/// The memory entries that the Swipe of a text save holds.
 #[derive(Debug, Clone, Copy)]
 enum SwipeMemory<'a> {
     /// The entries that the writer before the narrator call wrote.
@@ -148,7 +147,7 @@ impl AutoplayProgress {
 }
 
 enum Holder {
-    /// One Job holds the Game; it ends when the Job does.
+    /// Holds the Game for one plain Job, until that Job ends.
     Job(JobEntry),
     /// An Autoplay run holds the Game from its start to its end, also between two
     /// of its Jobs. `job` is the Job entry of the run's running Job.
@@ -288,9 +287,8 @@ impl Busy {
         )
     }
 
-    /// An Autoplay run writes the story by itself. The write ahead runs after the Job's text
-    /// is on screen, where an enabled control would only meet a busy refusal; the other steps
-    /// of a plain Job leave the player in control (autoplay.md 41.18).
+    /// The write ahead runs after the Job's text is on screen, where an enabled control
+    /// would only meet a busy refusal (autoplay.md 41.18).
     pub fn story_is_view_only(&self) -> bool {
         self.is_autoplay() || self.writes_ahead()
     }
@@ -572,7 +570,7 @@ impl GameWriter {
         })
     }
 
-    /// Not a Job: it only changes which Draft of the last request the panel shows.
+    /// A shown Draft changes without a Job, so the Game remains idle.
     pub fn show_draft(&self, game: GameId, message: u64, draft: u64) -> Result<(), NotAccepted> {
         self.hold(|holders, opener| {
             Self::require_idle(holders, game)?;
@@ -964,7 +962,7 @@ impl JobWriter {
         })
     }
 
-    /// The Draft answers the last request of the chat of `message`.
+    /// `message` names the story Message whose chat holds the request.
     pub fn save_draft(&self, message: u64, text: &str) -> Result<(), JobFailure> {
         self.hold(|_entry, opener| {
             Self::in_tx(opener, self.game, |tx| {

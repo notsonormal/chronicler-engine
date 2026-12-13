@@ -2,6 +2,7 @@
 
 pub mod browser;
 pub mod convergence;
+pub mod fake_model;
 pub mod html;
 pub mod htmx_settle;
 pub mod screen;
@@ -16,6 +17,8 @@ pub mod wait;
 pub use browser::*;
 #[allow(unused_imports)]
 pub use convergence::*;
+#[allow(unused_imports)]
+pub use fake_model::*;
 #[allow(unused_imports)]
 pub use html::*;
 #[allow(unused_imports)]
@@ -37,6 +40,5 @@ pub const TEST_PERSONA: &str = "test_player";
 pub const TEST_SEED_DIR: &str = "tests/data";
 pub const CONFIG_PATH: &str = "tests/test_config.json";
 
-/// The sentence the client shows before a Reset. It is pinned here, apart from the constant of
-/// the templates, so that a test fails when the sentence changes.
+/// Duplicated from the templates on purpose, so a test fails when the sentence changes.
 pub const RESET_CONFIRMATION: &str = "Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept.";

@@ -558,7 +558,7 @@ And the panel of A's Narration shows the request "Shorter"
 Given a Game whose last Narration has a chat with one request and its Draft
 When the client GET /screen?parts=rewrite-panel&rewrite_message=<the id of the Narration>
 Then the response status is 200
-And the template of rewrite-panel is #rewrite-panel
+And the template of rewrite-panel is .rewrite-body
 And it holds .rewrite-current with the text of the active Swipe of the Narration
 And it holds one .rewrite-request and one .rewrite-draft
 And it holds no request field #rewrite-request and no textarea

@@ -151,8 +151,9 @@ Every stub check and every tier-3 check ends with the convergence check
 closes. The check waits until the page is quiet. Then it compares each visible
 part with a fresh `GET /screen?parts=<name>`, and it fails with the part, the route
 and a short diff. It also checks that each part of a closed tab is empty, and
-that each part element has the attributes of the shell. The focus fallback
-and the lock of the entry in edit are the exceptions to the attribute check.
+that each part element has the attributes of the shell. Three things are exempt from the attribute check: the focus fallback, the
+story-log edit lock, and the Rewrite panel's `hidden` and
+`data-rewrite-message` attributes.
 
 The comparison drops what a load keeps or skips by design: the attributes that
 `data-keep` names, the htmx classes, and the story-log
@@ -208,8 +209,10 @@ tier-1 Job runs the real Quantifier and the real Options agent.
   `release()`. This is how a test makes a Game busy with a real Job
   (`tests/http/races.rs`).
 
-`MockBackend` is the lenient runtime provider that the browser tier and dev runs
-use.
+`MockBackend` is the lenient runtime provider that dev runs and most browser
+tests use. Browser tests that must hold a call, fail it, or script an exact
+Draft or Quantifier report wire `FakeModel` (`tests/test_utils/fake_model.rs`)
+as a Connection through `/connections/add`.
 
 ### 6 — Real-LLM tests
 

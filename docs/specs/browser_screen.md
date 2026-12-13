@@ -7,7 +7,7 @@ The dashboard shows one **screen**: the header, the failure banner and the visib
 | Section | Parts |
 |---|---|
 | none | `header`, `failure-banner` |
-| Game | `story-log`, `visual-sidebar`, `options-dock`, `send-control`, `autoplay-controls`, `status-display` |
+| Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `send-control`, `autoplay-controls`, `status-display` |
 | Settings | `settings` |
 | Prompt Presets | `prompt-presets` |
 | Worlds | `worlds` |
@@ -16,7 +16,7 @@ The dashboard shows one **screen**: the header, the failure banner and the visib
 
 The page asks `GET /changes` (`docs/specs/changes.md`) while it is visible. The answer holds the `server` and the `revision` of the engine. The page shows the **stamp** `<server>:<revision>` of its last good load in `<html data-revision>`, and the id of the Game that the load showed in `<html data-game>`.
 
-When the stamp of the answer differs from the stamp of the page, the page sends one `GET /screen?parts=<names>` (`docs/specs/screen.md`). It loads the header, the failure banner and the parts of the visible tab. A direct morph writes each part. The interval of the ask is `<html data-poll-ms>`. While an ask or a load is in flight, `<html>` has the attribute `data-screen-busy`.
+When the stamp of the answer differs from the stamp of the page, the page sends one `GET /screen?parts=<names>` (`docs/specs/screen.md`). It loads the header, the failure banner and the visible parts of the active tab. The `rewrite-panel` part is hidden while closed, so it is named only while open, with `rewrite_message`. A direct morph writes each part. The interval of the ask is `<html data-poll-ms>`. While an ask or a load is in flight, `<html>` has the attribute `data-screen-busy`.
 
 A tab's parts exist only while the tab is open. A tab change empties each part of the tab that closes and loads the tab that opens. No part holds a dialog form. A form that waits for a Save is in the edit dialog, outside every part. The story-log entry in edit is the one draft inside a part.
 
@@ -488,13 +488,14 @@ Then the Details of #notice stays open
 And the disclosure node in #notice is the node that showed before
 ```
 
-#### Scenario 44.45: Each form with typed input renders one slot, and no other element holds a slot
+#### Scenario 44.45: Each form with its own slot or report-slot panel renders one slot, and no other element holds a slot
 
 ```gherkin
 Given the stub renders each tab and each dialog opener
 When the client loads each tab and opens each dialog opener
 Then every form of the edit dialog, #command-form and #autoplay-form holds one error slot as a direct child
-And every error slot is a direct child of such a form, or the report container of #notice
+And every panel with data-report-slot holds, as a direct child, the one error slot that it names
+And every error slot is a direct child of such a form or panel, or the report container of #notice
 And every `.edit-actions` group of a story-log entry holds one error slot as a direct child, also while an entry is in edit
 And no other element holds an error slot
 ```

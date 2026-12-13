@@ -266,7 +266,7 @@ pub async fn inject_silent_narrator(port: u16) -> SilentModel {
     SilentModel { listener_task }
 }
 
-async fn add_connection(
+pub async fn add_connection(
     port: u16,
     name: &str,
     provider: &str,
@@ -306,7 +306,7 @@ async fn add_connection(
     })
 }
 
-async fn set_connection_role(port: u16, action: &str, id: &str) {
+pub async fn set_connection_role(port: u16, action: &str, id: &str) {
     let resp = reqwest::Client::new()
         .post(format!("http://127.0.0.1:{port}/connections/{action}"))
         .form(&[("connection_id", id)])

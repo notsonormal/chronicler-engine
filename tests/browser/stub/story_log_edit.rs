@@ -508,7 +508,7 @@ const CLICK_RETRY_AND_COUNT: &str = r#"(() => {
         });
     }
     const before = window.__retries;
-    const retry = document.querySelector('.log-entry.narration .swipe-controls .swipe-btn:last-child');
+    const retry = document.querySelector('.log-entry.narration .swipe-controls .swipe-btn[title="Retry"]');
     retry.click();
     return window.__retries - before;
 })()"#;
@@ -571,8 +571,6 @@ async fn check_edit_locks_entry_controls_and_cancel_restores_them(
     wait_until_hidden(&page, "#edit-textarea", Duration::from_millis(500)).await;
 }
 
-/// The Save control as the player sees it: whether it looks disabled, and the
-/// text its hover shows.
 async fn save_control_look(page: &playwright_rs::Page) -> (bool, String) {
     page.locator("[data-editing] .save-btn")
         .await

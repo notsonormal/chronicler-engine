@@ -760,10 +760,10 @@ body {
     background: var(--color-tint-red);
 }
 
-.action-area:has(#stop-btn) #command-form,
-.action-area:has(#stop-btn) #autoplay-form,
-.action-area:has(#stop-btn) #send-control,
-.action-area:has(#stop-btn) #autoplay-btn {
+.action-area:has(#stop-btn[data-autoplay]) #command-form,
+.action-area:has(#stop-btn[data-autoplay]) #autoplay-form,
+.action-area:has(#stop-btn[data-autoplay]) #send-control,
+.action-area:has(#stop-btn[data-autoplay]) #autoplay-btn {
     display: none;
 }
 
@@ -785,8 +785,15 @@ body {
     width: var(--autoplay-button-width);
 }
 
-.action-area:has(#stop-btn) #autoplay-controls {
+.action-area:has(#stop-btn[data-autoplay]) #autoplay-controls {
     width: var(--action-button-width);
+}
+
+/* During a Draft Job, Stop shows beside the disabled Autoplay button, so the part
+   holds two buttons. */
+.action-area:has(#stop-btn:not([data-autoplay])) #autoplay-controls {
+    width: calc(2 * var(--autoplay-button-width) + var(--spacing-sm));
+    gap: var(--spacing-sm);
 }
 
 /* Between an accepted send and the load that shows its Job, the parts still render
@@ -839,8 +846,8 @@ body {
 
 /* The input is gone while Stop shows, so the status can take the free space and
    hold "Autoplay: cycle 28/100 Generating narration…" on one line. */
-.action-area:has(#stop-btn) #status-display,
-.action-area:has(#stop-btn) #action-status {
+.action-area:has(#stop-btn[data-autoplay]) #status-display,
+.action-area:has(#stop-btn[data-autoplay]) #action-status {
     flex: 1 1 auto;
     width: auto;
 }
@@ -1969,6 +1976,342 @@ input[type="checkbox"]:focus {
     background: inherit;
 }
 
+/* The Rewrite panel takes the place of the picture sidebar, and the story log and the
+   panel share the width of the Game tab in half. A basis of 50% on the border box
+   splits the width alike although the story log has the wider padding. */
+.main-container:has(> #rewrite-panel:not([hidden])) > .visual-sidebar {
+    display: none;
+}
+
+.main-container:has(> #rewrite-panel:not([hidden])) > .story-log {
+    flex: 0 0 50%;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.rewrite-panel {
+    flex: 0 0 50%;
+    box-sizing: border-box;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-bg-tertiary);
+    border: 1px solid var(--color-border);
+    border-left: none;
+    overflow: hidden;
+}
+
+.rewrite-panel[hidden] {
+    display: none;
+}
+
+.rewrite-header {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.rewrite-title {
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: 600;
+    color: var(--color-accent-green-bright);
+}
+
+.rewrite-close {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text-muted);
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.rewrite-close:hover {
+    border-color: var(--color-accent-cyan);
+    color: var(--color-accent-cyan);
+}
+
+.rewrite-refusal {
+    margin: var(--spacing-sm) var(--spacing-md) 0;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border: 1px solid var(--color-accent-orange);
+    border-radius: 4px;
+    background: var(--color-tint-orange);
+    color: var(--color-accent-orange);
+    font-size: var(--font-size-small);
+}
+
+.rewrite-part {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--spacing-md);
+}
+
+.rewrite-current {
+    padding: var(--spacing-sm) var(--spacing-md);
+    border: 1px dashed var(--color-border);
+    border-radius: 8px;
+    color: var(--color-text-muted);
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+
+.rewrite-current::before {
+    content: "Current text";
+    display: block;
+    margin-bottom: var(--spacing-xs);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.rewrite-chat {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.rewrite-turn {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-md);
+}
+
+.rewrite-request {
+    align-self: flex-end;
+    max-width: 85%;
+    padding: var(--spacing-sm) 14px;
+    background: var(--color-log-input);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    border-bottom-right-radius: 4px;
+    white-space: pre-wrap;
+}
+
+.rewrite-draft {
+    align-self: flex-start;
+    max-width: 92%;
+    padding: 10px 14px;
+    background: var(--color-log-narration);
+    border-radius: 12px;
+    border-bottom-left-radius: 4px;
+    border-left: 3px solid transparent;
+}
+
+.rewrite-draft.rewrite-used {
+    border-left-color: var(--color-accent-green-bright);
+}
+
+.rewrite-draft-text,
+.rewrite-changes {
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+
+/* The swap keys off the toggle's `aria-pressed`, which a load keeps. */
+.rewrite-changes,
+.rewrite-draft:has(.rewrite-diff-toggle[aria-pressed="true"]) .rewrite-draft-text {
+    display: none;
+}
+
+.rewrite-draft:has(.rewrite-diff-toggle[aria-pressed="true"]) .rewrite-changes {
+    display: block;
+}
+
+.rewrite-changes del {
+    color: var(--color-accent-pink);
+    background: var(--color-tint-red);
+    text-decoration: line-through;
+    border-radius: 2px;
+}
+
+.rewrite-changes ins {
+    color: var(--color-accent-green-bright);
+    background: color-mix(in srgb, var(--color-accent-green-bright) 12%, transparent);
+    text-decoration: none;
+    border-radius: 2px;
+}
+
+.rewrite-draft-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+    padding-top: var(--spacing-sm);
+    border-top: 1px solid var(--color-border);
+}
+
+.rewrite-arrows {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rewrite-draft-counter {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.rewrite-diff-toggle,
+.rewrite-draft-arrow,
+.rewrite-use,
+.rewrite-try-again {
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text-muted);
+    font-family: inherit;
+    font-size: var(--font-size-small);
+    padding: 2px var(--spacing-sm);
+    cursor: pointer;
+    transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+}
+
+.rewrite-draft-arrow {
+    min-width: 24px;
+}
+
+.rewrite-diff-toggle[aria-pressed="true"] {
+    background: var(--color-tint-cyan-strong);
+    border-color: var(--color-accent-cyan);
+    color: var(--color-accent-cyan);
+}
+
+.rewrite-use {
+    margin-left: auto;
+    border-color: var(--color-accent-ok);
+    color: var(--color-accent-ok);
+}
+
+.rewrite-used-label {
+    margin-left: auto;
+    font-size: var(--font-size-small);
+    color: var(--color-accent-green-bright);
+}
+
+.rewrite-used-label::before {
+    content: "✓ ";
+}
+
+:is(.rewrite-diff-toggle, .rewrite-draft-arrow, .rewrite-use, .rewrite-try-again):hover:not(:disabled) {
+    border-color: var(--color-accent-cyan);
+    color: var(--color-accent-cyan);
+}
+
+:is(.rewrite-draft-arrow, .rewrite-use, .rewrite-try-again):disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.rewrite-pending,
+.rewrite-failed {
+    align-self: flex-start;
+    font-size: var(--font-size-small);
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: 4px;
+}
+
+.rewrite-pending {
+    color: var(--color-accent-cyan);
+    font-style: italic;
+}
+
+.rewrite-failed {
+    color: var(--color-accent-red);
+    background: var(--color-tint-red);
+}
+
+.rewrite-gone {
+    color: var(--color-text-muted);
+    font-style: italic;
+}
+
+/* A gone Message has nothing to ask for, so the panel shows only the gone line. */
+.rewrite-panel:has(.rewrite-gone) :is(.rewrite-composer, .rewrite-refusal) {
+    display: none;
+}
+
+.rewrite-composer {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    border-top: 1px solid var(--color-border);
+}
+
+#rewrite-request {
+    flex: 1;
+    min-width: 0;
+    resize: vertical;
+    max-height: 30vh;
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-button-border);
+    border-radius: 4px;
+    color: var(--color-text-primary);
+    padding: var(--spacing-sm) var(--spacing-sm);
+    font-family: inherit;
+    font-size: var(--font-size-base);
+    line-height: 1.5;
+    outline: none;
+}
+
+#rewrite-request:focus {
+    border-color: var(--color-accent-ok);
+    box-shadow: var(--shadow-focus-ring);
+}
+
+#rewrite-request[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#rewrite-send {
+    width: var(--input-height);
+    height: var(--input-height);
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(180deg, var(--color-button-send-start) 0%, var(--color-button-send-end) 100%);
+    border: 1px solid var(--color-accent-ok);
+    border-radius: 4px;
+    color: var(--color-accent-ok);
+    cursor: pointer;
+}
+
+#rewrite-send .icon {
+    width: 16px;
+    height: 16px;
+}
+
+#rewrite-send[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.action-btn.rewrite-btn {
+    width: auto;
+    gap: 4px;
+    padding: 0 var(--spacing-sm);
+    border-color: var(--color-accent-cyan);
+    color: var(--color-accent-cyan);
+    font-family: inherit;
+    font-size: var(--font-size-small);
+}
+
 @media (max-width: 768px) {
     .main-container {
         flex-direction: column;
@@ -1985,6 +2328,17 @@ input[type="checkbox"]:focus {
 
     .visual-sidebar {
         height: 40%;
+        border-left: 1px solid var(--color-border);
+    }
+
+    .main-container:has(> #rewrite-panel:not([hidden])) > .story-log,
+    .rewrite-panel {
+        width: 100%;
+        flex: 1 1 0;
+        min-height: 0;
+    }
+
+    .rewrite-panel {
         border-left: 1px solid var(--color-border);
     }
 }

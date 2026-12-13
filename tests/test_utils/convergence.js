@@ -139,9 +139,11 @@ async ({ timeoutMs }) => {
     );
   }
 
-  // A script sets these on the part element (the focus fallback of a load, the lock of the
+  // A script sets these on a part element (the focus fallback of a load, the lock of the
   // Edit controls), so the shell does not carry them.
   const SCRIPT_ATTRIBUTES = ["tabindex", "data-editing-entry"];
+  // The Rewrite panel script toggles these on the rewrite-panel part alone.
+  const REWRITE_PANEL_SCRIPT_ATTRIBUTES = ["hidden", "data-rewrite-message"];
 
   function diffPartElement(part, shellPart) {
     const expected = new Map(comparableAttributes(shellPart));
@@ -149,6 +151,12 @@ async ({ timeoutMs }) => {
     for (const name of SCRIPT_ATTRIBUTES) {
       live.delete(name);
       expected.delete(name);
+    }
+    if (partName(part) === "rewrite-panel") {
+      for (const name of REWRITE_PANEL_SCRIPT_ATTRIBUTES) {
+        live.delete(name);
+        expected.delete(name);
+      }
     }
     const editing = part.querySelector("[data-editing]") !== null;
     const locked = part.hasAttribute("data-editing-entry");

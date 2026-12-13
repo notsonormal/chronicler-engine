@@ -587,8 +587,10 @@ fn assert_buttons_send_through_htmx(fragment: &str) {
         .collect();
     assert!(!buttons.is_empty(), "the fragment renders buttons");
     for tag in buttons {
+        // The Rewrite control opens the panel, and the screen load fetches its chat.
         let sends_nothing = tag.contains(r#"onclick="showEditForm("#)
             || tag.contains(r#"onclick="cancelEdit()""#)
+            || tag.contains(r#"onclick="openRewrite("#)
             || tag.contains("disabled");
         assert!(
             tag.contains("hx-post=") || sends_nothing,

@@ -40,7 +40,7 @@ async fn test_the_panel_part_renders_the_chat_of_the_last_message() {
     assert_eq!(templates.len(), 1, "{body}");
     let (name, panel) = &templates[0];
     assert_eq!(name, "rewrite-panel");
-    assert!(panel.starts_with("<div id=\"rewrite-panel\""), "{panel}");
+    assert!(panel.starts_with("<div class=\"rewrite-body\""), "{panel}");
     assert!(
         panel.contains(&format!("<div class=\"rewrite-current\">{NARRATION}</div>")),
         "{panel}"

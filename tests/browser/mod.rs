@@ -7,5 +7,6 @@ mod dashboard;
 mod games;
 mod options;
 mod prompt_presets;
+mod rewrite;
 mod stub;
 mod worlds;
