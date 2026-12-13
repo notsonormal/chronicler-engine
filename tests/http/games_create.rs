@@ -258,3 +258,17 @@ async fn test_a_create_with_incomplete_or_rejected_settings_answers_400_and_make
     assert_eq!(active_game_of(&state), previous);
     assert_eq!(game_count(&state), games_before, "no Game was made");
 }
+
+// [docs/specs/games.md] SCENARIO: 17.10
+#[tokio::test]
+async fn test_an_empty_create_form_answers_400_and_makes_no_game() {
+    let (app, state, _storage) = app_with_script(ScriptedModel::new());
+    let previous = active_game_of(&state);
+    let games_before = game_count(&state);
+
+    let response = post_form(&app, "/games", "").await;
+    assert_refused(response, "The Game settings are incomplete").await;
+
+    assert_eq!(active_game_of(&state), previous);
+    assert_eq!(game_count(&state), games_before, "no Game was made");
+}

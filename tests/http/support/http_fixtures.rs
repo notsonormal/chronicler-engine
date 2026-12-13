@@ -6,26 +6,38 @@ use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::character::PersonaCard;
 use chronicler_engine::domain::model::dock::DockRecord;
 use chronicler_engine::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
-use chronicler_engine::domain::model::message::{Maker, Message, Swipe, SwipeAt};
+use chronicler_engine::domain::model::message::{Maker, Message, Swipe};
 use chronicler_engine::domain::model::state::message_types::{MessageKind, MessageType};
 use chronicler_engine::domain::model::state::swipe_state::SwipeState;
 use chronicler_engine::domain::model::map::MapDef;
+use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::llm_backend::LlmBackendType;
 use chronicler_engine::domain::model::settings::{
     LlmConnection, NarrativePerspective, NarrativeTense, NarratorMode,
 };
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
-    active_game_of, empty_sqlite_storage, test_connection, tx_token, TestMap, TestPersona,
-    TestPromptPreset, TestWorld,
+    active_game_of, empty_sqlite_storage, test_connection, tx_token, TestCharacter, TestData,
+    TestDataBuilder, TestMap, TestPersona, TestPromptPreset, TestWorld,
 };
 
-use crate::support::http_requests::post_form;
+use crate::support::http_requests::{assert_answers_nothing, post_form};
 
 pub fn mock_connection(id: &str, model: &str) -> LlmConnection {
     LlmConnection {
         model: model.into(),
         ..test_connection(id, LlmBackendType::Mock)
+    }
+}
+
+/// An OpenCode Go Connection with no API key at an address of its own, so no environment
+/// variable gives it a key and it fails before any call.
+pub fn keyless_connection(id: &str, name: &str) -> LlmConnection {
+    LlmConnection {
+        name: name.into(),
+        model: "keyless-model".into(),
+        base_url: Some("http://127.0.0.1:9/v1".into()),
+        ..test_connection(id, LlmBackendType::OpenCodeGo)
     }
 }
 
@@ -80,7 +92,6 @@ pub fn story_of(state: &AppState) -> Vec<Message> {
     story_of_game(state, active_game_of(state))
 }
 
-/// The create makes the new Game the active Game.
 pub async fn create_game_from(
     app: &axum::Router,
     state: &AppState,
@@ -216,8 +227,6 @@ pub fn create_game_body(
     format!("{choice}&{}", game_settings_fields(settings))
 }
 
-/// The New Game form sent as it opens for the World: no Display name and the World's Game
-/// settings.
 pub async fn post_create_game(
     app: &axum::Router,
     state: &AppState,
@@ -233,8 +242,6 @@ pub async fn post_create_game(
     .await
 }
 
-/// The Save of the Game settings that changes only the Display name: the form
-/// carries the stored Game settings of the Game unchanged.
 pub fn rename_body(state: &AppState, game_id: u64, display_name: &str) -> String {
     let game = state
         .game_catalogue
@@ -272,9 +279,8 @@ pub fn seed_offered_set(state: &AppState, options: &[&str]) {
         .expect("the offered set should persist");
 }
 
-/// Pads the story with `count` Narration Messages, each with one Swipe that holds
-/// the current state. They carry no Input and hold the same room, so a test that
-/// needs a long story reads padding and not a turned scene.
+/// Padding, not a turned scene: no Input, the same room, and one Swipe holding the
+/// current state.
 pub fn append_narrations(
     storage: &Storage,
     game: GameId,
@@ -292,27 +298,15 @@ pub fn append_narrations(
             for index in 0..count {
                 let narration = text(index);
                 let swipe = Swipe::new(narration, Maker::Narrator, state.clone());
-                let message = Message::new(
-                    MessageType::Narration,
-                    MessageKind::Narration,
-                    swipe.clone(),
-                );
-                let id = tx.insert_message(&message)?;
-                tx.insert_swipe(
-                    SwipeAt {
-                        message: id,
-                        swipe: 0,
-                    },
-                    &swipe,
-                )?;
+                let message = Message::new(MessageType::Narration, MessageKind::Narration, swipe);
+                tx.insert_message_with_swipes(&message)?;
             }
             Ok(())
         })
         .expect("the seeded story should persist");
 }
 
-/// Rewrites the Swipe state that the next generation starts from, so a test can
-/// present a broken record that no client request writes.
+/// Presents a broken record that no client request writes.
 pub fn corrupt_start_state(storage: &Storage, game: GameId, edit: impl FnOnce(&mut SwipeState)) {
     let tail = storage
         .stories()
@@ -335,4 +329,52 @@ pub fn break_start_room(storage: &Storage, game: GameId, room: &str) {
     corrupt_start_state(storage, game, |state| {
         state.movement.current_room_id = room.to_string();
     });
+}
+
+const FIRST_TEXT: &str = "Carla greets {{user}} at the gates.";
+const SECOND_TEXT: &str = "Giles leads {{user}} into the hall.";
+
+/// Two Scenarios that start in different Rooms with different Characters, so a test can name
+/// the Scenario its opening shows.
+pub fn two_scenario_data(default_scenario_id: Option<&str>) -> TestData {
+    let world = WorldCard {
+        scenarios: vec![
+            StartingScenario {
+                id: "gates".to_string(),
+                name: "At the gates".to_string(),
+                description: "Carla meets the Persona at the gates".to_string(),
+                starting_room_id: "room_1".to_string(),
+                text: FIRST_TEXT.to_string(),
+                characters_present: vec!["carla".to_string()],
+            },
+            StartingScenario {
+                id: "hall".to_string(),
+                name: "In the hall".to_string(),
+                description: "Giles meets the Persona in the hall".to_string(),
+                starting_room_id: "room2".to_string(),
+                text: SECOND_TEXT.to_string(),
+                characters_present: vec!["giles".to_string()],
+            },
+        ],
+        default_scenario_id: default_scenario_id.map(str::to_string),
+        ..TestWorld::minimal()
+    };
+    TestDataBuilder::default_test()
+        .world(world)
+        .map(TestMap::two_rooms("room_1", "room2"))
+        .characters(vec![
+            TestCharacter::named("carla", "Carla"),
+            TestCharacter::named("giles", "Giles"),
+        ])
+        .build()
+}
+
+pub async fn create_game_in(app: &axum::Router, state: &AppState) -> u64 {
+    let previous = active_game_of(state);
+    let response = post_create_game(app, state, "test", "test_player").await;
+    assert_answers_nothing(response).await;
+    assert_ne!(active_game_of(state), previous, "the new Game is active");
+    let opening = story_of(state);
+    assert_eq!(opening.len(), 1, "a new Game holds its opening Message");
+    opening[0].id
 }

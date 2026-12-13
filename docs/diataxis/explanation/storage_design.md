@@ -9,11 +9,15 @@ title: Storage and Bootstrap Design
 
 A `Storage` holds no Game, so each caller names the Game it reads or writes. A Job therefore cannot write to a Game that a switch made active while the Job ran.
 
-## Change counters in the storage layer
+## The change revision in the storage layer
 
-Every save of data passes the one wrapper that dispatches a `Storage` method, or the commit of a transaction. The change counters rise at those two points. So the LLM message recorder, Settings, prompt presets and Worlds raise their numbers with no code of their own. Two exhaustive maps name the kinds of each call and each write. So a new save path that forgets its kinds fails the build. It does not leave a part of the screen stale.
+Every save of data passes the one wrapper that dispatches a `Storage` method, or the commit of a transaction. The revision rises at those two points. So the LLM message recorder, Settings, prompt presets and Worlds raise it with no code of their own. One exhaustive map says which `StorageCall` writes. So the build stops a new call that does not say whether it writes, before the screen can go stale.
 
-The numbers are counters, not dates, so they do not depend on the system clock. The application layer holds no counter port, because the storage adapter may not depend on the application layer.
+The revision is a counter, not a date, so it does not depend on the system clock. The revision lives in the storage adapter, because the storage adapter may not depend on the application layer.
+
+## One base schema and few migration steps
+
+An engine update can discard the saved Games, so an upgrade path from each old version earns nothing. A squash therefore folds the migration steps into the base schema. Checking the version at open turns an old database into one clear startup error instead of late SQL failures.
 
 ## The database as the sole source of truth at runtime
 

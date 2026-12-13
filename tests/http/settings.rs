@@ -4,7 +4,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::util::ServiceExt;
 
-use chronicler_engine::adapters::driven::storage::{Storage, StorageCall, TestOverride};
+use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driven::llm::providers::MockBackend;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
@@ -15,12 +15,11 @@ use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
 use chronicler_engine::test_support::{assert_answers_nothing, body_text};
 use chronicler_engine::test_support::fixtures::llm_message;
 use chronicler_engine::test_support::empty_sqlite_storage;
-use chronicler_engine::test_support::{TestMap, TestPersona, TestWorld, seed_default_preset};
 use chronicler_engine::TestAppBuilder;
 
 use crate::SettingsTestGuard;
-use crate::support::app_wiring::{app_with_production_graph, app_with_production_graph_over};
-use crate::support::http_fixtures::{mock_connection, post_create_game};
+use crate::support::app_wiring::{app_with_production_graph, production_graph_with_a_game};
+use crate::support::http_fixtures::{keyless_connection, mock_connection};
 use crate::support::http_requests::{fetch_part, post_action, post_form, wait_settled};
 use crate::test_utils::card_html_slice;
 
@@ -104,7 +103,6 @@ async fn test_settings_panel_renders_the_sub_tabs_and_role_rows() {
     );
     assert!(body.contains(r#"id="text-check-card""#));
     assert!(body.contains(r#"id="check_mode""#));
-    assert!(body.contains(r#"name="enable_auto_check""#));
     assert!(
         body.contains(
             r#"class="text-check-status saved-flag" id="text-check-status" data-keep="data-saved""#
@@ -208,16 +206,11 @@ async fn test_connection_forms_answer_dialog_fragments() {
 
 // [docs/specs/settings.md] SCENARIO: 20.12
 #[tokio::test]
-async fn test_text_check_autosave_stores_mode_and_check_before_sending() {
+async fn test_text_check_autosave_stores_the_mode() {
     let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
-    let response = post_form(
-        &app,
-        "/settings/text-check",
-        "check_mode=spell&enable_auto_check=true",
-    )
-    .await;
+    let response = post_form(&app, "/settings/text-check", "check_mode=spell").await;
 
     assert_answers_nothing(response).await;
 
@@ -225,49 +218,6 @@ async fn test_text_check_autosave_stores_mode_and_check_before_sending() {
     assert!(
         panel.contains(r#"<option value="spell" selected>"#),
         "the stored mode must render selected: {panel}"
-    );
-    assert!(
-        panel.contains(r#"name="enable_auto_check" value="true" checked"#),
-        "the stored check-before-sending must render checked: {panel}"
-    );
-}
-
-// [docs/specs/settings.md] SCENARIO: 20.13
-#[tokio::test]
-async fn test_text_check_disabled_clears_check_before_sending() {
-    let _guard = SettingsTestGuard::new();
-    let app = TestAppBuilder::default_app();
-
-    let response = post_form(
-        &app,
-        "/settings/text-check",
-        "check_mode=disabled&enable_auto_check=true",
-    )
-    .await;
-    assert_eq!(response.status(), StatusCode::OK);
-
-    let panel = fetch_part(&app, "settings").await;
-    assert!(
-        panel.contains(r#"<option value="disabled" selected>"#),
-        "the stored mode must render Disabled selected: {panel}"
-    );
-    assert!(
-        !panel.contains(r#"name="enable_auto_check" value="true" checked"#),
-        "a Disabled mode must clear check-before-sending: {panel}"
-    );
-
-    let start = panel
-        .find(r#"name="enable_auto_check""#)
-        .expect("the check box must render");
-    let end = start + panel[start..].find('>').unwrap_or(0);
-    let tag = &panel[start..end];
-    assert!(
-        tag.contains("disabled"),
-        "the check box must be disabled: {tag}"
-    );
-    assert!(
-        !tag.contains("checked"),
-        "the check box must be cleared: {tag}"
     );
 }
 
@@ -281,12 +231,7 @@ async fn test_failed_text_check_save_answers_non_2xx_and_swaps_no_card() {
     ));
     let app = TestAppBuilder::default_test().storage(storage).build();
 
-    let response = post_form(
-        &app,
-        "/settings/text-check",
-        "check_mode=spell&enable_auto_check=true",
-    )
-    .await;
+    let response = post_form(&app, "/settings/text-check", "check_mode=spell").await;
 
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let body = body_text(response).await;
@@ -589,6 +534,63 @@ async fn test_role_rows_show_each_roles_health() {
         "a later success must report Healthy: {body}"
     );
     assert!(!body.contains("subtab-degraded-marker"));
+}
+
+// [docs/specs/settings.md] SCENARIO: 20.78
+#[tokio::test]
+async fn test_the_panel_warns_about_a_slot_connection_with_no_api_key() {
+    let _guard = SettingsTestGuard::new();
+    let settings = AppSettings {
+        connections: vec![
+            keyless_connection("keyless-go", "Keyless Go"),
+            mock_connection("mock-conn", "mock-model"),
+        ],
+        narration_connection_id: "keyless-go".into(),
+        quantifier_connection_id: "mock-conn".into(),
+        ..AppSettings::default()
+    };
+    let (app, _state, _storage) = app_with_production_graph(settings);
+
+    let body = fetch_part(&app, "settings").await;
+    let warnings: Vec<&str> = body
+        .split(r#"<p class="settings-key-warning">"#)
+        .skip(1)
+        .map(|rest| rest.split("</p>").next().unwrap_or(rest))
+        .collect();
+    assert_eq!(
+        warnings.len(),
+        1,
+        "one keyless Connection, one warning: {body}"
+    );
+    assert!(
+        warnings[0].contains("Keyless Go")
+            && warnings[0].contains("set one on the connection in Settings"),
+        "the warning names the Connection and where to set its key: {}",
+        warnings[0]
+    );
+    assert!(
+        card_html_slice(&body, "connection-row", r#"id="connection-keyless-go""#)
+            .is_some_and(|row| row.contains("No API key")),
+        "the keyless Connection's row carries the badge: {body}"
+    );
+    assert!(
+        card_html_slice(&body, "connection-row", r#"id="connection-mock-conn""#)
+            .is_some_and(|row| !row.contains("No API key")),
+        "the Mock Connection needs no key: {body}"
+    );
+
+    let saved = post_form(
+        &app,
+        "/connections/keyless-go/edit",
+        "conn_name=Keyless+Go&conn_provider=opencode-go&conn_model=keyless-model&conn_api_key=sk-typed&conn_base_url=http%3A%2F%2F127.0.0.1%3A9%2Fv1",
+    )
+    .await;
+    assert_eq!(saved.status(), StatusCode::OK, "the key should save");
+    let body = fetch_part(&app, "settings").await;
+    assert!(
+        !body.contains("settings-key-warning") && !body.contains("No API key"),
+        "a Connection with a key needs no warning: {body}"
+    );
 }
 
 // [docs/specs/settings.md] SCENARIO: 20.9
@@ -1066,19 +1068,6 @@ async fn test_form_connection_test_uses_the_typed_values_before_save() {
     assert_eq!(stored.connections[0].id, "saved-conn");
 }
 
-fn storage_with_a_world_a_persona_and_presets() -> Arc<Storage> {
-    let storage = Arc::new(empty_sqlite_storage());
-    storage
-        .seed_world(&TestWorld::minimal(), &TestMap::single_room("start"))
-        .expect("the World seeds");
-    let persona = TestPersona::standard();
-    storage
-        .seed_persona(&persona.key, &persona)
-        .expect("the Persona seeds");
-    seed_default_preset(&storage);
-    storage
-}
-
 /// Each Connection has its own model name, so the recorded model names the Connection that
 /// served the call.
 fn slot_settings(options: Option<&str>, impersonate: Option<&str>) -> AppSettings {
@@ -1093,12 +1082,6 @@ fn slot_settings(options: Option<&str>, impersonate: Option<&str>) -> AppSetting
         impersonate_connection_id: impersonate.map(str::to_string),
         ..AppSettings::default()
     }
-}
-
-async fn create_the_game(app: &axum::Router, state: &AppState) {
-    let created = post_create_game(app, state, "test", "hero").await;
-    assert!(created.status().is_success(), "the Game should be created");
-    assert!(wait_settled(state, 2000).await, "the create should settle");
 }
 
 fn recorded_model_of(state: &AppState, agent_name: &str) -> String {
@@ -1116,10 +1099,7 @@ fn recorded_model_of(state: &AppState, agent_name: &str) -> String {
 #[tokio::test]
 async fn test_options_connection_slot_decides_the_options_call_model() {
     let _guard = SettingsTestGuard::new();
-    let storage = storage_with_a_world_a_persona_and_presets();
-    let (app, state, _storage) =
-        app_with_production_graph_over(storage, slot_settings(Some("slot-conn"), None));
-    create_the_game(&app, &state).await;
+    let (app, state) = production_graph_with_a_game(slot_settings(Some("slot-conn"), None)).await;
 
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "the Action should settle");
@@ -1137,10 +1117,7 @@ async fn test_options_connection_slot_decides_the_options_call_model() {
 #[tokio::test]
 async fn test_impersonate_connection_slot_decides_the_impersonate_call_model() {
     let _guard = SettingsTestGuard::new();
-    let storage = storage_with_a_world_a_persona_and_presets();
-    let (app, state, _storage) =
-        app_with_production_graph_over(storage, slot_settings(None, Some("slot-conn")));
-    create_the_game(&app, &state).await;
+    let (app, state) = production_graph_with_a_game(slot_settings(None, Some("slot-conn"))).await;
 
     assert!(
         post_action(&app, "/impersonate hello")

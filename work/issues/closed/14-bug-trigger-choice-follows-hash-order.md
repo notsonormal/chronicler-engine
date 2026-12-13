@@ -1,6 +1,6 @@
 # The Trigger that fires follows the hash order of the Characters
 
-Source: ticket 03 of the state-machine map, the apply ticket of the server Game state ([dispositions](../../wayfinder-maps/state-machines-next/assets/03-dispositions.md), row B3; scan 2 question 9)
+Source: ticket 03 of the state-machine map, the apply ticket of the server Game state ([dispositions](../../_closed/state-machines-next/assets/03-dispositions.md), row B3; scan 2 question 9)
 
 ## The defect
 

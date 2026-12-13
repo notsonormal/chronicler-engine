@@ -51,12 +51,12 @@ A mutant is one small change to the code, such as `<` to `<=`, or a function bod
 - **The retry condition of the Quantifier** (`quantifier/utils/orchestration.rs:129`, `:139`, 4 missed mutants). The loop ends at the same place for each comparison, so the condition is redundant, not wrong. Changes 15 and 17 of ticket 06 (D20, D25) rewrite this loop.
 - **The write of `currently_meeting`** (`game_rules.rs:116`, 1 missed mutant). Change 8 of ticket 02 deletes the field.
 - **Three single boundaries:** `Lt` in `Encounters::check_condition` (`trigger.rs:98`), one `>` in `HistoryCut::of` (`history_cut.rs:38`), and the Low-reading retry above. The owner accepted the four points of this ticket, and these were not among them. They are small: add them only if the test of a neighbour row makes it one more line.
-- A second mutation run. It takes about 35 s for each mutant with the build slot. `work/wayfinder-maps/unclebob-quality-tools/` owns that plan.
+- A second mutation run. It takes about 35 s for each mutant with the build slot. `work/_closed/unclebob-quality-tools/` owns that plan.
 
 ## What already exists
 
 - The lists of the run: `~/.local/share/chronicler-evidence/fable-audit/evidence/mutants/<part>/mutants.out/missed.txt` (on the machine of the audit only). The command to repeat it: `~/.local/share/chronicler-evidence/fable-audit/evidence/mutants/run_shards.sh`.
-- `work/wayfinder-maps/unclebob-quality-tools/assets/03-mutation-engines.md`: the method and its rules.
+- `work/_closed/unclebob-quality-tools/assets/03-mutation-engines.md`: the method and its rules.
 
 ## Comments
 

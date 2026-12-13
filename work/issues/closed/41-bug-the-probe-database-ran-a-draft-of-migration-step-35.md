@@ -4,7 +4,7 @@ Source: the ambition audit of 2026-11-28, track 04 (a side finding of its databa
 
 ## The defect
 
-The probe database `target/ui-investigator/debug/chronicler_3001.db` has `user_version` 35 and a `scene_entries` table, and no `memory_entries` table (known, read on 2026-11-29). Step 35 of the migrations now creates `memory_entries` (`src/adapters/driven/storage/utils/plumbing.rs:75`). No commit ever created `scene_entries` in the migration code. The name appears only in the plan of [long-term memory ticket 17](../../wayfinder-maps/long-term-memory-and-state/issues/17-build-scene-entries.md) (commit `0aefa79a`). So a probe server ran an uncommitted draft of step 35, and the database now reads as migrated (inferred).
+The probe database `target/ui-investigator/debug/chronicler_3001.db` has `user_version` 35 and a `scene_entries` table, and no `memory_entries` table (known, read on 2026-11-29). Step 35 of the migrations now creates `memory_entries` (`src/adapters/driven/storage/utils/plumbing.rs:75`). No commit ever created `scene_entries` in the migration code. The name appears only in the plan of [long-term memory ticket 17](../../_closed/long-term-memory-and-state/issues/17-build-scene-entries.md) (commit `0aefa79a`). So a probe server ran an uncommitted draft of step 35, and the database now reads as migrated (inferred).
 
 The migration runner trusts `user_version`, so step 35 never runs again on this database. The database file was last changed on 2026-11-22 at 18:59. Ticket 17's code landed at 23:47 the same day (`0aefa79a`). The track 04 report says that two branches used the same step number. No commit supports that, so the draft is the more likely cause (inferred).
 

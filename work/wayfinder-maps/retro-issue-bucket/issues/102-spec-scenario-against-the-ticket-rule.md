@@ -10,7 +10,7 @@ A ticket can decide a rule that makes an existing spec scenario wrong. The imple
 
 ## Context
 
-Source: `/retro` 2026-11-02, the coordinator session of layout-trials ticket 15 ([Try the history in the ME format](../../layout-trials/issues/15-history-in-me-format.md)). Build session `f9547a3c`, Spec review session `30effee5`, Standards review session `2eafa64c`.
+Source: `/retro` 2026-11-02, the coordinator session of layout-trials ticket 15 ([Try the history in the ME format](../../../_closed/layout-trials/issues/15-history-in-me-format.md)). Build session `f9547a3c`, Spec review session `30effee5`, Standards review session `2eafa64c`.
 
 - **known** The ticket's owner rule D4 names three cases in which an LLM message does not record what was sent. One case is "A failed call stores an empty `raw_request_json`". D8 puts the repair in the ticket.
 - **known** Spec Scenario 33.1 (`docs/specs/llm_messages.md`) said: "the record of that entry carries the failure text and no Raw JSON section".
@@ -27,7 +27,7 @@ Source: `/retro` 2026-11-02, the coordinator session of layout-trials ticket 15 
 
 ## More evidence (2026-11-23)
 
-Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the cause of a refused answer](../../long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). Coordinator session `01a205a9`, build `9865e974`, Spec review `01031e86`, fixes `dfc4c3cd`. A second shape of the same gap: here the scenario was silent, not contradicted.
+Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the cause of a refused answer](../../../_closed/long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). Coordinator session `01a205a9`, build `9865e974`, Spec review `01031e86`, fixes `dfc4c3cd`. A second shape of the same gap: here the scenario was silent, not contradicted.
 
 - **known** The build made a Quantifier or Options answer that is refused on both tries a failed call, so the role shows Degraded and the failure banner names it. Scenarios 2.5 (`docs/specs/actions.md`) and 24.5 (`docs/specs/options.md`) already script two unreadable answers, but asserted no banner. Their tests (`tests/http/actions.rs:504,517`, `tests/http/options.rs:222`) stayed green.
 - **known** The build agent reported the change under "Two changes a person can see" and wrote "No test broke on this". It edited no spec. Its brief (step 3) asked for "specs that state retry or record behaviour", which is narrower than `docs/AGENTS.md:39` ("A behaviour change edits its spec and its test"). The session has no read of `docs/AGENTS.md`.

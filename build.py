@@ -394,8 +394,9 @@ REGISTRY: dict[str, StepSpec] = {
             "Validating work-record links...",
             "python scripts/validate_work_records.py",
             help=(
-                "Check that the relative links of the live work records under work/ resolve,"
-                " and that the backticked work/ paths of AGENTS.md, docs/ and the skills exist."
+                "Check the links and field rules of the live work records under work/, the Status of"
+                " the closed maps, and the links and backticked work/ paths of the root docs, docs/"
+                " and the skills."
             ),
         ),
         StepSpec(

@@ -280,3 +280,26 @@ async fn test_no_image_line_of_the_author_reaches_a_prompt() {
         assert_no_image_line(&record.raw_request_json, "the record of an LLM message");
     }
 }
+
+// [docs/specs/story_log.md] SCENARIO: 8.25
+#[tokio::test]
+async fn test_a_narration_shows_a_link_only_to_a_web_address() {
+    let model = Arc::new(ScriptedModel::new().turn(
+        "The clerk points. [Open the ledger](javascript:alert(document.domain)) \
+         or [read the notice](https://example.com/notice).",
+    ));
+    let (app, state, _storage) =
+        app_with_data_and_script(world_data(DESCRIPTION, &[]), Arc::clone(&model));
+
+    act(&app, &state, "look").await;
+
+    let story_log = shown_story_log(&app).await;
+    assert!(
+        story_log.contains("Open the ledger") && !story_log.contains("javascript:"),
+        "a link to a script shows only its words: {story_log}"
+    );
+    assert!(
+        story_log.contains(r#"<a href="https://example.com/notice">read the notice</a>"#),
+        "a link to a web address shows: {story_log}"
+    );
+}

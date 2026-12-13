@@ -154,7 +154,7 @@ pub enum EngineError {
     #[error("Narration generation error: {0}")]
     Narration(#[source] NarrationFailure),
 
-    /// Room lookup by identifier failed.
+    /// The Room identifier the map holds no entry for.
     #[error("Room not found: {0}")]
     RoomNotFound(String),
 
@@ -166,15 +166,15 @@ pub enum EngineError {
     #[error("Draft not found: {0}")]
     DraftNotFound(u64),
 
-    /// Game id does not correspond to a Game in storage.
+    /// A Game id with no row in storage.
     #[error("Game not found: {0}")]
     GameNotFound(u64),
 
-    /// Persona lookup by name failed.
+    /// The Persona name that no Persona holds.
     #[error("Persona not found: {0}")]
     PersonaNotFound(String),
 
-    /// World lookup by identifier failed.
+    /// The World key that no World holds.
     #[error("World not found: {0}")]
     WorldNotFound(String),
 
@@ -194,6 +194,11 @@ pub enum EngineError {
     /// Settings/config value missing or invalid; message names the field and constraint.
     #[error("Configuration error: {0}")]
     Config(String),
+
+    /// A Connection whose provider needs an API key has none, stored or in the environment;
+    /// the message names the Connection and where to set the key.
+    #[error("{0}")]
+    MissingApiKey(String),
 
     /// Use-case guard rejected the request (e.g. no story to act on); message is user-facing.
     #[error("Validation error: {0}")]
@@ -245,7 +250,6 @@ impl From<std::io::Error> for EngineError {
 }
 
 impl EngineError {
-    /// "1 game" or "2 games": the count with its noun, as the `400` of a delete shows it.
     pub fn count_of_games(count: usize) -> String {
         format!("{count} {}", if count == 1 { "game" } else { "games" })
     }

@@ -19,7 +19,9 @@ use crate::adapters::driving::http::rewrite;
 use crate::adapters::driving::http::screen;
 use crate::adapters::driving::http::settings;
 use crate::adapters::driving::http::utils::current_game::read_active_game_once;
-use crate::adapters::driving::http::utils::request_layers::{refuse_stale_game, stamp_request_answers};
+use crate::adapters::driving::http::utils::request_layers::{
+    refuse_cross_site_request, refuse_stale_game, stamp_request_answers,
+};
 use crate::adapters::driving::http::utils::answer_words::describe_answers;
 use crate::adapters::driving::http::worlds;
 
@@ -73,7 +75,9 @@ pub(crate) fn with_game_header_check(router: Router<AppState>) -> Router<AppStat
 }
 
 /// `read_active_game_once` must be innermost: every route layer and handler needs its read of
-/// the active Game.
+/// the active Game. `refuse_cross_site_request` sits outside every layer that reads storage, so
+/// a refused request reads and writes nothing. Only `stamp_request_answers` is outside it, so a
+/// refusal still carries the revision that every `POST` answer carries.
 pub(crate) fn with_request_layers(
     router: Router<AppState>,
     app_state: &AppState,
@@ -84,6 +88,7 @@ pub(crate) fn with_request_layers(
             read_active_game_once,
         ))
         .layer(middleware::from_fn(describe_answers))
+        .layer(middleware::from_fn(refuse_cross_site_request))
         .layer(middleware::from_fn_with_state(
             app_state.clone(),
             stamp_request_answers,

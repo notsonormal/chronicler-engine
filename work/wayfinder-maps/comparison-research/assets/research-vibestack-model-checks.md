@@ -195,7 +195,7 @@ reachability goals should wait for the decision on Item 1, because they are the 
 
 ### The claim check
 
-- **The earlier rejection stands (known).** `C:work/wayfinder-maps/statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md`
+- **The earlier rejection stands (known).** `C:work/_closed/statechart-models/issues/04-decide-the-role-of-the-statechart-skill.md`
   rejects "A test generator only (F)" and "Trace validation with TLC in the build (G)" in its
   Answer. Nothing has reopened them.
 - **The trigger is met by the letter (known).** Ticket 02's Answer says "the TLA+ model grows past
@@ -339,7 +339,7 @@ Chronicler Engine, commit `aa715e6f` (2026-11-28):
 - `C:src/test_support/scripted_model.rs` (the holdable fake)
 - `C:Cargo.toml`, `tests/STRATEGY.md`, `tests/http/races.rs`,
   `tests/infrastructure/guardrails/unit_test_allowlist.rs`, `ENVIRONMENT.md`
-- `C:work/wayfinder-maps/statechart-models/issues/02-research-tying-a-tla-model-to-code.md`,
+- `C:work/_closed/statechart-models/issues/02-research-tying-a-tla-model-to-code.md`,
   `04-decide-the-role-of-the-statechart-skill.md`, `09-decide-the-gaps-and-the-verify-skill.md`
 - `C:logs/build_history.txt`
 

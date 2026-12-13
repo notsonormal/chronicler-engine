@@ -36,7 +36,7 @@ Build the engine part of [the map](../map.md): the chat table, the Job that writ
 Built on 2026-12-13 in branch `rewrite-02-engine`:
 
 - Storage: migration 39 adds `rewrite_rows` with `ON DELETE CASCADE` on `messages`, and `copy_memory_entries` copies entries onto a Draft-derived Swipe.
-- Domain, prompting, gate and pipeline: Draft Jobs and Use-a-Draft Jobs, the `<Rewrite>` closing block, the `rewrite` change number, and `/verify-gate` (all 8 configs hold, 18 diagram pages generated).
+- Domain, prompting, gate and pipeline: Draft Jobs and Use-a-Draft Jobs, the `<Rewrite>` closing block, the revision bump for Rewrite writes (on `main`'s single revision counter), and `/verify-gate` (all 8 configs hold, 18 diagram pages generated).
 - HTTP and specs: `POST /rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`, and `GET /screen?parts=rewrite-panel`. `docs/specs/rewrite.md` (47 scenarios) and `docs/specs/story_memory.md` (46.28–46.32) pass, plus `changes.md`, `screen.md`, `dashboard.md` (Scenario 39.4) and `CONTEXT.md` (Rewrite, Draft, Rewrite chat, Memory entry, Step).
 - Note for ticket 03: `#rewrite-request` stays outside the `rewrite-panel` part in the shell, so screen polls never erase typed text (Scenario 44.26 of `docs/specs/browser_screen.md`).
 - Post-build review: comment-fixer, document-review and two-axis `/code-review` ran, findings were fixed, and the full `python build.py` gate passed.

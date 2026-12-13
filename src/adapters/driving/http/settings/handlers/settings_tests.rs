@@ -40,7 +40,6 @@ async fn test_save_text_check_handler_grammar_mode() {
     let app_state = make_test_app_state();
     let form = TextCheckForm {
         check_mode: "grammar".into(),
-        enable_auto_check: false,
     };
 
     let _response =
@@ -48,7 +47,6 @@ async fn test_save_text_check_handler_grammar_mode() {
 
     let settings = app_state.settings().expect("settings read should succeed");
     assert_eq!(settings.text_check.mode, TextCheckMode::Grammar);
-    assert!(!settings.text_check.enable_auto_check);
 }
 
 #[tokio::test]
@@ -56,7 +54,6 @@ async fn test_save_text_check_handler_spell_grammar_mode() {
     let app_state = make_test_app_state();
     let form = TextCheckForm {
         check_mode: "spell_grammar".into(),
-        enable_auto_check: true,
     };
 
     let _response =
@@ -64,7 +61,6 @@ async fn test_save_text_check_handler_spell_grammar_mode() {
 
     let settings = app_state.settings().expect("settings read should succeed");
     assert_eq!(settings.text_check.mode, TextCheckMode::SpellGrammar);
-    assert!(settings.text_check.enable_auto_check);
 }
 
 #[tokio::test]

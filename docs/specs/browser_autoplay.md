@@ -118,7 +118,7 @@ And the command input and #submit-btn are enabled
 Given a run holds the Game, so #game-row-1 carries `data-run-held`
 And the client opened the Games tab and the Settings control of the active Game, so the Save control is disabled and the dialog shows "An Autoplay run is playing this Game. Stop it to save."
 When the client types a Display name
-And the run ends, so the number of `games` moves and the page asks
+And the run ends, so the revision moves and the page asks
 Then the Games panel loads, and no row carries `data-run-held`
 And the dialog is open with the same Game settings form, and its Display name field keeps the typed name
 And the Save control of the dialog is enabled
@@ -131,7 +131,7 @@ And the dialog shows no reason line
 Given no run holds the Game, so no row carries `data-run-held`
 And the client opened the Games tab and the Settings control of the active Game, so the Save control is enabled and the dialog shows no reason line
 When the client types a Display name
-And a run starts, so the number of `games` moves and the page asks
+And a run starts, so the revision moves and the page asks
 Then the Games panel loads, and #game-row-1 carries `data-run-held`
 And the dialog is open with the same Game settings form, and its Display name field keeps the typed name
 And the Save control of the dialog is disabled

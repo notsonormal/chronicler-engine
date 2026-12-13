@@ -3,7 +3,6 @@
 
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
 use chronicler_engine::domain::model::state::generation_status::GenerationFailureKind;
 use playwright_rs::Viewport;
 
@@ -159,7 +158,7 @@ async fn check_failed_screen_load_leaves_the_parts_unchanged_and_shows_the_scree
     changes.set_loads_failing(true);
     stub.story_log_handle()
         .append_narration("A line that arrives late.");
-    changes.bump(ChangeKind::STORY);
+    changes.bump();
     ask_once_without_waiting(&page).await;
     let shown = || async { read_error_disclosure(&page, "#notice").await };
     assert!(

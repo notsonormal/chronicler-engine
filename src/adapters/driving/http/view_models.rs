@@ -11,7 +11,7 @@ use crate::domain::model::settings::{
 };
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
-use crate::application::ports::text_checker::CheckResult;
+use crate::adapters::driven::text_check::CheckResult;
 use crate::adapters::driving::http::utils::template_helpers::truncated_preview;
 use crate::adapters::driving::http::utils::view_models::{markdown_to_html, ImagesShown};
 
@@ -34,8 +34,8 @@ pub struct SelectOptionView {
     pub value: String,
     pub label: String,
     pub selected: bool,
-    /// The explanation of the option, which the Game settings form shows under the select
-    /// that holds it. Every other select offers none.
+    /// Shown under the select that holds the option; only the Game settings mode select
+    /// has one.
     pub description: Option<String>,
 }
 

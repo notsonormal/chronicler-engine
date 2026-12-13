@@ -38,8 +38,8 @@ pub struct StubChangesHandle {
 }
 
 impl StubChangesHandle {
-    pub fn bump(&self, kind: ChangeKind) {
-        self.state.bump(&[kind]);
+    pub fn bump(&self) {
+        self.state.bump();
     }
 
     pub fn set_server(&self, server: &str) {
@@ -47,7 +47,7 @@ impl StubChangesHandle {
             .changes
             .lock()
             .expect("stub changes lock poisoned")
-            .versions
+            .snapshot
             .server = server.to_string();
     }
 
@@ -58,8 +58,8 @@ impl StubChangesHandle {
             .changes
             .lock()
             .expect("stub changes lock poisoned");
-        changes.set_game(game);
-        changes.versions.revision += 1;
+        changes.game = game;
+        changes.snapshot.revision += 1;
     }
 
     /// The `X-Chronicler-Game` header of each `POST` to `path`, in arrival order.
@@ -67,8 +67,8 @@ impl StubChangesHandle {
         self.state.request_layers.game_headers(path)
     }
 
-    /// Makes the Game-bound routes treat `game` as the active Game while `GET /changes`
-    /// still names the old one: the page that has not asked since a switch.
+    /// Makes the Game-bound routes treat `game` as the active Game while the stub's
+    /// screen still shows the old one: the page that has not asked since a switch.
     pub fn set_game_of_requests(&self, game: u64) {
         self.state.request_layers.set_game_of_requests(game);
     }
@@ -149,20 +149,15 @@ impl StubGamesHandle {
             .switches_refused = refused;
     }
 
-    /// An Autoplay run holds the Game with `game_id` from now on, or no run holds a Game. The
-    /// `games` number moves, as `raise_busy_changes` moves it when the set of run-held Games
-    /// changes.
     pub fn set_run_held(&self, game_id: Option<u64>) {
         self.state
             .games
             .lock()
             .expect("stub games lock poisoned")
             .run_held = game_id;
-        self.state.bump(&[ChangeKind::GAMES]);
+        self.state.bump();
     }
 
-    /// The saved Games are `count` Games named "Saga 01", "Saga 02", ..., listed in
-    /// that order. The `games` number moves.
     pub fn set_saved_games(&self, count: u64) {
         self.state
             .games
@@ -171,7 +166,7 @@ impl StubGamesHandle {
             .saved = (1..=count)
             .map(|number| (100 + number, format!("Saga {number:02}")))
             .collect();
-        self.state.bump(&[ChangeKind::GAMES]);
+        self.state.bump();
     }
 }
 
@@ -186,7 +181,7 @@ impl StubLlmHandle {
         self.state
             .llm_message_count
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        self.state.bump(&[ChangeKind::LLM_MESSAGES]);
+        self.state.bump();
     }
 
     /// Retention removed every record, but the panel still lists the rows it loaded:
@@ -209,14 +204,14 @@ impl StubStoryLogHandle {
         self.state
             .author_images
             .store(shown, std::sync::atomic::Ordering::SeqCst);
-        self.state.bump(&[ChangeKind::STORY]);
+        self.state.bump();
     }
 
     pub fn set_extra_oldest(&self, present: bool) {
         self.state
             .extra_oldest
             .store(present, std::sync::atomic::Ordering::SeqCst);
-        self.state.bump(&[ChangeKind::STORY]);
+        self.state.bump();
     }
 
     pub fn append_narration(&self, text: &str) {
@@ -225,7 +220,7 @@ impl StubStoryLogHandle {
             .newest_narration
             .lock()
             .expect("stub narration lock poisoned") = Some(text.to_string());
-        self.state.bump(&[ChangeKind::STORY, ChangeKind::GAMES]);
+        self.state.bump();
     }
 
     /// The newest Message shows `addition` after its text on the next load, in the entry it
@@ -236,7 +231,7 @@ impl StubStoryLogHandle {
             .newest_addition
             .lock()
             .expect("stub addition lock poisoned") = Some(addition.to_string());
-        self.state.bump(&[ChangeKind::STORY]);
+        self.state.bump();
     }
 
     /// The opening Narration of the next load of the story log holds a picture that the
@@ -257,7 +252,7 @@ impl StubStoryLogHandle {
         self.state
             .deleted
             .store(true, std::sync::atomic::Ordering::SeqCst);
-        self.state.bump(&[ChangeKind::STORY]);
+        self.state.bump();
     }
 }
 
@@ -271,14 +266,14 @@ impl StubOptionsHandle {
         self.state
             .dock_options_alt
             .store(alternate, std::sync::atomic::Ordering::SeqCst);
-        self.state.bump(&[ChangeKind::OPTIONS]);
+        self.state.bump();
     }
 
     pub fn set_failure(&self, failed: bool) {
         self.state
             .options_failed
             .store(failed, std::sync::atomic::Ordering::SeqCst);
-        self.state.bump(&[ChangeKind::OPTIONS]);
+        self.state.bump();
     }
 }
 
@@ -407,7 +402,7 @@ impl StubFailureHandle {
         self.state
             .header_degraded
             .store(degraded, std::sync::atomic::Ordering::SeqCst);
-        self.state.bump(&[ChangeKind::LLM_MESSAGES]);
+        self.state.bump();
     }
 
     pub fn set_asks_and_loads_failing(&self, failing: bool) {
@@ -471,7 +466,7 @@ impl StubSwipeHandle {
         self.state
             .two_swipes
             .store(true, std::sync::atomic::Ordering::SeqCst);
-        self.state.bump(&[ChangeKind::STORY]);
+        self.state.bump();
     }
 
     pub fn set_switch_failing(&self) {
@@ -487,10 +482,9 @@ pub struct StubStatusHandle {
 }
 
 impl StubStatusHandle {
-    /// Moves the busy number, so the status display loads on the next ask.
     pub fn set(&self, status: StubStatus) {
         *self.state.status.lock().expect("stub status lock poisoned") = status;
-        self.state.bump(&[ChangeKind::BUSY_STATE]);
+        self.state.bump();
     }
 }
 

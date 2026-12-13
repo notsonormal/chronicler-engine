@@ -39,6 +39,9 @@ impl GenerationFailureKind {
                 "The text was saved, but the game state could not be updated.".to_string()
             }
             Self::EventNarrationFailed => "The event narration failed.".to_string(),
+            Self::MissingApiKey => {
+                "The connection has no API key. Set one in Settings.".to_string()
+            }
             Self::Other => "The engine failed with an internal error.".to_string(),
         }
     }
@@ -82,13 +85,12 @@ failure_kinds! {
     /// The event Narration of a Trigger failed; the raw text holds the failure
     /// under it.
     EventNarrationFailed,
+    /// The Connection of the call needs an API key and has none.
+    MissingApiKey,
     /// Anything the other kinds do not name.
     Other,
 }
 
-/// The records a request reads. The name of a record is what the missing-data
-/// line names.
-///
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Record {
@@ -124,12 +126,9 @@ impl Record {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GenerationFailure {
     pub kind: GenerationFailureKind,
-    /// What the line names, when the kind's line names something: the room the
-    /// failure happened in, or the record the request needs. A kind whose line is
-    /// fixed words leaves it empty.
+    /// The room the failure happened in, or the record the request needs.
     #[serde(default)]
     pub named: String,
-    /// The raw text the failure's disclosure holds.
     pub raw: String,
 }
 
@@ -185,8 +184,8 @@ impl GenerationFailure {
         self.kind.line(&self.named)
     }
 
-    /// A read or a write names its own line where it fails, so the kinds below cover the
-    /// model call and prompt assembly only.
+    /// Model-call and prompt-assembly errors only: a read or a write names its own
+    /// line where it fails.
     pub fn from_engine_error(error: &EngineError) -> Self {
         let kind = match error {
             EngineError::Llm(
@@ -203,6 +202,7 @@ impl GenerationFailure {
             EngineError::Llm(LlmFailure::TokenBudgetSpent { .. }) => {
                 GenerationFailureKind::TokenBudgetSpent
             }
+            EngineError::MissingApiKey(_) => GenerationFailureKind::MissingApiKey,
             _ => GenerationFailureKind::Other,
         };
         Self::new(kind, error.to_string())

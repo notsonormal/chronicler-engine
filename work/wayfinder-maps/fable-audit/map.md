@@ -24,7 +24,7 @@ Each change that the owner accepted in the audit of 2026-11-10 is in place and `
 - **Waits for model credit.** `example_dialogue` in the prompt, the analysis of an Impersonate Input, the present day, three runs of one setup, the value of each mechanism (D4).
 - **Not decided.** Whether the Redmist World gives the story a plot (D12).
 - **Accepted work.** Eight tickets:
-  1. [Close the key leak and the links in the story log](issues/01-task-security.md) (D6, D17)
+  1. [Close the key leak and the links in the story log](issues/01-task-security.md) (D6, D17; resolved 2026-12-12: cross-site `POST` layer, default-address key guard, `http`/`https` link filter)
   2. [Engine fixes](issues/02-task-engine-fixes.md) (D7, D13, D17)
   3. [The notice for a cut Narration and the Retry of the opening](issues/03-task-story-entries.md) (D8 a, D9)
   4. [Two checks](issues/04-task-checks.md) (D14 b, c)

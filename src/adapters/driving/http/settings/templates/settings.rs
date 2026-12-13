@@ -13,6 +13,11 @@ use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
 use crate::adapters::driving::http::utils::template_helpers::select_options_html;
 use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 
+pub struct MissingApiKeyWarning {
+    pub connection_id: String,
+    pub message: String,
+}
+
 pub struct RoleRowView {
     pub role: String,
     pub label: String,
@@ -30,6 +35,7 @@ pub struct RoleRowView {
     <button class="settings-subtab" role="tab" id="subtab-text-check" aria-controls="settings-text-check" aria-selected="false" data-keep="aria-selected">Text Check</button>
 </div>
 <div class="settings-subtab-panel" id="settings-connections" role="tabpanel" aria-labelledby="subtab-connections" data-keep="hidden">
+    {% for warning in missing_api_key_warnings %}<p class="settings-key-warning">{{ warning.message }}</p>{% endfor %}
     <h3 class="section-heading">Roles</h3>
     <div class="role-rows">
         {% for role in roles %}
@@ -53,6 +59,7 @@ pub struct RoleRowView {
             <div class="connection-roles">
                 {% if conn.id == narration_connection_id %}<span class="badge">Narrator</span>{% endif %}
                 {% if conn.id == quantifier_connection_id %}<span class="badge quantifier">Quantifier</span>{% endif %}
+                {% if self.lacks_api_key(conn.id.as_str()) %}<span class="badge key-missing">No API key</span>{% endif %}
             </div>
             <div class="connection-actions">
                 <button type="button" id="connection-edit-open-{{ conn.id }}" hx-get="/fragment/connections/{{ conn.id }}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Edit</button>
@@ -79,11 +86,21 @@ pub struct SettingsTemplate {
     pub narration_connection_id: String,
     pub quantifier_connection_id: String,
     pub text_check_card: SafeHtml,
+    pub missing_api_key_warnings: Vec<MissingApiKeyWarning>,
 }
 
 impl SettingsTemplate {
     pub fn from_settings(settings: &AppSettings, roles: &[RoleHealth]) -> Self {
+        let missing_api_key_warnings = settings
+            .slot_connections_missing_api_key()
+            .into_iter()
+            .map(|(connection, failure)| MissingApiKeyWarning {
+                connection_id: connection.id,
+                message: failure.to_string(),
+            })
+            .collect();
         Self {
+            missing_api_key_warnings,
             roles: Self::role_rows(settings, roles),
             degraded_marker: SafeHtml::new(connections_degraded_marker(connections_degraded(
                 roles,
@@ -95,6 +112,12 @@ impl SettingsTemplate {
                 &TextCheckCardTemplate::from_settings(settings),
             )),
         }
+    }
+
+    fn lacks_api_key(&self, connection_id: &str) -> bool {
+        self.missing_api_key_warnings
+            .iter()
+            .any(|warning| warning.connection_id == connection_id)
     }
 
     fn role_rows(settings: &AppSettings, roles: &[RoleHealth]) -> Vec<RoleRowView> {
@@ -262,8 +285,8 @@ impl ConnectionFormTemplate {
     }
 }
 
-/// The dialog that shows the answer of the Test of a saved connection: the
-/// result is the answer of a request, so it opens outside the Settings screen.
+/// The test result is the answer of a request, so the dialog opens outside the Settings
+/// screen.
 #[derive(Template)]
 #[template(
     source = r##"
@@ -283,7 +306,6 @@ pub struct ConnectionTestDialogTemplate {
 }
 
 impl ConnectionTestDialogTemplate {
-    /// `result_html` is the rendered result of the test, or its error disclosure.
     pub fn new(connection_name: String, result_html: String) -> Self {
         Self {
             connection_name,
@@ -324,12 +346,6 @@ pub struct ConnectionTestResultTemplate {
                 <option value="spell_grammar" {% if text_check_mode == "spell_grammar" %}selected{% endif %}>Spell + Grammar</option>
             </select>
         </div>
-        <div class="form-group">
-            <label class="checkbox-label" for="enable_auto_check">
-                <input type="checkbox" id="enable_auto_check" name="enable_auto_check" value="true" {% if enable_auto_check %}checked{% endif %} {% if text_check_disabled %}disabled{% endif %} />
-                Check before sending to LLM
-            </label>
-        </div>
     </form>
 </div>
 "##,
@@ -337,13 +353,10 @@ pub struct ConnectionTestResultTemplate {
 )]
 pub struct TextCheckCardTemplate {
     pub text_check_mode: String,
-    pub enable_auto_check: bool,
-    pub text_check_disabled: bool,
 }
 
 impl TextCheckCardTemplate {
     pub(crate) fn from_settings(settings: &AppSettings) -> Self {
-        let text_check_disabled = matches!(settings.text_check.mode, TextCheckMode::Disabled);
         Self {
             text_check_mode: match settings.text_check.mode {
                 TextCheckMode::Disabled => "disabled",
@@ -352,8 +365,6 @@ impl TextCheckCardTemplate {
                 TextCheckMode::SpellGrammar => "spell_grammar",
             }
             .to_string(),
-            enable_auto_check: settings.text_check.effective_enable_auto_check(),
-            text_check_disabled,
         }
     }
 }

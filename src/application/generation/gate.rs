@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -10,7 +10,6 @@ use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
 use crate::domain::model::agent::Kind;
-use crate::domain::model::change::{EngineKind, GameKind};
 use crate::domain::model::generation::{
     DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PlanError, Place, StoryEnd,
 };
@@ -33,9 +32,8 @@ pub enum NotAccepted {
     GameChanged,
     /// The request itself is wrong: `400`, with the reason line.
     BadRequest(String),
-    /// The request could not run: `500`, carrying the failure's own line. The
-    /// accept wrote the Game's failure line from the same failure, so the answer
-    /// and the status name the same thing. The raw text stays in the disclosure.
+    /// The request could not run: `500`, carrying the failure's own line. The accept wrote
+    /// the Game's failure line from the same failure, so the answer and the status agree.
     Failed(GenerationFailure),
 }
 
@@ -150,7 +148,7 @@ impl AutoplayProgress {
 }
 
 enum Holder {
-    /// A plain Job runs.
+    /// One Job holds the Game; it ends when the Job does.
     Job(JobEntry),
     /// An Autoplay run holds the Game from its start to its end, also between two
     /// of its Jobs. `job` is the Job entry of the run's running Job.
@@ -205,7 +203,7 @@ impl BusyRegistry {
     }
 
     /// `f` must not take the `ActiveGame` mutex: the lock order is in the doc of `ActiveGame`.
-    /// The busy state is memory only, so its change counters are raised here.
+    /// The busy state is memory only, so its change bumps the revision here.
     fn hold<T>(&self, storage: &Arc<Storage>, f: impl FnOnce(&mut Holders, &TxOpener) -> T) -> T {
         let opener = TxOpener {
             storage: Arc::clone(storage),
@@ -217,8 +215,9 @@ impl BusyRegistry {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let before = Self::busy_of_each(&busy);
         let result = f(&mut busy, &opener);
-        let after = Self::busy_of_each(&busy);
-        Self::raise_busy_changes(storage, &before, &after);
+        if Self::busy_of_each(&busy) != before {
+            storage.changes().bump();
+        }
         result
     }
 
@@ -227,29 +226,6 @@ impl BusyRegistry {
             .iter()
             .map(|(game, holder)| (*game, holder.busy()))
             .collect()
-    }
-
-    /// The Games list marks the Games that a run holds, so a change to that set raises it.
-    fn raise_busy_changes(
-        storage: &Storage,
-        before: &HashMap<GameId, Busy>,
-        after: &HashMap<GameId, Busy>,
-    ) {
-        let changes = storage.changes();
-        for game in before.keys().chain(after.keys()).collect::<HashSet<_>>() {
-            if before.get(game) != after.get(game) {
-                changes.raise_game(*game, &[GameKind::BusyState]);
-            }
-        }
-        let run_games = |held: &HashMap<GameId, Busy>| -> HashSet<GameId> {
-            held.iter()
-                .filter(|(_, busy)| busy.is_autoplay())
-                .map(|(game, _)| *game)
-                .collect()
-        };
-        if run_games(before) != run_games(after) {
-            changes.raise_engine(&[EngineKind::Games]);
-        }
     }
 }
 
@@ -281,7 +257,7 @@ impl TxOpener {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Busy {
-    /// A plain Job runs.
+    /// One Job holds the Game; it ends when the Job does.
     Job(Step),
     /// A Draft Job runs: the Rewrite panel shows that it waits for a Draft.
     Draft(Step),
@@ -326,23 +302,23 @@ impl Busy {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Decision {
-    /// The Autoplay run goes on: the gate stores the progress and accepts this request.
+    /// The run goes on: this request becomes its next Job.
     Next(AutoplayProgress, JobRequest),
     /// The Autoplay run is over: the gate removes the holder.
     Finish(AutoplayProgress),
 }
 
 pub enum AutoplayAccept {
-    /// The Job is accepted, and the progress is stored with the holder.
+    /// The Job runs, and the holder keeps this progress.
     Accepted(AcceptedJob, AutoplayProgress),
     /// The loop decided to finish: the holder is gone.
     Finished(AutoplayProgress),
     /// The holder of the Game is gone or holds another run's id: a stop, a reset or
     /// a delete ended the run. Nothing is written.
     Ended,
-    /// The accept did not accept and wrote the Game's failure line if the outcome is `Failed`.
-    /// A plan error or a failed story read removed the holder; a refusal because the
-    /// run's own Job is still in flight leaves it for `end_autoplay`.
+    /// The failure line is written when the outcome is `Failed`. A plan error or a failed
+    /// story read removed the holder; a refusal because the run's own Job is still in
+    /// flight leaves it for `end_autoplay`.
     NotAccepted(NotAccepted),
 }
 
@@ -672,7 +648,6 @@ impl GameWriter {
             })?;
             Ok(new_id)
         })
-        .inspect(|_| self.storage.changes().forget_game(old))
     }
 
     pub fn delete(&self, game: GameId) -> Result<(), EngineError> {
@@ -680,7 +655,6 @@ impl GameWriter {
             holders.remove(&game);
             opener.open(game, |tx| tx.delete_game())
         })
-        .inspect(|()| self.storage.changes().forget_game(game))
     }
 
     fn create_in_tx(
@@ -691,14 +665,7 @@ impl GameWriter {
     ) -> Result<GameId, EngineError> {
         opener.open_new_game(new, |game_id, tx| {
             tx.put_dock(&DockRecord::default())?;
-            let message_id = tx.insert_message(opening)?;
-            tx.insert_swipe(
-                SwipeAt {
-                    message: message_id,
-                    swipe: 0,
-                },
-                &opening.swipes[0],
-            )?;
+            tx.insert_message_with_swipes(opening)?;
             Ok(game_id)
         })
     }
@@ -854,15 +821,10 @@ impl GameWriter {
             .map(|card| (card.id.clone(), card))
             .collect();
         let world = &world_with_map.world_card;
-        let state = SwipeState::starting(
-            world.default_scenario(),
-            &characters,
-            &world.starting_room_id(),
-        );
         Ok(crate::domain::model::utils::opening::opening_message(
             world,
             &persona.sheet.name,
-            state,
+            &characters,
         ))
     }
 }

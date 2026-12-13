@@ -64,13 +64,13 @@ The audits rarely cite each other. Each problem below was found by two or more a
   - llm-07. A byte slice at index 500 panics a model call.
   - llm-08. A config error makes both Agents disappear without a message.
   - llm-04. An empty Message text reaches the provider.
-- Went to: world-04 was fixed through issue 14 (`5202a557`). llm-07 was fixed through [Uncle Bob quality tools ticket 13](../wayfinder-maps/unclebob-quality-tools/issues/13-task-fix-error-body-slice.md) (`38ae6aa8`, 2026-11-29).
+- Went to: world-04 was fixed through issue 14 (`5202a557`). llm-07 was fixed through [Uncle Bob quality tools ticket 13](../_closed/unclebob-quality-tools/issues/13-task-fix-error-body-slice.md) (`38ae6aa8`, 2026-11-29).
 - On 2026-12-06: llm-08 and llm-04 were not fixed, and fable ticket 02 was open. Invariant tickets 01 and 06 had no answer for the two fixes made elsewhere.
 
 ### 2.5. One model call reads its Connection twice, and the second try follows every kind of error
 
 - Found by: the uncomplect audit (U4 and U7) and the nuance audit (N13, in which each model call decides for itself whether to record and retry). Outside the audits, the weekly retro of 2026-11-04 found it too (R12, in its [ticket 05](../wayfinder-maps/weekly-retro-2026-11-04/issues/05-grilling-product-fault-routes.md)).
-- Went to: commit `1fa05a1c` (2026-11-28) shared the second try across the Agent calls, as [long-term memory ticket 20](../wayfinder-maps/long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). [Uncomplect ticket 07](../wayfinder-maps/uncomplect-audit/issues/07-task-narrow-the-second-try.md) narrows the second try. [Nuance ticket 05](../wayfinder-maps/nuance-audit/issues/05-grilling-model-calls-and-lists.md) chooses the policy.
+- Went to: commit `1fa05a1c` (2026-11-28) shared the second try across the Agent calls, as [long-term memory ticket 20](../_closed/long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). [Uncomplect ticket 07](../wayfinder-maps/uncomplect-audit/issues/07-task-narrow-the-second-try.md) narrows the second try. [Nuance ticket 05](../wayfinder-maps/nuance-audit/issues/05-grilling-model-calls-and-lists.md) chooses the policy.
 - On 2026-12-06: uncomplect ticket 07, nuance ticket 05, and weekly retro ticket 05 were open.
 
 ### 2.6. The guardrail exemption lists held dead entries
@@ -150,8 +150,8 @@ On 2026-12-06, 19 grilling tickets in audit maps waited for the owner, and none 
 | Comment audit | [07 comment-fixer detection](../wayfinder-maps/comment-audit/issues/07-grill-comment-fixer-detection.md) | yes |
 | Comment audit | [04 each compatibility path](../wayfinder-maps/comment-audit/issues/04-grill-decide-each-compatibility-path.md) | no, after research ticket 03 |
 | Comment audit | [05 enum variant doc guardrail](../wayfinder-maps/comment-audit/issues/05-grill-enum-variant-doc-guardrail.md), [06 module summary](../wayfinder-maps/comment-audit/issues/06-grill-what-a-module-summary-says.md) | no, after 02 |
-| State-machine sweep | [06 behaviour and costly dispositions](../wayfinder-maps/state-machines-next/issues/06-grilling-decide-the-behaviour-and-review-the-dispositions.md), with about 10 open questions | yes |
-| Metacognitive audit | [07 confirm the rule](../wayfinder-maps/metacognitive-audit/issues/07-confirm-vulnerability-and-derive-rule.md) | yes |
+| State-machine sweep | [06 behaviour and costly dispositions](../_closed/state-machines-next/issues/06-grilling-decide-the-behaviour-and-review-the-dispositions.md), with about 10 open questions | yes |
+| Metacognitive audit | [07 confirm the rule](../_closed/metacognitive-audit/issues/07-confirm-vulnerability-and-derive-rule.md) | yes |
 | Character and Persona editor | [01 stored shape of the Swipe state](../wayfinder-maps/character-and-persona-editor/issues/01-grilling-stored-shape-of-the-swipe-state.md), with uncomplect U20 | yes |
 | Weekly retro 2026-11-04 | [05 product fault routes](../wayfinder-maps/weekly-retro-2026-11-04/issues/05-grilling-product-fault-routes.md), with uncomplect U4, U8, and U10 | yes |
 
@@ -167,17 +167,17 @@ This work had a decision, or needed none, and nobody had started it on 2026-12-0
 - **Comment audit.** Ticket 01 fixes four comments, and other commits had already fixed two of them. Research ticket 03 has no blocker.
 - **Nuance audit.** The repeat probes, tickets 06 and 07, have no blocker. Ticket 06 asks: "Before any change: which form do fresh agents take at each of the 14 high sites today?"
 - **One-off issues.** 24 pending issues came from audits.
-  - From the state-machine sweep: [05](../issues/pending/05-bug-added-room-id-from-whole-seconds.md), [06](../issues/pending/06-bug-overflow-guard-asks-for-a-one-token-answer.md), [08](../issues/pending/08-bug-world-update-writes-the-map-outside-the-transaction.md), [09](../issues/pending/09-bug-a-world-without-its-map-stops-the-seeding.md), [10](../issues/pending/10-bug-games-list-order-docs-disagree.md), [11](../issues/pending/11-bug-preview-send-loses-its-draft-game.md), [15](../issues/pending/15-bug-a-refused-accept-on-a-deleted-game-raises-its-counters.md), [16](../issues/pending/16-bug-world-posture-and-detail-saves-can-overwrite-each-other.md), [17](../issues/pending/17-bug-dashboard-doc-omits-forget-points-priority-and-client-state.md), and [18](../issues/pending/18-bug-a-refused-request-ends-the-pending-state-of-an-accepted-send.md).
+  - From the state-machine sweep: [05](../issues/pending/05-bug-added-room-id-from-whole-seconds.md), [06](../issues/pending/06-bug-overflow-guard-asks-for-a-one-token-answer.md), [08](../issues/pending/08-bug-world-update-writes-the-map-outside-the-transaction.md), [09](../issues/pending/09-bug-a-world-without-its-map-stops-the-seeding.md), [10](../issues/pending/10-bug-games-list-order-docs-disagree.md), [11](../issues/closed/11-bug-preview-send-loses-its-draft-game.md), [15](../issues/closed/15-bug-a-refused-accept-on-a-deleted-game-raises-its-counters.md), [16](../issues/pending/16-bug-world-posture-and-detail-saves-can-overwrite-each-other.md), [17](../issues/closed/17-bug-dashboard-doc-omits-forget-points-priority-and-client-state.md), and [18](../issues/closed/18-bug-a-refused-request-ends-the-pending-state-of-an-accepted-send.md).
   - From the guardrail correctness audit: [24](../issues/pending/24-bug-guardrail-severity-is-not-wired-to-behaviour.md), [26](../issues/pending/26-chore-dead-entries-in-the-guardrail-registers.md), and [27](../issues/pending/27-note-guardrail-audit-claims-that-did-not-hold.md).
-  - From the ambition audit: [30](../issues/pending/30-feature-stream-the-narration-to-the-screen.md), [33](../issues/pending/33-chore-land-the-ambition-audit-deletions.md), [34](../issues/pending/34-bug-the-lib-tests-need-dev-dependencies-that-windows-does-not-get.md), [37](../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md), [39](../issues/pending/39-question-release-send-when-the-narration-is-saved.md), [40](../issues/pending/40-chore-keep-the-audit-properties-and-proofs-as-regular-checks.md), and [42](../issues/pending/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md).
-  - From the agent-text audit: [49](../issues/pending/49-chore-settings-test-guard-guards-nothing.md), [50](../issues/pending/50-chore-no-test-that-autoplay-takes-clicks-while-checking-or-preview.md), [51](../issues/pending/51-chore-the-posture-tests-do-not-check-the-request-the-browser-sends.md), and [52](../issues/pending/52-chore-the-domain-code-reads-the-clock.md).
+  - From the ambition audit: [30](../issues/pending/30-feature-stream-the-narration-to-the-screen.md), [33](../issues/pending/33-chore-land-the-ambition-audit-deletions.md), [34](../issues/pending/34-bug-the-lib-tests-need-dev-dependencies-that-windows-does-not-get.md), [37](../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md), [39](../issues/closed/39-question-release-send-when-the-narration-is-saved.md), [40](../issues/pending/40-chore-keep-the-audit-properties-and-proofs-as-regular-checks.md), and [42](../issues/pending/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md).
+  - From the agent-text audit: [49](../issues/pending/49-chore-settings-test-guard-guards-nothing.md), [50](../issues/closed/50-chore-no-test-that-autoplay-takes-clicks-while-checking-or-preview.md), [51](../issues/pending/51-chore-the-posture-tests-do-not-check-the-request-the-browser-sends.md), and [52](../issues/pending/52-chore-the-domain-code-reads-the-clock.md).
 
 ### 3.3. Records that were wrong or missing on 2026-12-06
 
 Each record below disagreed with git or with another record, or did not exist. This page repairs none of them.
 
 1. [Uncomplect ticket 04](../wayfinder-maps/uncomplect-audit/issues/04-task-the-uncommitted-model-call-work-lands.md) was open with no answer. The work that it waits for is commit `1fa05a1c` of 2026-11-28, with parent `e42069cf` and 19 `.rs` files. Ticket 04 blocks ticket 05, and ticket 05 blocks tickets 06 and 07.
-2. The [invariant audit map](../wayfinder-maps/invariant-audit/map.md) called statechart-models tickets 14 and 15 open. The [statechart-models map](../wayfinder-maps/statechart-models/map.md) was closed, with all 16 tickets resolved.
+2. The [invariant audit map](../wayfinder-maps/invariant-audit/map.md) called statechart-models tickets 14 and 15 open. The [statechart-models map](../_closed/statechart-models/map.md) was closed, with all 16 tickets resolved.
 3. Invariant tickets 01 and 06 had no answer for world-04 and llm-07, which were fixed through other records (section 2.4).
 4. [Comment ticket 06](../wayfinder-maps/comment-audit/issues/06-grill-what-a-module-summary-says.md) asked about a rule that `56415d33` deleted. Commits `56415d33` and `dafcf56c` fixed two of the four comments in comment ticket 01.
 5. [Weekly retro ticket 04](../wayfinder-maps/weekly-retro-2026-11-04/issues/04-grilling-tooling-trial-harness-target-dirs.md) named Won't do 09, which keeps the structure index, as a decision in force. `56415d33` deleted the index (section 2.9).
@@ -195,8 +195,8 @@ Each entry has the same fields: When, Question, Method, Found, Outcome, On 2026-
 
 - **When.** The owner asked for both scans. Scan 1 and the charting were on 2026-11-08, at `8b23151c`. The second scan was on 2026-11-09, at `8eb0b057`. No record names a session.
 - **Question.** Which implicit state machines does the code have, and which disposition does each one get?
-- **Method.** Five read-only scouts, one per area, worked from one brief ([`scan-brief.md`](../wayfinder-maps/state-machines-next/assets/scan-brief.md)). The lead session read the code behind the main claims. Then five scouts from another model family scanned again, with the same brief and no access to the first results ([`02-second-scan.md`](../wayfinder-maps/state-machines-next/assets/02-second-scan.md)).
-- **Found.** The catalogue had 54 rows at charting, with ids A1 to G15, and 42 rows were in scope ([`catalogue.md`](../wayfinder-maps/state-machines-next/assets/catalogue.md)). The second scan added row B12, so the file has 55 rows. Defects among the rows:
+- **Method.** Five read-only scouts, one per area, worked from one brief ([`scan-brief.md`](../_closed/state-machines-next/assets/scan-brief.md)). The lead session read the code behind the main claims. Then five scouts from another model family scanned again, with the same brief and no access to the first results ([`02-second-scan.md`](../_closed/state-machines-next/assets/02-second-scan.md)).
+- **Found.** The catalogue had 54 rows at charting, with ids A1 to G15, and 42 rows were in scope ([`catalogue.md`](../_closed/state-machines-next/assets/catalogue.md)). The second scan added row B12, so the file has 55 rows. Defects among the rows:
   - B9. Two added Rooms in one second share an id.
   - C4. A prompt that still overflows asks for a 1-token answer.
   - B3. The Trigger that fires follows `HashMap` order.
@@ -204,7 +204,7 @@ Each entry has the same fields: When, Question, Method, Found, Outcome, On 2026-
   - G1. One `sendPending` flag serves every sender.
   - B1 and B12. Two reads in two steps race with a write.
 - **Outcome.** On 2026-11-09 the owner decided a rule with five dispositions. They are leave it, make it explicit in the code, a model-based test, a TLA+ model with a verify skill, and a diagram. A disposition other than "leave it" needs a code path that someone read, not an inferred one. The sweep filed 14 one-off issues. Commit `5202a557` (2026-11-29) closed issues 07, 12, 13, and 14.
-- **On 2026-12-06.** The [map](../wayfinder-maps/state-machines-next/map.md) was open. Tickets 01 to 05 were resolved. Ticket 06, the owner's behaviour questions, was open, and every disposition that costs work waits on it. 10 of the 14 issues were pending.
+- **On 2026-12-06.** The [map](../_closed/state-machines-next/map.md) was open. Tickets 01 to 05 were resolved. Ticket 06, the owner's behaviour questions, was open, and every disposition that costs work waits on it. 10 of the 14 issues were pending.
 - **Links.** [Effort: state charts and state machines](efforts/state-charts.md) tells the wider story. Sections 2.1, 2.2, 2.3, 2.8, and 2.14.
 
 #### Invariant audit
@@ -390,7 +390,7 @@ These smaller audits sit inside closed maps of the old layout. Their records are
 
 These records review the code or the ideas, but they do not ask one question and report findings. This page leaves them out.
 
-- [Conceptual integrity](../wayfinder-maps/conceptual-integrity/map.md) and [reframe](../wayfinder-maps/reframe/map.md), both open. On 2026-12-03 they replaced the [code concepts](../wayfinder-maps/code-concepts/map.md) map, which is closed.
+- [Conceptual integrity](../wayfinder-maps/conceptual-integrity/map.md) and [reframe](../wayfinder-maps/reframe/map.md), both open. On 2026-12-03 they replaced the [code concepts](../_closed/code-concepts/map.md) map, which is closed.
 - [Comparison research](../wayfinder-maps/comparison-research/map.md), open. It decided 191 ideas from two comparison pages, and its overlap list cites the state-machine sweep.
 - The closed dashboard UI reviews, `work/_closed/dashboard-ui-review/` and `work/_closed/dashboard-ui-review-phase2/`.
-- The mutation runs ([Mutation testing](mutation-testing.md)) and the [Uncle Bob quality tools map](../wayfinder-maps/unclebob-quality-tools/map.md) ([Effort: test quality](efforts/test-quality.md)). Neither calls its work an audit.
+- The mutation runs ([Mutation testing](mutation-testing.md)) and the [Uncle Bob quality tools map](../_closed/unclebob-quality-tools/map.md) ([Effort: test quality](efforts/test-quality.md)). Neither calls its work an audit.

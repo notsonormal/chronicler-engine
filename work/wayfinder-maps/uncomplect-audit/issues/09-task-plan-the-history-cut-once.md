@@ -13,7 +13,7 @@ Today `Narrator::plan_cut` and `Narrator::narrate` each compute the cut through 
 ## Context
 
 - Finding in full: [the model call report](../assets/areas/llm.md) F5.
-- Build on the seam of [Build base story memory](../../long-term-memory-and-state/issues/14-build-base-story-memory.md): the cut plan lives at `PromptAssembler::plan_cut`.
+- Build on the seam of [Build base story memory](../../../_closed/long-term-memory-and-state/issues/14-build-base-story-memory.md): the cut plan lives at `PromptAssembler::plan_cut`.
 - Move: `plan_cut` returns a `PlannedCut` with private fields. `narrate` and `assemble` take it and only render.
 - Blocked by ticket 08 because both change `Job::narrate`.
 

@@ -14,10 +14,7 @@ use axum::routing::{get, post};
 use axum::Router;
 use chrono::{TimeZone, Utc};
 
-use chronicler_engine::domain::model::change::{
-    ActiveGameVersions, ChangeKind, ChangeVersions, EngineKind, GameKind, GameVersions,
-};
-use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::change::RevisionSnapshot;
 use chronicler_engine::adapters::driving::http::builders::headers::failure_banner_html;
 use chronicler_engine::adapters::driving::http::builders::presets::{
     preset_edit_form_html, preset_view_form_html,
@@ -133,8 +130,8 @@ fn story_log_html(
         .expect("render story log")
 }
 
-/// Ids descend: the template renders swipe/retrigger controls only on the trailing entry,
-/// so the order of this vec is load-bearing.
+/// The template renders swipe/retrigger controls only on the trailing entry, so
+/// the order of this vec is load-bearing.
 fn default_story_log_entries() -> Vec<StoryRow> {
     vec![
         StoryRow {
@@ -540,83 +537,37 @@ impl StubGames {
     }
 }
 
-/// Its setters move the number of the data they change, so a test reaches the screen
-/// without naming a revision.
+/// The setters of the other handles move the revision when they change data, so a
+/// test that changes stub data still reaches the screen without moving it itself.
 #[derive(Debug, Clone)]
 struct StubChanges {
-    versions: ChangeVersions,
+    snapshot: RevisionSnapshot,
+    game: Option<u64>,
 }
 
 impl StubChanges {
     fn new() -> Self {
-        let one = GameVersions {
-            story: 1,
-            options: 1,
-            busy_state: 1,
-            rewrite: 1,
-        };
         Self {
-            versions: ChangeVersions {
+            snapshot: RevisionSnapshot {
                 server: "stub-server-1".to_string(),
-                game: Some(ActiveGameVersions {
-                    id: GameId(1),
-                    numbers: one,
-                }),
-                games: 1,
-                worlds: 1,
-                settings: 1,
-                prompt_presets: 1,
-                llm_messages: 1,
                 revision: 1,
             },
+            game: Some(1),
         }
-    }
-
-    fn bump(&mut self, kind: ChangeKind) {
-        let versions = &mut self.versions;
-        versions.revision += 1;
-        match kind {
-            ChangeKind::Game(kind) => {
-                let game = versions
-                    .game
-                    .as_mut()
-                    .unwrap_or_else(|| panic!("the stub has no active Game to move {kind:?}"));
-                match kind {
-                    GameKind::Story => game.numbers.story += 1,
-                    GameKind::Options => game.numbers.options += 1,
-                    GameKind::BusyState => game.numbers.busy_state += 1,
-                    GameKind::Rewrite => game.numbers.rewrite += 1,
-                }
-            }
-            ChangeKind::Engine(kind) => match kind {
-                EngineKind::Games => versions.games += 1,
-                EngineKind::Worlds => versions.worlds += 1,
-                EngineKind::Settings => versions.settings += 1,
-                EngineKind::PromptPresets => versions.prompt_presets += 1,
-                EngineKind::LlmMessages => versions.llm_messages += 1,
-            },
-        }
-    }
-
-    fn set_game(&mut self, game: Option<u64>) {
-        let kept = self.versions.game.map(|active| active.numbers);
-        self.versions.game = game.map(|id| ActiveGameVersions {
-            id: GameId(id),
-            numbers: kept.unwrap_or_default(),
-        });
     }
 
     fn answer(&self) -> serde_json::Value {
-        serde_json::to_value(&self.versions).expect("the stub snapshot serializes")
+        serde_json::to_value(&self.snapshot).expect("the stub snapshot serializes")
     }
 }
 
 impl StubState {
-    fn bump(&self, kinds: &[ChangeKind]) {
-        let mut changes = self.changes.lock().expect("stub changes lock poisoned");
-        for &kind in kinds {
-            changes.bump(kind);
-        }
+    fn bump(&self) {
+        self.changes
+            .lock()
+            .expect("stub changes lock poisoned")
+            .snapshot
+            .revision += 1;
     }
 }
 
@@ -874,17 +825,18 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/worlds/:key", post(save_world))
         .route("/worlds/:key/posture", post(save_world_posture))
         .route("/settings/text-check", post(save_text_check))
-        // The real delete answers an empty body, so htmx removes the row the control sits in.
+        // The real delete answers an empty body, so htmx removes the row the
+        // control sits in.
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
-        // The stub makes no Game, so a New Game answers as an invalid form.
+        // The stub makes no Game: each New Game answers the 400 of an invalid form.
         .route(
             "/games",
             post(|| async { invalid_answer("Unknown World 'stub'") }),
         )
         .route("/games/:id/switch", post(switch_game))
         .route("/history/:id", post(save_message))
-        // A 500 here fills the games row's own error slot.
+        // A 500 here fills the games row's own error slot, not the panel's.
         .route(
             "/reset",
             post(|| async { failed_answer("Stub reset failure") }),
@@ -975,8 +927,8 @@ async fn switch_game(
         .changes
         .lock()
         .expect("stub changes lock poisoned")
-        .set_game(Some(id));
-    state.bump(&[ChangeKind::GAMES]);
+        .game = Some(id);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }
 
@@ -1055,7 +1007,7 @@ async fn delete_game(
         .expect("stub games lock poisoned")
         .saved
         .retain(|(saved, _)| *saved != id);
-    state.bump(&[ChangeKind::GAMES]);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }
 
@@ -1083,7 +1035,7 @@ async fn save_game_settings(
             *name = form.display_name;
         }
     }
-    state.bump(&[ChangeKind::GAMES]);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }
 
@@ -1099,6 +1051,8 @@ async fn story_log_fragment(State(state): State<Arc<StubState>>) -> Html<String>
     ))
 }
 
+/// Holds the picture back until a check frees it, so the check can read the log that has
+/// rendered the Message holding it but not grown by it yet.
 async fn slow_image(State(state): State<Arc<StubState>>) -> Response<Body> {
     state
         .slow_image_permits
@@ -1224,10 +1178,7 @@ async fn request_answers_middleware(
 ) -> Response<Body> {
     let read_changes = || {
         let changes = state.changes.lock().expect("stub changes lock poisoned");
-        (
-            changes.versions.stamp(),
-            changes.versions.game.map(|game| game.id.0),
-        )
+        (changes.snapshot.stamp(), changes.game)
     };
     state
         .request_layers
@@ -1362,7 +1313,7 @@ async fn set_quantifier(
             .expect("stub settings lock poisoned")
             .quantifier_connection_id = id.clone();
     }
-    state.bump(&[ChangeKind::SETTINGS]);
+    state.bump();
     if state
         .role_save_answers_held
         .load(std::sync::atomic::Ordering::SeqCst)
@@ -1437,7 +1388,7 @@ async fn save_text_check(
             .text_check
             .mode = mode;
     }
-    state.bump(&[ChangeKind::SETTINGS]);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }
 
@@ -1471,7 +1422,7 @@ async fn switch_swipe(State(state): State<Arc<StubState>>) -> Response<Body> {
     }
     state.switched.store(true, SeqCst);
     state.dock_options_live.store(false, SeqCst);
-    state.bump(&[ChangeKind::STORY, ChangeKind::OPTIONS]);
+    state.bump();
     Html(story_log_html(
         &restored_swipe_entries(),
         stub_busy(&state).as_ref(),
@@ -1482,7 +1433,7 @@ async fn switch_swipe(State(state): State<Arc<StubState>>) -> Response<Body> {
 
 async fn reset_busy(State(state): State<Arc<StubState>>) -> Response<Body> {
     *state.status.lock().expect("stub status lock poisoned") = StubStatus::Idle;
-    state.bump(&[ChangeKind::BUSY_STATE]);
+    state.bump();
     (StatusCode::OK, "reset").into_response()
 }
 
@@ -1560,10 +1511,7 @@ async fn screen_answer(
         .unwrap_or(1);
     let (stamp, game) = {
         let changes = state.changes.lock().expect("stub changes lock poisoned");
-        (
-            changes.versions.stamp(),
-            changes.versions.game.map(|game| game.id.0),
-        )
+        (changes.snapshot.stamp(), changes.game)
     };
     state
         .screen_requests
@@ -1592,13 +1540,12 @@ async fn screen_answer(
         .into_response()
 }
 
-/// Bumps the revision, so the shell loads its screen once more.
 async fn touch_revision(State(state): State<Arc<StubState>>) -> Response<Body> {
     state
         .changes
         .lock()
         .expect("stub changes lock poisoned")
-        .versions
+        .snapshot
         .revision += 1;
     (StatusCode::OK, "").into_response()
 }
@@ -1631,7 +1578,7 @@ pub const INVALID_ACTION_MESSAGE: &str = "The value is not allowed";
 
 fn dispatched(state: &StubState) -> Response<Body> {
     *state.status.lock().expect("stub status lock poisoned") = StubStatus::Step(Step::Narrating);
-    state.bump(&[ChangeKind::BUSY_STATE]);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }
 
@@ -1718,7 +1665,7 @@ async fn start_autoplay(State(state): State<Arc<StubState>>) -> Response<Body> {
                 budget: 10,
                 step: Some(Step::Narrating),
             };
-            state.bump(&[ChangeKind::BUSY_STATE]);
+            state.bump();
             (StatusCode::OK, "").into_response()
         }
         StubActionOutcome::Refused => refused(RefusalKind::Busy),
@@ -1774,7 +1721,7 @@ async fn delete_preset(
             .expect("stub presets lock poisoned")
             .custom
             .retain(|preset| preset.id != id);
-        state.bump(&[ChangeKind::PROMPT_PRESETS]);
+        state.bump();
         (StatusCode::OK, "").into_response()
     } else {
         invalid_answer("Preset is a mode default; change the default before deleting")
@@ -1798,7 +1745,7 @@ async fn activate_preset(
             .expect("stub presets lock poisoned")
             .active_system = id;
     }
-    state.bump(&[ChangeKind::PROMPT_PRESETS, ChangeKind::SETTINGS]);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }
 
@@ -1819,7 +1766,7 @@ async fn duplicate_preset(
         copy.is_default = false;
         presets.custom.push(copy);
     }
-    state.bump(&[ChangeKind::PROMPT_PRESETS]);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }
 
@@ -1902,7 +1849,7 @@ async fn save_world(
             }),
         }
     }
-    state.bump(&[ChangeKind::WORLDS]);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }
 
@@ -1915,7 +1862,7 @@ async fn save_world_posture(State(state): State<Arc<StubState>>) -> Response<Bod
     {
         return invalid_answer("Unknown narrator mode");
     }
-    state.bump(&[ChangeKind::WORLDS]);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }
 
@@ -1945,7 +1892,7 @@ async fn delete_world(
             .expect("stub worlds lock poisoned")
             .worlds
             .retain(|world| world.key != key);
-        state.bump(&[ChangeKind::WORLDS]);
+        state.bump();
         (StatusCode::OK, "").into_response()
     } else {
         answer_response(
@@ -1982,7 +1929,7 @@ async fn save_message(
         .save_succeeds
         .load(std::sync::atomic::Ordering::SeqCst)
     {
-        state.bump(&[ChangeKind::STORY]);
+        state.bump();
         (StatusCode::OK, "").into_response()
     } else {
         failed_answer("Stub save failure")
@@ -2007,6 +1954,6 @@ async fn delete_message(
         return failed_answer("Stub delete failure");
     }
     state.deleted.store(true, SeqCst);
-    state.bump(&[ChangeKind::STORY]);
+    state.bump();
     (StatusCode::OK, "").into_response()
 }

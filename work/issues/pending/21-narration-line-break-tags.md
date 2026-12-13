@@ -46,7 +46,7 @@ The Impeccable critique of the Game tab found a literal `</br>` in the story log
 - **Rows saved before the fix.** The probe DB fixture of the dashboard design map holds one (Swipe 300). The owner can remove the tag with Edit on that Message.
 - **Text that a player writes or edits.** It does not pass through the recorder. The render escape shows it as the player wrote it.
 - **Other HTML tags, and Markdown faults in model answers.**
-- **A prompt rule against HTML.** One tag in about 505 entries does not justify a prompt change. The map `work/wayfinder-maps/layout-trials/` owns the prompt layout.
+- **A prompt rule against HTML.** One tag in about 505 entries does not justify a prompt change. The map `work/_closed/layout-trials/` owns the prompt layout.
 
 ## Failure modes
 

@@ -10,7 +10,7 @@ How does a decision that the owner makes mid-run reach a background sub-agent th
 
 ## Context
 
-Source: `/retro` 2026-12-05, the chief-of-staff session of unclebob tickets 26, 27 and 29 ([map](../../unclebob-quality-tools/map.md)).
+Source: `/retro` 2026-12-05, the chief-of-staff session of unclebob tickets 26, 27 and 29 ([map](../../../_closed/unclebob-quality-tools/map.md)).
 
 - **known** The owner put `tests/http/requires_migration/` out of ticket 29's scope after the phase 2 agent started. The coordinator wrote it into the ticket, but the agent worked from its brief and deleted 62 quarantine tests. The coordinator restored them.
 - **known** `subagent` has no way to send a message to a running sub-agent; only a new run, or a resume after it ends.

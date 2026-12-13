@@ -17,7 +17,7 @@ sync_date = "2026-12-05"
 [[files]]
 path = "src/application/generation/gate.rs"
 functions = [
-  { name = "BusyRegistry::hold", hash = "fae5d4605e15d5b7" },
+  { name = "BusyRegistry::hold", hash = "d1461a49b8545630" },
   { name = "GameWriter::require_idle", hash = "327dacdbd8a63a68" },
   { name = "GameWriter::accept", hash = "fe3b6cf1107e095a" },
   { name = "GameWriter::accept_for_autoplay", hash = "7385bc5383118425" },
@@ -34,8 +34,8 @@ functions = [
   { name = "GameWriter::edit", hash = "b8fc106344f7baa9" },
   { name = "GameWriter::delete_last", hash = "a0848fee644d823b" },
   { name = "GameWriter::clear_failure_and_put_dock", hash = "fa3ce380bb84ec9f" },
-  { name = "GameWriter::replace", hash = "7c2d76968c791615" },
-  { name = "GameWriter::delete", hash = "2739d26a015587d4" },
+  { name = "GameWriter::replace", hash = "b48ed45d28648c7d" },
+  { name = "GameWriter::delete", hash = "0f5b7e7add095264" },
   { name = "JobEntry::of_plan", hash = "e79877cc7ab18171" },
   { name = "JobWriter::hold", hash = "19042e283611ba3c" },
   { name = "JobWriter::save_input", hash = "0472126e63595b94" },

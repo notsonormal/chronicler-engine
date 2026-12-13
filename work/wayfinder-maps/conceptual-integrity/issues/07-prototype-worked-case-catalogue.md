@@ -6,7 +6,7 @@ Blocked by: 05
 
 ## Question
 
-What does the framework note say about which concepts go into the catalogue of the map [the concepts the code follows](../../code-concepts/map.md)? What does it say that the catalogue should tell an agent at a meeting point?
+What does the framework note say about which concepts go into the catalogue of the map [the concepts the code follows](../../../_closed/code-concepts/map.md)? What does it say that the catalogue should tell an agent at a meeting point?
 
 Use that map's merged research: `../../code-concepts/assets/research-10-synthesis.md` and `research-10-docs-vs-code.md`. Apply the note to a sample: concepts that hold in all code areas, in some areas and in one area, and a few meeting points across areas. Show what the note says about each one.
 

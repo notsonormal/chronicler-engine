@@ -75,7 +75,7 @@ D4 (no model credit) covers these, but `decisions.md` does not list them.
 ## 5. One conflict that the owner did not see
 
 - D3 says "no change" to the meaning of "Ready".
-- An earlier decision of the owner says, about a Quantifier answer that the parser cannot read: "The state then stays as it was, and the banner shows" (`work/wayfinder-maps/prompt-flexibility/issues/10-quantifier-options-layout.md:43`).
+- An earlier decision of the owner says, about a Quantifier answer that the parser cannot read: "The state then stays as it was, and the banner shows" (`work/_closed/prompt-flexibility/issues/10-quantifier-options-layout.md:43`).
 - **Ran it:** the banner does not show for that case. The status reads "Ready".
 - The question for D3 gave the fact. It did not say that an earlier decision expects the banner. So D3 may not be the answer that the owner wants for this case.
 

@@ -19,7 +19,7 @@ After a reload, the images are in the browser cache, and the same log opens at i
 
 - PRODUCT.md principle 1, "The story comes first": the first view of a new Game, or of a switched-to Game, can open in the middle of a Message.
 - The same follow runs after each screen load. So a new Narration with an image, which a World can attach, may land below the fold too (guessed, not tried).
-- The Game tab review found the same kind of problem with the options dock (P2, `work/wayfinder-maps/game-management/assets/game-tab-review/report.md`, "the log does not move to its bottom").
+- The Game tab review found the same kind of problem with the options dock (P2, `work/_closed/game-management/assets/game-tab-review/report.md`, "the log does not move to its bottom").
 
 ## Questions for triage
 

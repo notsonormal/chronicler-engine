@@ -104,6 +104,42 @@ And the active Game is the Game that was active before
 And no Game was made
 ```
 
+#### Scenario 17.10: An empty create form answers 400 and makes no Game
+
+```gherkin
+Given an active game
+When the client POST /games with an empty urlencoded body
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "The Game settings are incomplete"
+And the active Game is the Game that was active before
+And no Game was made
+```
+
+### The opening Narration
+
+#### Scenario 20.76: A new Game in a World with several Scenarios opens on one Swipe for each
+
+```gherkin
+Given a seeded World with two Scenarios that names the second as its default Scenario, and a Persona
+When the client POST /games with that World and that Persona
+Then the response status is "200 OK"
+And the new Game's story log holds only its opening Narration
+And the opening Narration has two Swipes, and the second one is active
+And the text of the active Swipe is the opening text of the second Scenario
+And the Persona's name stands in place of the template variable of that text
+```
+
+#### Scenario 20.77: A new Game opens on the first Scenario when the World names no default
+
+```gherkin
+Given a seeded World with two Scenarios that names no default Scenario, and a Persona
+When the client POST /games with that World and that Persona
+Then the response status is "200 OK"
+And the opening Narration has two Swipes, and the first one is active
+And the text of the active Swipe is the opening text of the first Scenario
+And the Persona's name stands in place of the template variable of that text
+```
+
 ### Switch
 
 #### Scenario 18.1: Switching to an existing game answers nothing and makes that Game active

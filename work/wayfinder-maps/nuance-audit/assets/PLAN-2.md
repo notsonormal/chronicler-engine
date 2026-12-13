@@ -49,7 +49,7 @@ Search 7 is new. The skill list has clear candidates: `grilling`, `grill-me` and
 
 Not a search in this pass:
 
-- **Session mining** for corrections of the kind "valid, but not what I meant". It is depth work. The method of `work/wayfinder-maps/metacognitive-audit/` can be reused.
+- **Session mining** for corrections of the kind "valid, but not what I meant". It is depth work. The method of `work/_closed/metacognitive-audit/` can be reused.
 - **Repeat probes.** Depth work too.
 
 ## 4. The job list of search 1

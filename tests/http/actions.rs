@@ -8,10 +8,11 @@ use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::settings::{AppSettings, TextCheckMode, TextCheckSettings};
 use chronicler_engine::domain::model::map::Room;
+use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, configured_runner_without, empty_sqlite_storage,
-    ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+    ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap, TestPersona, TestWorld,
 };
 
 use crate::support::app_wiring::{
@@ -873,7 +874,6 @@ async fn test_slash_command_bypasses_text_check_http() {
     let settings = AppSettings {
         text_check: TextCheckSettings {
             mode: TextCheckMode::Spell,
-            enable_auto_check: true,
             ignored_words: vec![],
         },
         ..Default::default()
@@ -919,7 +919,6 @@ async fn test_text_check_preview_lists_each_issue_with_its_kind_http() {
     let settings = AppSettings {
         text_check: TextCheckSettings {
             mode: TextCheckMode::Spell,
-            enable_auto_check: true,
             ignored_words: vec![],
         },
         ..Default::default()
@@ -945,6 +944,77 @@ async fn test_text_check_preview_lists_each_issue_with_its_kind_http() {
             && issues.matches("<span").count() == 1
             && issues.contains("casle"),
         "the preview lists the one spelling issue as a tag of the kind spell, with its message: {issues}"
+    );
+}
+
+// [docs/specs/actions.md] SCENARIO: 1.20
+#[tokio::test]
+async fn test_text_check_ignores_the_names_of_the_active_game_http() {
+    let data = TestDataBuilder::default_test()
+        .world(WorldCard {
+            name: "Vexmoor Reach".to_string(),
+            ..TestWorld::minimal()
+        })
+        .persona(TestPersona::named("Thrandil"))
+        .characters(vec![TestCharacter::named("character_1", "Qorvath Ilsen")])
+        .room(Room {
+            name: "Brindlemark Hall".to_string(),
+            ..TestMap::room("hall")
+        })
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::new(
+            ScriptedModel::new()
+                .narration("You wander into a hollow.")
+                .after_narration(analysis_report(&[], Some("Glimmerfell Hollow")))
+                .turn("Qorvath nods.")
+                .turn("Qorvath nods again."),
+        ))
+        .build_with_state();
+
+    assert!(post_action(&app, "wander on").await.status().is_success());
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the Action that adds the room should complete"
+    );
+
+    let command = "Ask Qorvath Ilsen and Thrandil about Vexmoor Reach, \
+                   Brindlemark Hall and Glimmerfell Hollow.";
+    for mode in ["spell", "spell_grammar"] {
+        let saved = post_form(&app, "/settings/text-check", &format!("check_mode={mode}")).await;
+        assert!(saved.status().is_success(), "the {mode} mode must save");
+
+        let resp = post_action_check(&app, command).await;
+        assert!(resp.status().is_success());
+        let body = response_body(resp).await;
+        assert!(
+            body.is_empty(),
+            "the names of the active Game must not open a preview in {mode} mode: {body}"
+        );
+        assert!(
+            wait_settled(&state, 2000).await,
+            "the checked Action should complete in {mode} mode"
+        );
+    }
+
+    let settings = state.settings().expect("settings read");
+    assert!(
+        settings.text_check.ignored_words.is_empty(),
+        "the names must not go into the stored ignored words: {:?}",
+        settings.text_check.ignored_words
+    );
+
+    let resp = post_action_check(&app, "Ask Qorvath about the casle.").await;
+    let body = response_body(resp).await;
+    let issues = body
+        .split(r#"<div class="preview-issues">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</div>").next())
+        .unwrap_or_else(|| panic!("a misspelling next to a name still opens the preview: {body}"));
+    assert!(
+        issues.matches("<span").count() == 1 && issues.contains("casle"),
+        "the preview flags the misspelling and not the name: {issues}"
     );
 }
 

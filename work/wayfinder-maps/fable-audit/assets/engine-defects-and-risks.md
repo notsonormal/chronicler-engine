@@ -74,7 +74,7 @@ Four related faults make it worse:
 - **The `Host` header is not checked.** A DNS rebinding attack can then read the answers too, not only send requests. The private-network rules of current browsers reduce this risk. They do not remove it.
 - **The server serves the whole `data/` folder.** `GET /data/settings.json` answers `200` (ran it). The route needs only `data/images/`. A key that an author writes into the seed file is then readable on the network.
 
-The owner's records have this as an open question, not as a defect: "Is the lack of authentication and CSRF a stated rule (a local, single-user tool) or the state of the code?" (`work/wayfinder-maps/code-concepts/assets/research-10-synthesis.md`, Q67). `PRODUCT.md` lists "Whether a release needs accounts or stays a local install" as an open decision. The key leak answers the first question for both cases: a local tool also needs the check, because the browser on the same machine is the attacker's way in. `architecture_system.md` says that "TLS termination and reverse proxying are workspace-operator concerns". A proxy does not stop this request either.
+The owner's records have this as an open question, not as a defect: "Is the lack of authentication and CSRF a stated rule (a local, single-user tool) or the state of the code?" (`work/_closed/code-concepts/assets/research-10-synthesis.md`, Q67). `PRODUCT.md` lists "Whether a release needs accounts or stays a local install" as an open decision. The key leak answers the first question for both cases: a local tool also needs the check, because the browser on the same machine is the attacker's way in. `architecture_system.md` says that "TLS termination and reverse proxying are workspace-operator concerns". A proxy does not stop this request either.
 
 **Recommended fix.** These are four small changes. Each one closes a part.
 
@@ -128,9 +128,9 @@ And the dashboard cannot change most of them:
 
 So after the first start, an edit to a Character file, a Persona file, a World file or a shipped prompt preset changes nothing. The only way to load it is to delete the database. That also deletes every Game, every edited prompt preset and every stored key.
 
-Your records hold the fact, but not as a gap: "after the first boot the database wins for every kind, and an edit of a file in `data/` never reaches a stored World, Character or Persona" (`work/wayfinder-maps/state-machines-next/assets/catalogue.md`, E3).
+Your records hold the fact, but not as a gap: "after the first boot the database wins for every kind, and an edit of a file in `data/` never reaches a stored World, Character or Persona" (`work/_closed/state-machines-next/assets/catalogue.md`, E3).
 
-The owner decided on 2026-11-03 that "authors edit the data files, as today" and that a card form in the dashboard is out of scope (`work/wayfinder-maps/long-term-memory-and-state/map.md`, *Out of scope*). That decision needs this path to work, and it does not. `ENVIRONMENT.md` line 95 says that a World edit in `data/` "does not reach a target dir with a gate copy until the next full gate". It does not reach an existing database after the gate either.
+The owner decided on 2026-11-03 that "authors edit the data files, as today" and that a card form in the dashboard is out of scope (`work/_closed/long-term-memory-and-state/map.md`, *Out of scope*). That decision needs this path to work, and it does not. `ENVIRONMENT.md` line 95 says that a World edit in `data/` "does not reach a target dir with a gate copy until the next full gate". It does not reach an existing database after the gate either.
 
 The storage already has the correct write for a World: `seed_world` is an upsert that keeps the World id and its Characters (`storage/worlds.rs`, with the test `test_seed_world_keeps_id_and_dependents`). The boot does not call it for an existing World. The closed ticket that made the upsert says so: "bootstrap skips worlds that already exist … so no shipped path re-seeds an existing key".
 
@@ -236,7 +236,7 @@ A second fault: every added Room has the description "A place you have never see
 - A row has no Game and no Swipe. The tuner cannot open "the call that wrote this Narration". `scripts/trial.py` says the same about its token count: it "covers every model call … because `llm_messages` has no Game column". The dashboard-design map has an open ticket for the link in the page ("Decide the link from a story entry to its LLM message"). The link needs these columns first.
 - The engine does not store the `usage` of an answer (prompt, completion and cached tokens). The trial script reads it from the raw JSON. With the numbers stored, the dashboard can show cost. The engine can also see when a local model cut the prompt without an error. **Inferred**, not tested here: Ollama does that when the prompt is longer than its context setting.
 
-**This reopens a decision.** The owner decided on 2026-10-31 that `llm_messages` "is a debug record … it keeps only the newest 50 rows and has no `game_id`" (`work/wayfinder-maps/prompt-flexibility/assets/trial-prototype.md`). The trial script copies each row for that reason. So this finding is a question, not a defect (section 8, question 9).
+**This reopens a decision.** The owner decided on 2026-10-31 that `llm_messages` "is a debug record … it keeps only the newest 50 rows and has no `game_id`" (`work/_closed/prompt-flexibility/assets/trial-prototype.md`). The trial script copies each row for that reason. So this finding is a question, not a defect (section 8, question 9).
 
 **Recommended, if the decision changes.** Add `game_id`, `message_id`, `swipe_index` and the three token counts to the row. Keep the rows of the active Game longer, or keep the header of a row longer than its body.
 
@@ -246,7 +246,7 @@ Pass 2 read three stored trials of 100 Cycles each. All three use the World `red
 
 ### 11. The recorded state leaves the story, and then moves it
 
-**Status: measured in 3 trials.** The owner's records know the symptom: "The wrong Room or the wrong Characters present in a State line. Known size: 14 to 20 runs in one story. It is a fault of the Quantifier, not of memory" (`work/wayfinder-maps/long-term-memory-and-state/map.md`). The layout-trials map asks two questions about it that are still open: is the cause the data, the Quantifier prompt, or the model? And did a wrong value cause a fault in the story? This finding answers both.
+**Status: measured in 3 trials.** The owner's records know the symptom: "The wrong Room or the wrong Characters present in a State line. Known size: 14 to 20 runs in one story. It is a fault of the Quantifier, not of memory" (`work/_closed/long-term-memory-and-state/map.md`). The layout-trials map asks two questions about it that are still open: is the cause the data, the Quantifier prompt, or the model? And did a wrong value cause a fault in the story? This finding answers both.
 
 **The size.**
 

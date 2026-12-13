@@ -65,7 +65,7 @@ Dropped after a check: "a World update that matches 0 rows reports success" (the
 | E2 | No `LICENSE` file, no `license` key in `Cargo.toml`. The shipped Character cards and art come through `scripts/extract_sillytavern_png.py` with no recorded licence | Read it |
 | E3 | "Package ready" is the debug target dir with a copy of `data/` and `assets/`, test World included | Read it (`build.py:1167-1188`) |
 | E4 | README names no API key, no `.env`, and the default Connection needs a key (P26) | Ran it |
-| E5 | The trial tool measures cost, cache share, failed calls and word counts. Story quality goes to an ad hoc judge with a 1-to-5 scale. No trial repeats one setup, so no noise floor exists | Read it (`work/wayfinder-maps/layout-trials/map.md`, `scripts/trial.py`) |
+| E5 | The trial tool measures cost, cache share, failed calls and word counts. Story quality goes to an ad hoc judge with a 1-to-5 scale. No trial repeats one setup, so no noise floor exists | Read it (`work/_closed/layout-trials/map.md`, `scripts/trial.py`) |
 | E6 | Mutation run of the rule and parser files (lib tests only): running, results in `evidence/mutants/` | Running |
 
 ## Development environment

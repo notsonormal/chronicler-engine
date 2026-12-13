@@ -21,3 +21,7 @@ The candidate mechanisms: a guard in `Job::run` whose `Drop` writes the failure 
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+## Comments
+
+- 2026-12-12 (coordinator, charting [the turn-flow map](../../turn-flow/map.md)): the text of the panic failure line, and whether it names the lost Action, also depends on [Decide the turn lifecycle: atomic save, Stop and early Send](../../turn-flow/issues/02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md) (an atomic save gives the Action back). Coordinate the wording with that ticket before building. The panic failure line is listed in the fog of that map; this ticket stays the place where it is built unless that map takes it over.

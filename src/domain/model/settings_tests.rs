@@ -1,11 +1,12 @@
 use std::str::FromStr;
 
 use crate::domain::model::llm_backend::LlmBackendType;
+use crate::test_support::env_guard::ApiKeyEnvGuard;
 use crate::test_support::test_connection;
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::settings::{
     AppSettings, LlmConnection, NarrativePerspective, NarrativeTense, NarratorMode,
-    ReasoningEffort, TextCheckSettings,
+    ReasoningEffort, TextCheckMode, TextCheckSettings,
 };
 
 #[test]
@@ -106,7 +107,7 @@ fn app_settings_deserializes_old_json_without_registry() {
         "connections": [],
         "narration_connection_id": "",
         "quantifier_connection_id": "",
-        "text_check": {"mode": "Disabled", "enable_auto_check": true, "ignored_words": []},
+        "text_check": {"mode": "Disabled", "ignored_words": []},
         "agents": []
     }"#;
 
@@ -186,6 +187,41 @@ fn connection_resolve_base_url() {
         ..conn
     };
     assert_eq!(conn_default.resolve_base_url(), "http://localhost:11434/v1");
+}
+
+fn openrouter_connection(api_key: Option<&str>, base_url: Option<&str>) -> LlmConnection {
+    LlmConnection {
+        api_key: api_key.map(str::to_string),
+        base_url: base_url.map(str::to_string),
+        ..test_connection("or", LlmBackendType::OpenRouter)
+    }
+}
+
+#[test]
+fn the_key_of_the_environment_goes_only_to_the_default_address_of_its_provider() {
+    let mut guard = ApiKeyEnvGuard::new();
+    guard.set("OPENROUTER_API_KEY", "sk-environment");
+
+    let trailing_slash = openrouter_connection(None, Some("https://openrouter.ai/api/v1/"));
+    assert_eq!(trailing_slash.resolve_api_key(), None);
+    let error = trailing_slash
+        .check_api_key_available()
+        .unwrap_err()
+        .to_string();
+    assert!(
+        !error.contains("export"),
+        "the environment key cannot help at another address: {error}"
+    );
+    assert_eq!(
+        openrouter_connection(None, Some("https://openrouter.ai/api/v1")).resolve_api_key(),
+        Some("sk-environment".to_string()),
+        "the typed default address gets the environment key"
+    );
+    assert_eq!(
+        openrouter_connection(Some("sk-own"), Some("https://attacker.example/v1"))
+            .resolve_api_key(),
+        Some("sk-own".to_string()),
+    );
 }
 
 #[test]
@@ -318,19 +354,14 @@ fn settings_stored_with_every_connection_key_still_load() {
 }
 
 #[test]
-fn a_stored_text_check_without_the_auto_check_flag_reads_it_as_on() {
-    let stored: TextCheckSettings = serde_json::from_str(r#"{"mode":"Spell"}"#)
-        .expect("a text check row without the flag must parse");
+fn a_stored_text_check_with_the_removed_auto_check_flag_still_parses() {
+    let stored: TextCheckSettings = serde_json::from_str(
+        r#"{"mode":"Spell","enable_auto_check":false,"ignored_words":["casle"]}"#,
+    )
+    .expect("a stored text check row with the old flag must parse");
 
-    assert!(stored.enable_auto_check);
-    assert!(stored.effective_enable_auto_check());
-}
-
-#[test]
-fn a_new_install_text_check_has_auto_check_on() {
-    let fresh = TextCheckSettings::default();
-
-    assert!(fresh.enable_auto_check);
+    assert_eq!(stored.mode, TextCheckMode::Spell);
+    assert_eq!(stored.ignored_words, vec!["casle".to_string()]);
 }
 
 #[test]

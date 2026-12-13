@@ -1,7 +1,7 @@
 # Build the eval loop and the test cases
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 03, 06
 
 ## Question
@@ -34,3 +34,14 @@ The loop is merged into `main`: `scripts/eval/` (usage in the docstring of `scri
 - **Outside check: it holds.** Movement right on clear cases is 82.1 % at reasoning "none" (repeats 82.9, 82.9, 80.5), inside issue 73's 78.0 to 82.9 %. At "low" it is 80.5 %. Cost about $0.08. Evidence: `~/.local/share/chronicler-evidence/prompt-evals/ticket08-outside-check-{none,low}/`.
 - **The Quantifier answer reader is kept matched:** a Rust test (`the_engine_reads_each_fixture_answer_as_the_fixture_says`, in the Quantifier parser tests) and the Python tests read the same fixture of 141 stored answers.
 - **The checker contract** is as written above. Ticket 07 renamed its field names `mode`, `person` and the case key `agent` to the glossary words `narrator_mode`, `perspective` and `role`, and added `JUDGE`.
+
+## Answer, part 2 (2026-12-12)
+
+Merged into `main` as `ca463bcb` (commit `a860094c`), after [issue 78](../../../issues/closed/78-bug-story-memory-fails-at-reasoning-low.md) (reasoning-low token budgets), [issue 80](../../../issues/closed/80-feature-link-each-llm-message-to-its-game-and-keep-1000.md) (per-Game call retention and live `calls.jsonl` capture) and [issue 81](../../../issues/closed/81-feature-multiple-starting-scenarios-as-opening-swipes.md) (`bodyguard_intro_second` as opening Swipe 2) landed.
+
+- **Three 100-Cycle Autoplay runs at reasoning effort `"low"`** (source commit `9eac382e`, evidence under `~/.local/share/chronicler-evidence/prompt-evals/ticket-08/autoplay-p2/{third,second,if}/trial-1/`):
+  - Novel, third person, past (`bodyguard_intro`): 100/100 Cycles, 0 restarts, 0 failed calls, 9/9 story memory calls OK, 3.36 M tokens, $0.17 list cost.
+  - Novel, second person, past (`bodyguard_intro_second`): 100/100 Cycles, 0 restarts, 0 failed calls, 10/10 story memory calls OK, 3.27 M tokens, $0.17 list cost.
+  - Interactive Fiction, second person, present (`bodyguard_intro_second`): 100/100 Cycles, 0 restarts, 0 failed calls, 12/12 story memory calls OK, 3.43 M tokens, $0.17 list cost.
+- **Six frozen 20-point case sets added to `scripts/eval/cases/`:** `narration-third-low`, `impersonate-third-low`, `narration-second-low`, `impersonate-second-low`, `narration-if-low`, `impersonate-if-low` (`1,087` Python tests OK).
+- **Clean-opening diagnostic (known):** With `bodyguard_intro_second`, third-person drift in `second` and `if` practically vanished (`0/100` Inputs and `0/100` Narrations in `if`; `3/100` Inputs and `4/100` Narrations in `second` mention `"Julian"` outside quotes), exposing the real second-person Impersonate fault cleanly: Impersonate slips into first person (`"I"`/`"my"`) from turn 1 (`45/100` Inputs in `second`, `70/100` in `if`), while the Narrator stays in second person (`0/100` `"I"` in `second`, `4/100` in `if`).

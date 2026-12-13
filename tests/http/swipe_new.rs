@@ -8,17 +8,20 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, configured_runner, empty_sqlite_storage, sent_system_text,
-    sent_user_text, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+    active_game_of, analysis_report, configured_runner, empty_sqlite_storage, prompt_block,
+    sent_system_text, sent_user_text, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
 };
 
 use crate::support::app_wiring::{
-    app_with_a_triggered_character, app_with_model, app_with_model_and_storage,
+    app_with_a_triggered_character, app_with_data_and_script, app_with_model,
+    app_with_model_and_storage,
 };
 use crate::support::http_assertions::{
     assert_a_stale_message_is_refused, assert_still_thinking, status_error_message,
 };
-use crate::support::http_fixtures::{break_start_room, room_header_of, story_of};
+use crate::support::http_fixtures::{
+    break_start_room, create_game_in, room_header_of, story_of, two_scenario_data,
+};
 use crate::support::http_requests::{
     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, post_empty,
     post_form, wait_settled, post_on_last_message, response_body,
@@ -92,6 +95,47 @@ fn encounter_times_met(state: &AppState, character_id: &str) -> u32 {
         .get(character_id)
         .map(|encounter| encounter.times_met)
         .unwrap_or(0)
+}
+
+// [docs/specs/swipe_new.md] SCENARIO: 9.9
+#[tokio::test]
+async fn test_a_retry_of_the_opening_starts_from_the_scenario_the_player_switched_to_http() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("Giles waits for you by the stairs.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let (app, state, _storage) =
+        app_with_data_and_script(two_scenario_data(Some("gates")), Arc::clone(&model));
+
+    let opening_id = create_game_in(&app, &state).await;
+    let response = post_empty(&app, &format!("/message/{opening_id}/swipe/1")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response = post_on_last_message(&app, "/swipe/new").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(wait_settled(&state, 2000).await, "the Retry completes");
+
+    let calls = model.calls();
+    let narrator = calls
+        .iter()
+        .find(|call| call.role == Role::Narrator)
+        .expect("the Retry calls the narrator");
+    let prompt = narrator.user_prompt();
+    let state_block = prompt_block(&prompt, "<GameState>", "</GameState>");
+    assert!(
+        state_block.contains("Room room2"),
+        "the Retry starts in the Room of the second Scenario: {state_block}"
+    );
+    let present = prompt_block(&prompt, "<CharactersPresent>", "</CharactersPresent>");
+    assert!(
+        present.contains("Giles"),
+        "the Retry starts with the Characters of the second Scenario: {present}"
+    );
+    assert!(
+        !present.contains("Carla"),
+        "the Retry starts from the second Scenario, not the first: {present}"
+    );
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 9.1

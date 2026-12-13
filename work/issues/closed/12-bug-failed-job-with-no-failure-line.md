@@ -1,6 +1,6 @@
 # A failed Job whose failure line does not save leaves the Game Idle with no line
 
-Source: ticket 02 of the state-machine map, the second scan (scan 2, 2026-11-09): `scan2-application.md`, A2 *Job life* ([catalogue](../../wayfinder-maps/state-machines-next/assets/catalogue.md), row A2). Checked by the parent session in the working tree.
+Source: ticket 02 of the state-machine map, the second scan (scan 2, 2026-11-09): `scan2-application.md`, A2 *Job life* ([catalogue](../../_closed/state-machines-next/assets/catalogue.md), row A2). Checked by the parent session in the working tree.
 
 ## Owner of the area
 

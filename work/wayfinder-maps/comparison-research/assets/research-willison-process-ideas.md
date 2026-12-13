@@ -92,7 +92,7 @@ two agents hand-wrote the same mutate, test and restore harness in one afternoon
 `6f1e3893`), and that neither held the build slot for the cycle. known. Adding a fourth prose rule in
 a workflow would compete with that ticket's three options.
 
-`work/wayfinder-maps/statechart-models/issues/02-research-tying-a-tla-model-to-code.md` ranked
+`work/_closed/statechart-models/issues/02-research-tying-a-tla-model-to-code.md` ranked
 generated tests last. A mutation proof is not a generated test, so that decision does not block this
 one. known.
 

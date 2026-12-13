@@ -9,6 +9,7 @@ use chronicler_engine::application::connection_test_service::ProviderFactory;
 use chronicler_engine::application::ports::llm_provider::LlmProvider;
 use chronicler_engine::domain::model::llm_backend::LlmBackendType;
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, ReasoningEffort};
+use chronicler_engine::test_support::env_guard::ApiKeyEnvGuard;
 use chronicler_engine::test_support::{body_text, sent_user_text};
 use chronicler_engine::TestAppBuilder;
 
@@ -16,7 +17,8 @@ use crate::SettingsTestGuard;
 use crate::support::app_wiring::long_story_app;
 use crate::support::http_fixtures::mock_connection;
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_body, post_action, post_form, wait_settled, fetch_part,
+    assert_answers_nothing, fetch_body, post_action, post_form, post_form_with_headers,
+    wait_settled, fetch_part,
 };
 
 /// One Mock connection serving both roles, so the production graph can resolve
@@ -601,10 +603,8 @@ async fn test_adding_a_connection_stores_the_chosen_reasoning_effort() {
     assert_eq!(added.reasoning_effort, Some(ReasoningEffort::Low));
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.33
-#[tokio::test]
-async fn test_form_connection_test_hands_the_typed_reasoning_effort_to_the_provider() {
-    let _guard = SettingsTestGuard::new();
+fn app_that_records_the_tested_connections()
+-> (axum::Router, AppState, Arc<Mutex<Vec<LlmConnection>>>) {
     let (state, _storage) = TestAppBuilder::default_test()
         .settings(single_mock_settings("saved-conn", "saved-model"))
         .build_service_with_storage();
@@ -615,6 +615,14 @@ async fn test_form_connection_test_hands_the_typed_reasoning_effort_to_the_provi
         Arc::new(MockBackend::new()) as Arc<dyn LlmProvider>
     });
     let app = build_router(state.clone().with_connection_test_provider(factory));
+    (app, state, tested)
+}
+
+// [docs/specs/settings.md] SCENARIO: 20.33
+#[tokio::test]
+async fn test_form_connection_test_hands_the_typed_reasoning_effort_to_the_provider() {
+    let _guard = SettingsTestGuard::new();
+    let (app, state, tested) = app_that_records_the_tested_connections();
 
     let response = post_form(
         &app,
@@ -723,16 +731,7 @@ async fn test_empty_provider_order_field_stores_no_order() {
 #[tokio::test]
 async fn test_form_connection_test_hands_the_typed_provider_order_to_the_provider() {
     let _guard = SettingsTestGuard::new();
-    let (state, _storage) = TestAppBuilder::default_test()
-        .settings(single_mock_settings("saved-conn", "saved-model"))
-        .build_service_with_storage();
-    let tested: Arc<Mutex<Vec<LlmConnection>>> = Arc::default();
-    let capture = Arc::clone(&tested);
-    let factory: ProviderFactory = Arc::new(move |config: &LlmConnection| {
-        capture.lock().unwrap().push(config.clone());
-        Arc::new(MockBackend::new()) as Arc<dyn LlmProvider>
-    });
-    let app = build_router(state.clone().with_connection_test_provider(factory));
+    let (app, state, tested) = app_that_records_the_tested_connections();
 
     let response = post_form(
         &app,
@@ -757,7 +756,99 @@ async fn test_form_connection_test_hands_the_typed_provider_order_to_the_provide
     );
 }
 
-/// The `<option>` tags of the provider select in a rendered connection form.
+const MOCK_FORM: &str =
+    "conn_name=Typed&conn_provider=mock&conn_model=typed-model&conn_api_key=&conn_base_url=";
+
+// [docs/specs/screen.md] SCENARIO: 45.26
+#[tokio::test]
+async fn test_a_form_test_from_another_site_is_refused_and_calls_no_provider() {
+    let _guard = SettingsTestGuard::new();
+    let (app, _state, tested) = app_that_records_the_tested_connections();
+
+    for headers in [
+        [
+            ("host", "127.0.0.1:3000"),
+            ("origin", "http://evil.example"),
+        ],
+        [
+            ("host", "127.0.0.1:3000"),
+            ("origin", "http://127.0.0.1:4000"),
+        ],
+        [("host", "127.0.0.1:3000"), ("origin", "null")],
+        [("host", "127.0.0.1:3000"), ("sec-fetch-site", "cross-site")],
+        [("host", "127.0.0.1:3000"), ("sec-fetch-site", "same-site")],
+    ] {
+        let response = post_form_with_headers(&app, "/connections/test", MOCK_FORM, &headers).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{headers:?}");
+        assert!(
+            response.headers().contains_key("x-revision"),
+            "a refusal carries the revision stamp: {headers:?}"
+        );
+    }
+    assert!(
+        tested.lock().unwrap().is_empty(),
+        "a refused request builds no provider"
+    );
+
+    for headers in [
+        vec![
+            ("host", "localhost:8080"),
+            ("origin", "http://localhost:8080"),
+            ("sec-fetch-site", "same-origin"),
+        ],
+        vec![("host", "127.0.0.1:3000"), ("sec-fetch-site", "none")],
+        vec![],
+    ] {
+        let response = post_form_with_headers(&app, "/connections/test", MOCK_FORM, &headers).await;
+        assert_eq!(response.status(), StatusCode::OK, "{headers:?}");
+    }
+    assert_eq!(
+        tested.lock().unwrap().len(),
+        3,
+        "a request from the page of the engine, or with no site header, runs the test"
+    );
+}
+
+// [docs/specs/settings.md] SCENARIO: 20.61
+#[tokio::test]
+async fn test_the_form_test_sends_the_key_of_the_environment_only_to_the_default_address() {
+    let _settings_guard = SettingsTestGuard::new();
+    let mut env_guard = ApiKeyEnvGuard::new();
+    env_guard.set("OPENROUTER_API_KEY", "sk-environment");
+    let (app, _state, tested) = app_that_records_the_tested_connections();
+
+    let response = post_form(
+        &app,
+        "/connections/test",
+        "conn_name=Typed&conn_provider=openrouter&conn_model=m&conn_api_key=&conn_base_url=https%3A%2F%2Fattacker.example%2Fv1",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = body_text(response).await;
+    assert!(
+        body.contains("error-disclosure") && body.contains("has no API key"),
+        "the dialog reports the missing key: {body}"
+    );
+    assert!(
+        tested.lock().unwrap().is_empty(),
+        "another address gets no call without its own key"
+    );
+
+    let response = post_form(
+        &app,
+        "/connections/test",
+        "conn_name=Typed&conn_provider=openrouter&conn_model=m&conn_api_key=&conn_base_url=",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let tested = tested.lock().unwrap();
+    assert_eq!(tested.len(), 1, "the default address gets the call");
+    assert_eq!(
+        tested[0].resolve_api_key().as_deref(),
+        Some("sk-environment")
+    );
+}
+
 fn provider_options_of(form: &str) -> Vec<String> {
     let start = form
         .find(r#"<select name="conn_provider""#)

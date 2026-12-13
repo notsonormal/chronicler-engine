@@ -22,7 +22,7 @@ What change makes a grilling question readable and grounded in checked facts?
 
 ## Further evidence (2026-11-13, long-term-memory-and-state session `01a1cc56`)
 
-- **known** The owner corrected the questions 7 times on 2026-11-11, for example "What are you trying to get me to decide" and "question one was something we talked about before". One question asked the owner how the memory test should be scored, which is the coordinator's choice; another asked again what the owner had answered in `work/wayfinder-maps/long-term-memory-and-state/map.md`.
+- **known** The owner corrected the questions 7 times on 2026-11-11, for example "What are you trying to get me to decide" and "question one was something we talked about before". One question asked the owner how the memory test should be scored, which is the coordinator's choice; another asked again what the owner had answered in `work/_closed/long-term-memory-and-state/map.md`.
 - **known** The lesson lives only in `work/wiki/owner-preference-questions-in-application-terms.md`; `grilling/SKILL.md` does not point to it.
 - Proposed: two pre-ask checks — search the map's Notes and Answers for the subject, and open each question with what the player or the author gets.
 

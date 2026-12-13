@@ -2,7 +2,6 @@
 
 use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, TagEnd, html};
 
-/// Which images a rendered text shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ImagesShown {
     /// The text of the World's author: every image shows, a local path or a remote address.
@@ -18,12 +17,26 @@ impl ImagesShown {
 }
 
 /// An image that does not show leaves nothing: no alt text, and no empty paragraph
-/// where it stood alone on its line.
+/// where it stood alone on its line. A link to an address that is not a web address
+/// keeps only its words, because a `javascript:` link runs in the dashboard on a click.
 pub(crate) fn markdown_to_html(text: &str, images: ImagesShown) -> String {
     let mut image_shown: Option<bool> = None;
+    let mut links_kept: Vec<bool> = Vec::new();
     let mut events: Vec<Event<'static>> = Vec::new();
     for event in Parser::new_ext(text, Options::ENABLE_SMART_PUNCTUATION) {
         match (&event, image_shown) {
+            (Event::Start(Tag::Link { dest_url, .. }), None) => {
+                let kept = is_web_address(dest_url);
+                links_kept.push(kept);
+                if kept {
+                    events.push(event.into_static());
+                }
+            }
+            (Event::End(TagEnd::Link), None) => {
+                if links_kept.pop().unwrap_or(true) {
+                    events.push(event.into_static());
+                }
+            }
             (Event::Start(Tag::Image { .. }), _) => {
                 let shown = images.shows();
                 image_shown = Some(shown);
@@ -56,6 +69,14 @@ pub(crate) fn markdown_to_html(text: &str, images: ImagesShown) -> String {
     let mut html_output = String::new();
     html::push_html(&mut html_output, events.into_iter());
     html_output
+}
+
+fn is_web_address(address: &str) -> bool {
+    ["http://", "https://"].iter().any(|scheme| {
+        address
+            .get(..scheme.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(scheme))
+    })
 }
 
 fn sanitize_markdown_event(event: Event<'_>) -> Vec<Event<'static>> {

@@ -344,7 +344,7 @@ These names are ordinary English words, so the count is inflated and the skill m
 |---|---|
 | `correct` | 3633 `.scratch` hits are the word "correct" in prose, not the skill. `docs+root=7` are also prose. |
 | `research` | 2552 hits are the noun/verb. |
-| `statechart` | 1773 hits are mostly the `work/wayfinder-maps/statechart-models/` folder and `verify-gate`'s model, not the skill. |
+| `statechart` | 1773 hits are mostly the `work/_closed/statechart-models/` folder and `verify-gate`'s model, not the skill. |
 | `grilling` | 1218 hits include `.scratch` prose about grilling as an activity. |
 | `handoff`, `sharpen`, `lavish`, `impeccable`, `retro`, `wayfinder` | common words; counts are upper bounds. |
 | `antipattern-checker` | 90 `.scratch` hits are the real thing. |

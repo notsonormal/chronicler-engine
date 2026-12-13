@@ -82,8 +82,8 @@ observe the SQLite file that it opens. This is the only tier that reaches the
 CLI startup path.
 
 `run` opens the database that `Args.db` names. Give each test
-its own temporary folder (`args_with_own_db`). A shared file makes migrations
-re-apply `ALTER TABLE` statements ("duplicate column name"), and WAL files from
+its own temporary folder (`args_with_own_db`). A shared file makes two runs create
+the base schema at once ("table games already exists"), and the journal files of
 concurrent runs give a transient "disk I/O error".
 
 **Exemplar.** `tests/bootstrap/run_branches.rs`.
@@ -176,9 +176,8 @@ stays out of the range.
 
 `TestServer::new_with_mock` adds a Mock connection through `/connections/add`
 and points the narrator and the quantifier at it. It does not write the SQLite
-file, because the engine holds that file for its lifetime and `DbPool::new`
-replays migrations on open. Use `TestServer::new` when the test needs real
-env-var configuration.
+file, because the engine holds that file for its lifetime. Use `TestServer::new`
+when the test needs real env-var configuration.
 
 ### 3 — Debug a browser test
 

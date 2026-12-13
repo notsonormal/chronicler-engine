@@ -34,7 +34,7 @@ The scenarios start on the Game tab, with the page quiet. This means the stamp o
 
 ```gherkin
 Given the dashboard is loaded on the Game tab and the page is quiet
-When the revision moves, whichever kind of data changed, and the page asks
+When the revision moves, and the page asks
 Then one GET /screen names the header, the failure banner and the parts of the Game tab
 And each of those parts loads once
 And no part of another section loads
@@ -155,7 +155,7 @@ And every interactive control of the part is in its engaged state:
   an open edit with typed text and focus, a focused Option, an open Details disclosure, a text selection,
   a focused Open control of an LLM message, an open error Details popover in the failure banner,
   the chosen Settings sub-tab, each with typed text and focus where it has any
-When the revision moves, once for each kind of data that the part shows, and the page asks after each move
+When the revision moves twice, and the page asks after each move
 Then the part loads once for each move
 And each node, value, open state, selection and focus of the engaged state is as it was
 ```

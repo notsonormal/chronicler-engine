@@ -100,7 +100,7 @@ These audits ask the same question as the finished audit, in places that it did 
 
 ## 4. Group B: one lens over the whole code
 
-Each of these audits takes one question and applies it to the whole code. The questions come from the prompt collection `Drix10/awesome-prompts`. Two of its lenses are already used here and are not in this group: the implicit state machines (`work/wayfinder-maps/state-machines-next/`) and the invariants that are not enforced (`work/wayfinder-maps/invariant-audit/`).
+Each of these audits takes one question and applies it to the whole code. The questions come from the prompt collection `Drix10/awesome-prompts`. Two of its lenses are already used here and are not in this group: the implicit state machines (`work/_closed/state-machines-next/`) and the invariants that are not enforced (`work/wayfinder-maps/invariant-audit/`).
 
 ### B1. The screen shows something false
 
@@ -155,14 +155,14 @@ The finished audit asked whether the engine does things right. These audits ask 
 
 - **Why here.** The code has concepts with no content today: items and inventories (empty in the shipped World), Triggers (one), the text check (off in the shipped settings), `sanitize_for_prompt`, the `mock` provider in the form parser. The source has 21,582 lines without tests, and the tests have 53,425 lines.
 - **Method.** One row for each concept of `CONTEXT.md`: its shipped content, its callers, its lines of code and tests, and what a player loses without it.
-- **Overlap.** Your catalogue of concepts (`work/wayfinder-maps/code-concepts/`) describes the concepts. It does not ask which of them to remove.
+- **Overlap.** Your catalogue of concepts (`work/_closed/code-concepts/`) describes the concepts. It does not ask which of them to remove.
 
 ### C3. The measuring tool
 
 - **Why here.** The trial pack counts tokens, time and cache hits. Era drift, wrong Rooms and Characters that the World does not have were visible only after I wrote my own counts. A prompt change is today judged by reading.
 - **Method.** List the faults that the three stored trials contain. For each one, check whether a number in `summary.json` or `pack.md` shows it. Propose the missing counts.
 - **Proof.** Two trials that differ in story quality and not in the pack, or the other way round.
-- **Overlap.** `work/wayfinder-maps/layout-trials/` sorted story faults by hand (ticket 13). This audit asks which of them a script can count.
+- **Overlap.** `work/_closed/layout-trials/` sorted story faults by hand (ticket 13). This audit asks which of them a script can count.
 
 ### C4. Comparison with the genre
 
@@ -214,7 +214,7 @@ Your records already cover much of this group. `work/wayfinder-maps/retro-issue-
 
 - **Why here.** About 205 of the last 379 commits touched no product file. All 16 tickets of the earlier audit are open, and four of them are one-line fixes. A good full gate takes 319 s at the median, and `AGENTS.md` says about 145 s.
 - **Method.** The age and the end of each ticket in `.scratch/`. The step times in `logs/build_history.txt`. A read of past sessions for lost turns and repeated errors (`session_search`).
-- **Overlap.** `work/wayfinder-maps/metacognitive-audit/` (your habits in the sessions of August) and the weekly retro. This audit asks about the queue, not about habits.
+- **Overlap.** `work/_closed/metacognitive-audit/` (your habits in the sessions of August) and the weekly retro. This audit asks about the queue, not about habits.
 
 ## 7. Questions for the owner
 

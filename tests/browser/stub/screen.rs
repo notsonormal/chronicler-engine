@@ -5,8 +5,6 @@
 
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use super::support::{
     ask_once_without_waiting, eval_string, hold_requests_ending_with, hold_screen_loads,
     open_section, read_banner, release_held_requests_and_wait_for_answers, release_screen_loads,
@@ -163,22 +161,20 @@ async fn check_a_change_loads_the_visible_screen_with_one_request(
     let changes = stub.changes_handle();
     start_current(&page).await;
 
-    for kind in ChangeKind::ALL {
-        let before = part_loads(&changes);
-        let requests = changes.loads("/screen");
-        changes.bump(kind);
-        ask_once(&page).await;
-        assert_eq!(
-            changes.loads("/screen"),
-            requests + 1,
-            "one GET /screen for the change of `{kind}`"
-        );
-        assert_eq!(
-            loads_since(&changes, &before),
-            one_load_of_each_visible_part(),
-            "the header, the failure banner and the Game tab parts load once after `{kind}` moved, and no part of a closed tab loads"
-        );
-    }
+    let before = part_loads(&changes);
+    let requests = changes.loads("/screen");
+    changes.bump();
+    ask_once(&page).await;
+    assert_eq!(
+        changes.loads("/screen"),
+        requests + 1,
+        "one GET /screen for the change"
+    );
+    assert_eq!(
+        loads_since(&changes, &before),
+        one_load_of_each_visible_part(),
+        "the header, the failure banner and the Game tab parts load once, and no part of a closed tab loads"
+    );
 }
 
 // [docs/specs/browser_screen.md] SCENARIO: 44.2
@@ -499,7 +495,7 @@ async fn check_a_page_that_becomes_visible_asks_at_once(
     start_current(&page).await;
 
     page.evaluate::<(), ()>(HIDE_PAGE, None).await.unwrap();
-    changes.bump(ChangeKind::OPTIONS);
+    changes.bump();
     let asks = changes.asks();
     let before = part_loads(&changes);
 
@@ -551,7 +547,7 @@ async fn check_a_tab_change_empties_the_closing_tab_and_loads_the_opening_tab_on
     }
 
     let story = changes.loads("story-log");
-    changes.bump(ChangeKind::STORY);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(
         changes.loads("story-log"),
@@ -575,7 +571,7 @@ async fn check_a_tab_change_during_a_load_drops_the_old_answer(
     let changes = stub.changes_handle();
     start_current(&page).await;
     hold_screen_loads(&page).await;
-    changes.bump(ChangeKind::STORY);
+    changes.bump();
     ask_once_without_waiting(&page).await;
     wait_for_held_screen_load(&page).await;
 
@@ -778,7 +774,7 @@ async fn check_each_move_of_the_revision_loads_the_screen_once_while_a_request_r
 
     let loads = changes.loads("/screen");
     for moved in 1..=3 {
-        changes.bump(ChangeKind::SETTINGS);
+        changes.bump();
         ask_once_without_waiting(&page).await;
         wait_for_screen_loads(&changes, loads + moved).await;
     }
@@ -814,7 +810,7 @@ async fn check_a_wait_for_a_stamp_of_another_server_ends_only_at_a_load_that_sta
     let changes = stub.changes_handle();
     start_current(&page).await;
     hold_screen_loads(&page).await;
-    changes.bump(ChangeKind::STORY);
+    changes.bump();
     ask_once_without_waiting(&page).await;
     wait_for_held_screen_load(&page).await;
     eval_string(
@@ -902,7 +898,7 @@ async fn check_an_answer_that_the_page_cannot_read_or_show_gives_the_screen_erro
         }"#,
     )
     .await;
-    changes.bump(ChangeKind::STORY);
+    changes.bump();
     ask_once_without_waiting(&page).await;
     wait_for_screen_error(&page, "GET /screen").await;
     eval_string(
@@ -927,7 +923,7 @@ async fn check_a_screen_failure_that_lasts_keeps_its_open_details_and_its_node(
     start_current(&page).await;
 
     changes.set_loads_failing(true);
-    changes.bump(ChangeKind::STORY);
+    changes.bump();
     ask_once_without_waiting(&page).await;
     wait_for_screen_error(&page, "GET /screen answered 500").await;
     page.locator("#notice .error-details-toggle")

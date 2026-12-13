@@ -7,9 +7,9 @@ use axum::response::Response;
 use chronicler_engine::adapters::driving::http::utils::answer_words::RefusalKind;
 use chronicler_engine::adapters::driving::http::utils::response::refused;
 
-/// The `POST` routes of `game_bound_routes` in `router.rs`, as that function writes them. A
-/// test compares this list with those routes. The stub server serves no `/debug/is_busy`, so
-/// the check here stays on `POST`.
+/// The `POST` routes of `game_bound_routes` in `router.rs`, as that function
+/// writes them. A test compares this list with those routes. The stub server
+/// serves no `/debug/is_busy`, so the check here stays on `POST`.
 pub const GAME_BOUND_ROUTES: [&str; 14] = [
     "/action",
     "/action/check",
@@ -27,8 +27,9 @@ pub const GAME_BOUND_ROUTES: [&str; 14] = [
     "/status/reset-busy",
 ];
 
-/// `/history/delete` is listed although `/history/:id` would match it, because the router
-/// checks a literal route before a parameter route.
+/// A path matches a route when each segment is equal or the route's segment is a
+/// parameter. A literal route wins over a parameter route in the router, so
+/// `/history/delete` is checked as a literal first by being in the list too.
 fn is_game_bound(path: &str) -> bool {
     let segments: Vec<&str> = path.split('/').collect();
     GAME_BOUND_ROUTES.iter().any(|route| {
@@ -43,9 +44,10 @@ fn is_game_bound(path: &str) -> bool {
 
 #[derive(Default)]
 pub struct StubRequestLayers {
+    /// The `X-Chronicler-Game` header of each `POST`, by path, in arrival order.
     headers: std::sync::Mutex<Vec<(String, Option<String>)>>,
-    /// The Game that the Game-bound routes treat as active. `None` means the Game of
-    /// `GET /changes`.
+    /// The Game that the Game-bound routes treat as active. `None` means the stub's
+    /// active Game.
     game_of_requests: std::sync::Mutex<Option<u64>>,
 }
 
@@ -67,9 +69,9 @@ impl StubRequestLayers {
             .expect("stub request game lock poisoned") = Some(game);
     }
 
-    /// `read_changes` is the stub's `GET /changes` state, as a stamp and an active Game. The
-    /// layer reads it once before the Game check and once after the handler, as the engine's
-    /// layers do.
+    /// `read_changes` gives the stamp and the stub's active Game. The layer reads it
+    /// before the handler for the Game check and after the handler for the stamp, as the
+    /// engine's layers do.
     pub async fn answer(
         &self,
         request: Request,

@@ -16,7 +16,7 @@ For each candidate of [the weekly retro report](../assets/README.md), what dispo
   - [The outside check](../assets/findings/outside-check.md): 12 of 13 claims hold. C12 partly holds.
   - The active maps: each `.scratch/*/map.md` outside `work/_closed/`, and their open tickets.
   - The [retro issue bucket](../../retro-issue-bucket/map.md): its **Won't do** section and its open tickets. The report says that some candidates add evidence to bucket tickets 23, 87, 88 and 99, and that R17 and R18 meet Won't do lines 31 and 09.
-  - [Unclebob quality tools](../../unclebob-quality-tools/map.md): its open grilling tickets on the value and the shared-tree safety of mutation testing own the decision on a mutation run (map, Notes, "Failure modes"). Propose R3 as evidence for them.
+  - [Unclebob quality tools](../../../_closed/unclebob-quality-tools/map.md): its open grilling tickets on the value and the shared-tree safety of mutation testing own the decision on a mutation run (map, Notes, "Failure modes"). Propose R3 as evidence for them.
   - The [bucket audit](../../retro-issue-bucket/audit.md): its five classes of an environment fix. Give each environment row its class. Propose a vigilance-rule fix only with evidence that such a rule held before.
 - **Two more items.**
   - The report's "Bitter lesson" section, environment point 5, has no R label: the lesson of the hex-comparison conclusion is not in `.agents/skills/wayfinder/SKILL.md`. Give it a row as **B5**.

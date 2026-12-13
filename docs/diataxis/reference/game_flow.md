@@ -69,6 +69,7 @@ Each part loads by id the records it uses and returns its result. Between parts 
 Each Swipe holds one **Swipe state**. The **current state** is the Swipe state of the active Swipe of the last Message, and no separate record holds it.
 
 - The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives the start state and the current state.
+- The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
 - Only the Job or the create that makes a Swipe writes its Swipe state. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
 - A Retry adds a Swipe to the last Message, from the start state of that Message.
 - The **memory entries** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. A Draft Job saves its entries on the active Swipe of the last Message. A Swipe made from a Draft starts with a copy of the entries of the Swipe it came from. A call reads the memory entries of the active Swipes of the Messages before its place. So a swipe switch or a delete changes them with the Swipe.

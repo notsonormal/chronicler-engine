@@ -288,3 +288,14 @@ When the client POST /action with command="/options"
 Then the Options prompt holds the text of the opening Narration and no image line
 And the record of each LLM message holds no image line
 ```
+
+#### Scenario 8.25: A Narration shows a link only to a web address
+
+A link in story text shows only when its address starts with `http://` or `https://`. Another link shows only its words.
+
+```gherkin
+Given a model whose Narration holds a link with the address "javascript:alert(document.domain)" and a link with the address "https://example.com/notice"
+When the client POST /action with command="look"
+Then the story log shows the words of the first link, with no link and no "javascript:"
+And the story log shows the second link with its address
+```

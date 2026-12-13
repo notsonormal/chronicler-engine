@@ -1,6 +1,6 @@
-"""Validate the links of the work records under `work/`, and the `work/` paths that docs and skills cite.
+"""Validate the links of the work records under `work/`, and the links and `work/` paths that docs and skills cite.
 
-The rules of the records are in `docs/agents/issue-tracker.md`. Three checks,
+The rules of the records are in `docs/agents/issue-tracker.md`. Four checks,
 all errors:
 
   BROKEN_RECORD_LINK  — a relative link in a live record does not resolve.
@@ -11,6 +11,9 @@ all errors:
                         code and HTML comments are not links, so the
                         `(link)` placeholder of the wayfinder template
                         passes.
+  BROKEN_DOC_LINK     — a relative link in a root `*.md` file, a `.md` under
+                        `docs/` or a `.md` under `.agents/skills/` does not
+                        resolve.
   STALE_WORK_PATH     — a backticked `work/…` or `old-docs/…` path in a root
                         `*.md` file, `docs/` or `.agents/skills/` does not exist.
                         A path is cut
@@ -19,8 +22,13 @@ all errors:
                         `work/issues`.
 
   WORK_RECORD_FIELD   — a live record breaks a field rule of the tracker doc.
-                        Assets and `work/_closed/` are not checked. The rules:
-                        a map `Status:` is `open` or `closed`; a ticket `Status:`
+                        Assets and the closed maps are not checked, except
+                        for one rule on each closed `map.md`. The rules:
+                        a map `Status:` is `open` or `closed`; a map in
+                        `work/wayfinder-maps/` is not `closed`, because a
+                        closed map moves to `work/_closed/`; a map in
+                        `work/_closed/` is not `open` (an old-layout map
+                        there may have no `Status:` line); a ticket `Status:`
                         is `open`, `claimed` or `resolved`; a one-off issue has
                         no `Status:` line, and its `NN` number is unique across
                         `work/issues/*/`; a ticket or one-off issue file name
@@ -30,8 +38,9 @@ all errors:
                         prototype, grilling or task; the leading numbers of a
                         ticket `Blocked by:` line name tickets of the same map.
 
-An issue that changes status moves with `scripts/move_issue.py`, which
-rewrites the links to it. A move by hand fails the first check.
+An issue that changes status moves with `scripts/move_issue.py`, and a map
+that closes moves with `scripts/close_map.py`. Each script rewrites the links
+to what it moves. A move by hand fails the first check.
 
 Exit codes:
     0  every link and every cited path resolves
@@ -51,6 +60,7 @@ from typing import NamedTuple
 
 from work_records import (
     BACKTICK_SPAN,
+    CLOSED_MAPS,
     STATUS_FOLDERS,
     TextLine,
     citing_files,
@@ -99,10 +109,10 @@ def live_record_files(root: Path) -> list[Path]:
     return sorted(path for path in files if path.is_file())
 
 
-def check_record_links(file: Path, root: Path) -> list[RecordViolation]:
+def check_record_links(file: Path, root: Path, rule: str = "BROKEN_RECORD_LINK") -> list[RecordViolation]:
     text = file.read_text(encoding="utf-8")
     return [
-        RecordViolation("BROKEN_RECORD_LINK", file.relative_to(root), link.line, link.target)
+        RecordViolation(rule, file.relative_to(root), link.line, link.target)
         for link in iter_links(text)
         if not link_resolves(file, link.target)
     ]
@@ -184,11 +194,30 @@ def check_map_fields(file: Path, root: Path) -> list[RecordViolation]:
     text = file.read_text(encoding="utf-8")
     fields = _fields(text)
     violations = _check_status(file, root, fields, "map", MAP_STATUSES)
+    violations.extend(
+        _field_violation(
+            file, root, line, f"a closed map moves to `work/_closed/`: run `python scripts/close_map.py {file.parent.name}`"
+        )
+        for line, value in fields.get("Status", [])
+        if value == "closed"
+    )
     if ("Status" in fields) and fields["Status"][0][1] == "open":
         headings = {m.group(1) for line in _visible_lines(text) if (m := HEADING_LINE.match(line.text))}
         for heading in MAP_HEADINGS:
             if heading not in headings:
                 violations.append(_field_violation(file, root, 1, f"open map has no `{heading}` heading; add it"))
+    return violations
+
+
+def check_closed_map_fields(root: Path) -> list[RecordViolation]:
+    """A map in `work/_closed/` is not `open`; an old-layout map with no `Status:` line passes."""
+    violations: list[RecordViolation] = []
+    for file in sorted((root / CLOSED_MAPS).glob("*/map.md")):
+        for line, value in _fields(file.read_text(encoding="utf-8")).get("Status", []):
+            if value == "open":
+                violations.append(
+                    _field_violation(file, root, line, "a map in `work/_closed/` is closed: set `Status: closed`")
+                )
     return violations
 
 
@@ -269,7 +298,10 @@ def validate(root: Path, records: list[Path] | None = None) -> list[RecordViolat
     for file in records:
         violations.extend(check_record_links(file, root))
     violations.extend(check_record_fields(root, records))
+    violations.extend(check_closed_map_fields(root))
     for file in citing_files(root):
+        if file.suffix == ".md":
+            violations.extend(check_record_links(file, root, "BROKEN_DOC_LINK"))
         violations.extend(check_cited_work_paths(file, root))
     return violations
 

@@ -25,7 +25,7 @@ Source: `/retro` 2026-11-09, the session of statechart-models ticket 14 and its 
 
 ## More evidence (2026-11-23)
 
-Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the cause of a refused answer](../../long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). Build `9865e974`, Standards review `421d5716`, document review `e0035f74`.
+Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the cause of a refused answer](../../../_closed/long-term-memory-and-state/issues/20-retry-frame-and-refusal-cause.md). Build `9865e974`, Standards review `421d5716`, document review `e0035f74`.
 
 - **known** The build named a method `LlmCallRecorder::complete_read_with_retry`. **Retry** is a glossary term with another meaning (`CONTEXT.md:73`, a new Swipe of the last Message). The word came from the ticket text: its title, "One retry frame" and "retry rules". The Standards review caught it as Mysterious Name.
 - **known** The ticket's other words, "frame", "reader" and "call record", reached `agent_system.md`. The document review caught them ("call record" is not a glossary term; `CONTEXT.md` says "LLM message").

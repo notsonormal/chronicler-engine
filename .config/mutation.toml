@@ -27,10 +27,6 @@ function_pattern = '<impl (std::fmt::|fmt::)?Debug for .+>::fmt'
 reason = "Debug output only reaches logs and assertion messages."
 
 [[exclude]]
-function = "ChangeCounters::log"
-reason = "Log-only: it writes one tracing::debug! line."
-
-[[exclude]]
 function = "AutoplayRun::log_cycles"
 reason = "Log-only: it writes one tracing::info! line per ended cycle."
 
@@ -117,12 +113,6 @@ mutation = "replace list_available_worlds -> crate::error::Result<()> with Ok(()
 reason = "Low value: the function only prints the `--list-worlds` lines to stdout. The scan that feeds it is tested through `scan_worlds`, including its errors. A test of the printing would have to capture stdout, or the function would have to return the lines for the test alone."
 
 [[accepted]]
-file = "src/domain/model/change.rs"
-function = "<impl std::fmt::Display for ChangeKind>::fmt"
-mutation = "replace <impl std::fmt::Display for ChangeKind>::fmt -> std::fmt::Result with Ok(Default::default())"
-reason = "Low value: `Display` of a ChangeKind only fills assertion messages in the tests. The wire token of a kind comes from `token()`, which the change-counter tests check. A test of the Display text would pin a message nobody reads."
-
-[[accepted]]
 file = "src/domain/model/memory_entry.rs"
 function = "MemoryEntries::none"
 mutation = "replace MemoryEntries::none -> &'static Self with Box::leak(Box::new(Default::default()))"
@@ -173,11 +163,6 @@ reason = "Equivalent: this is the `while index < MIGRATION_STEPS.len()` of the `
 file = "src/adapters/driven/storage/utils/plumbing.rs"
 mutation = "replace < with >"
 reason = "Equivalent: the same `while` of the compile-time `const _` check of the migration steps. With `>` the loop never runs, the table is unchanged, and nothing runs at test time."
-
-[[accepted]]
-file = "src/adapters/driven/storage/utils/plumbing.rs"
-mutation = "replace > with <"
-reason = "Equivalent: the `if index > 0` of the same compile-time `const _` check. With `<` (never true for a `usize`) it skips the check that each step follows the one before it. The table is unchanged and only the build can see the difference."
 
 [[accepted]]
 file = "src/adapters/driving/http/utils/view_models.rs"

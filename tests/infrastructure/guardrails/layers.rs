@@ -139,7 +139,6 @@ impl<'ast> Visit<'ast> for DeserializedUnsafeFields {
     }
 }
 
-/// `#[serde(default)]` or `#[serde(default = "...")]`, alone or among other serde keys.
 fn is_serde_default(attr: &syn::Attribute) -> bool {
     let syn::Meta::List(list) = &attr.meta else {
         return false;
@@ -358,7 +357,6 @@ mod tests {
         assert_eq!(violations.len(), 0);
     }
 
-    /// One struct that derives `Deserialize`, with the given field lines.
     fn form(fields: &str) -> String {
         format!("#[derive(Debug, serde::Deserialize)]\npub struct ProbeForm {{\n{fields}}}\n")
     }
@@ -491,7 +489,7 @@ mod tests {
     fn test_check_form_fields_urlencoded_safe_catches_a_bool_without_default() {
         let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/settings/handlers/settings.rs",
-            &form("    pub enable_auto_check: bool,\n"),
+            &form("    pub single_user_message: bool,\n"),
         ));
         assert_eq!(violations.len(), 1);
         assert_eq!(violations[0].line, 3);
@@ -504,7 +502,7 @@ mod tests {
         let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/settings/handlers/settings.rs",
             &form(
-                "    #[serde(default)]\n    pub enable_auto_check: bool,\n    \
+                "    #[serde(default)]\n    pub single_user_message: bool,\n    \
                  #[serde(rename = \"pin\", default = \"yes\")]\n    pub pin: bool,\n",
             ),
         ));
@@ -516,7 +514,7 @@ mod tests {
         let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/settings/handlers/settings.rs",
             "#[derive(serde::Deserialize)]\n#[serde(default)]\nstruct Flags {\n    \
-             pub enable_auto_check: bool,\n}\n",
+             pub single_user_message: bool,\n}\n",
         ));
         assert_eq!(violations.len(), 0);
     }

@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
+
 use regex::Regex;
 
 use crate::application::ports::llm_provider::LlmCallResult;
@@ -16,13 +17,14 @@ fn compile(pattern: &str) -> Regex {
 }
 
 /// `<suggestion>...</suggestion>` tags (the default seed's shape).
-static RE_SUGGESTION_TAG: Lazy<Regex> =
-    Lazy::new(|| compile(r"(?is)<suggestion>(.*?)</suggestion>"));
+static RE_SUGGESTION_TAG: LazyLock<Regex> =
+    LazyLock::new(|| compile(r"(?is)<suggestion>(.*?)</suggestion>"));
 /// Numbered list lines (`1. text`) (the Roadway seed's shape).
-static RE_NUMBERED_LINE: Lazy<Regex> = Lazy::new(|| compile(r"(?m)^\s*\d+[.)]\s+(.+?)\s*$"));
+static RE_NUMBERED_LINE: LazyLock<Regex> =
+    LazyLock::new(|| compile(r"(?m)^\s*\d+[.)]\s+(.+?)\s*$"));
 /// `Suggestion N: text` (the CYOA extension's documented fallback).
-static RE_SUGGESTION_PREFIX: Lazy<Regex> =
-    Lazy::new(|| compile(r"(?im)suggestion\s+\d+\s*:\s*(.+?)\s*$"));
+static RE_SUGGESTION_PREFIX: LazyLock<Regex> =
+    LazyLock::new(|| compile(r"(?im)suggestion\s+\d+\s*:\s*(.+?)\s*$"));
 
 /// The first shape that yields any item wins, so one answer never mixes shapes.
 pub fn parse_options(response: &str, count: u32) -> Vec<String> {

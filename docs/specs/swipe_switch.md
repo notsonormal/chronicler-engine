@@ -90,3 +90,18 @@ And the client POST /message/:id/swipe/0 with the id of a Message that is not th
 Then each response is 409 carrying the "Still thinking..." line
 And no Message of the story changes
 ```
+
+#### Scenario 36.9: Switching the opening Narration to another Scenario's Swipe changes the opening text, the Room and the Characters present
+
+```gherkin
+Given a seeded World with two Scenarios in different Rooms, each with its own Character, that names the first as its default Scenario
+When the client POST /games with that World and a Persona
+And the client POST /message/{opening_id}/swipe/1
+Then the opening Narration shows the opening text of the second Scenario
+And the player stands in the Room of the second Scenario
+And the Characters present are the Characters of the second Scenario
+When the client POST /message/{opening_id}/swipe/0
+Then the opening Narration shows the opening text of the first Scenario
+And the player stands in the Room of the first Scenario
+And the Characters present are the Characters of the first Scenario
+```

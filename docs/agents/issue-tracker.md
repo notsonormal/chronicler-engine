@@ -2,7 +2,7 @@
 
 The work records of this repo are markdown files in `work/`. They are maps, tickets, one-off issues, plans and the wiki.
 
-Upstream skills and older records say `.scratch/`. In this repo, that means `work/`. The [path table of the move](../../work/wayfinder-maps/work-records/assets/path-moves.md) gives the new path of each old `.scratch/` and `docs/plans/` path.
+Upstream skills and older records say `.scratch/`. In this repo, that means `work/`. The [path table of the move](../../work/_closed/work-records/assets/path-moves.md) gives the new path of each old `.scratch/` and `docs/plans/` path. A map that closed after the move is in `work/_closed/`.
 
 ## Names
 
@@ -10,29 +10,31 @@ Upstream skills and older records say `.scratch/`. In this repo, that means `wor
 work/
 ├── wiki/                  the one wiki: index.md and its pages
 ├── plans/                 plan mode writes plans here
-├── wayfinder-maps/<map>/  map.md, other .md files, issues/, assets/
+├── wayfinder-maps/<map>/  the open maps: map.md, other .md files, issues/, assets/
 ├── issues/                one-off issues, in four status folders
 │   ├── pending/
 │   ├── ready/
 │   ├── in-progress/
 │   ├── closed/
 │   └── assets/            files that one-off issues link
-└── _closed/               the closed maps of the old layout, unchanged
+└── _closed/<map>/         the closed maps, and the closed maps of the old layout
 ```
 
-- **Map**: the plan of one piece of work, in `work/wayfinder-maps/<map>/map.md`. Its Destination is the end of that piece of work. Here, a map means a wayfinder map, not a game Map. A map that closes gets `Status: closed` and stays in `work/wayfinder-maps/`. No new map goes to `work/_closed/`.
+- **Map**: the plan of one piece of work, in `work/wayfinder-maps/<map>/map.md`. Its Destination is the end of that piece of work. Here, a map means a wayfinder map, not a game Map. A map that closes moves to `work/_closed/<map>/` with `Status: closed`.
 - **Standing map**: a map that stays `open` until the owner retires it. Its Destination says what it keeps and what ends one pass through it. A direction it finds that needs many steps graduates into a map of its own. The first one is `work/wayfinder-maps/future-states/` (owner, 2026-12-12).
 - **Ticket**: one step of a map, in `work/wayfinder-maps/<map>/issues/NN-<slug>.md`, numbered from `01` in each map.
 - **One-off issue**: an issue that belongs to no map, in `work/issues/<status>/NN-<slug>.md`.
 - **Wiki**: the one wiki of the repo. `work/wiki/index.md` lists its pages. Pages follow the Remember section of the chief-of-staff skill (`.agents/skills/chief-of-staff/SKILL.md`): its page kinds, the history voice, and the ingest, query and lint operations.
 - **Plan**: a file that plan mode writes in `work/plans/`. A plan that is implemented at once moves to `old-docs/archived-plans/`. A plan that must wait becomes a one-off issue in `work/issues/pending/`.
-- **Closed map of the old layout**: a map in `work/_closed/`. Its text keeps the paths of the old layout, as history.
+- **Closed map**: a map in `work/_closed/`. Its text is history. A later move does not change it.
+- **Closed map of the old layout**: a map that closed before the move to `work/`. Its text keeps the paths of the old layout, and it can have no `Status:` line.
 
 ## Status
 
 | Record | Path | Status |
 |---|---|---|
-| Map | `work/wayfinder-maps/<map>/map.md` | a `Status:` line: `open` or `closed` |
+| Map | `work/wayfinder-maps/<map>/map.md` | a `Status:` line: `open` |
+| Closed map | `work/_closed/<map>/map.md` | a `Status:` line: `closed`. A closed map of the old layout can have no `Status:` line. |
 | Ticket | `work/wayfinder-maps/<map>/issues/NN-<slug>.md` | a `Status:` line: `open`, `claimed` or `resolved` |
 | One-off issue | `work/issues/<status>/NN-<slug>.md` | its folder: `pending/`, `ready/`, `in-progress/` or `closed/` |
 
@@ -45,7 +47,8 @@ A one-off issue has no `Status:` line. Its folder is its status. `triage-labels.
 - Evidence is a file that stays on this machine, for example raw data or large trial output. A map keeps its evidence in `~/.local/share/chronicler-evidence/<map>/`, and a one-off issue in `~/.local/share/chronicler-evidence/issues/<NN>/`. A wiki page that needs evidence names the map or one-off issue that keeps it. Cite each file by its full path. Large files inside the checkout make each search that does not read `.gitignore` slow.
 - Evidence expires 30 days after its owner closes. The full gate then removes it, from the main checkout only. `python scripts/evidence.py` lists each evidence folder with its owner and the date it expires. A folder with no owner stays until someone gives it an owner or deletes it.
 - Comments go at the bottom, under a `## Comments` heading. A ticket's resolution goes under `## Answer`, and a map's under `## Decisions so far`.
-- The gate step `validate-work-records` checks that each link of a live record resolves. It also checks that each backticked `work/` path in `AGENTS.md`, `docs/` and `.agents/skills/` exists. Assets and `work/_closed/` are history and are not checked.
+- The gate step `validate-work-records` checks that each link of a live record resolves. It also checks each link and each backticked `work/` path in the root `*.md` files, `docs/` and `.agents/skills/`. Assets and `work/_closed/` are history, and their links are not checked.
+- The same step fails a map in `work/wayfinder-maps/` with `Status: closed`, and a map in `work/_closed/` with `Status: open`.
 
 ## One-off issues
 
@@ -62,6 +65,18 @@ python scripts/move_issue.py <NN> <pending|ready|in-progress|closed>
 An issue built on a branch moves on that branch, so `main` and the branch never hold it in two folders.
 
 A move by hand leaves broken links, and the gate step `validate-work-records` fails.
+
+## Closing a map
+
+A map that closes moves to `work/_closed/`. Close it with the script:
+
+```
+python scripts/close_map.py <map> [<map> ...]
+```
+
+The script sets `Status: closed` and moves the map folder. It rewrites the links and `work/` paths to the map in the live records, `docs/`, the root `*.md` files and `.agents/skills/`. It also rewrites the links of the moved map, so that they resolve from `work/_closed/`. Close maps that link to each other in one run. The other closed maps do not change.
+
+Open tickets can stay in a closed map.
 
 ## When a skill says "publish to the issue tracker"
 

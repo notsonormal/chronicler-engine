@@ -10,7 +10,7 @@ Source: the owner, 2026-12-10. He has had concerns that the prompts were written
 ## Steps
 
 1. A read-only inventory writes `../assets/73-prompt-rule-inventory/inventory.md`: each rule in each prompt, its kind, the commit that added it, and the recorded failure that explains it, or "no recorded reason".
-2. The owner picks which groups of rules a trial removes. The trial runs through the [Layout trials map](../../wayfinder-maps/layout-trials/map.md), on the models in use.
+2. The owner picks which groups of rules a trial removes. The trial runs through the [Layout trials map](../../_closed/layout-trials/map.md), on the models in use.
 
 ## Related
 

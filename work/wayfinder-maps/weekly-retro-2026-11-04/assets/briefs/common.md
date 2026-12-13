@@ -15,7 +15,7 @@ The owner made many changes in the 7 days 2026-10-28 .. 2026-11-04. Each branch 
 
 - Fixed point: `3525193c` (last commit before 2026-10-28). `HEAD` is branch `long-term-memory` (= `main` plus 1 commit).
 - `git log --oneline 3525193c..HEAD` lists the 79 commits. `git diff 3525193c HEAD -- <paths>` gives the net change of an area.
-- The working tree has uncommitted changes of another session (`.pi/extensions/delegate/`, `work/wayfinder-maps/long-term-memory-and-state/`). They are out of scope. Do not touch them.
+- The working tree has uncommitted changes of another session (`.pi/extensions/delegate/`, `work/_closed/long-term-memory-and-state/`). They are out of scope. Do not touch them.
 - Efforts this week (ticket maps under `.scratch/<effort>/map.md`, plans under `docs/plans/` and `old-docs/archived-plans/`): dashboard action-answers stages 2-5 and fix passes; removal of unused part routes; build.py refactor (structured nextest/cargo output, fail-fast); one chat-completions backend with OpenCode Go provider; STE structural prose rules in the docs gate; prompt-flexibility tickets 19-24 and its review-fixes plan (phases A-H); layout-trials tickets 09, 11, 12, 15; long-term-memory ticket 09; `scripts/trial.py`; pi extensions (delegate, rate-limit-wait).
 
 ## Data already gathered

@@ -24,7 +24,11 @@ Rules 1 to 3 graduate their own task tickets. Rules 4 and 5 unblock [Make an emp
 ## Context
 
 - Findings in full: gate-05, gate-06 and gate-08 in [the gate report](../assets/gate.md), http-07 in [the http report](../assets/http.md), llm-04 in [the llm report](../assets/llm.md). The coordinator confirmed gate-06 (`src/application/generation/gate.rs:501-508`), http-07 and llm-04 (`gate.rs:560-571`) in the code.
-- Rule 1 changes a gate rule. The spec `docs/specs/autoplay.md` 41.12 refuses the write only for an Autoplay run. A change runs `/verify-gate` (map Notes) and touches the open diagram and `game_flow.md` tickets of [statechart-models](../../statechart-models/map.md).
+- Rule 1 changes a gate rule. The spec `docs/specs/autoplay.md` 41.12 refuses the write only for an Autoplay run. A change runs `/verify-gate` (map Notes) and touches the open diagram and `game_flow.md` tickets of [statechart-models](../../../_closed/statechart-models/map.md).
 - Use `/grilling`. Five rules fit one round. Read the findings in the code again first (map Notes).
 
 ## Answer
+
+## Comments
+
+- 2026-12-12 (coordinator, charting [the turn-flow map](../../turn-flow/map.md)): rules 1 (a config change during a plain Job) and 5 (a Job that panics) touch the turn lifecycle. [Decide the turn lifecycle: atomic save, Stop and early Send](../../turn-flow/issues/02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md) asks about both together with the atomic save and single-Job Stop. If this ticket runs first, that ticket takes its answers; if not, record here the answers it gives. Rules 2 to 4 stay here.

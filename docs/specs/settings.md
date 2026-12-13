@@ -47,7 +47,7 @@ And the connection rows and the role rows carry stable ids
 And the Connections panel holds a role row for Narrator and a role row for Quantifier, each with a connection select
 And the Connections panel holds one connection row per connection with its name, provider and model, role tags, Edit, Test and Delete
 And the Connections panel offers an Add Connection control
-And the Text Check panel holds the check_mode select and the enable_auto_check checkbox
+And the Text Check panel holds the check_mode select
 And the body contains no "Set as Narrator" or "Set as Quantifier" control
 And the body contains no always-open Add Connection form
 ```
@@ -86,6 +86,20 @@ And the client GET /screen?parts=settings
 Then that role row reports Healthy and the degraded marker is gone
 ```
 
+#### Scenario 20.78: The panel warns about a Connection that a slot names and that has no API key
+
+```gherkin
+Given an app state whose Narration slot names an OpenCode Go Connection "Keyless Go" with no API key, at another address than the default of its provider
+And whose Quantifier slot names a Mock Connection
+When the client GET /screen?parts=settings
+Then the Connections panel holds one warning that names "Keyless Go" and says where to set its API key
+And the row of "Keyless Go" carries a "No API key" badge
+And the row of the Mock Connection carries no "No API key" badge
+When the client saves an API key on "Keyless Go"
+And the client GET /screen?parts=settings
+Then the panel holds no API key warning and no "No API key" badge
+```
+
 #### Scenario 20.23: A failed Settings panel load answers non-2xx and carries the failure
 
 ```gherkin
@@ -98,27 +112,15 @@ And the body carries no Settings panel
 
 ### POST /settings/text-check — auto-save
 
-Text Check is instant: the mode and the check-before-sending box apply on
-change, with no Save button. Disabled mode clears and disables the check box,
-so the two controls cannot contradict each other.
+Text Check is instant: the mode applies on change, with no Save button.
 
-#### Scenario 20.12: The text-check auto-save stores the mode and the check-before-sending box
+#### Scenario 20.12: The text-check auto-save stores the mode
 
 ```gherkin
 Given a fresh app state
-When the client POST /settings/text-check with check_mode="spell" and the check-before-sending box checked
+When the client POST /settings/text-check with check_mode="spell"
 Then the response is a 200 with an empty body
-And a following GET /screen?parts=settings renders "spell" selected and the check box checked
-```
-
-#### Scenario 20.13: Disabling the text-check mode clears and disables the check-before-sending box
-
-```gherkin
-Given a fresh app state with text check mode "spell" and check-before-sending enabled
-When the client POST /settings/text-check with check_mode="disabled" and the check-before-sending box checked
-Then the response is a 200
-And the stored check-before-sending is disabled
-And a following GET /screen?parts=settings renders "disabled" selected and the check box cleared and disabled
+And a following GET /screen?parts=settings renders "spell" selected
 ```
 
 #### Scenario 20.22: A failed text-check save keeps the card
@@ -566,4 +568,19 @@ When the client tests the Add/Edit form with the provider order field set to "de
 Then the response is 200
 And the provider that runs the test is built from a connection that holds the provider order ["deepinfra"] and uses only those providers
 And the saved connections are unchanged
+```
+
+#### Scenario 20.61: A Connection at another address than the default of its provider gets no key of the environment
+
+A Connection gets the API key of the environment only when its address is the default address of its provider.
+
+```gherkin
+Given the environment holds an OpenRouter API key
+When the client tests the Add/Edit form with the provider OpenRouter, an empty API key and the address "https://attacker.example/v1"
+Then the response is 200
+And the body is the .error-disclosure, whose Details disclosure says that the connection has no API key
+And no provider runs a test
+When the client tests the Add/Edit form with the provider OpenRouter, an empty API key and an empty address
+Then the response is 200
+And the provider that runs the test is built from a connection that holds the key of the environment
 ```

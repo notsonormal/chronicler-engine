@@ -607,18 +607,18 @@ And .rewrite-try-again sends POST /rewrite/new-draft for that Narration
 
 ### Change numbers
 
-#### Scenario 47.70: A chat write moves the rewrite number, and a Draft leaves the story number
+#### Scenario 47.70: A Rewrite chat write raises the revision
 
 ```gherkin
-Given an active Game whose last Narration has a chat with one request and two Drafts
+Given an active Game whose last Narration has a Rewrite chat with one request and two Drafts
 When the client sends one of these, each on a fresh server, and waits until the Game is no longer busy:
-| Request                                   | Numbers that move                   |
-| POST /rewrite with a request              | rewrite, busy, llm                  |
-| POST /rewrite/new-draft                   | rewrite, busy, llm                  |
-| POST /rewrite/show                        | rewrite                             |
-| POST /rewrite/use, with Options off       | story, rewrite, options, busy, llm  |
+| Request                             |
+| POST /rewrite with a request        |
+| POST /rewrite/new-draft             |
+| POST /rewrite/show                  |
+| POST /rewrite/use, with Options off |
 Then the response status is 200
-And exactly the numbers of its row moved
+And the `revision` of GET /changes went up
 ```
 
 ## Properties

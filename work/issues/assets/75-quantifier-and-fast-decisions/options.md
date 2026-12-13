@@ -40,7 +40,7 @@ A second fact from outside is a warning (known, `work/issues/assets/76-decision-
 | The World data has almost nothing that waits for an answer. Redmist has 11 Rooms, 5 Characters and exactly one Trigger. `death_flag` has 3 Rooms, 8 Characters and no Trigger. In both Worlds no Room has an item, and every `inventory` is empty. | `data/worlds/*/map.json`, `data/characters/redmist_estate/`, `data/characters/death_flag/`, `data/personas/` (the Trigger is in `gabriella.json`) | Nobody needs the Quantifier to find an item or a clue, because no World declares one. |
 | The narrator's `<GameState>` block holds the Room name and its description, and nothing else. | `render_game_state_layer` in `src/application/prompting/assembler.rs` | A new state field would not reach the narrator. |
 | The Quantifier sees the last 4 Messages and no story memory. | `AGENT_HISTORY_WINDOW` in `src/domain/model/agent.rs`, used in `src/application/pipeline/job.rs` | It can answer only about the newest text. |
-| Each answer came from one LLM call of 1.1 to 1.6 s, and each new field made the parser depend on more of the answer. | `work/wayfinder-maps/prompt-evals/assets/jev-quantifier.md` (the time); `work/wayfinder-maps/prompt-flexibility/assets/long-term-state.md`, "the Quantifier as one state writer" (the parser) | Asking more was slow and fragile. This is the limit that decision calls remove. |
+| Each answer came from one LLM call of 1.1 to 1.6 s, and each new field made the parser depend on more of the answer. | `work/wayfinder-maps/prompt-evals/assets/jev-quantifier.md` (the time); `work/_closed/prompt-flexibility/assets/long-term-state.md`, "the Quantifier as one state writer" (the parser) | Asking more was slow and fragile. This is the limit that decision calls remove. |
 | Every Connection speaks the chat completions API. | Ticket 12 of the Prompt evals map | The engine cannot call a decision model at all today. |
 
 ### 2.2 What in today's Quantifier keeps the game design small
@@ -53,7 +53,7 @@ A second fact from outside is a warning (known, `work/issues/assets/76-decision-
 | The Quantifier gives the destination Room, not the route. `walk` accepts any Room id on the map. Every Room of both Worlds has exits, and no production code reads `Room.exits`. | `walk` in `game_rules.rs`; `data/worlds/*/map.json`; `rg` over `src/`, tests excluded | The map is a list of places, not a map. A door cannot be locked. |
 | A destination that is not on the map becomes a Room with the fixed description "A place you have never seen before." | `attempt_movement` in `game_rules.rs` | The World can grow, but only empty Rooms. |
 | The Quantifier's confidence stays inside the Quantifier. | `QuantifierConfidence` in `src/application/agents/quantifier/types.rs` | The Game rules cannot wait for a second sign before they change the state. |
-| The Quantifier as shipped is right on both answers in 71.2 % of the clear labelled cases. A trial story had the wrong Room or the wrong Characters present in 14 to 20 runs. | `jev-quantifier.md` (design A); `work/wayfinder-maps/long-term-memory-and-state/map.md`, "Out of scope" | A rule that depends on an answer of this quality fires wrongly. Inferred: this is a good reason why little was built on it. |
+| The Quantifier as shipped is right on both answers in 71.2 % of the clear labelled cases. A trial story had the wrong Room or the wrong Characters present in 14 to 20 runs. | `jev-quantifier.md` (design A); `work/_closed/long-term-memory-and-state/map.md`, "Out of scope" | A rule that depends on an answer of this quality fires wrongly. Inferred: this is a good reason why little was built on it. |
 | An absent Character is nowhere. Only the Characters present are in the state. | `SceneState` in `src/domain/model/state/scene_state.rs` | The model decides who is in a Room each time. The engine cannot say "Lisette is in the kitchen". |
 | Nothing in the story ends an Autoplay run. It ends on the Budget, a failed Job, a refused accept or a stop. | `src/application/autoplay/driver.rs`, `budget.rs` | Autoplay cannot play "until the scene ends" or "until the Persona finds the will". |
 | Nothing in the story ends a Game. | No end state in `SwipeState` or in the World files | A Game cannot be won, lost or finished. |
@@ -82,7 +82,7 @@ A second fact from outside is a warning (known, `work/issues/assets/76-decision-
 | LLM call | One short chat call, the size of today's Quantifier call. | 1.1 to 1.6 s in the median. Known, `jev-quantifier.md`. | About $0.0002, so $0.019 for 100 Cycles. Known, `jev-quantifier.md`. |
 | Cascade | A decision call each time, and an LLM call only when the decision asks for it. | 0.29 s in the median, and 1.73 s on the Jobs where the LLM call runs. Known, `jev-quantifier.md`, design D. | $0.012 for 100 Cycles when the LLM call runs on 39 % of them. Known, same file. |
 
-A call that writes prose (a Narration, a memory entry) takes several seconds. The story memory writer needed 46.6 s for 5 calls (known, `work/wayfinder-maps/long-term-memory-and-state/map.md`, Notes).
+A call that writes prose (a Narration, a memory entry) takes several seconds. The story memory writer needed 46.6 s for 5 calls (known, `work/_closed/long-term-memory-and-state/map.md`, Notes).
 
 I don't know how many questions one request may hold. `jev.md` used up to eight. The known limits are 64K tokens for a request, 32K for a question and 255 options for a choice (issue 76's survey). Where an option needs 30 questions, the tables count four requests that run at the same time (inferred: about 0.3 s and $0.00025).
 
@@ -103,7 +103,7 @@ I don't know how many questions one request may hold. `jev.md` used up to eight.
 
 **The fit with `VISION.md`.** *Fits* means that the option serves a chosen difference. *Toward the family* means that SillyTavern or Marinara Engine has the feature, so the option moves Chronicler nearer to them and touches no chosen difference. *Away* names the chosen difference that the option weakens.
 
-**Earlier decisions that some options reopen (known, `work/wayfinder-maps/long-term-memory-and-state/map.md`).**
+**Earlier decisions that some options reopen (known, `work/_closed/long-term-memory-and-state/map.md`).**
 
 - "Other kinds of state" (mood, clothes, wounds, items, money, quests, needs) "become tickets only when a trial shows a fault that they cause" (owner, at the charting of that map).
 - A separate story clock was closed on 2026-11-22: "the owner does not think it is important".
@@ -350,7 +350,7 @@ Each question names the options that wait for its answer.
 - Docs: `docs/diataxis/reference/game_flow.md`, `docs/diataxis/reference/narrative/agent_system.md`, `docs/diataxis/reference/frontend/dashboard.md`.
 - World data: `data/worlds/redmist_estate/`, `data/characters/redmist_estate/`, `data/worlds/death_flag/`.
 - Decision models: `work/wayfinder-maps/prompt-evals/assets/jev.md`, `work/wayfinder-maps/prompt-evals/assets/jev-quantifier.md`, `work/wayfinder-maps/prompt-evals/assets/failure-modes.md`, `work/wayfinder-maps/prompt-evals/issues/12-measure-a-quantifier-that-asks-jev-first.md`, `work/issues/assets/76-decision-model-usage/survey.md`.
-- Earlier research and decisions: `work/wayfinder-maps/prompt-flexibility/assets/long-term-state.md`, `work/wayfinder-maps/layout-trials/assets/story-inconsistencies.md`, `work/wayfinder-maps/long-term-memory-and-state/map.md`.
+- Earlier research and decisions: `work/_closed/prompt-flexibility/assets/long-term-state.md`, `work/_closed/layout-trials/assets/story-inconsistencies.md`, `work/_closed/long-term-memory-and-state/map.md`.
 
 **Outside** (all read 2026-12-11):
 

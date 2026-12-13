@@ -12,7 +12,7 @@ outside the tier model.
 
 | Directory | Tier | Faked | Real | Holds |
 |---|---|---|---|---|
-| `src/**/*_tests.rs` | **Unit** | the ports: the LLM (`ScriptedModel`, or `MockBackend` in older files) and the text checker | every module inside the program, SQLite `:memory:` `Storage` | the tests of what no spec test checks in the module beside it, and of the [exception functions](#unit-test-exceptions) ([where a test goes](#where-a-test-goes)) |
+| `src/**/*_tests.rs` | **Unit** | the LLM port (`ScriptedModel`, or `MockBackend` in older files) | every module inside the program, SQLite `:memory:` `Storage` | the tests of what no spec test checks in the module beside it, and of the [exception functions](#unit-test-exceptions) ([where a test goes](#where-a-test-goes)) |
 | `tests/http/` | **HTTP E2E (tier 1)** | LLM (`ScriptedModel`, one script entry per call) | axum router, SQLite `:memory:` storage | spec scenarios, asserted on [what tier 1 reads](#what-tier-1-reads) |
 | `tests/http/autoplay/` | tier 1 | as `tests/http/` | as `tests/http/` | the Autoplay scenarios (`autoplay.md`), split into the run and the view-only Game fragments |
 | `tests/http/requires_migration/` | tier 1, quarantine | as `tests/http/` | as `tests/http/` | legacy tests that wait for a spec, untagged, with size pinned |
@@ -57,9 +57,8 @@ The directory sets the tier, not the test attribute. A `#[tokio::test]` in
    **Check:** review-only.
 3. **A unit test lives beside its module.** It goes in the
    `<module>_tests.rs` file beside its module, in any folder. It calls the
-   module's public interface. It replaces only the ports: the LLM through
-   `ScriptedModel`, and the text checker. Every module inside the program is
-   real. **Check:** `test-structure` checks the file beside the module and
+   module's public interface. It replaces only the LLM port, through
+   `ScriptedModel`. Every module inside the program is real. **Check:** `test-structure` checks the file beside the module and
    its registration. The interface and the fakes are review-only.
 4. **The mutation run shows where a test is missing.** Run it with
    `python build.py mutants start`. Each surviving mutant gets a test at the
@@ -82,7 +81,7 @@ test catches that mutant too.
 | `game_rules::apply` (`src/domain/model/utils/game_rules.rs`) and the Trigger check it calls, `Encounters::check_condition` (`src/domain/model/trigger.rs`) | Movement, the Characters present and the Triggers must stay consistent over long random sequences of steps, which no scenario plays. |
 | `sanitize_for_prompt` (`src/application/prompting/builders/sections.rs`) | It replaces each `{{…}}` block in player text with `[FILTERED]`. Its edges are empty, nested and unbalanced blocks, which no scenario sends. |
 | `sanitize_prompt` (`src/application/prompting/sanitize.rs`) | It takes each Markdown image out of the prompt, with the blank lines after it. No scenario sends its edges. They are an image inside a tag or a line of words, and text that only looks like an image. |
-| `markdown_to_html` (`src/adapters/driving/http/utils/view_models.rs`) | It shows an image only when the caller says the text is of the author. Its edges are the many forms of an image address, such as a local path, a remote address or a path with `..`. No scenario sends them all. |
+| `markdown_to_html` (`src/adapters/driving/http/utils/view_models.rs`) | It shows an image only when the caller says the text is of the author. It shows a link only to an `http://` or `https://` address. Its edges are the many forms of an image address, such as a local path, a remote address or a path with `..`. Its link edges are `javascript:` in any case, `data:`, a space before the address, a relative path and an autolink. No scenario sends them all. |
 | `failure_body_head` (`src/adapters/driven/llm/transport/utils/response.rs`) | It cuts the body of a failed answer at a byte limit, on a character boundary. No scenario sends a long body with a multi-byte character at the limit. |
 | The parsers of model answers: `parse_options` and `read_options` (`src/application/agents/options/utils/parser.rs`), `read_room_report` and the functions it calls (`src/application/agents/quantifier/utils/parser.rs`), `MemoryEntriesAnswer::read` (`src/application/agents/memory/parser.rs`) | A real model answers in untidy shapes. `ScriptedModel` in the spec tests sends only clean answers. |
 

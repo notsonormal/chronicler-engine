@@ -1,12 +1,14 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::Path;
 
+use chronicler_engine::adapters::driven::storage::db::DbPool;
+use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::bootstrap::run;
 use chronicler_engine::error::EngineError;
 use chronicler_engine::utils::cli::{scan_worlds, Args, ENGINE_DATA_DIR};
 
 use crate::test_utils::server::{get_available_port, get_config_port, TestServer};
-use crate::test_utils::{CONFIG_PATH, TEST_PERSONA, TEST_WORLD};
+use crate::test_utils::{CONFIG_PATH, TEST_PERSONA, TEST_SEED_DIR, TEST_WORLD};
 
 fn args_with_own_db(world: &str, persona: &str, port: u16) -> (Args, tempfile::TempDir) {
     let db_dir = tempfile::tempdir().expect("temp folder for the test database");
@@ -17,6 +19,7 @@ fn args_with_own_db(world: &str, persona: &str, port: u16) -> (Args, tempfile::T
         port,
         host: IpAddr::V4(Ipv4Addr::LOCALHOST),
         db: db_dir.path().to_path_buf(),
+        seed_dirs: vec![TEST_SEED_DIR.into()],
     };
     (args, db_dir)
 }
@@ -71,6 +74,31 @@ fn test_run_names_the_database_after_the_port_in_the_db_folder() {
         expected.is_file(),
         "the boot must open {}",
         expected.display()
+    );
+}
+
+#[test]
+fn test_run_without_a_seed_dir_seeds_no_test_world_and_no_test_persona() {
+    let (mut args, _db_dir) = args_with_own_db(TEST_WORLD, TEST_PERSONA, free_port());
+    args.seed_dirs.clear();
+    let db_path = args.database_path();
+    let err = run(args).expect_err("the test Persona must not be seeded");
+    assert!(
+        matches!(&err, EngineError::PersonaNotFound(key) if key == TEST_PERSONA),
+        "a normal boot holds no test Persona, got: {err:?}"
+    );
+    let storage = Storage::new_sqlite(
+        DbPool::new(db_path.to_str().expect("UTF-8 path")).expect("open the boot database"),
+    );
+    let worlds: Vec<String> = storage
+        .list_worlds()
+        .expect("list the seeded Worlds")
+        .into_iter()
+        .map(|world| world.key)
+        .collect();
+    assert!(
+        !worlds.is_empty() && !worlds.iter().any(|key| key == TEST_WORLD),
+        "a normal boot seeds the shipped Worlds and not the test World: {worlds:?}"
     );
 }
 

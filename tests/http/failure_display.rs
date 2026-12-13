@@ -21,10 +21,13 @@ use chronicler_engine::test_support::{
 use chronicler_engine::test_support::{empty_sqlite_storage, set_game_settings_row};
 
 use crate::SettingsTestGuard;
-use crate::support::app_wiring::{app_with_model, app_with_model_and_storage};
+use crate::support::app_wiring::{
+    app_with_model, app_with_model_and_storage, production_graph_with_a_game,
+};
 use crate::support::http_assertions::status_error_message;
 use crate::support::http_fixtures::{
-    active_game, break_start_room, corrupt_start_state, game_settings_body, story_of,
+    active_game, break_start_room, keyless_connection, mock_connection, corrupt_start_state,
+    game_settings_body, story_of,
 };
 use crate::support::http_requests::{
     post_action, post_form, wait_for_jobs, wait_settled, fetch_part, fetch_busy_status,
@@ -667,6 +670,57 @@ async fn test_context_overflow_clamps_with_the_prompt_too_long_line() {
     assert_eq!(
         narrations, 1,
         "the model was never asked, so the opening is the only Narration"
+    );
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 38.21
+#[tokio::test]
+async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line() {
+    let _guard = SettingsTestGuard::new();
+    let settings = AppSettings {
+        connections: vec![
+            keyless_connection("keyless-go", "Keyless Go"),
+            mock_connection("mock-conn", "mock-model"),
+        ],
+        narration_connection_id: "keyless-go".into(),
+        quantifier_connection_id: "mock-conn".into(),
+        ..AppSettings::default()
+    };
+    let (app, state) = production_graph_with_a_game(settings).await;
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the failing Job should end"
+    );
+    assert!(
+        wait_for_jobs(&state, 2000).await,
+        "the Job should end before the status reads"
+    );
+
+    let body = fetch_busy_status(&app).await;
+    assert!(
+        body.contains("The connection has no API key. Set one in Settings."),
+        "a keyless Connection keeps the missing-key line: {body}"
+    );
+    assert!(
+        !body.contains("The engine failed with an internal error."),
+        "the general line belongs to failures no kind names: {body}"
+    );
+    let raw = status_error_message(&body);
+    assert!(
+        raw.contains("Keyless Go") && raw.contains("OPENCODE_GO_API_KEY"),
+        "the disclosure names the Connection and the environment variable: {body}"
+    );
+    assert_eq!(
+        body.matches("Keyless Go").count(),
+        1,
+        "the Connection name is reachable only inside the disclosure: {body}"
+    );
+    assert_eq!(
+        body.matches("OPENCODE_GO_API_KEY").count(),
+        1,
+        "the environment variable is reachable only inside the disclosure: {body}"
     );
 }
 

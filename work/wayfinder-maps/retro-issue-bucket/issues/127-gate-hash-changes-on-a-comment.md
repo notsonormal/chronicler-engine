@@ -10,7 +10,7 @@ Blocked by: —
 
 ## Context
 
-Source: `/retro` 2026-11-22 of [Build the scene entries](../../long-term-memory-and-state/issues/17-build-scene-entries.md), retro session `e91f4262`.
+Source: `/retro` 2026-11-22 of [Build the scene entries](../../../_closed/long-term-memory-and-state/issues/17-build-scene-entries.md), retro session `e91f4262`.
 
 - **known** `scripts/verify_coverage.py:210` hashes the raw text. Comments are blanked only to count braces (docstring :25-27).
 - **known** A comment-only edit in `Job::options_step` made the coordinator run `check.py` again (about 40 s), undo a line wrap and record new hashes.

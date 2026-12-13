@@ -29,7 +29,7 @@
           },
           "api_key": {
             "type": "string",
-            "description": "Optional API key. Falls back to environment variable if omitted."
+            "description": "Optional API key. If it is omitted or blank, the environment variable of the provider is used, but only at the default base URL of the provider."
           },
           "base_url": {
             "type": "string",
@@ -100,11 +100,6 @@
           "type": "string",
           "enum": ["Disabled", "Spell", "Grammar", "SpellGrammar"],
           "description": "Text check mode."
-        },
-        "enable_auto_check": {
-          "type": "boolean",
-          "default": true,
-          "description": "Whether to automatically check text before sending."
         },
         "ignored_words": {
           "type": "array",
