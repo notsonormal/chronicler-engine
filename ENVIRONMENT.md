@@ -97,6 +97,10 @@ Each script's docstring has its details. These are the reasons and measurements 
   so a rebuilt container drops it. Reinstall with `rustup component add llvm-tools-preview` and
   `cargo install cargo-llvm-cov --locked` (v0.9.1, installed 2026-10-03). On rustup 1.29 the
   component is reported as `llvm-tools`. The `-preview` name still resolves.
+- **Tooling tests in the gate** (`py-tests`, `pi-tests`): the gate checks `git status` and
+  branch commits against `main`. It skips `py-tests` unless `build.py` or `scripts/` changed, and
+  skips `pi-tests` unless `.pi/` changed. If `git` fails, both steps run. Direct
+  `python build.py py-tests` and `python build.py pi-tests` always run.
 
 ## Typical gate cost
 

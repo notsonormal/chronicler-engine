@@ -8,8 +8,9 @@ Invocation modes:
 
 - Full gate (default): ``python build.py`` removes the linked worktrees that are safe to lose,
   then runs fmt, validation, clippy, guardrails and the test tiers (cargo-nextest).
-  ``--no-browser`` skips the browser tier, ``--coverage`` adds the coverage report, and the
-  other top-level flags are gate-only too.
+  The gate skips ``py-tests`` unless ``build.py`` or ``scripts/`` changed, and skips ``pi-tests``
+  unless ``.pi/`` changed (both run if ``git`` fails). ``--no-browser`` skips the browser tier,
+  ``--coverage`` adds the coverage report, and the other top-level flags are gate-only too.
 - Step mode: ``python build.py <step>`` runs one registry step (e.g. ``clippy``, ``fmt``,
   ``test-pattern <pattern>``) with a minimal prelude. A gate-only flag next to a step is rejected.
 - ``python build.py run [-- <server flags>]`` builds the dev-profile binary under the build slot,
@@ -312,6 +313,7 @@ REGISTRY: dict[str, StepSpec] = {
                 " select tests, each a dotted unittest name from the repo root, for example"
                 " `scripts.tests.test_machine_slot` or"
                 " `scripts.tests.test_machine_slot.SomeTests.test_one`. With no name, every test runs."
+                " In the gate, skipped unless build.py or scripts/ changed (always runs directly)."
             ),
         ),
         StepSpec(
@@ -320,7 +322,8 @@ REGISTRY: dict[str, StepSpec] = {
             "node --test '.pi/extensions/**/*.test.ts'",
             help=(
                 "Run every test file under .pi/extensions with Node's test runner. Needs Node 22"
-                " or later, for the TypeScript type stripping."
+                " or later, for the TypeScript type stripping. In the gate, skipped unless .pi/"
+                " changed (always runs directly)."
             ),
         ),
         StepSpec(
@@ -1201,6 +1204,94 @@ def _gate_step_name(name: str, args) -> str:
     return _GATE_DOC_REWRITERS.get(name, name)
 
 
+_PY_TEST_EXACT_PATHS = ("build.py",)
+_PY_TEST_DIRS = ("scripts",)
+_PI_TEST_DIRS = (".pi",)
+
+
+def _git_output(repo_root: Path, *args: str) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-c", "core.quotePath=false", *args],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _parse_porcelain_z(output: str) -> set[str] | None:
+    paths: set[str] = set()
+    tokens = output.split("\0")
+    index = 0
+    while index < len(tokens):
+        entry = tokens[index]
+        index += 1
+        if not entry:
+            continue
+        if len(entry) < 4 or entry[2] != " ":
+            return None
+        status_xy = entry[:2]
+        paths.add(entry[3:])
+        if "R" in status_xy or "C" in status_xy:
+            if index >= len(tokens) or not tokens[index]:
+                return None
+            paths.add(tokens[index])
+            index += 1
+    return paths
+
+
+def _changed_files(repo_root: Path | None = None) -> set[str] | None:
+    """Return paths changed in the working tree or on this branch vs ``main``, or ``None`` if unknown."""
+    root = repo_root or Path.cwd()
+    status_out = _git_output(root, "status", "--porcelain", "-z")
+    if status_out is None:
+        return None
+    paths = _parse_porcelain_z(status_out)
+    if paths is None:
+        return None
+    branch = _git_output(root, "rev-parse", "--abbrev-ref", "HEAD")
+    if branch is None:
+        return None
+    if branch.strip() != "main":
+        diff_out = _git_output(root, "diff", "--name-only", "--no-renames", "-z", "main...HEAD")
+        if diff_out is None:
+            return None
+        paths.update(path for path in diff_out.split("\0") if path)
+    return paths
+
+
+def _any_path_matches(
+    changed: set[str] | None, *, exact: tuple[str, ...] = (), dirs: tuple[str, ...] = ()
+) -> bool:
+    if changed is None:
+        return True
+    for raw in changed:
+        path = raw.replace("\\", "/").rstrip("/")
+        if path in exact or any(path == d or path.startswith(f"{d}/") for d in dirs):
+            return True
+    return False
+
+
+def _gate_check_step(name: str, args, changed: set[str] | None) -> Step:
+    step_name = _gate_step_name(name, args)
+    if step_name == "py-tests" and not _any_path_matches(
+        changed, exact=_PY_TEST_EXACT_PATHS, dirs=_PY_TEST_DIRS
+    ):
+        return Step(
+            "Skipping Python tests (no build.py or scripts/ changes; run 'python build.py py-tests')"
+        )
+    if step_name == "pi-tests" and not _any_path_matches(changed, dirs=_PI_TEST_DIRS):
+        return Step(
+            "Skipping pi extension tests (no .pi/ changes; run 'python build.py pi-tests')"
+        )
+    return _spec_step(step_name, args)
+
+
 _LLM_SKIPPED_NOTE = (
     "    NOTE: 2 LLM tests were skipped. Run 'python build.py --llm-only' to execute them."
 )
@@ -1256,7 +1347,8 @@ def _plan(args) -> list[Step]:
     ]
     if not args.no_fmt:
         plan.append(_spec_step("fmt", args))
-    plan += [_spec_step(_gate_step_name(name, args), args) for name in _GATE_CHECKS]
+    changed = _changed_files()
+    plan += [_gate_check_step(name, args, changed) for name in _GATE_CHECKS]
     plan += [_spec_step("duplicates", args), _spec_step("guardrails", args)]
     plan += [
         _test_tier_step(name, args)

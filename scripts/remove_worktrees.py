@@ -341,8 +341,8 @@ def main(argv: list[str] | None = None) -> int:
     surviving: list[tuple[Worktree, str]] = []
     paths_removed_or_removable: set[Path] = set()
     removed = failed = pruned = freed = 0
+    live = LiveUse.read()
     for tree in trees:
-        live = LiveUse.read()
         reason = refusal(tree, live, args.min_age_hours)
         if reason:
             verdict = f"refuse  {tree.path}: {reason}"
@@ -384,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
                 target,
                 tree.path,
                 "main worktree" if tree.is_main else None,
-                LiveUse.read(),
+                live,
                 args.min_age_hours,
                 args.apply,
                 keep_if_fresh=target in targets_within_keep_count,
@@ -397,7 +397,7 @@ def main(argv: list[str] | None = None) -> int:
                     folder,
                     checkout or folder,
                     None if checkout is not None else "no checkout recorded",
-                    LiveUse.read(),
+                    live,
                     args.min_age_hours,
                     args.apply,
                     keep_if_fresh=folder in targets_within_keep_count,
