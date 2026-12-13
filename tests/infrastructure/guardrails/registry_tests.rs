@@ -33,7 +33,10 @@ fn is_rule_file(path: &Path) -> bool {
 }
 
 fn defined_rules(content: &str) -> BTreeSet<String> {
-    let ast = parsed(content);
+    defined_rules_of(&parsed(content))
+}
+
+fn defined_rules_of(ast: &syn::File) -> BTreeSet<String> {
     ast.items
         .iter()
         .filter_map(|item| match item {
@@ -130,47 +133,48 @@ fn rules_called_in_tests(content: &str, all_names: &BTreeSet<String>) -> BTreeSe
     all_names.intersection(&visitor.called).cloned().collect()
 }
 
-fn registered_in_tests(content: &str) -> BTreeSet<String> {
-    let mut visitor = TestBodies::default();
-    visitor.visit_file(&parsed(content));
-    visitor.referenced.union(&visitor.called).cloned().collect()
+/// What one guardrail file defines, references and runs in its tests, from one parse.
+struct GuardrailFile {
+    is_rule_file: bool,
+    defines: BTreeSet<String>,
+    references: BTreeSet<String>,
+    tests: TestBodies,
 }
 
-fn all_rule_names(files: &[PathBuf]) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
-    for path in files {
-        if is_rule_file(path) {
-            names.extend(defined_rules(&read(path)));
+impl GuardrailFile {
+    fn read(path: &Path) -> Self {
+        let ast = parsed(&read(path));
+        let mut references = RuleReferences::default();
+        references.visit_file(&ast);
+        let mut tests = TestBodies::default();
+        tests.visit_file(&ast);
+        Self {
+            is_rule_file: is_rule_file(path),
+            defines: defined_rules_of(&ast),
+            references: references.names,
+            tests,
         }
     }
-    names
 }
 
 /// Rules reachable from `mod.rs`: directly referenced, or referenced by a rule
 /// that is already reachable (composites such as `check_draft_control_exceptions_are_used`).
-fn reachable_rules(files: &[PathBuf], all_names: &BTreeSet<String>) -> BTreeSet<String> {
-    let mod_content = read(&guardrails_dir().join("mod.rs"));
+fn reachable_rules(
+    mod_rs: &GuardrailFile,
+    rule_files: &[&GuardrailFile],
+    all_names: &BTreeSet<String>,
+) -> BTreeSet<String> {
     let mut reachable: BTreeSet<String> = all_names
-        .intersection(&referenced_rules(&mod_content))
+        .intersection(&mod_rs.references)
         .cloned()
         .collect();
-
-    let rule_files: Vec<(BTreeSet<String>, BTreeSet<String>)> = files
-        .iter()
-        .filter(|path| is_rule_file(path))
-        .map(|path| {
-            let content = read(path);
-            (defined_rules(&content), referenced_rules(&content))
-        })
-        .collect();
-
     loop {
         let mut added = false;
-        for (defines, references) in &rule_files {
-            if !defines.iter().any(|name| reachable.contains(name)) {
+        for file in rule_files {
+            if !file.defines.iter().any(|name| reachable.contains(name)) {
                 continue;
             }
-            for name in all_names.intersection(references) {
+            for name in all_names.intersection(&file.references) {
                 if reachable.insert(name.clone()) {
                     added = true;
                 }
@@ -180,40 +184,74 @@ fn reachable_rules(files: &[PathBuf], all_names: &BTreeSet<String>) -> BTreeSet<
             break;
         }
     }
-
     reachable
 }
 
+const WALKER_TABLES: &[(&str, &str)] = &[
+    ("BANNED_NAME_ROWS", "BANNED_NAME_CASES"),
+    ("CALL_SITE_ROWS", "CALL_SITE_CASES"),
+];
+
+/// One parse of each guardrail file serves the three registry checks.
 #[test]
-fn every_public_check_rule_is_reachable_from_mod_rs() {
-    let files = rs_files();
-    let all_names = all_rule_names(&files);
+fn every_guardrail_rule_is_reachable_detected_and_every_walker_table_runs() {
+    let files: Vec<(PathBuf, GuardrailFile)> = rs_files()
+        .into_iter()
+        .map(|path| {
+            let file = GuardrailFile::read(&path);
+            (path, file)
+        })
+        .collect();
+    let mod_rs = files
+        .iter()
+        .find(|(path, _)| path.ends_with("mod.rs"))
+        .map(|(_, file)| file)
+        .expect("the guardrail folder has a mod.rs");
+    let rule_files: Vec<&GuardrailFile> = files
+        .iter()
+        .map(|(_, file)| file)
+        .filter(|file| file.is_rule_file)
+        .collect();
+    let all_names: BTreeSet<String> = rule_files
+        .iter()
+        .flat_map(|file| file.defines.iter().cloned())
+        .collect();
     assert!(!all_names.is_empty(), "no guardrail rules found");
 
-    let reachable = reachable_rules(&files, &all_names);
+    let reachable = reachable_rules(mod_rs, &rule_files, &all_names);
     let unreachable: Vec<&String> = all_names.difference(&reachable).collect();
     assert!(
         unreachable.is_empty(),
         "guardrail rules defined but never reachable from mod.rs: {unreachable:?}"
     );
-}
 
-#[test]
-fn every_public_check_rule_has_a_detection_test() {
-    let files = rs_files();
-    let all_names = all_rule_names(&files);
-    assert!(!all_names.is_empty(), "no guardrail rules found");
-
-    let mut covered = BTreeSet::new();
-    for path in &files {
-        covered.extend(rules_called_in_tests(&read(path), &all_names));
-    }
-
-    let uncovered: Vec<&String> = all_names.difference(&covered).collect();
+    let called: BTreeSet<String> = files
+        .iter()
+        .flat_map(|(_, file)| file.tests.called.iter().cloned())
+        .collect();
+    let uncovered: Vec<&String> = all_names.difference(&called).collect();
     assert!(
         uncovered.is_empty(),
         "guardrail rules with no #[test] that calls them: {uncovered:?}"
     );
+
+    let registered: BTreeSet<&str> = files
+        .iter()
+        .flat_map(|(_, file)| file.tests.referenced.iter().chain(&file.tests.called))
+        .map(String::as_str)
+        .collect();
+    for (rows, cases) in WALKER_TABLES {
+        assert!(
+            registered.contains(rows),
+            "row table `{rows}` is never passed to its walker in a #[test] body, \
+             so its rows guard nothing"
+        );
+        assert!(
+            registered.contains(cases),
+            "detection case table `{cases}` is never used in a #[test] body, so \
+             the walker kind has no detection test"
+        );
+    }
 }
 
 fn name_set(names: &[&str]) -> BTreeSet<String> {
@@ -272,38 +310,6 @@ fn detection_scan_ignores_prefixed_identifier() {
     );
 }
 
-const WALKER_KINDS: &[(&str, &str)] = &[
-    ("BANNED_NAME_ROWS", "BANNED_NAME_CASES"),
-    ("CALL_SITE_ROWS", "CALL_SITE_CASES"),
-    ("TYPE_CHECK_ROWS", "TYPE_CHECK_CASES"),
-    ("CALL_COUNT_ROWS", "CALL_COUNT_CASES"),
-];
-
-fn all_registered_in_tests() -> BTreeSet<String> {
-    let mut registered = registered_in_tests(&read(&guardrails_dir().join("mod.rs")));
-    for path in rs_files() {
-        registered.extend(registered_in_tests(&read(&path)));
-    }
-    registered
-}
-
-#[test]
-fn every_walker_table_is_run_by_a_registered_test() {
-    let registered = all_registered_in_tests();
-    for (rows, cases) in WALKER_KINDS {
-        assert!(
-            registered.contains(*rows),
-            "row table `{rows}` is never passed to its walker in a #[test] body, \
-             so its rows guard nothing"
-        );
-        assert!(
-            registered.contains(*cases),
-            "detection case table `{cases}` is never used in a #[test] body, so \
-             the walker kind has no detection test"
-        );
-    }
-}
-
 #[test]
 fn every_walker_row_has_a_detection_case() {
     let banned_rules: BTreeSet<u8> = crate::walker_tests::BANNED_NAME_CASES
@@ -314,16 +320,8 @@ fn every_walker_row_has_a_detection_case() {
         .iter()
         .map(|case| case.row.rule)
         .collect();
-    let type_check_rules: BTreeSet<u8> = crate::walker_tests::TYPE_CHECK_CASES
-        .iter()
-        .map(|case| case.row.rule)
-        .collect();
-    let call_count_rules: BTreeSet<u8> = crate::walker_tests::CALL_COUNT_CASES
-        .iter()
-        .map(|case| case.row.rule)
-        .collect();
 
-    let checks: [(&str, Vec<u8>, &BTreeSet<u8>); 4] = [
+    let checks: [(&str, Vec<u8>, &BTreeSet<u8>); 2] = [
         (
             "BANNED_NAME_ROWS",
             crate::BANNED_NAME_ROWS.iter().map(|row| row.rule).collect(),
@@ -333,16 +331,6 @@ fn every_walker_row_has_a_detection_case() {
             "CALL_SITE_ROWS",
             crate::CALL_SITE_ROWS.iter().map(|row| row.rule).collect(),
             &call_site_rules,
-        ),
-        (
-            "TYPE_CHECK_ROWS",
-            crate::TYPE_CHECK_ROWS.iter().map(|row| row.rule).collect(),
-            &type_check_rules,
-        ),
-        (
-            "CALL_COUNT_ROWS",
-            crate::CALL_COUNT_ROWS.iter().map(|row| row.rule).collect(),
-            &call_count_rules,
         ),
     ];
 
@@ -365,8 +353,6 @@ fn every_walker_rule_number_is_used_once() {
     let mut rules: Vec<u8> = Vec::new();
     rules.extend(crate::BANNED_NAME_ROWS.iter().map(|row| row.rule));
     rules.extend(crate::CALL_SITE_ROWS.iter().map(|row| row.rule));
-    rules.extend(crate::TYPE_CHECK_ROWS.iter().map(|row| row.rule));
-    rules.extend(crate::CALL_COUNT_ROWS.iter().map(|row| row.rule));
 
     let mut seen: BTreeSet<u8> = BTreeSet::new();
     let duplicates: Vec<u8> = rules

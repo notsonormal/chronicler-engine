@@ -1,8 +1,8 @@
 use crate::walkers::{
-    check_banned_name_rows, check_call_count_rows, check_call_site_rows, check_type_check_rows,
-    BannedName, BannedNameRow, CallCountRow, CallSiteRow, TypeCheckPosition, TypeCheckRow,
+    check_banned_name_rows, check_call_site_rows, check_job_passes_ids_not_records,
+    check_writer_holds_the_guard_once, BannedName, BannedNameRow, CallSiteRow,
 };
-use crate::ParsedFile;
+use crate::{parsed, ParsedFile};
 
 /// The rule number of a fixture row. A fixture proves the walker's reach, never a
 /// design rule, so it carries a number outside the design rule set; a case that
@@ -22,17 +22,19 @@ pub struct WalkerCase<Row> {
 fn files_of(fixtures: &[(&str, &str)]) -> Vec<ParsedFile> {
     fixtures
         .iter()
-        .map(|(path, content)| crate::parsed(path, content))
+        .map(|(path, content)| parsed(path, content))
         .collect()
 }
 
 fn run_cases<Row>(
     label: &str,
     cases: &[WalkerCase<Row>],
-    walker: fn(&[ParsedFile], &[Row]) -> Vec<crate::Violation>,
+    walker: fn(&[&ParsedFile], &[Row]) -> Vec<crate::Violation>,
 ) {
     for case in cases {
-        let violations = walker(&files_of(case.files), std::slice::from_ref(&case.row));
+        let files = files_of(case.files);
+        let files: Vec<&ParsedFile> = files.iter().collect();
+        let violations = walker(&files, std::slice::from_ref(&case.row));
         assert_eq!(
             violations.len(),
             case.names.len(),
@@ -420,180 +422,6 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
     },
 ];
 
-pub const TYPE_CHECK_CASES: &[WalkerCase<TypeCheckRow>] = &[
-    WalkerCase {
-        row: TypeCheckRow {
-            rule: FIXTURE_RULE,
-            reason: FIXTURE_REASON,
-            scope: "application/pipeline/",
-            banned_types: &["Tail", "SwipeState"],
-            position: TypeCheckPosition::Fields,
-        },
-        files: &[(
-            "application/pipeline/job.rs",
-            "pub struct Job {\n    state: SwipeState,\n}\n",
-        )],
-        names: &["field type `SwipeState`"],
-    },
-    WalkerCase {
-        row: TypeCheckRow {
-            rule: FIXTURE_RULE,
-            reason: FIXTURE_REASON,
-            scope: "application/pipeline/",
-            banned_types: &["Tail"],
-            position: TypeCheckPosition::Parameters,
-        },
-        files: &[(
-            "application/pipeline/job.rs",
-            "pub fn run(state: &Tail) {\n    let _ = state;\n}\n",
-        )],
-        names: &["parameter type `Tail`"],
-    },
-    WalkerCase {
-        row: TypeCheckRow {
-            rule: FIXTURE_RULE,
-            reason: FIXTURE_REASON,
-            scope: "application/pipeline/",
-            banned_types: &["Tail"],
-            position: TypeCheckPosition::Parameters,
-        },
-        files: &[(
-            "application/pipeline/job.rs",
-            "pub struct Job {\n    state: Tail,\n}\n",
-        )],
-        names: &[],
-    },
-    WalkerCase {
-        row: TypeCheckRow {
-            rule: FIXTURE_RULE,
-            reason: FIXTURE_REASON,
-            scope: "application/pipeline/",
-            banned_types: &["Tail"],
-            position: TypeCheckPosition::Fields,
-        },
-        files: &[("application/games/catalogue.rs", "pub struct Job {}\n")],
-        names: &["matches no file under `application/pipeline/`"],
-    },
-    // The case mirrors the rule-7 row: a Job field or a Job method parameter of a
-    // record type is caught, a field or a parameter of an id or a text is not.
-    WalkerCase {
-        row: TypeCheckRow {
-            rule: 7,
-            reason: FIXTURE_REASON,
-            scope: "application/pipeline/job.rs",
-            banned_types: &[
-                "Game",
-                "Message",
-                "SwipeState",
-                "Tail",
-                "DockRecord",
-                "WorldBundle",
-            ],
-            position: TypeCheckPosition::FieldsAndParameters,
-        },
-        files: &[
-            (
-                "application/pipeline/job.rs",
-                "pub struct Job {\n    writer: JobWriter,\n    state: SwipeState,\n}\n",
-            ),
-            (
-                "application/pipeline/job.rs",
-                "pub struct Job {\n    writer: JobWriter,\n    game: GameId,\n    tail: Tail,\n}\n",
-            ),
-            (
-                "application/pipeline/job.rs",
-                "impl Job {\n    fn save_text(&self, order: &GenerationOrder, text: String, tail: &Tail) {}\n    fn narrate(&self, order: &GenerationOrder, input: Option<&str>) {}\n}\n",
-            ),
-        ],
-        names: &[
-            "field type `SwipeState`",
-            "field type `Tail`",
-            "parameter type `Tail`",
-        ],
-    },
-];
-
-pub const CALL_COUNT_CASES: &[WalkerCase<CallCountRow>] = &[
-    WalkerCase {
-        row: CallCountRow {
-            rule: 18,
-            reason: FIXTURE_REASON,
-            scope: "application/generation/gate.rs",
-            file: None,
-            callee: "hold",
-            max_calls: 1,
-        },
-        files: &[
-            (
-                "application/generation/gate.rs",
-                "fn save(&self) {\n    self.hold(|entries| write(entries));\n}\n",
-            ),
-            (
-                "application/generation/gate.rs",
-                "fn save(&self) {\n    self.hold(|entries| check(entries));\n    self.hold(|entries| write(entries));\n}\n",
-            ),
-        ],
-        names: &["calls `hold` 2 times (max 1)"],
-    },
-    WalkerCase {
-        row: CallCountRow {
-            rule: FIXTURE_RULE,
-            reason: FIXTURE_REASON,
-            scope: "application/generation/",
-            file: None,
-            callee: "hold",
-            max_calls: 1,
-        },
-        files: &[(
-            "application/generation/gate.rs",
-            "fn save() {\n    hold(game);\n    hold(game);\n}\n",
-        )],
-        names: &["calls `hold` 2 times (max 1)"],
-    },
-    WalkerCase {
-        row: CallCountRow {
-            rule: FIXTURE_RULE,
-            reason: FIXTURE_REASON,
-            scope: "application/generation/",
-            file: None,
-            callee: "hold",
-            max_calls: 1,
-        },
-        files: &[(
-            "application/generation/gate.rs",
-            "fn save() {\n    hold(game);\n}\n\nfn other() {}\n",
-        )],
-        names: &[],
-    },
-    WalkerCase {
-        row: CallCountRow {
-            rule: FIXTURE_RULE,
-            reason: FIXTURE_REASON,
-            scope: "application/generation/",
-            file: None,
-            callee: "hold",
-            max_calls: 1,
-        },
-        files: &[(
-            "application/generation/gate.rs",
-            "fn save() {\n    with(|entries| {\n        hold(entries);\n        hold(entries);\n    });\n}\n",
-        )],
-        names: &["calls `hold` 2 times (max 1)"],
-    },
-    WalkerCase {
-        row: CallCountRow {
-            rule: FIXTURE_RULE,
-            reason: FIXTURE_REASON,
-            scope: "application/generation/",
-            file: Some("application/generation/gate.rs"),
-            callee: "hold",
-            max_calls: 1,
-        },
-        files: &[("application/games/catalogue.rs", "fn save() {}\n")],
-        names: &["matches `application/generation/gate.rs`"],
-    },
-];
-
 #[test]
 fn banned_name_walker_detects_every_fixture() {
     run_cases("banned-name", BANNED_NAME_CASES, |files, rows| {
@@ -608,18 +436,57 @@ fn call_site_walker_detects_every_fixture() {
     });
 }
 
+// A Job field or a Job method parameter of a record type is caught, a field or a
+// parameter of an id or a text is not.
 #[test]
-fn type_check_walker_detects_every_fixture() {
-    run_cases("type-check", TYPE_CHECK_CASES, |files, rows| {
-        check_type_check_rows(files, rows)
-    });
+fn check_job_passes_ids_not_records_catches_a_record_field_and_parameter() {
+    let job = parsed(
+        "application/pipeline/job.rs",
+        "pub struct Job {\n    writer: JobWriter,\n    game: GameId,\n    tail: Tail,\n}\n\
+         impl Job {\n    fn save_text(&self, order: &GenerationOrder, text: String, state: &SwipeState) {}\n    \
+         fn narrate(&self, order: &GenerationOrder, input: Option<&str>) {}\n}\n",
+    );
+    let found: Vec<(usize, String)> = check_job_passes_ids_not_records(&job)
+        .into_iter()
+        .map(|violation| (violation.line, violation.message))
+        .collect();
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert_eq!(found[0].0, 4);
+    assert!(found[0].1.starts_with("field type `Tail`"), "{found:?}");
+    assert_eq!(found[1].0, 7);
+    assert!(
+        found[1].1.starts_with("parameter type `SwipeState`"),
+        "{found:?}"
+    );
 }
 
+// A second `hold` is caught when it is a method or a free call, also inside a closure.
 #[test]
-fn call_count_walker_detects_every_fixture() {
-    run_cases("call-count", CALL_COUNT_CASES, |files, rows| {
-        check_call_count_rows(files, rows)
-    });
+fn check_writer_holds_the_guard_once_catches_a_second_hold() {
+    for (body, calls) in [
+        ("    self.hold(|entries| write(entries));\n", 1),
+        (
+            "    self.hold(|entries| check(entries));\n    self.hold(|entries| write(entries));\n",
+            2,
+        ),
+        ("    hold(game);\n    hold(game);\n", 2),
+        (
+            "    with(|entries| {\n        hold(entries);\n        hold(entries);\n    });\n",
+            2,
+        ),
+    ] {
+        let gate = parsed(
+            "application/generation/gate.rs",
+            &format!("fn save(&self) {{\n{body}}}\n\nfn other() {{}}\n"),
+        );
+        let violations = check_writer_holds_the_guard_once(&gate);
+        if calls == 1 {
+            assert!(violations.is_empty(), "{violations:?}");
+        } else {
+            assert_eq!(violations.len(), 1, "{violations:?}");
+            assert!(violations[0].message.contains("calls `hold` 2 times"));
+        }
+    }
 }
 
 #[test]
@@ -630,10 +497,13 @@ fn a_dead_path_names_the_rule_and_the_scope() {
         scope: "nowhere/",
         banned: &[BannedName::StaticItem],
     };
-    let violations = check_banned_name_rows(&files_of(&[("application/x.rs", "")]), &[row]);
+    let files = files_of(&[("application/x.rs", "")]);
+    let violations = check_banned_name_rows(&files.iter().collect::<Vec<_>>(), &[row]);
     assert_eq!(violations.len(), 1);
     assert!(
-        violations[0].message.contains("rule 99") && violations[0].message.contains("nowhere/"),
+        violations[0].message.contains("rule 99")
+            && violations[0].message.contains("nowhere/")
+            && violations[0].message.contains("guards nothing"),
         "{:?}",
         violations[0].message
     );
@@ -651,7 +521,7 @@ fn a_violation_names_the_rule_its_item_and_the_reason_of_its_row() {
         "adapters/driven/storage/core.rs",
         "static GAME_ID: u64 = 0;\n",
     )]);
-    let violations = check_banned_name_rows(&files, &[row]);
+    let violations = check_banned_name_rows(&files.iter().collect::<Vec<_>>(), &[row]);
     assert_eq!(violations.len(), 1);
     let message = &violations[0].message;
     assert!(message.contains("design rule 99"), "{message}");

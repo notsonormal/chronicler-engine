@@ -164,7 +164,7 @@ fn test_part_element_names_take_the_id_else_the_first_class_of_each_part() {
 #[test]
 fn test_scripts_write_no_part_rejects_a_write_through_a_selector() {
     let script = r#"document.getElementById("header").innerHTML = html;"#;
-    let violations = check_scripts_write_no_part("assets/dashboard-x.js", script, &parts());
+    let violations = check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names());
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("part element"));
 }
@@ -172,7 +172,7 @@ fn test_scripts_write_no_part_rejects_a_write_through_a_selector() {
 #[test]
 fn test_scripts_write_no_part_rejects_a_write_through_a_declared_identifier() {
     let script = "const area = document.querySelector(\"#games-tab > .games-panel\");\nfunction paint() {\n  area.innerHTML = '<p>x</p>';\n}";
-    let violations = check_scripts_write_no_part("assets/dashboard-x.js", script, &parts());
+    let violations = check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names());
     assert_eq!(violations.len(), 1);
     assert_eq!(violations[0].line, 3);
 }
@@ -181,7 +181,7 @@ fn test_scripts_write_no_part_rejects_a_write_through_a_declared_identifier() {
 fn test_scripts_write_no_part_rejects_an_outer_html_and_an_insert() {
     let script = "document.querySelector('.visual-sidebar').outerHTML = a;\ndocument.getElementById(\"header\").insertAdjacentHTML(\"beforeend\", b);";
     assert_eq!(
-        check_scripts_write_no_part("assets/dashboard-x.js", script, &parts()).len(),
+        check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names()).len(),
         2
     );
 }
@@ -190,7 +190,7 @@ fn test_scripts_write_no_part_rejects_an_outer_html_and_an_insert() {
 fn test_scripts_write_no_part_rejects_an_htmx_ajax_into_a_part() {
     let script =
         r##"htmx.ajax("GET", "/fragment/story-log", { target: "#header", swap: "innerHTML" });"##;
-    let violations = check_scripts_write_no_part("assets/dashboard-x.js", script, &parts());
+    let violations = check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names());
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("htmx.ajax"));
 }
@@ -199,7 +199,7 @@ fn test_scripts_write_no_part_rejects_an_htmx_ajax_into_a_part() {
 fn test_scripts_write_no_part_rejects_a_write_through_a_data_part_name() {
     let script = r#"document.getElementById("games").innerHTML = html;"#;
     assert_eq!(
-        check_scripts_write_no_part("assets/dashboard-x.js", script, &parts()).len(),
+        check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names()).len(),
         1
     );
 }
@@ -212,7 +212,7 @@ fn test_scripts_write_no_part_rejects_a_write_through_a_data_part_selector() {
     ] {
         let script = format!("{selector}.innerHTML = html;");
         assert_eq!(
-            check_scripts_write_no_part("assets/dashboard-x.js", &script, &parts()).len(),
+            check_scripts_write_no_part("assets/dashboard-x.js", &script, &part_names()).len(),
             1,
             "{selector}"
         );
@@ -236,7 +236,7 @@ fn test_scripts_write_no_part_rejects_every_content_write_of_a_part() {
     ] {
         let script = format!("document.getElementById(\"header\").{write};");
         assert_eq!(
-            check_scripts_write_no_part("assets/dashboard-x.js", &script, &parts()).len(),
+            check_scripts_write_no_part("assets/dashboard-x.js", &script, &part_names()).len(),
             1,
             "{write}"
         );
@@ -246,7 +246,7 @@ fn test_scripts_write_no_part_rejects_every_content_write_of_a_part() {
 #[test]
 fn test_scripts_write_no_part_follows_a_selector_constant_to_the_part_that_it_lists() {
     let script = "const CONTAINERS = \"form, .row, [data-part]\";\nfunction put(elt, slot) {\n  const container = elt.closest(CONTAINERS);\n  container.appendChild(slot);\n}";
-    let violations = check_scripts_write_no_part("assets/dashboard-x.js", script, &parts());
+    let violations = check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names());
     assert_eq!(violations.len(), 1);
     assert_eq!(violations[0].line, 4);
 }
@@ -254,25 +254,25 @@ fn test_scripts_write_no_part_follows_a_selector_constant_to_the_part_that_it_li
 #[test]
 fn test_scripts_write_no_part_accepts_a_selector_constant_that_lists_no_part() {
     let script = "const CONTAINERS = \"form, .row\";\nfunction put(elt, slot) {\n  const container = elt.closest(CONTAINERS);\n  container.appendChild(slot);\n}";
-    assert!(check_scripts_write_no_part("assets/dashboard-x.js", script, &parts()).is_empty());
+    assert!(check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names()).is_empty());
 }
 
 #[test]
 fn test_scripts_write_no_part_accepts_a_write_to_an_element_that_is_not_a_part() {
     let script = "const preview = document.getElementById(\"action-preview\");\npreview.innerHTML = \"\";\nconst own = document.getElementById(\"action-status\");\nown.innerHTML = x;\nconst shown = degraded.innerHTML.trim() !== \"\";";
-    assert!(check_scripts_write_no_part("assets/dashboard-x.js", script, &parts()).is_empty());
+    assert!(check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names()).is_empty());
 }
 
 #[test]
 fn test_scripts_write_no_part_does_not_read_identifiers_inside_a_string() {
     let script = "const header = document.getElementById(\"header\");\nconst slot = document.getElementById(\"header-extra\");\nslot.innerHTML = x;";
-    assert!(check_scripts_write_no_part("assets/dashboard-x.js", script, &parts()).is_empty());
+    assert!(check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names()).is_empty());
 }
 
 #[test]
 fn test_scripts_write_no_part_accepts_a_comparison_and_a_read() {
     let script = "const header = document.getElementById(\"header\");\nif (header.innerHTML === \"\") {}\nconst html = header.innerHTML;";
-    assert!(check_scripts_write_no_part("assets/dashboard-x.js", script, &parts()).is_empty());
+    assert!(check_scripts_write_no_part("assets/dashboard-x.js", script, &part_names()).is_empty());
 }
 
 #[test]
@@ -601,7 +601,8 @@ fn test_check_draft_control_exceptions_flags_a_row_whose_file_holds_a_form() {
 #[test]
 fn test_scripts_listen_no_part_swaps_rejects_an_after_swap_listener_that_names_a_part() {
     let script = "document.body.addEventListener(\"htmx:afterSwap\", function (evt) {\n  if (evt.detail.target.id === \"header\") announce();\n});";
-    let violations = check_scripts_listen_no_part_swaps("assets/dashboard-x.js", script, &parts());
+    let violations =
+        check_scripts_listen_no_part_swaps("assets/dashboard-x.js", script, &part_names());
     assert_eq!(violations.len(), 1, "{violations:?}");
     assert!(violations[0].message.contains("screen:loaded"));
 }
@@ -613,7 +614,8 @@ fn test_scripts_listen_no_part_swaps_rejects_before_swap_and_after_settle() {
             "document.body.addEventListener(\"{event}\", function (evt) {{\n  if (evt.detail.target.id === \"header\") run();\n}});"
         );
         assert_eq!(
-            check_scripts_listen_no_part_swaps("assets/dashboard-x.js", &script, &parts()).len(),
+            check_scripts_listen_no_part_swaps("assets/dashboard-x.js", &script, &part_names())
+                .len(),
             1,
             "{event}"
         );
@@ -624,7 +626,8 @@ fn test_scripts_listen_no_part_swaps_rejects_before_swap_and_after_settle() {
 fn test_scripts_listen_no_part_swaps_accepts_a_swap_listener_that_names_no_part() {
     let script = "document.body.addEventListener(\"htmx:afterSwap\", function (evt) {\n  if (evt.detail.target !== editDialogBody) return;\n});";
     assert!(
-        check_scripts_listen_no_part_swaps("assets/dashboard-x.js", script, &parts()).is_empty()
+        check_scripts_listen_no_part_swaps("assets/dashboard-x.js", script, &part_names())
+            .is_empty()
     );
 }
 
@@ -632,7 +635,8 @@ fn test_scripts_listen_no_part_swaps_accepts_a_swap_listener_that_names_no_part(
 fn test_scripts_listen_no_part_swaps_accepts_the_events_of_the_screen_loop() {
     let script = "document.addEventListener(\"screen:loaded\", function (evt) {\n  if (evt.detail.parts.includes(\"story-log\")) announce();\n});";
     assert!(
-        check_scripts_listen_no_part_swaps("assets/dashboard-x.js", script, &parts()).is_empty()
+        check_scripts_listen_no_part_swaps("assets/dashboard-x.js", script, &part_names())
+            .is_empty()
     );
 }
 

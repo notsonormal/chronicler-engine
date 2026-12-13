@@ -3,17 +3,21 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::Violation;
+use crate::{guards_nothing, Violation};
+
+static START_TAG: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"<[A-Za-z][A-Za-z0-9-]*\b([^>]*)>").expect("start tag pattern"));
 
 fn shell_tags(content: &str) -> Vec<(usize, Vec<(String, String)>)> {
-    let start_tag = Regex::new(r"<[A-Za-z][A-Za-z0-9-]*\b([^>]*)>").expect("start tag pattern");
-    let attribute = Regex::new(r#"([A-Za-z_:][A-Za-z0-9_:.-]*)(?:\s*=\s*"([^"]*)")?"#)
-        .expect("attribute pattern");
-    start_tag
+    static ATTRIBUTE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"([A-Za-z_:][A-Za-z0-9_:.-]*)(?:\s*=\s*"([^"]*)")?"#)
+            .expect("attribute pattern")
+    });
+    START_TAG
         .captures_iter(content)
         .map(|tag| {
             let whole = tag.get(0).expect("whole match");
-            let attributes = attribute
+            let attributes = ATTRIBUTE
                 .captures_iter(&tag[1])
                 .map(|attr| {
                     (
@@ -76,15 +80,16 @@ pub fn check_parts_in_shell(path: &str, content: &str) -> Vec<Violation> {
         }
     }
     if parts == 0 {
-        violations.push(Violation::error(
+        violations.push(guards_nothing(
             path,
-            1,
-            "the shell has no element with `data-part`, so this guardrail guards nothing.",
+            "the part rule of the shell",
+            "the shell has no element with `data-part`",
         ));
     }
-    let section =
-        Regex::new(r#"<div[^>]*class="tab-content[^"]*"[^>]*>"#).expect("section pattern");
-    let starts: Vec<usize> = section
+    static SECTION: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"<div[^>]*class="tab-content[^"]*"[^>]*>"#).expect("section pattern")
+    });
+    let starts: Vec<usize> = SECTION
         .find_iter(content)
         .map(|found| found.start())
         .collect();
@@ -195,16 +200,17 @@ pub fn check_stub_answers_the_parts_of_the_server(
     server_parts: &[&str],
 ) -> Vec<Violation> {
     let Some(start) = stub_source.find("async fn screen_part_html") else {
-        return vec![Violation::error(
+        return vec![guards_nothing(
             path,
-            1,
-            "the stub has no `screen_part_html`, so this guardrail guards nothing.",
+            "the part rule of the stub",
+            "the stub has no `screen_part_html`",
         )];
     };
     let body = &stub_source[start..];
     let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
-    let arm = Regex::new(r#"(?m)^\s*"([a-z-]+)"\s*=>"#).expect("match arm pattern");
-    let answered: Vec<&str> = arm
+    static ARM: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"(?m)^\s*"([a-z-]+)"\s*=>"#).expect("match arm pattern"));
+    let answered: Vec<&str> = ARM
         .captures_iter(body)
         .map(|capture| capture.get(1).expect("part name").as_str())
         .collect();
@@ -282,19 +288,19 @@ pub fn check_part_table_matches_shell(
 }
 
 /// A quoted string of a script or a template; its group is the text between the quotes.
-const QUOTED_STRING: &str = r#""([^"]*)"|'([^']*)'|`([^`]*)`"#;
+static QUOTED_STRING: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#""([^"]*)"|'([^']*)'|`([^`]*)`"#).expect("quoted string pattern")
+});
 
 /// The names of the parts as one pattern, built once for a run. A sweep calls a rule once for each file.
 pub struct PartNames {
     parts: Vec<String>,
-    quoted: Regex,
     /// `None` when there is no part.
     whole_word: Option<Regex>,
 }
 
 impl PartNames {
     pub fn new(parts: &[String]) -> Self {
-        let quoted = Regex::new(QUOTED_STRING).expect("quoted string pattern");
         let whole_word = (!parts.is_empty()).then(|| {
             let names: Vec<String> = parts.iter().map(|part| regex::escape(part)).collect();
             Regex::new(&format!(
@@ -305,7 +311,6 @@ impl PartNames {
         });
         Self {
             parts: parts.to_vec(),
-            quoted,
             whole_word,
         }
     }
@@ -319,7 +324,7 @@ impl PartNames {
     /// selector on the attribute itself (`[data-part]`, `[data-part="games"]`), which
     /// names every part.
     fn named_in(&self, text: &str) -> bool {
-        self.quoted.captures_iter(text).any(|capture| {
+        QUOTED_STRING.captures_iter(text).any(|capture| {
             let literal = capture
                 .iter()
                 .skip(1)
@@ -338,16 +343,18 @@ impl PartNames {
 
 struct ScriptDeclarations<'a> {
     by_name: HashMap<&'a str, Vec<&'a str>>,
-    quoted: Regex,
-    identifier: Regex,
 }
+
+static IDENTIFIER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[A-Za-z_$][\w$]*").expect("identifier pattern"));
 
 impl<'a> ScriptDeclarations<'a> {
     fn new(script: &'a str) -> Self {
-        let declaration = Regex::new(r"(?:const|let|var)\s+([\w$]+)\s*=\s*([^;]+);")
-            .expect("declaration pattern");
+        static DECLARATION: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"(?:const|let|var)\s+([\w$]+)\s*=\s*([^;]+);").expect("declaration pattern")
+        });
         let mut by_name: HashMap<&'a str, Vec<&'a str>> = HashMap::new();
-        for found in declaration.captures_iter(script) {
+        for found in DECLARATION.captures_iter(script) {
             let (Some(name), Some(value)) = (found.get(1), found.get(2)) else {
                 continue;
             };
@@ -356,11 +363,7 @@ impl<'a> ScriptDeclarations<'a> {
                 .or_default()
                 .push(value.as_str());
         }
-        Self {
-            by_name,
-            quoted: Regex::new(QUOTED_STRING).expect("quoted string pattern"),
-            identifier: Regex::new(r"[A-Za-z_$][\w$]*").expect("identifier pattern"),
-        }
+        Self { by_name }
     }
 
     /// True when `expression` names a part, or uses an identifier (outside its quoted
@@ -374,8 +377,8 @@ impl<'a> ScriptDeclarations<'a> {
         if depth == 0 {
             return false;
         }
-        let code = self.quoted.replace_all(expression, "");
-        self.identifier.find_iter(&code).any(|used| {
+        let code = QUOTED_STRING.replace_all(expression, "");
+        IDENTIFIER.find_iter(&code).any(|used| {
             self.by_name.get(used.as_str()).is_some_and(|values| {
                 values
                     .iter()
@@ -396,24 +399,26 @@ fn line_of(content: &str, offset: usize) -> usize {
 ///
 /// An element that reaches a helper as a parameter is not resolved, so a helper
 /// that writes takes the element from a caller that does not name a part.
-pub fn check_scripts_write_no_part(path: &str, script: &str, parts: &[String]) -> Vec<Violation> {
-    let write = Regex::new(
-        r"([\w$]+(?:\([^)]*\))?(?:\.[\w$]+(?:\([^)]*\))?)*)\.(?:(?:innerHTML|outerHTML|textContent|innerText)\s*=(?:[^=]|$)|(?:insertAdjacentHTML|replaceChildren|appendChild|append|prepend|insertBefore|replaceWith)\()",
-    )
-    .expect("content write pattern");
-    let ajax = Regex::new(r"htmx\.ajax\(([^;]*)").expect("htmx.ajax pattern");
-    let names = PartNames::new(parts);
+pub fn check_scripts_write_no_part(path: &str, script: &str, names: &PartNames) -> Vec<Violation> {
+    static WRITE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"([\w$]+(?:\([^)]*\))?(?:\.[\w$]+(?:\([^)]*\))?)*)\.(?:(?:innerHTML|outerHTML|textContent|innerText)\s*=(?:[^=]|$)|(?:insertAdjacentHTML|replaceChildren|appendChild|append|prepend|insertBefore|replaceWith)\()",
+        )
+        .expect("content write pattern")
+    });
+    static AJAX: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"htmx\.ajax\(([^;]*)").expect("htmx.ajax pattern"));
     let declarations = ScriptDeclarations::new(script);
     let mut violations = Vec::new();
 
-    for capture in write.captures_iter(script) {
+    for capture in WRITE.captures_iter(script) {
         let whole = capture.get(0).expect("whole match");
         let chain = &capture[1];
         let names_part = if chain.contains('(') {
-            declarations.resolves_to_part(chain, &names, 3)
+            declarations.resolves_to_part(chain, names, 3)
         } else {
             let root = chain.split('.').next().unwrap_or(chain);
-            declarations.resolves_to_part(root, &names, 3)
+            declarations.resolves_to_part(root, names, 3)
         };
         if names_part {
             violations.push(Violation::error(
@@ -423,7 +428,7 @@ pub fn check_scripts_write_no_part(path: &str, script: &str, parts: &[String]) -
             ));
         }
     }
-    for capture in ajax.captures_iter(script) {
+    for capture in AJAX.captures_iter(script) {
         let whole = capture.get(0).expect("whole match");
         if names.named_in(&capture[1]) {
             violations.push(Violation::error(
@@ -439,16 +444,18 @@ pub fn check_scripts_write_no_part(path: &str, script: &str, parts: &[String]) -
 /// A control sends its request through htmx, so the one answer reader hears it and the end of the
 /// request asks for the changes. `dashboard-screen.js` alone may call `fetch(`.
 pub fn check_scripts_fetch_only_the_screen_reads(path: &str, script: &str) -> Vec<Violation> {
-    let raw_fetch = Regex::new(r"(^|[^\w$.])fetch\(").expect("fetch pattern");
-    let screen_read = Regex::new(r#"fetch\("/(screen\?|changes")"#).expect("read pattern");
+    static RAW_FETCH: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(^|[^\w$.])fetch\(").expect("fetch pattern"));
+    static SCREEN_READ: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"fetch\("/(screen\?|changes")"#).expect("read pattern"));
     let is_screen_script = path.ends_with("dashboard-screen.js");
     script
         .lines()
         .enumerate()
         .filter(|(_, line)| !line.trim_start().starts_with("//"))
         .filter(|(_, line)| {
-            let is_screen_read = is_screen_script && screen_read.is_match(line);
-            raw_fetch.is_match(line) && !is_screen_read
+            let is_screen_read = is_screen_script && SCREEN_READ.is_match(line);
+            RAW_FETCH.is_match(line) && !is_screen_read
         })
         .map(|(index, _)| {
             Violation::error(
@@ -463,27 +470,31 @@ pub fn check_scripts_fetch_only_the_screen_reads(path: &str, script: &str) -> Ve
 /// htmx fires `htmx:afterRequest` with status 0 for an abort and a timeout as well as for
 /// no answer, so no source may abort a request or give one a timeout.
 pub fn check_no_abort_or_timeout_source(path: &str, content: &str) -> Vec<Violation> {
-    let sources = [
-        ("htmx:abort", r"htmx:abort"),
-        (
-            "hx-sync with replace or abort",
-            r#"hx-sync\s*=\s*['"][^'"]*:(replace|abort)"#,
-        ),
-        ("htmx.config.timeout", r"htmx\.config\.timeout"),
-        (
-            "an htmx-config meta with a timeout",
-            r"htmx-config[^>]*timeout",
-        ),
-        ("an xhr.timeout assignment", r"\bxhr\.timeout\s*=[^=]"),
-        (
-            "hx-request with a timeout",
-            r#"hx-request\s*=\s*[^>]*timeout"#,
-        ),
-    ];
-    sources
+    static SOURCES: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
+        [
+            ("htmx:abort", r"htmx:abort"),
+            (
+                "hx-sync with replace or abort",
+                r#"hx-sync\s*=\s*['"][^'"]*:(replace|abort)"#,
+            ),
+            ("htmx.config.timeout", r"htmx\.config\.timeout"),
+            (
+                "an htmx-config meta with a timeout",
+                r"htmx-config[^>]*timeout",
+            ),
+            ("an xhr.timeout assignment", r"\bxhr\.timeout\s*=[^=]"),
+            (
+                "hx-request with a timeout",
+                r#"hx-request\s*=\s*[^>]*timeout"#,
+            ),
+        ]
+        .into_iter()
+        .map(|(name, pattern)| (name, Regex::new(pattern).expect("abort or timeout pattern")))
+        .collect()
+    });
+    SOURCES
         .iter()
         .flat_map(|(name, pattern)| {
-            let pattern = Regex::new(pattern).expect("abort or timeout pattern");
             pattern
                 .find_iter(content)
                 .map(|found| {
@@ -535,9 +546,6 @@ pub fn check_handler_headers(path: &str, source: &str, names: &PartNames) -> Vec
 /// The check reads each start tag, including the ones in a Rust string with escaped
 /// quotes.
 pub fn check_template_targets(path: &str, content: &str, names: &PartNames) -> Vec<Violation> {
-    static START_TAG: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"<[A-Za-z][A-Za-z0-9-]*\b([^>]*)>").expect("start tag pattern")
-    });
     static ATTRIBUTE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r#"([A-Za-z_:][A-Za-z0-9_:.-]*)(?:\s*=\s*\\?"([^"\\]*)\\?")?"#)
             .expect("attribute pattern")
@@ -770,11 +778,11 @@ pub fn check_draft_control_exceptions_are_used(
             !check_draft_controls_only_in_dialog_forms(path, source).is_empty()
         });
         if !needed {
-            violations.push(Violation::error(
+            violations.push(guards_nothing(
                 row.path,
-                1,
+                "the draft-control exception",
                 format!(
-                    "the exception `{}` is stale: the file has no draft control outside a form marker. Remove the row.",
+                    "its file has no draft control outside a form marker. Its reason was: {}",
                     row.reason
                 ),
             ));
@@ -803,14 +811,14 @@ pub fn check_draft_control_exceptions_are_used(
 pub fn check_scripts_listen_no_part_swaps(
     path: &str,
     script: &str,
-    parts: &[String],
+    names: &PartNames,
 ) -> Vec<Violation> {
-    let listener =
+    static LISTENER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r#"addEventListener\(\s*"htmx:(?:beforeSwap|afterSwap|afterSettle)""#)
-            .expect("swap listener pattern");
-    let names = PartNames::new(parts);
+            .expect("swap listener pattern")
+    });
     let mut violations = Vec::new();
-    for found in listener.find_iter(script) {
+    for found in LISTENER.find_iter(script) {
         let rest = &script[found.start()..];
         let end = rest.find("\n});").map(|at| at + 4).unwrap_or(rest.len());
         if names.named_in(&rest[..end]) {
@@ -835,34 +843,44 @@ pub fn check_scripts_listen_no_part_swaps(
 /// the shell.
 pub fn check_scripts_write_no_disabled(path: &str, script: &str) -> Vec<Violation> {
     const QUOTED: &str = r#"["'`]disabled["'`]"#;
+    const NAME: &str = r"([A-Za-z_$][\w$]*)";
     const WRITE_OPERATOR: &str = r"\s*(?:\|\||&&|\?\?)?=(?:[^=]|$)";
     const ATTRIBUTE_CALL: &str = r"\.(?:setAttribute|removeAttribute|toggleAttribute)\(\s*";
+    static CONSTANT_DECLARATION: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(&format!(r"(?:const|let|var)\s+{NAME}\s*=\s*{QUOTED}"))
+            .expect("constant declaration pattern")
+    });
+    static LITERAL_WRITES: LazyLock<[Regex; 3]> = LazyLock::new(|| {
+        [
+            format!(r"\.disabled{WRITE_OPERATOR}"),
+            format!(r"{ATTRIBUTE_CALL}{QUOTED}"),
+            format!(r"\[\s*{QUOTED}\s*\]{WRITE_OPERATOR}"),
+        ]
+        .map(|pattern| Regex::new(&pattern).expect("disabled write pattern"))
+    });
+    static NAMED_WRITES: LazyLock<[Regex; 2]> = LazyLock::new(|| {
+        [
+            format!(r"{ATTRIBUTE_CALL}{NAME}"),
+            format!(r"\[\s*{NAME}\s*\]{WRITE_OPERATOR}"),
+        ]
+        .map(|pattern| Regex::new(&pattern).expect("named disabled write pattern"))
+    });
     let code = blank_comments(script);
-    let constant_declaration = Regex::new(&format!(
-        r"(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*{QUOTED}"
-    ))
-    .expect("constant declaration pattern");
-    let mut names = vec![QUOTED.to_string()];
-    names.extend(
-        constant_declaration
-            .captures_iter(&code)
-            .map(|found| format!(r"{}\b", regex::escape(&found[1]))),
-    );
-    let mut patterns = vec![format!(r"\.disabled{WRITE_OPERATOR}")];
-    for name in &names {
-        patterns.push(format!(r"{ATTRIBUTE_CALL}{name}"));
-        patterns.push(format!(r"\[\s*{name}\s*\]{WRITE_OPERATOR}"));
-    }
-    let mut lines: Vec<usize> = patterns
-        .iter()
-        .flat_map(|pattern| {
-            let pattern = Regex::new(pattern).expect("disabled write pattern");
-            pattern
-                .find_iter(&code)
-                .map(|found| code[..found.start()].matches('\n').count() + 1)
-                .collect::<Vec<usize>>()
-        })
+    let names: Vec<&str> = CONSTANT_DECLARATION
+        .captures_iter(&code)
+        .map(|found| found.get(1).expect("constant name").as_str())
         .collect();
+    let line_at = |offset: usize| code[..offset].matches('\n').count() + 1;
+    let mut lines: Vec<usize> = LITERAL_WRITES
+        .iter()
+        .flat_map(|pattern| pattern.find_iter(&code).map(|found| line_at(found.start())))
+        .collect();
+    lines.extend(NAMED_WRITES.iter().flat_map(|pattern| {
+        pattern
+            .captures_iter(&code)
+            .filter(|found| names.contains(&&found[1]))
+            .map(|found| line_at(found.get(0).expect("whole match").start()))
+    }));
     lines.sort_unstable();
     lines.dedup();
     lines
@@ -881,8 +899,10 @@ pub fn check_scripts_write_no_disabled(path: &str, script: &str) -> Vec<Violatio
 /// blanks, so that offsets and line numbers stay those of the script. A `//` after
 /// code stays, because it may sit in a string.
 fn blank_comments(script: &str) -> String {
-    let comment = Regex::new(r"(?s)/\*.*?\*/|(?m)^[ \t]*//[^\n]*").expect("comment pattern");
-    comment
+    static COMMENT: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?s)/\*.*?\*/|(?m)^[ \t]*//[^\n]*").expect("comment pattern")
+    });
+    COMMENT
         .replace_all(script, |found: &regex::Captures| {
             found[0]
                 .chars()

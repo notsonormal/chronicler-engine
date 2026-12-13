@@ -10,9 +10,10 @@ use crate::{ParsedFile, Violation};
 ///
 /// An inherent impl is allowed only in the type's defining file or inside a folder named after the type.
 /// Paths are relative to `src/`. Unit-test files and `main.rs` are skipped.
-pub fn check_inherent_impl_locality(files: &[ParsedFile]) -> Vec<Violation> {
+pub fn check_inherent_impl_locality(files: &[&ParsedFile]) -> Vec<Violation> {
     let checked: Vec<&ParsedFile> = files
         .iter()
+        .copied()
         .filter(|file| {
             !file.path.ends_with("_tests.rs")
                 && !file.path.ends_with("_test.rs")

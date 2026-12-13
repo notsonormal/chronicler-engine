@@ -12,12 +12,6 @@ const WIREDAPP_SCOPE_ALLOWLIST_PREFIXES: &[&str] =
 pub fn check_wiredapp_scope(file_path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
 
-    if file_path.starts_with("tests/") {
-        return violations;
-    }
-    if file_path.ends_with("_tests.rs") {
-        return violations;
-    }
     if WIREDAPP_SCOPE_ALLOWLIST_PREFIXES
         .iter()
         .any(|prefix| file_path.starts_with(prefix))
@@ -49,8 +43,8 @@ pub fn check_wiredapp_scope(file_path: &str, content: &str) -> Vec<Violation> {
     violations
 }
 
-/// The scope of the path-limited guards below, relative to `src/`. Their tests
-/// assert it matches a file, so a stale scope cannot pass by checking nothing.
+/// The HTTP adapter, relative to `src/`: the scope of the HTTP rules in the sweep. The
+/// sweep fails a rule whose scope selects no file.
 pub const HTTP_ADAPTER_SCOPE: &str = "adapters/driving/http/";
 
 const WHOLE_STATE_TYPES: [&str; 1] = ["SwipeState"];
@@ -67,9 +61,6 @@ const WHOLE_STATE_TYPES: [&str; 1] = ["SwipeState"];
 /// private, in any folder of the adapter.
 pub fn check_form_fields_urlencoded_safe(file: &ParsedFile) -> Vec<Violation> {
     let file_path = file.path.as_str();
-    if !file_path.starts_with(HTTP_ADAPTER_SCOPE) || file_path.ends_with("_tests.rs") {
-        return Vec::new();
-    }
     let mut visitor = DeserializedUnsafeFields::default();
     visitor.visit_file(&file.ast);
     visitor
@@ -183,14 +174,6 @@ fn is_unsafe_collection(ty: &syn::Type) -> bool {
 pub fn check_server_layer_boundaries(file_path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
 
-    if file_path.ends_with("mod.rs") || file_path.ends_with("debug.rs") {
-        return violations;
-    }
-
-    if !file_path.starts_with(HTTP_ADAPTER_SCOPE) {
-        return violations;
-    }
-
     for (line_no, line) in content.lines().enumerate() {
         let line_num = line_no + 1;
         let trimmed = line.trim();
@@ -219,13 +202,6 @@ pub fn check_server_layer_boundaries(file_path: &str, content: &str) -> Vec<Viol
 /// Prevents HTTP layer files from directly referencing the driven `Storage` namespace.
 pub fn check_http_storage_leak(file_path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
-
-    if !file_path.starts_with("adapters/driving/http/") {
-        return violations;
-    }
-    if file_path.ends_with("_tests.rs") || file_path.ends_with("mod.rs") {
-        return violations;
-    }
 
     for (line_no, line) in content.lines().enumerate() {
         let line_num = line_no + 1;
@@ -289,20 +265,6 @@ mod tests {
     }
 
     #[test]
-    fn test_check_wiredapp_scope_skips_tests() {
-        let violations = check_wiredapp_scope(
-            "tests/http/server_impl_wiring.rs",
-            "use chronicler::bootstrap::wiring::WiredApp;\n",
-        );
-        assert_eq!(violations.len(), 0);
-        let violations = check_wiredapp_scope(
-            "bootstrap/wiring_tests.rs",
-            "use crate::bootstrap::wiring::WiredApp;\n",
-        );
-        assert_eq!(violations.len(), 0);
-    }
-
-    #[test]
     fn test_check_http_storage_leak_catches_fully_qualified_path() {
         let violations = check_http_storage_leak(
             "adapters/driving/http/settings.rs",
@@ -326,24 +288,6 @@ mod tests {
         let violations = check_http_storage_leak(
             "adapters/driving/http/settings.rs",
             "app.settings_service.update_settings(|_| Ok(())).unwrap();\n",
-        );
-        assert_eq!(violations.len(), 0);
-    }
-
-    #[test]
-    fn test_check_http_storage_leak_skips_tests() {
-        let violations = check_http_storage_leak(
-            "adapters/driving/http/app_state_tests.rs",
-            "let s: crate::adapters::driven::storage::Storage;\n",
-        );
-        assert_eq!(violations.len(), 0);
-    }
-
-    #[test]
-    fn test_check_http_storage_leak_skips_other_layers() {
-        let violations = check_http_storage_leak(
-            "bootstrap/wiring.rs",
-            "let s: crate::adapters::driven::storage::Storage;\n",
         );
         assert_eq!(violations.len(), 0);
     }
@@ -426,24 +370,6 @@ mod tests {
         let violations = check_form_fields_urlencoded_safe(&crate::parsed(
             "adapters/driving/http/games/templates/games.rs",
             "#[derive(Debug, serde::Serialize)]\npub struct RowsView {\n    pub rows: Vec<String>,\n}\n",
-        ));
-        assert_eq!(violations.len(), 0);
-    }
-
-    #[test]
-    fn test_check_form_fields_urlencoded_safe_skips_tests() {
-        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
-            "adapters/driving/http/prompt_presets/handlers/prompt_presets_tests.rs",
-            &form("    pub allowed_modes: Vec<String>,\n"),
-        ));
-        assert_eq!(violations.len(), 0);
-    }
-
-    #[test]
-    fn test_check_form_fields_urlencoded_safe_skips_a_path_outside_the_http_adapter() {
-        let violations = check_form_fields_urlencoded_safe(&crate::parsed(
-            "application/settings_service.rs",
-            &form("    pub allowed_modes: Vec<String>,\n"),
         ));
         assert_eq!(violations.len(), 0);
     }

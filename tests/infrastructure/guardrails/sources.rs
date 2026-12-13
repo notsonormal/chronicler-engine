@@ -59,15 +59,11 @@ pub fn check_clippy_deny_rationales(path: &str, source: &str) -> Vec<Violation> 
 /// The folder of the guardrail checks, relative to `tests/`.
 pub const GUARDRAIL_CHECKS_SCOPE: &str = "infrastructure/guardrails/";
 
-/// Requires a `///` doc comment with text on each public `check_*` function of a guardrail file: a file under `GUARDRAIL_CHECKS_SCOPE` that is not `mod.rs` and not a `*_tests.rs` file.
+/// The registry of the guardrail checks, relative to `tests/`: it runs checks and defines none.
+pub const GUARDRAIL_REGISTRY: &str = "infrastructure/guardrails/mod.rs";
+
+/// Requires a `///` doc comment with text on each public `check_*` function of a guardrail file. The sweep gives it the files under `GUARDRAIL_CHECKS_SCOPE` but `GUARDRAIL_REGISTRY` and the `*_tests.rs` files.
 pub fn check_guardrail_checks_documented(file: &ParsedFile) -> Vec<Violation> {
-    let name = file.path.rsplit('/').next().unwrap_or(&file.path);
-    let is_check_file = file.path.starts_with(GUARDRAIL_CHECKS_SCOPE)
-        && name != "mod.rs"
-        && !name.ends_with("_tests.rs");
-    if !is_check_file {
-        return Vec::new();
-    }
     file.ast
         .items
         .iter()

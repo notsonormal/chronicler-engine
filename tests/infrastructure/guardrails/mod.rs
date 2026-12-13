@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 pub mod answer_words;
 pub mod core_boundaries;
 pub mod enums;
@@ -92,16 +94,15 @@ impl ParsedFile {
     }
 }
 
+/// The borrowed view that a `SweepCheck::Trees` rule reads.
+#[cfg(test)]
+pub fn refs<T>(items: &[T]) -> Vec<&T> {
+    items.iter().collect()
+}
+
 pub fn parsed(path: &str, content: &str) -> ParsedFile {
     ParsedFile::parse(path, content)
         .unwrap_or_else(|error| panic!("the snippet for `{path}` does not parse: {error}"))
-}
-
-/// [TRIVIAL_ENUM]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Severity {
-    Error,
-    Warning,
 }
 
 #[derive(Debug)]
@@ -109,7 +110,6 @@ pub struct Violation {
     pub file: String,
     pub line: usize,
     pub message: String,
-    pub severity: Severity,
 }
 
 impl Violation {
@@ -118,25 +118,22 @@ impl Violation {
             file: file.to_string(),
             line,
             message: message.into(),
-            severity: Severity::Error,
         }
     }
+}
 
-    pub fn warn(file: &str, line: usize, message: impl Into<String>) -> Self {
-        Self {
-            file: file.to_string(),
-            line,
-            message: message.into(),
-            severity: Severity::Warning,
-        }
-    }
-
-    pub fn severity_label(&self) -> &'static str {
-        match self.severity {
-            Severity::Error => "ERROR",
-            Severity::Warning => "WARN",
-        }
-    }
+/// The violation of a guardrail that guards nothing: a scope, a row or an exception
+/// that matches no code any more. It would otherwise pass by checking nothing, or
+/// hide the next file that breaks the rule.
+pub(crate) fn guards_nothing(file: &str, guardrail: &str, because: impl Into<String>) -> Violation {
+    Violation::error(
+        file,
+        0,
+        format!(
+            "{guardrail} guards nothing: {}. Point it at the code it guards, or remove it.",
+            because.into()
+        ),
+    )
 }
 
 pub(crate) fn discover_rs_files(root: &str) -> Vec<String> {
@@ -173,13 +170,7 @@ fn tree_snapshot(root: &str) -> Vec<SourceFile> {
 
 pub(crate) fn print_violations(violations: &[Violation]) {
     for v in violations {
-        eprintln!(
-            "{}:{} [{}] {}",
-            v.file,
-            v.line,
-            v.severity_label(),
-            v.message
-        );
+        eprintln!("{}:{} {}", v.file, v.line, v.message);
     }
 }
 
@@ -194,186 +185,181 @@ pub(crate) fn assert_violations(violations: &[Violation], rule_name: &str) {
     }
 }
 
-/// The violation a path-limited guardrail reports when its scope matches no file:
-/// a stale scope would otherwise pass by checking nothing.
-fn dead_scope_violation(rule_name: &str, scope: &str) -> Violation {
-    Violation::error(
-        "src/",
-        0,
-        format!(
-            "{rule_name}: the scope `{scope}` matches no file under `src/`, so this \
-             path-limited guardrail guards nothing"
-        ),
-    )
-}
+/// The part names of the dashboard shell, read once for the whole test binary.
+static SHELL_PART_NAMES: LazyLock<PartNames> = LazyLock::new(|| PartNames::new(&shell_parts()));
+
+/// The HTTP adapter without its tests: the files that render markup.
+const HTTP_ADAPTER_PRODUCTION: Scope = Scope {
+    under: &[HTTP_ADAPTER_SCOPE],
+    files: Files::Production,
+    ..Scope::TREE
+};
 
 #[test]
 fn guardrails_sweep_src() {
     let rules = [
         SweepRule {
             name: "doc standards",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Text(check_doc_standards),
         },
         SweepRule {
             name: "long comment run",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Text(check_long_comment_runs),
         },
         SweepRule {
             name: "no task reference in a comment",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Text(check_task_references),
         },
         SweepRule {
             name: "file length (src)",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Text(check_file_length),
         },
         SweepRule {
             name: "WiredApp scope",
-            scope: None,
+            scope: Scope {
+                files: Files::Production,
+                ..Scope::TREE
+            },
             check: SweepCheck::Text(check_wiredapp_scope),
         },
         SweepRule {
             name: "HTTP storage leak",
-            scope: None,
+            scope: HTTP_ADAPTER_PRODUCTION,
             check: SweepCheck::Text(check_http_storage_leak),
         },
         SweepRule {
             name: "synchronous core",
-            scope: None,
+            scope: Scope {
+                under: SYNCHRONOUS_CORE_SCOPES,
+                files: Files::Production,
+                ..Scope::TREE
+            },
             check: SweepCheck::Trees(check_synchronous_core),
         },
         SweepRule {
             name: "application files that import storage",
-            scope: Some(APPLICATION_SCOPE),
+            scope: Scope {
+                under: &[APPLICATION_SCOPE],
+                files: Files::Production,
+                ..Scope::TREE
+            },
             check: SweepCheck::Trees(check_application_storage_importers),
         },
         SweepRule {
             name: "server layer boundary",
-            scope: Some(HTTP_ADAPTER_SCOPE),
+            scope: Scope {
+                under: &[HTTP_ADAPTER_SCOPE],
+                ..Scope::TREE
+            },
             check: SweepCheck::Text(check_server_layer_boundaries),
         },
         SweepRule {
             name: "form fields urlencoded safety",
-            scope: Some(HTTP_ADAPTER_SCOPE),
+            scope: HTTP_ADAPTER_PRODUCTION,
             check: SweepCheck::Tree(check_form_fields_urlencoded_safe),
         },
         SweepRule {
             name: "mod.rs purity",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Tree(check_mod_purity),
         },
         SweepRule {
             name: "sleep has a reason (src)",
-            scope: None,
-            check: SweepCheck::Tree(|file| {
-                if !file.path.ends_with("_tests.rs") {
-                    return Vec::new();
-                }
-                check_sleep_has_reason(file)
-            }),
+            scope: Scope {
+                files: Files::Tests,
+                ..Scope::TREE
+            },
+            check: SweepCheck::Text(check_sleep_has_reason),
         },
         SweepRule {
             name: "enum variant docs",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Tree(check_enum_variant_docs),
         },
         SweepRule {
             name: "nesting depth (src)",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Tree(check_nesting_depth),
         },
         SweepRule {
             name: "free fn location",
-            scope: None,
+            scope: Scope {
+                files: Files::Production,
+                ..Scope::TREE
+            },
             check: SweepCheck::Tree(check_free_fn_location),
         },
         SweepRule {
             name: "inherent impl locality",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Trees(check_inherent_impl_locality),
         },
         SweepRule {
             name: "design-rule walker: banned name",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Trees(|files| check_banned_name_rows(files, BANNED_NAME_ROWS)),
         },
         SweepRule {
             name: "design-rule walker: call site",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Trees(|files| check_call_site_rows(files, CALL_SITE_ROWS)),
         },
         SweepRule {
-            name: "design-rule walker: type check",
-            scope: None,
-            check: SweepCheck::Trees(|files| check_type_check_rows(files, TYPE_CHECK_ROWS)),
+            name: "design rule 7: a Job step passes ids, not records",
+            scope: Scope {
+                under: &[JOB_FILE],
+                ..Scope::TREE
+            },
+            check: SweepCheck::Tree(check_job_passes_ids_not_records),
         },
         SweepRule {
-            name: "design-rule walker: call count",
-            scope: None,
-            check: SweepCheck::Trees(|files| check_call_count_rows(files, CALL_COUNT_ROWS)),
+            name: "design rule 18: the writer holds the guard once",
+            scope: Scope {
+                under: &[WRITER_FILE],
+                ..Scope::TREE
+            },
+            check: SweepCheck::Tree(check_writer_holds_the_guard_once),
         },
         SweepRule {
             name: "handlers steer no answer: no part retarget, no page refresh",
-            scope: Some(HTTP_ADAPTER_SCOPE),
-            check: SweepCheck::Texts(|files| {
-                let names = PartNames::new(&shell_parts());
-                files
-                    .iter()
-                    .filter(|file| file.path.starts_with(HTTP_ADAPTER_SCOPE))
-                    .flat_map(|file| check_handler_headers(&file.path, &file.content, &names))
-                    .collect()
+            scope: Scope {
+                under: &[HTTP_ADAPTER_SCOPE],
+                ..Scope::TREE
+            },
+            check: SweepCheck::Text(|path, source| {
+                check_handler_headers(path, source, &SHELL_PART_NAMES)
             }),
         },
         SweepRule {
             name: "no template targets a part element or swaps one with outerHTML",
-            scope: Some(HTTP_ADAPTER_SCOPE),
-            check: SweepCheck::Texts(|files| {
-                let names = PartNames::new(&shell_parts());
-                template_sources_of(files)
-                    .iter()
-                    .flat_map(|(path, content)| check_template_targets(path, content, &names))
-                    .collect()
+            scope: HTTP_ADAPTER_PRODUCTION,
+            check: SweepCheck::Text(|path, source| {
+                check_template_targets(path, source, &SHELL_PART_NAMES)
             }),
         },
         SweepRule {
             name: "no template has hx-swap-oob",
-            scope: Some(HTTP_ADAPTER_SCOPE),
-            check: SweepCheck::Texts(|files| {
-                template_sources_of(files)
-                    .iter()
-                    .flat_map(|(path, content)| check_no_out_of_band_swaps(path, content))
-                    .collect()
-            }),
+            scope: HTTP_ADAPTER_PRODUCTION,
+            check: SweepCheck::Text(check_no_out_of_band_swaps),
         },
         SweepRule {
             name: "a literal with a draft control carries data-dialog-form or data-shell-form",
-            scope: Some(HTTP_ADAPTER_SCOPE),
-            check: SweepCheck::Texts(|files| {
-                http_adapter_template_files_of(files)
-                    .iter()
-                    .filter(|(path, _)| {
-                        !DRAFT_CONTROL_EXCEPTIONS
-                            .iter()
-                            .any(|row| row.path == path.as_str())
-                    })
-                    .flat_map(|(path, source)| {
-                        check_draft_controls_only_in_dialog_forms(path, source)
-                    })
-                    .collect()
+            scope: HTTP_ADAPTER_PRODUCTION,
+            check: SweepCheck::Text(|path, source| {
+                if DRAFT_CONTROL_EXCEPTIONS.iter().any(|row| row.path == path) {
+                    return Vec::new();
+                }
+                check_draft_controls_only_in_dialog_forms(path, source)
             }),
         },
         SweepRule {
             name: "a dialog fragment carries the id edit-dialog-title",
-            scope: Some(HTTP_ADAPTER_SCOPE),
-            check: SweepCheck::Texts(|files| {
-                http_adapter_template_files_of(files)
-                    .iter()
-                    .flat_map(|(path, source)| check_dialog_fragments_carry_the_title(path, source))
-                    .collect()
-            }),
+            scope: HTTP_ADAPTER_PRODUCTION,
+            check: SweepCheck::Text(check_dialog_fragments_carry_the_title),
         },
     ];
     assert_sweep("src/", &sweep(src_snapshot(), &rules));
@@ -384,7 +370,7 @@ fn guardrails_sweep_tests() {
     let rules = [
         SweepRule {
             name: "doc standards (tests)",
-            scope: None,
+            scope: Scope::TREE,
             // `check_doc_standards` knows a file of `tests/` by that prefix.
             check: SweepCheck::Text(|path, content| {
                 check_doc_standards(&format!("tests/{path}"), content)
@@ -392,28 +378,37 @@ fn guardrails_sweep_tests() {
         },
         SweepRule {
             name: "file length (tests)",
-            scope: None,
+            scope: Scope::TREE,
             check: SweepCheck::Text(check_file_length),
         },
         SweepRule {
             name: "browser interactions use the htmx settle counter",
-            scope: None,
+            // Exempt the stub tier by path, not by a `with_test_page` mention: a
+            // mention-keyed scan lets a differently named builder escape the ban.
+            scope: Scope {
+                under: &["browser/"],
+                except: &["browser/stub/"],
+                files: Files::All,
+            },
             check: SweepCheck::Text(check_browser_interactions_use_htmx_settle),
         },
         SweepRule {
             name: "guardrail checks have a doc comment",
-            scope: Some(GUARDRAIL_CHECKS_SCOPE),
+            scope: Scope {
+                under: &[GUARDRAIL_CHECKS_SCOPE],
+                except: &[GUARDRAIL_REGISTRY],
+                files: Files::Production,
+            },
             check: SweepCheck::Tree(check_guardrail_checks_documented),
         },
         SweepRule {
             name: "sleep has a reason (tests)",
-            scope: None,
-            check: SweepCheck::Tree(|file| {
-                if file.path.starts_with("llm/") || file.path.starts_with("test_utils/") {
-                    return Vec::new();
-                }
-                check_sleep_has_reason(file)
-            }),
+            // The LLM tests and the wait helpers sleep by design.
+            scope: Scope {
+                except: &["llm/", "test_utils/"],
+                ..Scope::TREE
+            },
+            check: SweepCheck::Text(check_sleep_has_reason),
         },
     ];
     assert_sweep("tests/", &sweep(tests_snapshot(), &rules));
@@ -430,22 +425,16 @@ fn guardrails_clippy_denies_have_rationales() {
 }
 
 #[test]
-fn a_dead_scope_names_the_guardrail_and_the_scope() {
-    let violation = dead_scope_violation("server layer boundary", "nowhere/");
-    assert!(
-        violation.message.contains("server layer boundary")
-            && violation.message.contains("nowhere/"),
-        "{:?}",
-        violation.message
-    );
-}
-
-#[test]
 fn guardrails_parts_in_shell() {
     let path = "assets/index.html";
     let content = std::fs::read_to_string(path).unwrap();
-    let errors = check_parts_in_shell(path, &content);
-    assert_violations(&errors, "parts in the dashboard shell");
+    let mut errors = check_parts_in_shell(path, &content);
+    errors.extend(check_template_targets(path, &content, &SHELL_PART_NAMES));
+    errors.extend(check_no_out_of_band_swaps(path, &content));
+    assert_violations(
+        &errors,
+        "parts in the dashboard shell: no target names a part, no out-of-band swap",
+    );
 }
 
 #[test]
@@ -531,10 +520,9 @@ fn scripts_that_do_not_write_parts() -> Vec<(String, String)> {
 
 #[test]
 fn guardrails_scripts_write_no_part() {
-    let parts = shell_parts();
     let errors: Vec<Violation> = scripts_that_do_not_write_parts()
         .iter()
-        .flat_map(|(path, script)| check_scripts_write_no_part(path, script, &parts))
+        .flat_map(|(path, script)| check_scripts_write_no_part(path, script, &SHELL_PART_NAMES))
         .collect();
     assert_violations(
         &errors,
@@ -544,10 +532,11 @@ fn guardrails_scripts_write_no_part() {
 
 #[test]
 fn guardrails_scripts_listen_no_part_swaps() {
-    let parts = shell_parts();
     let errors: Vec<Violation> = dashboard_scripts()
         .iter()
-        .flat_map(|(path, script)| check_scripts_listen_no_part_swaps(path, script, &parts))
+        .flat_map(|(path, script)| {
+            check_scripts_listen_no_part_swaps(path, script, &SHELL_PART_NAMES)
+        })
         .collect();
     assert_violations(
         &errors,
@@ -587,7 +576,7 @@ fn guardrails_scripts_write_no_disabled() {
 #[test]
 fn guardrails_disabled_write_exceptions_are_used() {
     let scripts = first_party_scripts();
-    let unused: Vec<&str> = WRITES_DISABLED_ALLOWED
+    let unused: Vec<Violation> = WRITES_DISABLED_ALLOWED
         .iter()
         .filter(|(path, _)| {
             scripts
@@ -598,12 +587,15 @@ fn guardrails_disabled_write_exceptions_are_used() {
                 })
                 .unwrap_or(true)
         })
-        .map(|(path, _)| *path)
+        .map(|(path, reason)| {
+            guards_nothing(
+                path,
+                "the `WRITES_DISABLED_ALLOWED` entry",
+                format!("its script writes no `disabled`. Its reason was: {reason}"),
+            )
+        })
         .collect();
-    assert!(
-        unused.is_empty(),
-        "these `WRITES_DISABLED_ALLOWED` entries name a script that writes no `disabled`: {unused:?}"
-    );
+    assert_violations(&unused, "every `WRITES_DISABLED_ALLOWED` entry is used");
 }
 
 #[test]
@@ -631,30 +623,21 @@ fn guardrails_no_source_aborts_a_request_or_times_one_out() {
     );
 }
 
-fn http_adapter_template_files_of(files: &[SourceFile]) -> Vec<(String, String)> {
-    files
-        .iter()
-        .filter(|file| file.path.starts_with(HTTP_ADAPTER_SCOPE))
-        .filter(|file| !file.path.ends_with("_tests.rs"))
-        .map(|file| (file.path.clone(), file.content.clone()))
+fn http_adapter_template_files() -> Vec<(String, String)> {
+    src_snapshot()
+        .into_iter()
+        .filter(|file| HTTP_ADAPTER_PRODUCTION.selects(&file.path))
+        .map(|file| (file.path, file.content))
         .collect()
 }
 
-fn http_adapter_template_files() -> Vec<(String, String)> {
-    http_adapter_template_files_of(&src_snapshot())
-}
-
-fn template_sources_of(files: &[SourceFile]) -> Vec<(String, String)> {
-    let mut sources = http_adapter_template_files_of(files);
+fn template_sources() -> Vec<(String, String)> {
+    let mut sources = http_adapter_template_files();
     sources.push((
         "assets/index.html".to_string(),
         std::fs::read_to_string("assets/index.html").unwrap(),
     ));
     sources
-}
-
-fn template_sources() -> Vec<(String, String)> {
-    template_sources_of(&src_snapshot())
 }
 
 #[test]

@@ -29,10 +29,6 @@ pub fn check_free_fn_location(file: &ParsedFile) -> Vec<Violation> {
     let mut violations = Vec::new();
     let path = file.path.as_str();
 
-    if path.ends_with("_tests.rs") {
-        return violations;
-    }
-
     let file_name = Path::new(path)
         .file_name()
         .and_then(|n| n.to_str())

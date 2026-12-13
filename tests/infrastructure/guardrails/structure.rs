@@ -83,7 +83,7 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
     let lines: Vec<&str> = content.lines().collect();
 
     if lines.is_empty() || !lines[0].trim().starts_with("//! [DOC:") {
-        violations.push(Violation::warn(
+        violations.push(Violation::error(
             path,
             1,
             format!("Module `{path}` lacks a module-level DOC anchor. Add `//! [DOC: docs/diataxis/reference/<area>/<name>.md]` at the top of the file."),
@@ -117,7 +117,7 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
         .get(1)
         .is_some_and(|line| line.trim().starts_with("//! [DOC:"))
     {
-        violations.push(Violation::warn(
+        violations.push(Violation::error(
             path,
             2,
             format!(
@@ -189,12 +189,6 @@ pub fn check_mod_purity(file: &ParsedFile) -> Vec<Violation> {
 /// behaviour.
 pub fn check_browser_interactions_use_htmx_settle(path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
-
-    // Exempt by path, not by a `with_test_page` mention: a mention-keyed scan lets a
-    // differently named builder escape the ban.
-    if !path.starts_with("browser/") || path.starts_with("browser/stub/") {
-        return violations;
-    }
 
     const BANNED_INTERACTIONS: [&str; 7] = [
         ".click(",

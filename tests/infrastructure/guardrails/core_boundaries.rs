@@ -1,7 +1,7 @@
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
-use crate::{dead_scope_violation, ParsedFile, Violation};
+use crate::{guards_nothing, ParsedFile, Violation};
 
 /// The file that holds the allowlists, named in every violation so a reader knows where to edit.
 const ALLOWLIST_FILE: &str = "tests/infrastructure/guardrails/core_boundaries.rs";
@@ -25,14 +25,10 @@ fn stale_allowed_files(
         .iter()
         .filter(|entry| !needed.contains(&entry.path))
         .map(|entry| {
-            Violation::error(
+            guards_nothing(
                 entry.path,
-                0,
-                format!(
-                    "this `{list_name}` entry names a file that {stale_because}: remove the \
-                     entry from `{ALLOWLIST_FILE}`. Its reason was: {}",
-                    entry.reason
-                ),
+                &format!("the `{list_name}` entry in `{ALLOWLIST_FILE}`"),
+                format!("its file {stale_because}. Its reason was: {}", entry.reason),
             )
         })
         .collect()
@@ -52,22 +48,18 @@ pub const ASYNC_ALLOWED: &[AllowedFile] = &[AllowedFile {
 
 /// Rejects an `async fn`, an `async` block or closure, and an `.await` in a
 /// production file of the synchronous core, and an `ASYNC_ALLOWED` entry that
-/// names a file with no async code.
-pub fn check_synchronous_core(files: &[ParsedFile]) -> Vec<Violation> {
+/// names a file with no async code. The sweep gives it the production files under
+/// `SYNCHRONOUS_CORE_SCOPES`.
+pub fn check_synchronous_core(files: &[&ParsedFile]) -> Vec<Violation> {
     check_synchronous_core_with(files, ASYNC_ALLOWED)
 }
 
 /// [`check_synchronous_core`] with the allowlist as a parameter.
 pub fn check_synchronous_core_with(
-    files: &[ParsedFile],
+    files: &[&ParsedFile],
     allowed: &[AllowedFile],
 ) -> Vec<Violation> {
-    let rule_name = "synchronous core";
-    let mut violations: Vec<Violation> = SYNCHRONOUS_CORE_SCOPES
-        .iter()
-        .filter(|scope| !files.iter().any(|file| file.path.starts_with(*scope)))
-        .map(|scope| dead_scope_violation(rule_name, scope))
-        .collect();
+    let mut violations = Vec::new();
     let core_folders = SYNCHRONOUS_CORE_SCOPES
         .iter()
         .map(|scope| format!("`{scope}`"))
@@ -75,12 +67,6 @@ pub fn check_synchronous_core_with(
         .join(", ");
     let mut needed = Vec::new();
     for file in files {
-        let in_core = SYNCHRONOUS_CORE_SCOPES
-            .iter()
-            .any(|scope| file.path.starts_with(scope));
-        if !in_core || file.path.ends_with("_tests.rs") {
-            continue;
-        }
         let mut finder = AsyncCode::default();
         finder.visit_file(&file.ast);
         if finder.hits.is_empty() {
@@ -197,22 +183,20 @@ pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
 
 /// Rejects a production file of `src/application/` that names
 /// `adapters::driven::storage` and is not in `APPLICATION_STORAGE_IMPORTERS`,
-/// and an entry of that list that names no such file.
-pub fn check_application_storage_importers(files: &[ParsedFile]) -> Vec<Violation> {
+/// and an entry of that list that names no such file. The sweep gives it the
+/// production files under `APPLICATION_SCOPE`.
+pub fn check_application_storage_importers(files: &[&ParsedFile]) -> Vec<Violation> {
     check_application_storage_importers_with(files, APPLICATION_STORAGE_IMPORTERS)
 }
 
 /// [`check_application_storage_importers`] with the allowlist as a parameter.
 pub fn check_application_storage_importers_with(
-    files: &[ParsedFile],
+    files: &[&ParsedFile],
     importers: &[AllowedFile],
 ) -> Vec<Violation> {
     let mut violations = Vec::new();
     let mut found_importers = Vec::new();
     for file in files {
-        if !file.path.starts_with(APPLICATION_SCOPE) || file.path.ends_with("_tests.rs") {
-            continue;
-        }
         let mut finder = StoragePaths::default();
         finder.visit_file(&file.ast);
         let Some(line) = finder.first_line else {

@@ -81,7 +81,7 @@ impl<'a> NestingVisitor<'a> {
                 msg.push_str(&format!(" (inside {wrap} body)"));
             }
             self.violations
-                .push(Violation::warn(self.file_path, line, msg));
+                .push(Violation::error(self.file_path, line, msg));
         }
         self.current_depth = new_depth;
         body(self);

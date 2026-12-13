@@ -69,8 +69,8 @@ fn is_countable_comment(line: &str) -> bool {
     !after_slashes.trim().is_empty()
 }
 
-/// Warns when five or more countable comment lines appear consecutively, and on each
-/// visual separator comment such as `// === ... ===`, which counts as no comment line.
+/// Rejects a run of five or more countable comment lines, and each visual separator
+/// comment such as `// === ... ===`, which counts as no comment line.
 pub fn check_long_comment_runs(path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
     let mut tracker = CfgTestTracker::new();
@@ -80,7 +80,7 @@ pub fn check_long_comment_runs(path: &str, content: &str) -> Vec<Violation> {
 
     for (line_num, line) in content.lines().enumerate() {
         if is_separator_comment(line.trim()) {
-            violations.push(Violation::warn(
+            violations.push(Violation::error(
                 path,
                 line_num + 1,
                 "Separator comment // === ... === has no semantic value. Organize code with named functions and types instead.",
@@ -98,7 +98,7 @@ pub fn check_long_comment_runs(path: &str, content: &str) -> Vec<Violation> {
             }
             run_count += 1;
             if run_count == 5 {
-                violations.push(Violation::warn(
+                violations.push(Violation::error(
                     path,
                     run_start.unwrap(),
                     "Long comment run: 5+ consecutive comment lines starting here. \

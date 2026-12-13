@@ -49,15 +49,6 @@ fn test_check_free_fn_location_allows_mappers_folder() {
 }
 
 #[test]
-fn test_check_free_fn_location_skips_tests_files() {
-    let violations = check_free_fn_location(&crate::parsed(
-        "src/narrative/parser_tests.rs",
-        "pub fn helper() {}\n",
-    ));
-    assert_eq!(violations.len(), 0);
-}
-
-#[test]
 fn test_check_free_fn_location_skips_main_rs() {
     let violations = check_free_fn_location(&crate::parsed("src/main.rs", "pub fn helper() {}\n"));
     assert_eq!(violations.len(), 0);

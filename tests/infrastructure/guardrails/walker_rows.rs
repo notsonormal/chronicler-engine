@@ -1,5 +1,5 @@
 use crate::walkers::BannedName::{NameContains, NamePrefix, StaticItem};
-use crate::walkers::{BannedNameRow, CallCountRow, CallSiteRow, TypeCheckPosition, TypeCheckRow};
+use crate::walkers::{BannedNameRow, CallSiteRow};
 
 pub const BANNED_NAME_ROWS: &[BannedNameRow] = &[
     BannedNameRow {
@@ -55,6 +55,13 @@ pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
     },
 ];
 
+/// The file of the Job, relative to `src/`: the scope of design rule 7.
+pub const JOB_FILE: &str = "application/pipeline/job.rs";
+
+/// The file of the writer, relative to `src/`: the scope of design rule 18.
+pub const WRITER_FILE: &str = "application/generation/gate.rs";
+
+/// The record types that a Job step loads by id, so `job.rs` never holds one.
 pub const JOB_RECORD_TYPES: &[&str] = &[
     "Game",
     "Message",
@@ -64,25 +71,3 @@ pub const JOB_RECORD_TYPES: &[&str] = &[
     "WorldBundle",
     "NarrationLoad",
 ];
-
-pub const TYPE_CHECK_ROWS: &[TypeCheckRow] = &[TypeCheckRow {
-    rule: 7,
-    reason: "Between steps, pass ids. A record that a step loads can go stale in \
-                 another step's hands, so `job.rs` holds no record field and takes no record \
-                 parameter.",
-    scope: "application/pipeline/job.rs",
-    banned_types: JOB_RECORD_TYPES,
-    position: TypeCheckPosition::FieldsAndParameters,
-}];
-
-pub const CALL_COUNT_ROWS: &[CallCountRow] = &[CallCountRow {
-    rule: 18,
-    reason: "Each writer takes the guard once, so a check and its writes are one \
-                 critical section. A second lock, a weak-ordering atomic in the write path, or \
-                 a background Agent save that checks \"this Swipe is still active\" outside \
-                 `hold` earns a `loom` model test.",
-    scope: "application/generation/gate.rs",
-    file: None,
-    callee: "hold",
-    max_calls: 1,
-}];
