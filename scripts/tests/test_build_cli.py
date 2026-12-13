@@ -1,7 +1,4 @@
-"""Unit tests for build.py CLI parsing, the step registry, and log stamping.
-
-Run via ``python -m unittest discover scripts/tests`` or via ``build.py``.
-"""
+"""Unit tests for build.py CLI parsing, the step registry, and log stamping."""
 
 from __future__ import annotations
 
@@ -427,8 +424,6 @@ class MainRunTests(unittest.TestCase):
 
 
 class StepCommandTests(unittest.TestCase):
-    # Every registry command pinned verbatim: a typo in any spec's cmd fails
-    # the suite instead of silently changing what a subcommand runs.
     EXPECTED_COMMANDS = {
         "worktrees-link": "python scripts/worktrees.py",
         "remove-worktrees": "python scripts/remove_worktrees.py --apply --prune-targets",
@@ -448,8 +443,8 @@ class StepCommandTests(unittest.TestCase):
         "validate-work-records": "python scripts/validate_work_records.py",
         "vale": "python scripts/vale_lint.py --quiet",
         "guardrails": "cargo nextest run --test architecture --test guardrails",
-        "integration": "cargo nextest run -E 'not binary(browser) and not binary(architecture) and not binary(guardrails)'",
-        "browser": "cargo nextest run -E 'binary(browser)'",
+        "integration": "cargo nextest run --lib --test http --test storage --test bootstrap",
+        "browser": "cargo nextest run --test browser",
         "test-pattern": "cargo nextest run",
         "run": "cargo build --bin chronicler_engine",
     }
@@ -524,11 +519,11 @@ class FailModeTests(unittest.TestCase):
 
     def test_browser_step_stops_at_the_first_failure(self):
         (step,) = self.step_plan(["browser"])
-        self.assertEqual(step.cmd, "cargo nextest run -E 'binary(browser)' --fail-fast")
+        self.assertEqual(step.cmd, "cargo nextest run --test browser --fail-fast")
 
     def test_explicit_no_fail_fast_wins_in_a_step(self):
         (step,) = self.step_plan(["browser", "--no-fail-fast"])
-        self.assertEqual(step.cmd, "cargo nextest run -E 'binary(browser)' --no-fail-fast")
+        self.assertEqual(step.cmd, "cargo nextest run --test browser --no-fail-fast")
 
     def test_gate_reports_every_failure(self):
         by_label = {step.label: step for step in build._plan(gate_args())}
@@ -595,16 +590,17 @@ class FailModeTests(unittest.TestCase):
 
 
 class NarrowClippyStepTests(unittest.TestCase):
-    def test_clippy_runs_the_fmt_check_first_then_the_test_file_rules_and_the_guardrails(self):
+    def test_clippy_runs_fmt_check_and_test_structure_before_clippy_and_guardrails(self):
         steps = build._plan(build.parse_args(["clippy"]))
         self.assertEqual(
-            [step.cmd for step in steps[:2]],
+            [step.cmd for step in steps[:3]],
             [
                 "cargo fmt --check -- -l",
+                "python scripts/check_test_structure.py",
                 "cargo clippy --all-targets --all-features -- -D warnings",
             ],
         )
-        self.assertEqual(steps[2].cmd, "python scripts/check_test_structure.py")
+        self.assertTrue(steps[2].carry_locks)
         self.assertEqual(steps[3].label, "Running guardrail tests...")
         self.assertIn("--test architecture --test guardrails", steps[3].cmd)
 
@@ -650,7 +646,7 @@ class CargoEnvTests(unittest.TestCase):
 
         config = tomllib.loads((REPO_ROOT / ".config" / "nextest.toml").read_text())
         self.assertEqual(Path(config["store"]["dir"]), build._NEXTEST_DIR)
-        # nextest puts its store under the workspace root, not under CARGO_TARGET_DIR.
+        # nextest resolves store.dir from the workspace root rather than CARGO_TARGET_DIR.
         self.assertNotIn("target", build._NEXTEST_DIR.parts)
 
 
@@ -686,7 +682,7 @@ class LldLinkerEnvTests(unittest.TestCase):
         with mock.patch.object(build, "__file__", str(other / "build.py")):
             second = build._lld_linker_env(self.HOST, self.cache)
         self.assertEqual(first, second)
-        self.assertIn("exec cc", Path(second[self.VAR]).read_text())  # the newer wrapper replaced it
+        self.assertIn("exec cc", Path(second[self.VAR]).read_text())
 
     def test_an_existing_linker_setting_wins(self):
         os.environ[self.VAR] = "/opt/my-linker"

@@ -40,6 +40,11 @@ Each script's docstring has its details. These are the reasons and measurements 
   2026-12-06 on the five binaries of a mutant run, without the browser binary). A test run uses
   3 threads on the 3-CPU quota, so a compile that overlaps it runs slower. This is inferred, not
   measured. It is accepted, because otherwise the compile waits for the whole test run.
+- **Compile CPU priority** (`CHRONICLER_COMPILE_NICE`): on POSIX, `build.py` runs pure cargo
+  compile commands under `nice -n 10` by default, so concurrent browser tests get CPU first.
+  To change the priority, set `CHRONICLER_COMPILE_NICE` to an integer from `1` to `19`. To
+  disable compile nicing, set `CHRONICLER_COMPILE_NICE=0`. Test runs,
+  `cargo llvm-cov nextest`, and `sccache` daemon cache misses still run at `nice 0`.
 - **Browser slot** (`scripts/machine_slot.py`): a test run that executes the browser binary holds the
   machine-wide browser slot, so browser runs from all checkouts queue. It is apart from the build
   slot, because a browser run lasts minutes (150 s alone on 2026-12-08) and must not block the

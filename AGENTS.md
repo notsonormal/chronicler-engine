@@ -35,10 +35,10 @@ tail -n 10 "$(sed -n 's/^Full build log: //p' tmp/build-<tag>.out | head -1)"
 
 Pick the cheapest step that proves the change. The steps, from the cheapest to the most expensive:
 
-- `clippy`: the fmt check, lint with warnings as errors, then the guardrails.
+- `clippy`: the fmt check, `test-structure`, lint with warnings as errors, then the `guardrails` test binaries.
 - `test-pattern "<pattern>" --test-target <name>`: the tests whose name contains the pattern, in one test binary. `lib` is the binary of the unit tests in `src/`.
 - `guardrails`: the architecture and guardrails binaries.
-- `integration`: every test binary except browser, architecture and guardrails.
+- `integration`: the `lib` unit tests and the `http`, `storage`, and `bootstrap` test binaries (excludes `llm`).
 - `--no-browser`: the full gate without the browser tests.
 - `browser`: the browser (Playwright) tests only.
 - No step: the full gate. It rewrites tracked files: fmt, and the generated `http_routes.md`.
