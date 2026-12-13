@@ -1,4 +1,9 @@
+use std::path::PathBuf;
+
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode};
 use chronicler_engine::test_support::{TestAppBuilder, TestDataBuilder, TestCharacter};
+use tower::util::ServiceExt;
 
 use crate::support::http_requests::fetch_part;
 
@@ -60,4 +65,101 @@ async fn test_visual_sidebar_escapes_character_name_label_http() {
         body.contains("Jerry"),
         "the Character's name must still render in the label: {body}"
     );
+}
+
+// [docs/specs/visual_sidebar.md] SCENARIO: 32.3
+#[tokio::test]
+async fn test_seed_dir_image_serves_200_with_bytes() {
+    let seed_dir = tempfile::tempdir().expect("tempdir for seed-dir");
+    let images_dir = seed_dir.path().join("images");
+    std::fs::create_dir_all(&images_dir).expect("create seed images dir");
+    let expected_bytes = b"\x89PNG\r\n\x1a\nseed-room-bytes".to_vec();
+    std::fs::write(images_dir.join("custom_room.png"), &expected_bytes).expect("write seed image");
+
+    let app = TestAppBuilder::default_test()
+        .seed_dirs(vec![
+            seed_dir.path().to_path_buf(),
+            PathBuf::from("tests/data"),
+        ])
+        .build();
+
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/data/images/custom_room.png")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    assert_eq!(body.as_ref(), expected_bytes.as_slice());
+
+    let test_room_disk =
+        std::fs::read("tests/data/images/test_room.jpg").expect("read tests/data image");
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/tests/data/images/test_room.jpg")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    assert_eq!(body.as_ref(), test_room_disk.as_slice());
+}
+
+// [docs/specs/visual_sidebar.md] SCENARIO: 32.4
+#[tokio::test]
+async fn test_data_and_seed_dir_routes_reject_path_traversal_and_symlink_escape() {
+    let outside_dir = tempfile::tempdir().expect("tempdir for outside secret");
+    let outside_secret = outside_dir.path().join("secret.txt");
+    std::fs::write(&outside_secret, b"top-secret").expect("write outside secret");
+
+    let seed_dir = tempfile::tempdir().expect("tempdir for seed-dir");
+    let images_dir = seed_dir.path().join("images");
+    std::fs::create_dir_all(&images_dir).expect("create seed images dir");
+    let seed_non_image = seed_dir.path().join("secret_world.json");
+    std::fs::write(&seed_non_image, b"{}").expect("write non-image seed file");
+
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside_secret, images_dir.join("escape.png"))
+        .expect("create escaping symlink");
+
+    let app = TestAppBuilder::default_test()
+        .seed_dirs(vec![
+            seed_dir.path().to_path_buf(),
+            PathBuf::from("tests/data"),
+        ])
+        .build();
+
+    let rejected_uris = [
+        "/data/images/../../Cargo.toml",
+        "/data/images/%2e%2e/%2e%2e/Cargo.toml",
+        "/data/%2e%2e/Cargo.toml",
+        "/data/images/../secret_world.json",
+        "/data//etc/passwd",
+        "/data/images/\\..\\Cargo.toml",
+        "/tests/data/images/../worlds/test/world.json",
+        "/tests/data/images/%2e%2e/worlds/test/world.json",
+        #[cfg(unix)]
+        "/data/images/escape.png",
+    ];
+
+    for uri in rejected_uris {
+        let response = app
+            .clone()
+            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert!(
+            response.status().is_client_error(),
+            "expected client error (4xx) for traversal/escape URI '{uri}', got {}",
+            response.status()
+        );
+    }
 }

@@ -1,7 +1,3 @@
-// Fragments the tests assert on render through the engine's own templates, so a
-// hook change in a shipped template reaches the served fragment with no fixture
-// to keep in step.
-
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -96,14 +92,10 @@ fn failure_banner_html_for(degraded: bool) -> String {
 
 const NARRATIVE_TEXT: &str = "Welcome to the Test World, Test Player! This is a simple scenario for testing the starting scenarios feature. Feel free to explore and test the game engine.\n\nThe tavern around you is warm and inviting. Wooden beams stretch across the ceiling, and a crackling fire in the hearth casts dancing shadows on the walls. The smell of fresh bread and mulled cider fills the air.\n\nBehind the bar, the bartender wipes down a mug and glances your way. \"First time in the Test Realm?\" he asks with a knowing smile. \"Don't worry, everyone here is friendly. Mostly.\"\n\nA merchant in the corner adjusts her pack and catches your eye. \"If you're heading north to the village square, mind the cobblestones. They get slippery after dark,\" she advises.\n\nYou take a moment to gather your bearings. The road ahead promises adventure, but for now, the warmth of the tavern offers a brief respite.";
 
-/// A tall picture, so the height limit of a story image shows at any column width.
 const TALL_IMAGE: &str = "data/images/carla.png";
 const WIDE_IMAGE: &str = "data/images/death_flag/estate.png";
-/// A picture that the slow image route answers only when a check frees it: it reaches the
-/// page after the swap that rendered the Message holding it, so the log grows under the
-/// check's hands.
 const SLOW_IMAGE_ROUTE: &str = "/slow-image.png";
-const SLOW_IMAGE_FILE: &str = "data/images/test_headshot_2.png";
+const SLOW_IMAGE_FILE: &str = "tests/data/images/test_headshot_2.png";
 
 fn story_log_html(
     entries: &[StoryRow],
@@ -151,8 +143,6 @@ fn default_story_log_entries() -> Vec<StoryRow> {
     ]
 }
 
-/// Each carries prompts and raw JSON, so its record holds every kind of disclosure the
-/// real dialog renders.
 fn canned_llm_messages(count: usize) -> Vec<LlmMessage> {
     (1..=count as u64)
         .rev()
@@ -424,38 +414,23 @@ fn text_check_preview_html() -> String {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum StubActionOutcome {
-    /// "Thinking..." acknowledgement — the shapes a test uses to observe a
-    /// pending generation.
     #[default]
     Pending,
-    /// A 500, as a failing engine action would produce. The body is the
-    /// engine's own error render naming the command, so the disclosure's raw
-    /// text is the server's response rather than the input echoed back.
     Error,
-    /// A 409 that refuses the command: the engine answers its busy refusal
-    /// because a generation is already in flight.
     Refused,
-    /// A 400 for a value the engine cannot use, as the Action input and the
-    /// Autoplay cycles receive it.
     Invalid,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum StubStatus {
-    /// The engine is idle; the status display answers Ready.
     #[default]
     Idle,
-    /// A Job runs at this step; the status display answers the label of the step.
     Step(Step),
-    /// An Autoplay run holds the Game: the cycle, the budget and the step of the
-    /// run's Job, or none between two Jobs.
     Autoplay {
         done: u32,
         budget: u32,
         step: Option<Step>,
     },
-    /// A failed generation; the status display answers the error fragment,
-    /// clamped to the sentence the failure kind names, over this raw text.
     Error(GenerationFailureKind, String),
 }
 
@@ -537,8 +512,6 @@ impl StubGames {
     }
 }
 
-/// The setters of the other handles move the revision when they change data, so a
-/// test that changes stub data still reaches the screen without moving it itself.
 #[derive(Debug, Clone)]
 struct StubChanges {
     snapshot: RevisionSnapshot,
@@ -579,8 +552,6 @@ pub struct StubServer {
 }
 
 impl StubServer {
-    /// The port comes from `tests/test_config.json` so the stub cannot silently
-    /// collide with real engine servers if the range moves.
     pub async fn start(action_outcome: StubActionOutcome) -> Self {
         let port = get_config_port(CONFIG_PATH).expect("allocate a stub port");
         Self::start_on_port(port, action_outcome).await
@@ -652,8 +623,6 @@ impl StubServer {
         }
     }
 
-    /// A second value for the same server that does not stop it when dropped, so
-    /// the runner can still read the page after a check has consumed its value.
     pub(crate) fn lent(&self) -> StubServer {
         Self {
             addr: self.addr,
@@ -825,18 +794,14 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/worlds/:key", post(save_world))
         .route("/worlds/:key/posture", post(save_world_posture))
         .route("/settings/text-check", post(save_text_check))
-        // The real delete answers an empty body, so htmx removes the row the
-        // control sits in.
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
-        // The stub makes no Game: each New Game answers the 400 of an invalid form.
         .route(
             "/games",
             post(|| async { invalid_answer("Unknown World 'stub'") }),
         )
         .route("/games/:id/switch", post(switch_game))
         .route("/history/:id", post(save_message))
-        // A 500 here fills the games row's own error slot, not the panel's.
         .route(
             "/reset",
             post(|| async { failed_answer("Stub reset failure") }),
@@ -846,14 +811,11 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/swipe/new", post(retry_swipe))
         .route("/autoplay", post(start_autoplay))
         .route("/retrigger", post(record_retrigger))
-        // The real switch makes another Swipe active; the stub scripts only the two
-        // log shapes and the dock drop a switch test observes.
         .route("/message/:id/swipe/:index", post(switch_swipe))
         .route("/status/reset-busy", post(reset_busy))
         .route("/changes", get(changes_answer))
         .route("/screen", get(screen_answer))
         .route("/stub/touch", get(touch_revision))
-        // A button that a check adds to a part posts here, so its request ends with 200.
         .route("/probe/:name", post(|| async { StatusCode::OK }))
         .route(
             "/fragment/llm-messages/:id",
@@ -895,6 +857,10 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route(SLOW_IMAGE_ROUTE, get(slow_image))
         .nest_service("/assets", tower_http::services::ServeDir::new("assets"))
         .nest_service("/data", tower_http::services::ServeDir::new("data"))
+        .nest_service(
+            "/tests/data/images",
+            tower_http::services::ServeDir::new("tests/data/images"),
+        )
         .layer(axum::middleware::from_fn_with_state(
             Arc::clone(&state),
             pace_screen_answers_middleware,
@@ -1051,8 +1017,6 @@ async fn story_log_fragment(State(state): State<Arc<StubState>>) -> Html<String>
     ))
 }
 
-/// Holds the picture back until a check frees it, so the check can read the log that has
-/// rendered the Message holding it but not grown by it yet.
 async fn slow_image(State(state): State<Arc<StubState>>) -> Response<Body> {
     state
         .slow_image_permits
@@ -1120,8 +1084,6 @@ fn refuse_unless_last_message(state: &StubState, named: u64) -> Option<Response<
     (last != Some(named)).then(|| refused(RefusalKind::LastMessageChanged))
 }
 
-/// A second block of the opening Narration, so the opening is taller than the log's box and
-/// the picture at its end sits below the fold of a log that the player reads from its top.
 const SLOW_IMAGE_OPENING_FILLER: &str = "The innkeeper sets down the mug and leans on the \
 bar. \"The roads east are quiet this season,\" she says, \"but the pass above the village \
 has been closed since the storm. Two carts went up and neither came back down, and the \
@@ -1134,9 +1096,7 @@ someone. The merchant with the pack has already gone, and the cold that comes th
 doorway carries the smell of snow from the high country. Somewhere above the village a \
 bell rings once, slowly, and no one in the tavern looks up.";
 
-/// The opening Narration is the first Message that a load of a Game shows, and only the
-/// World's author text shows a picture. The picture ends the text, so the log grows at its
-/// end when the browser fetches it.
+/// Only `Maker::WorldOpening` messages render pictures.
 fn show_the_slow_image_in_the_opening(entries: &mut [StoryRow]) {
     if let Some(opening) = entries.iter_mut().find(|entry| entry.id == 1) {
         opening.maker = Maker::WorldOpening;
@@ -1458,8 +1418,6 @@ async fn options_dock_fragment(State(state): State<Arc<StubState>>) -> Html<Stri
     }
 }
 
-/// The shell asks every `STUB_POLL_MS`, so a stub check waits for a load for a
-/// tenth of the time that the real shell takes.
 const STUB_POLL_MS: &str = "100";
 
 async fn index() -> impl IntoResponse {
@@ -1479,7 +1437,6 @@ async fn screen_part_html(state: &Arc<StubState>, name: &str, games_page: u64) -
         "failure-banner" => failure_banner_fragment(state()).await.0,
         "story-log" => story_log_fragment(state()).await.0,
         "visual-sidebar" => FIXTURE_VISUAL_SIDEBAR.to_string(),
-        // The stub holds no chat, so the panel renders as with no active Game.
         "rewrite-panel" => String::new(),
         "options-dock" => options_dock_fragment(state()).await.0,
         "send-control" => send_control_answer(stub_busy(&state().0).as_ref()),
@@ -1618,7 +1575,6 @@ fn status_display_html(state: &StubState) -> String {
     }
 }
 
-/// The two buttons of the text-check preview post here; the command form posts `/action/check`.
 async fn action_send(
     State(state): State<Arc<StubState>>,
     Form(form): Form<HashMap<String, String>>,

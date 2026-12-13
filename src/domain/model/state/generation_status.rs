@@ -17,9 +17,7 @@ pub enum GenerationStatus {
 }
 
 impl GenerationFailureKind {
-    /// The 240px status column clamps this sentence to two lines, so any remedy it
-    /// names has to be one the dashboard can carry out. The words are the design's
-    /// failure table; only a line that names something reads `named`.
+    /// Clamped to two lines in a 300px column; any remedy named here must be actionable in the dashboard.
     pub fn line(self, named: &str) -> String {
         let named = named.trim_end_matches('.');
         match self {
@@ -39,15 +37,12 @@ impl GenerationFailureKind {
                 "The text was saved, but the game state could not be updated.".to_string()
             }
             Self::EventNarrationFailed => "The event narration failed.".to_string(),
-            Self::MissingApiKey => {
-                "The connection has no API key. Set one in Settings.".to_string()
-            }
+            Self::MissingApiKey => format!("No key: {named}."),
             Self::Other => "The engine failed with an internal error.".to_string(),
         }
     }
 }
 
-/// The one definition of the kinds, so `GenerationFailureKind::ALL` cannot lag the enum.
 macro_rules! failure_kinds {
     ($($(#[$doc:meta])* $variant:ident),+ $(,)?) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,7 +121,6 @@ impl Record {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GenerationFailure {
     pub kind: GenerationFailureKind,
-    /// The room the failure happened in, or the record the request needs.
     #[serde(default)]
     pub named: String,
     pub raw: String,
@@ -187,6 +181,22 @@ impl GenerationFailure {
     /// Model-call and prompt-assembly errors only: a read or a write names its own
     /// line where it fails.
     pub fn from_engine_error(error: &EngineError) -> Self {
+        if let EngineError::MissingApiKey {
+            connection,
+            env_var,
+            detail,
+        } = error
+        {
+            let named = match env_var {
+                Some(var) => format!("{connection} (export {var})"),
+                None => format!("{connection} (set in Settings)"),
+            };
+            return Self {
+                kind: GenerationFailureKind::MissingApiKey,
+                named,
+                raw: detail.clone(),
+            };
+        }
         let kind = match error {
             EngineError::Llm(
                 LlmFailure::Timeout | LlmFailure::Network { .. } | LlmFailure::Http { .. },
@@ -202,7 +212,6 @@ impl GenerationFailure {
             EngineError::Llm(LlmFailure::TokenBudgetSpent { .. }) => {
                 GenerationFailureKind::TokenBudgetSpent
             }
-            EngineError::MissingApiKey(_) => GenerationFailureKind::MissingApiKey,
             _ => GenerationFailureKind::Other,
         };
         Self::new(kind, error.to_string())

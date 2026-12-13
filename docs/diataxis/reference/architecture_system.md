@@ -87,7 +87,7 @@ Each part owns one thing and writes only what its row names.
 
 - **HTTP port** — binds a single HTTP port (configurable). It serves the dashboard, the fragment and `POST` endpoints, and `GET /changes`, which the page asks every second. TLS termination and reverse proxying are workspace-operator concerns.
 - **SQLite database** — one file per instance, placed by the `--db` flag. The engine creates it on first access.
-- **File system** — reads JSON seeds from `data/` and serves `assets/`, both in the working directory. It writes the SQLite database file. Prompt presets and settings are database rows.
+- **File system** — reads JSON seeds from `data/` and each `--seed-dir` folder, and serves `assets/`, `data/` and each `--seed-dir` folder's `images/`. It writes the SQLite database file. Prompt presets and settings are database rows.
 - **Outbound LLM calls** — HTTPS to an OpenAI-compatible chat-completions host (OpenRouter, OpenCode Go, Ollama). The endpoint URL is configurable.
 - **In-process text check** — `harper_core` linked into the engine binary.
 

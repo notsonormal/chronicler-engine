@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/startup.md]
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::adapters::driven::llm::providers::{ChatCompletionsBackend, MockBackend};
@@ -40,8 +41,6 @@ fn provider_from_config(config: &LlmConnection) -> Arc<dyn LlmProvider> {
     }
 }
 
-/// Resolves the provider per call, so a dashboard change takes effect without a
-/// restart.
 fn recorder_with_storage(storage: Arc<Storage>, preset_type: PresetType) -> Arc<LlmCallRecorder> {
     let resolver_storage = Arc::clone(&storage);
     let resolve: ProviderResolver = Arc::new(move || {
@@ -80,6 +79,7 @@ pub struct WiredApp {
     pub job_deps: JobDeps,
     pub text_checker: Arc<HarperTextChecker>,
     pub connection_test_service: ConnectionTestService,
+    pub seed_dirs: Vec<PathBuf>,
 }
 
 fn build_wired_app(
@@ -88,6 +88,7 @@ fn build_wired_app(
     impersonate_recorder: Arc<LlmCallRecorder>,
     agent_runner: AgentRunner,
     initial_game: Option<GameId>,
+    seed_dirs: Vec<PathBuf>,
 ) -> Result<WiredApp> {
     let active_game = Arc::new(ActiveGame::new(Arc::clone(&storage)));
 
@@ -130,10 +131,15 @@ fn build_wired_app(
         job_deps,
         text_checker: Arc::new(HarperTextChecker::new()),
         connection_test_service,
+        seed_dirs,
     })
 }
 
-pub fn build_app_graph(storage: Arc<Storage>, initial_game: Option<GameId>) -> Result<WiredApp> {
+pub fn build_app_graph(
+    storage: Arc<Storage>,
+    initial_game: Option<GameId>,
+    seed_dirs: Vec<PathBuf>,
+) -> Result<WiredApp> {
     let settings = storage.get_settings()?;
     // Fail fast on a dangling reference at boot: the resolvers would otherwise
     // defer the error to the first generation.
@@ -155,6 +161,7 @@ pub fn build_app_graph(storage: Arc<Storage>, initial_game: Option<GameId>) -> R
         impersonate_recorder,
         agent_runner,
         initial_game,
+        seed_dirs,
     )
 }
 
@@ -163,6 +170,7 @@ pub fn build_app_graph_for_tests(
     storage: Arc<Storage>,
     job_deps_override: Option<JobDeps>,
     initial_game: Option<GameId>,
+    seed_dirs: Vec<PathBuf>,
 ) -> Result<WiredApp> {
     let settings = storage.get_settings()?;
     let mock_provider: Arc<dyn LlmProvider> = Arc::new(MockBackend::new());
@@ -184,6 +192,7 @@ pub fn build_app_graph_for_tests(
         recorder,
         agent_runner,
         initial_game,
+        seed_dirs,
     )?;
 
     if let Some(job_deps) = job_deps_override {

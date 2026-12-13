@@ -1,6 +1,3 @@
-// A failing request answers 500, so htmx fires `htmx:responseError` with no
-// dispatched event.
-
 use std::time::Duration;
 
 use chronicler_engine::domain::model::state::generation_status::GenerationFailureKind;
@@ -12,8 +9,7 @@ use super::support::{
     read_banner, read_command_input, start_current,
 };
 
-/// A failed request swaps nothing on its 500, and the form is submitted directly so the
-/// check does not depend on the Send control.
+/// Keeps failure checks independent of the Send control.
 async fn submit_command(page: &playwright_rs::Page, command: &str) {
     fill_command_input(page, command).await;
     page.evaluate::<(), ()>(
@@ -935,8 +931,6 @@ async fn read_clamped_line(page: &playwright_rs::Page) -> ClampedLine {
         .unwrap()
 }
 
-/// A viewport change reflows asynchronously, so the clamp check waits for the
-/// new width before it measures anything.
 async fn wait_for_viewport_width(page: &playwright_rs::Page, width: u32) {
     assert!(
         wait_for_condition_async(
@@ -955,8 +949,6 @@ async fn read_viewport_width(page: &playwright_rs::Page) -> f64 {
         .unwrap_or_default()
 }
 
-/// The status column clamps its sentence to two lines inside fixed widths, so
-/// every failure sentence has to fit at every supported width.
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.43
 async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, stub: StubServer) {
     let status = stub.status_handle();
@@ -968,10 +960,11 @@ async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, s
 
         let (baseline_input, baseline_area) = measure_action_area(&page).await;
         for &kind in GenerationFailureKind::ALL {
-            // The missing-data line carries what is missing, so this check uses a
-            // name a real failure carries; the other kinds ignore the raw text.
             let raw = match kind {
                 GenerationFailureKind::MissingData => "the story".to_string(),
+                GenerationFailureKind::MissingApiKey => {
+                    "opencode-go-deepseek-v4.1-flash (export OPENCODE_GO_API_KEY)".to_string()
+                }
                 _ => format!("stub raw failure for {kind:?}"),
             };
             let sentence = kind.line(&raw);
@@ -1030,8 +1023,6 @@ async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, s
     }
 }
 
-// The stub fails every panel load from the start, so the first load of each tab
-// reports the failure.
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.33
 async fn check_failed_panel_load_reports_in_the_screen_error(
     page: playwright_rs::Page,
@@ -1118,8 +1109,6 @@ async fn check_failed_row_button_reports_in_the_notice(
             .await
             .unwrap_or_else(|e| panic!("click tab '{tab}' failed: {e}"));
 
-        // A section loads its panel when it opens, so the rows exist once the
-        // control does.
         wait_until_visible(&page, control, Duration::from_secs(5)).await;
         let rows_before = page.query_selector_all(row).await.unwrap_or_default().len();
         page.locator(control)

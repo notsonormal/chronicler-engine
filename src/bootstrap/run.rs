@@ -35,7 +35,7 @@ pub fn run(args: Args) -> crate::error::Result<()> {
         host: args.host,
         port: args.port,
     };
-    let state = prepare_state(&data)?;
+    let state = prepare_state(&data, &args.seed_dirs)?;
     start_server(state, config)?;
     Ok(())
 }
@@ -71,7 +71,6 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
         }
     }
 
-    // Runs before any reader of the settings row, so the boot reads the seeded values.
     seed_settings(&storage, &data_dir)?;
 
     let world_with_map = match storage.get_world(&args.world)? {
@@ -92,8 +91,7 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
         }
     };
 
-    // The persona is checked before the Game is resolved, so an unknown persona
-    // stops the boot with its own error on both the create and the resume path.
+    // Fail on an unknown persona even on the resume path, where resolve_boot_game ignores it.
     storage.require_persona(&args.persona)?;
     let active_game_id =
         resolve_boot_game(&storage, &world_with_map.world_card.key, &args.persona)?;
@@ -103,8 +101,6 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
     })
 }
 
-/// Boot resolves its Game before the wired graph exists, so this builds its own
-/// catalogue.
 pub(super) fn resolve_boot_game(
     storage: &Arc<Storage>,
     world_key: &str,
@@ -129,11 +125,18 @@ pub(super) fn resolve_boot_game(
     Ok(game_id)
 }
 
-fn prepare_state(data: &PreparedData) -> crate::error::Result<StateResources> {
+fn prepare_state(
+    data: &PreparedData,
+    seed_dirs: &[std::path::PathBuf],
+) -> crate::error::Result<StateResources> {
     let runtime = tokio::runtime::Runtime::new()
         .map_err(|e| EngineError::Io(format!("runtime_new {}: {e}", "tokio_runtime")))?;
 
-    let wired = build_app_graph(Arc::clone(&data.storage), Some(data.active_game_id))?;
+    let wired = build_app_graph(
+        Arc::clone(&data.storage),
+        Some(data.active_game_id),
+        seed_dirs.to_vec(),
+    )?;
 
     Ok(StateResources { runtime, wired })
 }
@@ -218,8 +221,6 @@ fn process_preset_file(
         return Ok(());
     };
 
-    // `allowed_modes` are user-owned from the first write, so a seed only sets
-    // them at insert.
     let allowed_modes = match seed.get("allowed_modes") {
         None | Some(serde_json::Value::Null) => settings_defaults::default_allowed_modes(),
         Some(value) => {
