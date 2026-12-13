@@ -1,11 +1,11 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
 use crate::domain::model::agent::Kind;
-use crate::domain::model::message::{Maker, Swipe, SwipeAt};
+use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::rewrite::{ChatRefusal, DraftOf, RewriteChat, UsedDraft};
 use crate::domain::model::state::generation_status::{Record, Step};
-use crate::domain::model::state::message_types::{MessageKind, MessageType};
+use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::EventRecord;
 use crate::domain::model::tail::Tail;
@@ -23,8 +23,8 @@ pub enum Place {
 pub enum Generation {
     Narration { guide: Option<String> },
     Impersonate { direction: Option<String> },
-    InputRetry,
     Event(EventRecord),
+    TypedInputDraft,
 }
 
 impl Generation {
@@ -32,8 +32,8 @@ impl Generation {
         match self {
             Self::Narration { .. } => Kind::Narration,
             Self::Impersonate { .. } => Kind::Impersonate,
-            Self::InputRetry => Kind::InputRetry,
             Self::Event(_) => Kind::Event,
+            Self::TypedInputDraft => Kind::Draft,
         }
     }
 
@@ -65,6 +65,10 @@ impl GenerationOrder {
         self.generation.kind()
     }
 
+    pub fn is_analysed(&self) -> bool {
+        !matches!(self.generation, Generation::TypedInputDraft)
+    }
+
     pub fn new_message_after(tail: &Tail, generation: Generation) -> Self {
         Self {
             generation,
@@ -79,12 +83,6 @@ impl GenerationOrder {
             place: Place::NewMessage,
             start: saved,
         }
-    }
-
-    /// The Quantifier and the Game rules read a typed Input once, so its Retry ends after
-    /// the text save.
-    pub fn is_analysed(&self) -> bool {
-        !matches!(self.generation, Generation::InputRetry)
     }
 
     /// The one home of the Message kind, type, maker, stored inputs and event header.
@@ -107,11 +105,6 @@ impl GenerationOrder {
                     ..Swipe::new(text, Maker::Player, Self::without_context(start))
                 },
             },
-            Generation::InputRetry => NewSwipe {
-                message_type: MessageType::Input,
-                kind: MessageKind::TypedInput,
-                swipe: Swipe::new(text, Maker::Player, start.clone()),
-            },
             Generation::Event(record) => {
                 let mut state = Self::without_context(start);
                 if !record.trigger.trigger_repeat {
@@ -129,6 +122,11 @@ impl GenerationOrder {
                     },
                 }
             }
+            Generation::TypedInputDraft => NewSwipe {
+                message_type: MessageType::Input,
+                kind: MessageKind::TypedInput,
+                swipe: Swipe::new(text, Maker::Player, Self::without_context(start)),
+            },
         }
     }
 
@@ -137,6 +135,31 @@ impl GenerationOrder {
             event_record: None,
             ..start.clone()
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingInput {
+    swipe: Swipe,
+}
+
+impl PendingInput {
+    pub fn new(text: &str, start: &SwipeState) -> Self {
+        Self {
+            swipe: Swipe::new(text, Maker::Player, start.clone()),
+        }
+    }
+
+    pub fn message(&self) -> Message {
+        Message::new(
+            MessageType::Input,
+            MessageKind::TypedInput,
+            self.swipe.clone(),
+        )
+    }
+
+    pub fn story_row(&self, id: u64) -> StoryRow {
+        StoryRow::typed_input(id, self.swipe.text.clone())
     }
 }
 
@@ -151,8 +174,7 @@ pub enum JobRequest {
     Impersonate(Option<String>),
     /// `/options`: the Options run alone.
     Options,
-    /// A Retry of the last Message, of the kind the last Message holds. The id is the
-    /// Message that the player's page showed as the last one.
+    /// A Retry of the last model-written Message; the id is the last Message shown on the page.
     Retry(u64),
     /// A Retrigger of the Trigger the last Message holds. The id is the Message that
     /// the player's page showed as the last one.
@@ -319,7 +341,7 @@ impl JobPlan {
                 let tail =
                     tail.ok_or_else(|| PlanError::BadRequest("No input to retry".to_string()))?;
                 Self::require_last(&tail, *named)?;
-                Ok(Self::Story(Self::of_one(Self::redo(&tail), None)))
+                Ok(Self::Story(Self::of_one(Self::redo(&tail)?, None)))
             }
             JobRequest::Retrigger(named) => {
                 let bad_request = || PlanError::BadRequest("No event record available".to_string());
@@ -360,7 +382,7 @@ impl JobPlan {
                 };
                 Ok(Self::Draft(DraftOrder {
                     message: tail.last.id,
-                    order: Self::redo(&tail),
+                    order: Self::rewrite_order(&tail),
                     of: DraftOf::of(&tail.last.kind),
                     request,
                 }))
@@ -373,7 +395,7 @@ impl JobPlan {
                         id: used.id,
                         text: used.text.clone(),
                     }),
-                    ..Self::of_one(Self::redo(&tail), None)
+                    ..Self::of_one(Self::rewrite_order(&tail), None)
                 }))
             }
         }
@@ -448,7 +470,18 @@ impl JobPlan {
         )))
     }
 
-    fn redo(tail: &Tail) -> GenerationOrder {
+    fn rewrite_order(tail: &Tail) -> GenerationOrder {
+        match Self::redo(tail) {
+            Ok(order) => order,
+            Err(_) => GenerationOrder {
+                generation: Generation::TypedInputDraft,
+                place: Place::NewSwipeOnLast,
+                start: tail.start_at(),
+            },
+        }
+    }
+
+    fn redo(tail: &Tail) -> Result<GenerationOrder, PlanError> {
         let last_swipe = tail.last.swipes.get(tail.last.active_swipe_index);
         let generation = match &tail.last.kind {
             // The opening re-applies nothing the player asked for.
@@ -462,12 +495,16 @@ impl JobPlan {
             MessageKind::ImpersonateInput => Generation::Impersonate {
                 direction: last_swipe.and_then(|swipe| swipe.impersonate_direction.clone()),
             },
-            MessageKind::TypedInput => Generation::InputRetry,
+            MessageKind::TypedInput => {
+                return Err(PlanError::BadRequest(
+                    "Only a Message that the model wrote has a Retry".to_string(),
+                ));
+            }
         };
-        GenerationOrder {
+        Ok(GenerationOrder {
             generation,
             place: Place::NewSwipeOnLast,
             start: tail.start_at(),
-        }
+        })
     }
 }

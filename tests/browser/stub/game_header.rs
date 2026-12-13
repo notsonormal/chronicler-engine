@@ -291,7 +291,7 @@ async fn check_a_stop_for_a_game_that_is_no_longer_active_reports_in_the_notice(
     wait_for_error_disclosure(&page, slot, "the refused Stop reports in the notice").await;
     let (_, line, _) = read_error_disclosure(&page, slot).await;
     assert_eq!(
-        line, "The active Game changed, so the Autoplay run was not stopped.",
+        line, "The active Game changed, so the Generation was not stopped.",
         "the line says what was refused and why"
     );
 }

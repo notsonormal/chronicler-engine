@@ -314,7 +314,7 @@ async fn test_the_rewrite_control_shows_on_the_last_message_only() {
         TEST_WORLD,
         TEST_PERSONA,
         |page, port| async move {
-            let fake = play_an_action(&page, port).await;
+            let _fake = play_an_action(&page, port).await;
             let log = story_log(&page).await;
             assert!(
                 log.iter().any(|entry| entry.class.contains("input")),
@@ -327,11 +327,16 @@ async fn test_the_rewrite_control_shows_on_the_last_message_only() {
                 "only the last entry carries the Rewrite control: {log:?}"
             );
 
-            fake.fail(FakeCall::Narration);
-            send_action(&page, "look around").await;
+            accept_confirmations(&page).await;
+            click_and_settle(&page, "#story-log .delete-btn", "#story-log").await;
+            wait_for("the Narration of the Action ends the story log", || async {
+                last_entry(&page).await.text == ACTION_NARRATION
+            })
+            .await;
+            click_and_settle(&page, "#story-log .delete-btn", "#story-log").await;
             wait_for("the Input ends the story log", || async {
                 let entry = last_entry(&page).await;
-                entry.class.contains("input") && entry.text == "look around"
+                entry.class.contains("input") && entry.text == "open the door"
             })
             .await;
             let log = story_log(&page).await;
@@ -504,12 +509,12 @@ async fn test_a_request_shows_at_once_with_a_pending_line_until_its_draft_arrive
             assert!(uses_disabled, "every Use control of the panel is disabled");
             // A Draft Job keeps the layout of the action area: only an Autoplay run puts
             // Stop in the place of the Action input.
-            wait_for("the Stop control shows enabled beside the Action input", || async {
+            wait_for("the Stop control shows enabled beside Send", || async {
                 page.evaluate::<(), bool>(
                     r#"() => {
                         const shown = (element) => !!element && element.getClientRects().length > 0;
-                        const stop = document.querySelector('#autoplay-controls #stop-btn');
-                        return shown(stop) && !stop.disabled && !stop.hasAttribute('data-autoplay')
+                        const stop = document.querySelector('#send-control #stop-btn');
+                        return shown(stop) && !stop.disabled
                             && shown(document.getElementById('command-form'))
                             && shown(document.getElementById('autoplay-btn'));
                     }"#,

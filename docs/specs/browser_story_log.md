@@ -381,3 +381,17 @@ And the picture arrives and grows the log
 Then #story-log keeps the scroll position it had
 And the picture stays below the fold
 ```
+
+#### Scenario 30.35: A load that adds the pending row follows the log's bottom
+
+The pending row is no entry of the story log, like the story memory line (Scenario 30.27).
+
+```gherkin
+Given a story log whose content overflows its container
+And #story-log is scrolled to its bottom
+When the player sends "look at the door", and the load shows its Job
+Then #pending-row is the last element of #story-log, below the newest .log-entry
+And #story-log is scrolled to its bottom, with #pending-row in view
+And the entries are the ones it showed before
+```
+

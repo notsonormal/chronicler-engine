@@ -26,6 +26,12 @@ pub enum MessageKind {
     EventNarration(EventRecord),
 }
 
+impl MessageKind {
+    pub fn has_retry(&self) -> bool {
+        !matches!(self, Self::TypedInput)
+    }
+}
+
 /// The one story entry. It takes no Swipe state: every field here is a
 /// Message's own text or a header it shows.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -43,6 +49,20 @@ pub struct StoryRow {
 }
 
 impl StoryRow {
+    pub fn typed_input(id: u64, text: String) -> Self {
+        Self {
+            id,
+            kind: MessageKind::TypedInput,
+            message_type: MessageType::Input,
+            timestamp: Utc::now(),
+            text,
+            maker: Maker::Player,
+            event_header: None,
+            swipe_count: 1,
+            active_swipe_index: 0,
+        }
+    }
+
     /// Only the text that the World's author wrote shows its images. So a model or a
     /// player cannot make the browser fetch an image, and a Retry of the opening,
     /// which the narrator writes, shows none.

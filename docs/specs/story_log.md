@@ -38,7 +38,7 @@ Then the story log holds exactly 3 Input entries
 And no Narration entry's text equals narration B's text
 ```
 
-#### Scenario 8.3: Retry after delete of last input does not leave state generating
+#### Scenario 8.3: Deleting the Narration leaves a typed Input that refuses a Retry
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -46,8 +46,8 @@ And a narrator backend that returns a non-empty narration for any prompt
 When the client POST /action with command="examine room"
 And the Game is no longer busy (the Input and its Narration are in the story log)
 And the client POST /history/delete (deletes the last message — the narration)
-And the client POST /swipe/new (retry with no anchor)
-Then the response is not 500 INTERNAL_SERVER_ERROR
+And the client POST /swipe/new (retry of the typed Input that is now the last message)
+Then the response is 400, since a typed Input has no Retry
 And within 1 s, the Game is no longer busy
 ```
 

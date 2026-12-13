@@ -259,6 +259,34 @@ async fn test_a_failed_narrator_call_ends_the_run_and_its_failure_line_stays() {
     );
 }
 
+// [docs/specs/autoplay.md] SCENARIO: 41.29
+#[tokio::test]
+async fn test_a_failed_impersonate_job_ends_the_run_and_stores_nothing_of_its_cycle() {
+    let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
+    let (app, state, _storage) = app_with_script(Arc::clone(&model));
+    let game = active_game_of(&state);
+
+    let started = start_autoplay(&app, "cycles=3").await;
+    assert!(started.status().is_success(), "the start should accept");
+    wait_for_run(&state, game).await;
+
+    assert_eq!(
+        story_after_opening(&state, game),
+        Vec::new(),
+        "the failed Impersonate Job stored no Input"
+    );
+    let status = fetch_busy_status(&app).await;
+    assert!(
+        status.contains("status-error-popover"),
+        "the status load shows the failure line of the Job, got: {status}"
+    );
+    assert_eq!(
+        narrator_calls(&model).len(),
+        1,
+        "no Job started after the failed one"
+    );
+}
+
 // [docs/specs/autoplay.md] SCENARIO: 41.5
 #[tokio::test]
 async fn test_a_failed_options_run_writes_its_options_failure_and_the_run_goes_on() {
@@ -1208,6 +1236,7 @@ async fn test_a_run_on_a_game_with_an_old_failure_line_plays_its_whole_budget_an
     let model = Arc::new(
         ScriptedModel::new()
             .failed(Role::Narrator)
+            .turn("I look around.")
             .turn(FIRST_NARRATION),
     );
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
@@ -1229,10 +1258,11 @@ async fn test_a_run_on_a_game_with_an_old_failure_line_plays_its_whole_budget_an
     assert_eq!(
         story_after_opening(&state, game),
         vec![
-            (MessageType::Input, "look".to_string()),
+            (MessageType::Input, "I look around.".to_string()),
             (MessageType::Narration, FIRST_NARRATION.to_string()),
         ],
-        "the run plays its budget: a Continue Job answers the Input"
+        "the failed Action stored nothing, so the run plays its budget: an Impersonate \
+         Job, then a Continue Job"
     );
     let status = fetch_busy_status(&app).await;
     assert!(

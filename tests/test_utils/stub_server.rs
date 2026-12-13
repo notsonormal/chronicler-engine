@@ -43,9 +43,11 @@ use chronicler_engine::adapters::driving::http::utils::handler_helpers::{
 };
 use chronicler_engine::adapters::driving::http::utils::response::refused;
 use chronicler_engine::application::errors::MissingRecord;
-use chronicler_engine::application::generation::gate::{AutoplayProgress, Busy};
+use chronicler_engine::application::generation::gate::{
+    AutoplayProgress, Busy, JobProgress, PendingRow,
+};
 use chronicler_engine::application::games::view_query::RoleHealth;
-use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::agent::{Kind, Role};
 use chronicler_engine::domain::model::llm_message::LlmMessage;
 use chronicler_engine::domain::model::message::Maker;
 use chronicler_engine::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType, PromptPreset};
@@ -423,7 +425,12 @@ pub enum StubActionOutcome {
 pub enum StubStatus {
     #[default]
     Idle,
+    /// A Job runs at this step with no pending row.
     Step(Step),
+    /// A Job runs with a pending row shown in the story log.
+    Pending(PendingRow),
+    /// An Autoplay run holds the Game: the cycle, the budget and the step of the
+    /// run's Job, or none between two Jobs.
     Autoplay {
         done: u32,
         budget: u32,
@@ -1521,7 +1528,7 @@ async fn action_check(
             .into_response();
     }
     match state.action_outcome {
-        StubActionOutcome::Pending => dispatched(&state),
+        StubActionOutcome::Pending => dispatched_action(&state, command),
         StubActionOutcome::Refused => refused(RefusalKind::Busy),
         StubActionOutcome::Error => action_failure(command),
         StubActionOutcome::Invalid => invalid_answer(INVALID_ACTION_MESSAGE),
@@ -1536,16 +1543,40 @@ fn dispatched(state: &StubState) -> Response<Body> {
     (StatusCode::OK, "").into_response()
 }
 
+fn dispatched_action(state: &StubState, command: &str) -> Response<Body> {
+    let (kind, text) = if command.starts_with("/impersonate") {
+        (Kind::Impersonate, None)
+    } else if command.trim().is_empty() || command.starts_with('/') {
+        (Kind::Narration, None)
+    } else {
+        (Kind::Narration, Some(command.to_string()))
+    };
+    *state.status.lock().expect("stub status lock poisoned") =
+        StubStatus::Pending(PendingRow { kind, text });
+    state.bump();
+    (StatusCode::OK, "").into_response()
+}
+
 fn action_failure(command: &str) -> Response<Body> {
     failed_answer(format!("Failed to process action: {command}"))
 }
 
 fn busy_of(status: &StubStatus) -> Option<Busy> {
     match status.clone() {
-        StubStatus::Step(step) => Some(Busy::Job(step)),
+        StubStatus::Step(step) => Some(Busy::Job(JobProgress {
+            step,
+            pending: None,
+        })),
+        StubStatus::Pending(row) => Some(Busy::Job(JobProgress {
+            step: Step::Narrating,
+            pending: Some(row),
+        })),
         StubStatus::Autoplay { done, budget, step } => Some(Busy::Autoplay {
             progress: AutoplayProgress { done, budget },
-            step,
+            job: step.map(|step| JobProgress {
+                step,
+                pending: None,
+            }),
         }),
         StubStatus::Idle | StubStatus::Error(..) => None,
     }
@@ -1580,7 +1611,7 @@ async fn action_send(
     match state.action_outcome {
         StubActionOutcome::Error => action_failure(command),
         StubActionOutcome::Refused => refused(RefusalKind::Busy),
-        StubActionOutcome::Pending => dispatched(&state),
+        StubActionOutcome::Pending => dispatched_action(&state, command),
         StubActionOutcome::Invalid => invalid_answer(INVALID_ACTION_MESSAGE),
     }
 }

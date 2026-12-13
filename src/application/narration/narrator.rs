@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use crate::application::llm_recorder::LlmCallRecorder;
@@ -11,14 +12,14 @@ use crate::domain::model::agent::{Cast, Kind, Role};
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::rewrite::DraftOf;
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
-use crate::domain::model::message::Maker;
-use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
+use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::tail::Tail;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
@@ -40,7 +41,6 @@ pub struct NarrationValues<'a> {
     pub persona: &'a PersonaCard,
     pub history: &'a [StoryRow],
     pub input: Option<&'a str>,
-    pub tail: &'a Tail,
     pub memory_entries: &'a MemoryEntries,
     pub authors_note: &'a str,
 }
@@ -81,7 +81,6 @@ impl NarrationLoad {
             persona: &self.persona,
             history: &self.history,
             input,
-            tail: &self.tail,
             memory_entries: &self.memory_entries,
             authors_note: &self.authors_note,
         }
@@ -91,19 +90,32 @@ impl NarrationLoad {
         self.values(None).cast()
     }
 
+    pub fn history_with_input(&self, input: Option<&StoryRow>) -> Cow<'_, [StoryRow]> {
+        match input {
+            Some(row) => Cow::Owned([self.history.as_slice(), std::slice::from_ref(row)].concat()),
+            None => Cow::Borrowed(&self.history),
+        }
+    }
+
+    /// Truncate to saved messages so an in-memory pending Input never enters the story memory writer.
+    pub fn saved_leaving_calls(
+        &self,
+        reserved: &ReservedCut,
+        call_tokens: usize,
+    ) -> Vec<LeavingMessages<'_>> {
+        let saved_messages = self.history.len().min(reserved.entry_tokens().len());
+        LeavingMessages::writer_calls(
+            &self.history[..saved_messages],
+            &reserved.entry_tokens()[..saved_messages],
+            reserved.cut(),
+            &self.memory_entries,
+            call_tokens,
+        )
+    }
+
     /// The cut reads an Input only through its size, so the stand-in text is filler.
     pub fn stand_in_input(id: u64) -> StoryRow {
-        StoryRow {
-            id,
-            kind: MessageKind::TypedInput,
-            message_type: MessageType::Input,
-            timestamp: chrono::Utc::now(),
-            text: "x".repeat(STAND_IN_INPUT_TOKENS * CHARS_PER_TOKEN),
-            maker: Maker::Player,
-            event_header: None,
-            swipe_count: 1,
-            active_swipe_index: 0,
-        }
+        StoryRow::typed_input(id, "x".repeat(STAND_IN_INPUT_TOKENS * CHARS_PER_TOKEN))
     }
 }
 
@@ -287,7 +299,7 @@ impl Narrator {
         match generation {
             Generation::Impersonate { .. } => context.with_impersonate(true),
             Generation::Narration { guide } => context.with_guide(guide.clone()),
-            Generation::InputRetry | Generation::Event(_) => context,
+            Generation::Event(_) | Generation::TypedInputDraft => context,
         }
     }
 
@@ -298,7 +310,6 @@ impl Narrator {
         };
         match generation {
             Generation::Impersonate { direction } => direction.clone().unwrap_or_default(),
-            Generation::InputRetry => values.tail.last.text().to_string(),
             Generation::Event(record) => {
                 Self::continuation_user_message(values.history, &record.direction)
             }
@@ -308,6 +319,7 @@ impl Narrator {
                     .unwrap_or_default()
                     .to_string(),
             },
+            Generation::TypedInputDraft => String::new(),
         }
     }
 

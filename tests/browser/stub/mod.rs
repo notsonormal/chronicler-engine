@@ -13,6 +13,7 @@ mod game_header;
 mod game_settings;
 mod games;
 mod htmx_events;
+mod job_lifecycle;
 mod layout;
 mod llm_messages;
 mod options;

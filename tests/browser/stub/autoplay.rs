@@ -68,7 +68,7 @@ async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_sto
         "Autoplay: cycle 2/10 Generating narration…"
     );
     assert!(
-        is_visible(&page, "#stop-btn[data-autoplay]").await,
+        is_visible(&page, "#autoplay-controls #stop-btn").await,
         "Stop shows during a run"
     );
     for selector in COMMAND_FORM_AND_START {
@@ -90,7 +90,7 @@ async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_sto
     .await;
     assert_eq!(status_display_text(&page).await, "Autoplay: cycle 2/10");
     assert!(
-        is_visible(&page, "#stop-btn[data-autoplay]").await,
+        is_visible(&page, "#autoplay-controls #stop-btn").await,
         "Stop shows between two Jobs of the run"
     );
 

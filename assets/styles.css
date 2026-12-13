@@ -439,6 +439,23 @@ body {
     color: var(--color-text-primary);
 }
 
+.pending-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    padding: var(--spacing-sm) 0;
+}
+
+.pending-row-text {
+    color: var(--color-text-primary);
+}
+
+.pending-row-status {
+    font-size: var(--font-size-small);
+    font-style: italic;
+    color: var(--color-text-muted);
+}
+
 .story-memory-line {
     display: flex;
     align-items: center;
@@ -760,10 +777,15 @@ body {
     background: var(--color-tint-red);
 }
 
-.action-area:has(#stop-btn[data-autoplay]) #command-form,
-.action-area:has(#stop-btn[data-autoplay]) #autoplay-form,
-.action-area:has(#stop-btn[data-autoplay]) #send-control,
-.action-area:has(#stop-btn[data-autoplay]) #autoplay-btn {
+.action-area[data-state="autoplay"] #command-form,
+.action-area[data-state="autoplay"] #autoplay-form,
+.action-area[data-state="autoplay"] #send-control,
+.action-area[data-state="autoplay"] #autoplay-btn {
+    display: none;
+}
+
+.action-area:has(#command-input:placeholder-shown) #submit-btn .send-label-send,
+.action-area:not(:has(#command-input:placeholder-shown)) #submit-btn .send-label-continue {
     display: none;
 }
 
@@ -779,21 +801,19 @@ body {
 
 #send-control {
     width: var(--action-button-width);
+    gap: var(--spacing-sm);
+}
+
+#send-control:has(#stop-btn) {
+    width: calc(var(--action-button-width) * 2 + var(--spacing-sm));
 }
 
 #autoplay-controls {
     width: var(--autoplay-button-width);
 }
 
-.action-area:has(#stop-btn[data-autoplay]) #autoplay-controls {
+.action-area[data-state="autoplay"] #autoplay-controls {
     width: var(--action-button-width);
-}
-
-/* During a Draft Job, Stop shows beside the disabled Autoplay button, so the part
-   holds two buttons. */
-.action-area:has(#stop-btn:not([data-autoplay])) #autoplay-controls {
-    width: calc(2 * var(--autoplay-button-width) + var(--spacing-sm));
-    gap: var(--spacing-sm);
 }
 
 /* Between an accepted send and the load that shows its Job, the parts still render
@@ -844,10 +864,8 @@ body {
     overflow: hidden;
 }
 
-/* The input is gone while Stop shows, so the status can take the free space and
-   hold "Autoplay: cycle 28/100 Generating narration…" on one line. */
-.action-area:has(#stop-btn[data-autoplay]) #status-display,
-.action-area:has(#stop-btn[data-autoplay]) #action-status {
+.action-area[data-state="autoplay"] #status-display,
+.action-area[data-state="autoplay"] #action-status {
     flex: 1 1 auto;
     width: auto;
 }
@@ -2380,8 +2398,9 @@ input[type="checkbox"]:focus {
     }
 
     #send-control,
+    #send-control:has(#stop-btn),
     #autoplay-form,
-    .action-area:has(#stop-btn) #autoplay-controls {
+    .action-area[data-state="autoplay"] #autoplay-controls {
         width: 100%;
     }
 

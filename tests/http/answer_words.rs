@@ -448,7 +448,7 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     (
         "/status/reset-busy",
         "/status/reset-busy",
-        "The Autoplay run was not stopped.",
+        "The Generation was not stopped.",
     ),
     ("/games", "/games", "The Game was not started."),
     (

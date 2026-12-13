@@ -372,6 +372,30 @@ new = '''
     [] job[j].fail = "line" -> "endfail"'''
 
 [[mutant]]
+name = "action-saved-at-the-start"
+code = "Job::generate saves the typed Action (the old JobWriter::save_input) before the narrator call"
+config = "jobs"
+breaks = ["ActionSavedWhole"]
+old = '''
+  /\ IF Own(j)
+       THEN job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE CallPc(j)]
+       ELSE Moved(j)
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame'''
+new = '''
+  /\ IF Own(j)
+       THEN /\ IF job[j].kind = "action" /\ job[j].gen = "first"
+                 THEN /\ last' = [last EXCEPT ![job[j].g] = "input"]
+                      /\ Wrote(j)
+                 ELSE UNCHANGED <<last, late>>
+            /\ job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE CallPc(j)]
+       ELSE /\ Moved(j)
+            /\ UNCHANGED <<last, late>>
+  /\ UNCHANGED <<holder, failLine, optFail, nextJob>>
+  /\ JobSide
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>'''
+
+[[mutant]]
 name = "show-draft-without-busy-check"
 code = "GameWriter::show_draft with no require_idle"
 config = "drafts"

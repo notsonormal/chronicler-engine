@@ -1,5 +1,3 @@
-// The action area: the command form, its Checking/Generating state machine, the reading of the status display and the live-region announcements.
-
 // The DOM carries every action-area state except an in-flight check and a send
 // that the status display has not shown yet.
 let checkInFlight = false;
@@ -26,6 +24,63 @@ function endPending() {
   sendPending = false;
   renderActionStatus();
   syncActionState();
+  giveBackAnUnsavedAction();
+}
+
+const unsavedActions = new Map();
+
+function lastStoryEntryId() {
+  const log = document.getElementById("story-log");
+  if (!log) return null;
+  const entries = log.querySelectorAll(".log-entry");
+  return entries.length === 0 ? null : entries[entries.length - 1].dataset.id;
+}
+
+function gameOfRequest(event) {
+  const headers = event.detail.requestConfig && event.detail.requestConfig.headers;
+  return (headers && headers[GAME_HEADER]) || screenRoot.dataset.game || "";
+}
+
+function rememberUnsavedAction(event, text) {
+  const game = gameOfRequest(event);
+  if (game !== (screenRoot.dataset.game || "")) return;
+  unsavedActions.set(game, {
+    text: text,
+    lastEntryId: lastStoryEntryId(),
+    stopInFlight: false,
+    stopped: false,
+  });
+}
+
+// A screen poll can show idle before the Stop response arrives, so hold the entry until it settles.
+function onStopBeforeRequest(event) {
+  const action = unsavedActions.get(gameOfRequest(event));
+  if (action) action.stopInFlight = true;
+}
+
+function onStopAfterRequest(event) {
+  const action = unsavedActions.get(gameOfRequest(event));
+  if (!action) return;
+  action.stopInFlight = false;
+  if (requestAnswer(event).outcome === "done") action.stopped = true;
+  giveBackAnUnsavedAction();
+}
+
+function giveBackAnUnsavedAction() {
+  const game = screenRoot.dataset.game || "";
+  const action = unsavedActions.get(game);
+  if (!action || action.stopInFlight) return;
+  if (sendPending || statusIsGenerating() || statusIsAutoplay()) return;
+  if (!document.getElementById("story-log") || document.getElementById("pending-row")) {
+    return;
+  }
+  unsavedActions.delete(game);
+  if (!action.stopped && !statusShows("failed")) return;
+  if (lastStoryEntryId() !== action.lastEntryId) return;
+  const input = commandInput();
+  if (!input || input.value !== "") return;
+  input.value = action.text;
+  syncCommandDraft();
 }
 
 function endPendingWhenScreenShows(stamp) {
@@ -202,6 +257,9 @@ document.addEventListener("screen:loaded", function (evt) {
   if (parts.includes("status-display")) applyStatusDisplay();
   else syncActionState();
   if (parts.includes("story-log")) announceNewNarration();
+  if (parts.includes("story-log") && parts.includes("status-display")) {
+    giveBackAnUnsavedAction();
+  }
   if (parts.includes("options-dock")) announceOptions();
 });
 
@@ -272,7 +330,9 @@ function onCommandAfterRequest(event) {
   const answer = requestAnswer(event);
   if (answer.outcome === "refused") retakeDraftGameWhenScreenShows(answer.stamp);
   if (answer.outcome === "done" && !previewIsOpen()) {
-    clearCommandInputAfterScreenShows(answer.stamp, event.detail.requestConfig.parameters.command);
+    const sentText = event.detail.requestConfig.parameters.command;
+    rememberUnsavedAction(event, sentText);
+    clearCommandInputAfterScreenShows(answer.stamp, sentText);
     beginPendingUntilScreenShows(answer.stamp);
   }
   syncActionState();
@@ -291,6 +351,7 @@ function onPreviewSendAfterRequest(event) {
   const answer = requestAnswer(event);
   if (answer.outcome === "refused") retakeDraftGameWhenScreenShows(answer.stamp);
   if (answer.outcome !== "done") return;
+  rememberUnsavedAction(event, previewSentText);
   clearCommandInputAfterScreenShows(answer.stamp, previewSentText);
   beginPendingUntilScreenShows(answer.stamp);
   closeActionPreview();

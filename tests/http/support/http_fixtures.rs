@@ -306,6 +306,30 @@ pub fn append_narrations(
         .expect("the seeded story should persist");
 }
 
+pub fn append_typed_input(storage: &Storage, game: GameId, text: &str) {
+    append_typed_input_with_swipes(storage, game, &[text]);
+}
+
+pub fn append_typed_input_with_swipes(storage: &Storage, game: GameId, texts: &[&str]) {
+    let tail = storage
+        .stories()
+        .tail(game)
+        .expect("the story reads back")
+        .expect("a Game holds its story");
+    let state = tail.current_state().cloned().expect("a current state");
+    let swipes: Vec<Swipe> = texts
+        .iter()
+        .map(|text| Swipe::new(*text, Maker::Player, state.clone()))
+        .collect();
+    let active = swipes.len() - 1;
+    let message = Message::with_swipes(MessageType::Input, MessageKind::TypedInput, swipes, active);
+    storage
+        .transaction(game, tx_token(), |tx| {
+            tx.insert_message_with_swipes(&message)
+        })
+        .expect("the seeded Input should persist");
+}
+
 /// Presents a broken record that no client request writes.
 pub fn corrupt_start_state(storage: &Storage, game: GameId, edit: impl FnOnce(&mut SwipeState)) {
     let tail = storage

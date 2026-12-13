@@ -307,11 +307,16 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
             for (const rect of text.getClientRects()) tops.add(Math.round(rect.top));
         }
         const lines = tops.size;
+        const stop = document.querySelector('#send-control #stop-btn');
+        const stopWidth = stop
+            ? stop.getBoundingClientRect().width
+                + parseFloat(getComputedStyle(document.getElementById('send-control')).columnGap)
+            : 0;
         return [
-            input.getBoundingClientRect().width,
+            input.getBoundingClientRect().width + stopWidth,
             label.getBoundingClientRect().width - contentWidth,
             button.getBoundingClientRect().width,
-            button.textContent.trim(),
+            button.innerText.trim(),
             lines,
         ];
     }"#;
@@ -320,7 +325,10 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
         .evaluate::<(), (f64, f64, f64, String, u32)>(MEASURE, None)
         .await
         .unwrap();
-    assert_eq!(idle.3, "Send", "an idle Game labels the button Send");
+    assert_eq!(
+        idle.3, "Continue",
+        "an idle Game with an empty Action input labels the button Continue"
+    );
 
     for (step, label) in [(Step::Narrating, "Generating…")] {
         stub.status_handle().set(StubStatus::Step(step));
@@ -335,8 +343,8 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
         );
         assert!(
             (idle.0 - busy.0).abs() < 0.5,
-            "the command input must not resize while the button reads {label} \
-             (idle {} against busy {})",
+            "the command input gives up only the width of Stop while the button reads {label} \
+             (idle {} against busy {} with the width of Stop)",
             idle.0,
             busy.0
         );

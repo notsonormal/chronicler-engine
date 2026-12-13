@@ -6,44 +6,27 @@ use crate::application::prompting::token_budget::{
 };
 use crate::application::prompting::{CharacterContext, PromptAssembler};
 use crate::domain::model::game::GameId;
-use crate::domain::model::generation::Generation;
+use crate::domain::model::generation::{Generation, PendingInput};
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
-use crate::domain::model::message::{Maker, Message, Swipe};
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, DEFAULT_MAX_HISTORY_TOKENS};
-use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
-use crate::domain::model::state::swipe_state::SwipeState;
+use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
-use crate::domain::model::tail::Tail;
-use crate::test_support::fixtures::{default_story_row, prompt_block};
+use crate::test_support::fixtures::{default_story_row, prompt_block, TestSwipeState};
 use crate::test_support::prompt_scene::{prompt_preset, TestPromptScene};
 use crate::test_support::{make_test_recorder, ModelCall, ScriptedModel};
 use crate::domain::model::state::generation_status::GenerationFailure;
 
 struct Fixture {
     scene: TestPromptScene,
-    tail: Tail,
 }
 
 impl Fixture {
     fn new() -> Self {
         Self {
             scene: TestPromptScene::standard(),
-            tail: Tail {
-                last: Message::new(
-                    MessageType::Input,
-                    MessageKind::TypedInput,
-                    Swipe::new(
-                        TYPED_INPUT,
-                        Maker::Player,
-                        SwipeState::starting(None, &Default::default(), "room_1"),
-                    ),
-                ),
-                state_before_last: None,
-                count: 1,
-            },
         }
     }
 
@@ -80,7 +63,6 @@ impl Fixture {
                 persona: &scene.persona,
                 history,
                 input,
-                tail: &self.tail,
                 memory_entries: MemoryEntries::none(),
                 authors_note: "",
             },
@@ -181,8 +163,6 @@ fn test_each_generation_makes_its_user_message_and_flags() {
             None,
             false,
         ),
-        // The Retry of a typed Input repeats the Input the tail ends with.
-        (Generation::InputRetry, None, TYPED_INPUT, None, true),
         (
             Generation::Event(event_record()),
             None,
@@ -213,6 +193,42 @@ fn test_each_generation_makes_its_user_message_and_flags() {
             None => assert!(!user.contains("<Guide>"), "{label}: no guide: {user}"),
         }
     }
+}
+
+#[test]
+fn test_a_pending_typed_input_gives_the_prompt_of_the_same_input_saved() {
+    let fixture = Fixture::new();
+    let mut saved = fixture.scene.history.clone();
+    saved.push(StoryRow {
+        id: 2,
+        text: TYPED_INPUT.to_string(),
+        timestamp: chrono::Utc::now() - chrono::Duration::hours(1),
+        ..default_story_row(MessageType::Input)
+    });
+    let pending_input = PendingInput::new(TYPED_INPUT, &TestSwipeState::in_room("room_1"));
+    let mut pending = fixture.scene.history.clone();
+    pending.push(pending_input.story_row(2));
+
+    let saved_case = fixture.narration(&saved, TYPED_INPUT);
+    let pending_case = fixture.narration(&pending, TYPED_INPUT);
+    assert_eq!(saved_case.values.input, Some(TYPED_INPUT));
+    assert_eq!(pending_case.values.input, Some(TYPED_INPUT));
+
+    let saved_call = sent_prompt(&saved_case, &prompt_preset());
+    let pending_call = sent_prompt(&pending_case, &prompt_preset());
+    assert_eq!(
+        pending_call.system_prompt(),
+        saved_call.system_prompt(),
+        "the system prompt does not depend on the save of the Input"
+    );
+    assert_eq!(
+        pending_call.parts, saved_call.parts,
+        "every message is the one that the saved Input gives"
+    );
+    assert_eq!(
+        pending_call.settings, saved_call.settings,
+        "the call settings, max_tokens among them, are the ones that the saved Input gives"
+    );
 }
 
 #[test]

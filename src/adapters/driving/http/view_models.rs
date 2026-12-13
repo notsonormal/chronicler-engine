@@ -9,6 +9,8 @@ use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
 };
+use crate::application::generation::gate::PendingRow;
+use crate::domain::model::agent::Kind;
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::adapters::driven::text_check::CheckResult;
@@ -137,6 +139,7 @@ pub struct StoryRowView {
     pub prev_swipe_index: Option<usize>,
     pub next_swipe_index: Option<usize>,
     pub show_retrigger: bool,
+    pub has_retry: bool,
 }
 
 impl From<&StoryWindowEntry> for StoryRowView {
@@ -171,6 +174,30 @@ impl From<&StoryWindowEntry> for StoryRowView {
                 None
             },
             show_retrigger: false,
+            has_retry: entry.message_type != MessageType::System && entry.kind.has_retry(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct PendingRowView {
+    pub kind: &'static str,
+    pub text: Option<String>,
+    pub status: &'static str,
+}
+
+impl PendingRowView {
+    pub fn of(row: &PendingRow) -> Self {
+        let (kind, status) = match row.kind {
+            Kind::Narration => ("narration", "The narrator is writing…"),
+            Kind::Impersonate => ("impersonate", "The narrator is writing your next Action…"),
+            Kind::Event => ("event", "The narrator is writing the event…"),
+            Kind::Draft => ("draft", "The narrator is writing a Draft…"),
+        };
+        Self {
+            kind,
+            text: row.text.clone(),
+            status,
         }
     }
 }

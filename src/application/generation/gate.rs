@@ -11,13 +11,13 @@ use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
 use crate::domain::model::agent::Kind;
 use crate::domain::model::generation::{
-    DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PlanError, Place, StoryEnd,
+    DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PendingInput, PlanError, Place,
+    StoryEnd,
 };
-use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
+use crate::domain::model::message::{Message, Swipe, SwipeAt};
 use crate::domain::model::rewrite::{RewriteChat, UsedDraft};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
-use crate::domain::model::state::message_types::{MessageKind, MessageType};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
 use crate::error::EngineError;
@@ -112,7 +112,7 @@ impl SavedText {
 
 struct JobEntry {
     id: u64,
-    step: Step,
+    progress: JobProgress,
     writes_a_draft: bool,
 }
 
@@ -120,15 +120,15 @@ impl JobEntry {
     fn of_plan(id: u64, plan: &JobPlan) -> Self {
         Self {
             id,
-            step: plan.first_step(),
+            progress: JobProgress::of_plan(plan),
             writes_a_draft: matches!(plan, JobPlan::Draft(_)),
         }
     }
 
     fn busy(&self) -> Busy {
         match self.writes_a_draft {
-            true => Busy::Draft(self.step.clone()),
-            false => Busy::Job(self.step.clone()),
+            true => Busy::Draft(self.progress.step.clone()),
+            false => Busy::Job(self.progress.clone()),
         }
     }
 }
@@ -185,7 +185,7 @@ impl Holder {
             Self::Job(entry) => entry.busy(),
             Self::Autoplay { progress, job, .. } => Busy::Autoplay {
                 progress: *progress,
-                step: job.as_ref().map(|entry| entry.step.clone()),
+                job: job.as_ref().map(|entry| entry.progress.clone()),
             },
         }
     }
@@ -258,24 +258,62 @@ impl TxOpener {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct PendingRow {
+    pub kind: Kind,
+    pub text: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct JobProgress {
+    pub step: Step,
+    pub pending: Option<PendingRow>,
+}
+
+impl JobProgress {
+    fn of_plan(plan: &JobPlan) -> Self {
+        let pending = match plan {
+            JobPlan::Story(story) if story.draft.is_none() => {
+                story.first.as_ref().map(|order| PendingRow {
+                    kind: order.kind(),
+                    text: story.input.clone(),
+                })
+            }
+            JobPlan::Story(_) | JobPlan::Draft(_) => None,
+        };
+        Self {
+            step: plan.first_step(),
+            pending,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum Busy {
     /// One Job holds the Game; it ends when the Job does.
-    Job(Step),
+    Job(JobProgress),
     /// A Draft Job runs: the Rewrite panel shows that it waits for a Draft.
     Draft(Step),
-    /// An Autoplay run holds the Game. `step` is the step of the run's Job, and
-    /// `None` between two Jobs of the run.
+    /// An Autoplay run holds the Game, with the progress of its current Job if one is running.
     Autoplay {
         progress: AutoplayProgress,
-        step: Option<Step>,
+        job: Option<JobProgress>,
     },
 }
 
 impl Busy {
     pub fn step(&self) -> Option<&Step> {
         match self {
-            Self::Job(step) | Self::Draft(step) => Some(step),
-            Self::Autoplay { step, .. } => step.as_ref(),
+            Self::Job(job) => Some(&job.step),
+            Self::Draft(step) => Some(step),
+            Self::Autoplay { job, .. } => job.as_ref().map(|job| &job.step),
+        }
+    }
+
+    pub fn pending_row(&self) -> Option<&PendingRow> {
+        match self {
+            Self::Job(job) => job.pending.as_ref(),
+            Self::Draft(_) => None,
+            Self::Autoplay { job, .. } => job.as_ref().and_then(|job| job.pending.as_ref()),
         }
     }
 
@@ -893,37 +931,20 @@ impl JobWriter {
             .map_err(|error| GenerationFailure::save_failed(&error).into())
     }
 
-    pub fn save_input(&self, text: &str, start: &SwipeState) -> Result<SwipeAt, JobFailure> {
-        self.hold(|_entry, opener| {
-            let swipe = Swipe::new(text, Maker::Player, start.clone());
-            let message = Message::new(MessageType::Input, MessageKind::TypedInput, swipe.clone());
-
-            Self::in_tx(opener, self.game, |tx| {
-                let message_id = tx.insert_message(&message)?;
-                let at = SwipeAt {
-                    message: message_id,
-                    swipe: 0,
-                };
-                tx.insert_swipe(at, &swipe)?;
-                Ok(at)
-            })
-        })
-    }
-
     pub fn save_text(
         &self,
         order: &GenerationOrder,
-        text: String,
+        narrated: NarratedText,
         start: &SwipeState,
         tail: &Tail,
-        memory_entries: &[MemoryEntry],
     ) -> Result<SavedText, JobFailure> {
         self.save(
             order,
-            text,
+            narrated.text,
+            narrated.input.as_ref(),
             start,
             tail,
-            SwipeMemory::Written(memory_entries),
+            SwipeMemory::Written(&narrated.memory_entries),
         )
     }
 
@@ -939,6 +960,7 @@ impl JobWriter {
         self.save(
             order,
             draft.text.clone(),
+            None,
             start,
             tail,
             SwipeMemory::OfUsedDraft {
@@ -952,26 +974,31 @@ impl JobWriter {
         &self,
         order: &GenerationOrder,
         text: String,
+        input: Option<&PendingInput>,
         start: &SwipeState,
         tail: &Tail,
-        memory: SwipeMemory,
+        memory: SwipeMemory<'_>,
     ) -> Result<SavedText, JobFailure> {
-        self.hold(|_entry, opener| {
+        self.hold(|entry, opener| {
             let empties_the_dock = order.kind().saves_a_narration();
             let NewSwipe {
                 message_type,
                 kind,
                 swipe,
             } = order.write(text, start);
+            let new = NewText {
+                swipe: &swipe,
+                memory,
+                empties_the_dock,
+            };
             let at = match order.place {
                 Place::NewMessage => {
                     let message = Message::new(message_type, kind, swipe.clone());
-                    self.write_new_message(&message, &swipe, memory, empties_the_dock, opener)?
+                    self.write_new_message(input, &message, &new, opener)?
                 }
-                Place::NewSwipeOnLast => {
-                    self.write_new_swipe(tail, &swipe, memory, empties_the_dock, opener)?
-                }
+                Place::NewSwipeOnLast => self.write_new_swipe(tail, &new, opener)?,
             };
+            entry.progress.pending = None;
             Ok(SavedText { at })
         })
     }
@@ -1031,26 +1058,40 @@ impl JobWriter {
 
     pub fn step(&self, step: Step) -> Result<(), JobFailure> {
         self.hold(|entry, _opener| {
-            entry.step = step;
+            entry.progress.step = step;
+            Ok(())
+        })
+    }
+
+    pub fn start_generation(&self, kind: Kind, input: Option<&str>) -> Result<(), JobFailure> {
+        self.hold(|entry, _opener| {
+            entry.progress = JobProgress {
+                step: kind.step(),
+                pending: Some(PendingRow {
+                    kind,
+                    text: input.map(str::to_string),
+                }),
+            };
             Ok(())
         })
     }
 
     fn write_new_message(
         &self,
+        input: Option<&PendingInput>,
         message: &Message,
-        swipe: &Swipe,
-        memory: SwipeMemory,
-        empties_the_dock: bool,
+        new: &NewText<'_>,
         opener: &TxOpener,
     ) -> Result<SwipeAt, JobFailure> {
         Self::in_tx(opener, self.game, |tx| {
-            let message_id = tx.insert_message(message)?;
+            if let Some(input) = input {
+                tx.insert_message_with_swipes(&input.message())?;
+            }
             let at = SwipeAt {
-                message: message_id,
+                message: tx.insert_message(message)?,
                 swipe: 0,
             };
-            Self::write_swipe(tx, at, swipe, memory, empties_the_dock)?;
+            Self::write_swipe(tx, at, new)?;
             Ok(at)
         })
     }
@@ -1058,9 +1099,7 @@ impl JobWriter {
     fn write_new_swipe(
         &self,
         tail: &Tail,
-        swipe: &Swipe,
-        memory: SwipeMemory,
-        empties_the_dock: bool,
+        new: &NewText<'_>,
         opener: &TxOpener,
     ) -> Result<SwipeAt, JobFailure> {
         let at = SwipeAt {
@@ -1068,7 +1107,7 @@ impl JobWriter {
             swipe: tail.last.swipes.len(),
         };
         Self::in_tx(opener, self.game, |tx| {
-            Self::write_swipe(tx, at, swipe, memory, empties_the_dock)?;
+            Self::write_swipe(tx, at, new)?;
             tx.set_active_swipe(at)
         })?;
         Ok(at)
@@ -1077,15 +1116,9 @@ impl JobWriter {
     /// The memory entries land in the unit of their Swipe, so a failed text save loses
     /// both. The mark of a used Draft lands there too, so a failed save leaves the Draft
     /// unused.
-    fn write_swipe(
-        tx: &mut Tx<'_>,
-        at: SwipeAt,
-        swipe: &Swipe,
-        memory: SwipeMemory,
-        empties_the_dock: bool,
-    ) -> Result<(), EngineError> {
-        tx.insert_swipe(at, swipe)?;
-        match memory {
+    fn write_swipe(tx: &mut Tx<'_>, at: SwipeAt, new: &NewText<'_>) -> Result<(), EngineError> {
+        tx.insert_swipe(at, new.swipe)?;
+        match new.memory {
             SwipeMemory::Written([]) => {}
             SwipeMemory::Written(entries) => tx.insert_memory_entries(at, entries)?,
             SwipeMemory::OfUsedDraft { draft, from } => {
@@ -1093,11 +1126,23 @@ impl JobWriter {
                 tx.mark_draft_used(draft)?;
             }
         }
-        if empties_the_dock {
+        if new.empties_the_dock {
             tx.put_dock(&DockRecord::default())?;
         }
         Ok(())
     }
+}
+
+pub struct NarratedText {
+    pub text: String,
+    pub input: Option<PendingInput>,
+    pub memory_entries: Vec<MemoryEntry>,
+}
+
+struct NewText<'a> {
+    swipe: &'a Swipe,
+    memory: SwipeMemory<'a>,
+    empties_the_dock: bool,
 }
 
 impl Drop for JobWriter {

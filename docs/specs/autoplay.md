@@ -382,6 +382,7 @@ Given a run that holds the Game before its first Job on the active Game
 When the client requests GET /screen?parts=send-control,autoplay-controls
 Then #submit-btn and #autoplay-btn carry the disabled attribute
 And the autoplay answer holds #stop-btn, which posts to /status/reset-busy
+And the send answer holds no #stop-btn
 
 When the client POST /status/reset-busy
 And the client requests GET /screen?parts=send-control,autoplay-controls
@@ -423,10 +424,24 @@ And the Game is idle
 #### Scenario 41.28: A run on a Game that holds an old failure line plays its whole budget and clears the line
 
 ```gherkin
-Given a Game whose last Job ended with a failure line
+Given a Game whose last Job, of the Action "look", failed at its narrator call
 When the client POST /autoplay with cycles=1
 And the run ends
-Then the story log holds a Narration that answers the last Input
+Then the story log holds no Input "look", since the failed Job stored nothing
+And the story log holds the Impersonate Input of the run and the Narration that answers it
 And the status display answers Ready
 And the status display answers with no failure line
+```
+
+#### Scenario 41.29: A failed Impersonate Job ends the run and stores nothing of its cycle
+
+A failed Continue Job keeps the Impersonate Input of its cycle (Scenario 41.4), and the next run narrates it (Scenario 41.2).
+
+```gherkin
+Given a Game whose narrator call of the Impersonate Job fails
+When the client POST /autoplay with cycles=3
+And the run ends
+Then the story log holds no Message of the run
+And the status display answers with the failure line of that Job
+And no further Job of the run starts
 ```

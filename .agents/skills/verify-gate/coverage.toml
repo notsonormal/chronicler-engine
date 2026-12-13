@@ -11,8 +11,8 @@
 # last confirmed. The pass reads `git diff <sync_commit>` to see the old code. The warning never
 # reads it. Move it forward only to a commit that holds the change.
 
-sync_commit = "1d07aa29faf1c7b6cdc252754701986f0eb8c940"
-sync_date = "2026-12-05"
+sync_commit = "ceecb69d9cf24d73dbdcb847297b3c79ec97f389"
+sync_date = "2026-12-13"
 
 [[files]]
 path = "src/application/generation/gate.rs"
@@ -36,20 +36,20 @@ functions = [
   { name = "GameWriter::clear_failure_and_put_dock", hash = "fa3ce380bb84ec9f" },
   { name = "GameWriter::replace", hash = "b48ed45d28648c7d" },
   { name = "GameWriter::delete", hash = "0f5b7e7add095264" },
-  { name = "JobEntry::of_plan", hash = "e79877cc7ab18171" },
+  { name = "JobEntry::of_plan", hash = "8405f885a2cfbaf9" },
   { name = "JobWriter::hold", hash = "19042e283611ba3c" },
-  { name = "JobWriter::save_input", hash = "0472126e63595b94" },
-  { name = "JobWriter::save_text", hash = "8aad64bf3a44238b" },
-  { name = "JobWriter::save_used_draft", hash = "2ef0a6a20509bc35" },
-  { name = "JobWriter::save", hash = "28d440b6bb18110b" },
+  { name = "JobWriter::save_text", hash = "d68cb45ab1d6711b" },
+  { name = "JobWriter::save_used_draft", hash = "04b365b87921d49d" },
+  { name = "JobWriter::save", hash = "1f3ba03505d86b9c" },
   { name = "JobWriter::save_draft", hash = "b4d2ecdbce70f9fe" },
   { name = "JobWriter::save_state_update", hash = "de0796be4afef56c" },
   { name = "JobWriter::save_failure", hash = "081d52236b32c01e" },
   { name = "JobWriter::save_memory_entries", hash = "571e10df88d1f05b" },
   { name = "JobWriter::save_options", hash = "13d543ccbacb038b" },
-  { name = "JobWriter::step", hash = "f4dae8de877d9aca" },
-  { name = "JobWriter::write_new_message", hash = "2ee8210e61cb666f" },
-  { name = "JobWriter::write_new_swipe", hash = "2872fc008309e73f" },
+  { name = "JobWriter::step", hash = "3d4667e242b0e753" },
+  { name = "JobWriter::start_generation", hash = "10285f89b604c757" },
+  { name = "JobWriter::write_new_message", hash = "fe279812218e05b0" },
+  { name = "JobWriter::write_new_swipe", hash = "7c9d7e0ea83446b9" },
   { name = "Drop for JobWriter", hash = "ef27c6fcc4c317db" },
 ]
 
@@ -60,15 +60,15 @@ functions = [
   { name = "Job::run_accepted", hash = "1a7afb960127ca4e" },
   { name = "Job::run_story", hash = "eb7599b6b1802799" },
   { name = "Job::run", hash = "fd0bfd8e971cc2b9" },
-  { name = "Job::generate", hash = "e2cadd9b8cdaa32c" },
-  { name = "Job::narrate", hash = "5122bb4305b48a21" },
+  { name = "Job::generate", hash = "79513be23ff771a8" },
+  { name = "Job::narrate", hash = "f2afa3925386c0fe" },
   { name = "Job::write_draft", hash = "5dac21811a2adb5a" },
-  { name = "Job::narrate_draft", hash = "4e39a157b5461600" },
-  { name = "Job::narrate_over_one_cut", hash = "18a0fcfbfdd902bb" },
+  { name = "Job::narrate_draft", hash = "9411f67ed751819b" },
+  { name = "Job::narrate_over_one_cut", hash = "f82472bde7344065" },
   { name = "Job::write_entries", hash = "b5983fb5cdd7b3cf" },
   { name = "Job::run_writer_calls", hash = "816953db58497e7d" },
   { name = "Job::write_ahead", hash = "e36d382c80f8a52e" },
-  { name = "Job::write_ahead_of_the_next_cut", hash = "684a435114f14938" },
+  { name = "Job::write_ahead_of_the_next_cut", hash = "c260a76988f30da1" },
   { name = "Job::save_used_draft", hash = "6126d169d62175c1" },
   { name = "EntriesLand::saves_at_once", hash = "a825311b99ee2341" },
   { name = "Job::run_step", hash = "822d3aebb4bba412" },

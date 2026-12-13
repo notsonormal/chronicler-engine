@@ -192,7 +192,7 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/rewrite/new-draft", "Draft", "was not started"),
     RouteWords::new("/rewrite/show", "Draft", "was not shown"),
     RouteWords::new("/rewrite/use", "Draft", "was not used"),
-    RouteWords::new("/status/reset-busy", "Autoplay run", "was not stopped"),
+    RouteWords::new("/status/reset-busy", "Generation", "was not stopped"),
     RouteWords::new("/games", "Game", "was not started"),
     RouteWords::new("/games/:id/switch", "Game", "was not switched"),
     RouteWords::new("/games/:id/delete", "Game", "was not deleted"),

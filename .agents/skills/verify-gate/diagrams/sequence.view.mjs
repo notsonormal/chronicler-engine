@@ -197,13 +197,9 @@ export const message = (action, from, to) => {
         },
       ];
     case "AJobStartsAGeneration": {
-      const first = from.job[j].kind === "action" && from.job[j].gen === "first";
       const writes = to.job[j].pc === "memory";
       const call = from.job[j].kind === "draft" ? "Draft call" : "narrator call";
-      return step(
-        first ? "save the Input, set the step" : "set the step",
-        writes ? "story memory writer call" : call,
-      );
+      return step("set the step", writes ? "story memory writer call" : call);
     }
     case "TheMemoryWriterAnswers":
       return [{ answer: "the memory entries", from: "L", to: J }];
@@ -236,8 +232,12 @@ export const message = (action, from, to) => {
       return moved
         ? refused("save the Draft as a Swipe")
         : [{ call: "save the Draft as a new Swipe, and mark the Draft used", from: J, to: "G" }];
-    case "TheTextIsSaved":
-      return moved ? refused("save the text") : [{ call: "save the text", from: J, to: "G" }];
+    case "TheTextIsSaved": {
+      const firstOfAction = from.job[j].kind === "action" && from.job[j].gen === "first";
+      const save = firstOfAction ? "save the Input and its text" : "save the text";
+      if (moved) return refused(save);
+      return [{ call: save, from: J, to: "G" }];
+    }
     case "TheAnalysisStarts":
       return step("set the step", "Quantifier call");
     case "TheAnalysisAnswers":

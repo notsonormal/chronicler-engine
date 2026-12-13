@@ -7,7 +7,7 @@ title: Narration System
 
 LLM connections are stored as a list on the `settings` singleton row.
 
-Four Connection slots name the Connection of each kind of call. The Narration slot (`narration_connection_id`) serves Narrations, event Narrations and the Retry of a typed Input. It also serves a Draft of a Narration and the story memory writer. The Impersonate slot (`impersonate_connection_id`) serves an Impersonate, the Retry of an Impersonate Input and a Draft of an Input. The Quantifier slot (`quantifier_connection_id`) serves the Quantifier. The Options slot (`options_connection_id`) serves the Options agent.
+Four Connection slots name the Connection of each kind of call. The Narration slot (`narration_connection_id`) serves a Narration, an event Narration, a Draft of a Narration and the story memory writer. The Impersonate slot (`impersonate_connection_id`) serves an Impersonate, the Retry of an Impersonate Input and a Draft of an Input. The Quantifier slot (`quantifier_connection_id`) serves the Quantifier. The Options slot (`options_connection_id`) serves the Options agent.
 
 The Impersonate and Options slots are optional. An empty slot uses the Narration Connection. Two slots may name the same Connection.
 

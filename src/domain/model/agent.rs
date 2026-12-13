@@ -53,8 +53,6 @@ pub enum Kind {
     Narration,
     /// The narrator writing the player's next Message as the Persona.
     Impersonate,
-    /// The Retry of a typed Input: the player's own message is written again.
-    InputRetry,
     /// A Trigger's continuation narration.
     Event,
     /// A Draft of the last Message, which the story does not hold until the player uses it.
@@ -66,14 +64,14 @@ impl Kind {
         match self {
             Self::Event => Step::GeneratingEvent,
             Self::Draft => Step::WritingDraft,
-            Self::Narration | Self::Impersonate | Self::InputRetry => Step::Narrating,
+            Self::Narration | Self::Impersonate => Step::Narrating,
         }
     }
 
     pub fn role(self) -> Role {
         match self {
             Self::Event => Role::Trigger,
-            Self::Narration | Self::Impersonate | Self::InputRetry | Self::Draft => Role::Narrator,
+            Self::Narration | Self::Impersonate | Self::Draft => Role::Narrator,
         }
     }
 

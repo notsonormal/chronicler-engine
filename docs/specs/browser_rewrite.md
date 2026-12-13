@@ -66,7 +66,7 @@ Then the panel shows the request "Make it longer"
 And .rewrite-pending under it says "Writing a Draft…"
 And #status-display says "Writing a Draft…"
 And #rewrite-request and every Use control of the panel show as disabled
-And the Stop control of #autoplay-controls is enabled
+And the Stop control of #send-control is enabled
 When the Draft answer arrives
 Then the panel shows the Draft under the request, and no .rewrite-pending
 And #rewrite-request is empty and enabled
@@ -98,7 +98,7 @@ Then the counter reads "1 / 2", and the panel shows the first Draft of that requ
 
 ```gherkin
 Given #rewrite-panel shows the request "Shorter" with .rewrite-pending under it
-When the client clicks the Stop control of #autoplay-controls
+When the client clicks the Stop control of #send-control
 Then #status-display reads "Ready"
 And .rewrite-failed under the request says "No Draft was written."
 And #rewrite-request is enabled

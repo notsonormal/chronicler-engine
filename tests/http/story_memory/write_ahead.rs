@@ -189,7 +189,7 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
     );
     let send = fetch_part(&story.app, "send-control").await;
     assert!(
-        send.contains(" Send<") && send.contains(" disabled") && !send.contains("icon-spin"),
+        send.contains(">Send<") && send.contains(" disabled") && !send.contains("icon-spin"),
         "Send renders disabled with its own label and no spinner: {send}"
     );
     assert_eq!(
@@ -213,7 +213,7 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
     assert_controls(&edit_delete_and_retry(&log), false, "the write ahead ended");
     let send = fetch_part(&story.app, "send-control").await;
     assert!(
-        send.contains(" Send<") && !send.contains(" disabled"),
+        send.contains(">Send<") && !send.contains(" disabled"),
         "Send renders enabled again: {send}"
     );
 }

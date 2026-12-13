@@ -90,14 +90,13 @@ fn step_label(step: &Step) -> &'static str {
 
 pub fn busy_answer(busy: &Busy) -> String {
     match busy {
-        Busy::Job(step) | Busy::Draft(step) => {
-            status_element("thinking", "thinking", step_label(step))
-        }
-        Busy::Autoplay { progress, step } => {
+        Busy::Job(job) => status_element("thinking", "thinking", step_label(&job.step)),
+        Busy::Draft(step) => status_element("thinking", "thinking", step_label(step)),
+        Busy::Autoplay { progress, job } => {
             let mut label = format!("Autoplay: cycle {}/{}", progress.cycle(), progress.budget);
-            if let Some(step) = step {
+            if let Some(job) = job {
                 label.push(' ');
-                label.push_str(step_label(step));
+                label.push_str(step_label(&job.step));
             }
             status_element("autoplay", "thinking autoplay", &label)
         }

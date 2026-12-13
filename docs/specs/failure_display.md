@@ -154,7 +154,7 @@ And the story log holds that Action's Narration text
 And the raw internal message appears once, inside that response's disclosure
 ```
 
-#### Scenario 38.11: A failed save keeps its own line and saves no Narrations
+#### Scenario 38.11: A failed save keeps its own line and saves nothing of the Action
 
 ```gherkin
 Given a running Job whose Narration call is held
@@ -163,8 +163,7 @@ When the call is released and the Job ends
 And the client GET /screen?parts=status-display
 Then the status response carries the save-failed line, not the line for an unnamed failure
 And the raw storage error is reachable only inside the response's disclosure
-And the story log holds that Action's Input
-And the story log holds no Narration of that Action
+And the story log holds neither that Action's Input nor a Narration of that Action, since the Input and its Narration share one transaction
 ```
 
 #### Scenario 38.12: A prompt too long for the connection keeps its own line
@@ -285,6 +284,5 @@ And the narrator call fails
 When the call is released and the Job ends
 And the client GET /screen?parts=status-display
 Then the status display answers Ready with no failure line
-And the story log holds that Action's Input
-And the story log holds no Narration of that Action
+And the story log holds neither that Action's Input nor a Narration of that Action
 ```

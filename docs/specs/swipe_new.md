@@ -318,18 +318,32 @@ And the generation status is Idle
 And the player is in "room2" (a re-impersonate runs the analysis)
 ```
 
-#### Scenario 22.2: Retry of a typed Input generates a new Input swipe
+#### Scenario 22.2: A typed Input has no Retry
+
+Only a Message that the model wrote has a Retry: a Narration, an event Narration or an Impersonate Input. The player edits a typed Input instead.
 
 ```gherkin
-Given a game state whose last message is an Input whose active swipe has no stored inputs
-And a narrator backend that returns "I sprint forward." for the prompt of the Retry of a typed Input
+Given a game state whose last message is a typed Input
+When the client requests GET /screen?parts=story-log
+Then the entry of that Input shows no .swipe-controls and no Retry button
+
 When the client sends POST /swipe/new
-And the Game is no longer busy
-Then the story log contains exactly one Input entry (the original message ID unchanged)
-And that Input entry has 2 swipes (one appended by retry)
-And the active swipe's text is "I sprint forward."
+Then the response is 400 with "The Retry was not started: Only a Message that the model wrote has a Retry."
+And the story log is unchanged
 And the generation status is Idle
-And the player has not moved (the quantifier did not re-run)
+```
+
+#### Scenario 22.7: An older typed Input with two Swipes keeps its Swipe controls and has no Retry
+
+A Retry of a typed Input added a Swipe before typed Inputs lost their Retry, so an older story can hold such an Input.
+
+```gherkin
+Given a game state whose last message is a typed Input with two Swipes, the second one active
+When the client requests GET /screen?parts=story-log
+Then the entry of that Input shows .swipe-controls with the counter "2 / 2"
+And Previous switches to the first Swipe
+And Next renders disabled
+And the entry shows no Retry button
 ```
 
 #### Scenario 22.3: Re-impersonate retry preserves the stored inputs
@@ -396,19 +410,19 @@ through HTTP. Drift indicates a regression even if all scenarios pass.
   error, never a step.
 - **I.2** Retry (`POST /swipe/new`) never adds a new message to
   the story log. It appends a swipe to an existing message. Re-impersonate
-  and Retry of a typed Input append the new swipe to the existing Input message.
+  appends the new swipe to the existing Impersonate Input. A typed Input has
+  no Retry.
 - **I.4** Retry never modifies the text of any prior swipe. Main
   retry uses the input's current active swipe text. The user may
   have edited this text before clicking retry, but the retry itself does not
-  change it. Re-impersonate and Retry of a typed Input generate a new
-  swipe without altering prior swipes.
+  change it. Re-impersonate generates a new swipe without altering prior
+  swipes.
 - **I.5** Each retry appends exactly one swipe. Repeated retries on the
   same message increment the swipe count by one each time.
 - **I.6** A retry moves the player nowhere except through the movement its
   own generation reports. A main retry and a re-impersonate retry apply the
   movement their generation reports. An event retry applies no movement, so
-  the player stays in the room that event narration reported. Retry of a typed
-  Input narrates the replacement message only.
+  the player stays in the room that event narration reported.
 - **I.7** A request whose start state is missing is a data-integrity
   violation: 500 and the failure line "The data for this request is
   missing: …", not a user error (400).
