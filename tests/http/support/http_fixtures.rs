@@ -92,7 +92,6 @@ pub fn story_of(state: &AppState) -> Vec<Message> {
     story_of_game(state, active_game_of(state))
 }
 
-/// The create makes the new Game the active Game.
 pub async fn create_game_from(
     app: &axum::Router,
     state: &AppState,
@@ -228,8 +227,6 @@ pub fn create_game_body(
     format!("{choice}&{}", game_settings_fields(settings))
 }
 
-/// The New Game form sent as it opens for the World: no Display name and the World's Game
-/// settings.
 pub async fn post_create_game(
     app: &axum::Router,
     state: &AppState,
@@ -245,8 +242,6 @@ pub async fn post_create_game(
     .await
 }
 
-/// The Save of the Game settings that changes only the Display name: the form
-/// carries the stored Game settings of the Game unchanged.
 pub fn rename_body(state: &AppState, game_id: u64, display_name: &str) -> String {
     let game = state
         .game_catalogue
@@ -284,9 +279,8 @@ pub fn seed_offered_set(state: &AppState, options: &[&str]) {
         .expect("the offered set should persist");
 }
 
-/// Pads the story with `count` Narration Messages, each with one Swipe that holds
-/// the current state. They carry no Input and hold the same room, so a test that
-/// needs a long story reads padding and not a turned scene.
+/// Padding, not a turned scene: no Input, the same room, and one Swipe holding the
+/// current state.
 pub fn append_narrations(
     storage: &Storage,
     game: GameId,
@@ -312,8 +306,7 @@ pub fn append_narrations(
         .expect("the seeded story should persist");
 }
 
-/// Rewrites the Swipe state that the next generation starts from, so a test can
-/// present a broken record that no client request writes.
+/// Presents a broken record that no client request writes.
 pub fn corrupt_start_state(storage: &Storage, game: GameId, edit: impl FnOnce(&mut SwipeState)) {
     let tail = storage
         .stories()
@@ -376,7 +369,6 @@ pub fn two_scenario_data(default_scenario_id: Option<&str>) -> TestData {
         .build()
 }
 
-/// Creates a Game and returns the id of its opening Message.
 pub async fn create_game_in(app: &axum::Router, state: &AppState) -> u64 {
     let previous = active_game_of(state);
     let response = post_create_game(app, state, "test", "test_player").await;

@@ -4,15 +4,15 @@ An interactive fiction / text-adventure engine in Rust. An LLM-driven narrative 
 
 ## Prerequisites
 
-- **Rust 1.88.0** — pinned in `rust-toolchain.toml` (edition 2024, requires 1.85+).
+- **Rust 1.88.0** — pinned in `rust-toolchain.toml` (edition 2024, requires 1.88+).
 - **Python 3.12** — for the build/validate gate (`build.py`, `scripts/`).
 - **An LLM provider** — to generate narration at runtime. Not needed to build or run the test suite. Live-LLM tests are `#[ignore]`d by default.
 
 ## API keys
 
-`data/settings.json` seeds the Settings on the first boot. After that, the Connections live in the database. The seeded Narrator and Quantifier both use the Connection `opencode-go-deepseek-v4.1-flash` (OpenCode Go). The file also seeds example OpenRouter and Ollama Connections.
+`data/settings.json` seeds the Settings on the first boot. After that, the Connections live in the database. The seeded Narration and Quantifier slots both name an OpenCode Go Connection. The file also seeds example OpenRouter and Ollama Connections.
 
-A Connection reads its API key from the Settings tab. When that field is empty, it reads the environment variable of its provider:
+A Connection uses the API key that its Add/Edit form in the Settings tab stores. When the API Key field is empty, the Connection uses the environment variable of its provider:
 
 | Provider | Environment variable |
 | --- | --- |
@@ -20,7 +20,7 @@ A Connection reads its API key from the Settings tab. When that field is empty, 
 | OpenRouter | `OPENROUTER_API_KEY` |
 | Ollama | None. It needs no key. |
 
-The environment variable goes only to the default address of the provider. A Connection with another Base URL needs its key in Settings. When a role has a Connection with no key, the Settings tab shows a warning. An Action then fails with a line that points to Settings.
+The environment variable goes only to the default address of the provider. A Connection with another Base URL needs its key in Settings.
 
 ## Quick start
 

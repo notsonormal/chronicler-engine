@@ -8,11 +8,10 @@ from pathlib import Path
 import jsonschema
 from jsonschema import ValidationError
 
-# `tests/data/` holds the test fixtures, which only a test run seeds.
 SEED_DIRS = ("data", "tests/data")
 
-# `AppSettings::connection_for` is the engine's one rule that maps a
-# slot to the Connection a call uses.
+# These names must match the slot fields of `AppSettings`, which `connection_for`
+# maps to the Connection a call uses.
 CONNECTION_SLOTS = (
     "narration_connection_id",
     "quantifier_connection_id",
@@ -60,7 +59,7 @@ def missing_scenario_characters(scenarios, chars_dir):
     return missing
 
 
-# A line that holds only a Markdown image: the form the World schema documents.
+# Must match the image-line form the World schema documents.
 IMAGE_LINE = re.compile(r"^\s*!\[([^\]]*)\]\(([^\s()]+)\)\s*$")
 REMOTE_ADDRESS_PREFIXES = ("http://", "https://")
 

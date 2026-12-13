@@ -34,7 +34,6 @@ pub enum NarratorMode {
 }
 
 impl NarratorMode {
-    /// Every Narrator Mode, in the order the dashboard lists them.
     pub const ALL: [Self; 2] = [Self::Novel, Self::InteractiveFiction];
 
     pub fn as_str(&self) -> &'static str {
@@ -53,8 +52,7 @@ impl NarratorMode {
         }
     }
 
-    /// What the narrator does in this Mode, in the words of the Mode's system preset. The
-    /// Game settings dialog shows it under the mode select, so the glossary and the dialog
+    /// The words of the Mode's system preset, so the glossary and the Game settings dialog
     /// agree on the difference between the two Modes.
     pub fn description(&self) -> &'static str {
         match self {
@@ -425,8 +423,6 @@ impl LlmConnection {
         }
     }
 
-    /// A blank value on either side counts as absent, so a stray empty string cannot shadow the
-    /// provider's environment fallback.
     pub fn resolve_api_key(&self) -> Option<String> {
         let non_blank = |key: String| (!key.trim().is_empty()).then_some(key);
         self.api_key.clone().and_then(non_blank).or_else(|| {
@@ -436,8 +432,6 @@ impl LlmConnection {
         })
     }
 
-    /// The Connection form sets the address, so the environment key goes only to the
-    /// provider's own server.
     fn api_key_env_var_at_default_address(&self) -> Option<&'static str> {
         self.provider
             .api_key_env_var()
@@ -539,7 +533,6 @@ struct ConnectionSlot {
     kind: SlotKind,
 }
 
-/// The System row of the table and the fallback of an empty optional slot both name it.
 const NARRATION_SLOT_FIELD: &str = "narration_connection_id";
 
 /// The Python scripts read the same four fields
@@ -671,8 +664,6 @@ impl AppSettings {
         Ok(())
     }
 
-    /// Each Connection that a Connection slot names and that has no API key, once, with its
-    /// missing-key failure.
     pub fn slot_connections_missing_api_key(&self) -> Vec<(LlmConnection, EngineError)> {
         let mut missing: Vec<(LlmConnection, EngineError)> = Vec::new();
         for slot in &CONNECTION_SLOTS {

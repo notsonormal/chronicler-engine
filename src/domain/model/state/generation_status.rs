@@ -91,9 +91,6 @@ failure_kinds! {
     Other,
 }
 
-/// The records a request reads. The name of a record is what the missing-data
-/// line names.
-///
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Record {
@@ -129,17 +126,13 @@ impl Record {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GenerationFailure {
     pub kind: GenerationFailureKind,
-    /// What the line names, when the kind's line names something: the room the
-    /// failure happened in, or the record the request needs. A kind whose line is
-    /// fixed words leaves it empty.
+    /// The room the failure happened in, or the record the request needs.
     #[serde(default)]
     pub named: String,
-    /// The raw text the failure's disclosure holds.
     pub raw: String,
 }
 
 impl GenerationFailure {
-    /// A failure whose line is the kind's own words, with the raw text behind it.
     pub fn new(kind: GenerationFailureKind, raw: impl Into<String>) -> Self {
         Self {
             kind,
@@ -148,8 +141,6 @@ impl GenerationFailure {
         }
     }
 
-    /// A room the map does not hold: the line names it, and the disclosure holds
-    /// the room too.
     pub fn invalid_room(room: impl Into<String>) -> Self {
         let room = room.into();
         Self {
@@ -159,8 +150,6 @@ impl GenerationFailure {
         }
     }
 
-    /// A record the request reads and the engine holds no row for: the line names
-    /// it.
     pub fn missing(record: Record) -> Self {
         Self {
             kind: GenerationFailureKind::MissingData,
@@ -169,8 +158,6 @@ impl GenerationFailure {
         }
     }
 
-    /// A read of a record failed: the line is the one of a missing record, and the
-    /// disclosure holds the error behind it.
     pub fn unreadable(record: Record, error: &EngineError) -> Self {
         Self {
             raw: error.to_string(),
@@ -178,18 +165,14 @@ impl GenerationFailure {
         }
     }
 
-    /// A write failed; the disclosure holds the error.
     pub fn save_failed(error: &EngineError) -> Self {
         Self::new(GenerationFailureKind::SaveFailed, error.to_string())
     }
 
-    /// The text is saved, and the game state could not be updated.
     pub fn contradiction(raw: impl Into<String>) -> Self {
         Self::new(GenerationFailureKind::Contradiction, raw)
     }
 
-    /// A failed event generation reports the event line, with the line of the
-    /// failure under it in the raw text. The other kinds keep their line.
     pub fn of_generation(self, kind: Kind) -> Self {
         match kind {
             Kind::Event => Self::new(GenerationFailureKind::EventNarrationFailed, self.line()),
@@ -197,14 +180,12 @@ impl GenerationFailure {
         }
     }
 
-    /// The short line the status column shows: the kind's words, with the part the
-    /// kind names.
     pub fn line(&self) -> String {
         self.kind.line(&self.named)
     }
 
-    /// Classifies the errors of a model call and of prompt assembly. A read or a
-    /// write names its own line where it fails.
+    /// Model-call and prompt-assembly errors only: a read or a write names its own
+    /// line where it fails.
     pub fn from_engine_error(error: &EngineError) -> Self {
         let kind = match error {
             EngineError::Llm(

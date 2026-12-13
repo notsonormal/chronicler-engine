@@ -71,7 +71,6 @@ pub fn app_with_model_and_storage(
     )
 }
 
-/// The Game of `data`, with every Agent wired to `model`.
 pub fn app_with_data_and_script(
     data: TestData,
     model: Arc<ScriptedModel>,
@@ -103,7 +102,6 @@ fn app_over_data(
     (app, state, storage)
 }
 
-/// A Game whose story holds 53 Messages: its opening and 52 padded Narrations.
 pub fn story_of_53_messages_app() -> (axum::Router, AppState) {
     let storage = Arc::new(empty_sqlite_storage());
     let (app, state) = TestAppBuilder::default_test()
@@ -120,8 +118,8 @@ pub fn app_with_production_graph(settings: AppSettings) -> (axum::Router, AppSta
     app_with_production_graph_over(Arc::new(empty_sqlite_storage()), settings)
 }
 
-/// The production graph over `storage`: the World, the Persona and the presets
-/// come from it too, so a test can create a Game through the route.
+/// Every dependency comes from `storage` too, so a test can create a Game through the
+/// route.
 pub fn app_with_production_graph_over(
     storage: Arc<Storage>,
     settings: AppSettings,
@@ -141,8 +139,6 @@ pub fn app_with_production_graph_over(
     (build_router(state.clone()), state, storage)
 }
 
-/// The production graph over a World, a Persona and the presets, with a Game that the
-/// client made through the route.
 pub async fn production_graph_with_a_game(settings: AppSettings) -> (axum::Router, AppState) {
     let storage = Arc::new(empty_sqlite_storage());
     storage

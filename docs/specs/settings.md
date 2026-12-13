@@ -89,7 +89,7 @@ Then that role row reports Healthy and the degraded marker is gone
 #### Scenario 20.78: The panel warns about a Connection that a slot names and that has no API key
 
 ```gherkin
-Given an app state whose Narrator slot names an OpenCode Go Connection "Keyless Go" with no API key, at an address of its own
+Given an app state whose Narration slot names an OpenCode Go Connection "Keyless Go" with no API key, at another address than the default of its provider
 And whose Quantifier slot names a Mock Connection
 When the client GET /screen?parts=settings
 Then the Connections panel holds one warning that names "Keyless Go" and says where to set its API key

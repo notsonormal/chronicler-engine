@@ -72,16 +72,14 @@ pub fn tail_lines(text: &str, max_lines: usize) -> String {
     lines[start..].join("\n")
 }
 
-/// The files are never removed; delete `tmp/test_server_logs/` to prune. `None` when
-/// the directory cannot be created.
+/// The files are never removed; delete `tmp/test_server_logs/` to prune.
 fn tee_log_path(port: u16, stream: &str) -> Option<std::path::PathBuf> {
     let dir = std::path::PathBuf::from("tmp/test_server_logs");
     fs::create_dir_all(&dir).ok()?;
     Some(dir.join(format!("{port}_{stream}.log")))
 }
 
-/// The tee file is best effort, so hung or timed-out tests still leave artifacts. A file
-/// write failure disables the tee only; the memory buffer keeps filling.
+/// The tee file is best effort, so hung or timed-out tests still leave artifacts.
 fn drain_to_buffer_and_tee(
     stream: &mut impl Read,
     buffer: Arc<Mutex<Vec<u8>>>,
@@ -116,7 +114,6 @@ fn take_port_pid(port: u16) -> Option<u32> {
     port_pids().lock().ok().and_then(|mut g| g.remove(&port))
 }
 
-/// One per process, so readiness attempts reuse the connection pool.
 static HTTP_PROBE: OnceLock<reqwest::Client> = OnceLock::new();
 
 fn http_probe_client() -> &'static reqwest::Client {
@@ -178,8 +175,6 @@ pub fn kill_existing_server(port: u16) {
 type ChildOutputBuffer = Arc<Mutex<Vec<u8>>>;
 type StartServerResult = (Child, ChildOutputBuffer, ChildOutputBuffer);
 
-/// `db` is the value of the server's `--db` flag. `inject_mock_connections` adds the
-/// Mock LLM connections after startup.
 pub fn start_server_with_env(
     port: u16,
     world: &str,

@@ -30,8 +30,6 @@ pub struct Args {
     #[arg(long, default_value = "3000")]
     pub port: u16,
 
-    // All interfaces, so a server in a container is reachable through a published
-    // or forwarded port. `--host 127.0.0.1` limits it to the local machine.
     #[arg(long, default_value = "0.0.0.0")]
     pub host: IpAddr,
 
@@ -42,9 +40,7 @@ pub struct Args {
     #[arg(long, default_value = "db")]
     pub db: PathBuf,
 
-    /// A folder laid out as `data/` whose Worlds, Characters and Personas are seeded too. The
-    /// flag can repeat.
-    // The test fixtures live in `tests/data/`, so a normal run never shows them.
+    /// A folder laid out as `data/` whose Worlds, Characters and Personas are seeded too.
     #[arg(long = "seed-dir")]
     pub seed_dirs: Vec<PathBuf>,
 }
@@ -63,7 +59,7 @@ pub fn parse_args() -> Args {
     Args::parse()
 }
 
-/// The server reads `data/` from its working directory, as it serves `assets/` from there.
+/// Relative to the working directory, as `assets/` is.
 pub const ENGINE_DATA_DIR: &str = "data";
 
 pub fn scan_worlds(data_dir: &Path) -> crate::error::Result<Vec<(String, String)>> {

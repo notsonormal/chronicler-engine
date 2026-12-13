@@ -717,6 +717,11 @@ async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line(
         1,
         "the Connection name is reachable only inside the disclosure: {body}"
     );
+    assert_eq!(
+        body.matches("OPENCODE_GO_API_KEY").count(),
+        1,
+        "the environment variable is reachable only inside the disclosure: {body}"
+    );
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 38.13

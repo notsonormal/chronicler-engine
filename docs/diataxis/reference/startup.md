@@ -10,14 +10,14 @@ Bootstrap has two phases with a strict boundary:
 - **File seeding** reads JSON seed files and creates any missing database rows. Seeding is idempotent.
 - **DB-first runtime** uses database rows for all subsequent reads.
 
+File seeding reads the Worlds, Characters and Personas of `data/` and of each `--seed-dir` folder. The test World, its Characters and the test Persona live in `tests/data/`, so only a run with `--seed-dir tests/data` seeds them.
+
 ### Seeding Order
 
 The dependency invariant for seed rows is:
 
 - **Worlds and maps precede characters.** Character rows depend on the world being present.
-- **Settings are independent.** Their seed pass inserts the singleton row when it is absent. A malformed `data/settings.json` halts bootstrap — the one fail-loud exception to skip-and-continue.
-
-Seeding reads the Worlds, Characters and Personas of `data/`, and of each folder that a `--seed-dir` flag names. The test World and the test Persona live in `tests/data/`, so only a run with `--seed-dir tests/data` shows them.
+- **Settings are independent.** Their seed pass inserts the singleton row when it is absent. A malformed `data/settings.json` halts bootstrap. It is the one fail-loud exception to skip-and-continue.
 
 Seeding completes before the HTTP server starts. A malformed World, map, Character, Persona or preset file is skipped with a warning, and seeding goes on. A malformed map file skips its World.
 
@@ -36,7 +36,7 @@ A World with no Game gets one through
 ### Character identity and file locations
 
 - The key of a Persona is the stem of its file name.
-- Character files live at `data/characters/<group>/*.json`, where `<group>` is the world's `characters_dir` value. When that value is empty, the loader uses the world `id`.
+- Character files live at `characters/<group>/*.json` inside a seed folder (`data/` or a `--seed-dir` folder), where `<group>` is the world's `characters_dir` value. When that value is empty, the loader uses the world `id`.
 
 ### Seed-only world pointers
 

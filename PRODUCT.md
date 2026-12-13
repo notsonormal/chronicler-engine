@@ -47,8 +47,7 @@ Chronicler belongs to the same family as SillyTavern and Marinara Engine. The au
 
 ## Evidence on Hand
 
-- Two shipped Worlds, Redmist Estate (`data/worlds/redmist_estate`) and Death Flag (`data/worlds/death_flag`). They come with Characters, Personas and 32 images in `data/images/` (location pictures and Character portraits).
-- A test World and a test Persona in `tests/data/`, which only test runs seed.
+- Two shipped Worlds, Redmist Estate (`data/worlds/redmist_estate`) and Death Flag (`data/worlds/death_flag`). They come with Characters, Personas, and location pictures and Character portraits in `data/images/`.
 - Prompt presets in `data/prompt_presets/`.
 - No players other than the author, no testimonials and no usage data. Future work must not invent them.
 
