@@ -60,7 +60,7 @@ And #text-check-status shows the text "Saved"
 Given the dashboard is loaded on the Connections sub-tab
 When the client activates a connection's Test control
 Then the edit dialog is open with the result of the test
-When the number of `settings` moves, and the Settings panel loads
+When the revision moves, and the Settings panel loads
 Then the edit dialog still shows the result
 When the client presses Escape
 Then the edit dialog is closed

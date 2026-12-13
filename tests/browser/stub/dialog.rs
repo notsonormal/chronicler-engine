@@ -1,7 +1,5 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use crate::test_utils::stub_server::FAILING_TEST_MODEL;
 
 use super::game_settings::{OPEN_RENAME, RENAME_IS_INTACT, SAVE_RENAME};
@@ -424,7 +422,6 @@ async fn check_an_opener_keeps_its_id_through_a_load_that_removes_a_row_above_it
     );
 }
 
-/// The Game 2 of the stub is in Novel mode with the Options preset `options_two`.
 const CHANGE_MODE_AND_PRESETS_IN_THE_FORM: &str = r#"() => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     const choose = (name, value) => {
@@ -538,7 +535,7 @@ async fn check_a_preset_form_in_the_dialog_survives_a_presets_load_and_cancel_se
 
     assert_eq!(eval_string(&page, OPEN_PRESET_EDIT).await, "");
     let loads = changes.loads("prompt-presets");
-    changes.bump(ChangeKind::PROMPT_PRESETS);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(
         changes.loads("prompt-presets"),
@@ -659,7 +656,7 @@ async fn check_a_connection_form_in_the_dialog_survives_a_settings_load_and_keep
     .await;
     assert_eq!(opened, "");
     let loads = changes.loads("settings");
-    changes.bump(ChangeKind::SETTINGS);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(
         changes.loads("settings"),

@@ -517,7 +517,7 @@ And the dialog is centred vertically, with its top edge below the top of the vie
 #### Scenario 16.53: Each request carries the Game that the page shows
 
 ```gherkin
-Given the dashboard has loaded the Game that GET /changes names
+Given the dashboard shows the active Game, so `<html data-game>` names it
 When the client submits a command
 Then the request carries the header X-Chronicler-Game with the id of that Game
 

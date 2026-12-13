@@ -23,7 +23,7 @@ pub async fn stamp_request_answers(
     let is_post = request.method() == Method::POST;
     let mut response = next.run(request).await;
     if is_post {
-        let stamp = state.game_view_query.change_versions(None).stamp();
+        let stamp = state.game_view_query.revision_snapshot().stamp();
         if let Ok(value) = HeaderValue::from_str(&stamp) {
             response.headers_mut().insert(REVISION_HEADER, value);
         }
@@ -69,8 +69,8 @@ fn origin_names_host(origin: &HeaderValue, host: Option<&str>) -> bool {
         .is_some_and(|(origin_host, host)| origin_host.eq_ignore_ascii_case(host))
 }
 
-/// Axum turns a rejected `Option<CurrentGame>` into `None`, so a check inside `CurrentGame`
-/// would let a handler act on no Game and still answer `2xx`.
+/// Axum turns a rejected `Option<CurrentGame>` into `None`, so the check has to sit in
+/// middleware: inside `CurrentGame` it would let a handler act on no Game and still answer `2xx`.
 pub async fn refuse_stale_game(
     active: ActiveGameOfRequest,
     request: Request,

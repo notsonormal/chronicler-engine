@@ -3,16 +3,12 @@
 
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use super::*;
 use super::support::{
     NOTICE, StubRunner, hold_screen_loads, install_story_load_counter, release_screen_loads,
     start_current, story_load_count,
 };
 
-/// An open editor marks its entry `data-editing` and the root of the story log
-/// `data-editing-entry`.
 async fn story_log_marks_an_edit(page: &playwright_rs::Page) -> (bool, bool) {
     page.evaluate::<(), (bool, bool)>(
         "(() => [!!document.querySelector('#story-log .log-entry[data-editing]'), document.getElementById('story-log').hasAttribute('data-editing-entry')])()",
@@ -30,8 +26,6 @@ async fn narration_text(page: &playwright_rs::Page) -> String {
         .unwrap_or_default()
 }
 
-/// The fixture's first entry is the narration entry and carries the swipe
-/// controls.
 async fn enter_narration_edit(page: &playwright_rs::Page) {
     page.locator(".log-entry.narration .edit-btn")
         .await
@@ -119,7 +113,7 @@ async fn check_an_entry_in_edit_survives_loads_of_the_story_log(
     let loads = changes.loads("story-log");
     stub.story_log_handle()
         .append_narration("Narration that arrived during the edit.");
-    changes.bump(ChangeKind::STORY);
+    changes.bump();
     let loaded = wait_for_condition_async(
         Duration::from_secs(5),
         Duration::from_millis(25),
@@ -359,8 +353,8 @@ async fn check_escape_cancels_edit(page: playwright_rs::Page, stub: StubServer) 
         .fill("Modified text that Escape abandons", None)
         .await
         .unwrap();
-    // A number moved during the edit is what the log loads once the edit ends.
-    stub.changes_handle().bump(ChangeKind::STORY);
+    // The revision moved during the edit is what the log loads once the edit ends.
+    stub.changes_handle().bump();
     textarea.press("Escape", None).await.unwrap();
 
     wait_until_hidden(&page, "#edit-textarea", Duration::from_millis(500)).await;

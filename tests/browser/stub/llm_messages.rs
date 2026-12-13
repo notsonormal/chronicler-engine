@@ -4,13 +4,9 @@
 // real list holds.
 //
 // The panel loads when the revision moves. The page's timer stops in the
-// checks that move it, so each load is one the check asked for. Every assertion
-// polls the state it wants rather than sampling once, and reads the live DOM
-// rather than a Playwright element handle.
+// checks that move it, so each load is one the check asked for.
 
 use std::time::Duration;
-
-use chronicler_engine::domain::model::change::ChangeKind;
 
 use super::support::{dialog_is_open, wait_until_dialog_closed, wait_until_focused, StubRunner, NOTICE};
 use super::*;
@@ -136,7 +132,7 @@ async fn check_focused_open_control_keeps_focus_across_panel_load(
     .unwrap();
     let changes = stub.changes_handle();
     let before = changes.loads("llm-messages");
-    changes.bump(ChangeKind::LLM_MESSAGES);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(
         changes.loads("llm-messages"),

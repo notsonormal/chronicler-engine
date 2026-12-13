@@ -13,7 +13,7 @@ The browser keeps no copy of engine data. The server renders all of it, and the 
 
 ### One revision, one screen load
 
-The engine has one revision. The page asks `GET /changes`, and when the revision moves, one `GET /screen` load writes the parts of the visible tab. The page needs no table from a kind of data to the parts that show it. So a new part needs only a renderer and a place in the shell. The page converges after any change, because the load does not depend on what changed. The page polls and holds no stream, so a lost answer costs one ask.
+The engine has one revision. The page asks `GET /changes`, and when the revision moves, one `GET /screen` load writes the parts of the visible tab. So a new part needs only a renderer and a place in the shell. The page converges after any change, because the load does not depend on what changed. The page polls and holds no stream, so a lost answer costs one ask.
 
 The costs:
 

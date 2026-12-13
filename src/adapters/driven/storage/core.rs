@@ -5,7 +5,7 @@ use std::sync::Mutex;
 #[cfg(feature = "testing")]
 use std::sync::Arc;
 
-use crate::adapters::driven::storage::changes::ChangeCounters;
+use crate::adapters::driven::storage::changes::ChangeRevision;
 use crate::adapters::driven::storage::db::DbPool;
 use crate::adapters::driven::storage::transaction::TxWrite;
 use crate::domain::model::game::GameId;
@@ -15,7 +15,7 @@ use super::test_support::{TestFailureHandle, TestOverride};
 
 pub struct Storage {
     backend: Mutex<BackendKind>,
-    changes: ChangeCounters,
+    changes: ChangeRevision,
 }
 
 /// [TRIVIAL_ENUM]
@@ -70,13 +70,63 @@ pub enum StorageCall {
     UpdateWorld,
 }
 
+impl StorageCall {
+    /// A transaction bumps the revision at its own commit, and only when it wrote.
+    #[deny(clippy::wildcard_enum_match_arm)]
+    const fn writes(self) -> bool {
+        match self {
+            Self::CreateWorld
+            | Self::DeletePreset
+            | Self::DeleteWorld
+            | Self::SaveLlmMessage
+            | Self::SavePreset
+            | Self::SaveSettings
+            | Self::SeedCharacter
+            | Self::SeedGameRow
+            | Self::SeedPersona
+            | Self::SeedSettings
+            | Self::SeedWorld
+            | Self::TouchGameUpdatedAt
+            | Self::UpdateSettings
+            | Self::UpdateWorld => true,
+            Self::CountGamesUsingPreset
+            | Self::CountSavedGames
+            | Self::DocksGet
+            | Self::GetGame
+            | Self::GetLlmMessage
+            | Self::GetPersona
+            | Self::GetPreset
+            | Self::GetSettings
+            | Self::GetWorld
+            | Self::ListCharacters
+            | Self::ListGames
+            | Self::ListLatestLlmMessages
+            | Self::ListPersonas
+            | Self::ListPresets
+            | Self::ListSavedGames
+            | Self::ListWorlds
+            | Self::NewestGameOfWorld
+            | Self::NewestLlmMessageOfRole
+            | Self::StoriesActiveSwipe
+            | Self::StoriesEntries
+            | Self::StoriesHasText
+            | Self::StoriesMessages
+            | Self::StoriesMemoryEntries
+            | Self::StoriesSwipeState
+            | Self::StoriesTail
+            | Self::StoriesWindow
+            | Self::Transaction => false,
+        }
+    }
+}
+
 /// [TRIVIAL_ENUM]
 pub enum BackendKind {
     Direct(Backend),
     #[cfg(feature = "testing")]
     Test {
-        // `Box<Backend>`, not `Box<BackendKind>`: pins the replace-not-nest
-        // invariant, so at most one `Test` layer wraps one `Direct` backend.
+        // `Box<Backend>`, not `Box<BackendKind>`: pins the replace-not-nest invariant, so at
+        // most one `Test` layer wraps one `Direct` backend.
         base: Box<Backend>,
         overrides: Arc<Mutex<HashMap<StorageCall, TestOverride>>>,
         // Checked inside the unit, unlike `overrides`, which keys on the storage
@@ -113,12 +163,12 @@ impl Storage {
     pub fn new_sqlite(pool: DbPool) -> Self {
         Self {
             backend: Mutex::new(BackendKind::Direct(Backend::Sqlite { pool })),
-            changes: ChangeCounters::new(),
+            changes: ChangeRevision::new(),
         }
     }
 
-    /// Storage raises the numbers itself; the busy registry raises the busy state.
-    pub fn changes(&self) -> &ChangeCounters {
+    /// Storage bumps the revision itself; the busy registry bumps it for the busy state.
+    pub fn changes(&self) -> &ChangeRevision {
         &self.changes
     }
 
@@ -237,11 +287,10 @@ impl Storage {
                 f(base.as_mut(), WriteOverrides::Test(Arc::clone(writes)))
             }
         };
-        // Raised while the backend lock is held: a load that reads the committed data
-        // waits for the lock, so it never sees a raised number with the old data.
-        if result.is_ok() {
-            self.changes
-                .raise_engine(ChangeCounters::kinds_of_call(call));
+        // Bumped while the backend lock is held: a load that reads the committed data
+        // waits for the lock, so it never sees a new revision with the old data.
+        if result.is_ok() && call.writes() {
+            self.changes.bump();
         }
         result
     }

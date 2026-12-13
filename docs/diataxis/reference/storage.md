@@ -37,16 +37,13 @@ One `Storage::transaction` call runs one **transaction**: a group of record writ
 
 A transaction lands **whole, or not at all**. A closure that fails and a closure that panics both roll the transaction back.
 
-## Change Counters
+## Change revision
 
-`Storage` owns the change counters: a server id, made when `Storage` is built, and one number for each kind of data. A per-Game kind has one number for each Game. An engine-wide kind has one number for the engine. Every raise also raises the **revision**, one engine-wide number. So a client can tell that anything changed with one comparison. The stamp of a snapshot is `<server>:<revision>`.
+`Storage` owns the change revision: a server id, made when `Storage` is built, and one engine-wide number, the **revision**. The stamp of a snapshot is `<server>:<revision>`.
 
-The screen load reads the revision before it renders, so the screen holds at least that revision. A request answers the revision after its commit in `X-Revision`. `GET /changes` answers the snapshot for the active Game, and the dashboard screen loads when the stamp moves.
-
-- **A number rises only after its data is committed.** `Storage` raises the kinds of a `StorageCall` after the call returns `Ok`, while the backend mutex is still held. A transaction raises the kinds of its `TxWrite`s once, after the commit. A read, a failed call and a rolled-back transaction raise nothing.
-- **Two exhaustive maps give the kinds.** One maps each `StorageCall` to its kinds, and one maps each `TxWrite` to its kinds. Neither has a wildcard arm, so a new call or write does not compile until it names its kinds.
-- **The busy-state registry raises busy state through `Storage`.** It raises it when the busy value of a Game changes. It raises games when the set of Games that an Autoplay run holds changes.
-- **A Game that the server deletes or replaces loses its per-Game numbers.**
+- **The revision rises only after a write is committed.** `Storage` raises it after a `StorageCall` that writes returns `Ok`, while the backend mutex is still held. A transaction raises it once, after a commit that wrote. A read, a failed call and a rolled-back transaction leave it as it was.
+- **One exhaustive map says which `StorageCall` writes.** It has no wildcard arm, so a new call does not compile until it says whether it writes.
+- **The busy-state registry raises the revision through `Storage`.** It raises it when the busy value of any Game changes.
 
 ## Settings Persistence
 

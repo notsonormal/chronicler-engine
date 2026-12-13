@@ -7,7 +7,7 @@ use crate::application::debug::DebugStateView;
 use crate::application::errors::ApplicationError;
 use crate::application::generation::gate::{Busy, GameWriter};
 use crate::domain::model::agent::Role;
-use crate::domain::model::change::ChangeVersions;
+use crate::domain::model::change::RevisionSnapshot;
 use crate::domain::model::dock::DockRecord;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::LlmMessage;
@@ -214,8 +214,8 @@ impl GameViewQuery {
     }
 
     /// Reads memory only.
-    pub fn change_versions(&self, game: Option<GameId>) -> ChangeVersions {
-        self.storage.changes().versions(game)
+    pub fn revision_snapshot(&self) -> RevisionSnapshot {
+        self.storage.changes().snapshot()
     }
 
     pub fn is_busy(&self, game_id: GameId) -> bool {

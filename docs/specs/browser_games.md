@@ -17,13 +17,11 @@ Then no saved-game row remains
 And keyboard focus is inside the Games panel, or on the panel itself when no control is left in it
 ```
 
-#### Scenario 27.4: An open Game settings dialog keeps its typed name and focus through a load of each kind the Games panel lists
+#### Scenario 27.4: An open Game settings dialog keeps its typed name and focus through three loads
 
 ```gherkin
 Given the Games tab is open and the client opened the Game settings form of a saved Game with its Rename control, typed a name and kept focus in the Display name field
-When the number of `games` moves, and the page asks
-And the number of `worlds` moves, and the page asks
-And the number of `presets` moves, and the page asks
+When the revision moves three times, and the page asks after each move
 Then the Games panel loads once for each move
 And the dialog is open, the Game settings form is the same element, and its Display name field is the same element, with the typed name and focus
 ```
@@ -41,15 +39,13 @@ And the Games panel loads exactly once
 And the Game's row shows the new name
 ```
 
-#### Scenario 27.6: The New Game dialog keeps the player's name, World and Persona through a load
+#### Scenario 27.6: The New Game dialog keeps the player's name, World and Persona through three loads
 
 ```gherkin
 Given the Games tab is open
 And the client opened the New Game form with the New Game control
 And the client typed a Display name, and chose a World and a Persona other than the first ones
-When the number of `games` moves, and the page asks
-And the number of `worlds` moves, and the page asks
-And the number of `presets` moves, and the page asks
+When the revision moves three times, and the page asks after each move
 Then the Games panel loads once for each move
 And the dialog is open, and the Display name field, the World select and the Persona select are the same elements, and show the typed name and the chosen options
 ```

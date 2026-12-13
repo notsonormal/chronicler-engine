@@ -492,8 +492,8 @@ async fn create_games_named(page: &playwright_rs::Page, names: &[&str]) -> Vec<u
                 ]);
                 const answer = await fetch('/games', { method: 'POST', body });
                 if (!answer.ok) throw new Error(`POST /games answered ${answer.status}`);
-                const changes = await (await fetch('/changes', { cache: 'no-store' })).json();
-                ids.push(Number(changes.game));
+                const screen = await fetch('/screen?parts=header', { cache: 'no-store' });
+                ids.push(Number(screen.headers.get('X-Game')));
             }
             return ids;
         }"#,

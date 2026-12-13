@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -10,7 +10,6 @@ use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
 use crate::domain::model::agent::Kind;
-use crate::domain::model::change::{EngineKind, GameKind};
 use crate::domain::model::generation::{
     GenerationOrder, JobPlan, JobRequest, NewSwipe, PlanError, Place, StoryEnd,
 };
@@ -174,7 +173,7 @@ impl BusyRegistry {
     }
 
     /// `f` must not take the `ActiveGame` mutex: the lock order is in the doc of `ActiveGame`.
-    /// The busy state is memory only, so its change counters are raised here.
+    /// The busy state is memory only, so its change bumps the revision here.
     fn hold<T>(&self, storage: &Arc<Storage>, f: impl FnOnce(&mut Holders, &TxOpener) -> T) -> T {
         let opener = TxOpener {
             storage: Arc::clone(storage),
@@ -186,8 +185,9 @@ impl BusyRegistry {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let before = Self::busy_of_each(&busy);
         let result = f(&mut busy, &opener);
-        let after = Self::busy_of_each(&busy);
-        Self::raise_busy_changes(storage, &before, &after);
+        if Self::busy_of_each(&busy) != before {
+            storage.changes().bump();
+        }
         result
     }
 
@@ -196,29 +196,6 @@ impl BusyRegistry {
             .iter()
             .map(|(game, holder)| (*game, holder.busy()))
             .collect()
-    }
-
-    /// The Games list marks the Games that a run holds, so a change to that set raises it.
-    fn raise_busy_changes(
-        storage: &Storage,
-        before: &HashMap<GameId, Busy>,
-        after: &HashMap<GameId, Busy>,
-    ) {
-        let changes = storage.changes();
-        for game in before.keys().chain(after.keys()).collect::<HashSet<_>>() {
-            if before.get(game) != after.get(game) {
-                changes.raise_game(*game, &[GameKind::BusyState]);
-            }
-        }
-        let run_games = |held: &HashMap<GameId, Busy>| -> HashSet<GameId> {
-            held.iter()
-                .filter(|(_, busy)| busy.is_autoplay())
-                .map(|(game, _)| *game)
-                .collect()
-        };
-        if run_games(before) != run_games(after) {
-            changes.raise_engine(&[EngineKind::Games]);
-        }
     }
 }
 
@@ -613,7 +590,6 @@ impl GameWriter {
             })?;
             Ok(new_id)
         })
-        .inspect(|_| self.storage.changes().forget_game(old))
     }
 
     pub fn delete(&self, game: GameId) -> Result<(), EngineError> {
@@ -621,7 +597,6 @@ impl GameWriter {
             holders.remove(&game);
             opener.open(game, |tx| tx.delete_game())
         })
-        .inspect(|()| self.storage.changes().forget_game(game))
     }
 
     fn create_in_tx(
