@@ -6,13 +6,11 @@ use crate::adapters::driven::storage::models::llm_message::DbLlmMessage;
 use crate::domain::model::agent::Role;
 use crate::domain::model::llm_message::LlmMessage;
 
-/// How many LLM message rows a database keeps, over all Games. About four 100-Cycle
-/// Autoplay runs fit.
+/// About four 100-Cycle Autoplay runs fit.
 pub const LLM_MESSAGE_RETENTION_LIMIT: usize = 1_000;
 
-const LLM_MESSAGE_COLUMNS: &str = "id, agent_name, backend_name, model_name, system_prompt, \
-     user_prompt, raw_request_json, raw_response_json, parsed_response, error_message, \
-     created_at, game_id";
+const LLM_MESSAGE_COLUMNS: &str = "id, agent_name, backend_name, model_name, raw_request_json, \
+     raw_response_json, parsed_response, error_message, created_at, game_id";
 
 impl Storage {
     pub fn save_llm_message(&self, message: &LlmMessage) -> Result<(), EngineError> {
@@ -24,17 +22,14 @@ impl Storage {
                 // then keeps no Game instead of failing the foreign key.
                 conn.execute(
                     "INSERT INTO llm_messages
-                     (agent_name, backend_name, model_name, system_prompt, user_prompt,
-                      raw_request_json, raw_response_json, parsed_response, error_message,
-                      created_at, game_id)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
-                             (SELECT id FROM games WHERE id = ?11))",
+                     (agent_name, backend_name, model_name, raw_request_json, raw_response_json,
+                      parsed_response, error_message, created_at, game_id)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+                             (SELECT id FROM games WHERE id = ?9))",
                     rusqlite::params![
                         db_msg.agent_name,
                         db_msg.backend_name,
                         db_msg.model_name,
-                        db_msg.system_prompt,
-                        db_msg.user_prompt,
                         db_msg.raw_request_json,
                         db_msg.raw_response_json,
                         db_msg.parsed_response,
@@ -118,7 +113,6 @@ impl Storage {
         )
     }
 
-    /// The reads that take one row bound their SQL to one, so its first item is that row.
     fn read_one_llm_message(
         stmt: &mut rusqlite::Statement<'_>,
         params: impl rusqlite::Params,

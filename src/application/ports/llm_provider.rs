@@ -17,7 +17,6 @@ pub const AGENT_STORY_MEMORY: &str = Role::StoryMemory.agent_name();
 #[derive(Debug)]
 pub struct LlmCallResult {
     pub text: String,
-    /// True when the finish reason is `length`.
     pub stopped_at_limit: bool,
     pub raw_request_json: String,
     pub raw_response_json: String,
@@ -26,7 +25,6 @@ pub struct LlmCallResult {
     pub agent_name: String,
 }
 
-/// `raw_request_json` is empty when the failure came before any send.
 #[derive(Debug)]
 pub struct LlmCallFailure {
     pub error: EngineError,
@@ -58,16 +56,12 @@ impl LlmCallResult {
         .into()
     }
 
-    /// `raw_request_json` is the one record of what was sent: a new row writes
-    /// no `system_prompt` and no `user_prompt`.
     pub fn to_message(&self, game: Option<GameId>) -> LlmMessage {
         LlmMessage {
             id: 0,
             agent_name: self.agent_name.clone(),
             backend_name: self.backend_name.clone(),
             model_name: self.model_name.clone(),
-            system_prompt: String::new(),
-            user_prompt: String::new(),
             raw_request_json: self.raw_request_json.clone(),
             raw_response_json: self.raw_response_json.clone(),
             parsed_response: self.text.clone(),

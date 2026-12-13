@@ -131,10 +131,10 @@ const STEPS_AFTER_THE_BASE: &[MigrationStep] = &[
     },
 ];
 
-fn has_game_column(conn: &Connection, column: &str) -> bool {
+fn has_column(conn: &Connection, table: &str, column: &str) -> bool {
     conn.query_row(
-        "SELECT COUNT(*) FROM pragma_table_info('games') WHERE name = ?",
-        [column],
+        "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
+        [table, column],
         |row| row.get::<_, i64>(0),
     )
     .unwrap()
@@ -150,14 +150,14 @@ fn test_a_database_at_the_base_version_runs_each_later_step_once_in_order() {
     migrate_up_to(&conn, STEPS_AFTER_THE_BASE, BASE_VERSION + 1).unwrap();
 
     assert_eq!(user_version(&conn), BASE_VERSION + 1);
-    assert!(has_game_column(&conn, "step_one"));
-    assert!(!has_game_column(&conn, "step_two"));
+    assert!(has_column(&conn, "games", "step_one"));
+    assert!(!has_column(&conn, "games", "step_two"));
 
     migrate_up_to(&conn, STEPS_AFTER_THE_BASE, BASE_VERSION + 2).unwrap();
     migrate_up_to(&conn, STEPS_AFTER_THE_BASE, BASE_VERSION + 2).unwrap();
 
     assert_eq!(user_version(&conn), BASE_VERSION + 2);
-    assert!(has_game_column(&conn, "step_two"));
+    assert!(has_column(&conn, "games", "step_two"));
     assert_eq!(count_games(&conn), 1, "a step keeps the stored rows");
 }
 
@@ -168,7 +168,7 @@ fn test_a_fresh_database_gets_the_base_schema_and_then_the_later_steps() {
     migrate_up_to(&conn, STEPS_AFTER_THE_BASE, BASE_VERSION + 2).unwrap();
 
     assert_eq!(user_version(&conn), BASE_VERSION + 2);
-    assert!(has_game_column(&conn, "step_one") && has_game_column(&conn, "step_two"));
+    assert!(has_column(&conn, "games", "step_one") && has_column(&conn, "games", "step_two"));
 }
 
 #[test]
@@ -186,4 +186,41 @@ fn test_a_failing_step_rolls_back_the_whole_upgrade() {
         table_names(&conn).is_empty(),
         "the base schema rolls back with the failed step"
     );
+}
+
+#[test]
+fn test_a_v39_database_with_prompt_columns_upgrades_to_v40_and_keeps_raw_request_json() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, MIGRATION_STEPS, 39).unwrap();
+    conn.execute_batch(
+        "ALTER TABLE llm_messages ADD COLUMN system_prompt TEXT NOT NULL DEFAULT '';
+         ALTER TABLE llm_messages ADD COLUMN user_prompt TEXT NOT NULL DEFAULT '';",
+    )
+    .unwrap();
+    let payload = r#"{"messages":[{"role":"user","content":"hello"}]}"#;
+    conn.execute(
+        "INSERT INTO llm_messages
+         (agent_name, backend_name, model_name, system_prompt, user_prompt,
+          raw_request_json, raw_response_json, parsed_response, error_message,
+          created_at, game_id)
+         VALUES ('narrator', 'Mock', 'mock', 'legacy sys', 'legacy user',
+                 ?1, '{}', 'answer', NULL, '2026-01-01T00:00:00Z', NULL)",
+        [payload],
+    )
+    .unwrap();
+
+    run_migrations(&conn).unwrap();
+
+    assert_eq!(user_version(&conn), 40);
+    assert!(!has_column(&conn, "llm_messages", "system_prompt"));
+    assert!(!has_column(&conn, "llm_messages", "user_prompt"));
+    assert!(has_column(&conn, "llm_messages", "raw_request_json"));
+    let saved_payload: String = conn
+        .query_row(
+            "SELECT raw_request_json FROM llm_messages WHERE agent_name = 'narrator'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(saved_payload, payload);
 }
