@@ -22,7 +22,6 @@ async fn stash_action_area_nodes(page: &playwright_rs::Page) {
     .unwrap();
 }
 
-/// Compares node identity: a swapped-in form or status keeps its id.
 async fn action_area_nodes_unchanged(page: &playwright_rs::Page) -> (bool, bool) {
     page.evaluate::<(), (bool, bool)>(
         r#"(() => {
@@ -39,7 +38,6 @@ async fn action_area_nodes_unchanged(page: &playwright_rs::Page) -> (bool, bool)
     .unwrap()
 }
 
-/// The player can still submit the form while the primary button is disabled mid-generation.
 async fn submit_intercepted_command_direct(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         r#"(() => {

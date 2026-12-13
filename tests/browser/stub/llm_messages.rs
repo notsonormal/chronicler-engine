@@ -1,11 +1,3 @@
-// The Open control is a native button with an `hx-get` into the edit dialog, so
-// Enter and Space fire the same click a mouse uses. The stub server renders the
-// list and the record with the engine's own templates, so a row holds what the
-// real list holds.
-//
-// The panel loads when the revision moves. The page's timer stops in the
-// checks that move it, so each load is one the check asked for.
-
 use std::time::Duration;
 
 use super::support::{dialog_is_open, wait_until_dialog_closed, wait_until_focused, StubRunner, NOTICE};
@@ -15,7 +7,6 @@ const OPEN_CONTROL: &str = ".llm-message-open";
 const RECORD: &str = "#edit-dialog .llm-message-record";
 const WAIT: Duration = Duration::from_millis(2000);
 
-/// The section loads its part when it opens, so the wait is for the card the load renders.
 async fn open_llm_messages_tab(page: &playwright_rs::Page) {
     page.locator(r#"[data-tab="llm-messages"]"#)
         .await
@@ -62,8 +53,6 @@ async fn check_open_shows_the_record_in_the_dialog_from_the_keyboard(
         "the row holds no record text: {row:?}"
     );
 
-    // Tab from the LLM tab button: the first focusable in the panel is the Open
-    // control, so this proves it is keyboard-reachable, not just focusable.
     page.locator(r#"[data-tab="llm-messages"]"#)
         .await
         .press("Tab", None)
@@ -170,7 +159,6 @@ async fn check_a_new_llm_message_appears_after_a_record_was_opened_and_closed(
         wait_until_dialog_closed(&page, "Close must close the dialog").await;
     }
 
-    // The page's own timer loads the panel, with nothing paused by the opens.
     stub.llm_handle().record_message();
     let appeared = wait_for_condition_async(
         Duration::from_secs(5),
@@ -218,7 +206,6 @@ async fn check_an_open_record_stays_as_it_is_when_the_panel_loads(
     );
 }
 
-// Retention keeps 50 records, so the record of a row can be gone when Open asks for it.
 // [docs/specs/browser_llm_messages.md] SCENARIO: 35.6
 async fn check_a_missing_record_reports_in_the_notice_and_keeps_focus(
     page: playwright_rs::Page,

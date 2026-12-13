@@ -168,7 +168,6 @@ async fn check_opening_and_closing_the_connection_dialog_keeps_keyboard_focus_wh
         "Cancel must land focus on the control that opened the dialog, not on the page body"
     );
 
-    // A role change swaps nothing, so the select keeps focus.
     page.locator("#role-select-quantifier")
         .await
         .focus()

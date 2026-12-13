@@ -38,7 +38,6 @@ async fn slots_showing_outside_the_notice(page: &playwright_rs::Page) -> String 
     .await
 }
 
-/// More than one means a second report shows beside the notice.
 async fn reports_on_the_page(page: &playwright_rs::Page) -> String {
     eval_string(
         page,

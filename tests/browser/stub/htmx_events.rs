@@ -3,7 +3,6 @@ use std::time::Duration;
 use super::support::{eval_string, StubRunner};
 use super::*;
 
-/// A listener on the body records an event only when it reaches the body.
 const RECORD_EVENTS: &str = r#"() => {
     window.__events = [];
     for (const name of ['htmx:afterRequest', 'htmx:sendError', 'htmx:sendAbort', 'htmx:timeout', 'htmx:onLoadError']) {
@@ -171,8 +170,6 @@ async fn check_after_request_fires_with_status_zero_for_every_request_that_got_n
     assert_eq!(seen[0]["status"], 0, "a network error has status 0");
 }
 
-// A site handler that detaches the sender hides `htmx:sendError` from the body, although
-// the element itself still hears it.
 async fn check_a_send_error_on_a_detached_sender_misses_the_body(
     page: playwright_rs::Page,
     stub: StubServer,

@@ -326,8 +326,6 @@ async fn check_closing_the_dialog_focuses_the_opener_by_its_id_after_a_load_rewr
         .await
         .unwrap();
 
-    // Set Active leaves the card with one activate button fewer, so the load
-    // rewrites the card around the opener.
     let loads = changes.loads("prompt-presets");
     page.evaluate::<(), ()>(
         "() => { fetch('/prompt-presets/custom_ref/activate?mode=novel', { method: 'POST' }); }",

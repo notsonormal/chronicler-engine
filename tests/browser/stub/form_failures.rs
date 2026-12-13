@@ -322,12 +322,8 @@ async fn check_an_invalid_preset_delete_keeps_the_card_and_reports_in_the_notice
     );
 }
 
-// A one-line sentence is the whole report: it has no Details, so the sentence is the only
-// place that holds its end. It wraps onto more lines instead of being cut.
 const LONG_SENTENCE: &str = "The World \"Typed Name\" was not created: Invalid scenarios JSON: invalid type: map, expected a sequence at line 1 column 0, so the Scenarios field holds text that no World can read and the player must see all of this sentence to fix it.";
 
-/// Whether the sentence of the report in `place` is drawn whole: no cut at the right edge, no
-/// ellipsis, and more than one line, because the sentence is longer than the place is wide.
 async fn sentence_reads_in_full(page: &playwright_rs::Page, place: &str) -> String {
     eval_string(
         page,

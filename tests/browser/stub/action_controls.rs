@@ -112,8 +112,6 @@ async fn check_the_budget_field_carries_the_visible_label_cycles(
     );
 }
 
-/// The Send button disabled, the Action input disabled, the Send label, and the
-/// state of the action area.
 async fn read_controls(page: &playwright_rs::Page) -> (bool, bool, String, String) {
     page.evaluate::<(), (bool, bool, String, String)>(
         r#"(() => {
@@ -146,8 +144,6 @@ async fn wait_for_controls(
     );
 }
 
-/// Send looks busy and takes no click while the form that it submits has a request in
-/// flight, though the part renders it enabled.
 async fn send_takes_clicks(page: &playwright_rs::Page) -> bool {
     page.evaluate::<(), bool>(
         "() => getComputedStyle(document.getElementById('submit-btn')).pointerEvents !== 'none'",
@@ -442,7 +438,6 @@ async fn tab_order_from_the_action_input(
     reached
 }
 
-/// The ids of the action area's controls, from the left edge to the right.
 async fn visual_order_of_the_controls(page: &playwright_rs::Page) -> Vec<String> {
     page.evaluate::<(), Vec<String>>(
         r#"(() => {
@@ -490,8 +485,6 @@ async fn check_a_swap_that_throws_leaves_the_command_form_dead_and_the_screen_lo
 ) {
     let changes = stub.changes_handle();
     wait_for_screen_current(&page).await;
-    // The engine refuses the command and changes nothing, so no change moves the
-    // stamp: only the end of the failed request can ask for the load.
     page.evaluate::<(), ()>(
         r#"() => {
             window.__loadErrors = 0;
@@ -564,9 +557,7 @@ async fn check_a_swap_that_throws_leaves_the_command_form_dead_and_the_screen_lo
     );
 }
 
-/// The requests that start the pending state of the action area, each from its own
-/// control. The retry and the retrigger share one path in the client, and each has
-/// its own control.
+/// Retry and Retrigger share one path in the client, and each has its own control.
 #[derive(Clone, Copy, Debug)]
 enum PendingStarter {
     /// The Send button of the command form.
@@ -583,9 +574,8 @@ enum PendingStarter {
     NewOptions,
 }
 
-/// The starters that begin the pending state before the answer comes. The other
-/// three begin it only when the engine took the request, so a refusal leaves
-/// nothing to end.
+/// Send, PreviewSend, and AutoplayStart start pending only once the engine accepts the request, so
+/// a refusal leaves nothing to clear.
 const STARTERS_BEFORE_THE_ANSWER: [PendingStarter; 3] = [
     PendingStarter::Retry,
     PendingStarter::Retrigger,

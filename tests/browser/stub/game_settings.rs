@@ -81,8 +81,6 @@ const OPEN_NEW_GAME_FORM: &str = concat!(
 }"#
 );
 
-/// The keys of the World and the Persona that the New Game form lists second, and that
-/// `NEW_GAME_CHOICE` reads back.
 const THE_SECOND_WORLD: &str = "test";
 const THE_TEST_PERSONA: &str = "test_player";
 
@@ -92,7 +90,6 @@ const NEW_GAME_CHOICE: &str = r#"() => {
     return [world.value, persona.value];
 }"#;
 
-/// An empty answer means the form took the choice.
 pub(super) async fn open_new_game(page: &playwright_rs::Page) -> String {
     let opened = eval_string(page, OPEN_NEW_GAME_FORM).await;
     if !opened.is_empty() {
@@ -210,8 +207,6 @@ async fn check_rename_opens_the_game_settings_dialog_with_the_name_selected_and_
     assert_eq!(shown, "A typed name", "the load shows the renamed Game");
 }
 
-/// The "Saved" line of the row of that Game, as the client reads it: the text
-/// comes from the class, so the check reads the drawn label too.
 async fn read_the_saved_flag_of_row(page: &playwright_rs::Page, game: u64) -> serde_json::Value {
     page.evaluate::<(), serde_json::Value>(
         &format!(
@@ -462,7 +457,6 @@ const CHOOSE_THE_TEST_PLAYER: &str = r#"() => {
     return '';
 }"#;
 
-/// The Narrator Mode that the select shows, and the description under the select.
 pub(super) async fn read_the_narrator_mode_description(
     page: &playwright_rs::Page,
 ) -> (String, String) {
@@ -478,8 +472,6 @@ pub(super) async fn read_the_narrator_mode_description(
     .unwrap()
 }
 
-/// Makes the page choose the World that the New Game form lists second, through the change
-/// event that fills the form with that World's defaults.
 pub(super) async fn choose_the_second_world(page: &playwright_rs::Page) {
     choose_in_game_settings_form(page, "world_key", THE_SECOND_WORLD).await;
 }
