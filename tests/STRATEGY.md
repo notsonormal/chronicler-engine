@@ -15,7 +15,6 @@ outside the tier model.
 | `src/**/*_tests.rs` | **Unit** | the LLM port (`ScriptedModel`, or `MockBackend` in older files) | every module inside the program, SQLite `:memory:` `Storage` | the tests of what no spec test checks in the module beside it, and of the [exception functions](#unit-test-exceptions) ([where a test goes](#where-a-test-goes)) |
 | `tests/http/` | **HTTP E2E (tier 1)** | LLM (`ScriptedModel`, one script entry per call) | axum router, SQLite `:memory:` storage | spec scenarios, asserted on [what tier 1 reads](#what-tier-1-reads) |
 | `tests/http/autoplay/` | tier 1 | as `tests/http/` | as `tests/http/` | the Autoplay scenarios (`autoplay.md`), split into the run and the view-only Game fragments |
-| `tests/http/requires_migration/` | tier 1, quarantine | as `tests/http/` | as `tests/http/` | legacy tests that wait for a spec, untagged, with size pinned |
 | `tests/http/support/` | support for tier 1 | — | — | request builders, seeding fixtures, HTML assertions, app wiring |
 | `tests/browser/stub/` | **Stub browser (tier 2)** | the whole engine | stub server (real shell, real or canned fragments) + browser, a fresh page per test | client-side behaviour of the shipped JS |
 | `tests/browser/` | **Full-stack browser (tier 3)** | LLM | browser + engine server | the full-stack hop: a client request whose effect is server state |
@@ -175,9 +174,6 @@ panel owns live in `docs/specs/browser_dashboard.md`.
   spec is tagged from `tests/browser/`.
 - a test under `tests/http/` or `tests/browser/` has no tag and no declared
   exemption. The script lists each exemption with its reason.
-- the untagged test count in `tests/http/requires_migration/` differs from
-  its pin. When a test moves out of the quarantine, lower the pin in the same
-  change.
 
 Two stub-tier files carry no tag. `TAG_EXEMPT_FILES` lists them:
 
