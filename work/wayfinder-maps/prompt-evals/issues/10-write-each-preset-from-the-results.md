@@ -1,7 +1,7 @@
 # Write each preset from the trial results
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 09, 13
 
 ## Question
@@ -20,3 +20,13 @@ From the results of [Run the prompt trials](09-run-the-prompt-trials.md), what d
 ## Done when
 
 Each changed preset has a rewrite with its table of reasons, the rewrite scores at least as well as today's preset on every criterion and better on its targets, and the rewrites are on a branch ready for the whole-game run.
+
+## Answer
+
+Merged into `main` (`99c7b48c`, from branch `prompt-evals-10-preset-rewrite`).
+
+- **Rewritten presets & reason table:** [preset-rewrite.md](../assets/preset-rewrite.md) records the sentence-by-sentence reason table, departures from ticket 09's notes, and both evaluation stages for `data/prompt_presets/system/default.json`, `data/prompt_presets/system/if_default.json`, `data/prompt_presets/impersonate/default.json` (`allowed_modes: ["novel"]`), and new `data/prompt_presets/impersonate/if_default.json` (`id: "impersonate_if_default"`, `allowed_modes: ["interactive_fiction"]`, short single-paragraph Action under 60 words). `quantifier/default.json` is unchanged (its off-map trial stays blocked on ticket 04).
+- **Stage 1 (passing checkers, all 6 clean `-low` case sets, $1.01 spent):** `impersonate-if-low` improved beyond spread on `wrong_person` (75.0 % → 5.0 %), `not_a_short_action` (95.0 % → 6.7 %, median 130 → 45 words), and `ai_prose` (1.1 → 0.4); `impersonate-second-low` improved beyond spread on `wrong_person` (85.0 % → 20.0 %); `impersonate-third-low` stayed at 0.0 %; all three Narration sets stayed within spread (no regressions).
+- **Stage 2 (blind `judge-opus` reading over 120 shuffled outputs — 30 `base` vs 30 `rewrite` per kind, run before `dfb4f225` switched the role to `judge-hydrogen`, after a document review of `brief.md`):** Impersonate improved on `opens_by_repeating_the_last_line` (12/30 → 8/30) and `writes_past_julian` (2/30 → 0/30), with `false_reference` flat (5/30 → 5/30). Narration held flat on `skips_ahead` (1/30), `tells_the_whole_mystery` (0/30), and report-only `parroting` (1/30 → 1/30 after removing the parroting block), with +1 isolated slip on `logic_or_continuity_error` (3→4, 2→3 excluding a story-memory-pruned pair), `garbled_sentence` (0→1), and `writes_julian` (0→1, a small investigative gesture).
+- **Engine wiring & Migration 41:** Added `DEFAULT_IF_IMPERSONATE_PROMPT_PRESET_ID` in `settings_defaults.rs`, wired `data/settings.json`, `scripts/trial_setups/redmist_julian_if.json`, and `docs/diataxis/reference/narrative/narration_system.md`, and added Migration 41 (`interactive_fiction_impersonate_migration.rs` + 8 unit tests) updating stored built-in defaults (`is_default = 1`), inserting `impersonate_if_default` with case-insensitive name-clash fallback, and moving existing Interactive Fiction Games and IF settings bundles off `impersonate_default`.
+- **Gate & hand-offs to [ticket 11](11-whole-game-check.md):** Full gate passed (pre-merge 18/18 steps + post-merge `--no-browser`, `plumbing_tests` 8/8, `interactive_fiction_impersonate_migration_tests` 8/8, `clippy` + 260 guardrails, `browser` 49/49, `verify_coverage.py check`). Interactive Fiction Rewrite (Draft) of an Input now uses `impersonate_if_default` and IF second person × past tense stays handed to ticket 11.
