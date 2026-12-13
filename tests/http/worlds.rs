@@ -116,7 +116,14 @@ async fn test_world_update_unknown_posture_value_falls_back_to_default_http() {
 
 // [docs/specs/worlds.md] SCENARIO: 25.5
 #[tokio::test]
-async fn test_world_posture_autosave_returns_saved_span_http() {
+async fn test_world_posture_endpoint_patches_and_reports_per_outcome_http() {
+    assert_a_valid_posture_patch_answers_nothing_and_persists().await;
+    assert_an_invalid_posture_value_answers_an_error_and_mutates_nothing().await;
+    assert_a_posture_patch_of_an_unknown_world_names_the_key().await;
+    assert_a_posture_patch_that_the_storage_rejects_answers_500().await;
+}
+
+async fn assert_a_valid_posture_patch_answers_nothing_and_persists() {
     let (app, state) = posture_world_app();
 
     let resp = post_form_with_hx(
@@ -141,9 +148,7 @@ async fn test_world_posture_autosave_returns_saved_span_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.5
-#[tokio::test]
-async fn test_world_posture_invalid_value_returns_error_span_http() {
+async fn assert_an_invalid_posture_value_answers_an_error_and_mutates_nothing() {
     let (app, state) = posture_world_app();
 
     let resp = post_form_with_hx(
@@ -171,9 +176,7 @@ async fn test_world_posture_invalid_value_returns_error_span_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.5
-#[tokio::test]
-async fn test_world_posture_unknown_world_returns_bad_request_http() {
+async fn assert_a_posture_patch_of_an_unknown_world_names_the_key() {
     let storage = Arc::new(empty_sqlite_storage());
     let (app, _state) = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -197,9 +200,7 @@ async fn test_world_posture_unknown_world_returns_bad_request_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.5
-#[tokio::test]
-async fn test_world_posture_storage_failure_returns_500_http() {
+async fn assert_a_posture_patch_that_the_storage_rejects_answers_500() {
     let storage = Arc::new(empty_sqlite_storage().with_failure(
         StorageCall::UpdateWorld,
         TestOverride::internal("update_world posture failure"),

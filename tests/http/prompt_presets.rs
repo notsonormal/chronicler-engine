@@ -637,6 +637,11 @@ async fn test_delete_default_preset_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.37
 #[tokio::test]
 async fn test_delete_refuses_a_preset_referenced_as_a_mode_default() {
+    assert_delete_refuses_a_preset_named_by_the_system_slot().await;
+    assert_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonate_slot().await;
+}
+
+async fn assert_delete_refuses_a_preset_named_by_the_system_slot() {
     let storage = Arc::new(empty_sqlite_storage());
     storage
         .save_preset(&TestPromptPreset::system("custom_ref", "Custom Ref"))
@@ -678,9 +683,7 @@ async fn test_delete_refuses_a_preset_referenced_as_a_mode_default() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.37
-#[tokio::test]
-async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonate_slot() {
+async fn assert_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonate_slot() {
     for preset_type in [
         ModeTaggedPresetType::Quantifier,
         ModeTaggedPresetType::Impersonate,
@@ -976,9 +979,7 @@ async fn test_activate_missing_preset_returns_error() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.25
-#[tokio::test]
-async fn test_activate_refuses_preset_not_allowed_for_mode() {
+async fn assert_activating_an_if_only_preset_without_the_mode_is_refused() {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 
     let storage = Arc::new(empty_sqlite_storage());
@@ -1011,7 +1012,13 @@ async fn test_activate_refuses_preset_not_allowed_for_mode() {
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.25
 #[tokio::test]
-async fn test_activate_if_only_preset_via_if_mode_populates_if_bundle() {
+async fn test_activate_an_if_only_preset_with_the_if_mode_populates_the_if_bundle_and_without_it_is_refused()
+ {
+    assert_activating_an_if_only_preset_via_if_mode_populates_the_if_bundle().await;
+    assert_activating_an_if_only_preset_without_the_mode_is_refused().await;
+}
+
+async fn assert_activating_an_if_only_preset_via_if_mode_populates_the_if_bundle() {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 
     let storage = Arc::new(empty_sqlite_storage());

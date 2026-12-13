@@ -493,28 +493,20 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
 
 // [docs/specs/actions.md] SCENARIO: 2.5
 #[tokio::test]
-async fn test_quantifier_transport_failure_completes_action_and_keeps_characters_http() {
-    // The quantifier retries once, so a failed analysis fails twice.
-    assert_quantifier_failure_keeps_characters(Arc::new(
-        ScriptedModel::new()
-            .narration("The innkeeper glances your way.")
-            .failed(Role::Quantifier)
-            .failed(Role::Quantifier),
-    ))
-    .await;
-}
-
-// [docs/specs/actions.md] SCENARIO: 2.5
-#[tokio::test]
-async fn test_quantifier_unparseable_answer_completes_action_and_keeps_characters_http() {
-    // The quantifier retries once, so an unparseable answer is read twice.
-    assert_quantifier_failure_keeps_characters(Arc::new(
-        ScriptedModel::new()
-            .narration("The innkeeper glances your way.")
-            .after_narration("There is no room report in this answer.")
-            .after_narration("There is no room report in this answer."),
-    ))
-    .await;
+async fn test_quantifier_failure_completes_action_and_keeps_characters_http() {
+    // The quantifier retries once, so a failed analysis fails twice and an
+    // unparseable answer is read twice.
+    let failed_twice = ScriptedModel::new()
+        .narration("The innkeeper glances your way.")
+        .failed(Role::Quantifier)
+        .failed(Role::Quantifier);
+    let unparseable_twice = ScriptedModel::new()
+        .narration("The innkeeper glances your way.")
+        .after_narration("There is no room report in this answer.")
+        .after_narration("There is no room report in this answer.");
+    for model in [failed_twice, unparseable_twice] {
+        assert_quantifier_failure_keeps_characters(Arc::new(model)).await;
+    }
 }
 
 async fn assert_quantifier_failure_keeps_characters(model: Arc<ScriptedModel>) {

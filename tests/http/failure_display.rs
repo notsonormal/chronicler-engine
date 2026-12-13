@@ -689,6 +689,11 @@ async fn run_keyless_action_and_fetch_status(connection: LlmConnection) -> Strin
 // [docs/specs/failure_display.md] SCENARIO: 38.21
 #[tokio::test]
 async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line() {
+    assert_a_keyless_connection_at_a_custom_address_names_settings().await;
+    assert_a_keyless_connection_at_the_default_address_names_its_environment_variable().await;
+}
+
+async fn assert_a_keyless_connection_at_a_custom_address_names_settings() {
     let body =
         run_keyless_action_and_fetch_status(keyless_connection("keyless-go", "Keyless Go")).await;
 
@@ -707,9 +712,7 @@ async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line(
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.21
-#[tokio::test]
-async fn test_a_default_address_keyless_connection_surfaces_export_hint_in_status_display() {
+async fn assert_a_keyless_connection_at_the_default_address_names_its_environment_variable() {
     let mut env_guard = ApiKeyEnvGuard::new();
     env_guard.set("OPENCODE_GO_API_KEY", "");
     let default_url_keyless = LlmConnection {
@@ -830,7 +833,12 @@ async fn status_after_a_read_fails_behind_a_call(call: StorageCall, held: Role) 
 
 // [docs/specs/failure_display.md] SCENARIO: 38.14
 #[tokio::test]
-async fn job_read_names_record_story_and_saved_state() {
+async fn job_read_that_fails_names_its_record() {
+    assert_a_failed_read_names_the_story_the_start_state_and_the_saved_state().await;
+    assert_a_failed_read_names_the_world().await;
+}
+
+async fn assert_a_failed_read_names_the_story_the_start_state_and_the_saved_state() {
     let rows = [
         (StorageCall::StoriesEntries, Role::Narrator, "the story", 2),
         (
@@ -868,9 +876,7 @@ async fn job_read_names_record_story_and_saved_state() {
     }
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.14
-#[tokio::test]
-async fn job_read_names_record_world() {
+async fn assert_a_failed_read_names_the_world() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let (app, state, _storage) = app_with_model_and_storage(
         Arc::new(storage),

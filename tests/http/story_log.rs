@@ -515,6 +515,11 @@ fn tag_holding<'a>(markup: &'a str, marker: &str) -> &'a str {
 // [docs/specs/story_log.md] SCENARIO: 8.16
 #[tokio::test]
 async fn test_the_story_log_sends_its_requests_through_htmx_and_renders_the_edit_controls() {
+    assert_the_log_renders_the_edit_controls_and_sends_through_htmx().await;
+    assert_the_swipe_controls_send_through_htmx().await;
+}
+
+async fn assert_the_log_renders_the_edit_controls_and_sends_through_htmx() {
     let (app, _state) = app_after_an_impersonate_with_a_failed_event().await;
 
     let body = fetch_part(&app, "story-log").await;
@@ -598,9 +603,7 @@ fn assert_buttons_send_through_htmx(fragment: &str) {
     }
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.16
-#[tokio::test]
-async fn test_the_swipe_controls_of_the_story_log_send_through_htmx() {
+async fn assert_the_swipe_controls_send_through_htmx() {
     let (app, state, _storage) = app_with_script(
         ScriptedModel::new()
             .turn("You look around.")
