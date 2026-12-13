@@ -375,7 +375,7 @@ new = '''
 name = "action-saved-at-the-start"
 code = "Job::generate saves the typed Action (the old JobWriter::save_input) before the narrator call"
 config = "jobs"
-breaks = ["TurnSavedWhole"]
+breaks = ["ActionSavedWhole"]
 old = '''
   /\ IF Own(j)
        THEN job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE "call"]

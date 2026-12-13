@@ -308,14 +308,24 @@ pub fn append_narrations(
 
 /// A typed Input saved as the Job's text save would save it, with no Narration after it.
 pub fn append_typed_input(storage: &Storage, game: GameId, text: &str) {
+    append_typed_input_with_swipes(storage, game, &[text]);
+}
+
+/// A typed Input with one Swipe per text, the last one active. Before typed Inputs lost
+/// their Retry, a Retry of one added a Swipe, so older stories can hold such an Input.
+pub fn append_typed_input_with_swipes(storage: &Storage, game: GameId, texts: &[&str]) {
     let tail = storage
         .stories()
         .tail(game)
         .expect("the story reads back")
         .expect("a Game holds its story");
     let state = tail.current_state().cloned().expect("a current state");
-    let swipe = Swipe::new(text, Maker::Player, state);
-    let message = Message::new(MessageType::Input, MessageKind::TypedInput, swipe);
+    let swipes: Vec<Swipe> = texts
+        .iter()
+        .map(|text| Swipe::new(*text, Maker::Player, state.clone()))
+        .collect();
+    let active = swipes.len() - 1;
+    let message = Message::with_swipes(MessageType::Input, MessageKind::TypedInput, swipes, active);
     storage
         .transaction(game, tx_token(), |tx| {
             tx.insert_message_with_swipes(&message)

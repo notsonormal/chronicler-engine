@@ -154,7 +154,7 @@ And the story log holds that Action's Narration text
 And the raw internal message appears once, inside that response's disclosure
 ```
 
-#### Scenario 38.11: A failed save keeps its own line and saves no Narrations
+#### Scenario 38.11: A failed save keeps its own line and saves nothing of the Action
 
 ```gherkin
 Given a running Job whose Narration call is held

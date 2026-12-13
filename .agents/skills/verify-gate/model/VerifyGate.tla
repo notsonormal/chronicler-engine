@@ -328,7 +328,7 @@ YouSaveTheGameSettings(g) ==
 
 \* `JobWriter::start_generation`, then `run_step` and its `JobWriter::step` hold before
 \* the narrator call; only reads sit between these holds, and `start_generation` sets
-\* the pending turn of the job entry, which no rule reads. For the first
+\* the pending row of the job entry, which no rule reads. For the first
 \* generation of an Action, this action also covers the room check (a read) and the
 \* build of the pending Input (`PendingInput`), which writes no record: the Input is
 \* saved with the text, in `TheTextIsSaved`. `cuts` is the branch of `Job::narrate` where
@@ -742,7 +742,7 @@ OneJob ==
 \* screen.md 45.17: "Given a Job holds the Game ... Then each response status is 409".
 BusyRefusesStory == ~storyBusy
 
-\* dashboard.md 39.5: "the story log holds no Narration of the stopped Job";
+\* dashboard.md 39.5: "the story log holds no Input and no Narration of the stopped Job";
 \* reset.md 7.3: "no Input and no Narration of the Job the reset ended";
 \* dashboard.md 39.4: "the Narration, with no room on the Narration"; and its row of the
 \* writer call after the Narration: "the Narration and the room it arrived in, and no
@@ -826,10 +826,10 @@ StopLeavesIdle ==
        /\ optFail'[g] = 0]_vars
 
 \* dashboard.md 39.5: "And the story log holds no Input and no Narration of the stopped
-\* Job". dashboard.md 39.21: "And the story holds no Input "look" and no new Narration".
+\* Job". dashboard.md 39.21: "And the story log holds no Input "look" and no new Narration".
 \* A step of the Job of a typed Action changes the story only when it saves the text
 \* (the step to "analyse"), so a Job that stops or fails before that save stores nothing.
-TurnSavedWhole ==
+ActionSavedWhole ==
   [][\A j \in JobIds :
        /\ job[j].kind = "action" /\ job[j].gen = "first"
        /\ job'[j].pc # job[j].pc /\ job'[j].pc # "analyse"

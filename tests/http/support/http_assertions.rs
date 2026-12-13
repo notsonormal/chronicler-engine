@@ -61,29 +61,29 @@ pub fn assert_story_log_ends_with_message(story_log: &str, message_id: u64, msg:
     assert_eq!(last_rendered, message_id.to_string(), "{msg}: {story_log}");
 }
 
-/// The pending row of a running Job, as the story log renders it after its last entry.
+/// Parsed from the row the story log renders after its last entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PendingTurnRow {
+pub struct PendingRowHtml {
     pub kind: String,
-    /// The typed Action of the turn, when it has one.
+    /// The typed Action of the Job, when it has one.
     pub text: Option<String>,
 }
 
 /// The pending row when it comes after the last entry of the story log, and `None`
 /// otherwise.
-pub fn pending_turn_of(story_log: &str) -> Option<PendingTurnRow> {
+pub fn pending_row_of(story_log: &str) -> Option<PendingRowHtml> {
     let after_last_entry = story_log
         .rfind(r#"class="log-entry"#)
         .map_or(story_log, |start| &story_log[start..]);
-    let tag = opening_tag_of_id(after_last_entry, "pending-turn")?;
+    let tag = opening_tag_of_id(after_last_entry, "pending-row")?;
     let kind = attribute_value(&tag, "data-kind")?;
-    let row = after_last_entry.split(r#"id="pending-turn""#).nth(1)?;
+    let row = after_last_entry.split(r#"id="pending-row""#).nth(1)?;
     let text = row
-        .split(r#"<span class="pending-turn-text">"#)
+        .split(r#"<span class="pending-row-text">"#)
         .nth(1)
         .and_then(|rest| rest.split("</span>").next())
         .map(|text| visible_text(text).trim().to_string());
-    Some(PendingTurnRow { kind, text })
+    Some(PendingRowHtml { kind, text })
 }
 
 /// The words of the story memory line when it is the last element of the story log,

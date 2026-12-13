@@ -85,9 +85,9 @@ Examples:
 | Impersonate | the analysis call | Quantifying… | the Input of the Job and no Narration |
 | event Narration | the event narrator call | Generating event… | the Narration that fired the Trigger, and no event Narration |
 | event Narration | the analysis call | Quantifying… | the Input of the Job, the Narration that fired the Trigger and the event Narration, with the one-shot Trigger fired in the state of the event Narration |
-
-A typed Action is saved together with its Narration, in the one transaction of the text save, so a stop before that save leaves no Message of the Job. A stop inside a transaction is not observable: a transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
 ```
+
+The text save stores a typed Action and its Narration in one transaction. So a stop before that save leaves no Message of the Job. A stop inside a transaction is not observable. A transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
 
 #### Scenario 39.5: A stopped Job's late answer changes nothing, and the next Job saves its own text
 
@@ -172,7 +172,7 @@ The action controls are two parts of the screen. `send-control` holds Send, and 
 ```gherkin
 Given a Game with no Job and no failure line
 When the client requests GET /screen?parts=send-control,autoplay-controls
-Then the send answer holds #submit-btn with form "command-form" and the label "Send"
+Then the send answer holds #submit-btn with form "command-form" and the Send label (not "Generating…")
 And #submit-btn does not carry the disabled attribute
 And the autoplay answer holds #autoplay-btn with form "autoplay-form"
 And #autoplay-btn does not carry the disabled attribute
@@ -181,7 +181,7 @@ And neither answer holds a #stop-btn
 
 #### Scenario 39.13: While a Job runs, Send renders disabled as a generating indicator, Stop renders beside it, and Autoplay renders disabled
 
-A single Job can be stopped like an Autoplay run. Its Stop sits beside Send, so the Action input stays on screen and usable while the Job runs.
+A single Job can be stopped like an Autoplay run. Its Stop sits beside Send.
 
 ```gherkin
 Given a Game whose Job is at the narrator call of a Narration
@@ -193,7 +193,7 @@ And the autoplay answer holds no #stop-btn
 
 When the Job ends
 And the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn does not carry the disabled attribute and has the label "Send"
+Then #submit-btn does not carry the disabled attribute and has the Send label (not "Generating…")
 And #autoplay-btn does not carry the disabled attribute
 And neither answer holds a #stop-btn
 ```
@@ -238,7 +238,7 @@ And the status display answers Ready
 
 #### Scenario 39.18: While the writer before the narrator call runs, Send renders disabled with the label "Generating…"
 
-The Narration is still to come, so Send reads as it does at every other step that comes before the Narration. During the write ahead the Narration is on screen, and Send keeps its label "Send" (Scenario 46.18).
+The Narration is still to come, so Send reads as it does at every other step that comes before the Narration. During the write ahead the Narration is on screen, and Send keeps the Send label (not "Generating…") (Scenario 46.18).
 
 ```gherkin
 Given a Game whose Job is at a story memory writer call before its narrator call
@@ -248,7 +248,7 @@ And #submit-btn shows the spinning icon (.icon-spin)
 
 When the client stops the Job
 And the client requests GET /screen?parts=send-control
-Then #submit-btn does not carry the disabled attribute and has the label "Send"
+Then #submit-btn does not carry the disabled attribute and has the Send label (not "Generating…")
 ```
 
 #### Scenario 39.19: While a story memory writer call runs, the story log ends with the story memory line
@@ -259,7 +259,7 @@ The story memory line is no entry of the story log. It names no Message, and the
 Given a Game whose Job of the Action "look" is at a story memory writer call before its narrator call
 When the client requests GET /screen?parts=story-log
 Then the story log ends with .story-memory-line, which says "Writing the story memory…"
-And the row above it is the pending row #pending-turn, which shows "look"
+And the row above it is the pending row #pending-row, which shows "look"
 
 When the client stops the Job
 And the client requests GET /screen?parts=story-log
@@ -277,26 +277,26 @@ The pending row is no entry of the story log: it names no Message. The server re
 ```gherkin
 Given a Game whose Job of the Action "look" is at its narrator call
 When the client requests GET /screen?parts=story-log
-Then the story log ends with #pending-turn, with data-kind "narration", which shows "look"
+Then the story log ends with #pending-row, with data-kind "narration", which shows "look"
 And the story log holds no entry of the Action "look"
 
 When the narrator answers and the Job is at its analysis call
 And the client requests GET /screen?parts=story-log
-Then the story log holds no #pending-turn
+Then the story log holds no #pending-row
 And the story log ends with the Input "look" and its Narration
 
 Given a Game whose Job of /impersonate is at its narrator call
 When the client requests GET /screen?parts=story-log
-Then the story log ends with #pending-turn, with data-kind "impersonate", which shows no Action text
+Then the story log ends with #pending-row, with data-kind "impersonate", which shows no Action text
 
 When the client POST /status/reset-busy
 And the client requests GET /screen?parts=story-log
-Then the story log holds no #pending-turn
+Then the story log holds no #pending-row
 ```
 
-#### Scenario 39.21: A failed narrator call of an Action stores nothing of the turn
+#### Scenario 39.21: A failed narrator call of an Action stores nothing of the Action
 
-The previous scene stays as it was, so its Options stay on the dock and stay valid.
+The dock keeps the Options it offered before the Action.
 
 ```gherkin
 Given a Game whose dock offers a set of Options
@@ -304,7 +304,7 @@ And a narrator backend that fails
 When the client sends POST /action with command="look"
 And the Job ends
 Then the status display answers with the failure line
-And the story holds no Input "look" and no new Narration
+And the story log holds no Input "look" and no new Narration
 And the dock renders the same set of Options
 ```
 

@@ -196,9 +196,10 @@ export const message = (action, from, to) => {
     case "TheNarratorFails":
       return [{ failed: "the call fails", from: "L", to: J }];
     case "TheTextIsSaved": {
-      if (moved) return refused("save the text");
-      const turn = from.job[j].kind === "action" && from.job[j].gen === "first";
-      return [{ call: turn ? "save the Input and its text" : "save the text", from: J, to: "G" }];
+      const firstOfAction = from.job[j].kind === "action" && from.job[j].gen === "first";
+      const save = firstOfAction ? "save the Input and its text" : "save the text";
+      if (moved) return refused(save);
+      return [{ call: save, from: J, to: "G" }];
     }
     case "TheAnalysisStarts":
       return step("set the step", "Quantifier call");

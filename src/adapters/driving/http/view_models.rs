@@ -9,7 +9,7 @@ use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
 };
-use crate::application::generation::gate::PendingTurn;
+use crate::application::generation::gate::PendingRow;
 use crate::domain::model::agent::Kind;
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
@@ -183,23 +183,23 @@ impl From<&StoryWindowEntry> for StoryRowView {
 /// The last row of the story log while a running Job has not saved the text of its
 /// generation. The saved Messages replace it whole. Its words are placeholders.
 #[derive(Debug, Clone)]
-pub struct PendingTurnView {
+pub struct PendingRowView {
     pub kind: &'static str,
-    /// The typed Action of the turn, which the player sent and the story does not hold yet.
+    /// The typed Action of the Job, which the player sent and the story does not hold yet.
     pub text: Option<String>,
     pub placeholder: &'static str,
 }
 
-impl PendingTurnView {
-    pub fn of(turn: &PendingTurn) -> Option<Self> {
-        let (kind, placeholder) = match turn.kind? {
+impl PendingRowView {
+    pub fn of(row: &PendingRow) -> Option<Self> {
+        let (kind, placeholder) = match row.kind? {
             Kind::Narration => ("narration", "The narrator is writing…"),
             Kind::Impersonate => ("impersonate", "The narrator is writing your next Action…"),
             Kind::Event => ("event", "The narrator is writing the event…"),
         };
         Some(Self {
             kind,
-            text: turn.text.clone(),
+            text: row.text.clone(),
             placeholder,
         })
     }

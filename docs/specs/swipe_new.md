@@ -333,6 +333,19 @@ And the story log is unchanged
 And the generation status is Idle
 ```
 
+#### Scenario 22.7: An older typed Input with two Swipes keeps its Swipe controls and has no Retry
+
+A Retry of a typed Input added a Swipe before typed Inputs lost their Retry, so an older story can hold such an Input.
+
+```gherkin
+Given a game state whose last message is a typed Input with two Swipes, the second one active
+When the client requests GET /screen?parts=story-log
+Then the entry of that Input shows .swipe-controls with the counter "2 / 2"
+And Previous switches to the first Swipe
+And Next renders disabled
+And the entry shows no Retry button
+```
+
 #### Scenario 22.3: Re-impersonate retry preserves the stored inputs
 
 ```gherkin

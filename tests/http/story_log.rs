@@ -179,7 +179,6 @@ async fn test_delete_input_then_retry_fails_gracefully_http() {
     let _ = post_action(&app, "examine room").await;
     assert!(wait_settled(&state, 1000).await);
 
-    // The delete leaves an Input with no anchor narration.
     let resp = post_on_last_message(&app, "/history/delete").await;
     assert_eq!(resp.status(), StatusCode::OK);
 

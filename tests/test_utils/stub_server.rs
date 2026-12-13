@@ -46,7 +46,7 @@ use chronicler_engine::adapters::driving::http::utils::handler_helpers::{
     names_no_message, LastMessageForm,
 };
 use chronicler_engine::adapters::driving::http::utils::response::refused;
-use chronicler_engine::application::generation::gate::{AutoplayProgress, Busy, PendingTurn};
+use chronicler_engine::application::generation::gate::{AutoplayProgress, Busy, PendingRow};
 use chronicler_engine::application::games::view_query::RoleHealth;
 use chronicler_engine::domain::model::agent::{Kind, Role};
 use chronicler_engine::domain::model::llm_message::LlmMessage;
@@ -448,8 +448,8 @@ pub enum StubStatus {
     /// A Job runs at this step and has no generation pending; the status display answers
     /// the label of the step.
     Step(Step),
-    /// A Job runs this turn: the story log shows its pending row while `kind` is set.
-    Turn(PendingTurn),
+    /// A Job runs with this pending row: the story log shows it while `kind` is set.
+    Pending(PendingRow),
     /// An Autoplay run holds the Game: the cycle, the budget and the step of the
     /// run's Job, or none between two Jobs.
     Autoplay {
@@ -1583,7 +1583,7 @@ fn dispatched(state: &StubState) -> Response<Body> {
     (StatusCode::OK, "").into_response()
 }
 
-/// An accepted Action runs a Job at its narrator call, with the pending row of its turn:
+/// An accepted Action runs a Job at its narrator call, with its pending row:
 /// a typed Action shows its text, `/impersonate` shows none, and an empty Send narrates on.
 fn dispatched_action(state: &StubState, command: &str) -> Response<Body> {
     let (kind, text) = if command.starts_with("/impersonate") {
@@ -1593,7 +1593,7 @@ fn dispatched_action(state: &StubState, command: &str) -> Response<Body> {
     } else {
         (Kind::Narration, Some(command.to_string()))
     };
-    *state.status.lock().expect("stub status lock poisoned") = StubStatus::Turn(PendingTurn {
+    *state.status.lock().expect("stub status lock poisoned") = StubStatus::Pending(PendingRow {
         step: Step::Narrating,
         kind: Some(kind),
         text,
@@ -1609,17 +1609,17 @@ fn action_failure(command: &str) -> Response<Body> {
 fn busy_of(status: &StubStatus) -> Option<Busy> {
     match status.clone() {
         StubStatus::Step(step) => Some(Busy::Job(no_pending_generation(step))),
-        StubStatus::Turn(turn) => Some(Busy::Job(turn)),
+        StubStatus::Pending(row) => Some(Busy::Job(row)),
         StubStatus::Autoplay { done, budget, step } => Some(Busy::Autoplay {
             progress: AutoplayProgress { done, budget },
-            turn: step.map(no_pending_generation),
+            row: step.map(no_pending_generation),
         }),
         StubStatus::Idle | StubStatus::Error(..) => None,
     }
 }
 
-fn no_pending_generation(step: Step) -> PendingTurn {
-    PendingTurn {
+fn no_pending_generation(step: Step) -> PendingRow {
+    PendingRow {
         step,
         kind: None,
         text: None,

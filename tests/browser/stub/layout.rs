@@ -833,7 +833,6 @@ async fn check_every_edit_button_sits_at_the_right_edge_of_its_entry(
     );
 }
 
-/// The button parts are empty before the first load and after a tab change.
 async fn check_the_action_row_keeps_its_layout_while_the_button_parts_are_empty(
     page: Page,
     _stub: StubServer,

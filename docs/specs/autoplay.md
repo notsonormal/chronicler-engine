@@ -435,7 +435,7 @@ And the status display answers with no failure line
 
 #### Scenario 41.29: A failed Impersonate Job ends the run and stores nothing of its cycle
 
-An Impersonate Input that already succeeded stays, so the next run or a Continue narrates it (Scenario 41.4).
+A failed Continue Job keeps the Impersonate Input of its cycle (Scenario 41.4), and the next run narrates it (Scenario 41.2).
 
 ```gherkin
 Given a Game whose narrator call of the Impersonate Job fails

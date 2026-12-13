@@ -127,7 +127,7 @@ impl GenerationOrder {
 }
 
 /// A typed Action that its Job holds in memory until the text save stores it with its
-/// Narration, so a failed or stopped turn stores nothing.
+/// Narration, so a failed or stopped Job stores nothing of the Action.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PendingInput {
     swipe: Swipe,

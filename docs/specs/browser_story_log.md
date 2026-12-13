@@ -390,8 +390,8 @@ The pending row is no entry of the story log, like the story memory line (Scenar
 Given a story log whose content overflows its container
 And #story-log is scrolled to its bottom
 When the player sends "look at the door", and the load shows its Job
-Then #pending-turn is the last element of #story-log, below the newest .log-entry
-And #story-log is scrolled to its bottom, with #pending-turn in view
+Then #pending-row is the last element of #story-log, below the newest .log-entry
+And #story-log is scrolled to its bottom, with #pending-row in view
 And the entries are the ones it showed before
 ```
 

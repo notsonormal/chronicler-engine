@@ -40,6 +40,7 @@ The shell owns only client state:
 - the report that the notice place shows, and its source
 - the control that opened the edit dialog
 - the action-area state, and the action area's own status element `#action-status`
+- the unsaved Action of each Game
 - the Unreachable health state
 - the slash palette
 
@@ -56,17 +57,13 @@ The Game tab has six parts of the screen. They are the story log, the visual sid
 
 The action area is in one of five states: **Idle**, **Checking**, **Generating**, **Autoplay**, and **Preview**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and writes nothing into it.
 
-The send control holds Send, and Stop while a single Job runs. Send reads "Continue" while the Action input is empty, since an empty Send narrates on from the story, and "Send" once the input holds text. A stylesheet rule on the empty input picks the word, so no script writes the label. During a single Job the Action input stays usable.
+The send control holds Send, and Stop while a single Job runs. During a single Job the Action input stays usable.
 
-The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state (`data-state="autoplay"`), and Stop shows in place of the Action input, Send and the Autoplay form.
-
-The engine saves a typed Action with its Narration, so a Job that fails or stops before that save stores nothing. The action area then puts the Action back into the Action input, unless the player typed new text during the Job. It knows the Job is over when the screen shows no Job and no pending row. It gives the Action back only when the status display shows a failure line or the engine accepted the Stop of this page. The story log must also have gained no entry since the send.
-
-The page keeps the unsaved Action of each Game apart, keyed by the Game that the send named. So a switch neither drops it nor gives it back on another Game.
+The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state, and Stop shows in place of the Action input, Send and the Autoplay form.
 
 While an Autoplay run holds the Game, the Game is view-only. The controls that change the story and the Game's settings are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
 
-While a running Job has not saved its text, the pending row `#pending-turn` shows after the newest story-log entry. The server renders it from the busy state, with the typed Action and a neutral placeholder, and the saved Messages replace it whole.
+While a running Job has not saved its text, the pending row `#pending-row` shows after the newest story-log entry. The server renders it from the busy state, and the saved Messages replace it whole.
 
 During a story memory write, the status display names its step. The story memory line shows under the newest story-log entry, after the pending row.
 

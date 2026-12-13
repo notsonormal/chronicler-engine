@@ -2,7 +2,7 @@
 
 Endpoint: browser DOM.
 
-The action controls are two parts of the screen. `#send-control` holds Send, and `#autoplay-controls` holds Autoplay and Stop. The server renders their `disabled` state from the busy state of the Game, and no script writes `disabled`. The DOM order is the visual order: the Action input, Send, the cycles field, Autoplay.
+The action controls are two parts of the screen. `#send-control` holds Send, and Stop during a single Job. `#autoplay-controls` holds Autoplay, and Stop during an Autoplay run. The server renders their `disabled` state from the busy state of the Game, and no script writes `disabled`. The DOM order is the visual order. The order is the Action input, Send, the Stop of a single Job, the cycles field, Autoplay, then the Stop of an Autoplay run.
 
 The disabled state follows the busy state of the Game and the request in flight, not the view states of the action area. Two differences from the script that wrote `disabled` before stage 7 are kept:
 
@@ -903,19 +903,19 @@ And the client activates "Edit before send" of an Option and presses Enter
 Then the request carries the header X-Chronicler-Game with the id of Game 2
 ```
 
-#### Scenario 16.87: A failed turn gives the Action back to the Action input
+#### Scenario 16.87: A failed Job gives the Action back to the Action input
 
-The engine saves a typed Action with its Narration, so a turn that fails before that save stores nothing (Scenario 39.21).
+The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 39.21).
 
 ```gherkin
 Given an idle Game
 When the player sends "look at the door"
 And the Job fails before its text save, so the story log gains no entry
 Then the Action input holds "look at the door"
-And the story log holds no #pending-turn
+And the story log holds no #pending-row
 ```
 
-#### Scenario 16.88: Text typed during the Job stays after a failed turn
+#### Scenario 16.88: Text typed during the Job stays after a failed Job
 
 ```gherkin
 Given the player sent "look at the door" and its Job runs
@@ -929,9 +929,9 @@ Then the Action input still holds "open the door"
 ```gherkin
 Given an idle Game
 When the player sends "look at the door"
-Then the last row of #story-log is #pending-turn, with data-kind "narration", which shows "look at the door"
+Then the last row of #story-log is #pending-row, with data-kind "narration", which shows "look at the door"
 When the Job saves its text and ends
-Then the story log holds no #pending-turn and shows the saved Message
+Then the story log holds no #pending-row and shows the saved Message
 And the Action input stays empty
 ```
 
@@ -943,16 +943,16 @@ Then #stop-btn shows inside #send-control, beside Send
 And the Action input is visible and enabled, and the action area is in the state "generating"
 When the player presses Stop
 Then the status display answers Ready with no failure line
-And the story log holds no #pending-turn
+And the story log holds no #pending-row
 And the Action input holds "look at the door"
 And the page shows no #stop-btn
 ```
 
-#### Scenario 16.91: A failed /impersonate gives the command back
+#### Scenario 16.91: A failed /impersonate gives its Action back
 
 ```gherkin
 Given the player sent "/impersonate"
-Then #pending-turn shows with data-kind "impersonate" and no Action text
+Then #pending-row shows with data-kind "impersonate" and no Action text
 When the Job fails before its text save
 Then the Action input holds "/impersonate"
 ```
@@ -977,7 +977,7 @@ The page keeps the unsaved Action of each Game apart, so a switch neither drops 
 ```gherkin
 Given the player sent "look at the door" in Game 1 and its Job runs
 When the Job fails before its text save
-And the screen shows Game 2 with a failure line
+And the screen shows Game 2, whose status display shows a failure line
 Then the Action input stays empty
 When the screen shows Game 1 again
 Then the Action input holds "look at the door"

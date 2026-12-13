@@ -87,8 +87,7 @@ impl EntriesLand {
     }
 }
 
-/// The answer of a narrate step, with what its text save stores beside it.
-struct NarratedTurn {
+struct NarratedAnswer {
     text: String,
     memory_entries: Vec<MemoryEntry>,
     input: Option<PendingInput>,
@@ -214,7 +213,7 @@ impl Job {
     }
 
     /// The typed Action of the request stays in memory until the text save stores it with
-    /// its Narration, so a failure or a stop before that save stores nothing of the turn.
+    /// its Narration, so a failure or a stop before that save stores nothing of the Action.
     fn generate(
         &self,
         order: &GenerationOrder,
@@ -273,7 +272,7 @@ impl Job {
         &self,
         order: &GenerationOrder,
         input: Option<&str>,
-    ) -> Result<NarratedTurn, JobFailure> {
+    ) -> Result<NarratedAnswer, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let preset_type = order.generation.preset_type();
@@ -317,7 +316,7 @@ impl Job {
             call.budget,
             &reserved,
         )?;
-        Ok(NarratedTurn {
+        Ok(NarratedAnswer {
             text: narrated.text,
             memory_entries: written,
             input: pending,
@@ -524,7 +523,7 @@ impl Job {
     fn save_text(
         &self,
         order: &GenerationOrder,
-        narrated: NarratedTurn,
+        narrated: NarratedAnswer,
     ) -> Result<SavedText, JobFailure> {
         let start = self.start_state(order)?;
         let tail = self.tail()?;

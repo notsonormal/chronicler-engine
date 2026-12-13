@@ -15,7 +15,7 @@ use chronicler_engine::test_support::{
 
 use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
 use crate::support::http_assertions::{
-    assert_action_controls, defined_icons, pending_turn_of, referenced_icons, story_memory_line_of,
+    assert_action_controls, defined_icons, pending_row_of, referenced_icons, story_memory_line_of,
     ActionControls, StopShown,
 };
 use crate::support::http_fixtures::{append_typed_input, seed_offered_set, story_of};
@@ -637,7 +637,7 @@ async fn test_while_a_story_memory_writer_call_runs_the_story_log_ends_with_the_
         Some(STORY_MEMORY_LINE),
         "the story log ends with the story memory line: {log}"
     );
-    let pending = pending_turn_of(&log).expect("the line follows the pending row of the Job");
+    let pending = pending_row_of(&log).expect("the line follows the pending row of the Job");
     assert_eq!(
         pending.text.as_deref(),
         Some("look"),
@@ -693,7 +693,7 @@ async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pen
     );
 
     let log = fetch_part(&app, "story-log").await;
-    let pending = pending_turn_of(&log).expect("the story log ends with the pending row");
+    let pending = pending_row_of(&log).expect("the story log ends with the pending row");
     assert_eq!(pending.kind, "narration", "the row names its kind: {log}");
     assert_eq!(
         pending.text.as_deref(),
@@ -715,12 +715,12 @@ async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pen
     );
     let log = fetch_part(&app, "story-log").await;
     assert_eq!(
-        pending_turn_of(&log),
+        pending_row_of(&log),
         None,
         "the saved Messages replace the pending row: {log}"
     );
     assert!(
-        !log.contains("pending-turn"),
+        !log.contains("pending-row"),
         "no pending row anywhere: {log}"
     );
     let texts: Vec<String> = story_of(&state)
@@ -758,18 +758,18 @@ async fn test_a_stopped_impersonate_job_drops_its_pending_row() {
     );
 
     let log = fetch_part(&app, "story-log").await;
-    let pending = pending_turn_of(&log).expect("the story log ends with the pending row");
+    let pending = pending_row_of(&log).expect("the story log ends with the pending row");
     assert_eq!(pending.kind, "impersonate", "the row names its kind: {log}");
     assert_eq!(
         pending.text, None,
-        "an Impersonate turn shows no Action: {log}"
+        "an Impersonate Job shows no Action: {log}"
     );
 
     let stop = post_empty(&app, "/status/reset-busy").await;
     assert_eq!(response_body(stop).await, "reset", "the stop answers reset");
     let log = fetch_part(&app, "story-log").await;
     assert!(
-        !log.contains("pending-turn"),
+        !log.contains("pending-row"),
         "the stop drops the pending row: {log}"
     );
     narrator.release();
@@ -778,7 +778,7 @@ async fn test_a_stopped_impersonate_job_drops_its_pending_row() {
 
 // [docs/specs/dashboard.md] SCENARIO: 39.21
 #[tokio::test]
-async fn test_a_failed_narrator_call_of_an_action_stores_nothing_of_the_turn() {
+async fn test_a_failed_narrator_call_of_an_action_stores_nothing_of_the_action() {
     let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
     let (app, state) = TestAppBuilder::default_test()
         .model(Arc::clone(&model))
@@ -799,12 +799,12 @@ async fn test_a_failed_narrator_call_of_an_action_stores_nothing_of_the_turn() {
     assert_eq!(
         story_of(&state),
         story_before,
-        "the failed turn stores no Input and no Narration"
+        "the failed Job stores no Input and no Narration"
     );
     assert_eq!(
         fetch_part(&app, "options-dock").await,
         dock_before,
-        "the previous scene keeps its Options"
+        "the dock keeps the Options it offered before the Action"
     );
 }
 

@@ -124,9 +124,9 @@ Every write of a Job goes through `Own(j)`, the job id check of `JobWriter::hold
 | `StopLeavesIdle` | dashboard.md 39.4: "Then the stop answers "reset" And the Game is idle". dashboard.md 39.17: "And the status display answers Ready". options.md 24.5: "Then the dock renders set A". | `stop-keeps-the-run`, `idle-stop-keeps-failure-line` |
 | `StopNoFailureLine` | dashboard.md 39.4: "And the status display answers with no failure line" | `stop-keeps-failure-line` |
 | `StopClearsOptionsFailure` | options.md 24.5: "When the client POST /status/reset-busy Then the dock renders set A" | `stop-keeps-options-failure` |
-| `TurnSavedWhole` | dashboard.md 39.5: "And the story log holds no Input and no Narration of the stopped Job"; 39.21: "And the story holds no Input "look" and no new Narration" | `action-saved-at-the-start` |
+| `ActionSavedWhole` | dashboard.md 39.5: "And the story log holds no Input and no Narration of the stopped Job"; 39.21: "And the story log holds no Input "look" and no new Narration" | `action-saved-at-the-start` |
 | `SwipeClearsFailures` | swipe_switch.md 36.7: "Then the status display answers Ready And the dock renders no Options failure" | `swipe-switch-keeps-failure-line`, `swipe-switch-keeps-options-failure` |
-| `StoppedJobWritesNothing` | dashboard.md 39.5: "the story log holds no Narration of the stopped Job"; reset.md 7.3; dashboard.md 39.4: "no memory entry of the held call" | `job-writer-without-id-check`, `reset-keeps-the-holder`, `write-ahead-save-without-id-check` |
+| `StoppedJobWritesNothing` | dashboard.md 39.5: "the story log holds no Input and no Narration of the stopped Job"; reset.md 7.3; dashboard.md 39.4: "no memory entry of the held call" | `job-writer-without-id-check`, `reset-keeps-the-holder`, `write-ahead-save-without-id-check` |
 | `NextJobKeepsHolder` | dashboard.md 39.5: "the story log holds the Input and the Narration of the second Job" | `job-drop-without-id-check` |
 | `RunHoldsItsGame` | autoplay.md: "The run holds its Game from its start until it ends, also between two Jobs."; 41.17; 41.27 | `job-drop-removes-the-run`, `run-end-without-run-check` |
 | `StoppedRunStartsNoJob` | autoplay.md 41.6: "And no further Job of the run starts"; 41.26 | `accept-without-run-check` |

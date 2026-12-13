@@ -38,7 +38,7 @@ Then the story log holds exactly 3 Input entries
 And no Narration entry's text equals narration B's text
 ```
 
-#### Scenario 8.3: Retry after delete of last input does not leave state generating
+#### Scenario 8.3: Deleting the Narration leaves a typed Input that refuses a Retry
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration

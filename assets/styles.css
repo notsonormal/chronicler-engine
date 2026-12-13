@@ -439,20 +439,20 @@ body {
     color: var(--color-text-primary);
 }
 
-/* A running Job's turn before its text save. Its look stays with the design of how a
+/* The pending row of a running Job before its text save. Its look stays with the design of how a
    generation shows on the Game tab. */
-.pending-turn {
+.pending-row {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-xs);
     padding: var(--spacing-sm) 0;
 }
 
-.pending-turn-text {
+.pending-row-text {
     color: var(--color-text-primary);
 }
 
-.pending-turn-placeholder {
+.pending-row-placeholder {
     font-size: var(--font-size-small);
     font-style: italic;
     color: var(--color-text-muted);
@@ -808,7 +808,6 @@ body {
     gap: var(--spacing-sm);
 }
 
-/* The Stop of a single Job sits beside Send. */
 #send-control:has(#stop-btn) {
     width: calc(var(--action-button-width) * 2 + var(--spacing-sm));
 }

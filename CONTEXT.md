@@ -79,7 +79,7 @@ What the player submits: free text, or a slash command such as `/guide`, `/imper
 _Avoid_: Command (alone), verb
 
 **Retry**:
-Redoing the generation of the last Message as a new Swipe of it. Only a Message that the model wrote has a Retry: a Narration, an event Narration or an Impersonate Input. The player edits a typed Input instead.
+Redoing the generation of the last Message as a new Swipe of it. Only a Message that the model wrote has a Retry: a Narration, an event Narration or an Impersonate Input.
 _Avoid_: Regenerate, regen, reroll, resend
 
 **Impersonate**:
@@ -153,8 +153,8 @@ One named part of a Job that the player sees while the Job runs. The Steps are w
 _Avoid_: Phase, stage, hook
 
 **Pending row**:
-The last row of the story log while a running Job has not saved the text of its generation. The busy state holds it in memory only, and the saved Messages replace it whole. A typed Action is saved with its Narration, so a Job that fails or stops before that save stores nothing of it.
-_Avoid_: Draft message, placeholder message
+The in-flight generation of a running Job before its text is saved, held in memory by the job entry.
+_Avoid_: Pending turn, draft message, placeholder message
 
 **Write ahead**:
 The last part of a Job, which writes the memory entries of the next planned history cut before the next Job.

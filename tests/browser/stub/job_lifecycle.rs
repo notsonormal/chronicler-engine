@@ -1,6 +1,3 @@
-//! The turn of a single Job on the page: the pending row, the Stop beside Send, the
-//! Action given back after a turn that stored nothing, and the label of an empty Send.
-
 use std::time::Duration;
 
 use chronicler_engine::domain::model::state::generation_status::GenerationFailureKind;
@@ -8,7 +5,6 @@ use chronicler_engine::domain::model::state::generation_status::GenerationFailur
 use super::support::{eval_string, read_command_input, StubRunner};
 use super::*;
 
-/// Sends `command` through the Action input, as the player does with Send.
 async fn send_action(page: &playwright_rs::Page, command: &str) {
     fill_command_input(page, command).await;
     page.locator("#submit-btn").await.click(None).await.unwrap();
@@ -19,9 +15,9 @@ async fn read_pending_row(page: &playwright_rs::Page) -> Option<(String, String)
     let row: serde_json::Value = page
         .evaluate::<(), serde_json::Value>(
             r#"() => {
-                const row = document.querySelector('#story-log #pending-turn');
+                const row = document.querySelector('#story-log #pending-row');
                 if (!row) return null;
-                const text = row.querySelector('.pending-turn-text');
+                const text = row.querySelector('.pending-row-text');
                 return [row.dataset.kind || '', text ? text.textContent.trim() : ''];
             }"#,
             None,
@@ -56,7 +52,7 @@ async fn wait_for_command_input(page: &playwright_rs::Page, wanted: &str, shows:
     );
 }
 
-/// The Job of `command` ends with a failure line, and the story log gains no entry.
+/// The running Job ends with a failure line, and the story log gains no entry.
 async fn fail_the_job(page: &playwright_rs::Page, stub: &StubServer) {
     stub.status_handle().set(StubStatus::Error(
         GenerationFailureKind::Other,
@@ -84,7 +80,7 @@ async fn send_label(page: &playwright_rs::Page) -> String {
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.87
-async fn check_a_failed_turn_gives_the_action_back(page: playwright_rs::Page, stub: StubServer) {
+async fn check_a_failed_job_gives_the_action_back(page: playwright_rs::Page, stub: StubServer) {
     wait_for_screen_current(&page).await;
     send_action(&page, "look at the door").await;
     wait_for_pending_row(&page, "the Job of the Action runs").await;
@@ -95,7 +91,7 @@ async fn check_a_failed_turn_gives_the_action_back(page: playwright_rs::Page, st
     wait_for_command_input(
         &page,
         "look at the door",
-        "the failed turn stored nothing, so the Action goes back into the input",
+        "the failed Job stored nothing, so the Action goes back into the input",
     )
     .await;
     assert_eq!(
@@ -106,7 +102,7 @@ async fn check_a_failed_turn_gives_the_action_back(page: playwright_rs::Page, st
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.88
-async fn check_text_typed_during_the_job_stays_after_a_failed_turn(
+async fn check_text_typed_during_the_job_stays_after_the_job_fails(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
@@ -154,7 +150,7 @@ async fn check_the_pending_row_shows_the_action_and_the_saved_messages_replace_i
             "() => String(document.querySelector('#story-log').lastElementChild.id)"
         )
         .await,
-        "pending-turn",
+        "pending-row",
         "the pending row is the last row of the story log"
     );
 
@@ -177,7 +173,7 @@ async fn check_the_pending_row_shows_the_action_and_the_saved_messages_replace_i
     assert_eq!(
         read_command_input(&page).await,
         "",
-        "a turn that saved its text gives nothing back"
+        "a Job that saved its text gives nothing back"
     );
 }
 
@@ -226,7 +222,7 @@ async fn check_a_single_job_stop_leaves_ready_and_gives_the_action_back(
     wait_for_command_input(
         &page,
         "look at the door",
-        "the stopped turn stored nothing, so the Action goes back into the input",
+        "the stopped Job stored nothing, so the Action goes back into the input",
     )
     .await;
     assert_eq!(
@@ -251,7 +247,7 @@ async fn check_a_single_job_stop_leaves_ready_and_gives_the_action_back(
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.91
-async fn check_a_failed_impersonate_gives_the_command_back(
+async fn check_a_failed_impersonate_gives_its_action_back(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
@@ -259,14 +255,14 @@ async fn check_a_failed_impersonate_gives_the_command_back(
     send_action(&page, "/impersonate").await;
     let (kind, text) = wait_for_pending_row(&page, "the Impersonate Job runs").await;
     assert_eq!(kind, "impersonate");
-    assert_eq!(text, "", "an Impersonate turn shows no Action");
+    assert_eq!(text, "", "an Impersonate Job shows no Action");
 
     fail_the_job(&page, &stub).await;
 
     wait_for_command_input(
         &page,
         "/impersonate",
-        "the failed Impersonate stored nothing, so the command goes back into the input",
+        "the failed Impersonate stored nothing, so its Action goes back into the input",
     )
     .await;
 }
@@ -303,7 +299,6 @@ async fn check_an_empty_send_reads_continue(page: playwright_rs::Page, _stub: St
     );
 }
 
-/// Makes `game` the active Game, as another tab would, and loads the screen.
 async fn switch_to_game(page: &playwright_rs::Page, game: u64) {
     page.evaluate::<String, ()>(
         "(url) => fetch(url, { method: 'POST' }).then(() => {})",
@@ -340,24 +335,24 @@ async fn check_a_switch_to_another_game_keeps_the_action_of_its_game(
     wait_for_command_input(
         &page,
         "look at the door",
-        "the failed turn of Game 1 stored nothing, so its Action goes back on its screen",
+        "the failed Job of Game 1 stored nothing, so its Action goes back on its screen",
     )
     .await;
 }
 
 #[tokio::test]
-async fn run_turn_lifecycle_checks() {
+async fn run_job_lifecycle_checks() {
     let mut runner = StubRunner::launch().await;
     runner
         .run(
             StubActionOutcome::Pending,
-            check_a_failed_turn_gives_the_action_back,
+            check_a_failed_job_gives_the_action_back,
         )
         .await;
     runner
         .run(
             StubActionOutcome::Pending,
-            check_text_typed_during_the_job_stays_after_a_failed_turn,
+            check_text_typed_during_the_job_stays_after_the_job_fails,
         )
         .await;
     runner
@@ -375,7 +370,7 @@ async fn run_turn_lifecycle_checks() {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_a_failed_impersonate_gives_the_command_back,
+            check_a_failed_impersonate_gives_its_action_back,
         )
         .await;
     runner

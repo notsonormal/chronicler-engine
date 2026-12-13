@@ -1,5 +1,3 @@
-// The action area: the command form, its Checking/Generating state machine, the reading of the status display and the live-region announcements.
-
 // The DOM carries every action-area state except an in-flight check and a send
 // that the status display has not shown yet.
 let checkInFlight = false;
@@ -71,7 +69,7 @@ function giveBackAnUnsavedAction() {
   const game = screenRoot.dataset.game || "";
   const action = unsavedActions.get(game);
   if (!action || sendPending || statusIsGenerating() || statusIsAutoplay()) return;
-  if (!document.getElementById("story-log") || document.getElementById("pending-turn")) {
+  if (!document.getElementById("story-log") || document.getElementById("pending-row")) {
     return;
   }
   unsavedActions.delete(game);

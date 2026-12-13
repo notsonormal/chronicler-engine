@@ -59,7 +59,7 @@ function showEditForm(id) {
   if (entry) {
     const textSpan = entry.querySelector(".text");
 
-    // Edit the markdown source, not the rendered HTML, so a save round-trips the original text.
+    // The save round-trips the original markdown, so the textarea takes the raw text.
     const rawText = entry.getAttribute("data-raw-text") || "";
     editState.text = textSpan.innerHTML;
 
@@ -194,9 +194,8 @@ function storyLogShowsMemoryLine(log) {
   return !!log.querySelector(".story-memory-line");
 }
 
-// The pending row of a running Job is no `.log-entry`, like the story memory line.
-function storyLogShowsPendingTurn(log) {
-  return !!log.querySelector("#pending-turn");
+function storyLogShowsPendingRow(log) {
+  return !!log.querySelector("#pending-row");
 }
 
 function storyLogCanScroll(log) {
@@ -268,7 +267,7 @@ document.addEventListener("screen:beforemorph", function (evt) {
     atBottom: storyLogIsAtBottom(log),
     entries: storyLogEntryCount(log),
     memoryLine: storyLogShowsMemoryLine(log),
-    pendingTurn: storyLogShowsPendingTurn(log),
+    pendingRow: storyLogShowsPendingRow(log),
   };
 });
 
@@ -280,8 +279,8 @@ document.addEventListener("screen:loaded", function (evt) {
   if (editState !== null) return;
   const addsEntry = storyLogEntryCount(log) > start.entries;
   const addsMemoryLine = !start.memoryLine && storyLogShowsMemoryLine(log);
-  const addsPendingTurn = !start.pendingTurn && storyLogShowsPendingTurn(log);
-  if (start.atBottom && (addsEntry || addsMemoryLine || addsPendingTurn)) {
+  const addsPendingRow = !start.pendingRow && storyLogShowsPendingRow(log);
+  if (start.atBottom && (addsEntry || addsMemoryLine || addsPendingRow)) {
     followStoryLogBottom(log);
     return;
   }

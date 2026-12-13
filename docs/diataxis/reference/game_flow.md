@@ -46,7 +46,7 @@ Every kind of generation runs the same parts. The kind changes the inputs and sk
 flowchart TD
     Start([Request accepted]) --> Room[room check]
     Room --> Narrate[narration: the story memory writer calls, then the narrator call]
-    Narrate --> TextSave[text save: the typed Action with its Narration]
+    Narrate --> TextSave[text save: the new text, with the typed Action if any]
     TextSave --> AfterNarration[after-narration hook]
     AfterNarration --> Rules[game rules]
     Rules --> Update[state update]
@@ -60,9 +60,7 @@ flowchart TD
 
 Each part loads by id the records it uses and returns its result. Between parts only ids, texts and part results move.
 
-A typed Action is no record until the text save. The narration part reads it as the last row of the history, so its prompt is the prompt of the same Action saved. The text save stores the Input and its Narration in one transaction, and no transaction is open during a model call. A Job that fails or stops before the text save stores nothing of its turn, and the Options of the previous scene stay.
-
-While the Job runs, its job entry holds the **pending row** in memory: the `Step`, the kind of the generation and the typed Action. The story log shows it after its last entry until the text save, and the saved Messages replace it whole.
+The engine stores a typed Action only at the text save. Until then, the narration part reads the Action as the last history row. So the narrator prompt is the same as the prompt of that Action once saved.
 
 ## The State of a Game
 

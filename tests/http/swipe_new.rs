@@ -20,7 +20,8 @@ use crate::support::http_assertions::{
     assert_a_stale_message_is_refused, assert_still_thinking, status_error_message,
 };
 use crate::support::http_fixtures::{
-    break_start_room, create_game_in, room_header_of, story_of, two_scenario_data,
+    append_typed_input_with_swipes, break_start_room, create_game_in, room_header_of, story_of,
+    two_scenario_data,
 };
 use crate::support::http_requests::{
     fetch_status_label, fetch_part, assert_answers_nothing, fetch_busy_status, post_action,
@@ -1619,4 +1620,41 @@ async fn test_retry_that_names_a_message_that_is_not_the_last_is_refused_http() 
         "The last Message changed, so the Retry was not started.",
     )
     .await;
+}
+
+// [docs/specs/swipe_new.md] SCENARIO: 22.7
+#[tokio::test]
+async fn test_an_older_typed_input_with_two_swipes_keeps_its_swipe_controls_and_has_no_retry() {
+    let (app, state) = TestAppBuilder::default_test().build_with_state();
+    append_typed_input_with_swipes(
+        &state.job_deps.storage,
+        active_game_of(&state),
+        &["I walk forward.", "I run forward."],
+    );
+
+    let log = fetch_part(&app, "story-log").await;
+
+    let controls_at = log
+        .find(r#"<div class="swipe-controls">"#)
+        .unwrap_or_else(|| panic!("the Input keeps its Swipe controls: {log}"));
+    let controls = &log[controls_at..];
+    let controls = &controls[..controls.find("</div>").expect("the controls close")];
+    assert!(
+        controls.contains("2 / 2"),
+        "the counter shows the active Swipe: {controls}"
+    );
+    assert!(
+        controls.contains(r#"aria-label="Previous swipe""#) && controls.contains("/swipe/0"),
+        "Previous switches to the first Swipe: {controls}"
+    );
+    assert!(
+        controls.contains(
+            r#"<button class="action-btn swipe-btn" disabled title="Next swipe" aria-label="Next swipe">"#
+        ),
+        "Next renders disabled on the last Swipe: {controls}"
+    );
+    assert!(
+        !controls.contains("/swipe/new") && !controls.contains("Retry"),
+        "a typed Input has no Retry: {controls}"
+    );
 }

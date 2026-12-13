@@ -97,7 +97,7 @@ impl SavedText {
 
 struct JobEntry {
     id: u64,
-    turn: PendingTurn,
+    row: PendingRow,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,10 +149,10 @@ impl Holder {
 
     fn busy(&self) -> Busy {
         match self {
-            Self::Job(entry) => Busy::Job(entry.turn.clone()),
+            Self::Job(entry) => Busy::Job(entry.row.clone()),
             Self::Autoplay { progress, job, .. } => Busy::Autoplay {
                 progress: *progress,
-                turn: job.as_ref().map(|entry| entry.turn.clone()),
+                row: job.as_ref().map(|entry| entry.row.clone()),
             },
         }
     }
@@ -224,10 +224,10 @@ impl TxOpener {
     }
 }
 
-/// What a running Job is doing, held in memory only: the registry drops it with the Job
-/// entry, so a stop or the end of the Job clears it.
+/// The pending row of a running Job and its step, held in memory only: the registry drops
+/// it with the Job entry, so a stop or the end of the Job clears it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct PendingTurn {
+pub struct PendingRow {
     pub step: Step,
     /// The generation whose text the Job has not saved yet. `None` once the text save
     /// landed, and during the Options run.
@@ -236,7 +236,7 @@ pub struct PendingTurn {
     pub text: Option<String>,
 }
 
-impl PendingTurn {
+impl PendingRow {
     fn of_plan(plan: &JobPlan) -> Self {
         Self {
             step: plan.first_step(),
@@ -249,31 +249,31 @@ impl PendingTurn {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Busy {
     /// One Job holds the Game; it ends when the Job does.
-    Job(PendingTurn),
-    /// An Autoplay run holds the Game. `turn` is the turn of the run's Job, and `None`
+    Job(PendingRow),
+    /// An Autoplay run holds the Game. `row` is the pending row of the run's Job, and `None`
     /// between two Jobs of the run.
     Autoplay {
         progress: AutoplayProgress,
-        turn: Option<PendingTurn>,
+        row: Option<PendingRow>,
     },
 }
 
 impl Busy {
-    pub fn turn(&self) -> Option<&PendingTurn> {
+    pub fn row(&self) -> Option<&PendingRow> {
         match self {
-            Self::Job(turn) => Some(turn),
-            Self::Autoplay { turn, .. } => turn.as_ref(),
+            Self::Job(row) => Some(row),
+            Self::Autoplay { row, .. } => row.as_ref(),
         }
     }
 
     pub fn step(&self) -> Option<&Step> {
-        self.turn().map(|turn| &turn.step)
+        self.row().map(|row| &row.step)
     }
 
-    /// The turn whose generation has not saved its text yet: the story log shows it as
-    /// its last row until the text lands.
-    pub fn pending_turn(&self) -> Option<&PendingTurn> {
-        self.turn().filter(|turn| turn.kind.is_some())
+    /// The row of a generation that has not saved its text yet: the story log shows it
+    /// as its last row until the text lands.
+    pub fn pending_row(&self) -> Option<&PendingRow> {
+        self.row().filter(|row| row.kind.is_some())
     }
 
     pub fn is_autoplay(&self) -> bool {
@@ -375,8 +375,8 @@ impl GameWriter {
             Self::require_idle(holders, game)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let (plan, turn) = self.plan_and_start(opener, game, story, &request)?;
-            holders.insert(game, Holder::Job(JobEntry { id: job_id, turn }));
+            let (plan, row) = self.plan_and_start(opener, game, story, &request)?;
+            holders.insert(game, Holder::Job(JobEntry { id: job_id, row }));
             Ok(self.accepted(game, job_id, plan))
         })
     }
@@ -428,7 +428,7 @@ impl GameWriter {
             }
             Decision::Next(progress, request) => (progress, request),
         };
-        let (plan, turn) = match self.plan_and_start(opener, game, story, &request) {
+        let (plan, row) = match self.plan_and_start(opener, game, story, &request) {
             Ok(started) => started,
             Err(not_accepted) => return AutoplayAccept::NotAccepted(not_accepted),
         };
@@ -437,7 +437,7 @@ impl GameWriter {
             Holder::Autoplay {
                 run,
                 progress,
-                job: Some(JobEntry { id: job_id, turn }),
+                job: Some(JobEntry { id: job_id, row }),
             },
         );
         AutoplayAccept::Accepted(self.accepted(game, job_id, plan), progress)
@@ -451,16 +451,16 @@ impl GameWriter {
         game: GameId,
         story: StoryEnd,
         request: &JobRequest,
-    ) -> Result<(JobPlan, PendingTurn), NotAccepted> {
+    ) -> Result<(JobPlan, PendingRow), NotAccepted> {
         let plan = JobPlan::for_request(request, story).map_err(|plan_error| match plan_error {
             PlanError::BadRequest(line) => NotAccepted::BadRequest(line),
             PlanError::Missing(record) => self.missing(game, record, opener),
             PlanError::LastMessageChanged => NotAccepted::LastMessageChanged,
         })?;
         self.require_records(game, &plan, opener)?;
-        let turn = PendingTurn::of_plan(&plan);
+        let row = PendingRow::of_plan(&plan);
         self.accept_in_tx(game, opener)?;
-        Ok((plan, turn))
+        Ok((plan, row))
     }
 
     fn accepted(&self, game: GameId, job_id: u64, plan: JobPlan) -> AcceptedJob {
@@ -800,7 +800,7 @@ impl JobWriter {
     }
 
     /// The typed Action of the generation lands in the transaction of its text, so the
-    /// story never holds an Action without its Narration. The hold ends the pending turn
+    /// story never holds an Action without its Narration. The hold ends the pending row
     /// with the save, so the story log shows the saved Messages in its place.
     pub fn save_text(
         &self,
@@ -830,8 +830,8 @@ impl JobWriter {
                 }
                 Place::NewSwipeOnLast => self.write_new_swipe(tail, &new, opener)?,
             };
-            entry.turn.kind = None;
-            entry.turn.text = None;
+            entry.row.kind = None;
+            entry.row.text = None;
             Ok(SavedText { at })
         })
     }
@@ -882,7 +882,7 @@ impl JobWriter {
 
     pub fn step(&self, step: Step) -> Result<(), JobFailure> {
         self.hold(|entry, _opener| {
-            entry.turn.step = step;
+            entry.row.step = step;
             Ok(())
         })
     }
@@ -891,7 +891,7 @@ impl JobWriter {
     /// save.
     pub fn start_generation(&self, kind: Kind, input: Option<&str>) -> Result<(), JobFailure> {
         self.hold(|entry, _opener| {
-            entry.turn = PendingTurn {
+            entry.row = PendingRow {
                 step: kind.step(),
                 kind: Some(kind),
                 text: input.map(str::to_string),
