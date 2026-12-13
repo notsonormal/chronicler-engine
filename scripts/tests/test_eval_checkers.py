@@ -29,6 +29,7 @@ from checkers import (  # noqa: E402
     _llm_judge,
     _story_text,
     ai_prose,
+    length_in_range,
     not_a_short_action,
     opens_by_repeating_the_last_line,
     parroting,
@@ -57,6 +58,7 @@ IMPERSONATE_CRITERIA = {
     "too_often_a_question",
     "ai_prose",
 }
+LENGTH_TRIAL_CRITERIA = {"length_in_range"}
 LLM_FAULT_CRITERIA = (
     "skips_ahead",
     "logic_or_continuity_error",
@@ -108,6 +110,7 @@ def narration_item(answer, *, perspective="third", tense="past", narrator_mode="
         "input": input_text,
         "previous": previous if previous is not None else [{"kind": "narration", "text": "Carla waited."}],
         "answer": answer,
+        "request": [{"role": "system", "content": "Narrate."}],
     }
 
 
@@ -127,7 +130,7 @@ def nouls(calls_you, names):
 
 class CheckerContractTests(unittest.TestCase):
     def test_every_criterion_of_criteria_md_has_a_module_with_the_contract_fields(self):
-        for name in NARRATION_CRITERIA | IMPERSONATE_CRITERIA:
+        for name in NARRATION_CRITERIA | IMPERSONATE_CRITERIA | LENGTH_TRIAL_CRITERIA:
             module = importlib.import_module(f"checkers.{name}")
             with self.subTest(name=name):
                 self.assertEqual(module.CRITERION, name)
@@ -135,7 +138,10 @@ class CheckerContractTests(unittest.TestCase):
                 self.assertTrue(callable(module.check))
                 expected_kinds = {
                     kind
-                    for kind, names in (("narration", NARRATION_CRITERIA), ("impersonate", IMPERSONATE_CRITERIA))
+                    for kind, names in (
+                        ("narration", NARRATION_CRITERIA | LENGTH_TRIAL_CRITERIA),
+                        ("impersonate", IMPERSONATE_CRITERIA),
+                    )
                     if name in names
                 }
                 self.assertEqual(module.KINDS, expected_kinds)
@@ -506,6 +512,54 @@ class NotAShortActionTests(unittest.TestCase):
                 self.assertEqual(verdict["fault"], fault)
 
 
+def asking_for(option_name):
+    option = next(option for option in length_in_range.LENGTH_OPTIONS if option.name == option_name)
+    return [
+        {"role": "system", "content": "Narrate."},
+        {"role": "user", "content": f"<output_format>\n    {option.line}\n</output_format>"},
+    ]
+
+
+class LengthInRangeTests(unittest.TestCase):
+    def check(self, words, request):
+        item = narration_item(" ".join(["word"] * words))
+        item["request"] = request
+        return length_in_range.check(item, FakeContext())
+
+    def test_the_word_count_must_fall_in_the_range_the_request_asked_for(self):
+        cases = {
+            ("short", 149): False,
+            ("short", 150): True,
+            ("moderate", 149): True,
+            ("moderate", 150): False,
+            ("moderate", 300): False,
+            ("moderate", 301): True,
+            ("long", 300): True,
+            ("long", 301): False,
+            ("one-sentence", 50): False,
+            ("one-sentence", 51): True,
+        }
+        for (option, words), fault in cases.items():
+            with self.subTest(option=option, words=words):
+                self.assertEqual(self.check(words, asking_for(option))["fault"], fault)
+
+    def test_flexible_and_a_request_without_an_option_line_are_not_applicable(self):
+        for request in (
+            asking_for("flexible"),
+            [{"role": "system", "content": "Response Length:\n    flexible."}],
+        ):
+            with self.subTest(request=request[-1]["content"][:40]):
+                verdict = self.check(10, request)
+                self.assertIsNone(verdict["fault"])
+                self.assertEqual(verdict["invalid"], scoring.NOT_APPLICABLE)
+
+    def test_the_option_texts_are_the_ones_criteria_md_agreed(self):
+        criteria = (EVAL.parents[1] / "work/wayfinder-maps/prompt-evals/assets/criteria.md").read_text(encoding="utf-8")
+        for option in length_in_range.LENGTH_OPTIONS:
+            with self.subTest(option=option.name):
+                self.assertIn(option.text, criteria)
+
+
 class QuestionRateTests(unittest.TestCase):
     def test_the_score_is_the_share_of_inputs_that_end_on_a_question(self):
         item = {"kind": "impersonate", "answers": ['"Why?"', "He left.", '"Who?" he asked.', "He sat."]}
@@ -578,7 +632,7 @@ class RealCheckerPackageTests(unittest.TestCase):
     def test_the_checker_package_loads_and_every_module_keeps_the_contract(self):
         loaded = scoring.load_checkers()
 
-        self.assertEqual({checker.criterion for checker in loaded}, NARRATION_CRITERIA | IMPERSONATE_CRITERIA)
+        self.assertEqual({checker.criterion for checker in loaded}, NARRATION_CRITERIA | IMPERSONATE_CRITERIA | LENGTH_TRIAL_CRITERIA)
 
     def test_every_checker_scores_a_trial_through_the_trial_context(self):
         directory = tempfile.TemporaryDirectory()
