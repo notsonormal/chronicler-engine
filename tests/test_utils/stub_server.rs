@@ -447,10 +447,9 @@ pub enum StubStatus {
     /// The engine is idle; the status display answers Ready.
     #[default]
     Idle,
-    /// A Job runs at this step and has no generation pending; the status display answers
-    /// the label of the step.
+    /// A Job runs at this step with no pending row.
     Step(Step),
-    /// A Job runs with this pending row: the story log shows it while `kind` is set.
+    /// A Job runs with a pending row shown in the story log.
     Pending(PendingRow),
     /// An Autoplay run holds the Game: the cycle, the budget and the step of the
     /// run's Job, or none between two Jobs.

@@ -98,7 +98,6 @@ async fn test_while_a_plain_job_runs_the_story_log_renders_its_controls_enabled(
             .turn(SECOND_NARRATION),
     );
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
-    // A saved Action gives the story log a last entry past the opening, with its Delete.
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "the first Job settles");
     let hold = model.hold(Role::Narrator);

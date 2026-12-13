@@ -439,8 +439,6 @@ body {
     color: var(--color-text-primary);
 }
 
-/* The pending row of a running Job before its text save. Its look stays with the design of how a
-   generation shows on the Game tab. */
 .pending-row {
     display: flex;
     flex-direction: column;
@@ -786,7 +784,6 @@ body {
     display: none;
 }
 
-/* An empty Send narrates on from the story, so its label says "Continue". */
 .action-area:has(#command-input:placeholder-shown) #submit-btn .send-label-send,
 .action-area:not(:has(#command-input:placeholder-shown)) #submit-btn .send-label-continue {
     display: none;
@@ -867,8 +864,6 @@ body {
     overflow: hidden;
 }
 
-/* The input is gone during an Autoplay run, so the status can take the free space and
-   hold "Autoplay: cycle 28/100 Generating narration…" on one line. */
 .action-area[data-state="autoplay"] #status-display,
 .action-area[data-state="autoplay"] #action-status {
     flex: 1 1 auto;

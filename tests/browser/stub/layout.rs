@@ -313,7 +313,6 @@ async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
             for (const rect of text.getClientRects()) tops.add(Math.round(rect.top));
         }
         const lines = tops.size;
-        // The Stop of a single Job takes its own width beside Send, with the gap of the part.
         const stop = document.querySelector('#send-control #stop-btn');
         const stopWidth = stop
             ? stop.getBoundingClientRect().width

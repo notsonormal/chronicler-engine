@@ -411,8 +411,6 @@ async fn check_first_load_swap_lands_at_the_logs_bottom(
     );
 }
 
-/// A row at the end of the story log that is no `.log-entry`: the story memory line or
-/// the pending row.
 const END_ROW_PROBE: &str = r#"((selector) => {
     const log = document.getElementById('story-log');
     const line = log.querySelector(selector);
@@ -514,8 +512,6 @@ async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
     );
 }
 
-// The pending row arrives in the load that shows the accepted send, and it adds no
-// entry, so the follow of a new entry alone would leave it below the fold.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.35
 async fn check_load_that_adds_the_pending_row_follows_the_bottom(
     page: playwright_rs::Page,

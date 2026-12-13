@@ -126,8 +126,6 @@ impl GenerationOrder {
     }
 }
 
-/// A typed Input that its Job holds in memory until the text save stores it with its
-/// Narration, so a failed or stopped Job stores nothing of it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PendingInput {
     swipe: Swipe,
@@ -148,7 +146,6 @@ impl PendingInput {
         )
     }
 
-    /// An id after the last Message stands for the id that the save gives.
     pub fn story_row(&self, id: u64) -> StoryRow {
         StoryRow::typed_input(id, self.swipe.text.clone())
     }
@@ -165,9 +162,7 @@ pub enum JobRequest {
     Impersonate(Option<String>),
     /// `/options`: the Options run alone.
     Options,
-    /// A Retry of the last Message, of the kind the last Message holds. Only a Message
-    /// that the model wrote has a Retry. The id is the Message that the player's page
-    /// showed as the last one.
+    /// A Retry of the last model-written Message; the id is the last Message shown on the page.
     Retry(u64),
     /// A Retrigger of the Trigger the last Message holds. The id is the Message that
     /// the player's page showed as the last one.

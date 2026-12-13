@@ -13,7 +13,6 @@ async fn send_action(page: &playwright_rs::Page, command: &str) {
     page.locator("#submit-btn").await.click(None).await.unwrap();
 }
 
-/// The pending row of the story log: its kind and the Action it shows, or `None`.
 async fn read_pending_row(page: &playwright_rs::Page) -> Option<(String, String)> {
     let row: serde_json::Value = page
         .evaluate::<(), serde_json::Value>(
@@ -55,7 +54,6 @@ async fn wait_for_command_input(page: &playwright_rs::Page, wanted: &str, shows:
     );
 }
 
-/// The running Job ends with a failure line, and the story log gains no entry.
 async fn fail_the_job(page: &playwright_rs::Page, stub: &StubServer) {
     stub.status_handle().set(StubStatus::Error(
         GenerationFailureKind::Other,
@@ -268,7 +266,6 @@ async fn check_a_screen_load_before_the_stop_answers_keeps_the_action(
     )
     .await;
     assert!(held, "the page holds the Stop request");
-    // The engine has ended the Job, and the answer of the Stop has not come back yet.
     stub.status_handle().set(StubStatus::Idle);
     load_screen_now(&page).await;
     wait_for_status_ready(&page).await;

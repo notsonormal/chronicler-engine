@@ -207,8 +207,6 @@ impl Job {
         self.end(failure)
     }
 
-    /// The typed Input of the request stays in memory until the text save stores it with
-    /// its Narration, so a failure or a stop before that save stores nothing of it.
     fn generate(
         &self,
         order: &GenerationOrder,
@@ -262,7 +260,7 @@ impl Job {
     }
 
     /// Rule 7 keeps the story memory writer inside this step, and one reserved cut serves
-    /// the writer and the narrator. The typed Input is the last history row, as if saved.
+    /// both the writer and the narrator.
     fn narrate(
         &self,
         order: &GenerationOrder,

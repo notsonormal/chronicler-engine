@@ -27,7 +27,6 @@ pub enum MessageKind {
 }
 
 impl MessageKind {
-    /// Only a Message that the model wrote has a Retry: the player edits a typed Input.
     pub fn has_retry(&self) -> bool {
         !matches!(self, Self::TypedInput)
     }
@@ -50,8 +49,6 @@ pub struct StoryRow {
 }
 
 impl StoryRow {
-    /// A typed Input that the story does not hold yet. The prompt reads a history row by
-    /// its place, its text and its type only, so the id may stand for one to come.
     pub fn typed_input(id: u64, text: String) -> Self {
         Self {
             id,

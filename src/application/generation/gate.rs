@@ -224,20 +224,15 @@ impl TxOpener {
     }
 }
 
-/// The in-flight generation of a running Job before its text is saved.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PendingRow {
     pub kind: Kind,
-    /// The typed Input of the generation: the one text known before the model answers.
     pub text: Option<String>,
 }
 
-/// What a running Job is doing, held in memory only: the registry drops it with the Job
-/// entry, so a stop or the end of the Job clears it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct JobProgress {
     pub step: Step,
-    /// `None` once the text save landed, and during the Options run.
     pub pending: Option<PendingRow>,
 }
 
@@ -257,8 +252,7 @@ impl JobProgress {
 pub enum Busy {
     /// One Job holds the Game; it ends when the Job does.
     Job(JobProgress),
-    /// An Autoplay run holds the Game. `job` is the progress of the run's Job, and `None`
-    /// between two Jobs of the run.
+    /// An Autoplay run holds the Game, with the progress of its current Job if one is running.
     Autoplay {
         progress: AutoplayProgress,
         job: Option<JobProgress>,
@@ -277,7 +271,6 @@ impl Busy {
         self.job().map(|job| &job.step)
     }
 
-    /// The story log shows the pending row as its last row until the text lands.
     pub fn pending_row(&self) -> Option<&PendingRow> {
         self.job().and_then(|job| job.pending.as_ref())
     }
@@ -814,9 +807,6 @@ impl JobWriter {
             .map_err(|error| GenerationFailure::save_failed(&error).into())
     }
 
-    /// The typed Input of the generation lands in the transaction of its text, so the
-    /// story never holds a typed Input without its Narration. The hold ends the pending
-    /// row with the save, so the story log shows the saved Messages in its place.
     pub fn save_text(
         &self,
         order: &GenerationOrder,
@@ -963,12 +953,9 @@ impl JobWriter {
     }
 }
 
-/// The answer of a narrator call, with what lands in the transaction of its text.
 pub struct NarratedText {
     pub text: String,
-    /// The typed Input of the generation, saved as the Message before the new text.
     pub input: Option<PendingInput>,
-    /// The entries of the story memory writer before the narrator call.
     pub memory_entries: Vec<MemoryEntry>,
 }
 

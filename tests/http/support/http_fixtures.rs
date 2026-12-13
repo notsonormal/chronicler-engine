@@ -306,13 +306,10 @@ pub fn append_narrations(
         .expect("the seeded story should persist");
 }
 
-/// A typed Input saved as the Job's text save would save it, with no Narration after it.
 pub fn append_typed_input(storage: &Storage, game: GameId, text: &str) {
     append_typed_input_with_swipes(storage, game, &[text]);
 }
 
-/// A typed Input with one Swipe per text, the last one active. Before typed Inputs lost
-/// their Retry, a Retry of one added a Swipe, so older stories can hold such an Input.
 pub fn append_typed_input_with_swipes(storage: &Storage, game: GameId, texts: &[&str]) {
     let tail = storage
         .stories()

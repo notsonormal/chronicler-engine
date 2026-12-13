@@ -27,11 +27,6 @@ function endPending() {
   giveBackAnUnsavedAction();
 }
 
-// The Action of the last accepted send of each Game, with the last entry of its story
-// log at the send. The engine saves a typed Action with its Narration, so a Job that
-// fails or stops before that save stores nothing, and the Action goes back into the
-// input. The key is the Game the request named, so a switch to another Game neither
-// drops a running Game's Action nor gives it back on the wrong Game.
 const unsavedActions = new Map();
 
 function lastStoryEntryId() {
@@ -46,9 +41,6 @@ function gameOfRequest(event) {
   return (headers && headers[GAME_HEADER]) || screenRoot.dataset.game || "";
 }
 
-// The last entry is read from the screen, so a send whose draft names a Game that the
-// screen no longer shows is not remembered: the page cannot tell later whether its
-// story gained an entry.
 function rememberUnsavedAction(event, text) {
   const game = gameOfRequest(event);
   if (game !== (screenRoot.dataset.game || "")) return;
@@ -60,8 +52,7 @@ function rememberUnsavedAction(event, text) {
   });
 }
 
-// A screen load can show the stopped Game idle before the Stop answers, so the Action
-// waits for the answer of its Stop.
+// A screen poll can show idle before the Stop response arrives, so hold the entry until it settles.
 function onStopBeforeRequest(event) {
   const action = unsavedActions.get(gameOfRequest(event));
   if (action) action.stopInFlight = true;
@@ -75,10 +66,6 @@ function onStopAfterRequest(event) {
   giveBackAnUnsavedAction();
 }
 
-// The Job is over once the screen of its Game shows no Job and no pending row. Only a
-// failure or a stop gives the Action back, and only when the story gained no entry: a
-// stop after the text save keeps the saved Action, and `/options` saves no Message when
-// it succeeds. New text that the player typed during the Job stays.
 function giveBackAnUnsavedAction() {
   const game = screenRoot.dataset.game || "";
   const action = unsavedActions.get(game);

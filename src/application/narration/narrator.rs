@@ -83,8 +83,6 @@ impl NarrationLoad {
         Cast::new(&self.persona.sheet.name, &self.all_characters)
     }
 
-    /// The history of a call that narrates an Input the story does not hold yet: that
-    /// Input is its last row, after every saved Message.
     pub fn history_with_input(&self, input: Option<&StoryRow>) -> Cow<'_, [StoryRow]> {
         match input {
             Some(row) => Cow::Owned([self.history.as_slice(), std::slice::from_ref(row)].concat()),
@@ -92,8 +90,7 @@ impl NarrationLoad {
         }
     }
 
-    /// An Input that the story does not hold yet is the last entry of its plan: only the
-    /// saved Messages and their sizes go to the writer, so no writer prompt holds it.
+    /// Truncate to saved messages so an in-memory pending Input never enters the story memory writer.
     pub fn saved_leaving_calls(
         &self,
         reserved: &ReservedCut,

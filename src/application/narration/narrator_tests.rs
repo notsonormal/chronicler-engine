@@ -245,9 +245,6 @@ fn test_each_generation_makes_its_user_message_and_flags() {
     }
 }
 
-/// dashboard.md 39.22 at the narrator: the Job of an Action narrates with the typed
-/// Input in memory as the last history row. The prompt must be the bytes of the same
-/// Action read back from the story, with the same `input`.
 #[test]
 fn test_a_pending_typed_input_gives_the_prompt_of_the_same_input_saved() {
     let fixture = Fixture::new();
