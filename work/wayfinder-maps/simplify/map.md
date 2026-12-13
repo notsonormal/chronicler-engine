@@ -24,7 +24,8 @@ Cut dead weight, unused layers, and piled-on scaffolding out of Chronicler Engin
 
 ## Not yet specified
 
-- Further cuts from the December 2026 review — add as tickets only when decided. (Swipe state Character-ID bloat already lives in [Characters and Personas in the dashboard](../character-and-persona-editor/map.md).)
+- Further cuts from the December 2026 review now live in open tickets [12](issues/12-task-fix-narrator-max-tokens-and-boot-bugs.md) through [16](issues/16-task-keyless-settings-ux-and-test-images-polish.md).
+- Several December 2026 review items stay owned by other maps. Swipe state Character IDs live in [character-and-persona-editor](../character-and-persona-editor/map.md). Off-map Rooms and preset text deduplication live in [prompt-evals](../prompt-evals/map.md). Remaining model-call and recorder cuts stay in [uncomplect-audit](../uncomplect-audit/map.md). Streaming narration stays open in [issue 30](../../issues/pending/30-feature-stream-the-narration-to-the-screen.md).
 
 ## Out of scope
 
