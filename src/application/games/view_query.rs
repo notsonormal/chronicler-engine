@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::application::debug::DebugStateView;
 use crate::application::errors::ApplicationError;
-use crate::application::generation::gate::{Busy, GameWriter};
+use crate::application::generation::gate::{Busy, BusySnapshot, GameWriter};
 use crate::domain::model::agent::Role;
 use crate::domain::model::change::RevisionSnapshot;
 use crate::domain::model::dock::DockRecord;
@@ -28,15 +28,12 @@ pub struct RoleHealth {
     pub last_error: Option<String>,
 }
 
-/// What the Rewrite panel shows for one Message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RewritePanel {
-    /// The text of the active Swipe of the Message.
     pub current_text: String,
     pub chat: RewriteChat,
-    /// A Draft Job runs for the last request of this chat.
+    /// A Draft Job is running for this Message (only possible when it is the last Message).
     pub writing: bool,
-    /// A Job or an Autoplay run holds the Game, so the panel offers no control.
     pub busy: bool,
 }
 
@@ -83,8 +80,6 @@ impl GameViewQuery {
         Ok((room.name.clone(), image_path))
     }
 
-    /// Every Message of a valid Game holds an active Swipe state, so its absence is a
-    /// broken record.
     fn current_state(&self, game_id: GameId) -> Result<SwipeState, ApplicationError> {
         self.storage
             .stories()
@@ -220,21 +215,17 @@ impl GameViewQuery {
         })
     }
 
-    /// Oldest first, with the stored inputs of inactive Swipes, which no production read returns.
     #[cfg(feature = "testing")]
     pub fn story_messages(&self, game_id: GameId) -> Result<Vec<Message>, ApplicationError> {
         self.storage.stories().messages(game_id).map_err(Into::into)
     }
 
-    /// `None` when the story of the Game does not hold the Message: it is gone, with its
-    /// chat. The busy state is read first, so a Draft that lands between the two reads
-    /// shows with the pending line until the next load.
-    pub fn rewrite_panel(
+    pub fn rewrite_panel_with_busy(
         &self,
         game_id: GameId,
         message: u64,
+        busy: Option<&Busy>,
     ) -> Result<Option<RewritePanel>, ApplicationError> {
-        let busy = self.writer.busy(game_id);
         let Some(read) = self.storage.rewrite().message_chat(game_id, message)? else {
             return Ok(None);
         };
@@ -246,6 +237,16 @@ impl GameViewQuery {
         }))
     }
 
+    #[cfg(feature = "testing")]
+    pub fn rewrite_panel(
+        &self,
+        game_id: GameId,
+        message: u64,
+    ) -> Result<Option<RewritePanel>, ApplicationError> {
+        let busy = self.writer.busy(game_id);
+        self.rewrite_panel_with_busy(game_id, message, busy.as_ref())
+    }
+
     pub fn dock(&self, game_id: GameId) -> Result<DockRecord, ApplicationError> {
         Ok(self.storage.docks().get(game_id)?.unwrap_or_default())
     }
@@ -254,32 +255,26 @@ impl GameViewQuery {
         if let Some(busy) = self.writer.busy(game_id) {
             return Ok(Status::Busy(busy));
         }
-        Ok(
-            match self
-                .storage
-                .get_game(game_id.0)?
-                .and_then(|game| game.failure)
-            {
-                Some(failure) => Status::Failed(failure),
-                None => Status::Idle,
-            },
-        )
+        let failure = self
+            .storage
+            .get_game(game_id.0)?
+            .and_then(|game| game.failure);
+        Ok(match failure {
+            Some(failure) => Status::Failed(failure),
+            None => Status::Idle,
+        })
     }
 
     pub fn revision_snapshot(&self) -> RevisionSnapshot {
         self.storage.changes().snapshot()
     }
 
-    pub fn is_busy(&self, game_id: GameId) -> bool {
-        self.writer.busy(game_id).is_some()
-    }
-
     pub fn busy(&self, game_id: GameId) -> Option<Busy> {
         self.writer.busy(game_id)
     }
 
-    pub fn autoplay_holds(&self, game_id: GameId) -> bool {
-        self.busy(game_id).is_some_and(|busy| busy.is_autoplay())
+    pub fn busy_snapshot(&self) -> BusySnapshot {
+        self.writer.busy_snapshot()
     }
 
     pub fn list_latest_llm_messages(

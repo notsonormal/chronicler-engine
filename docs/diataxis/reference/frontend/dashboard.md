@@ -64,7 +64,7 @@ During a story memory write, the status display names its step, and the story me
 
 ## The Screen
 
-The screen is the header, the failure banner and the parts of the visible tab. Each part is an element with `data-part`. The server holds one renderer for each part name. `GET /screen?parts=<names>` answers one fragment for each name, with the headers `X-Revision` and `X-Game`.
+The screen is the header, the failure banner and the parts of the visible tab. Each part is an element with `data-part`. The server holds one renderer for each part name. The server reads the revision, the active Game, and the busy state once before rendering. `GET /screen?parts=<names>` answers one fragment for each name, with the headers `X-Revision` and `X-Game`.
 
 | Section | Parts |
 |---|---|

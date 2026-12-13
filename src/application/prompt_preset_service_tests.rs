@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use crate::application::errors::ApplicationError;
 use crate::application::prompt_preset_service::PromptPresetService;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 
@@ -51,7 +50,10 @@ fn test_save_preset_refuses_an_engine_key_in_the_custom_parameters_and_names_it(
 
     let error = service.save_preset(&preset).unwrap_err();
 
-    assert!(matches!(error, ApplicationError::Validation(_)));
+    assert!(matches!(
+        error,
+        crate::application::errors::ApplicationError::Refused(_)
+    ));
     assert!(error.to_string().contains("`stream`"), "{error}");
     assert!(storage.get_preset("bad").unwrap().is_none());
 }

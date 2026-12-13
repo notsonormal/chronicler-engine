@@ -13,8 +13,7 @@ use crate::application::errors::ApplicationError;
 use crate::domain::model::game::GameId;
 use crate::error::InternalError;
 
-/// One read of the active Game per request, so a switch or a create on another request
-/// cannot move this request to another Game between the Game header check and `CurrentGame`.
+/// Cached per request so a concurrent switch cannot change the Game between `refuse_stale_game` and `CurrentGame`.
 #[derive(Clone, Copy)]
 pub struct ActiveGameOfRequest(Option<GameId>);
 
@@ -24,7 +23,6 @@ impl ActiveGameOfRequest {
     }
 }
 
-/// The read goes through `GameCatalogue`, so `ActiveGame::get` keeps exactly one caller.
 pub async fn read_active_game_once(
     State(state): State<AppState>,
     mut request: Request,
@@ -35,9 +33,6 @@ pub async fn read_active_game_once(
     next.run(request).await
 }
 
-// The manual future signatures below are `async_trait`'s desugaring for
-// `FromRequestParts::from_request_parts`, which axum declares through that
-// macro; an `async fn` impl does not match it.
 impl<S: Send + Sync> FromRequestParts<S> for ActiveGameOfRequest {
     type Rejection = ApplicationError;
 
@@ -84,7 +79,7 @@ impl FromRequestParts<AppState> for CurrentGame {
                 .await?
                 .game()
                 .map(CurrentGame)
-                .ok_or_else(|| ApplicationError::validation("No active game"))
+                .ok_or_else(|| ApplicationError::invalid("No active game"))
         })
     }
 }

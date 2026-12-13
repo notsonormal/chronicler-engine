@@ -1,15 +1,11 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
-//! Connection test service — one short provider call that records nothing.
-//!
-//! The test must not pass through `LlmCallRecorder`, which persists every
-//! attempt: a row would move the role's health and the failure banner, and a
-//! short probe can pass where a real call fails. The provider is built from
-//! the LlmConnection instead, so the call leaves no LLM message.
+//! Probes a connection directly via `ProviderFactory` rather than `LlmCallRecorder`,
+//! so test calls do not persist LLM messages or alter `role_health` and the failure banner.
 
 use std::sync::Arc;
 use std::time::Instant;
 
-use crate::application::errors::ApplicationError;
+use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::ports::llm_provider::{LlmCallFailure, LlmProvider};
 use crate::application::settings_service::SettingsService;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -19,8 +15,6 @@ use crate::error::{EngineError, LlmFailure};
 
 pub type ProviderFactory = Arc<dyn Fn(&LlmConnection) -> Arc<dyn LlmProvider> + Send + Sync>;
 
-/// The test's agent label. It is not a role, so the call never lands in
-/// `role_health`, which is keyed by the real agent names.
 const TEST_AGENT_NAME: &str = "connection_test";
 const TEST_SYSTEM_PROMPT: &str = "You are a connectivity probe. Answer with one short word.";
 const TEST_USER_PROMPT: &str = "Reply with one short word to confirm you are reachable.";
@@ -54,7 +48,7 @@ impl ConnectionTestService {
         let settings = self.settings_service.get_settings()?;
         let connection = settings
             .find_connection(connection_id)
-            .ok_or_else(|| ApplicationError::validation("Connection not found"))?
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Connection))?
             .clone();
         self.test_connection(&connection)
     }
@@ -75,8 +69,7 @@ impl ConnectionTestService {
             },
         ) {
             Ok(result) => (result.backend_name, result.model_name),
-            // The probe's budget is tiny, so a reasoning model can spend it all before
-            // answering. The provider still answered, which is all the test checks.
+            // Reasoning models can spend `TEST_MAX_TOKENS` before emitting content, which still proves reachability.
             Err(LlmCallFailure {
                 error: EngineError::Llm(LlmFailure::TokenBudgetSpent { .. }),
                 ..
