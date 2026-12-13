@@ -265,9 +265,7 @@ async fn check_a_saved_text_check_change_shows_the_saved_line(
     select_option_and_await_saved(&page, "#check_mode", "spell", "text-check-status").await;
 }
 
-#[tokio::test]
-async fn run_settings_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -298,5 +296,4 @@ async fn run_settings_checks() {
             check_the_test_result_of_a_saved_connection_opens_in_the_dialog_and_survives_a_load,
         )
         .await;
-    runner.finish().await;
 }

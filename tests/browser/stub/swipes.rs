@@ -122,14 +122,11 @@ async fn check_switch_swipe_leaves_dashboard_ready_and_drops_options(
     wait_for_option_items(&page, 0).await;
 }
 
-#[tokio::test]
-async fn run_swipes_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
             check_switch_swipe_leaves_dashboard_ready_and_drops_options,
         )
         .await;
-    runner.finish().await;
 }

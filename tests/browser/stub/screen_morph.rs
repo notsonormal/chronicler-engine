@@ -217,9 +217,7 @@ async fn check_a_direct_morph_skips_a_control_in_flight(
     );
 }
 
-#[tokio::test]
-async fn run_screen_morph_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -238,5 +236,4 @@ async fn run_screen_morph_checks() {
             check_a_direct_morph_skips_a_control_in_flight,
         )
         .await;
-    runner.finish().await;
 }

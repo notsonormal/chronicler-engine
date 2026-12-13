@@ -591,9 +591,7 @@ async fn check_a_load_error_ends_a_check_of_the_command_form_and_not_one_of_anot
     );
 }
 
-#[tokio::test]
-async fn run_report_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     let pending = StubActionOutcome::Pending;
     runner
         .run(pending, check_the_close_control_of_the_notice_hides_it)
@@ -641,5 +639,4 @@ async fn run_report_checks() {
             check_a_load_error_ends_a_check_of_the_command_form_and_not_one_of_another_form,
         )
         .await;
-    runner.finish().await;
 }

@@ -260,9 +260,7 @@ async fn check_the_dialog_says_saving_until_the_screen_shows_the_save(
     assert_eq!(shown, "A typed name", "the screen shows the renamed Game");
 }
 
-#[tokio::test]
-async fn run_screen_save_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     let outcome = StubActionOutcome::Pending;
     runner
         .run(
@@ -294,5 +292,4 @@ async fn run_screen_save_checks() {
             check_the_dialog_says_saving_until_the_screen_shows_the_save,
         )
         .await;
-    runner.finish().await;
 }

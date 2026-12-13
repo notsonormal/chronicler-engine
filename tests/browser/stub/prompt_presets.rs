@@ -209,9 +209,7 @@ async fn check_the_view_of_a_default_preset_opens_in_the_dialog_and_close_return
     );
 }
 
-#[tokio::test]
-async fn run_prompt_preset_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -236,5 +234,4 @@ async fn run_prompt_preset_checks() {
             check_the_view_of_a_default_preset_opens_in_the_dialog_and_close_returns_focus,
         )
         .await;
-    runner.finish().await;
 }

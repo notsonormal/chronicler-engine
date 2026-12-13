@@ -1219,9 +1219,7 @@ async fn check_an_invalid_save_reports_in_the_edit_slot_and_keeps_the_draft(
     );
 }
 
-#[tokio::test]
-async fn run_story_log_edit_mode_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -1273,12 +1271,6 @@ async fn run_story_log_edit_mode_checks() {
             check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy,
         )
         .await;
-    runner.finish().await;
-}
-
-#[tokio::test]
-async fn run_story_log_edit_failure_checks() {
-    let mut runner = StubRunner::launch().await;
     runner
         .run(
             StubActionOutcome::Pending,
@@ -1340,5 +1332,4 @@ async fn run_story_log_edit_failure_checks() {
             check_successful_delete_keeps_focus_in_the_story_log,
         )
         .await;
-    runner.finish().await;
 }

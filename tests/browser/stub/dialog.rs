@@ -687,9 +687,7 @@ async fn check_a_connection_form_in_the_dialog_survives_a_settings_load_and_keep
     );
 }
 
-#[tokio::test]
-async fn run_dialog_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -762,5 +760,4 @@ async fn run_dialog_checks() {
             check_a_connection_form_in_the_dialog_survives_a_settings_load_and_keeps_the_sub_tab,
         )
         .await;
-    runner.finish().await;
 }

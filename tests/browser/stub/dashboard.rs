@@ -665,9 +665,7 @@ async fn check_the_action_area_shows_its_own_state_until_the_status_display_show
     );
 }
 
-#[tokio::test]
-async fn run_dashboard_action_area_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -722,12 +720,6 @@ async fn run_dashboard_action_area_checks() {
             check_refused_concurrent_send_keeps_the_command_and_reports_in_the_notice,
         )
         .await;
-    runner.finish().await;
-}
-
-#[tokio::test]
-async fn run_dashboard_chrome_checks() {
-    let mut runner = StubRunner::launch().await;
     runner
         .run(
             StubActionOutcome::Pending,
@@ -746,5 +738,4 @@ async fn run_dashboard_chrome_checks() {
             check_dashboard_exposes_landmarks_and_a_labelled_command_input,
         )
         .await;
-    runner.finish().await;
 }

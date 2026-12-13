@@ -476,9 +476,7 @@ async fn check_a_load_keeps_the_notice_of_a_request(page: playwright_rs::Page, s
     ask_once(&page).await;
 }
 
-#[tokio::test]
-async fn run_screen_keep_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     let outcome = StubActionOutcome::Pending;
     runner
         .run(
@@ -511,5 +509,4 @@ async fn run_screen_keep_checks() {
     runner
         .run(outcome, check_a_load_keeps_the_notice_of_a_request)
         .await;
-    runner.finish().await;
 }

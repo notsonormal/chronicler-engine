@@ -257,9 +257,7 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
     }
 }
 
-#[tokio::test]
-async fn run_draft_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -284,5 +282,4 @@ async fn run_draft_checks() {
             check_no_part_of_any_tab_holds_a_draft_control,
         )
         .await;
-    runner.finish().await;
 }

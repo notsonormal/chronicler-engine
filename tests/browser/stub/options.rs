@@ -135,9 +135,7 @@ async fn check_options_dock_edit_fills_without_submitting(
     );
 }
 
-#[tokio::test]
-async fn run_options_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -150,5 +148,4 @@ async fn run_options_checks() {
             check_options_dock_edit_fills_without_submitting,
         )
         .await;
-    runner.finish().await;
 }

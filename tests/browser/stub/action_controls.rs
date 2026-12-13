@@ -777,9 +777,7 @@ async fn check_a_409_on_the_options_regen_form_shows_exactly_one_refusal_report_
     );
 }
 
-#[tokio::test]
-async fn run_action_controls_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Refused,
@@ -852,5 +850,4 @@ async fn run_action_controls_checks() {
             check_a_409_on_the_options_regen_form_shows_exactly_one_refusal_report_in_the_notice,
         )
         .await;
-    runner.finish().await;
 }

@@ -385,9 +385,7 @@ async fn check_an_open_game_settings_dialog_disables_save_when_a_run_starts(
     assert_eq!(eval_string(&page, THE_TYPED_NAME_IS_KEPT).await, "");
 }
 
-#[tokio::test]
-async fn run_autoplay_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -436,5 +434,4 @@ async fn run_autoplay_checks() {
             check_an_open_game_settings_dialog_disables_save_when_a_run_starts,
         )
         .await;
-    runner.finish().await;
 }

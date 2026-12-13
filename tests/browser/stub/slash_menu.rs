@@ -217,9 +217,7 @@ async fn check_slash_menu_click_populates_input(page: playwright_rs::Page, _stub
     );
 }
 
-#[tokio::test]
-async fn run_slash_menu_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(StubActionOutcome::Pending, check_slash_menu_opens_on_slash)
         .await;
@@ -250,5 +248,4 @@ async fn run_slash_menu_checks() {
             check_slash_menu_click_populates_input,
         )
         .await;
-    runner.finish().await;
 }

@@ -18,6 +18,7 @@ mod llm_messages;
 mod options;
 mod prompt_presets;
 mod reports;
+mod runners;
 mod screen;
 mod screen_keeps;
 mod screen_morph;

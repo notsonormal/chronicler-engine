@@ -245,9 +245,7 @@ async fn check_a_missing_record_reports_in_the_notice_and_keeps_focus(
     );
 }
 
-#[tokio::test]
-async fn run_llm_messages_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -284,5 +282,4 @@ async fn run_llm_messages_checks() {
             check_a_missing_record_reports_in_the_notice_and_keeps_focus,
         )
         .await;
-    runner.finish().await;
 }

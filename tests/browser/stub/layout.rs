@@ -6,9 +6,7 @@ use playwright_rs::{EmulateMediaOptions, ForcedColors, Page, Viewport};
 use super::support::StubRunner;
 use super::*;
 
-#[tokio::test]
-async fn run_layout() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(StubActionOutcome::Pending, check_story_log_scrollable)
         .await;
@@ -134,7 +132,6 @@ async fn run_layout() {
             check_the_display_name_placeholder_takes_the_placeholder_colour,
         )
         .await;
-    runner.finish().await;
 }
 
 /// A line of a Narration and of the World description stays short at a desktop

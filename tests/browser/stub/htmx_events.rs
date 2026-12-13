@@ -225,9 +225,7 @@ async fn check_a_send_error_on_a_detached_sender_misses_the_body(
     );
 }
 
-#[tokio::test]
-async fn run_htmx_events() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -248,5 +246,4 @@ async fn run_htmx_events() {
             check_a_send_error_on_a_detached_sender_misses_the_body,
         )
         .await;
-    runner.finish().await;
 }

@@ -981,9 +981,7 @@ async fn check_a_screen_failure_that_lasts_keeps_its_open_details_and_its_node(
     ask_once(&page).await;
 }
 
-#[tokio::test]
-async fn run_screen_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     let outcome = StubActionOutcome::Pending;
     runner
         .run(
@@ -1103,5 +1101,4 @@ async fn run_screen_checks() {
             check_a_screen_failure_that_lasts_keeps_its_open_details_and_its_node,
         )
         .await;
-    runner.finish().await;
 }

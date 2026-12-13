@@ -401,9 +401,7 @@ async fn check_a_long_sentence_without_details_reads_in_full(
     }
 }
 
-#[tokio::test]
-async fn run_form_failures_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -440,5 +438,4 @@ async fn run_form_failures_checks() {
             check_a_long_sentence_without_details_reads_in_full,
         )
         .await;
-    runner.finish().await;
 }

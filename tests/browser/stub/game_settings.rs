@@ -484,9 +484,7 @@ pub(super) async fn choose_the_second_world(page: &playwright_rs::Page) {
     choose_in_game_settings_form(page, "world_key", THE_SECOND_WORLD).await;
 }
 
-#[tokio::test]
-async fn run_game_settings_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -529,5 +527,4 @@ async fn run_game_settings_checks() {
             check_the_description_under_the_world_and_the_persona_selects_follows_each_select,
         )
         .await;
-    runner.finish().await;
 }

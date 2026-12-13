@@ -1179,9 +1179,7 @@ const LONGER_LAST_ENTRY_TEXT: &str = "The tavern door swings shut behind you, an
     says nothing, and the card player folds his hand as though he had lost on purpose. Above \
     the village the bell rings once more, and this time every lamp in the room leans with it.";
 
-#[tokio::test]
-async fn run_story_log_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -1272,5 +1270,4 @@ async fn run_story_log_checks() {
             check_the_picture_after_a_scroll_to_the_position_of_an_old_follow_leaves_the_log_alone,
         )
         .await;
-    runner.finish().await;
 }

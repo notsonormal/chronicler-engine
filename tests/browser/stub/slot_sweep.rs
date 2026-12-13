@@ -225,9 +225,7 @@ async fn check_each_control_that_opens_the_dialog_renders_a_unique_id(
     );
 }
 
-#[tokio::test]
-async fn run_slot_sweep() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -240,5 +238,4 @@ async fn run_slot_sweep() {
             check_each_control_that_opens_the_dialog_renders_a_unique_id,
         )
         .await;
-    runner.finish().await;
 }
