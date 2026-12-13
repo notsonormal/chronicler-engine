@@ -29,10 +29,10 @@ pub enum LlmFailure {
     /// cut text is never an answer.
     #[error("LLM answer is longer than its size limit (finish_reason: length)")]
     AnswerTooLong { raw_response: String },
-    /// HTTP response carried a non-2xx status; `status`/`body` captured for forensics and retry decisions.
+    /// HTTP response carried a non-2xx status; `status`/`body` are kept for the disclosure.
     #[error("LLM API returned HTTP {status}: {body}")]
     Http { status: u16, body: String },
-    /// Transport-level failure (DNS, connection refused, TLS); URL unreachable, not an HTTP error.
+    /// The request never reached the API: DNS, a refused connection or TLS.
     #[error("LLM network error contacting {url}: {detail}")]
     Network { url: String, detail: String },
     /// Transport succeeded but response body did not match `expected_format`; raw bytes retained for diagnostics.
@@ -43,7 +43,7 @@ pub enum LlmFailure {
         expected_format: &'static str,
         reason: String,
     },
-    /// Request exceeded the configured deadline before any response arrived; circuit-breaker may engage.
+    /// Request exceeded the configured deadline before any response arrived.
     #[error("LLM request timed out")]
     Timeout,
 }
@@ -161,6 +161,10 @@ pub enum EngineError {
     /// Message lookup by id failed (deleted, gated, or never persisted).
     #[error("Message not found: {0}")]
     MessageNotFound(u64),
+
+    /// A write named a Draft that no chat of the Game holds.
+    #[error("Draft not found: {0}")]
+    DraftNotFound(u64),
 
     /// Game id does not correspond to a Game in storage.
     #[error("Game not found: {0}")]

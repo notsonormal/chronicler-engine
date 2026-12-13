@@ -12,10 +12,11 @@ pub enum GameKind {
     Story,
     Options,
     BusyState,
+    Rewrite,
 }
 
 impl GameKind {
-    pub const ALL: [GameKind; 3] = [Self::Story, Self::Options, Self::BusyState];
+    pub const ALL: [GameKind; 4] = [Self::Story, Self::Options, Self::BusyState, Self::Rewrite];
 
     /// The field name of the kind in the answer of `GET /changes`.
     pub const fn token(self) -> &'static str {
@@ -23,6 +24,7 @@ impl GameKind {
             Self::Story => "story",
             Self::Options => "options",
             Self::BusyState => "busy",
+            Self::Rewrite => "rewrite",
         }
     }
 }
@@ -72,17 +74,18 @@ impl ChangeKind {
     pub const STORY: Self = Self::Game(GameKind::Story);
     pub const OPTIONS: Self = Self::Game(GameKind::Options);
     pub const BUSY_STATE: Self = Self::Game(GameKind::BusyState);
+    pub const REWRITE: Self = Self::Game(GameKind::Rewrite);
     pub const GAMES: Self = Self::Engine(EngineKind::Games);
     pub const WORLDS: Self = Self::Engine(EngineKind::Worlds);
     pub const SETTINGS: Self = Self::Engine(EngineKind::Settings);
     pub const PROMPT_PRESETS: Self = Self::Engine(EngineKind::PromptPresets);
     pub const LLM_MESSAGES: Self = Self::Engine(EngineKind::LlmMessages);
 
-    /// Every kind, the Game kinds first.
-    pub const ALL: [ChangeKind; 8] = [
+    pub const ALL: [ChangeKind; 9] = [
         Self::STORY,
         Self::OPTIONS,
         Self::BUSY_STATE,
+        Self::REWRITE,
         Self::GAMES,
         Self::WORLDS,
         Self::SETTINGS,
@@ -109,6 +112,7 @@ pub struct GameVersions {
     pub story: u64,
     pub options: u64,
     pub busy_state: u64,
+    pub rewrite: u64,
 }
 
 impl GameVersions {
@@ -117,6 +121,7 @@ impl GameVersions {
             GameKind::Story => self.story,
             GameKind::Options => self.options,
             GameKind::BusyState => self.busy_state,
+            GameKind::Rewrite => self.rewrite,
         }
     }
 }
@@ -146,8 +151,7 @@ pub struct ChangeVersions {
 }
 
 impl ChangeVersions {
-    /// `<server>:<revision>`: the stamp that a request answer carries and a client
-    /// compares by value.
+    /// A client compares two stamps by value and reads no part of one.
     pub fn stamp(&self) -> String {
         format!("{}:{}", self.server, self.revision)
     }
@@ -172,7 +176,6 @@ impl ChangeVersions {
 }
 
 impl Serialize for ChangeVersions {
-    /// With no Game the answer has `"game": null` and no Game number.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut answer = serializer.serialize_map(None)?;
         answer.serialize_entry("server", &self.server)?;

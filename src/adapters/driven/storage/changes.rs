@@ -31,6 +31,7 @@ impl Numbers {
             GameKind::Story => of_game.story += 1,
             GameKind::Options => of_game.options += 1,
             GameKind::BusyState => of_game.busy_state += 1,
+            GameKind::Rewrite => of_game.rewrite += 1,
         }
     }
 
@@ -111,7 +112,6 @@ impl ChangeCounters {
         }
     }
 
-    /// The Game's deletion ends its holder, so no later raise names it again.
     pub fn forget_game(&self, game: GameId) {
         self.numbers().per_game.remove(&game);
     }
@@ -152,6 +152,8 @@ impl ChangeCounters {
             | StorageCall::ListPresets
             | StorageCall::ListSavedGames
             | StorageCall::ListWorlds
+            | StorageCall::RewriteChat
+            | StorageCall::RewriteMessageChat
             | StorageCall::NewestGameOfWorld
             | StorageCall::NewestLlmMessageOfRole
             | StorageCall::SeedPersona
@@ -160,6 +162,7 @@ impl ChangeCounters {
             | StorageCall::StoriesHasText
             | StorageCall::StoriesMessages
             | StorageCall::StoriesMemoryEntries
+            | StorageCall::StoriesSwipeMemoryEntries
             | StorageCall::StoriesSwipeState
             | StorageCall::StoriesTail
             | StorageCall::StoriesWindow
@@ -179,7 +182,12 @@ impl ChangeCounters {
             | TxWrite::SetSwipeText
             | TxWrite::SetSwipeState
             | TxWrite::InsertMemoryEntries
+            | TxWrite::CopyMemoryEntries
             | TxWrite::SetActiveSwipe => &[ChangeKind::STORY],
+            TxWrite::AddRewriteRequest
+            | TxWrite::AddDraft
+            | TxWrite::ShowDraft
+            | TxWrite::MarkDraftUsed => &[ChangeKind::REWRITE],
             TxWrite::PutDock | TxWrite::PutOptionsFailure => &[ChangeKind::OPTIONS],
             TxWrite::SetGameFailure => &[ChangeKind::BUSY_STATE],
             TxWrite::InsertGame | TxWrite::SetGameSettings => &[ChangeKind::GAMES],

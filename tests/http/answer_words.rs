@@ -191,6 +191,8 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_re
     assert!(hold.wait_started(1000), "the Job reaches its narrator call");
     let busy_message = story_of(&busy_state).last().expect("a story").id;
     let busy_named = format!("message={busy_message}");
+    let rewrite_named = format!("{busy_named}&request=Shorter");
+    let draft_named = format!("{busy_named}&draft=1");
     let busy_rows = [
         ("/action", "/action".to_string(), "command=listen"),
         (
@@ -215,6 +217,22 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_re
             "/message/:id/swipe/:index",
             format!("/message/{busy_message}/swipe/0"),
             "",
+        ),
+        ("/rewrite", "/rewrite".to_string(), rewrite_named.as_str()),
+        (
+            "/rewrite/new-draft",
+            "/rewrite/new-draft".to_string(),
+            busy_named.as_str(),
+        ),
+        (
+            "/rewrite/show",
+            "/rewrite/show".to_string(),
+            draft_named.as_str(),
+        ),
+        (
+            "/rewrite/use",
+            "/rewrite/use".to_string(),
+            draft_named.as_str(),
         ),
     ];
     for (route, uri, body) in busy_rows {
@@ -399,15 +417,22 @@ async fn test_a_request_that_names_no_last_message_is_invalid_on_each_route_that
     assert_eq!(story_of(&state).len(), before, "the refusals wrote nothing");
 }
 
-/// One row for each row of the words table: the route as the router writes it, an
-/// address that the route matches, and the sentence that the first line of its
-/// failed answer starts with. The test sends the method that the route does not take.
+/// One row for each row of the words table: the route as the router writes it, an address
+/// that matches it, and the start of the first line of its failed answer.
 const PINNED_WORDS: &[(&str, &str, &str)] = &[
     ("/action", "/action", "The Action was not sent."),
     ("/action/check", "/action/check", "The Action was not sent."),
     ("/autoplay", "/autoplay", "The Autoplay run did not start."),
     ("/swipe/new", "/swipe/new", "The Retry was not started."),
     ("/retrigger", "/retrigger", "The retrigger was not started."),
+    ("/rewrite", "/rewrite", "The Draft was not started."),
+    (
+        "/rewrite/new-draft",
+        "/rewrite/new-draft",
+        "The Draft was not started.",
+    ),
+    ("/rewrite/show", "/rewrite/show", "The Draft was not shown."),
+    ("/rewrite/use", "/rewrite/use", "The Draft was not used."),
     ("/reset", "/reset", "The Game was not reset."),
     (
         "/message/:id/swipe/:index",

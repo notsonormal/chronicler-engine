@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::application::narration::{NarrationValues, Narrated, Narrator};
+use crate::application::narration::{NarrationValues, Narrated, Narrator, Writing};
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
 };
@@ -167,15 +167,9 @@ fn narrate_on(
     budget: TokenBudget,
 ) -> Result<Narrated, GenerationFailure> {
     let call = CallSettings::of(&preset.parameters, budget.max_tokens, GameId(7));
-    let reserved = narrator.reserve_cut(&case.generation, &case.values, preset, budget);
-    narrator.narrate(
-        &case.generation,
-        &case.values,
-        preset,
-        &call,
-        budget,
-        &reserved,
-    )
+    let writing = Writing::Generation(&case.generation);
+    let reserved = narrator.reserve_cut(writing, &case.values, preset, budget);
+    narrator.narrate(writing, &case.values, preset, &call, budget, &reserved)
 }
 
 fn sent_prompt(case: &NarrationCase, preset: &PromptPreset) -> ModelCall {

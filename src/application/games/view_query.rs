@@ -12,6 +12,7 @@ use crate::domain::model::dock::DockRecord;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::message::Message;
+use crate::domain::model::rewrite::RewriteChat;
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationStatus};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::story_window::{StoryWindow, StoryWindowEntry};
@@ -25,6 +26,18 @@ pub struct RoleHealth {
     pub role: Role,
     pub backend_model: Option<String>,
     pub last_error: Option<String>,
+}
+
+/// What the Rewrite panel shows for one Message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RewritePanel {
+    /// The text of the active Swipe of the Message.
+    pub current_text: String,
+    pub chat: RewriteChat,
+    /// A Draft Job runs for the last request of this chat.
+    pub writing: bool,
+    /// A Job or an Autoplay run holds the Game, so the panel offers no control.
+    pub busy: bool,
 }
 
 pub enum Status {
@@ -191,6 +204,26 @@ impl GameViewQuery {
     #[cfg(feature = "testing")]
     pub fn story_messages(&self, game_id: GameId) -> Result<Vec<Message>, ApplicationError> {
         self.storage.stories().messages(game_id).map_err(Into::into)
+    }
+
+    /// `None` when the story of the Game does not hold the Message: it is gone, with its
+    /// chat. The busy state is read first, so a Draft that lands between the two reads
+    /// shows with the pending line until the next load.
+    pub fn rewrite_panel(
+        &self,
+        game_id: GameId,
+        message: u64,
+    ) -> Result<Option<RewritePanel>, ApplicationError> {
+        let busy = self.writer.busy(game_id);
+        let Some(read) = self.storage.rewrite().message_chat(game_id, message)? else {
+            return Ok(None);
+        };
+        Ok(Some(RewritePanel {
+            current_text: read.current_text,
+            chat: read.chat,
+            writing: read.is_last && matches!(busy, Some(Busy::Draft(_))),
+            busy: busy.is_some(),
+        }))
     }
 
     pub fn dock(&self, game_id: GameId) -> Result<DockRecord, ApplicationError> {

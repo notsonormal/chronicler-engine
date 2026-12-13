@@ -84,6 +84,7 @@ const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep::at(36, add_game_authors_note),
     MigrationStep::at(37, replace_quantifier_movement_steps_with_a_rule),
     MigrationStep::at(38, add_llm_message_game),
+    MigrationStep::at(39, create_rewrite_chats),
 ];
 
 const _: () = {
@@ -1040,6 +1041,28 @@ fn add_llm_message_game(conn: &Connection) -> Result<(), EngineError> {
     exec(
         conn,
         "CREATE INDEX IF NOT EXISTS idx_llm_messages_agent_created_at ON llm_messages(agent_name, created_at DESC)",
+    )?;
+
+    Ok(())
+}
+
+fn create_rewrite_chats(conn: &Connection) -> Result<(), EngineError> {
+    // The chat has its own table, so the Message and its Swipes get no new column. A row
+    // with no `request_id` is a request; a row with one is a Draft that answers it.
+    exec(
+        conn,
+        "CREATE TABLE IF NOT EXISTS rewrite_rows (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                request_id INTEGER REFERENCES rewrite_rows(id) ON DELETE CASCADE,
+                text TEXT NOT NULL,
+                shown INTEGER NOT NULL DEFAULT 0,
+                used INTEGER NOT NULL DEFAULT 0
+            )",
+    )?;
+    exec(
+        conn,
+        "CREATE INDEX IF NOT EXISTS idx_rewrite_rows_message ON rewrite_rows(message_id)",
     )?;
 
     Ok(())

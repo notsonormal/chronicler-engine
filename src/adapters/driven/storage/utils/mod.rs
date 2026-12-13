@@ -7,4 +7,4 @@ pub(crate) mod records;
 mod plumbing_tests;
 
 pub(crate) use plumbing::{parse_datetime, run_migrations};
-pub(crate) use records::require_message_of_game;
+pub(crate) use records::{require_draft_of_game, require_message_of_game};

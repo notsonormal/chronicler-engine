@@ -717,6 +717,8 @@ enum JobKind {
     EventNarration,
     /// Held at the event's own analysis call, the second analysis call of the Job.
     EventNarrationAnalysis,
+    Draft,
+    UseDraft,
 }
 
 impl JobKind {
@@ -733,6 +735,8 @@ impl JobKind {
             Self::Impersonate => "Impersonate".to_string(),
             Self::InputRetry => "Retry of a typed Input".to_string(),
             Self::EventNarration | Self::EventNarrationAnalysis => "event Narration".to_string(),
+            Self::Draft => "Draft".to_string(),
+            Self::UseDraft => "use of a Draft".to_string(),
         }
     }
 
@@ -742,7 +746,7 @@ impl JobKind {
                 Some(ACTION_INPUT)
             }
             Self::EventNarration | Self::EventNarrationAnalysis => Some(EVENT_ACTION_INPUT),
-            Self::Impersonate | Self::InputRetry => None,
+            Self::Impersonate | Self::InputRetry | Self::Draft | Self::UseDraft => None,
         }
     }
 }
@@ -762,6 +766,8 @@ enum StoryLogAfterStop {
     InRoomWithNoMemoryEntry { room: &'static str },
     MainNarrationOnly,
     EventNarrationWithFiredTrigger,
+    DraftRequestOnly,
+    UsedDraftWithoutRoom,
 }
 
 struct StopRow {
@@ -840,9 +846,23 @@ static STOP_ROWS: &[StopRow] = &[
         status: Some("Quantifying…"),
         after_stop: StoryLogAfterStop::EventNarrationWithFiredTrigger,
     },
+    StopRow {
+        kind: JobKind::Draft,
+        held: Role::Narrator,
+        status: Some("Writing a Draft…"),
+        after_stop: StoryLogAfterStop::DraftRequestOnly,
+    },
+    StopRow {
+        kind: JobKind::UseDraft,
+        held: Role::Quantifier,
+        status: Some("Quantifying…"),
+        after_stop: StoryLogAfterStop::UsedDraftWithoutRoom,
+    },
 ];
 
 const SCRIPTED_NARRATION: &str = "The Job's narration.";
+const SCRIPTED_DRAFT: &str = "The Job's Draft.";
+const DRAFT_REQUEST: &str = "Shorter";
 const WORLD_OPENING_TEXT: &str = "The World begins.";
 const MOVED_ROOM: &str = "room2";
 const STARTING_ROOM: &str = "room_1";
@@ -1025,6 +1045,89 @@ async fn start_stop_job(row: &StopRow) -> StopJob {
                 (None, Some(hold)) => hold,
                 _ => unreachable!("a row holds exactly one call"),
             };
+            StopJob {
+                app,
+                state,
+                game,
+                model,
+                hold,
+                story_before,
+            }
+        }
+        JobKind::Draft => {
+            let model = Arc::new(ScriptedModel::new().narration(SCRIPTED_DRAFT));
+            let hold = model.hold(row.held);
+            let (app, state, storage) = app_with_script(Arc::clone(&model));
+            let game = active_game_on_an_always_on_world(&app, &state, &storage, false).await;
+            let story_before = story_of_game(&state, game);
+            let last_id = story_before.last().expect("opening Narration").id;
+            assert!(
+                post_form(
+                    &app,
+                    "/rewrite",
+                    &format!("message={last_id}&request={DRAFT_REQUEST}"),
+                )
+                .await
+                .status()
+                .is_success()
+            );
+            StopJob {
+                app,
+                state,
+                game,
+                model,
+                hold,
+                story_before,
+            }
+        }
+        JobKind::UseDraft => {
+            let model = Arc::new(
+                ScriptedModel::new()
+                    .turn(SCRIPTED_NARRATION)
+                    .narration(SCRIPTED_DRAFT)
+                    .after_narration(analysis_report(&[], Some(MOVED_ROOM)))
+                    .optional(),
+            );
+            let (app, state, _storage) = app_with_script(Arc::clone(&model));
+            let game = active_game_of(&state);
+            assert!(post_action(&app, ACTION_INPUT).await.status().is_success());
+            assert!(wait_settled(&state, 2000).await, "the first Job settles");
+            let last_id = story_of_game(&state, game)
+                .last()
+                .expect("last Narration")
+                .id;
+            assert!(
+                post_form(
+                    &app,
+                    "/rewrite",
+                    &format!("message={last_id}&request={DRAFT_REQUEST}"),
+                )
+                .await
+                .status()
+                .is_success()
+            );
+            assert!(wait_settled(&state, 2000).await, "the Draft Job settles");
+            let draft_id = state
+                .game_view_query
+                .rewrite_panel(game, last_id)
+                .expect("panel reads")
+                .expect("Message exists")
+                .chat
+                .requests[0]
+                .drafts[0]
+                .id;
+            let story_before = story_of_game(&state, game);
+            let hold = model.hold(row.held);
+            assert!(
+                post_form(
+                    &app,
+                    "/rewrite/use",
+                    &format!("message={last_id}&draft={draft_id}"),
+                )
+                .await
+                .status()
+                .is_success()
+            );
             StopJob {
                 app,
                 state,
@@ -1338,6 +1441,59 @@ async fn assert_story_log_after_stop(row: &StopRow, label: &str, start: &StopJob
                     .copied(),
                 Some(true),
                 "{label}: the one-shot Trigger is fired in the pre-analysis state the stop keeps"
+            );
+        }
+        StoryLogAfterStop::DraftRequestOnly => {
+            assert_eq!(
+                after_texts, before_texts,
+                "{label}: a stopped Draft Job leaves the story unchanged"
+            );
+            let last_id = after.last().expect("opening Narration").id;
+            let chat = start
+                .state
+                .game_view_query
+                .rewrite_panel(start.game, last_id)
+                .expect("panel reads")
+                .expect("Message exists")
+                .chat;
+            assert_eq!(
+                chat.requests.len(),
+                1,
+                "{label}: the accepted request stays in the Rewrite chat"
+            );
+            assert_eq!(chat.requests[0].text, DRAFT_REQUEST);
+            assert!(
+                chat.requests[0].drafts.is_empty(),
+                "{label}: the stopped Draft call writes no Draft"
+            );
+        }
+        StoryLogAfterStop::UsedDraftWithoutRoom => {
+            let last = after.last().expect("last Message");
+            assert_eq!(
+                last.text(),
+                SCRIPTED_DRAFT,
+                "{label}: the Swipe made from the Draft stays active"
+            );
+            assert_eq!(
+                last.swipes.len(),
+                2,
+                "{label}: the used Draft added one Swipe"
+            );
+            assert_eq!(
+                room_header_of(&start.state, last.id),
+                None,
+                "{label}: the stopped analysis call leaves no room on the Swipe"
+            );
+            let chat = start
+                .state
+                .game_view_query
+                .rewrite_panel(start.game, last.id)
+                .expect("panel reads")
+                .expect("Message exists")
+                .chat;
+            assert!(
+                chat.requests[0].drafts[0].used,
+                "{label}: the Draft stays marked as used"
             );
         }
     }

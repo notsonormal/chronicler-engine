@@ -26,7 +26,8 @@ fn a_forgotten_game_reads_as_zeros_and_another_game_keeps_its_numbers() {
         GameVersions {
             story: 2,
             options: 0,
-            busy_state: 0
+            busy_state: 0,
+            rewrite: 0
         },
         "forgetting one Game leaves the numbers of the others"
     );

@@ -33,9 +33,9 @@ fn gate_memory_entry() -> MemoryEntry {
     }
 }
 
-/// Every kind of write, each once. `write_case` has no wildcard arm, so a new `TxWrite`
-/// does not compile until it has a case there, and the slots keep this list whole.
-const ALL_WRITES: [TxWrite; 14] = [
+/// Every kind of write, each once. `write_case` has no wildcard arm, so a new `TxWrite` does
+/// not compile until it has a case there, and the slots keep this list whole.
+const ALL_WRITES: [TxWrite; 19] = [
     TxWrite::InsertGame,
     TxWrite::DeleteGame,
     TxWrite::InsertMessage,
@@ -50,6 +50,11 @@ const ALL_WRITES: [TxWrite; 14] = [
     TxWrite::PutOptionsFailure,
     TxWrite::InsertMemoryEntries,
     TxWrite::GiveLlmMessagesTo,
+    TxWrite::CopyMemoryEntries,
+    TxWrite::AddRewriteRequest,
+    TxWrite::AddDraft,
+    TxWrite::ShowDraft,
+    TxWrite::MarkDraftUsed,
 ];
 
 /// `slot` is the position of the write in `ALL_WRITES`.
@@ -74,12 +79,17 @@ fn write_case(write: TxWrite) -> WriteCase {
         TxWrite::PutOptionsFailure => (11, &[ChangeKind::OPTIONS]),
         TxWrite::InsertMemoryEntries => (12, &[ChangeKind::STORY]),
         TxWrite::GiveLlmMessagesTo => (13, &[]),
+        TxWrite::CopyMemoryEntries => (14, &[ChangeKind::STORY]),
+        TxWrite::AddRewriteRequest => (15, &[ChangeKind::REWRITE]),
+        TxWrite::AddDraft => (16, &[ChangeKind::REWRITE]),
+        TxWrite::ShowDraft => (17, &[ChangeKind::REWRITE]),
+        TxWrite::MarkDraftUsed => (18, &[ChangeKind::REWRITE]),
     };
     WriteCase { slot, raises }
 }
 
 /// The create unit serves a new Game, so `InsertGame` raises no Game kind.
-fn commit_alone(storage: &Storage, game: GameId, message: u64, write: TxWrite) {
+fn commit_alone(storage: &Storage, game: GameId, message: u64, draft: u64, write: TxWrite) {
     let at = SwipeAt { message, swipe: 0 };
     let unit = |body: &dyn Fn(&mut Tx<'_>) -> Result<(), chronicler_engine::error::EngineError>| {
         storage
@@ -124,6 +134,16 @@ fn commit_alone(storage: &Storage, game: GameId, message: u64, write: TxWrite) {
             unit(&|tx| tx.insert_memory_entries(at, &[gate_memory_entry()]))
         }
         TxWrite::GiveLlmMessagesTo => unit(&|tx| tx.give_llm_messages_to(GameId(game.0 + 1))),
+        TxWrite::CopyMemoryEntries => unit(&|tx| {
+            tx.insert_swipe(SwipeAt { message, swipe: 1 }, &dummy_swipe("second"))
+                .and_then(|()| tx.copy_memory_entries(at, SwipeAt { message, swipe: 1 }, message))
+        }),
+        TxWrite::AddRewriteRequest => {
+            unit(&|tx| tx.add_rewrite_request(message, "Shorter").map(|_| ()))
+        }
+        TxWrite::AddDraft => unit(&|tx| tx.add_draft(message, "Draft two.").map(|_| ())),
+        TxWrite::ShowDraft => unit(&|tx| tx.show_draft(draft)),
+        TxWrite::MarkDraftUsed => unit(&|tx| tx.mark_draft_used(draft)),
     }
 }
 
@@ -149,16 +169,18 @@ fn each_kind_of_write_raises_exactly_its_kinds() {
     for write in ALL_WRITES {
         let storage = empty_sqlite_storage();
         let game = seed_game_row(&storage, &new_game("Alone"));
-        let message = storage
+        let (message, draft) = storage
             .transaction(game, tx_token(), |tx| {
                 let message = tx.insert_message(&dummy_message("hello"))?;
                 tx.insert_swipe(SwipeAt { message, swipe: 0 }, &dummy_swipe("hello"))?;
-                Ok(message)
+                tx.add_rewrite_request(message, "Longer")?;
+                let draft = tx.add_draft(message, "Draft one.")?;
+                Ok((message, draft))
             })
             .expect("the setup unit commits");
         let before = storage.changes().versions(Some(game));
 
-        commit_alone(&storage, game, message, write);
+        commit_alone(&storage, game, message, draft, write);
 
         let after = storage.changes().versions(Some(game));
         let expected: Vec<ChangeKind> = ChangeKind::ALL

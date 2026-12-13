@@ -11,7 +11,7 @@ The server keeps one number for each **kind of data**. A number only goes up. It
 |---|---|
 | `server` | The id of this server process. It is the same in every answer of one process. |
 | `game` | The id of the active Game, or `null` with no active Game. |
-| `story`, `options`, `busy` | The numbers of the active Game: its story, its Options, and its busy state with its failure line. The answer holds no per-Game number with no active Game. |
+| `story`, `rewrite`, `options`, `busy` | The numbers of the active Game: its story, its Rewrite chats, its Options, and its busy state with its failure line. The answer holds no per-Game number with no active Game. |
 | `games`, `worlds`, `settings`, `presets`, `llm` | The numbers of the Games list, the Worlds, the settings, the prompt presets and the LLM messages. They count the whole engine. |
 | `revision` | One number for the whole engine. Every raise of any number above raises it, so it goes up when any kind of data changes, in any Game. |
 
@@ -20,6 +20,7 @@ What raises each number:
 | Number | Raised by |
 |---|---|
 | `story` | A write of a Message or a Swipe of the Game. It is a new Message, a new Swipe, a text, a Swipe state, or the active Swipe. |
+| `rewrite` | A write of a Rewrite chat of the Game: a new request, a new Draft, a shown Draft, or a Draft that became a Swipe. |
 | `options` | A write of the dock record of the Game: the offered set, the Options failure, or their removal. |
 | `busy` | A change of the busy state of the Game, such as the start of a Job, a new step or the end of a Job. Also a write of the failure line of the Game. |
 | `games` | A new, a removed or a renamed Game, a change of the Game settings of a Game, or a Game that becomes active. Also a new or a removed Message of any Game, and the start or the end of an Autoplay run. A change of the step of a run does not raise it. |
@@ -43,13 +44,13 @@ Then the response status is 200
 And the response body is a JSON object
 And its `server` is a non-empty string
 And its `game` is the id of the active Game
-And its `story`, `options`, `busy`, `games`, `worlds`, `settings`, `presets`, `llm` and `revision` are whole numbers
+And its `story`, `rewrite`, `options`, `busy`, `games`, `worlds`, `settings`, `presets`, `llm` and `revision` are whole numbers
 
 Given no active Game
 When the client GET /changes
 Then the response status is 200
 And its `game` is null
-And the response holds no `story`, `options` or `busy`
+And the response holds no `story`, `rewrite`, `options` or `busy`
 And its `games`, `worlds`, `settings`, `presets`, `llm` and `revision` are whole numbers
 ```
 

@@ -23,6 +23,7 @@ use crate::support::http_requests::{
     fetch_part, post_action, post_empty, post_on_last_message, wait_settled,
 };
 
+mod drafts;
 mod write_ahead;
 
 const WIDE_WINDOW: u32 = 131_072;
@@ -151,9 +152,7 @@ impl StoryApp {
     }
 
     /// A call shows a memory entry only once the first Message of the entry has left its
-    /// history, so the story first grows by `NEXT_CUT_PADDING` Messages. That Action of a
-    /// cut story then makes one writer call: the script must hold its reply, see
-    /// `NEXT_ENTRY`, and that Action's Narration, see `NEXT_NARRATION`.
+    /// history, so the story first grows by `NEXT_CUT_PADDING` Messages.
     async fn next_action_shows(&self) -> Option<String> {
         self.pad();
         let calls = self.calls_of_action("listen").await;
@@ -171,8 +170,7 @@ impl StoryApp {
     }
 }
 
-/// One read of the story: each read of a story of 2,000 Messages takes a large part of a
-/// second, so a test that looks at many Messages reads it once.
+/// A story of 2,000 Messages takes a large part of a second to read, so a test reads it once.
 struct StoryRead {
     messages: Vec<Message>,
 }
@@ -538,7 +536,7 @@ async fn test_one_cut_writes_at_most_one_history_space() {
         ScriptedModel::new()
             .story_memory(scene(FIRST_ENTRY))
             .turn("You look around.")
-            // The Job writes ahead the next history space of the Messages that left.
+            // The write ahead: the next history space of the Messages that left.
             .story_memory(scene(SECOND_ENTRY))
             .story_memory(scene(THIRD_ENTRY))
             .turn("You wait.")

@@ -12,9 +12,10 @@ use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
 use crate::domain::model::agent::Kind;
 use crate::domain::model::change::{EngineKind, GameKind};
 use crate::domain::model::generation::{
-    GenerationOrder, JobPlan, JobRequest, NewSwipe, PlanError, Place, StoryEnd,
+    DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PlanError, Place, StoryEnd,
 };
 use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
+use crate::domain::model::rewrite::{RewriteChat, UsedDraft};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
 use crate::domain::model::state::message_types::{MessageKind, MessageType};
@@ -85,6 +86,17 @@ pub enum OptionsResult {
     Unavailable { reason: String, raw: String },
 }
 
+/// The memory entries that the Swipe of a text save holds.
+#[derive(Debug, Clone, Copy)]
+enum SwipeMemory<'a> {
+    /// The entries that the writer before the narrator call wrote.
+    Written(&'a [MemoryEntry]),
+    /// The text is a used Draft. The Swipe takes the entries of the Swipe `from` that
+    /// cover only the Messages before its own, as a Retry would have read them, and the
+    /// Draft is marked used.
+    OfUsedDraft { draft: u64, from: SwipeAt },
+}
+
 /// `save_state_update` consumes it, so a Swipe's state is written at most twice:
 /// the pre-analysis state, then the analysed one.
 #[derive(Debug, PartialEq, Eq)]
@@ -101,6 +113,24 @@ impl SavedText {
 struct JobEntry {
     id: u64,
     step: Step,
+    writes_a_draft: bool,
+}
+
+impl JobEntry {
+    fn of_plan(id: u64, plan: &JobPlan) -> Self {
+        Self {
+            id,
+            step: plan.first_step(),
+            writes_a_draft: matches!(plan, JobPlan::Draft(_)),
+        }
+    }
+
+    fn busy(&self) -> Busy {
+        match self.writes_a_draft {
+            true => Busy::Draft(self.step.clone()),
+            false => Busy::Job(self.step.clone()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,7 +182,7 @@ impl Holder {
 
     fn busy(&self) -> Busy {
         match self {
-            Self::Job(entry) => Busy::Job(entry.step.clone()),
+            Self::Job(entry) => entry.busy(),
             Self::Autoplay { progress, job, .. } => Busy::Autoplay {
                 progress: *progress,
                 step: job.as_ref().map(|entry| entry.step.clone()),
@@ -253,6 +283,8 @@ impl TxOpener {
 pub enum Busy {
     /// A plain Job runs.
     Job(Step),
+    /// A Draft Job runs: the Rewrite panel shows that it waits for a Draft.
+    Draft(Step),
     /// An Autoplay run holds the Game. `step` is the step of the run's Job, and
     /// `None` between two Jobs of the run.
     Autoplay {
@@ -264,7 +296,7 @@ pub enum Busy {
 impl Busy {
     pub fn step(&self) -> Option<&Step> {
         match self {
-            Self::Job(step) => Some(step),
+            Self::Job(step) | Self::Draft(step) => Some(step),
             Self::Autoplay { step, .. } => step.as_ref(),
         }
     }
@@ -368,8 +400,8 @@ impl GameWriter {
             Self::require_idle(holders, game)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let (plan, step) = self.plan_and_start(opener, game, story, &request)?;
-            holders.insert(game, Holder::Job(JobEntry { id: job_id, step }));
+            let plan = self.plan_and_start(opener, game, story, &request)?;
+            holders.insert(game, Holder::Job(JobEntry::of_plan(job_id, &plan)));
             Ok(self.accepted(game, job_id, plan))
         })
     }
@@ -421,8 +453,8 @@ impl GameWriter {
             }
             Decision::Next(progress, request) => (progress, request),
         };
-        let (plan, step) = match self.plan_and_start(opener, game, story, &request) {
-            Ok(started) => started,
+        let plan = match self.plan_and_start(opener, game, story, &request) {
+            Ok(plan) => plan,
             Err(not_accepted) => return AutoplayAccept::NotAccepted(not_accepted),
         };
         holders.insert(
@@ -430,7 +462,7 @@ impl GameWriter {
             Holder::Autoplay {
                 run,
                 progress,
-                job: Some(JobEntry { id: job_id, step }),
+                job: Some(JobEntry::of_plan(job_id, &plan)),
             },
         );
         AutoplayAccept::Accepted(self.accepted(game, job_id, plan), progress)
@@ -444,16 +476,20 @@ impl GameWriter {
         game: GameId,
         story: StoryEnd,
         request: &JobRequest,
-    ) -> Result<(JobPlan, Step), NotAccepted> {
-        let plan = JobPlan::for_request(request, story).map_err(|plan_error| match plan_error {
+    ) -> Result<JobPlan, NotAccepted> {
+        let plan = JobPlan::for_request(request, story)
+            .map_err(|plan_error| self.plan_refused(game, plan_error, opener))?;
+        self.require_records(game, &plan, opener)?;
+        self.accept_in_tx(game, &plan, opener)?;
+        Ok(plan)
+    }
+
+    fn plan_refused(&self, game: GameId, plan_error: PlanError, opener: &TxOpener) -> NotAccepted {
+        match plan_error {
             PlanError::BadRequest(line) => NotAccepted::BadRequest(line),
             PlanError::Missing(record) => self.missing(game, record, opener),
             PlanError::LastMessageChanged => NotAccepted::LastMessageChanged,
-        })?;
-        self.require_records(game, &plan, opener)?;
-        let step = plan.first_step();
-        self.accept_in_tx(game, opener)?;
-        Ok((plan, step))
+        }
     }
 
     fn accepted(&self, game: GameId, job_id: u64, plan: JobPlan) -> AcceptedJob {
@@ -556,6 +592,28 @@ impl GameWriter {
                     tx.set_active_swipe(at)?;
                     Self::clear_failure_and_put_dock(tx, &DockRecord::default())
                 })
+                .map_err(|error| self.save_failed(game, &error, opener))
+        })
+    }
+
+    /// Not a Job: it only changes which Draft of the last request the panel shows.
+    pub fn show_draft(&self, game: GameId, message: u64, draft: u64) -> Result<(), NotAccepted> {
+        self.hold(|holders, opener| {
+            Self::require_idle(holders, game)?;
+            let story = self.story_end_or_not_accepted(game, opener)?;
+            let named_last = story
+                .tail
+                .as_ref()
+                .is_some_and(|tail| tail.last.id == message);
+            if !named_last {
+                return Err(NotAccepted::LastMessageChanged);
+            }
+            story
+                .chat
+                .check_show(draft)
+                .map_err(|refusal| self.plan_refused(game, refusal.into(), opener))?;
+            opener
+                .open(game, |tx| tx.show_draft(draft))
                 .map_err(|error| self.save_failed(game, &error, opener))
         })
     }
@@ -705,7 +763,7 @@ impl GameWriter {
             return Err(self.unreadable(game, Record::Persona, &error, opener));
         }
 
-        let Some(order) = &plan.first else {
+        let Some(order) = plan.first_order() else {
             return Ok(());
         };
         match self.storage.stories().swipe_state(game, order.start) {
@@ -722,7 +780,30 @@ impl GameWriter {
     ) -> Result<StoryEnd, NotAccepted> {
         let tail = self.tail_or_not_accepted(game, opener)?;
         let has_text = self.story_has_text(game, opener)?;
-        Ok(StoryEnd { tail, has_text })
+        let chat = match &tail {
+            Some(tail) => self.chat_or_not_accepted(game, tail.last.id, opener)?,
+            None => RewriteChat::default(),
+        };
+        Ok(StoryEnd {
+            tail,
+            has_text,
+            chat,
+        })
+    }
+
+    /// The tail and the chat are read in one hold, so the chat is the one of the last
+    /// Message.
+    fn chat_or_not_accepted(
+        &self,
+        game: GameId,
+        message: u64,
+        opener: &TxOpener,
+    ) -> Result<RewriteChat, NotAccepted> {
+        self.storage
+            .rewrite()
+            .chat(game, message)
+            .map(Option::unwrap_or_default)
+            .map_err(|error| self.unreadable(game, Record::Story, &error, opener))
     }
 
     fn clear_failure_and_put_dock(tx: &mut Tx<'_>, record: &DockRecord) -> Result<(), EngineError> {
@@ -730,9 +811,27 @@ impl GameWriter {
         tx.put_dock(record)
     }
 
-    fn accept_in_tx(&self, game: GameId, opener: &TxOpener) -> Result<(), NotAccepted> {
+    /// A new request of a Draft Job joins the chat in the accept's transaction, so a
+    /// refused accept saves no request.
+    fn accept_in_tx(
+        &self,
+        game: GameId,
+        plan: &JobPlan,
+        opener: &TxOpener,
+    ) -> Result<(), NotAccepted> {
         opener
-            .open(game, |tx| tx.set_game_failure(None))
+            .open(game, |tx| {
+                tx.set_game_failure(None)?;
+                if let JobPlan::Draft(DraftOrder {
+                    message,
+                    request: Some(text),
+                    ..
+                }) = plan
+                {
+                    tx.add_rewrite_request(*message, text)?;
+                }
+                Ok(())
+            })
             .map_err(|error| self.save_failed(game, &error, opener))
     }
 
@@ -831,6 +930,44 @@ impl JobWriter {
         tail: &Tail,
         memory_entries: &[MemoryEntry],
     ) -> Result<SavedText, JobFailure> {
+        self.save(
+            order,
+            text,
+            start,
+            tail,
+            SwipeMemory::Written(memory_entries),
+        )
+    }
+
+    /// The order is the Retry of the last Message that the Draft rewrote, so the Draft
+    /// becomes a new Swipe of that Message.
+    pub fn save_used_draft(
+        &self,
+        order: &GenerationOrder,
+        draft: &UsedDraft,
+        start: &SwipeState,
+        tail: &Tail,
+    ) -> Result<SavedText, JobFailure> {
+        self.save(
+            order,
+            draft.text.clone(),
+            start,
+            tail,
+            SwipeMemory::OfUsedDraft {
+                draft: draft.id,
+                from: tail.current_at(),
+            },
+        )
+    }
+
+    fn save(
+        &self,
+        order: &GenerationOrder,
+        text: String,
+        start: &SwipeState,
+        tail: &Tail,
+        memory: SwipeMemory,
+    ) -> Result<SavedText, JobFailure> {
         self.hold(|_entry, opener| {
             let empties_the_dock = order.kind().saves_a_narration();
             let NewSwipe {
@@ -841,16 +978,10 @@ impl JobWriter {
             let at = match order.place {
                 Place::NewMessage => {
                     let message = Message::new(message_type, kind, swipe.clone());
-                    self.write_new_message(
-                        &message,
-                        &swipe,
-                        memory_entries,
-                        empties_the_dock,
-                        opener,
-                    )?
+                    self.write_new_message(&message, &swipe, memory, empties_the_dock, opener)?
                 }
                 Place::NewSwipeOnLast => {
-                    self.write_new_swipe(tail, &swipe, memory_entries, empties_the_dock, opener)?
+                    self.write_new_swipe(tail, &swipe, memory, empties_the_dock, opener)?
                 }
             };
             Ok(SavedText { at })
@@ -867,6 +998,15 @@ impl JobWriter {
         self.hold(|_entry, opener| {
             Self::in_tx(opener, self.game, |tx| {
                 tx.insert_memory_entries(at, entries)
+            })
+        })
+    }
+
+    /// The Draft answers the last request of the chat of `message`.
+    pub fn save_draft(&self, message: u64, text: &str) -> Result<(), JobFailure> {
+        self.hold(|_entry, opener| {
+            Self::in_tx(opener, self.game, |tx| {
+                tx.add_draft(message, text).map(|_| ())
             })
         })
     }
@@ -912,7 +1052,7 @@ impl JobWriter {
         &self,
         message: &Message,
         swipe: &Swipe,
-        memory_entries: &[MemoryEntry],
+        memory: SwipeMemory,
         empties_the_dock: bool,
         opener: &TxOpener,
     ) -> Result<SwipeAt, JobFailure> {
@@ -922,7 +1062,7 @@ impl JobWriter {
                 message: message_id,
                 swipe: 0,
             };
-            Self::write_swipe(tx, at, swipe, memory_entries, empties_the_dock)?;
+            Self::write_swipe(tx, at, swipe, memory, empties_the_dock)?;
             Ok(at)
         })
     }
@@ -931,7 +1071,7 @@ impl JobWriter {
         &self,
         tail: &Tail,
         swipe: &Swipe,
-        memory_entries: &[MemoryEntry],
+        memory: SwipeMemory,
         empties_the_dock: bool,
         opener: &TxOpener,
     ) -> Result<SwipeAt, JobFailure> {
@@ -940,24 +1080,30 @@ impl JobWriter {
             swipe: tail.last.swipes.len(),
         };
         Self::in_tx(opener, self.game, |tx| {
-            Self::write_swipe(tx, at, swipe, memory_entries, empties_the_dock)?;
+            Self::write_swipe(tx, at, swipe, memory, empties_the_dock)?;
             tx.set_active_swipe(at)
         })?;
         Ok(at)
     }
 
-    /// The memory entries of the writer before the narrator call land in the unit of
-    /// their Swipe, so a failed text save loses both.
+    /// The memory entries land in the unit of their Swipe, so a failed text save loses
+    /// both. The mark of a used Draft lands there too, so a failed save leaves the Draft
+    /// unused.
     fn write_swipe(
         tx: &mut Tx<'_>,
         at: SwipeAt,
         swipe: &Swipe,
-        memory_entries: &[MemoryEntry],
+        memory: SwipeMemory,
         empties_the_dock: bool,
     ) -> Result<(), EngineError> {
         tx.insert_swipe(at, swipe)?;
-        if !memory_entries.is_empty() {
-            tx.insert_memory_entries(at, memory_entries)?;
+        match memory {
+            SwipeMemory::Written([]) => {}
+            SwipeMemory::Written(entries) => tx.insert_memory_entries(at, entries)?,
+            SwipeMemory::OfUsedDraft { draft, from } => {
+                tx.copy_memory_entries(from, at, at.message)?;
+                tx.mark_draft_used(draft)?;
+            }
         }
         if empties_the_dock {
             tx.put_dock(&DockRecord::default())?;

@@ -4,7 +4,8 @@ use rusqlite::types::Value;
 
 use crate::adapters::driven::storage::core::WriteOverrides;
 use crate::adapters::driven::storage::models::game::DbGame;
-use crate::adapters::driven::storage::utils::require_message_of_game;
+use crate::adapters::driven::storage::stories::StoryReads;
+use crate::adapters::driven::storage::utils::{require_draft_of_game, require_message_of_game};
 use crate::adapters::driven::storage::write_guard::WriteGuard;
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::domain::model::change::ChangeKind;
@@ -14,7 +15,7 @@ use crate::domain::model::message::{Message, Swipe, SwipeAt};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::state::swipe_state::SwipeState;
-use crate::error::{DatabaseContext, EngineError};
+use crate::error::{DatabaseContext, EngineError, InternalError};
 
 /// [TRIVIAL_ENUM]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -28,6 +29,11 @@ pub enum TxWrite {
     SetSwipeText,
     SetSwipeState,
     InsertMemoryEntries,
+    CopyMemoryEntries,
+    AddRewriteRequest,
+    AddDraft,
+    ShowDraft,
+    MarkDraftUsed,
     SetGameFailure,
     SetGameSettings,
     PutDock,
@@ -228,41 +234,134 @@ impl<'a> Tx<'a> {
     ) -> Result<(), EngineError> {
         self.write(TxWrite::InsertMemoryEntries, |conn, game| {
             require_message_of_game(conn, at.message, game)?;
-            let next_position: i64 = conn
+            Self::append_memory_entries(conn, at, entries)
+        })
+    }
+
+    /// The copy keeps the order of `from` and leaves out each entry that covers
+    /// `before_message` or a later Message.
+    pub fn copy_memory_entries(
+        &mut self,
+        from: SwipeAt,
+        to: SwipeAt,
+        before_message: u64,
+    ) -> Result<(), EngineError> {
+        self.write(TxWrite::CopyMemoryEntries, |conn, game| {
+            require_message_of_game(conn, from.message, game)?;
+            require_message_of_game(conn, to.message, game)?;
+            let entries = StoryReads::swipe_memory_entries_of(conn, from, before_message)?;
+            Self::append_memory_entries(conn, to, &entries)
+        })
+    }
+
+    fn append_memory_entries(
+        conn: &rusqlite::Connection,
+        at: SwipeAt,
+        entries: &[MemoryEntry],
+    ) -> Result<(), EngineError> {
+        let next_position: i64 = conn
+            .query_row(
+                "SELECT COALESCE(MAX(e.position) + 1, 0) FROM memory_entries e \
+                 JOIN message_swipes s ON s.id = e.swipe_id \
+                 WHERE s.message_id = ?1 AND s.swipe_index = ?2",
+                rusqlite::params![at.message as i64, at.swipe as i64],
+                |row| row.get(0),
+            )
+            .db_context("Failed to read the next memory entry position")?;
+        let mut insert = conn
+            .prepare(
+                "INSERT INTO memory_entries \
+                 (swipe_id, position, from_message, to_message, story_time, place, took_part, others, what_happened) \
+                 VALUES ((SELECT id FROM message_swipes WHERE message_id = ?1 AND swipe_index = ?2), \
+                         ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            )
+            .db_context("Failed to prepare the memory entry")?;
+        for (offset, entry) in entries.iter().enumerate() {
+            insert
+                .execute(rusqlite::params![
+                    at.message as i64,
+                    at.swipe as i64,
+                    next_position + offset as i64,
+                    entry.from as i64,
+                    entry.to as i64,
+                    &entry.time,
+                    &entry.place,
+                    serde_json::to_string(&entry.took_part)?,
+                    serde_json::to_string(&entry.others)?,
+                    &entry.what_happened,
+                ])
+                .db_context("Failed to insert the memory entry")?;
+        }
+        Ok(())
+    }
+
+    pub fn add_rewrite_request(&mut self, message: u64, text: &str) -> Result<u64, EngineError> {
+        self.write(TxWrite::AddRewriteRequest, |conn, game| {
+            require_message_of_game(conn, message, game)?;
+            conn.execute(
+                "INSERT INTO rewrite_rows (message_id, request_id, text) VALUES (?1, NULL, ?2)",
+                rusqlite::params![message as i64, text],
+            )
+            .db_context("Failed to add the request")?;
+            Ok(conn.last_insert_rowid() as u64)
+        })
+    }
+
+    /// The Draft answers the last request of the chat of `message`, and becomes its shown
+    /// Draft.
+    pub fn add_draft(&mut self, message: u64, text: &str) -> Result<u64, EngineError> {
+        self.write(TxWrite::AddDraft, |conn, game| {
+            require_message_of_game(conn, message, game)?;
+            let request: i64 = conn
                 .query_row(
-                    "SELECT COALESCE(MAX(e.position) + 1, 0) FROM memory_entries e \
-                     JOIN message_swipes s ON s.id = e.swipe_id \
-                     WHERE s.message_id = ?1 AND s.swipe_index = ?2",
-                    rusqlite::params![at.message as i64, at.swipe as i64],
-                    |row| row.get(0),
+                    "SELECT MAX(id) FROM rewrite_rows WHERE message_id = ?1 AND request_id IS NULL",
+                    rusqlite::params![message as i64],
+                    |row| row.get::<_, Option<i64>>(0),
                 )
-                .db_context("Failed to read the next memory entry position")?;
-            let mut insert = conn
-                .prepare(
-                    "INSERT INTO memory_entries \
-                     (swipe_id, position, from_message, to_message, story_time, place, took_part, others, what_happened) \
-                     VALUES ((SELECT id FROM message_swipes WHERE message_id = ?1 AND swipe_index = ?2), \
-                             ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                )
-                .db_context("Failed to prepare the memory entry")?;
-            for (offset, entry) in entries.iter().enumerate() {
-                insert
-                    .execute(rusqlite::params![
-                        at.message as i64,
-                        at.swipe as i64,
-                        next_position + offset as i64,
-                        entry.from as i64,
-                        entry.to as i64,
-                        &entry.time,
-                        &entry.place,
-                        serde_json::to_string(&entry.took_part)?,
-                        serde_json::to_string(&entry.others)?,
-                        &entry.what_happened,
-                    ])
-                    .db_context("Failed to insert the memory entry")?;
-            }
+                .db_context("Failed to find the last request")?
+                .ok_or_else(|| {
+                    EngineError::Internal(InternalError::new(format!(
+                        "the chat of message {message} has no request"
+                    )))
+                })?;
+            conn.execute(
+                "INSERT INTO rewrite_rows (message_id, request_id, text) VALUES (?1, ?2, ?3)",
+                rusqlite::params![message as i64, request, text],
+            )
+            .db_context("Failed to add the Draft")?;
+            let draft = conn.last_insert_rowid() as u64;
+            Self::write_shown_draft(conn, draft)?;
+            Ok(draft)
+        })
+    }
+
+    pub fn show_draft(&mut self, draft: u64) -> Result<(), EngineError> {
+        self.write(TxWrite::ShowDraft, |conn, game| {
+            require_draft_of_game(conn, draft, game)?;
+            Self::write_shown_draft(conn, draft)
+        })
+    }
+
+    pub fn mark_draft_used(&mut self, draft: u64) -> Result<(), EngineError> {
+        self.write(TxWrite::MarkDraftUsed, |conn, game| {
+            require_draft_of_game(conn, draft, game)?;
+            conn.execute(
+                "UPDATE rewrite_rows SET used = 1 WHERE id = ?1",
+                rusqlite::params![draft as i64],
+            )
+            .db_context("Failed to mark the Draft used")?;
             Ok(())
         })
+    }
+
+    fn write_shown_draft(conn: &rusqlite::Connection, draft: u64) -> Result<(), EngineError> {
+        conn.execute(
+            "UPDATE rewrite_rows SET shown = (id = ?1) \
+             WHERE request_id = (SELECT request_id FROM rewrite_rows WHERE id = ?1)",
+            rusqlite::params![draft as i64],
+        )
+        .db_context("Failed to show the Draft")?;
+        Ok(())
     }
 
     pub fn set_swipe_text(&mut self, at: SwipeAt, text: &str) -> Result<(), EngineError> {

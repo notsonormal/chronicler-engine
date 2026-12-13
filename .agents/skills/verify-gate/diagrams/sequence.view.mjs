@@ -41,7 +41,16 @@ const failures = (v, g) => {
   return `The Game shows ${line} and ${options}`;
 };
 
-const jobKinds = { action: "an Action", options: "Options", impersonate: "an Impersonate Input", continue: "a Narration" };
+const jobKinds = {
+  action: "an Action",
+  options: "Options",
+  impersonate: "an Impersonate Input",
+  continue: "a Narration",
+  draft: "a Draft",
+  use: "a used Draft",
+};
+
+const requestWords = { options: "ask for Options", draft: "ask for a Draft", use: "use a Draft" };
 
 const gone = (v, g) => {
   const rows = v.exists.includes(Number(g)) ? `Game ${g} still exists` : `Game ${g} is gone`;
@@ -73,8 +82,14 @@ export const message = (action, from, to) => {
     case "YouStartAJob": {
       const kind = to.job[from.nextJob].kind;
       return [
-        { call: kind === "options" ? "ask for Options" : "send an Action", from: "You", to: "G" },
-        { note: `Job ${from.nextJob} holds Game ${to.job[from.nextJob].g}`, over: "G" },
+        { call: requestWords[kind] ?? "send an Action", from: "You", to: "G" },
+        {
+          note:
+            kind === "draft"
+              ? `in one hold: the request is saved, and Job ${from.nextJob} holds Game ${to.job[from.nextJob].g}`
+              : `Job ${from.nextJob} holds Game ${to.job[from.nextJob].g}`,
+          over: "G",
+        },
       ];
     }
     case "TheAcceptCannotRead":
@@ -158,6 +173,11 @@ export const message = (action, from, to) => {
         { call: "edit a Message", from: "You", to: "G" },
         { note: to.storyBusy ? "the Game is busy, and the edit lands" : "the Game is idle, so the edit lands", over: "G" },
       ];
+    case "YouShowADraft":
+      return [
+        { call: "show another Draft", from: "You", to: "G" },
+        { note: to.storyBusy ? "the Game is busy, and the show lands" : "the Game is idle, so the show lands", over: "G" },
+      ];
     case "YouSwitchOrDeleteASwipe":
       return [
         { call: "switch a Swipe", from: "You", to: "G" },
@@ -179,13 +199,20 @@ export const message = (action, from, to) => {
     case "AJobStartsAGeneration": {
       const first = from.job[j].kind === "action" && from.job[j].gen === "first";
       const writes = to.job[j].pc === "memory";
+      const call = from.job[j].kind === "draft" ? "Draft call" : "narrator call";
       return step(
         first ? "save the Input, set the step" : "set the step",
-        writes ? "story memory writer call" : "narrator call",
+        writes ? "story memory writer call" : call,
       );
     }
     case "TheMemoryWriterAnswers":
       return [{ answer: "the memory entries", from: "L", to: J }];
+    case "TheDraftMemoryWriterAnswers":
+      return [{ answer: "the memory entries", from: "L", to: J }];
+    case "TheDraftMemoryIsSaved":
+      return moved
+        ? refused("save the memory entries")
+        : [{ call: "save the memory entries on the Message that the Draft rewrites", from: J, to: "G" }];
     case "TheMemoryWriterFails":
       return [
         { failed: "the call fails", from: "L", to: J },
@@ -194,11 +221,21 @@ export const message = (action, from, to) => {
     case "TheNextMemoryCallStarts":
       return step("set the step", "story memory writer call");
     case "TheNarrationStepReturns":
-      return step("set the step", "narrator call");
+      return step("set the step", from.job[j].kind === "draft" ? "Draft call" : "narrator call");
     case "TheNarratorAnswers":
       return [{ answer: "the text", from: "L", to: J }];
     case "TheNarratorFails":
       return [{ failed: "the call fails", from: "L", to: J }];
+    case "TheDraftCallAnswers":
+      return [{ answer: "the Draft", from: "L", to: J }];
+    case "TheDraftCallFails":
+      return [{ failed: "the call fails", from: "L", to: J }];
+    case "TheDraftIsSaved":
+      return moved ? refused("save the Draft") : [{ call: "save the Draft", from: J, to: "G" }];
+    case "TheUsedDraftIsSaved":
+      return moved
+        ? refused("save the Draft as a Swipe")
+        : [{ call: "save the Draft as a new Swipe, and mark the Draft used", from: J, to: "G" }];
     case "TheTextIsSaved":
       return moved ? refused("save the text") : [{ call: "save the text", from: J, to: "G" }];
     case "TheAnalysisStarts":

@@ -26,7 +26,7 @@ use crate::support::http_requests::{
 };
 use crate::SettingsTestGuard;
 
-fn kinds() -> [&'static str; 8] {
+fn kinds() -> [&'static str; 9] {
     ChangeKind::ALL.map(ChangeKind::token)
 }
 
@@ -829,5 +829,78 @@ async fn test_the_revision_goes_up_with_every_number_that_moves_and_stays_with_n
         let after = fetch_changes(&app).await;
         assert_revision_follows(&before, &after, true, label);
         before = after;
+    }
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 47.70
+#[tokio::test]
+async fn test_a_chat_write_moves_the_rewrite_number_and_a_draft_leaves_the_story_number() {
+    for row in ["request", "new-draft", "show", "use"] {
+        let model = ScriptedModel::new()
+            .turn("The door creaks open.")
+            .narration("Draft one.")
+            .narration("Draft two.");
+        let model = match row {
+            "request" | "new-draft" => model.narration("Draft three."),
+            "use" => {
+                model.after_narration(chronicler_engine::test_support::analysis_report(&[], None))
+            }
+            _ => model,
+        };
+        let (app, state, storage) = app_with_script(model);
+        assert!(
+            post_action(&app, "open the door")
+                .await
+                .status()
+                .is_success()
+        );
+        assert!(
+            wait_settled(&state, 2000).await,
+            "{row}: the Action settles"
+        );
+        let narration = story_of(&state).pop().expect("a story").id;
+        let named = format!("message={narration}");
+        for (uri, body) in [
+            ("/rewrite", format!("{named}&request=Shorter")),
+            ("/rewrite/new-draft", named.clone()),
+        ] {
+            assert_eq!(post_form(&app, uri, &body).await.status(), StatusCode::OK);
+            assert!(wait_settled(&state, 2000).await, "{row}: {uri} settles");
+        }
+        let chat = storage
+            .rewrite()
+            .chat(active_game_of(&state), narration)
+            .expect("the chat reads")
+            .expect("the Narration is in the story");
+        let first_draft = chat.requests[0].drafts[0].id;
+
+        let (uri, body, moves): (&str, String, &[&str]) = match row {
+            "request" => (
+                "/rewrite",
+                format!("{named}&request=Darker"),
+                &["rewrite", "busy", "llm"],
+            ),
+            "new-draft" => (
+                "/rewrite/new-draft",
+                named.clone(),
+                &["rewrite", "busy", "llm"],
+            ),
+            "show" => (
+                "/rewrite/show",
+                format!("{named}&draft={first_draft}"),
+                &["rewrite"],
+            ),
+            _ => (
+                "/rewrite/use",
+                format!("{named}&draft={first_draft}"),
+                &["story", "rewrite", "options", "busy", "llm"],
+            ),
+        };
+        let before = fetch_changes(&app).await;
+        let response = post_form(&app, uri, &body).await;
+        assert_eq!(response.status(), StatusCode::OK, "{row}");
+        assert!(wait_settled(&state, 2000).await, "{row}: the Job settles");
+        let after = fetch_changes(&app).await;
+        assert_moved(&before, &after, moves, row);
     }
 }

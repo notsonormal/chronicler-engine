@@ -57,21 +57,23 @@ pub enum Kind {
     InputRetry,
     /// A Trigger's continuation narration.
     Event,
+    /// A Draft of the last Message, which the story does not hold until the player uses it.
+    Draft,
 }
 
 impl Kind {
     pub fn step(self) -> Step {
         match self {
             Self::Event => Step::GeneratingEvent,
-            _ => Step::Narrating,
+            Self::Draft => Step::WritingDraft,
+            Self::Narration | Self::Impersonate | Self::InputRetry => Step::Narrating,
         }
     }
 
-    /// The role whose health a generation's model call feeds.
     pub fn role(self) -> Role {
         match self {
             Self::Event => Role::Trigger,
-            _ => Role::Narrator,
+            Self::Narration | Self::Impersonate | Self::InputRetry | Self::Draft => Role::Narrator,
         }
     }
 
@@ -156,7 +158,6 @@ impl<'a> StoryMemoryHookInput<'a> {
     }
 }
 
-/// The hook step owns every read and write an Agent needs.
 pub struct HookInput<'a> {
     /// The text the Job saved, for a hook that runs after the narrator call.
     pub text: Option<&'a str>,

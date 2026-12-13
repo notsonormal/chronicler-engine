@@ -5,7 +5,7 @@ title: Prompt System
 
 ## Overview
 
-The engine assembles a structured prompt for every Game Master call from an active preset of the Game plus the current game state. An Impersonate uses the impersonate preset, and every other generation uses the system preset.
+The engine assembles a structured prompt for every Game Master call from an active preset of the Game plus the current game state. An Impersonate and a Draft of an Input use the impersonate preset. Every other generation uses the system preset.
 
 The call carries a list of prompt parts. Each prompt part has a role and a text, and it goes to the model as one chat message. The system part holds XML-sectioned instructions. The history goes as one prompt part for each entry. The user parts carry the XML-wrapped game data and the player's input. The Quantifier, the Options agent and the story memory writer build their own prompts, apart from this layered stack.
 
@@ -39,7 +39,7 @@ The layers sit in these prompt parts, in this order:
 | 8 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
 | 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
 
-The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System).
+The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System). On a Draft call, a `<Rewrite>` layer takes the place of Layers 8 and 9.
 
 ## History
 

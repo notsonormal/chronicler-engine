@@ -69,7 +69,7 @@ fn test_fresh_database_has_game_posture_columns() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn test_v22_is_noop_on_fresh_databases() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 #[test]
@@ -462,7 +462,7 @@ fn test_v28_deletes_saved_games_and_drops_the_snapshot_tables() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 #[test]
@@ -797,7 +797,7 @@ fn test_v34_adds_the_preset_parameters_and_option_count_and_keeps_the_rows() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 #[test]
@@ -815,7 +815,7 @@ fn test_v34_runs_over_a_database_that_already_has_the_columns() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 fn insert_game(conn: &Connection) {
@@ -875,7 +875,7 @@ fn test_v35_adds_the_memory_entries_table_and_keeps_the_stored_story() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 #[test]
@@ -889,7 +889,7 @@ fn test_v35_runs_over_a_database_that_already_has_the_table() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 #[test]
@@ -907,7 +907,7 @@ fn test_v36_gives_a_saved_game_an_empty_authors_note() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 #[test]
@@ -921,7 +921,7 @@ fn test_v36_runs_over_a_database_that_already_has_the_column() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 const QUANTIFIER_INSTRUCTIONS_BEFORE_V37: &str = "Your task is to determine which Characters are present in the current room and whether the player actually moved to a new location.\n\n\
@@ -1013,7 +1013,7 @@ fn test_v38_gives_a_stored_llm_message_no_game() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
 }
 
 #[test]
@@ -1046,7 +1046,49 @@ fn test_v38_runs_over_a_database_that_already_has_the_column() {
     let version: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 38);
+    assert_eq!(version, 39);
+}
+
+#[test]
+fn test_v39_adds_the_rewrite_rows_table_and_keeps_every_game() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, 38).unwrap();
+    insert_game(&conn);
+    insert_game(&conn);
+    insert_message_with_swipe(&conn);
+
+    run_migrations(&conn).unwrap();
+
+    assert_eq!(
+        columns_of(&conn, "rewrite_rows"),
+        ["id", "message_id", "request_id", "text", "shown", "used"]
+    );
+    let games: i64 = conn
+        .query_row("SELECT COUNT(*) FROM games", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(games, 2, "every saved Game stays");
+    let messages: i64 = conn
+        .query_row("SELECT COUNT(*) FROM messages", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(messages, 1, "the stored story stays");
+    let version: i32 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 39);
+}
+
+#[test]
+fn test_v39_runs_over_a_database_that_already_has_the_table() {
+    let conn = Connection::open_in_memory().unwrap();
+    run_migrations(&conn).unwrap();
+    conn.pragma_update(None, "user_version", 38).unwrap();
+
+    run_migrations(&conn).unwrap();
+
+    let version: i32 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 39);
 }
 
 #[test]

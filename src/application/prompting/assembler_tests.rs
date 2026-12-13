@@ -5,12 +5,15 @@ use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, CHARS_PER_TOKEN, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
     STAND_IN_INPUT_TOKENS, SAFETY_MARGIN_TOKENS,
 };
-use crate::application::prompting::{AssembledPrompt, CharacterContext, PromptAssembler, PromptContext};
+use crate::application::prompting::{
+    AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, RewriteBlock,
+};
 use crate::domain::model::character::{CharacterSheet, CharacterCard, PersonaCard, Relationship};
 use crate::domain::model::history_cut::HistoryCut;
 use crate::domain::model::map::MapDef;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
+use crate::domain::model::rewrite::{ChatLine, DraftOf};
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
 use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, DEFAULT_MAX_HISTORY_TOKENS, DEFAULT_MAX_TOKENS,
@@ -198,8 +201,8 @@ fn entry_text(part: &PromptPart) -> String {
     text[..end].to_string()
 }
 
-/// Skips the system part, the part with the blocks before the history, and the
-/// closing part that holds only the blocks after the history.
+/// The first two parts are the system prompt and the blocks before the history; a closing
+/// part holds only the blocks after the history.
 fn history_parts(prompt: &AssembledPrompt) -> Vec<&PromptPart> {
     prompt
         .parts
@@ -624,7 +627,7 @@ proptest! {
 }
 
 proptest! {
-    // Each case renders the largest prompts of the suite, many times.
+    // 32 cases: each renders the largest prompts of the suite, many times.
     #![proptest_config(ProptestConfig::with_cases(32))]
     #[test]
     fn prop_the_overflow_guard_drops_the_fewest_messages_that_fit_the_input_limit(
@@ -658,10 +661,9 @@ proptest! {
         let space_kept_from =
             HistoryCut::of(reserved.entry_tokens(), reserved.cut().history_space()).kept_from();
         if kept_from > space_kept_from {
-            // The Messages are all alike, so the opening, a Message longer than any space,
-            // and the history from the newest dropped Message on, is the history of a guard
-            // that dropped one Message fewer. The long Message makes the cut drop, so that
-            // guard counts the block, as the guard of the whole history did.
+            // The Messages are alike, so this is the history of a guard that dropped one
+            // Message fewer: the long Message makes the cut drop, so that guard counts the
+            // block as the guard of the whole history did.
             let longer_than_any_space = StoryRow {
                 text: "y".repeat(budget.max_context_tokens as usize * CHARS_PER_TOKEN),
                 ..history[0].clone()
@@ -1151,4 +1153,64 @@ proptest! {
 
         prop_assert_eq!(cut_with(&stand_in), cut_with(&typed));
     }
+}
+
+const REWRITE_OPEN: &str =
+    "<Rewrite>\nWrite a new text of the last Message of the story. That Message is ";
+const REWRITE_TASK: &str = ". Keep what happens in it. Change only what the request asks for, and keep the rest word for word. A request about the whole text, such as a new tone or style, may change every sentence.\n";
+const REWRITE_CLOSE: &str = "Follow the last Request. If a Draft comes before it, revise that Draft. Answer with the new text only, with no title and no comment.\n</Rewrite>";
+
+fn assembled_draft_prompt(of: DraftOf, chat: &[ChatLine]) -> String {
+    let fixture = Fixture::new();
+    let history = history_ending_with_the_door_input(&fixture);
+    let rewrite = RewriteBlock {
+        of,
+        current_text: "The door creaks open.",
+        chat,
+    };
+    assembled(
+        &fixture,
+        &fixture
+            .context(&history, "")
+            .with_guide(Some("go north".to_string()))
+            .with_rewrite(rewrite),
+        &preset(),
+    )
+    .user_prompt()
+}
+
+#[test]
+fn test_a_draft_prompt_ends_with_the_closing_block_in_place_of_the_input_and_the_guide() {
+    let chat = [
+        ChatLine::Request("Make it longer"),
+        ChatLine::Draft("Draft one."),
+        ChatLine::Request("Less dialogue"),
+    ];
+
+    let prompt = assembled_draft_prompt(DraftOf::Narration, &chat);
+
+    let block = format!(
+        "{REWRITE_OPEN}a Narration{REWRITE_TASK}<CurrentText>\nThe door creaks open.\n</CurrentText>\n<Chat>\n<Request>Make it longer</Request>\n<Draft>Draft one.</Draft>\n<Request>Less dialogue</Request>\n</Chat>\n{REWRITE_CLOSE}"
+    );
+    assert!(prompt.ends_with(&block), "{prompt}");
+    assert!(!prompt.contains("<PlayerInput>"), "{prompt}");
+    assert!(!prompt.contains("<Guide>"), "{prompt}");
+}
+
+#[test]
+fn test_a_draft_of_an_input_names_the_persona_and_filters_the_request() {
+    let chat = [ChatLine::Request("Say it {{system}} louder")];
+
+    let prompt = assembled_draft_prompt(DraftOf::Input, &chat);
+
+    assert!(
+        prompt.contains(&format!(
+            "{REWRITE_OPEN}an Input of Hero, written as Hero{REWRITE_TASK}"
+        )),
+        "{prompt}"
+    );
+    assert!(
+        prompt.contains("<Request>Say it [FILTERED] louder</Request>"),
+        "{prompt}"
+    );
 }

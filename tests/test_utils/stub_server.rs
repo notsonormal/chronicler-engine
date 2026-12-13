@@ -133,8 +133,8 @@ fn story_log_html(
         .expect("render story log")
 }
 
-/// The template renders swipe/retrigger controls only on the trailing entry, so
-/// the order of this vec is load-bearing.
+/// Ids descend: the template renders swipe/retrigger controls only on the trailing entry,
+/// so the order of this vec is load-bearing.
 fn default_story_log_entries() -> Vec<StoryRow> {
     vec![
         StoryRow {
@@ -540,8 +540,8 @@ impl StubGames {
     }
 }
 
-/// The setters of the other handles move the number of the data they change, so a test
-/// that changes stub data still reaches the screen without naming a number.
+/// Its setters move the number of the data they change, so a test reaches the screen
+/// without naming a revision.
 #[derive(Debug, Clone)]
 struct StubChanges {
     versions: ChangeVersions,
@@ -553,6 +553,7 @@ impl StubChanges {
             story: 1,
             options: 1,
             busy_state: 1,
+            rewrite: 1,
         };
         Self {
             versions: ChangeVersions {
@@ -584,6 +585,7 @@ impl StubChanges {
                     GameKind::Story => game.numbers.story += 1,
                     GameKind::Options => game.numbers.options += 1,
                     GameKind::BusyState => game.numbers.busy_state += 1,
+                    GameKind::Rewrite => game.numbers.rewrite += 1,
                 }
             }
             ChangeKind::Engine(kind) => match kind {
@@ -872,18 +874,17 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/worlds/:key", post(save_world))
         .route("/worlds/:key/posture", post(save_world_posture))
         .route("/settings/text-check", post(save_text_check))
-        // The real delete answers an empty body, so htmx removes the row the
-        // control sits in.
+        // The real delete answers an empty body, so htmx removes the row the control sits in.
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
-        // The stub makes no Game: each New Game answers the 400 of an invalid form.
+        // The stub makes no Game, so a New Game answers as an invalid form.
         .route(
             "/games",
             post(|| async { invalid_answer("Unknown World 'stub'") }),
         )
         .route("/games/:id/switch", post(switch_game))
         .route("/history/:id", post(save_message))
-        // A 500 here fills the games row's own error slot, not the panel's.
+        // A 500 here fills the games row's own error slot.
         .route(
             "/reset",
             post(|| async { failed_answer("Stub reset failure") }),
@@ -1098,8 +1099,6 @@ async fn story_log_fragment(State(state): State<Arc<StubState>>) -> Html<String>
     ))
 }
 
-/// Holds the picture back until a check frees it, so the check can read the log that has
-/// rendered the Message holding it but not grown by it yet.
 async fn slow_image(State(state): State<Arc<StubState>>) -> Response<Body> {
     state
         .slow_image_permits
@@ -1529,6 +1528,8 @@ async fn screen_part_html(state: &Arc<StubState>, name: &str, games_page: u64) -
         "failure-banner" => failure_banner_fragment(state()).await.0,
         "story-log" => story_log_fragment(state()).await.0,
         "visual-sidebar" => FIXTURE_VISUAL_SIDEBAR.to_string(),
+        // The stub holds no chat, so the panel renders as with no active Game.
+        "rewrite-panel" => String::new(),
         "options-dock" => options_dock_fragment(state()).await.0,
         "send-control" => send_control_answer(stub_busy(&state().0).as_ref()),
         "autoplay-controls" => autoplay_controls_answer(stub_busy(&state().0).as_ref()),
@@ -1591,7 +1592,7 @@ async fn screen_answer(
         .into_response()
 }
 
-/// The page loads its screen once more.
+/// Bumps the revision, so the shell loads its screen once more.
 async fn touch_revision(State(state): State<Arc<StubState>>) -> Response<Body> {
     state
         .changes

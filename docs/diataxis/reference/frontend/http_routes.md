@@ -104,4 +104,8 @@ The following routes have handler-module prefixes not listed in the script's `AR
 
 | Method | Path | Handler |
 |--------|------|---------|
+| POST | `/rewrite` | `rewrite_handler` |
+| POST | `/rewrite/new-draft` | `new_draft_handler` |
+| POST | `/rewrite/show` | `show_draft_handler` |
+| POST | `/rewrite/use` | `use_draft_handler` |
 | GET | `/screen` | `screen_handler` |
