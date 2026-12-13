@@ -21,7 +21,6 @@ use chronicler_engine::test_support::{
 };
 use chronicler_engine::test_support::{empty_sqlite_storage, set_game_settings_row};
 
-use crate::SettingsTestGuard;
 use crate::support::app_wiring::{
     app_with_model, app_with_model_and_storage, production_graph_with_a_game,
 };
@@ -548,7 +547,6 @@ async fn test_contradiction_clamps_with_its_own_line_and_keeps_the_text() {
 // [docs/specs/failure_display.md] SCENARIO: 38.11
 #[tokio::test]
 async fn test_save_failure_clamps_with_the_save_line_and_saves_no_narration() {
-    let _guard = SettingsTestGuard::new();
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new().narration("You look around."));
     let hold = model.hold(Role::Narrator);
@@ -615,7 +613,6 @@ async fn test_save_failure_clamps_with_the_save_line_and_saves_no_narration() {
 // [docs/specs/failure_display.md] SCENARIO: 38.12
 #[tokio::test]
 async fn test_context_overflow_clamps_with_the_prompt_too_long_line() {
-    let _guard = SettingsTestGuard::new();
     let connection = LlmConnection {
         max_context_tokens: Some(512),
         ..test_connection("narration-conn", LlmBackendType::Mock)
@@ -692,7 +689,6 @@ async fn run_keyless_action_and_fetch_status(connection: LlmConnection) -> Strin
 // [docs/specs/failure_display.md] SCENARIO: 38.21
 #[tokio::test]
 async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line() {
-    let _guard = SettingsTestGuard::new();
     let body =
         run_keyless_action_and_fetch_status(keyless_connection("keyless-go", "Keyless Go")).await;
 
@@ -714,7 +710,6 @@ async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line(
 // [docs/specs/failure_display.md] SCENARIO: 38.21
 #[tokio::test]
 async fn test_a_default_address_keyless_connection_surfaces_export_hint_in_status_display() {
-    let _guard = SettingsTestGuard::new();
     let mut env_guard = ApiKeyEnvGuard::new();
     env_guard.set("OPENCODE_GO_API_KEY", "");
     let default_url_keyless = LlmConnection {
@@ -739,7 +734,6 @@ async fn test_a_default_address_keyless_connection_surfaces_export_hint_in_statu
 // [docs/specs/failure_display.md] SCENARIO: 38.13
 #[tokio::test]
 async fn preset_game_read_fails() {
-    let _guard = SettingsTestGuard::new();
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new().narration("You look around."));
     let hold = model.hold(Role::Narrator);
@@ -797,7 +791,6 @@ async fn preset_game_read_fails() {
 }
 
 async fn status_after_a_read_fails_behind_a_call(call: StorageCall, held: Role) -> (String, usize) {
-    let _guard = SettingsTestGuard::new();
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let script = ScriptedModel::new().narration("You look around.");
     let model = Arc::new(if held == Role::Quantifier {
@@ -1090,7 +1083,6 @@ async fn state_update_refused() {
 // [docs/specs/failure_display.md] SCENARIO: 38.19
 #[tokio::test]
 async fn test_a_failure_line_that_cannot_be_saved_leaves_the_game_idle_with_no_failure_line() {
-    let _guard = SettingsTestGuard::new();
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
     let hold = model.hold(Role::Narrator);

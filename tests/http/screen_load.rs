@@ -10,7 +10,6 @@ use chronicler_engine::test_support::{active_game_of, empty_sqlite_storage, Test
 use crate::support::app_wiring::two_game_app;
 use crate::support::http_fixtures::rename_body;
 use crate::support::http_requests::{post_form, response_body, templates_of};
-use crate::SettingsTestGuard;
 
 async fn get(app: &axum::Router, uri: &str) -> axum::response::Response<Body> {
     let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
@@ -107,7 +106,6 @@ async fn test_a_missing_unknown_or_repeated_part_name_answers_400_and_renders_no
 // [docs/specs/screen.md] SCENARIO: 45.11
 #[tokio::test]
 async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     let app = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -134,7 +132,6 @@ async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
 // [docs/specs/screen.md] SCENARIO: 45.16
 #[tokio::test]
 async fn test_a_part_whose_read_fails_answers_the_failure_of_that_read_not_a_configuration_error() {
-    let _guard = SettingsTestGuard::new();
     for (part, read) in [
         ("failure-banner", StorageCall::NewestLlmMessageOfRole),
         ("settings", StorageCall::NewestLlmMessageOfRole),
@@ -168,7 +165,6 @@ async fn test_a_part_whose_read_fails_answers_the_failure_of_that_read_not_a_con
 // [docs/specs/screen.md] SCENARIO: 45.14
 #[tokio::test]
 async fn test_the_worlds_part_fails_when_the_games_that_it_counts_cannot_be_read() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     let app = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))

@@ -13,7 +13,6 @@ use chronicler_engine::test_support::env_guard::ApiKeyEnvGuard;
 use chronicler_engine::test_support::{body_text, sent_user_text};
 use chronicler_engine::TestAppBuilder;
 
-use crate::SettingsTestGuard;
 use crate::support::app_wiring::long_story_app;
 use crate::support::http_fixtures::mock_connection;
 use crate::support::http_requests::{
@@ -35,7 +34,6 @@ fn single_mock_settings(id: &str, model: &str) -> AppSettings {
 // [docs/specs/settings.md] SCENARIO: 20.25
 #[tokio::test]
 async fn test_connection_context_window_applies_from_the_next_narration() {
-    let _guard = SettingsTestGuard::new();
     // An empty window on a mock connection resolves the provider default of
     // 4096 tokens; the edit sets a window wide enough for the whole story log.
     // The padding story makes the window's size show in the prompt.
@@ -90,7 +88,6 @@ async fn test_connection_context_window_applies_from_the_next_narration() {
 // [docs/specs/settings.md] SCENARIO: 20.26
 #[tokio::test]
 async fn test_empty_context_window_field_uses_the_provider_default() {
-    let _guard = SettingsTestGuard::new();
     let (app, state, _storage, _game_id) = long_story_app(Some(131_072));
 
     assert!(post_action(&app, "first look").await.status().is_success());
@@ -138,7 +135,6 @@ async fn test_empty_context_window_field_uses_the_provider_default() {
 // [docs/specs/settings.md] SCENARIO: 20.27
 #[tokio::test]
 async fn test_edit_that_changes_the_provider_keeps_an_explicit_context_window() {
-    let _guard = SettingsTestGuard::new();
     let mut connection = mock_connection("window-conn", "mock-model");
     connection.max_context_tokens = Some(65_536);
     let settings = AppSettings {
@@ -184,7 +180,6 @@ async fn test_edit_that_changes_the_provider_keeps_an_explicit_context_window() 
 // [docs/specs/settings.md] SCENARIO: 20.28
 #[tokio::test]
 async fn test_context_window_that_is_not_a_positive_whole_number_is_refused() {
-    let _guard = SettingsTestGuard::new();
     let mut connection = mock_connection("alpha-conn", "mock-model");
     connection.name = "Alpha".into();
     let settings = AppSettings {
@@ -265,7 +260,6 @@ async fn test_context_window_that_is_not_a_positive_whole_number_is_refused() {
 // [docs/specs/settings.md] SCENARIO: 20.56
 #[tokio::test]
 async fn test_history_field_sets_the_history_the_next_narration_holds() {
-    let _guard = SettingsTestGuard::new();
     let (app, state, _storage, _game_id) = long_story_app(Some(1_000_000));
 
     assert!(post_action(&app, "first look").await.status().is_success());
@@ -333,7 +327,6 @@ async fn test_history_field_sets_the_history_the_next_narration_holds() {
 // [docs/specs/settings.md] SCENARIO: 20.57
 #[tokio::test]
 async fn test_empty_history_field_stores_no_history_size() {
-    let _guard = SettingsTestGuard::new();
     let mut connection = mock_connection("history-conn", "mock-model");
     connection.max_history_tokens = Some(16_000);
     let settings = AppSettings {
@@ -377,7 +370,6 @@ async fn test_empty_history_field_stores_no_history_size() {
 // [docs/specs/settings.md] SCENARIO: 20.58
 #[tokio::test]
 async fn test_history_size_that_is_not_a_positive_whole_number_is_refused() {
-    let _guard = SettingsTestGuard::new();
     let mut connection = mock_connection("alpha-conn", "mock-model");
     connection.name = "Alpha".into();
     let settings = AppSettings {
@@ -479,7 +471,6 @@ fn edit_form_body(reasoning_effort: &str) -> String {
 // [docs/specs/settings.md] SCENARIO: 20.29
 #[tokio::test]
 async fn test_reasoning_effort_field_stores_the_chosen_effort() {
-    let _guard = SettingsTestGuard::new();
     let (app, state) = app_with_one_connection_at_effort(None);
 
     let response = post_form(
@@ -505,7 +496,6 @@ async fn test_reasoning_effort_field_stores_the_chosen_effort() {
 // [docs/specs/settings.md] SCENARIO: 20.30
 #[tokio::test]
 async fn test_empty_reasoning_effort_field_stores_no_effort() {
-    let _guard = SettingsTestGuard::new();
     let (app, state) = app_with_one_connection_at_effort(Some(ReasoningEffort::High));
 
     let response = post_form(&app, "/connections/effort-conn/edit", &edit_form_body("")).await;
@@ -522,7 +512,6 @@ async fn test_empty_reasoning_effort_field_stores_no_effort() {
 // [docs/specs/settings.md] SCENARIO: 20.31
 #[tokio::test]
 async fn test_unknown_reasoning_effort_is_refused() {
-    let _guard = SettingsTestGuard::new();
     let (app, state) = app_with_one_connection_at_effort(Some(ReasoningEffort::High));
 
     let response = post_form(
@@ -580,7 +569,6 @@ async fn test_unknown_reasoning_effort_is_refused() {
 // [docs/specs/settings.md] SCENARIO: 20.32
 #[tokio::test]
 async fn test_adding_a_connection_stores_the_chosen_reasoning_effort() {
-    let _guard = SettingsTestGuard::new();
     let (app, state) = app_with_one_connection_at_effort(None);
 
     let response = post_form(
@@ -621,7 +609,6 @@ fn app_that_records_the_tested_connections()
 // [docs/specs/settings.md] SCENARIO: 20.33
 #[tokio::test]
 async fn test_form_connection_test_hands_the_typed_reasoning_effort_to_the_provider() {
-    let _guard = SettingsTestGuard::new();
     let (app, state, tested) = app_that_records_the_tested_connections();
 
     let response = post_form(
@@ -679,7 +666,6 @@ fn stored_routed_connection(state: &AppState) -> LlmConnection {
 // [docs/specs/settings.md] SCENARIO: 20.50
 #[tokio::test]
 async fn test_provider_order_field_stores_the_typed_order() {
-    let _guard = SettingsTestGuard::new();
     let (app, state) = app_with_one_routed_connection(Vec::new(), false);
 
     let response = post_form(
@@ -707,7 +693,6 @@ async fn test_provider_order_field_stores_the_typed_order() {
 // [docs/specs/settings.md] SCENARIO: 20.51
 #[tokio::test]
 async fn test_empty_provider_order_field_stores_no_order() {
-    let _guard = SettingsTestGuard::new();
     let (app, state) = app_with_one_routed_connection(vec!["deepinfra".into()], true);
 
     let response = post_form(
@@ -730,7 +715,6 @@ async fn test_empty_provider_order_field_stores_no_order() {
 // [docs/specs/settings.md] SCENARIO: 20.52
 #[tokio::test]
 async fn test_form_connection_test_hands_the_typed_provider_order_to_the_provider() {
-    let _guard = SettingsTestGuard::new();
     let (app, state, tested) = app_that_records_the_tested_connections();
 
     let response = post_form(
@@ -762,7 +746,6 @@ const MOCK_FORM: &str =
 // [docs/specs/screen.md] SCENARIO: 45.26
 #[tokio::test]
 async fn test_a_form_test_from_another_site_is_refused_and_calls_no_provider() {
-    let _guard = SettingsTestGuard::new();
     let (app, _state, tested) = app_that_records_the_tested_connections();
 
     for headers in [
@@ -812,7 +795,6 @@ async fn test_a_form_test_from_another_site_is_refused_and_calls_no_provider() {
 // [docs/specs/settings.md] SCENARIO: 20.61
 #[tokio::test]
 async fn test_the_form_test_sends_the_key_of_the_environment_only_to_the_default_address() {
-    let _settings_guard = SettingsTestGuard::new();
     let mut env_guard = ApiKeyEnvGuard::new();
     env_guard.set("OPENROUTER_API_KEY", "sk-environment");
     let (app, _state, tested) = app_that_records_the_tested_connections();
@@ -865,7 +847,6 @@ fn provider_options_of(form: &str) -> Vec<String> {
 // [docs/specs/settings.md] SCENARIO: 20.59
 #[tokio::test]
 async fn test_connection_forms_list_the_providers_and_mark_the_stored_one() {
-    let _guard = SettingsTestGuard::new();
     let mut connection = mock_connection("provider-conn", "llama3");
     connection.provider = LlmBackendType::Ollama;
     let settings = AppSettings {
@@ -935,7 +916,6 @@ async fn test_connection_forms_list_the_providers_and_mark_the_stored_one() {
 // [docs/specs/settings.md] SCENARIO: 20.60
 #[tokio::test]
 async fn test_editing_a_connection_keeps_its_ceiling() {
-    let _guard = SettingsTestGuard::new();
     let mut connection = mock_connection("ceiling-conn", "mock-model");
     connection.max_tokens_ceiling = Some(8000);
     let settings = AppSettings {
