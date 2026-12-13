@@ -1,7 +1,7 @@
 # Filter the LLM Messages tab by Game and record the call kind
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -23,3 +23,16 @@ Build answer 6 of [Decide the boundary between Role health and failure feedback]
 
 1. Both items are built, with their spec scenarios and tests.
 2. `python build.py test-pattern` for each new test, `python build.py integration`, `python build.py browser` and `python build.py validate-docs` pass, and the answer lists them.
+
+## Answer
+
+2026-12-13, implemented on `turn-flow/10-llm-messages-filter-kind`:
+
+- **Call kind (`CallKind`) & migration 42:** Added `CallKind` (`narration`, `impersonate`, `event`, `quantifier`, `options`, `story_memory`, `rewrite`) and `LlmMessage::call_kind: Option<CallKind>` (`src/domain/model/llm_message.rs`). `LlmCallRecorder` (`src/application/llm_recorder.rs`) requires `call_kind: CallKind` on every call and records it for both successful and failed attempts; `Narrator::narrate`, `quantify_room_with_llm_call`, `options_with_llm_call`, and `StoryMemoryWriter::run` each pass their `CallKind`. Migration `42` (`add_llm_message_call_kind_column` in `src/adapters/driven/storage/utils/plumbing.rs` and `src/adapters/driven/storage/utils/schema.sql`) adds nullable `call_kind TEXT` to `llm_messages`; pre-migration rows read with `call_kind: None`.
+- **Game filter (`LlmMessagesFilter`):** Added `LlmMessagesFilter` (`All`, `Game(GameId)`) and `llm_game` query support on `GET /screen?parts=llm-messages` (`src/adapters/driving/http/screen/handlers/screen.rs`, `app_state.rs`, `templates.rs`, `view_models.rs`, `assets/dashboard-screen.js`). The `#llm-messages-game-filter` dropdown defaults to the active Game (or `"All Games"` when no Game is active), resets when the active Game switches, shows deleted-Game rows (`game_id IS NULL`) only under `"All Games"`, and keeps the global 1,000-row retention limit. Each row displays its call kind when present, and the record dialog title includes it when known.
+- **Specs & docs:** Updated `docs/specs/llm_messages.md` (Scenarios `33.9`–`33.12`), `docs/specs/browser_llm_messages.md` (Scenario `35.7`), `docs/specs/browser_screen.md`, `docs/specs/screen.md`, `docs/diataxis/reference/storage.md`, and `docs/diataxis/reference/frontend/dashboard.md`.
+- **Tests:**
+  - Migration & storage: `test_a_v41_database_upgrades_to_v42_and_old_rows_read_with_no_call_kind` (`src/adapters/driven/storage/utils/plumbing_tests.rs`), `filtered_listing_returns_only_one_game_or_all_including_deleted_game_rows` (`tests/storage/llm_message_storage.rs`), plus call-kind recording assertions in `llm_recorder_tests.rs`, `options/agent_tests.rs`, `quantifier/agent_tests.rs`, and `memory/agent_tests.rs`.
+  - HTTP (`tests/http/llm_messages.rs`): updated `33.1`, `33.3`, `33.9` and added `test_every_call_records_its_call_kind_and_shows_it_on_its_row_http` (`33.10`), `test_llm_messages_game_filter_defaults_to_active_and_switches_http` (`33.11`), and `test_invalid_llm_game_query_answers_400_and_renders_nothing_http` (`33.12`).
+  - Browser (`tests/browser/stub/llm_messages.rs`, `tests/browser/stub/drafts.rs`): `check_game_filter_switches_between_games_and_all_games_and_shows_call_kind` (`35.7`).
+- **Full gate (`python build.py`, `logs/build_20261213_232639_400870.log`):** exit 0 — formatting, clippy, docs (`validate_docs`, `validate_work_records`, Vale), duplicate check, 261/261 guardrail tests, 1,028/1,028 integration tests (2 `llm` tests skipped), and 47/47 browser tests passed. `python scripts/verify_coverage.py check` reported 0 warnings.

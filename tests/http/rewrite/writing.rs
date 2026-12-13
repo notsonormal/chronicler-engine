@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use chronicler_engine::adapters::driving::http::AppState;
-use chronicler_engine::domain::model::llm_message::LlmMessage;
+use chronicler_engine::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::test_support::{
@@ -253,7 +253,7 @@ async fn settled_post(app: &axum::Router, state: &AppState, uri: &str, body: &st
 fn newest_narrator_record(state: &AppState) -> LlmMessage {
     state
         .game_view_query
-        .list_latest_llm_messages(20)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 20)
         .expect("the LLM messages read back")
         .into_iter()
         .filter(|message| message.agent_name == "narrator")

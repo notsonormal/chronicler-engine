@@ -13,6 +13,7 @@ use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::history_cut::LeavingMessages;
+use crate::domain::model::llm_message::CallKind;
 use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::rewrite::DraftOf;
@@ -247,6 +248,7 @@ impl Narrator {
             .recorder_for(writing.preset_type())
             .complete(
                 role.agent_name(),
+                CallKind::from(writing.kind()),
                 &assembled.parts,
                 &CallSettings {
                     max_tokens: assembled.max_tokens,

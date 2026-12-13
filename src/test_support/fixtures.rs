@@ -567,6 +567,7 @@ pub fn llm_message(
         error_message: error.map(str::to_string),
         created_at: chrono::Utc::now() + chrono::Duration::seconds(created_offset_secs),
         game: None,
+        call_kind: None,
     }
 }
 

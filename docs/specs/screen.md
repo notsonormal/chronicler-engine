@@ -1,7 +1,7 @@
 # Feature Spec: The screen load, request answers and the Game header
 
 Endpoints:
-- `GET /screen?parts=<names>`, `GET /screen?parts=<names>&games_page=<n>` and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
+- `GET /screen?parts=<names>`, `GET /screen?parts=<names>&games_page=<n>`, `GET /screen?parts=<names>&llm_game=<id|all>` and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - every `POST` route
 - the `GET` routes that open a dialog, for a record that is gone: `GET /fragment/games/:id/settings`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`
 - the Game-bound `POST` routes: `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use` and `POST /status/reset-busy`

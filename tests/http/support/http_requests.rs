@@ -6,6 +6,7 @@ use regex::Regex;
 use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driving::http::AppState;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 
 use crate::test_utils::wait_for_condition_async;
 
@@ -217,7 +218,7 @@ pub async fn wait_settled(state: &AppState, timeout_ms: u64) -> bool {
 pub fn assert_no_unscripted_model_call(state: &AppState) {
     let strays: Vec<String> = state
         .game_view_query
-        .list_latest_llm_messages(50)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 50)
         .expect("list_latest_llm_messages should succeed")
         .into_iter()
         .filter_map(|message| message.error_message)

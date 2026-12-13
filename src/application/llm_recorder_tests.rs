@@ -8,6 +8,7 @@ use crate::error::{EngineError, LlmFailure};
 use crate::test_support::fixtures::{seed_game_row, test_new_game};
 use crate::test_support::make_test_recorder_with_storage;
 use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::llm_message::{CallKind, LlmMessagesFilter};
 use crate::domain::model::prompt_part::PromptPart;
 
 struct BodyFailureProvider {
@@ -49,6 +50,7 @@ fn complete_happy_path_calls_provider_and_persists_llm_message() {
     let result = recorder
         .complete(
             "narrator",
+            CallKind::Narration,
             &PromptPart::system_and_user("system prompt", "user prompt"),
             &CallSettings::default(),
         )
@@ -57,12 +59,13 @@ fn complete_happy_path_calls_provider_and_persists_llm_message() {
     assert!(!result.text.is_empty());
 
     let saved = storage
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("list should not error")
         .pop()
         .expect("message should be saved");
 
     assert_eq!(saved.agent_name, "narrator");
+    assert_eq!(saved.call_kind, Some(CallKind::Narration));
     assert_eq!(saved.backend_name, "Mock");
     assert_eq!(saved.model_name, "mock");
     assert_eq!(
@@ -87,17 +90,19 @@ fn complete_records_a_spent_token_budget_for_role_health() {
     recorder
         .complete(
             "quantifier",
+            CallKind::Quantifier,
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
         .expect_err("a spent budget with no content is a failure");
 
     let saved = storage
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("list should not error")
         .pop()
         .expect("a failed attempt must be recorded");
 
+    assert_eq!(saved.call_kind, Some(CallKind::Quantifier));
     assert_eq!(saved.raw_response_json, SPENT_BODY);
     assert_eq!(
         saved.error_message.as_deref(),
@@ -110,7 +115,7 @@ fn complete_records_a_spent_token_budget_for_role_health() {
 
 fn newest_saved(storage: &Storage) -> crate::domain::model::llm_message::LlmMessage {
     storage
-        .list_latest_llm_messages(1)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 1)
         .expect("list should not error")
         .pop()
         .expect("the attempt must be recorded")
@@ -126,6 +131,7 @@ fn complete_records_the_game_of_the_call() {
     recorder
         .complete(
             "narrator",
+            CallKind::Rewrite,
             &PromptPart::system_and_user("system", "user"),
             &CallSettings {
                 game: Some(game),
@@ -134,7 +140,9 @@ fn complete_records_the_game_of_the_call() {
         )
         .expect("complete should succeed");
 
-    assert_eq!(newest_saved(&storage).game, Some(game));
+    let saved = newest_saved(&storage);
+    assert_eq!(saved.game, Some(game));
+    assert_eq!(saved.call_kind, Some(CallKind::Rewrite));
 }
 
 #[test]
@@ -153,6 +161,7 @@ fn complete_records_the_game_of_a_failed_call() {
     recorder
         .complete(
             "quantifier",
+            CallKind::Quantifier,
             &PromptPart::system_and_user("system", "user"),
             &CallSettings {
                 game: Some(game),
@@ -161,5 +170,7 @@ fn complete_records_the_game_of_a_failed_call() {
         )
         .expect_err("the provider fails");
 
-    assert_eq!(newest_saved(&storage).game, Some(game));
+    let saved = newest_saved(&storage);
+    assert_eq!(saved.game, Some(game));
+    assert_eq!(saved.call_kind, Some(CallKind::Quantifier));
 }

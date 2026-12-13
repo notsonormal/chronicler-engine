@@ -1,9 +1,13 @@
 use std::time::Duration;
 
+use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::llm_message::CallKind;
+
 use super::support::{dialog_is_open, wait_until_dialog_closed, wait_until_focused, StubRunner, NOTICE};
 use super::*;
 
 const OPEN_CONTROL: &str = ".llm-message-open";
+const GAME_FILTER: &str = "#llm-messages-game-filter";
 const RECORD: &str = "#edit-dialog .llm-message-record";
 const WAIT: Duration = Duration::from_millis(2000);
 
@@ -54,6 +58,15 @@ async fn check_open_shows_the_record_in_the_dialog_from_the_keyboard(
     );
 
     page.locator(r#"[data-tab="llm-messages"]"#)
+        .await
+        .press("Tab", None)
+        .await
+        .unwrap();
+    assert!(
+        wait_until_focused(&page, GAME_FILTER, Duration::from_millis(500)).await,
+        "Tab must reach the Game filter first"
+    );
+    page.locator(GAME_FILTER)
         .await
         .press("Tab", None)
         .await
@@ -232,6 +245,120 @@ async fn check_a_missing_record_reports_in_the_notice_and_keeps_focus(
     );
 }
 
+// [docs/specs/browser_llm_messages.md] SCENARIO: 35.7
+async fn check_game_filter_switches_between_games_and_all_games_and_shows_call_kind(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    stub.llm_handle().add_message(
+        Some(GameId(2)),
+        Some(CallKind::Options),
+        "options",
+        "second-model",
+    );
+    stub.llm_handle().add_message(
+        None,
+        Some(CallKind::Quantifier),
+        "quantifier",
+        "deleted-model",
+    );
+
+    open_llm_messages_tab(&page).await;
+
+    let selected = page
+        .evaluate::<(), String>(
+            "() => document.querySelector('#llm-messages-game-filter').value",
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        selected, "1",
+        "Game dropdown must default to the active Game"
+    );
+    let active_text = text_of(&page, ".llm-message-list").await;
+    assert!(
+        active_text.contains("Narration"),
+        "row shows its call kind: {active_text:?}"
+    );
+    assert!(!active_text.contains("second-model"), "{active_text:?}");
+    assert!(!active_text.contains("deleted-model"), "{active_text:?}");
+
+    page.locator(GAME_FILTER)
+        .await
+        .select_option("2", None)
+        .await
+        .unwrap();
+    let switched_to_second = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(50),
+        || async {
+            let text = text_of(&page, ".llm-message-list").await;
+            text.contains("second-model")
+                && !text.contains("canned")
+                && !text.contains("deleted-model")
+        },
+    )
+    .await;
+    assert!(
+        switched_to_second,
+        "selecting Game 2 must show only Game 2's messages"
+    );
+    let second_text = text_of(&page, ".llm-message-list").await;
+    assert!(
+        second_text.contains("Options"),
+        "Game 2 row shows Options kind: {second_text:?}"
+    );
+
+    page.locator(GAME_FILTER)
+        .await
+        .select_option("all", None)
+        .await
+        .unwrap();
+    let switched_to_all = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(50),
+        || async {
+            let text = text_of(&page, ".llm-message-list").await;
+            text.contains("second-model")
+                && text.contains("deleted-model")
+                && text.contains("Narration")
+        },
+    )
+    .await;
+    assert!(
+        switched_to_all,
+        "selecting All Games must show all messages including deleted Game"
+    );
+    let all_text = text_of(&page, ".llm-message-list").await;
+    assert!(
+        all_text.contains("Quantifier"),
+        "deleted-Game row shows Quantifier kind: {all_text:?}"
+    );
+
+    stub.changes_handle().set_game(Some(2));
+    let reset_to_new_active = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(50),
+        || async {
+            let value = page
+                .evaluate::<(), String>(
+                    "() => document.querySelector('#llm-messages-game-filter')?.value ?? ''",
+                    None,
+                )
+                .await
+                .unwrap_or_default();
+            let text = text_of(&page, ".llm-message-list").await;
+            value == "2" && text.contains("second-model") && !text.contains("deleted-model")
+        },
+    )
+    .await;
+    assert!(
+        reset_to_new_active,
+        "switching the active Game must reset the Game filter to the newly active Game"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -267,6 +394,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_a_missing_record_reports_in_the_notice_and_keeps_focus,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_game_filter_switches_between_games_and_all_games_and_shows_call_kind,
         )
         .await;
 }

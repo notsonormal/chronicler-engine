@@ -4,13 +4,13 @@ use crate::error::{DatabaseContext, EngineError};
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::adapters::driven::storage::models::llm_message::DbLlmMessage;
 use crate::domain::model::agent::Role;
-use crate::domain::model::llm_message::LlmMessage;
+use crate::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 
 /// About four 100-Cycle Autoplay runs fit.
 pub const LLM_MESSAGE_RETENTION_LIMIT: usize = 1_000;
 
 const LLM_MESSAGE_COLUMNS: &str = "id, agent_name, backend_name, model_name, raw_request_json, \
-     raw_response_json, parsed_response, error_message, created_at, game_id";
+     raw_response_json, parsed_response, error_message, created_at, game_id, call_kind";
 
 impl Storage {
     pub fn save_llm_message(&self, message: &LlmMessage) -> Result<(), EngineError> {
@@ -23,9 +23,9 @@ impl Storage {
                 conn.execute(
                     "INSERT INTO llm_messages
                      (agent_name, backend_name, model_name, raw_request_json, raw_response_json,
-                      parsed_response, error_message, created_at, game_id)
+                      parsed_response, error_message, created_at, game_id, call_kind)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-                             (SELECT id FROM games WHERE id = ?9))",
+                             (SELECT id FROM games WHERE id = ?9), ?10)",
                     rusqlite::params![
                         db_msg.agent_name,
                         db_msg.backend_name,
@@ -36,6 +36,7 @@ impl Storage {
                         db_msg.error_message,
                         db_msg.created_at,
                         db_msg.game_id,
+                        db_msg.call_kind,
                     ],
                 )
                 .db_context("Failed to save LLM message")?;
@@ -91,21 +92,42 @@ impl Storage {
         )
     }
 
-    pub fn list_latest_llm_messages(&self, limit: usize) -> Result<Vec<LlmMessage>, EngineError> {
+    pub fn list_latest_llm_messages(
+        &self,
+        filter: LlmMessagesFilter,
+        limit: usize,
+    ) -> Result<Vec<LlmMessage>, EngineError> {
         self.with_backend_mut(
             StorageCall::ListLatestLlmMessages,
             |backend| match backend {
                 Backend::Sqlite { pool } => {
                     let conn = pool.conn();
-                    let mut stmt = conn
-                        .prepare(&format!(
-                            "SELECT {LLM_MESSAGE_COLUMNS} FROM llm_messages
-                         ORDER BY created_at DESC
-                         LIMIT ?1"
-                        ))
-                        .db_context("Failed to prepare the LLM messages query")?;
-
-                    let mut messages = Self::read_llm_messages(&mut stmt, [limit as i64])?;
+                    let mut messages = match filter {
+                        LlmMessagesFilter::All => {
+                            let mut stmt = conn
+                                .prepare(&format!(
+                                    "SELECT {LLM_MESSAGE_COLUMNS} FROM llm_messages
+                                     ORDER BY created_at DESC, id DESC
+                                     LIMIT ?1"
+                                ))
+                                .db_context("Failed to prepare the LLM messages query")?;
+                            Self::read_llm_messages(&mut stmt, [limit as i64])?
+                        }
+                        LlmMessagesFilter::Game(game_id) => {
+                            let mut stmt = conn
+                                .prepare(&format!(
+                                    "SELECT {LLM_MESSAGE_COLUMNS} FROM llm_messages
+                                     WHERE game_id = ?1
+                                     ORDER BY created_at DESC, id DESC
+                                     LIMIT ?2"
+                                ))
+                                .db_context("Failed to prepare the LLM messages query")?;
+                            Self::read_llm_messages(
+                                &mut stmt,
+                                rusqlite::params![game_id.0 as i64, limit as i64],
+                            )?
+                        }
+                    };
                     messages.reverse();
                     Ok(messages)
                 }

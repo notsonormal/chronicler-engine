@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 
 use chronicler_engine::adapters::driving::http::AppState;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::ScriptedModel;
 
@@ -35,7 +36,7 @@ pub fn assert_still_thinking(body: &str) {
 pub fn llm_call_count(state: &AppState, agent_name: &str) -> usize {
     state
         .game_view_query
-        .list_latest_llm_messages(50)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 50)
         .expect("list_latest_llm_messages should succeed")
         .into_iter()
         .filter(|message| message.agent_name == agent_name)

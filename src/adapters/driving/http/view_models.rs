@@ -3,8 +3,9 @@
 use std::fmt;
 
 use crate::domain::model::dock::OptionsFailure;
+use crate::domain::model::game::GameId;
 use crate::domain::model::llm_backend::LlmBackendType;
-use crate::domain::model::llm_message::LlmMessage;
+use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
@@ -117,6 +118,41 @@ impl SelectOptionView {
             ReasoningEffort::Max => "Max",
         }
     }
+
+    pub fn llm_message_games(
+        games: &[(GameId, &str)],
+        active_game: Option<GameId>,
+        filter: LlmMessagesFilter,
+    ) -> Vec<Self> {
+        let mut options = vec![Self {
+            value: "all".to_string(),
+            label: "All Games".to_string(),
+            selected: filter == LlmMessagesFilter::All,
+            description: None,
+        }];
+        if let Some((id, name)) =
+            active_game.and_then(|active| games.iter().find(|(id, _)| *id == active))
+        {
+            options.push(Self {
+                value: id.to_string(),
+                label: format!("{name} (active)"),
+                selected: filter == LlmMessagesFilter::Game(*id),
+                description: None,
+            });
+        }
+        for (id, name) in games {
+            if Some(*id) == active_game {
+                continue;
+            }
+            options.push(Self {
+                value: id.to_string(),
+                label: (*name).to_string(),
+                selected: filter == LlmMessagesFilter::Game(*id),
+                description: None,
+            });
+        }
+        options
+    }
 }
 
 impl fmt::Display for SafeHtml {
@@ -225,10 +261,25 @@ impl PreviewIssueView {
 pub struct LlmMessageRowView {
     pub id: i64,
     pub agent_name: String,
+    pub call_kind: Option<&'static str>,
     pub backend_name: String,
     pub model_name: String,
     pub timestamp: String,
     pub error_summary: Option<String>,
+}
+
+impl LlmMessageRowView {
+    fn call_kind_label(kind: CallKind) -> &'static str {
+        match kind {
+            CallKind::Narration => "Narration",
+            CallKind::Impersonate => "Impersonate",
+            CallKind::Event => "Event",
+            CallKind::Quantifier => "Quantifier",
+            CallKind::Options => "Options",
+            CallKind::StoryMemory => "Story memory",
+            CallKind::Rewrite => "Rewrite",
+        }
+    }
 }
 
 impl From<&LlmMessage> for LlmMessageRowView {
@@ -236,6 +287,7 @@ impl From<&LlmMessage> for LlmMessageRowView {
         Self {
             id: msg.id,
             agent_name: msg.agent_name.clone(),
+            call_kind: msg.call_kind.map(Self::call_kind_label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
             timestamp: msg.created_at.format("%H:%M:%S").to_string(),
@@ -247,6 +299,7 @@ impl From<&LlmMessage> for LlmMessageRowView {
 #[derive(Debug, Clone)]
 pub struct LlmMessageRecordView {
     pub agent_name: String,
+    pub call_kind: Option<&'static str>,
     pub backend_name: String,
     pub model_name: String,
     pub timestamp: String,
@@ -290,6 +343,7 @@ impl From<&LlmMessage> for LlmMessageRecordView {
         };
         Self {
             agent_name: msg.agent_name.clone(),
+            call_kind: msg.call_kind.map(LlmMessageRowView::call_kind_label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
             timestamp: msg.created_at.format("%H:%M:%S").to_string(),

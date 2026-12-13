@@ -3,8 +3,90 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::domain::model::agent::Kind;
 use crate::domain::model::game::GameId;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
+use crate::error::EngineError;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CallKind {
+    /// A Narration of a player Action or a Retry of one.
+    Narration,
+    /// An Impersonate Input written as the Persona.
+    Impersonate,
+    /// An event Narration of a fired Trigger.
+    Event,
+    /// A Quantifier check of Characters present and movement.
+    Quantifier,
+    /// An Options generation call.
+    Options,
+    /// A story memory writer call.
+    StoryMemory,
+    /// A Rewrite Draft generation call.
+    Rewrite,
+}
+
+impl CallKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Narration => "narration",
+            Self::Impersonate => "impersonate",
+            Self::Event => "event",
+            Self::Quantifier => "quantifier",
+            Self::Options => "options",
+            Self::StoryMemory => "story_memory",
+            Self::Rewrite => "rewrite",
+        }
+    }
+
+    pub fn parse(value: &str) -> Result<Self, EngineError> {
+        match value {
+            "narration" => Ok(Self::Narration),
+            "impersonate" => Ok(Self::Impersonate),
+            "event" => Ok(Self::Event),
+            "quantifier" => Ok(Self::Quantifier),
+            "options" => Ok(Self::Options),
+            "story_memory" => Ok(Self::StoryMemory),
+            "rewrite" => Ok(Self::Rewrite),
+            other => Err(EngineError::Parse(format!("Unknown call kind: {other}"))),
+        }
+    }
+}
+
+impl From<Kind> for CallKind {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Narration => Self::Narration,
+            Kind::Impersonate => Self::Impersonate,
+            Kind::Event => Self::Event,
+            Kind::Draft => Self::Rewrite,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LlmMessagesFilter {
+    /// Every retained row across all Games, including rows with no Game.
+    All,
+    /// Only rows recorded for this Game.
+    Game(GameId),
+}
+
+impl LlmMessagesFilter {
+    pub fn resolve(
+        requested: Option<Self>,
+        active_game: Option<GameId>,
+        knows_game: impl FnOnce(GameId) -> bool,
+    ) -> Self {
+        let default = active_game.map_or(Self::All, Self::Game);
+        match requested {
+            Some(Self::All) => Self::All,
+            Some(Self::Game(id)) if knows_game(id) => Self::Game(id),
+            Some(Self::Game(_)) | None => default,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LlmMessage {
@@ -20,6 +102,8 @@ pub struct LlmMessage {
     /// `None` for a call made outside a Game, for a call that ended after its Game was
     /// deleted, and for a row older than the Game column.
     pub game: Option<GameId>,
+    /// `None` for a row saved before the call kind column existed.
+    pub call_kind: Option<CallKind>,
 }
 
 impl LlmMessage {

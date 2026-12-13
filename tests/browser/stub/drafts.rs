@@ -236,7 +236,9 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
                 r#"(tab) => {
                     const controls = 'input:not([type=hidden]):not([type=button]):not([type=submit]), textarea, select';
                     const savesOnChange = (control) =>
-                        control.matches('[hx-trigger="change"]') || !!control.closest('form[hx-trigger="change"]');
+                        control.matches('[hx-trigger="change"]') ||
+                        control.matches('[data-screen-filter]') ||
+                        !!control.closest('form[hx-trigger="change"]');
                     return Array.from(document.querySelectorAll('#' + tab + '-tab [data-part]'))
                         .flatMap((part) => Array.from(part.querySelectorAll(controls)))
                         .filter((control) => !savesOnChange(control))
