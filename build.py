@@ -166,18 +166,26 @@ def require_nextest():
 _BROWSER_TEST_BINARY = "browser"
 _BROWSER_FILTER = f"binary({_BROWSER_TEST_BINARY})"
 _NON_BROWSER_FILTER = f"not binary({_BROWSER_TEST_BINARY})"
-# The gate's guardrails step runs the architecture and guardrails binaries; coverage still instruments them.
-_INTEGRATION_FILTER = (
-    "not binary(browser) and not binary(architecture) and not binary(guardrails)"
-)
+
+TIER_TEST_TARGETS: dict[str, tuple[str, ...]] = {
+    "guardrails": ("architecture", "guardrails"),
+    "integration": ("http", "storage", "bootstrap"),
+    "browser": (_BROWSER_TEST_BINARY,),
+    "llm": ("llm",),
+}
+
+
+def _test_flags(targets: tuple[str, ...]) -> str:
+    return " ".join(f"--test {name}" for name in targets)
+
 
 # No fail mode here: `_with_fail_flag` adds it, so the gate and a step share one registry string.
 _NEXTEST_RUN = "cargo nextest run"
 _FAIL_FAST = "--fail-fast"
 _NO_FAIL_FAST = "--no-fail-fast"
 _LLM_ARGS = " --profile llm --run-ignored all"
-_INTEGRATION_CMD = f"{_NEXTEST_RUN} -E '{_INTEGRATION_FILTER}'"
-_BROWSER_CMD = f"{_NEXTEST_RUN} -E '{_BROWSER_FILTER}'"
+_INTEGRATION_CMD = f"{_NEXTEST_RUN} --lib {_test_flags(TIER_TEST_TARGETS['integration'])}"
+_BROWSER_CMD = f"{_NEXTEST_RUN} {_test_flags(TIER_TEST_TARGETS['browser'])}"
 
 
 def _coverage_cmd(filter_expr: str) -> str:
@@ -271,8 +279,9 @@ REGISTRY: dict[str, StepSpec] = {
             "Running clippy...",
             "cargo clippy --all-targets --all-features -- -D warnings",
             help=(
-                "Check formatting (cargo fmt --check), lint Rust sources (warnings are errors),"
-                " then run the test file rules and the architecture and guardrails test binaries."
+                "Check formatting (cargo fmt --check), run the test file rules,"
+                " lint Rust sources (warnings are errors), then run the architecture"
+                " and guardrails test binaries."
             ),
         ),
         StepSpec(
@@ -365,7 +374,7 @@ REGISTRY: dict[str, StepSpec] = {
         StepSpec(
             "guardrails",
             "Running guardrail tests...",
-            f"{_NEXTEST_RUN} --test architecture --test guardrails",
+            f"{_NEXTEST_RUN} {_test_flags(TIER_TEST_TARGETS['guardrails'])}",
             needs_nextest=True,
             tier="guardrails",
             help="Run the architecture and guardrails test binaries.",
@@ -377,8 +386,7 @@ REGISTRY: dict[str, StepSpec] = {
             needs_nextest=True,
             tier="integration",
             help=(
-                "Run every test binary except browser, architecture and guardrails,"
-                " the lib unit tests included (about 1-2 minutes)."
+                "Run the lib unit tests and the http, storage, and bootstrap test binaries."
             ),
         ),
         StepSpec(
@@ -741,7 +749,9 @@ class Step(NamedTuple):
     go on after a failure, which still fails the exit code. ``browser_run_declared`` marks a whole
     run that declares itself a browser run (coverage): it cannot list its tests before its build,
     so its tier declares it. A nextest step lists its tests instead, so its tier leaves the flag
-    False even when it runs the browser binary.
+    False even when it runs the browser binary. ``carry_build_slot`` holds the checkout lock and
+    build slot across this step into the following nextest build, releasing the build slot when
+    that compilation finishes.
     """
 
     label: str
@@ -756,6 +766,7 @@ class Step(NamedTuple):
     before: str = ""
     after: str = ""
     browser_run_declared: bool = False
+    carry_build_slot: bool = False
 
 
 @dataclass
@@ -764,6 +775,9 @@ class Ctx:
     env: dict
     results: list[StepResult]
     seeded: bool = False
+    lock_stack: contextlib.ExitStack = field(default_factory=contextlib.ExitStack)
+    build_slot_stack: contextlib.ExitStack | None = None
+    checkout_locked: bool = False
 
 
 def _prelude(args, results, nextest: bool = True) -> Ctx:
@@ -822,6 +836,42 @@ def _with_json_output(cmd: str) -> str | None:
     return None
 
 
+COMPILE_NICE_ENV = "CHRONICLER_COMPILE_NICE"
+DEFAULT_COMPILE_NICE = 10
+MAX_COMPILE_NICE = 19
+_COMPILE_CMD_PATTERNS = (
+    re.compile(r"^cargo (?:check|clippy|build)\b"),
+    re.compile(r"^cargo nextest list\b.*--list-type binaries-only\b"),
+)
+
+
+def _compile_nice_value() -> int:
+    """0 disables compile nicing; invalid or negative values fall back to the default so non-root nice never fails."""
+    raw = os.environ.get(COMPILE_NICE_ENV, "").strip()
+    if not raw:
+        return DEFAULT_COMPILE_NICE
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_COMPILE_NICE
+    if value < 0:
+        return DEFAULT_COMPILE_NICE
+    if value == 0:
+        return 0
+    return min(value, MAX_COMPILE_NICE)
+
+
+def _with_compile_nice(cmd: str) -> str:
+    if os.name != "posix" or shutil.which("nice") is None:
+        return cmd
+    if not any(pattern.match(cmd) for pattern in _COMPILE_CMD_PATTERNS):
+        return cmd
+    nice = _compile_nice_value()
+    if nice <= 0:
+        return cmd
+    return f"nice -n {nice} {cmd}"
+
+
 class _Run(NamedTuple):
     rc: int
     text: str
@@ -832,10 +882,11 @@ class _Run(NamedTuple):
 
 def _run_command(cmd: str, env: dict, note: str = "") -> _Run:
     structured = _with_json_output(cmd)
-    both_print(f"$ {structured or cmd}{note}")
+    effective_cmd = _with_compile_nice(structured or cmd)
+    both_print(f"$ {effective_cmd}{note}")
     start = time.time()
     proc = subprocess.run(
-        structured or cmd,
+        effective_cmd,
         shell=True,
         cwd=os.getcwd(),
         env={**os.environ, **env},
@@ -888,6 +939,7 @@ def _run_nextest(step: Step, ctx: Ctx) -> _Run:
     build_cmd = shlex.join(["cargo", *nextest_reuse.list_binaries_args(build_args)])
     with _cargo_slot(build_cmd, step.label, ctx):
         build = _run_command(build_cmd, ctx.env)
+    _release_carried_build_slot(ctx)
     if build.rc != 0:
         return build
     if build.binaries_metadata is None:
@@ -969,7 +1021,7 @@ def _run_whole(step: Step, ctx: Ctx) -> _Run:
 
 @contextlib.contextmanager
 def _checkout_lock(step: Step, ctx: Ctx):
-    if not machine_slot.is_heavy(step.cmd):
+    if ctx.checkout_locked or not machine_slot.is_heavy(step.cmd):
         yield
         return
     cargo_target_dir, _ = _target_paths()
@@ -1036,22 +1088,53 @@ def _run_step(step: Step, ctx: Ctx) -> StepResult:
     return result
 
 
+def _acquire_carried_locks(step: Step, ctx: Ctx) -> None:
+    """Acquire checkout lock first, then build slot, so both stay held across clippy and guardrails compilation."""
+    if not step.carry_build_slot or ctx.checkout_locked:
+        return
+    cargo_target_dir, _ = _target_paths()
+    ctx.lock_stack.enter_context(
+        checkout_lock.hold(checkout_lock.lock_path(cargo_target_dir), step.label, both_print)
+    )
+    ctx.checkout_locked = True
+    build_stack = contextlib.ExitStack()
+    build_stack.enter_context(machine_slot.hold(machine_slot.BUILD, step.label, both_print))
+    ctx.lock_stack.callback(build_stack.close)
+    ctx.build_slot_stack = build_stack
+
+
+def _release_carried_build_slot(ctx: Ctx) -> None:
+    if ctx.build_slot_stack is not None:
+        ctx.build_slot_stack.close()
+        ctx.build_slot_stack = None
+
+
+def _release_carried_locks(ctx: Ctx) -> None:
+    ctx.lock_stack.close()
+    ctx.build_slot_stack = None
+    ctx.checkout_locked = False
+
+
 def _run_plan(plan: list[Step], ctx: Ctx) -> bool:
     """False when a fatal failure stopped the plan."""
     counter = StepCounter(len(plan))
-    for step in plan:
-        counter.next(step.label)
-        if not (step.cmd or step.action):
-            continue
-        if step.before:
-            both_print(step.before)
-        result = _run_step(step, ctx)
-        ctx.results.append(result)
-        if step.after:
-            both_print(step.after)
-        if result.fatal:
-            return False
-    return True
+    try:
+        for step in plan:
+            counter.next(step.label)
+            if not (step.cmd or step.action):
+                continue
+            if step.before:
+                both_print(step.before)
+            _acquire_carried_locks(step, ctx)
+            result = _run_step(step, ctx)
+            ctx.results.append(result)
+            if step.after:
+                both_print(step.after)
+            if result.fatal:
+                return False
+        return True
+    finally:
+        _release_carried_locks(ctx)
 
 
 def _print_timing_report(report: build_report.JunitReport | None) -> None:
@@ -1138,7 +1221,7 @@ def _test_tier_step(name: str, args) -> Step:
         cmd = _coverage_cmd(_BROWSER_FILTER if browser else _NON_BROWSER_FILTER)
     elif name == "integration" and args.include_llm:
         fields.update(tier=None, profile="llm")
-        cmd = _INTEGRATION_CMD + _LLM_ARGS
+        cmd = f"{_INTEGRATION_CMD} {_test_flags(TIER_TEST_TARGETS['llm'])}{_LLM_ARGS}"
     else:
         cmd = None
         if name == "integration":
@@ -1165,8 +1248,8 @@ def _plan(args) -> list[Step]:
             return [step]
         return [
             Step(_FORMAT_CHECK_LABEL, _FORMAT_CHECK_CMD, output=OUTPUT_RUSTFMT_CHECK),
-            step,
             _spec_step("test-structure", args),
+            step._replace(carry_build_slot=True),
             _spec_step("guardrails", args),
         ]
     plan = [
@@ -1398,7 +1481,10 @@ _LLM_BANNER = "\n".join(
 
 def run_llm_only(args, results):
     ctx = _prelude(args, results)
-    llm_cmd = _with_fail_flag(f"{_NEXTEST_RUN}{_LLM_ARGS}", args) + " --test llm"
+    llm_cmd = (
+        _with_fail_flag(f"{_NEXTEST_RUN}{_LLM_ARGS}", args)
+        + f" {_test_flags(TIER_TEST_TARGETS['llm'])}"
+    )
     _run_plan(
         [
             Step("Building...", "cargo build"),

@@ -448,8 +448,8 @@ class StepCommandTests(unittest.TestCase):
         "validate-work-records": "python scripts/validate_work_records.py",
         "vale": "python scripts/vale_lint.py --quiet",
         "guardrails": "cargo nextest run --test architecture --test guardrails",
-        "integration": "cargo nextest run -E 'not binary(browser) and not binary(architecture) and not binary(guardrails)'",
-        "browser": "cargo nextest run -E 'binary(browser)'",
+        "integration": "cargo nextest run --lib --test http --test storage --test bootstrap",
+        "browser": "cargo nextest run --test browser",
         "test-pattern": "cargo nextest run",
         "run": "cargo build --bin chronicler_engine",
     }
@@ -524,11 +524,11 @@ class FailModeTests(unittest.TestCase):
 
     def test_browser_step_stops_at_the_first_failure(self):
         (step,) = self.step_plan(["browser"])
-        self.assertEqual(step.cmd, "cargo nextest run -E 'binary(browser)' --fail-fast")
+        self.assertEqual(step.cmd, "cargo nextest run --test browser --fail-fast")
 
     def test_explicit_no_fail_fast_wins_in_a_step(self):
         (step,) = self.step_plan(["browser", "--no-fail-fast"])
-        self.assertEqual(step.cmd, "cargo nextest run -E 'binary(browser)' --no-fail-fast")
+        self.assertEqual(step.cmd, "cargo nextest run --test browser --no-fail-fast")
 
     def test_gate_reports_every_failure(self):
         by_label = {step.label: step for step in build._plan(gate_args())}
@@ -595,16 +595,17 @@ class FailModeTests(unittest.TestCase):
 
 
 class NarrowClippyStepTests(unittest.TestCase):
-    def test_clippy_runs_the_fmt_check_first_then_the_test_file_rules_and_the_guardrails(self):
+    def test_clippy_runs_fmt_check_and_test_structure_before_clippy_and_guardrails(self):
         steps = build._plan(build.parse_args(["clippy"]))
         self.assertEqual(
-            [step.cmd for step in steps[:2]],
+            [step.cmd for step in steps[:3]],
             [
                 "cargo fmt --check -- -l",
+                "python scripts/check_test_structure.py",
                 "cargo clippy --all-targets --all-features -- -D warnings",
             ],
         )
-        self.assertEqual(steps[2].cmd, "python scripts/check_test_structure.py")
+        self.assertTrue(steps[2].carry_build_slot)
         self.assertEqual(steps[3].label, "Running guardrail tests...")
         self.assertIn("--test architecture --test guardrails", steps[3].cmd)
 

@@ -64,11 +64,42 @@ class GatePlanTests(unittest.TestCase):
     def test_gate_splits_browser_from_integration(self):
         by_label = self.by_label()
         integration = by_label["Running integration tests..."].cmd
-        for excluded in ("browser", "architecture", "guardrails"):
-            self.assertIn(f"not binary({excluded})", integration)
+        self.assertIn("--lib", integration)
+        for target in ("http", "storage", "bootstrap"):
+            self.assertIn(f"--test {target}", integration)
+        for excluded in ("browser", "architecture", "guardrails", "llm"):
+            self.assertNotIn(f"--test {excluded}", integration)
         browser = by_label["Running browser tests..."].cmd
-        self.assertIn("-E 'binary(browser)'", browser)
-        self.assertNotIn("not binary(browser)", browser)
+        self.assertIn("--test browser", browser)
+        self.assertNotIn("--lib", browser)
+
+    def test_include_llm_adds_llm_target_and_profile_to_integration(self):
+        by_label = self.by_label(include_llm=True)
+        integration = by_label["Running integration tests..."].cmd
+        self.assertIn("--test llm", integration)
+        self.assertIn("--profile llm", integration)
+        self.assertIn("--run-ignored all", integration)
+
+    def test_every_cargo_toml_test_binary_belongs_to_a_build_tier(self):
+        import tomllib
+
+        cargo = tomllib.loads((REPO_ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        cargo_tests = {entry["name"] for entry in cargo["test"]}
+        self.assertEqual(set(build.TIER_TEST_TARGETS), {"guardrails", "integration", "browser", "llm"})
+        all_tiered = [target for targets in build.TIER_TEST_TARGETS.values() for target in targets]
+        self.assertEqual(len(all_tiered), len(set(all_tiered)), "duplicate tier target")
+        self.assertEqual(set(all_tiered), cargo_tests)
+
+        include_llm_cmd = self.by_label(include_llm=True)["Running integration tests..."].cmd
+        tier_cmds = {
+            "guardrails": build.REGISTRY["guardrails"].cmd,
+            "integration": build.REGISTRY["integration"].cmd,
+            "browser": build.REGISTRY["browser"].cmd,
+            "llm": include_llm_cmd,
+        }
+        for tier, targets in build.TIER_TEST_TARGETS.items():
+            for target in targets:
+                self.assertIn(f"--test {target}", tier_cmds[tier], tier)
 
     def test_no_browser_drops_only_the_browser_tier(self):
         plan = self.plan(no_browser=True)
