@@ -1,7 +1,5 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use super::support::{
     ask_once_without_waiting, assert_busy_refusal, CANCEL_DIALOG, dialog_is_open, eval_string,
     hold_screen_loads, record_requests_to, recorded_requests, release_screen_loads, start_current,
@@ -204,7 +202,7 @@ async fn check_a_click_on_next_during_a_load_drops_the_old_answer(
     open_games_tab(&page).await;
     wait_for_saved_game_rows(&page, PAGE_SIZE).await;
     hold_screen_loads(&page).await;
-    stub.changes_handle().bump(ChangeKind::GAMES);
+    stub.changes_handle().bump();
     ask_once_without_waiting(&page).await;
     wait_for_held_screen_load(&page).await;
 

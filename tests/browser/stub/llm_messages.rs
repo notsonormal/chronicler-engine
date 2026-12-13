@@ -10,8 +10,6 @@
 
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use super::support::{dialog_is_open, wait_until_dialog_closed, wait_until_focused, StubRunner, NOTICE};
 use super::*;
 
@@ -136,7 +134,7 @@ async fn check_focused_open_control_keeps_focus_across_panel_load(
     .unwrap();
     let changes = stub.changes_handle();
     let before = changes.loads("llm-messages");
-    changes.bump(ChangeKind::LLM_MESSAGES);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(
         changes.loads("llm-messages"),

@@ -1,7 +1,5 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use super::support::{
     dialog_is_open, open_settings, wait_for_count, wait_until_dialog_closed, wait_until_focused,
     StubRunner,
@@ -211,7 +209,7 @@ async fn check_the_test_result_of_a_saved_connection_opens_in_the_dialog_and_sur
     );
 
     let loads_before = changes.loads("settings");
-    changes.bump(ChangeKind::SETTINGS);
+    changes.bump();
     let loaded = wait_for_condition_async(
         Duration::from_secs(5),
         Duration::from_millis(25),

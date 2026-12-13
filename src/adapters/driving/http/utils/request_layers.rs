@@ -23,7 +23,7 @@ pub async fn stamp_request_answers(
     let is_post = request.method() == Method::POST;
     let mut response = next.run(request).await;
     if is_post {
-        let stamp = state.game_view_query.change_versions(None).stamp();
+        let stamp = state.game_view_query.revision_snapshot().stamp();
         if let Ok(value) = HeaderValue::from_str(&stamp) {
             response.headers_mut().insert(REVISION_HEADER, value);
         }

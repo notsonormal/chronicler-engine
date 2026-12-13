@@ -28,8 +28,6 @@ pub use test_support::{TestFailureHandle, TestOverride};
 mod test_support;
 
 #[cfg(test)]
-mod changes_tests;
-#[cfg(test)]
 mod characters_tests;
 #[cfg(test)]
 mod core_tests;

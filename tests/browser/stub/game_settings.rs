@@ -1,18 +1,12 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use super::support::{
     after_settle, eval_string, open_section, start_current, StubRunner, CANCEL_DIALOG,
 };
 use super::*;
 use super::games::choose_in_game_settings_form;
 
-const GAMES_PANEL_KINDS: [ChangeKind; 3] = [
-    ChangeKind::GAMES,
-    ChangeKind::WORLDS,
-    ChangeKind::PROMPT_PRESETS,
-];
+const LOADS_AROUND_THE_DIALOG: usize = 3;
 
 pub(super) const OPEN_RENAME: &str = concat!(
     "async () => {",
@@ -153,20 +147,20 @@ async fn assert_games_panel_loads_around_the_dialog(
     check: &str,
 ) {
     let before = changes.loads("games");
-    for kind in GAMES_PANEL_KINDS {
-        changes.bump(kind);
+    for load in 1..=LOADS_AROUND_THE_DIALOG {
+        changes.bump();
         ask_once(page).await;
-        assert_eq!(eval_string(page, check).await, "", "after `{kind}` moved");
+        assert_eq!(eval_string(page, check).await, "", "after load {load}");
     }
     assert_eq!(
         changes.loads("games"),
-        before + GAMES_PANEL_KINDS.len(),
-        "the panel loads for each kind that moved"
+        before + LOADS_AROUND_THE_DIALOG,
+        "the panel loads once for each move of the revision"
     );
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.4
-async fn check_an_open_game_settings_dialog_keeps_its_typed_name_and_focus_through_a_load_of_each_kind(
+async fn check_an_open_game_settings_dialog_keeps_its_typed_name_and_focus_through_three_loads(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
@@ -345,7 +339,7 @@ async fn check_cancelling_the_new_game_dialog_discards_the_choice(
     open_section(&page, "games", ".games-panel").await;
 
     assert_eq!(open_new_game(&page).await, "");
-    changes.bump(ChangeKind::WORLDS);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(eval_string(&page, NEW_GAME_IS_INTACT).await, "");
 
@@ -499,7 +493,7 @@ async fn run_game_settings_checks() {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_an_open_game_settings_dialog_keeps_its_typed_name_and_focus_through_a_load_of_each_kind,
+            check_an_open_game_settings_dialog_keeps_its_typed_name_and_focus_through_three_loads,
         )
         .await;
     runner

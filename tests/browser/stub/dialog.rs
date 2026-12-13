@@ -1,7 +1,5 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use crate::test_utils::stub_server::FAILING_TEST_MODEL;
 
 use super::game_settings::{OPEN_RENAME, RENAME_IS_INTACT, SAVE_RENAME};
@@ -538,7 +536,7 @@ async fn check_a_preset_form_in_the_dialog_survives_a_presets_load_and_cancel_se
 
     assert_eq!(eval_string(&page, OPEN_PRESET_EDIT).await, "");
     let loads = changes.loads("prompt-presets");
-    changes.bump(ChangeKind::PROMPT_PRESETS);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(
         changes.loads("prompt-presets"),
@@ -659,7 +657,7 @@ async fn check_a_connection_form_in_the_dialog_survives_a_settings_load_and_keep
     .await;
     assert_eq!(opened, "");
     let loads = changes.loads("settings");
-    changes.bump(ChangeKind::SETTINGS);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(
         changes.loads("settings"),

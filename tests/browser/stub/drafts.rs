@@ -1,7 +1,5 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use super::support::{
     hold_requests_ending_with, open_settings, release_held_requests_and_wait_for_answers,
     StubRunner,
@@ -106,7 +104,7 @@ async fn check_a_load_skips_a_select_whose_request_is_in_flight(
     );
 
     let loads_before = changes.loads("settings");
-    changes.bump(ChangeKind::SETTINGS);
+    changes.bump();
     wait_for_a_settings_load_after(&page, &changes, loads_before).await;
 
     let (shown, in_flight) = select_state(&page).await;

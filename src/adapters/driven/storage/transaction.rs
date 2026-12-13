@@ -7,7 +7,6 @@ use crate::adapters::driven::storage::models::game::DbGame;
 use crate::adapters::driven::storage::utils::require_message_of_game;
 use crate::adapters::driven::storage::write_guard::WriteGuard;
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
-use crate::domain::model::change::ChangeKind;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
 use crate::domain::model::message::{Message, Swipe, SwipeAt};
@@ -399,11 +398,12 @@ impl<'a> Tx<'a> {
         Ok(())
     }
 
-    fn commit(self) -> Result<Vec<ChangeKind>, EngineError> {
+    /// Answers whether the unit wrote anything.
+    fn commit(self) -> Result<bool, EngineError> {
         self.conn
             .commit()
             .db_context("Failed to commit transaction")?;
-        Ok(self.guard.into_changed())
+        Ok(self.guard.wrote())
     }
 }
 
@@ -450,8 +450,9 @@ impl Storage {
                 };
                 let game = tx.game;
                 let value = f(game, &mut tx)?;
-                let changed = tx.commit()?;
-                self.changes().raise_unit(game, &changed);
+                if tx.commit()? {
+                    self.changes().bump();
+                }
                 Ok(value)
             }
         })

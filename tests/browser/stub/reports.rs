@@ -1,7 +1,5 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use super::game_settings::OPEN_RENAME;
 use super::support::{
     NOTICE, accept_delete_confirmation, ask_once_without_waiting, dialog_is_open, eval_string,
@@ -299,7 +297,7 @@ async fn check_a_notice_stays_until_the_next_request_a_failing_load_works_again_
     wait_for_notice(&page, "a failed delete reports").await;
 
     let loads = changes.loads("worlds");
-    changes.bump(ChangeKind::WORLDS);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(
         changes.loads("worlds"),
@@ -354,7 +352,7 @@ async fn check_a_notice_stays_until_the_next_request_a_failing_load_works_again_
 
     wait_for_screen_current(&page).await;
     changes.set_loads_failing(true);
-    changes.bump(ChangeKind::GAMES);
+    changes.bump();
     ask_once_without_waiting(&page).await;
     wait_for_notice(&page, "a failed screen load reports").await;
     assert_eq!(notice_source(&page).await, "screen");

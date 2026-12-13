@@ -3,8 +3,6 @@
 
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
-
 use super::*;
 use super::support::{
     NOTICE, StubRunner, hold_screen_loads, install_story_load_counter, release_screen_loads,
@@ -119,7 +117,7 @@ async fn check_an_entry_in_edit_survives_loads_of_the_story_log(
     let loads = changes.loads("story-log");
     stub.story_log_handle()
         .append_narration("Narration that arrived during the edit.");
-    changes.bump(ChangeKind::STORY);
+    changes.bump();
     let loaded = wait_for_condition_async(
         Duration::from_secs(5),
         Duration::from_millis(25),
@@ -360,7 +358,7 @@ async fn check_escape_cancels_edit(page: playwright_rs::Page, stub: StubServer) 
         .await
         .unwrap();
     // A number moved during the edit is what the log loads once the edit ends.
-    stub.changes_handle().bump(ChangeKind::STORY);
+    stub.changes_handle().bump();
     textarea.press("Escape", None).await.unwrap();
 
     wait_until_hidden(&page, "#edit-textarea", Duration::from_millis(500)).await;

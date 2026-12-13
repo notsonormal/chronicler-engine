@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::change::ChangeKind;
 use chronicler_engine::domain::model::state::generation_status::GenerationFailureKind;
 
 use super::support::{
@@ -41,7 +40,7 @@ async fn check_a_load_skips_the_entry_in_edit_and_shows_the_rest_of_the_log(
         .append_narration("Narration that arrived during the edit.");
     let before = changes.loads("story-log");
     for _ in 0..3 {
-        changes.bump(ChangeKind::STORY);
+        changes.bump();
         ask_once(&page).await;
     }
     assert_eq!(
@@ -85,7 +84,7 @@ async fn check_a_load_in_flight_when_an_edit_began_skips_the_entry_in_edit(
         .append_narration("Narration in the answer that was in flight.");
     hold_screen_loads(&page).await;
     let before = changes.loads("story-log");
-    changes.bump(ChangeKind::STORY);
+    changes.bump();
     ask_once_without_waiting(&page).await;
     wait_for_held_screen_load(&page).await;
     assert_eq!(
@@ -129,7 +128,7 @@ async fn check_a_disclosure_that_lists_its_open_state_stays_open_through_a_load(
     )
     .await;
     let before = changes.loads("options-dock");
-    changes.bump(ChangeKind::OPTIONS);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(changes.loads("options-dock"), before + 1);
     let state = eval_string(
@@ -177,13 +176,14 @@ async fn check_focus_moves_to_a_surviving_row_when_a_load_removes_the_focused_no
     );
 }
 
+const MOVES_PER_ENGAGED_PART: usize = 2;
+
 /// What a part keeps through a load, and how the check engages it. `engage`
 /// puts the controls of the part in their engaged state and may remember
 /// nodes in `window`. `check` answers "" when the engaged state is as it was.
 /// `end` ends the edits the engaged state holds.
 pub(super) struct Engaged {
     part: &'static str,
-    kinds: &'static [ChangeKind],
     pub(super) engage: &'static str,
     pub(super) check: &'static str,
     end: Option<&'static str>,
@@ -202,16 +202,15 @@ async fn assert_engaged_state_survives(
     assert_eq!(problem, "", "{}: engaging", part.selector);
 
     let before = changes.loads(part.name);
-    for kind in engaged.kinds {
-        changes.bump(*kind);
+    for load in 1..=MOVES_PER_ENGAGED_PART {
+        changes.bump();
         ask_once(page).await;
         let problem = eval_string(page, engaged.check).await;
-        assert_eq!(problem, "", "{} after `{kind}` moved", part.selector);
+        assert_eq!(problem, "", "{} after load {load}", part.selector);
     }
     let loaded = changes.loads(part.name) - before;
     assert_eq!(
-        loaded,
-        engaged.kinds.len(),
+        loaded, MOVES_PER_ENGAGED_PART,
         "{} must load once for each change",
         part.selector
     );
@@ -223,7 +222,6 @@ async fn assert_engaged_state_survives(
 
 const HEADER_ENGAGED: Engaged = Engaged {
     part: "header",
-    kinds: &[ChangeKind::GAMES],
     engage: "() => { window.__headerNode = document.querySelector('#header > *'); return ''; }",
     check: "() => document.querySelector('#header > *') === window.__headerNode ? '' : 'a new element'",
     end: None,
@@ -231,11 +229,6 @@ const HEADER_ENGAGED: Engaged = Engaged {
 
 const STORY_LOG_ENGAGED: Engaged = Engaged {
     part: "story-log",
-    kinds: &[
-        ChangeKind::STORY,
-        ChangeKind::BUSY_STATE,
-        ChangeKind::WORLDS,
-    ],
     engage: OPEN_EDIT,
     check: EDIT_IS_INTACT,
     end: Some("() => { cancelEdit(); return ''; }"),
@@ -243,7 +236,6 @@ const STORY_LOG_ENGAGED: Engaged = Engaged {
 
 const SIDEBAR_ENGAGED: Engaged = Engaged {
     part: "visual-sidebar",
-    kinds: &[ChangeKind::STORY, ChangeKind::WORLDS],
     engage: r#"() => {
         const label = document.querySelector('.visual-sidebar .image-label');
         const range = document.createRange();
@@ -264,7 +256,6 @@ const SIDEBAR_ENGAGED: Engaged = Engaged {
 
 const OPTION_ENGAGED: Engaged = Engaged {
     part: "options-dock",
-    kinds: &[ChangeKind::OPTIONS, ChangeKind::BUSY_STATE],
     engage: r#"() => {
         const option = document.querySelector('#options-dock .option-btn');
         option.focus();
@@ -281,7 +272,6 @@ const OPTION_ENGAGED: Engaged = Engaged {
 
 const OPTIONS_FAILURE_ENGAGED: Engaged = Engaged {
     part: "options-dock",
-    kinds: &[ChangeKind::OPTIONS, ChangeKind::BUSY_STATE],
     engage: r#"() => {
         const details = document.querySelector('#options-dock details');
         details.open = true;
@@ -298,7 +288,6 @@ const OPTIONS_FAILURE_ENGAGED: Engaged = Engaged {
 
 const STATUS_ENGAGED: Engaged = Engaged {
     part: "status-display",
-    kinds: &[ChangeKind::BUSY_STATE],
     engage: r#"() => {
         document.querySelector('#status-display .error-details-toggle').click();
         const popover = document.querySelector('#status-display .error-detail-popover');
@@ -315,7 +304,6 @@ const STATUS_ENGAGED: Engaged = Engaged {
 
 const LLM_ENGAGED: Engaged = Engaged {
     part: "llm-messages",
-    kinds: &[ChangeKind::LLM_MESSAGES],
     engage: r#"() => {
         const open = document.querySelector('.llm-message-open');
         open.focus();
@@ -332,7 +320,6 @@ const LLM_ENGAGED: Engaged = Engaged {
 
 const BANNER_ENGAGED: Engaged = Engaged {
     part: "failure-banner",
-    kinds: &[ChangeKind::SETTINGS, ChangeKind::LLM_MESSAGES],
     engage: r#"() => {
         const toggle = document.querySelector('#failure-banner-degraded .error-details-toggle');
         toggle.click();
@@ -356,7 +343,6 @@ const BANNER_ENGAGED: Engaged = Engaged {
 
 pub(super) const SUBTAB_ENGAGED: Engaged = Engaged {
     part: "settings",
-    kinds: &[ChangeKind::SETTINGS, ChangeKind::LLM_MESSAGES],
     engage: r#"() => {
         const tab = document.getElementById('subtab-text-check');
         tab.click();
@@ -477,7 +463,7 @@ async fn check_a_load_keeps_the_notice_of_a_request(page: playwright_rs::Page, s
     assert!(shown, "the failed save must report in the notice");
 
     let before = changes.loads("settings");
-    changes.bump(ChangeKind::SETTINGS);
+    changes.bump();
     ask_once(&page).await;
     assert_eq!(changes.loads("settings"), before + 1, "the panel loads");
     let (still_shown, _, still_raw) = read_error_disclosure(&page, NOTICE).await;

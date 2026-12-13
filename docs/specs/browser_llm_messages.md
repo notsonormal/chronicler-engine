@@ -33,7 +33,7 @@ And the focus is on the attempt's Open control
 ```gherkin
 Given the LLM Messages panel shows an LLM attempt
 And the attempt's Open control has focus
-When the number of `llm` moves, and the panel loads
+When the revision moves, and the panel loads
 Then the attempt's Open control is the same element, and it has focus
 ```
 

@@ -7,7 +7,7 @@ use axum::{
     Json,
 };
 
-use crate::adapters::driving::http::utils::current_game::{ActiveGameOfRequest, CurrentGame};
+use crate::adapters::driving::http::utils::current_game::CurrentGame;
 use crate::adapters::driving::http::utils::error::{
     AnswerPolicy, answer_for_error, failed_answer, not_found_answer, error_disclosure,
     raw_error_detail,
@@ -16,7 +16,7 @@ use crate::adapters::driving::http::utils::response::{html_escape, ok};
 use crate::adapters::driving::http::AppState;
 use crate::application::games::view_query::Status;
 use crate::application::generation::gate::Busy;
-use crate::domain::model::change::ChangeVersions;
+use crate::domain::model::change::RevisionSnapshot;
 use crate::domain::model::game::GameId;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
 
@@ -33,11 +33,8 @@ pub async fn llm_message_record_fragment(
     }
 }
 
-pub async fn changes_handler(
-    State(state): State<AppState>,
-    active: ActiveGameOfRequest,
-) -> Json<ChangeVersions> {
-    Json(state.game_view_query.change_versions(active.game()))
+pub async fn changes_handler(State(state): State<AppState>) -> Json<RevisionSnapshot> {
+    Json(state.game_view_query.revision_snapshot())
 }
 
 pub fn render_status_display(state: &AppState, game: Option<GameId>) -> String {
