@@ -50,8 +50,7 @@ SCENARIO_RE = re.compile(r"^#{1,6}\s+Scenario\s+(\d+\.\d+)\b")
 
 # A mention of a scenario in prose or in a comment. The tag
 # `// [spec] SCENARIO: N.N` has a colon after the word, so it does not match.
-SCENARIO_MENTION_RE = re.compile(r"Scenario\s+\d+\.\d+", re.IGNORECASE)
-SPEC_FILE_NAME_RE = re.compile(r"[\w-]+\.md\b")
+SCENARIO_MENTION_RE = re.compile(r"Scenarios?\s+\d+\.\d+", re.IGNORECASE)
 
 SCENARIO_COMMENT_RE = re.compile(
     r"^\s*//\s*\[([^\]]+)\]\s*SCENARIO:\s*(\d+\.\d+)\s*$"
@@ -137,8 +136,8 @@ def find_duplicate_declarations(
 
 
 class TestFileScan(NamedTuple):
-    """The facts all three tag-rule consumers (coverage, untagged, surface)
-    derive from, so each file is read exactly once."""
+    """The facts the tag-rule consumers (coverage, untagged, surface, unwired,
+    one-test) derive from, so each test file is parsed once."""
 
     # (comment line, anchor line, spec path, scenario id), 1-based lines. The
     # anchor is a test attribute, or a `check_*` function in the stub tier.
@@ -290,7 +289,7 @@ def find_multi_tag_tests(
     return violations
 
 
-def find_multiply_tested(
+def find_scenarios_with_several_tests(
     scans: list[tuple[Path, Path, TestFileScan]],
 ) -> list[tuple[str, str, list[tuple[Path, int]]]]:
     """Scenarios that more than one test carries the tag of: (spec, number, tests)."""
@@ -307,8 +306,11 @@ def find_multiply_tested(
 
 def find_bare_scenario_references(
     texts: list[tuple[Path, str]],
+    spec_names: frozenset[str],
 ) -> list[tuple[Path, int, str]]:
     """`Scenario N.N` mentions with no spec file name on the same line.
+
+    `spec_names` are the file names of the specs, such as `games.md`.
 
     A spec heading `#### Scenario N.N:` is the declaration, not a reference.
     """
@@ -317,7 +319,7 @@ def find_bare_scenario_references(
         for lineno, line in enumerate(text.splitlines(), start=1):
             if not SCENARIO_MENTION_RE.search(line):
                 continue
-            if SCENARIO_RE.match(line) or SPEC_FILE_NAME_RE.search(line):
+            if SCENARIO_RE.match(line) or any(name in line for name in spec_names):
                 continue
             violations.append((path, lineno, line.strip()))
     return violations
@@ -419,21 +421,23 @@ def main() -> int:
     )
 
     multi_tag = find_multi_tag_tests(scans)
-    multiply_tested = find_multiply_tested(scans)
-    bare_references = find_bare_scenario_references(read_reference_texts())
+    with_several_tests = find_scenarios_with_several_tests(scans)
+    bare_references = find_bare_scenario_references(
+        read_reference_texts(), frozenset(spec.name for spec in spec_files)
+    )
     print(
-        f"{len(multiply_tested)} multiply-tested scenario(s), "
+        f"{len(with_several_tests)} scenario(s) with several tests, "
         f"{len(multi_tag)} multi-tag test(s), "
         f"{len(duplicates)} duplicate declaration(s), "
         f"{len(bare_references)} bare scenario reference(s)"
     )
 
-    if multiply_tested:
+    if with_several_tests:
         print(
-            "\nMultiply tested (a scenario has one test: merge the tests, or "
-            "split the scenario; see STRATEGY.md \"SCENARIO tags\"):"
+            "\nScenarios with several tests (a scenario has one test: merge the "
+            "tests, or split the scenario; see STRATEGY.md \"SCENARIO tags\"):"
         )
-        for spec_path, sid, tests in multiply_tested:
+        for spec_path, sid, tests in with_several_tests:
             print(f"  [{spec_path}] {sid}")
             for path, lineno in tests:
                 print(f"    {path.relative_to(ENGINE_ROOT)}:{lineno}")
@@ -497,11 +501,12 @@ def main() -> int:
     if pin_problem:
         print(f"\n{pin_problem}")
 
-    if multiply_tested or multi_tag or duplicates or bare_references:
-        return 1
-
     if (
-        gap_count > 0
+        with_several_tests
+        or multi_tag
+        or duplicates
+        or bare_references
+        or gap_count > 0
         or orphan_count > 0
         or untagged
         or unwired

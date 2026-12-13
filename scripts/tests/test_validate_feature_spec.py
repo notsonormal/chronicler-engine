@@ -198,7 +198,7 @@ async fn test_one() {
 class OneTestPerScenarioTests(unittest.TestCase):
     def test_a_scenario_with_two_tagged_tests_is_reported(self) -> None:
         text = TAGGED_TEST + TAGGED_TEST.replace("test_one", "test_two")
-        violations = vfs.find_multiply_tested(annotated_scans((HTTP_REL, text)))
+        violations = vfs.find_scenarios_with_several_tests(annotated_scans((HTTP_REL, text)))
         self.assertEqual(
             [(spec, sid, len(tests)) for spec, sid, tests in violations],
             [("docs/specs/story_log.md", "8.1", 2)],
@@ -206,14 +206,14 @@ class OneTestPerScenarioTests(unittest.TestCase):
 
     def test_a_scenario_with_two_tagged_tests_in_two_files_is_reported(self) -> None:
         other = Path("tests/http/story_log_more.rs")
-        violations = vfs.find_multiply_tested(
+        violations = vfs.find_scenarios_with_several_tests(
             annotated_scans((HTTP_REL, TAGGED_TEST), (other, TAGGED_TEST))
         )
         self.assertEqual(len(violations), 1)
 
     def test_a_scenario_with_one_tagged_test_passes(self) -> None:
         self.assertEqual(
-            vfs.find_multiply_tested(annotated_scans((HTTP_REL, TAGGED_TEST))), []
+            vfs.find_scenarios_with_several_tests(annotated_scans((HTTP_REL, TAGGED_TEST))), []
         )
 
     def test_the_same_number_in_two_specs_is_two_scenarios(self) -> None:
@@ -221,7 +221,7 @@ class OneTestPerScenarioTests(unittest.TestCase):
             "test_one", "test_two"
         )
         self.assertEqual(
-            vfs.find_multiply_tested(annotated_scans((HTTP_REL, text))), []
+            vfs.find_scenarios_with_several_tests(annotated_scans((HTTP_REL, text))), []
         )
 
 
@@ -289,8 +289,13 @@ class DuplicateDeclarationTests(unittest.TestCase):
         self.assertEqual(vfs.find_duplicate_declarations(declarations), [])
 
 
+SPEC_NAMES = frozenset({"prompt_presets.md", "story_log.md"})
+
+
 def bare_references(text: str) -> list[tuple[Path, int, str]]:
-    return vfs.find_bare_scenario_references([(Path("tests/http/x.rs"), text)])
+    return vfs.find_bare_scenario_references(
+        [(Path("tests/http/x.rs"), text)], SPEC_NAMES
+    )
 
 
 class BareScenarioReferenceTests(unittest.TestCase):
@@ -308,6 +313,16 @@ class BareScenarioReferenceTests(unittest.TestCase):
         )
         self.assertEqual(
             bare_references("`prompt_presets.md` SCENARIO 21.27 covers it"), []
+        )
+
+    def test_a_plural_mention_with_no_spec_file_name_is_reported(self) -> None:
+        self.assertEqual(
+            len(bare_references("covers Scenarios 41.18 to 41.22")), 1
+        )
+
+    def test_a_file_name_that_is_no_spec_does_not_pass(self) -> None:
+        self.assertEqual(
+            len(bare_references("see Scenario 21.27 in `STRATEGY.md`")), 1
         )
 
     def test_a_spec_heading_is_exempt(self) -> None:
