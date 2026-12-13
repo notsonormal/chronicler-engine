@@ -1,7 +1,7 @@
 # Drop dead system_prompt and user_prompt columns from llm_messages
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -25,3 +25,20 @@ Remove the unused `system_prompt` and `user_prompt` columns and struct fields fr
 
 - `llm_messages` stores only `raw_request_json` for sent prompt content.
 - `python build.py --no-browser` passes cleanly.
+
+## Answer
+
+Removed the dead `system_prompt` and `user_prompt` columns from `llm_messages` and removed the corresponding fields and legacy fallback from `LlmMessage`.
+
+- **Schema and migration (`v40`)**:
+  - Removed `system_prompt` and `user_prompt` from `CREATE TABLE llm_messages` in `src/adapters/driven/storage/utils/schema.sql`.
+  - Added `MigrationStep { version: 40, apply: drop_llm_message_prompt_columns }` in `src/adapters/driven/storage/utils/plumbing.rs`, checking `pragma_table_info('llm_messages')` before dropping each column so both fresh (`v0`) and existing (`v38`/`v39`) databases upgrade cleanly to `v40`.
+  - Added `test_a_v39_database_with_prompt_columns_upgrades_to_v40_and_keeps_raw_request_json` in `src/adapters/driven/storage/utils/plumbing_tests.rs`.
+- **Storage, domain, and application**:
+  - Dropped `system_prompt` and `user_prompt` from `DbLlmMessage`, `TryFrom`/`From` mappers, and `llm_messages` SQL statements in `src/adapters/driven/storage/models/llm_message.rs`, `src/adapters/driven/storage/mappers/llm_message.rs`, and `src/adapters/driven/storage/llm_messages.rs`.
+  - Removed `system_prompt`, `user_prompt`, and the legacy fallback branch in `LlmMessage::sent_parts()` (`src/domain/model/llm_message.rs`), plus empty field writes in `src/application/llm_recorder.rs` and `src/application/ports/llm_provider.rs`.
+- **Tests, specs, and docs**:
+  - Updated `src/test_support/fixtures.rs`, `src/application/llm_recorder_tests.rs`, `tests/http/llm_messages.rs`, `tests/test_utils/stub_server.rs`, `scripts/tests/test_trial.py`, and `docs/specs/llm_messages.md`.
+  - Deleted `src/domain/model/llm_message_tests.rs` (the remaining `sent_parts()` payload behavior is covered by `tests/http/llm_messages.rs` Scenarios 33.4/33.6 and `src/application/llm_recorder_tests.rs`).
+  - Checked `docs/diataxis/reference/storage.md`; it carries no column list or migration version numbers, so it required no edit.
+  - Verified with `python build.py --no-browser`.
