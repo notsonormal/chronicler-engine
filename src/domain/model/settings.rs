@@ -328,7 +328,6 @@ pub struct LlmConnection {
     pub max_history_tokens: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffort>,
-    /// An empty list lets the provider choose the hosts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provider_order: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -408,16 +407,20 @@ impl LlmConnection {
         let missing = format!(
             "{provider} connection '{label}' has no API key: set one on the connection in Settings"
         );
-        Err(EngineError::MissingApiKey(
-            if self.api_key_env_var_at_default_address().is_some() {
-                format!("{missing}, or export {env_var}")
-            } else {
-                format!(
-                    "{missing}. {env_var} goes only to the default address {}",
-                    self.provider.default_base_url(),
-                )
-            },
-        ))
+        let env_var_at_default = self.api_key_env_var_at_default_address();
+        let detail = if env_var_at_default.is_some() {
+            format!("{missing}, or export {env_var}")
+        } else {
+            format!(
+                "{missing}. {env_var} goes only to the default address {}",
+                self.provider.default_base_url(),
+            )
+        };
+        Err(EngineError::MissingApiKey {
+            connection: label.to_string(),
+            env_var: env_var_at_default.map(str::to_string),
+            detail,
+        })
     }
 
     pub fn resolve_base_url(&self) -> String {
@@ -628,8 +631,6 @@ impl AppSettings {
         missing
     }
 
-    /// Every refusal comes before the first change, so a refused removal leaves the
-    /// settings as they were.
     pub fn remove_connection(&mut self, id: &str) -> Result<(), RemoveConnectionError> {
         let Some(index) = self.connections.iter().position(|c| c.id == id) else {
             return Err(RemoveConnectionError::NotFound);

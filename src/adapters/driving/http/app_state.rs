@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use askama::Template;
@@ -42,6 +43,7 @@ pub struct AppState {
     pub job_deps: JobDeps,
     pub game_catalogue: GameCatalogue,
     pub game_view_query: GameViewQuery,
+    pub seed_dirs: Vec<PathBuf>,
 }
 
 impl AppState {
@@ -57,6 +59,7 @@ impl AppState {
             job_deps: wired.job_deps,
             game_catalogue: wired.game_catalogue,
             game_view_query: wired.game_view_query,
+            seed_dirs: wired.seed_dirs,
         }
     }
 

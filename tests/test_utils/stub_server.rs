@@ -93,11 +93,10 @@ fn failure_banner_html_for(degraded: bool) -> String {
 
 const NARRATIVE_TEXT: &str = "Welcome to the Test World, Test Player! This is a simple scenario for testing the starting scenarios feature. Feel free to explore and test the game engine.\n\nThe tavern around you is warm and inviting. Wooden beams stretch across the ceiling, and a crackling fire in the hearth casts dancing shadows on the walls. The smell of fresh bread and mulled cider fills the air.\n\nBehind the bar, the bartender wipes down a mug and glances your way. \"First time in the Test Realm?\" he asks with a knowing smile. \"Don't worry, everyone here is friendly. Mostly.\"\n\nA merchant in the corner adjusts her pack and catches your eye. \"If you're heading north to the village square, mind the cobblestones. They get slippery after dark,\" she advises.\n\nYou take a moment to gather your bearings. The road ahead promises adventure, but for now, the warmth of the tavern offers a brief respite.";
 
-/// Hits the story-image height limit at any column width.
 const TALL_IMAGE: &str = "data/images/carla.png";
 const WIDE_IMAGE: &str = "data/images/death_flag/estate.png";
 const SLOW_IMAGE_ROUTE: &str = "/slow-image.png";
-const SLOW_IMAGE_FILE: &str = "data/images/test_headshot_2.png";
+const SLOW_IMAGE_FILE: &str = "tests/data/images/test_headshot_2.png";
 
 fn story_log_html(
     entries: &[StoryRow],
@@ -793,7 +792,6 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/worlds/:key", post(save_world))
         .route("/worlds/:key/posture", post(save_world_posture))
         .route("/settings/text-check", post(save_text_check))
-        // Empty body makes htmx remove the row.
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
         .route(
@@ -857,6 +855,10 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route(SLOW_IMAGE_ROUTE, get(slow_image))
         .nest_service("/assets", tower_http::services::ServeDir::new("assets"))
         .nest_service("/data", tower_http::services::ServeDir::new("data"))
+        .nest_service(
+            "/tests/data/images",
+            tower_http::services::ServeDir::new("tests/data/images"),
+        )
         .layer(axum::middleware::from_fn_with_state(
             Arc::clone(&state),
             pace_screen_answers_middleware,
@@ -1080,7 +1082,6 @@ fn refuse_unless_last_message(state: &StubState, named: u64) -> Option<Response<
     (last != Some(named)).then(|| refused(RefusalKind::LastMessageChanged))
 }
 
-/// Pushes the trailing picture below the fold of the story-log box.
 const SLOW_IMAGE_OPENING_FILLER: &str = "The innkeeper sets down the mug and leans on the \
 bar. \"The roads east are quiet this season,\" she says, \"but the pass above the village \
 has been closed since the storm. Two carts went up and neither came back down, and the \

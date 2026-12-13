@@ -6,7 +6,7 @@
     "scenario": "Runs the General Store and trades with adventurers",
     "example_dialogue": "Welcome! Take a look at my wares. Best prices in the village!",
     "inventory": [],
-    "profile_image": "data/images/test_headshot_2.png",
+    "profile_image": "tests/data/images/test_headshot_2.png",
     "triggers": [
         {
             "requirement": {

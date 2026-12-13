@@ -35,7 +35,7 @@ pub fn run(args: Args) -> crate::error::Result<()> {
         host: args.host,
         port: args.port,
     };
-    let state = prepare_state(&data)?;
+    let state = prepare_state(&data, &args.seed_dirs)?;
     start_server(state, config)?;
     Ok(())
 }
@@ -91,7 +91,7 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
         }
     };
 
-    // Checked before `resolve_boot_game` so an unknown `--persona` fails boot on the resume path too.
+    // Fail on an unknown persona even on the resume path, where resolve_boot_game ignores it.
     storage.require_persona(&args.persona)?;
     let active_game_id =
         resolve_boot_game(&storage, &world_with_map.world_card.key, &args.persona)?;
@@ -130,11 +130,18 @@ pub(super) fn resolve_boot_game(
     Ok(game_id)
 }
 
-fn prepare_state(data: &PreparedData) -> crate::error::Result<StateResources> {
+fn prepare_state(
+    data: &PreparedData,
+    seed_dirs: &[std::path::PathBuf],
+) -> crate::error::Result<StateResources> {
     let runtime = tokio::runtime::Runtime::new()
         .map_err(|e| EngineError::Io(format!("runtime_new {}: {e}", "tokio_runtime")))?;
 
-    let wired = build_app_graph(Arc::clone(&data.storage), Some(data.active_game_id))?;
+    let wired = build_app_graph(
+        Arc::clone(&data.storage),
+        Some(data.active_game_id),
+        seed_dirs.to_vec(),
+    )?;
 
     Ok(StateResources { runtime, wired })
 }

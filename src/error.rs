@@ -197,8 +197,12 @@ pub enum EngineError {
 
     /// A Connection whose provider needs an API key has none, stored or in the environment;
     /// the message names the Connection and where to set the key.
-    #[error("{0}")]
-    MissingApiKey(String),
+    #[error("{detail}")]
+    MissingApiKey {
+        connection: String,
+        env_var: Option<String>,
+        detail: String,
+    },
 
     /// Use-case guard rejected the request (e.g. no story to act on); message is user-facing.
     #[error("Validation error: {0}")]
