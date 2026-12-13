@@ -40,8 +40,7 @@ fn provider_from_config(config: &LlmConnection) -> Arc<dyn LlmProvider> {
     }
 }
 
-/// Resolves the provider per call, so a dashboard change takes effect without a
-/// restart.
+/// A dashboard change to the provider takes effect without a restart.
 fn recorder_with_storage(storage: Arc<Storage>, preset_type: PresetType) -> Arc<LlmCallRecorder> {
     let resolver_storage = Arc::clone(&storage);
     let resolve: ProviderResolver = Arc::new(move || {
@@ -147,8 +146,7 @@ pub fn build_app_graph(storage: Arc<Storage>, initial_game: Option<GameId>) -> R
         &settings.agents,
         Arc::clone(&quantifier_recorder),
         options_recorder,
-    )
-    .unwrap_or_default();
+    );
     build_wired_app(
         storage,
         narration_recorder,
@@ -175,7 +173,6 @@ pub fn build_app_graph_for_tests(
     } else {
         let options_recorder = recorder_with_storage(Arc::clone(&storage), PresetType::Options);
         AgentRunner::from_configs(&settings.agents, Arc::clone(&recorder), options_recorder)
-            .unwrap_or_default()
     };
 
     let mut wired = build_wired_app(

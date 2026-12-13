@@ -38,7 +38,7 @@ const _: () = {
     }
 };
 
-const LATEST_VERSION: i32 = BASE_VERSION + MIGRATION_STEPS.len() as i32;
+pub(crate) const LATEST_VERSION: i32 = BASE_VERSION + MIGRATION_STEPS.len() as i32;
 
 pub(crate) fn run_migrations(conn: &Connection) -> Result<(), EngineError> {
     migrate_up_to(conn, MIGRATION_STEPS, LATEST_VERSION)
@@ -57,6 +57,13 @@ pub(crate) fn migrate_up_to(
         return Err(EngineError::Config(format!(
             "the database schema version {version} is older than the base version \
              {BASE_VERSION} and cannot be migrated: delete the database file to start a new one"
+        )));
+    }
+
+    if version > up_to {
+        return Err(EngineError::Config(format!(
+            "the database schema version {version} is newer than this binary supports \
+             (version {up_to}): upgrade the binary to open this database"
         )));
     }
 

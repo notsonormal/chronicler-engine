@@ -146,3 +146,23 @@ fn serde_missing_parameters_and_option_count_default_to_unset() {
     assert_eq!(preset.parameters, Default::default());
     assert_eq!(preset.option_count, None);
 }
+
+#[test]
+fn default_max_tokens_leaves_reasoning_room_for_each_preset_type() {
+    use crate::domain::model::settings::{DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS};
+
+    assert_eq!(DEFAULT_MAX_TOKENS, 6_144);
+    assert_eq!(PresetType::System.default_max_tokens(), DEFAULT_MAX_TOKENS);
+    assert_eq!(
+        PresetType::Impersonate.default_max_tokens(),
+        DEFAULT_MAX_TOKENS
+    );
+    assert_eq!(
+        PresetType::Quantifier.default_max_tokens(),
+        DEFAULT_AGENT_MAX_TOKENS
+    );
+    assert_eq!(
+        PresetType::Options.default_max_tokens(),
+        DEFAULT_AGENT_MAX_TOKENS
+    );
+}
