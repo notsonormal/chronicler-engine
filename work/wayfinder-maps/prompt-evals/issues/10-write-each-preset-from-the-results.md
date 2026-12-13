@@ -1,7 +1,7 @@
 # Write each preset from the trial results
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 09, 13
 
 ## Question
