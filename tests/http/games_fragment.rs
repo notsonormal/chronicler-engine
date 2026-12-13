@@ -924,7 +924,7 @@ async fn test_the_new_game_form_lists_the_personas_by_name_http() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.74
+// [docs/specs/games.md] SCENARIO: 20.78
 #[tokio::test]
 async fn test_a_world_option_of_the_new_game_form_shows_the_worlds_name_alone_http() {
     let description = "The house stands three hundred years above the tide, and every window \
