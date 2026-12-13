@@ -1,9 +1,9 @@
 """Unit tests for scripts/trial.py: the setup apply, the Cycles count, the poll of a trial,
 the restart rule and the reading pack.
 
-The DB is a real in-memory SQLite with the engine's own table shapes, replayed
-from ``src/adapters/driven/storage/utils/plumbing.rs``, so the script's SQL runs
-against the columns the migrations make. Only the HTTP function is a fake.
+The DB is a real in-memory SQLite built from the engine's own base schema,
+``src/adapters/driven/storage/utils/schema.sql``, so the script's SQL runs against
+the columns the engine makes. Only the HTTP function is a fake.
 """
 
 from __future__ import annotations
@@ -25,18 +25,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import trial  # noqa: E402
 
-PLUMBING = SCRIPTS.parent / "src/adapters/driven/storage/utils/plumbing.rs"
-
-READ_TABLES = (
-    "settings",
-    "worlds",
-    "games",
-    "prompt_presets",
-    "messages",
-    "message_swipes",
-    "memory_entries",
-    "llm_messages",
-)
+SCHEMA = SCRIPTS.parent / "src/adapters/driven/storage/utils/schema.sql"
 
 EXAMPLE_SETUP = {
     "world": "redmist_estate",
@@ -70,65 +59,6 @@ CONNECTIONS = [
 ]
 
 
-def engine_tables(source=None):
-    """The column definitions of the engine's tables, replayed from its migrations.
-
-    The replay keeps the last ``CREATE TABLE`` of a table, then each ``ADD COLUMN``,
-    ``DROP COLUMN`` and ``RENAME COLUMN`` after it, so the fixture is the schema the
-    engine migrates a DB to rather than a hand copy of it. A statement the replay cannot
-    read raises, so a migration it would skip shows as a failure.
-    """
-    if source is None:
-        source = PLUMBING.read_text(encoding="utf-8")
-    literals = re.finditer(
-        r'"((?:[^"\\]|\\.)*)"', re.sub(r"\\\n\s*", " ", source)
-    )
-    statements = [
-        literal.group(1).replace("\\n", "\n").replace('\\"', '"') for literal in literals
-    ]
-    create = re.compile(r"^CREATE TABLE (?:IF NOT EXISTS )?(\w+) \((.*)\)$", re.S)
-    tables = {}
-    for statement in statements:
-        statement = statement.strip()
-        created = create.match(statement)
-        if created:
-            tables[created.group(1)] = [
-                line.strip().rstrip(",")
-                for line in created.group(2).splitlines()
-                if line.strip() and not line.strip().startswith("--")
-            ]
-            continue
-        if statement.startswith("DROP TABLE"):
-            name = re.search(r"DROP TABLE (?:IF EXISTS )?(\w+)", statement).group(1)
-            tables.pop(name, None)
-            continue
-        added = re.match(r"ALTER TABLE (\w+) ADD COLUMN (\w+) (.+)$", statement)
-        if added and added.group(1) in tables:
-            known = {column.split()[0] for column in tables[added.group(1)]}
-            if added.group(2) not in known:
-                tables[added.group(1)].append(f"{added.group(2)} {added.group(3)}")
-            continue
-        dropped = re.match(r"ALTER TABLE (\w+) DROP COLUMN (\w+)$", statement)
-        if dropped and dropped.group(1) in tables:
-            tables[dropped.group(1)] = [
-                column
-                for column in tables[dropped.group(1)]
-                if column.split()[0] != dropped.group(2)
-            ]
-            continue
-        renamed = re.match(r"ALTER TABLE (\w+) RENAME COLUMN (\w+) TO (\w+)$", statement)
-        if renamed and renamed.group(1) in tables:
-            old, new = renamed.group(2), renamed.group(3)
-            tables[renamed.group(1)] = [
-                (new + column[len(old) :]) if column.split()[0] == old else column
-                for column in tables[renamed.group(1)]
-            ]
-            continue
-        if statement.startswith("ALTER TABLE"):
-            raise ValueError(f"the replay cannot read the statement: {statement}")
-    return tables
-
-
 # The starting scenarios the seeded World holds, in the order of the World: the opening
 # Message of a created Game holds one Swipe for each of them.
 OPENING_SCENARIOS = (
@@ -138,18 +68,19 @@ OPENING_SCENARIOS = (
 
 
 def make_db(game_column=True):
-    """`game_column=False` makes the DB of an engine before the Game column of LLM messages."""
-    tables = engine_tables()
-    if not game_column:
-        tables["llm_messages"] = [
-            column
-            for column in tables["llm_messages"]
-            if column.split()[0] != "game_id"
-        ]
     conn = sqlite3.connect(":memory:")
-    for table in READ_TABLES:
-        definitions = ",\n            ".join(tables[table])
-        conn.execute(f"CREATE TABLE {table} (\n            {definitions}\n        )")
+    conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+    if not game_column:
+        conn.executescript(
+            """drop index idx_llm_messages_game;
+               alter table llm_messages rename to llm_messages_with_game;
+               create table llm_messages as
+                   select id, agent_name, backend_name, model_name, system_prompt,
+                          user_prompt, raw_request_json, raw_response_json,
+                          parsed_response, error_message, created_at
+                   from llm_messages_with_game;
+               drop table llm_messages_with_game;"""
+        )
     conn.execute(
         """insert into settings (id, connections, narration_connection_id,
                                  quantifier_connection_id, agents,
@@ -257,16 +188,6 @@ def write_setup(directory, data=None, **changes):
 
 def without(*names):
     return {name: value for name, value in EXAMPLE_SETUP.items() if name not in names}
-
-
-class SchemaReplayTests(unittest.TestCase):
-    def test_a_migration_statement_the_replay_cannot_read_raises(self):
-        source = (
-            'exec("CREATE TABLE games (id INTEGER)")?;'
-            'exec("ALTER TABLE games ALTER COLUMN id SET NOT NULL")?;'
-        )
-        with self.assertRaisesRegex(ValueError, "ALTER TABLE games ALTER COLUMN"):
-            engine_tables(source)
 
 
 class PostureTests(unittest.TestCase):
@@ -1125,8 +1046,6 @@ class PlayTrialTests(unittest.TestCase):
 
 
 class RebuildTests(unittest.TestCase):
-    """A pack whose client died: its `setup.json` and part of `calls.jsonl`, and the DB."""
-
     def db(self):
         conn = make_db()
         self.addCleanup(conn.close)

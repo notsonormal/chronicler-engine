@@ -175,11 +175,6 @@ mutation = "replace < with >"
 reason = "Equivalent: the same `while` of the compile-time `const _` check of the migration steps. With `>` the loop never runs, the table is unchanged, and nothing runs at test time."
 
 [[accepted]]
-file = "src/adapters/driven/storage/utils/plumbing.rs"
-mutation = "replace > with <"
-reason = "Equivalent: the `if index > 0` of the same compile-time `const _` check. With `<` (never true for a `usize`) it skips the check that each step follows the one before it. The table is unchanged and only the build can see the difference."
-
-[[accepted]]
 file = "src/adapters/driving/http/utils/view_models.rs"
 function = "render_quote_events"
 mutation = "replace < with <= in render_quote_events"
