@@ -168,7 +168,6 @@ async fn check_opening_and_closing_the_connection_dialog_keeps_keyboard_focus_wh
         "Cancel must land focus on the control that opened the dialog, not on the page body"
     );
 
-    // A role change swaps nothing, so the select keeps focus.
     page.locator("#role-select-quantifier")
         .await
         .focus()
@@ -265,9 +264,7 @@ async fn check_a_saved_text_check_change_shows_the_saved_line(
     select_option_and_await_saved(&page, "#check_mode", "spell", "text-check-status").await;
 }
 
-#[tokio::test]
-async fn run_settings_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -298,5 +295,4 @@ async fn run_settings_checks() {
             check_the_test_result_of_a_saved_connection_opens_in_the_dialog_and_survives_a_load,
         )
         .await;
-    runner.finish().await;
 }

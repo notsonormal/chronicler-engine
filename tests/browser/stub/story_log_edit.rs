@@ -1,6 +1,3 @@
-// The stub serves a canned entry in the real template's shape, so the edit
-// behaviour does not depend on the entry's text.
-
 use std::time::Duration;
 
 use super::*;
@@ -95,8 +92,6 @@ async fn check_edit_cancel_restores_original(page: playwright_rs::Page, _stub: S
     );
 }
 
-// A moved story number makes the log load on every ask. The load skips the entry
-// in edit and shows the rest of the log, so new narration arrives around the draft.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.3
 async fn check_an_entry_in_edit_survives_loads_of_the_story_log(
     page: playwright_rs::Page,
@@ -148,8 +143,6 @@ async fn check_an_entry_in_edit_survives_loads_of_the_story_log(
     assert_eq!(story_log_marks_an_edit(&page).await, (true, true));
 }
 
-// The stub answers the save with a 500, so the shipped save click exercises the
-// recovery path.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.4
 async fn check_failed_save_restores_entry_and_releases_the_edit_marks(
     page: playwright_rs::Page,
@@ -231,8 +224,6 @@ async fn check_failed_save_restores_entry_and_releases_the_edit_marks(
     );
 }
 
-// The stub answers the retry route with a 500, so the shipped retry click
-// exercises the recovery path.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.5
 async fn check_failed_retry_reports_in_the_notice_and_re_enables_send(
     page: playwright_rs::Page,
@@ -353,7 +344,6 @@ async fn check_escape_cancels_edit(page: playwright_rs::Page, stub: StubServer) 
         .fill("Modified text that Escape abandons", None)
         .await
         .unwrap();
-    // The revision moved during the edit is what the log loads once the edit ends.
     stub.changes_handle().bump();
     textarea.press("Escape", None).await.unwrap();
 
@@ -418,10 +408,6 @@ async fn check_escape_cancels_edit(page: playwright_rs::Page, stub: StubServer) 
     );
 }
 
-// The stub answers the first two saves with a 500, so a recorded request proves the
-// shortcut clicked the Save of the entry and sent the typed text; the failure recovery
-// is covered by 30.4. The third save succeeds with its screen load held: the old
-// textarea is still in the page, and a shortcut there sends nothing.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.8
 async fn check_keyboard_save_shortcuts_submit_edit(page: playwright_rs::Page, stub: StubServer) {
     page.evaluate::<(), ()>(
@@ -499,7 +485,6 @@ const SWIPE_CONTROLS_ARE_LOCKED: &str = r#"(() => {
         && Array.from(buttons).every((b) => getComputedStyle(b).pointerEvents === 'none');
 })()"#;
 
-/// The click guard of the story log stops a click on a locked control before htmx sees it.
 const CLICK_RETRY_AND_COUNT: &str = r#"(() => {
     if (window.__retries === undefined) {
         window.__retries = 0;
@@ -571,8 +556,6 @@ async fn check_edit_locks_entry_controls_and_cancel_restores_them(
     wait_until_hidden(&page, "#edit-textarea", Duration::from_millis(500)).await;
 }
 
-/// The Save control as the player sees it: whether it looks disabled, and the
-/// text its hover shows.
 async fn save_control_look(page: &playwright_rs::Page) -> (bool, String) {
     page.locator("[data-editing] .save-btn")
         .await
@@ -683,8 +666,6 @@ async fn check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy(
     assert_eq!(hover, "", "an enabled Save has no waiting text");
 }
 
-// The stub answers `/retrigger` with a 500, so the click runs the shipped
-// retrigger control against the real route shape.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.10
 async fn check_failed_retrigger_posts_to_retrigger_and_recovers(
     page: playwright_rs::Page,
@@ -795,8 +776,6 @@ const OTHER_EDIT_UNLOCKED: &str = r#"(() => {
         && getComputedStyle(other).pointerEvents !== 'none';
 })()"#;
 
-/// A click on the other entry's Edit control, counted instead of run: the click
-/// guard stops a click on a locked control before its own handler runs.
 const CLICK_OTHER_EDIT_AND_COUNT: &str = r#"(() => {
     window.__editOpens = 0;
     window.showEditForm = () => { window.__editOpens += 1; };
@@ -872,8 +851,6 @@ async fn check_failed_save_releases_the_edit_lock(page: playwright_rs::Page, _st
     );
 }
 
-// The lock must outlive a successful save: releasing it early would let a
-// second editor open on the stale textarea.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.17
 async fn check_successful_save_holds_the_edit_lock_until_the_load(
     page: playwright_rs::Page,
@@ -959,8 +936,6 @@ async fn check_successful_save_holds_the_edit_lock_until_the_load(
     );
 }
 
-// The stub answers POST /history/delete with a 500, so the shipped delete click
-// exercises the failure path.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.18
 async fn check_failed_delete_reports_in_the_notice(page: playwright_rs::Page, _stub: StubServer) {
     page.on_dialog(|dialog| async move { dialog.accept(None).await })
@@ -996,8 +971,6 @@ async fn check_failed_delete_reports_in_the_notice(page: playwright_rs::Page, _s
     );
 }
 
-// The page keeps the Delete of the entry it rendered until the next load. The stub
-// adds a Narration after that render, so the Delete names a Message that is no longer last.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.26
 async fn check_a_delete_of_a_message_that_is_no_longer_last_reports_in_the_notice(
     page: playwright_rs::Page,
@@ -1042,8 +1015,6 @@ async fn check_a_delete_of_a_message_that_is_no_longer_last_reports_in_the_notic
     );
 }
 
-// The stub answers a swipe switch with a 500 once the test asks for the failure
-// path, so the shipped previous-swipe click runs the real client path.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.19
 async fn check_failed_swipe_switch_reports_in_the_notice(
     page: playwright_rs::Page,
@@ -1105,8 +1076,6 @@ async fn check_failed_swipe_switch_reports_in_the_notice(
     );
 }
 
-// The stub answers POST /history/delete with a 200 and drops the served log's
-// last entry, so the shipped delete click runs its success path.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.22
 async fn check_successful_delete_keeps_focus_in_the_story_log(
     page: playwright_rs::Page,
@@ -1219,9 +1188,7 @@ async fn check_an_invalid_save_reports_in_the_edit_slot_and_keeps_the_draft(
     );
 }
 
-#[tokio::test]
-async fn run_story_log_edit_mode_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -1273,12 +1240,6 @@ async fn run_story_log_edit_mode_checks() {
             check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy,
         )
         .await;
-    runner.finish().await;
-}
-
-#[tokio::test]
-async fn run_story_log_edit_failure_checks() {
-    let mut runner = StubRunner::launch().await;
     runner
         .run(
             StubActionOutcome::Pending,
@@ -1340,5 +1301,4 @@ async fn run_story_log_edit_failure_checks() {
             check_successful_delete_keeps_focus_in_the_story_log,
         )
         .await;
-    runner.finish().await;
 }

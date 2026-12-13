@@ -3,9 +3,6 @@ use std::time::Duration;
 use super::*;
 use super::support::StubRunner;
 
-/// How long a click the guard must swallow still gets to reach the stub. The
-/// fixed client sends nothing at all, so the window only has to outlast a
-/// submit that a regressed client would have fired immediately.
 const SUBMIT_SETTLE: Duration = Duration::from_millis(500);
 
 // [docs/specs/browser_options.md] SCENARIO: 26.5
@@ -16,9 +13,6 @@ async fn check_option_click_during_generation_does_not_submit(
     let actions = stub.action_handle();
     wait_for_element_children(&page, "#options-dock .option-item", 3).await;
 
-    // The stub's acknowledgement lands "Thinking..." in the status
-    // display, so the dock's options outlive their Job. The status display
-    // shows it only after its next load, so the check waits for it.
     send_action(&page, "look").await;
     wait_until_visible(
         &page,
@@ -58,7 +52,7 @@ async fn check_option_click_during_generation_does_not_submit(
         .unwrap();
     assert!(clicked, "the dock must render an option button");
 
-    // Give the (buggy) submit a chance to reach the stub.
+    // Outlast an immediate regressed submit when proving no request is sent.
     tokio::time::sleep(SUBMIT_SETTLE).await;
     assert_eq!(
         actions.count(),
@@ -135,9 +129,7 @@ async fn check_options_dock_edit_fills_without_submitting(
     );
 }
 
-#[tokio::test]
-async fn run_options_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -150,5 +142,4 @@ async fn run_options_checks() {
             check_options_dock_edit_fills_without_submitting,
         )
         .await;
-    runner.finish().await;
 }

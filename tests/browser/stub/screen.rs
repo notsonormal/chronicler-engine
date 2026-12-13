@@ -1,8 +1,3 @@
-// The shell of the stub asks every 100 ms. A check that needs a quiet page pauses
-// the timer with `stop_page_timer`, which also waits until no ask or load is in
-// flight. `ask_once` then makes one ask, as the page does when it becomes visible,
-// and returns when the page shows the screen of the stub.
-
 use std::time::Duration;
 
 use super::support::{
@@ -135,8 +130,6 @@ async fn check_a_request_asks_at_once_when_it_ends(page: playwright_rs::Page, st
         "the story log loads at once and no longer shows the deleted entry"
     );
 
-    // An action that wrote nothing moves no revision: the page forgets its
-    // stamp when the request ends, so the screen still loads.
     let loads = changes.loads("/screen");
     let asks = changes.asks();
     page.locator(".retrigger-btn")
@@ -981,9 +974,7 @@ async fn check_a_screen_failure_that_lasts_keeps_its_open_details_and_its_node(
     ask_once(&page).await;
 }
 
-#[tokio::test]
-async fn run_screen_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     let outcome = StubActionOutcome::Pending;
     runner
         .run(
@@ -1103,5 +1094,4 @@ async fn run_screen_checks() {
             check_a_screen_failure_that_lasts_keeps_its_open_details_and_its_node,
         )
         .await;
-    runner.finish().await;
 }

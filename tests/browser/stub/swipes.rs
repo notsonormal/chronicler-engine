@@ -100,7 +100,6 @@ async fn check_switch_swipe_leaves_dashboard_ready_and_drops_options(
     );
     assert!(!disabled, "Send must be enabled after a swipe switch");
 
-    // The restore is surfaced to the player, not left to the counter.
     let notice: String = page
         .evaluate::<(), String>(
             r#"(() => {
@@ -116,20 +115,15 @@ async fn check_switch_swipe_leaves_dashboard_ready_and_drops_options(
         "the restore must be visible to the player, got {notice:?}"
     );
 
-    // The restored Swipe carries no option set, so the dock empties when the
-    // options number moves.
     load_screen_now(&page).await;
     wait_for_option_items(&page, 0).await;
 }
 
-#[tokio::test]
-async fn run_swipes_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
             check_switch_swipe_leaves_dashboard_ready_and_drops_options,
         )
         .await;
-    runner.finish().await;
 }

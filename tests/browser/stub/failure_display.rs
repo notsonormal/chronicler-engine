@@ -1255,9 +1255,7 @@ async fn check_engine_recovery_clears_the_banner(page: playwright_rs::Page, stub
     );
 }
 
-#[tokio::test]
-async fn run_failure_display_banner_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -1282,12 +1280,6 @@ async fn run_failure_display_banner_checks() {
             check_banner_details_popover_survives_a_banner_load,
         )
         .await;
-    runner.finish().await;
-}
-
-#[tokio::test]
-async fn run_failure_display_slot_checks() {
-    let mut runner = StubRunner::launch().await;
     runner
         .run(
             StubActionOutcome::Error,
@@ -1370,5 +1362,4 @@ async fn run_failure_display_slot_checks() {
             check_engine_recovery_clears_the_banner,
         )
         .await;
-    runner.finish().await;
 }

@@ -5,8 +5,6 @@ use super::*;
 
 const WAIT: Duration = Duration::from_secs(5);
 
-/// Each place holds one slot as a direct child, and a slot is a direct child of one of
-/// them, or the report container of the notice.
 const SWEEP: &str = r#"() => {
     const places = '#edit-dialog form, #command-form, #autoplay-form, .edit-actions';
     const problems = [];
@@ -225,9 +223,7 @@ async fn check_each_control_that_opens_the_dialog_renders_a_unique_id(
     );
 }
 
-#[tokio::test]
-async fn run_slot_sweep() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -240,5 +236,4 @@ async fn run_slot_sweep() {
             check_each_control_that_opens_the_dialog_renders_a_unique_id,
         )
         .await;
-    runner.finish().await;
 }
