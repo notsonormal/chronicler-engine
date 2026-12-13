@@ -1,7 +1,7 @@
 # Audit build.py and validator scripts for sediment
 
 Type: research (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -26,3 +26,7 @@ What dead, overlapping, or oversized checks sit in `build.py` and the validator 
 - `work/wayfinder-maps/simplify/assets/scripts-audit.md` gives a concrete keep, simplify, or delete recommendation for each audited script and `build.py` area, with line savings.
 - Build slots, browser slot, target seeding, evals, and mutation scripts are untouched.
 - No script is deleted yet. Approved cuts become follow-up task tickets after owner review.
+
+## Answer
+
+Resolved 2026-12-12 in `f854aa4d`. The full table and ranked cut list are in [scripts-audit.md](../assets/scripts-audit.md) (26 files, 8,575 script lines, and 6,034 test lines audited). Realistic savings are about 985 lines (485 pure dead code). Follow-up task tickets wait on owner selection from the ranked cuts.

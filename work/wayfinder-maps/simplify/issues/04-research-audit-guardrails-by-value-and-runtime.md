@@ -1,7 +1,7 @@
 # Audit guardrails by value and runtime
 
 Type: research (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -27,3 +27,7 @@ Which checks in `tests/infrastructure/guardrails/` earn their maintenance cost a
 
 - `work/wayfinder-maps/simplify/assets/guardrails-audit.md` lists every guardrail check with line count, runtime, bug class prevented, overlap, and a concrete recommendation.
 - No production code or guardrail is deleted yet. The owner reviews the recommendations first, then follow-up task tickets execute the approved cuts.
+
+## Answer
+
+Resolved 2026-12-12 in `f854aa4d`. The full inventory and ranked cut list are in [guardrails-audit.md](../assets/guardrails-audit.md) (29 modules, 8,878 lines, 269 tests, 9.65 s wall / 28.55 s CPU). Follow-up task tickets wait on owner selection from the ranked cuts.
