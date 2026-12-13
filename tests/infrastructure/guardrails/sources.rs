@@ -12,7 +12,7 @@ static LINT_LINE: LazyLock<Regex> =
 /// Requires a `//` rationale on the comment line above each lint of the `#![deny(...)]` block of `src/lib.rs`, one lint per line, and fails when the block cannot be found. Any other line of the block that is not blank and not a `//` comment fails, so a line the check cannot read is never skipped.
 pub fn check_clippy_deny_rationales(path: &str, source: &str) -> Vec<Violation> {
     let Some(block) = DENY_BLOCK.captures(source).and_then(|found| found.get(1)) else {
-        return vec![Violation::error(
+        return vec![Violation::new(
             path,
             1,
             "the `#![deny(...)]` block of lint attributes is not in this file. Restore the block, \
@@ -29,7 +29,7 @@ pub fn check_clippy_deny_rationales(path: &str, source: &str) -> Vec<Violation> 
         } else if line.is_empty() {
             continue;
         } else if !LINT_LINE.is_match(line) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 first_line + index,
                 format!(
@@ -40,7 +40,7 @@ pub fn check_clippy_deny_rationales(path: &str, source: &str) -> Vec<Violation> 
             rationale.clear();
         } else {
             if rationale.is_empty() {
-                violations.push(Violation::error(
+                violations.push(Violation::new(
                     path,
                     first_line + index,
                     format!(
@@ -56,18 +56,14 @@ pub fn check_clippy_deny_rationales(path: &str, source: &str) -> Vec<Violation> 
     violations
 }
 
-/// The folder of the guardrail checks, relative to `tests/`.
+/// Relative to `tests/`.
 pub const GUARDRAIL_CHECKS_SCOPE: &str = "infrastructure/guardrails/";
 
-/// Requires a `///` doc comment with text on each public `check_*` function of a guardrail file: a file under `GUARDRAIL_CHECKS_SCOPE` that is not `mod.rs` and not a `*_tests.rs` file.
+/// The registry, relative to `tests/`: it runs checks and defines none.
+pub const GUARDRAIL_REGISTRY: &str = "infrastructure/guardrails/mod.rs";
+
+/// Requires a `///` doc comment with text on each public `check_*` function of a guardrail file. The sweep gives it the files under `GUARDRAIL_CHECKS_SCOPE` but `GUARDRAIL_REGISTRY` and the `*_tests.rs` files.
 pub fn check_guardrail_checks_documented(file: &ParsedFile) -> Vec<Violation> {
-    let name = file.path.rsplit('/').next().unwrap_or(&file.path);
-    let is_check_file = file.path.starts_with(GUARDRAIL_CHECKS_SCOPE)
-        && name != "mod.rs"
-        && !name.ends_with("_tests.rs");
-    if !is_check_file {
-        return Vec::new();
-    }
     file.ast
         .items
         .iter()
@@ -80,7 +76,7 @@ pub fn check_guardrail_checks_documented(file: &ParsedFile) -> Vec<Violation> {
         .filter(|function| function.sig.ident.to_string().starts_with("check_"))
         .filter(|function| !has_doc_text(&function.attrs))
         .map(|function| {
-            Violation::error(
+            Violation::new(
                 &file.path,
                 function.sig.ident.span().start().line,
                 format!(

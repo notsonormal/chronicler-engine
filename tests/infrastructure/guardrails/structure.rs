@@ -46,7 +46,7 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
             .find(|(_, line)| !line.trim().is_empty())
             .filter(|(_, line)| line.trim().starts_with("//! [DOC:"))
         {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 index + 1,
                 format!(
@@ -64,7 +64,7 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
             .find(|(_, line)| !line.trim().is_empty())
             .filter(|(_, line)| line.trim_start().starts_with("//!"))
         {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 index + 1,
                 format!(
@@ -83,7 +83,7 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
     let lines: Vec<&str> = content.lines().collect();
 
     if lines.is_empty() || !lines[0].trim().starts_with("//! [DOC:") {
-        violations.push(Violation::warn(
+        violations.push(Violation::new(
             path,
             1,
             format!("Module `{path}` lacks a module-level DOC anchor. Add `//! [DOC: docs/diataxis/reference/<area>/<name>.md]` at the top of the file."),
@@ -95,7 +95,7 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
 
     if let Some(anchor) = anchor_path {
         if !anchor.starts_with("docs/diataxis/reference/") || anchor.contains("/../") {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 1,
                 format!("Module `{path}` DOC anchor `{anchor}` must resolve under `docs/diataxis/reference/`."),
@@ -103,7 +103,7 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
         }
 
         if is_forbidden_doc_path(anchor) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 1,
                 format!(
@@ -117,7 +117,7 @@ pub fn check_doc_standards(path: &str, content: &str) -> Vec<Violation> {
         .get(1)
         .is_some_and(|line| line.trim().starts_with("//! [DOC:"))
     {
-        violations.push(Violation::warn(
+        violations.push(Violation::new(
             path,
             2,
             format!(
@@ -156,7 +156,7 @@ pub fn check_mod_purity(file: &ParsedFile) -> Vec<Violation> {
             _ => continue, // Allowed: Mod, Use, ForeignMod, Verbatim
         };
 
-        violations.push(Violation::error(
+        violations.push(Violation::new(
             path,
             line,
             format!(
@@ -190,12 +190,6 @@ pub fn check_mod_purity(file: &ParsedFile) -> Vec<Violation> {
 pub fn check_browser_interactions_use_htmx_settle(path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
 
-    // Exempt by path, not by a `with_test_page` mention: a mention-keyed scan lets a
-    // differently named builder escape the ban.
-    if !path.starts_with("browser/") || path.starts_with("browser/stub/") {
-        return violations;
-    }
-
     const BANNED_INTERACTIONS: [&str; 7] = [
         ".click(",
         ".select_option(",
@@ -218,7 +212,7 @@ pub fn check_browser_interactions_use_htmx_settle(path: &str, content: &str) -> 
             continue;
         }
         if let Some(banned) = BANNED_INTERACTIONS.iter().find(|b| line.contains(**b)) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_num + 1,
                 format!(
@@ -244,7 +238,7 @@ pub fn check_file_length(path: &str, content: &str) -> Vec<Violation> {
         .count();
 
     if non_blank_count > 2000 {
-        violations.push(Violation::error(
+        violations.push(Violation::new(
             path,
             1,
             format!(

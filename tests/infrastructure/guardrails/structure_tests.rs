@@ -313,15 +313,6 @@ fn test_check_browser_interactions_use_htmx_settle_allows_gated_helpers() {
 }
 
 #[test]
-fn test_check_browser_interactions_use_htmx_settle_exempts_stub_tier() {
-    let content = "with_test_page(a, b, c, |page, _| async move {\n    \
-                   page.locator(\"#x\").await.click(None).await;\n});\n";
-    let violations =
-        check_browser_interactions_use_htmx_settle("browser/stub/dashboard.rs", content);
-    assert_eq!(violations.len(), 0);
-}
-
-#[test]
 fn test_check_browser_interactions_use_htmx_settle_ignores_comments() {
     let content = "with_test_page(x, y, z, |page, _| async move {\n    \
                    // prefer click_and_settle over .click(\n});\n";

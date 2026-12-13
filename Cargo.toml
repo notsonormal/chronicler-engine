@@ -102,3 +102,11 @@ opt-level = 2
 
 [profile.dev.package.fst]
 opt-level = 2
+
+# The guardrail screen and answer-words rules are regex work over every script,
+# template and HTTP adapter file, in one process per test.
+[profile.dev.package.regex]
+opt-level = 3
+
+[profile.dev.package.regex-automata]
+opt-level = 3

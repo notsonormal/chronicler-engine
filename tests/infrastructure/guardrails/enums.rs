@@ -67,7 +67,7 @@ impl<'a> Visit<'a> for EnumVisitor<'a> {
             return;
         };
         for variant in variants.iter().filter(|variant| !has_doc(&variant.attrs)) {
-            self.violations.push(Violation::error(
+            self.violations.push(Violation::new(
                 self.file_path,
                 variant.ident.span().start().line,
                 format!(
@@ -88,7 +88,7 @@ impl<'a> Visit<'a> for EnumVisitor<'a> {
         for variant in &node.variants {
             let documented = has_doc(&variant.attrs);
             match (trivial, documented) {
-                (false, false) => self.violations.push(Violation::error(
+                (false, false) => self.violations.push(Violation::new(
                     self.file_path,
                     variant.ident.span().start().line,
                     format!(
@@ -98,7 +98,7 @@ impl<'a> Visit<'a> for EnumVisitor<'a> {
                         node.ident, variant.ident
                     ),
                 )),
-                (true, true) => self.violations.push(Violation::error(
+                (true, true) => self.violations.push(Violation::new(
                     self.file_path,
                     variant.ident.span().start().line,
                     format!(
