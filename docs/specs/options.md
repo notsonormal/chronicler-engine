@@ -148,7 +148,7 @@ And the dock renders no options strip
 
 ```gherkin
 Given a game whose always-on toggle is off
-And the dock shows the Options failure of scenario 24.5
+And the dock shows the Options failure of scenario 24.5 of `docs/specs/options.md`
 When the client POST /action with command="look"
 And the Game is no longer busy
 Then the dock renders no Options failure
@@ -159,7 +159,7 @@ And the dock renders no options strip
 
 ```gherkin
 Given a game whose always-on toggle is off
-And the dock shows the Options failure of scenario 24.5
+And the dock shows the Options failure of scenario 24.5 of `docs/specs/options.md`
 When the client POST /action with command="look"
 And the narrator call of that Job fails
 And the Game is no longer busy

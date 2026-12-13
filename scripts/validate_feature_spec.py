@@ -8,7 +8,11 @@ specs are tagged only from `tests/browser/`, and non-`browser_*` specs are
 never tagged from `tests/browser/`. In `tests/browser/stub/` the tag target
 is the `check_*` function a module's `run_*` runner drives, so the tag sits
 on the function the runner calls rather than on a test attribute.
-`tests/http/requires_migration/` is the
+A scenario has exactly one
+tagged test and a test carries exactly one tag ("SCENARIO tags", the one-test
+rule). A spec file declares each scenario number once, and every `Scenario N.N`
+mention in `tests/` and `docs/specs/` names a spec file on its own line, apart
+from the spec headings. `tests/http/requires_migration/` is the
 legacy quarantine: untagged by design, count-pinned by
 `REQUIRES_MIGRATION_TEST_COUNT` (the count may only go down, and a lower
 count is set in the pin at once).
@@ -17,7 +21,9 @@ Exit codes:
     0  all declared scenarios covered, tag rule satisfied
     1  gaps (declared scenario with no test), orphans (annotation with no
        matching declared scenario), untagged tests, unwired stub checks,
-       surface mismatches, or a quarantine count that differs from the pin
+       surface mismatches, a quarantine count that differs from the pin,
+       a scenario with several tests, a test with several tags, a scenario
+       number declared twice in one spec file, or a bare scenario reference
     2  parse error (missing dirs, unreadable files, no specs)
 
 Run from anywhere:
@@ -41,6 +47,11 @@ TEST_DIRS = [
 ]
 
 SCENARIO_RE = re.compile(r"^#{1,6}\s+Scenario\s+(\d+\.\d+)\b")
+
+# A mention of a scenario in prose or in a comment. The tag
+# `// [spec] SCENARIO: N.N` has a colon after the word, so it does not match.
+SCENARIO_MENTION_RE = re.compile(r"Scenario\s+\d+\.\d+", re.IGNORECASE)
+SPEC_FILE_NAME_RE = re.compile(r"[\w-]+\.md\b")
 
 SCENARIO_COMMENT_RE = re.compile(
     r"^\s*//\s*\[([^\]]+)\]\s*SCENARIO:\s*(\d+\.\d+)\s*$"
@@ -99,19 +110,30 @@ def quarantine_pin_problem(count: int, pin: int) -> str | None:
     return None
 
 
-def parse_spec_scenarios(spec_path: Path) -> set[str]:
+def parse_spec_scenarios(spec_path: Path) -> list[tuple[int, str]]:
+    """Each scenario heading as (1-based line, number), in file order."""
     try:
         text = spec_path.read_text(encoding="utf-8")
     except OSError as exc:
         print(f"Error reading spec {spec_path}: {exc}", file=sys.stderr)
         sys.exit(2)
 
-    scenarios: set[str] = set()
-    for line in text.splitlines():
+    scenarios: list[tuple[int, str]] = []
+    for lineno, line in enumerate(text.splitlines(), start=1):
         m = SCENARIO_RE.match(line)
         if m:
-            scenarios.add(m.group(1))
+            scenarios.append((lineno, m.group(1)))
     return scenarios
+
+
+def find_duplicate_declarations(
+    declarations: list[tuple[int, str]],
+) -> list[tuple[str, list[int]]]:
+    """Scenario numbers that one spec file declares more than once, with their lines."""
+    lines_of: dict[str, list[int]] = {}
+    for lineno, sid in declarations:
+        lines_of.setdefault(sid, []).append(lineno)
+    return [(sid, lines) for sid, lines in lines_of.items() if len(lines) > 1]
 
 
 class TestFileScan(NamedTuple):
@@ -253,6 +275,71 @@ def find_surface_violations(
     return violations
 
 
+def find_multi_tag_tests(
+    scans: list[tuple[Path, Path, TestFileScan]],
+) -> list[tuple[Path, int, list[tuple[str, str]]]]:
+    """A test or check that carries more than one tag: (file, anchor line, its tags)."""
+    violations: list[tuple[Path, int, list[tuple[str, str]]]] = []
+    for path, _rel, scan in scans:
+        tags_of: dict[int, list[tuple[str, str]]] = {}
+        for _cmt, anchor, spec_path, scenario_id in scan.annotations:
+            tags_of.setdefault(anchor, []).append((spec_path, scenario_id))
+        for anchor, tags in sorted(tags_of.items()):
+            if len(tags) > 1:
+                violations.append((path, anchor, tags))
+    return violations
+
+
+def find_multiply_tested(
+    scans: list[tuple[Path, Path, TestFileScan]],
+) -> list[tuple[str, str, list[tuple[Path, int]]]]:
+    """Scenarios that more than one test carries the tag of: (spec, number, tests)."""
+    tests_of: dict[tuple[str, str], set[tuple[Path, int]]] = {}
+    for path, _rel, scan in scans:
+        for _cmt, anchor, spec_path, scenario_id in scan.annotations:
+            tests_of.setdefault((spec_path, scenario_id), set()).add((path, anchor))
+    return [
+        (spec_path, sid, sorted(tests))
+        for (spec_path, sid), tests in sorted(tests_of.items())
+        if len(tests) > 1
+    ]
+
+
+def find_bare_scenario_references(
+    texts: list[tuple[Path, str]],
+) -> list[tuple[Path, int, str]]:
+    """`Scenario N.N` mentions with no spec file name on the same line.
+
+    A spec heading `#### Scenario N.N:` is the declaration, not a reference.
+    """
+    violations: list[tuple[Path, int, str]] = []
+    for path, text in texts:
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            if not SCENARIO_MENTION_RE.search(line):
+                continue
+            if SCENARIO_RE.match(line) or SPEC_FILE_NAME_RE.search(line):
+                continue
+            violations.append((path, lineno, line.strip()))
+    return violations
+
+
+def read_reference_texts() -> list[tuple[Path, str]]:
+    """The files that the reference rule covers: all of `tests/` and `docs/specs/`."""
+    texts: list[tuple[Path, str]] = []
+    for root in (ENGINE_ROOT / "tests", SPECS_DIR):
+        for path in sorted(p for p in root.rglob("*") if p.is_file()):
+            if "__pycache__" in path.parts:
+                continue
+            try:
+                texts.append((path, path.read_text(encoding="utf-8")))
+            except UnicodeDecodeError:
+                continue
+            except OSError as exc:
+                print(f"Error reading {path}: {exc}", file=sys.stderr)
+                sys.exit(2)
+    return texts
+
+
 def count_quarantine_tests() -> int:
     total = 0
     for path in sorted(
@@ -285,9 +372,13 @@ def main() -> int:
     # Keyed by (spec_path, scenario_id): the same ID in two specs is two keys
     # that must each be covered.
     declared: set[tuple[str, str]] = set()
+    duplicates: list[tuple[str, str, list[int]]] = []
     for spec in spec_files:
         spec_rel = str(spec.relative_to(ENGINE_ROOT))
-        for sid in parse_spec_scenarios(spec):
+        declarations = parse_spec_scenarios(spec)
+        for sid, lines in find_duplicate_declarations(declarations):
+            duplicates.append((spec_rel, sid, lines))
+        for _lineno, sid in declarations:
             declared.add((spec_rel, sid))
 
     covered: dict[tuple[str, str], list[tuple[Path, int]]] = {}
@@ -327,6 +418,46 @@ def main() -> int:
         f"quarantine {quarantine}/{REQUIRES_MIGRATION_TEST_COUNT}"
     )
 
+    multi_tag = find_multi_tag_tests(scans)
+    multiply_tested = find_multiply_tested(scans)
+    bare_references = find_bare_scenario_references(read_reference_texts())
+    print(
+        f"{len(multiply_tested)} multiply-tested scenario(s), "
+        f"{len(multi_tag)} multi-tag test(s), "
+        f"{len(duplicates)} duplicate declaration(s), "
+        f"{len(bare_references)} bare scenario reference(s)"
+    )
+
+    if multiply_tested:
+        print(
+            "\nMultiply tested (a scenario has one test: merge the tests, or "
+            "split the scenario; see STRATEGY.md \"SCENARIO tags\"):"
+        )
+        for spec_path, sid, tests in multiply_tested:
+            print(f"  [{spec_path}] {sid}")
+            for path, lineno in tests:
+                print(f"    {path.relative_to(ENGINE_ROOT)}:{lineno}")
+
+    if multi_tag:
+        print("\nMulti-tag (a test carries one tag):")
+        for path, lineno, tags in multi_tag:
+            rel = path.relative_to(ENGINE_ROOT)
+            cited = ", ".join(f"[{spec}] {sid}" for spec, sid in tags)
+            print(f"  {rel}:{lineno}  {cited}")
+
+    if duplicates:
+        print("\nDuplicate declarations (a spec file declares a number once):")
+        for spec_rel, sid, lines in duplicates:
+            print(f"  {spec_rel}  {sid}  at lines {', '.join(map(str, lines))}")
+
+    if bare_references:
+        print(
+            "\nBare scenario references (name the spec file, such as "
+            "`story_log.md`, on the line of each `Scenario N.N`):"
+        )
+        for path, lineno, line in bare_references:
+            print(f"  {path.relative_to(ENGINE_ROOT)}:{lineno}  {line}")
+
     if gaps:
         print("\nGaps (declared scenario has no covering test):")
         for spec_rel, sid in gaps:
@@ -365,6 +496,9 @@ def main() -> int:
 
     if pin_problem:
         print(f"\n{pin_problem}")
+
+    if multiply_tested or multi_tag or duplicates or bare_references:
+        return 1
 
     if (
         gap_count > 0

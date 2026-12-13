@@ -5,7 +5,7 @@ use super::*;
 /// The browser-only question: do the Duplicate click's panel load, the Edit
 /// button's load of the form into the dialog, and the Save form posting the ticked
 /// mode flags to the card's own route all work through real clicks. The request chain is
-/// covered at HTTP (`tests/http/prompt_presets.rs` SCENARIO 21.27).
+/// covered at HTTP (`tests/http/prompt_presets.rs`, `docs/specs/prompt_presets.md` SCENARIO 21.27).
 ///
 /// Seeding goes through the engine's own HTTP API (`seed_system_preset`): the
 /// layout seeds no non-default preset, and a default card renders View instead
