@@ -994,3 +994,43 @@ And a screen load shows the Game idle with no failure line and no #pending-row
 And the answer of the Stop comes back
 Then the Action input holds "look at the door"
 ```
+
+#### Scenario 16.95: A refused second send keeps the pending state of the accepted first send
+
+```gherkin
+Given the dashboard is loaded and idle, and a screen load is held
+When the client clicks Retry and the engine takes it, so #action-status shows "Thinking..."
+And the client clicks Retry again before the screen shows the first answer, and the engine refuses it with 409
+Then #notice shows the refusal report
+And #action-status still shows "Thinking..." and #action-area carries the state "generating"
+When the screen shows the first answer
+Then #action-status is empty
+```
+
+#### Scenario 16.96: A preview send keeps its draft Game when the Action input was emptied
+
+```gherkin
+Given the dashboard shows Game 1
+And the text check returned a preview for a command in the Action input
+When the client empties the Action input
+And the engine switches the active Game to Game 2 and the page shows Game 2
+And the client presses Send Original in the preview
+Then the request carries the header X-Chronicler-Game with the id of Game 1
+And the engine refuses it with 409 and "The active Game changed, so the Action was not sent."
+And #notice shows that line
+And the engine took no Action
+```
+
+#### Scenario 16.97: A Game switch resets the announcement memories, and a cleared failure line announces "Ready"
+
+```gherkin
+Given the dashboard shows Game 1, and its story log and Options dock have loaded
+When the active Game switches to Game 2, whose story log holds another story and whose Options dock holds another set of Options
+Then #narration-announcer and #options-announcer stay empty
+When a new Narration later arrives for Game 2
+Then #narration-announcer announces only that new Narration
+
+Given the dashboard shows a Game whose status display shows a failure line while #status-announcer held "Ready" earlier
+When the failure line clears and #status-display returns to Ready
+Then #status-announcer announces "Ready"
+```

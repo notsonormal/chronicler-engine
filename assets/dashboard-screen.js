@@ -130,24 +130,27 @@ function releaseInFlight(node) {
   else requestsInFlight.delete(node);
 }
 
-document.body.addEventListener("htmx:beforeRequest", function (evt) {
-  const element = evt.detail && evt.detail.elt;
-  if (element) holdInFlight(element);
-});
-
-// The end of a request leaves the screen stale in a way that the revision may not
-// show: a load that skipped the control of the request recorded the stamp, and a
-// request that wrote nothing moves no revision.
-function endRequest(evt) {
-  const element = evt.detail && evt.detail.elt;
+function endRequest(element, config) {
   if (element && requestsInFlight.has(element)) releaseInFlight(element);
-  const config = evt.detail && evt.detail.requestConfig;
   if (!config || config.verb !== "get") forgetScreenStamp();
   askNow();
 }
 
-document.body.addEventListener("htmx:afterRequest", endRequest);
-document.body.addEventListener("htmx:onLoadError", endRequest);
+// A detached control never bubbles htmx:afterRequest, so XHR loadend releases its hold and refreshes the screen.
+document.body.addEventListener("htmx:beforeSend", function (evt) {
+  const detail = evt.detail;
+  const element = detail && detail.elt;
+  const xhr = detail && detail.xhr;
+  const config = detail && detail.requestConfig;
+  if (element) holdInFlight(element);
+  if (xhr) {
+    xhr.addEventListener("loadend", function () {
+      endRequest(element, config);
+    });
+  } else {
+    endRequest(element, config);
+  }
+});
 
 function requestIsInFlight(node) {
   return !!node && node.nodeType === 1 && requestsInFlight.has(node);
@@ -429,9 +432,7 @@ function leaveSection(section) {
 // The engine refuses a request from a page that shows a Game that is no longer
 // active, so every request that is not a read names its Game, and a draft names the
 // Game of the screen when the draft began.
-// The preview forms sit outside #command-form, but they send the same draft.
 function draftOfRequest(element) {
-  if (element.closest("#action-preview")) return document.getElementById("command-form");
   return element.closest("[data-draft-game]");
 }
 

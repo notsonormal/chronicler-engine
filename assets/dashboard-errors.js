@@ -160,26 +160,34 @@ function clearNotice() {
   fireScreenEvent("notice:changed", { summary: "" });
 }
 
-// htmx dispatches `htmx:afterRequest` to the body before it runs the handler of the
-// control, so the sender is still in the page when a network error arrives.
-function reportAnswer(event) {
-  const answer = requestAnswer(event);
-  if (answer.outcome === "none") {
+function reportAnswer(element, xhr) {
+  const status = xhr ? xhr.status : 0;
+  const outcome = outcomeOfStatus(status);
+  if (outcome === "none") {
     markUnreachable();
     return;
   }
   clearUnreachable();
-  if (answer.outcome === "done") return;
-  const text = plainResponseText(event.detail.xhr.responseText);
+  if (outcome === "done") return;
+  const text = plainResponseText(xhr.responseText);
   const [sentence, ...engineLines] = text.split("\n");
-  const summary = sentence.trim() || "The server answered " + answer.status + ".";
+  const summary = sentence.trim() || "The server answered " + status + ".";
   const detail = engineLines.join("\n").trim();
-  const slot = reportSlotOf(event.detail.elt, answer.outcome);
+  const slot = element && element.isConnected ? reportSlotOf(element, outcome) : null;
   if (slot) renderInlineError(slot, summary, detail);
   else showNotice(summary, detail, "request");
 }
 
-document.body.addEventListener("htmx:afterRequest", reportAnswer);
+// A detached form never bubbles htmx:afterRequest, so XHR loadend reports late answers.
+document.body.addEventListener("htmx:beforeSend", function (evt) {
+  const detail = evt.detail;
+  const xhr = detail && detail.xhr;
+  if (!xhr) return;
+  const element = detail.elt;
+  xhr.addEventListener("loadend", function () {
+    reportAnswer(element, xhr);
+  });
+});
 
 document.body.addEventListener("htmx:beforeRequest", function (evt) {
   clearNotice();

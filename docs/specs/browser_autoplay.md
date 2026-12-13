@@ -154,3 +154,20 @@ And the label is visible, at a size a sighted player can read
 And #submit-btn and #autoplay-btn are visible, and the label narrows neither of them
 And the action area has no horizontal overflow
 ```
+
+#### Scenario 42.11: Autoplay takes clicks while the action area is Checking or shows a preview
+
+```gherkin
+Given the dashboard is loaded and idle, and the engine holds the request that checks a command
+When the client submits a command
+Then #action-area carries the state "checking"
+And #autoplay-btn is enabled and takes clicks
+
+Given the text check returns a preview for a command
+When the client submits the command
+Then #action-area carries the state "preview"
+When the client presses #autoplay-btn
+Then the engine starts an Autoplay run
+And #action-area carries the state "autoplay"
+And the preview stays in the page
+```

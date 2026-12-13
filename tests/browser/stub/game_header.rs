@@ -389,6 +389,57 @@ async fn check_a_command_typed_for_a_game_names_that_game_after_a_switch(
     );
 }
 
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.96
+async fn check_a_preview_send_keeps_its_draft_game_when_the_action_input_was_emptied(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    wait_until_page_shows_game(&page, "1").await;
+    page.locator("#command-input")
+        .await
+        .fill("look at the casle", None)
+        .await
+        .unwrap();
+    page.locator("#submit-btn").await.click(None).await.unwrap();
+    wait_until_visible(&page, ".text-check-preview", Duration::from_secs(5)).await;
+
+    page.locator("#command-input")
+        .await
+        .fill("", None)
+        .await
+        .unwrap();
+    stub.changes_handle().set_game(Some(2));
+    wait_until_page_shows_game(&page, "2").await;
+
+    page.locator(".text-check-preview .btn-original")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+
+    wait_for_error_disclosure(
+        &page,
+        NOTICE,
+        "the refused preview send reports in the notice",
+    )
+    .await;
+    let (_, line, _) = read_error_disclosure(&page, NOTICE).await;
+    assert_eq!(
+        line, "The active Game changed, so the Action was not sent.",
+        "the line says what was refused and why"
+    );
+    assert_eq!(
+        stub.changes_handle().game_headers("/action"),
+        vec![Some("1".to_string())],
+        "the preview send names the Game its draft was written for even when the input was emptied"
+    );
+    assert_eq!(
+        stub.action_handle().count(),
+        1,
+        "the engine took only the initial check request and took no Action for the other Game"
+    );
+}
+
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.85
 async fn check_an_option_click_after_a_game_change_names_the_new_game(
     page: playwright_rs::Page,
@@ -618,6 +669,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_an_option_edited_after_a_game_change_names_the_new_game,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_preview_send_keeps_its_draft_game_when_the_action_input_was_emptied,
         )
         .await;
 }

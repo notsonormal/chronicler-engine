@@ -20,9 +20,9 @@ When the stamp of the answer differs from the stamp of the page, the page sends 
 
 A tab's parts exist only while the tab is open. A tab change empties each part of the tab that closes and loads the tab that opens. No part holds a dialog form. A form that waits for a Save is in the edit dialog, outside every part. The story-log entry in edit is the one draft inside a part.
 
-A load keeps what it does not change. It skips the two kinds of element that hold unsaved input: the story-log entry in edit (`data-editing`), and a control whose request is in flight. When a load starts, it carries the tab that was visible and the page of the saved Games that was asked for (`<html data-games-page>`, `docs/specs/browser_games.md`). The load drops an answer for another tab or page.
+A load keeps what it does not change. It skips two kinds of element: the story-log entry in edit (`data-editing`), and a control whose request is in flight. When a load starts, it carries the tab that was visible and the page of the saved Games that was asked for (`<html data-games-page>`, `docs/specs/browser_games.md`). The load drops an answer for another tab or page.
 
-A load always records the stamp of what it rendered. The end of every request that is not a read forgets the stamp, so the next ask loads the screen once.
+A load always records the stamp of what it rendered. Five events clear that stamp until the next load. Three are a completed non-read request, a tab close, and a Games pager click. The other two are the end of a story-log edit and opening the Rewrite panel on a Message.
 
 A non-2xx answer of `GET /changes` or `GET /screen` shows in `#notice`, and every part keeps its content. Only a network error, or an engine that stays silent for the time limit (`<html data-ask-timeout-ms>`, 10 s), shows the Unreachable banner. The silence counts from the start of the request, and again from each piece of the answer that the page receives.
 
@@ -550,4 +550,15 @@ And the time limit of the load is shortened with `<html data-ask-timeout-ms>`
 When the revision moves and GET /screen sends the start of its answer and then nothing
 Then #failure-banner shows once the time limit has passed
 And every part keeps its content
+```
+
+#### Scenario 44.51: A dialog Save that fails after Escape releases its hold and reports in the notice
+
+```gherkin
+Given the Game settings form of a saved Game is open in the edit dialog, and its save request is held
+When the client presses Save and then presses Escape before the save answers
+Then the edit dialog closes and empties its body
+When the held save answers 500
+Then #notice shows "The Game settings were not saved."
+And the page holds no detached control in flight and loads the screen
 ```

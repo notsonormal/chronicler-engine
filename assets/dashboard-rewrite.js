@@ -135,10 +135,15 @@ document.addEventListener("input", function (evt) {
   if (evt.target === rewriteRequest()) syncRewriteForm();
 });
 
-// `dashboard-screen.js` registers its in-flight listener before this file loads, so
-// `requestIsInFlight` already reflects the new request here.
-document.body.addEventListener("htmx:beforeRequest", function (evt) {
-  if (evt.detail.elt === rewriteForm()) syncRewriteForm();
+// `dashboard-screen.js` registers its `beforeSend` hold before this file loads, so
+// `requestIsInFlight` already reflects the new request here and clears before our `loadend`.
+document.body.addEventListener("htmx:beforeSend", function (evt) {
+  const detail = evt.detail;
+  if (!detail || detail.elt !== rewriteForm()) return;
+  syncRewriteForm();
+  if (detail.xhr) {
+    detail.xhr.addEventListener("loadend", syncRewriteForm);
+  }
 });
 
 // Only a successful answer clears the request, so a refused one can be sent again.

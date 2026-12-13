@@ -405,20 +405,28 @@ impl<'a> Tx<'a> {
         })
     }
 
+    fn require_game_row_affected(affected: usize, game: GameId) -> Result<(), EngineError> {
+        if affected == 0 {
+            return Err(EngineError::GameNotFound(game.0));
+        }
+        Ok(())
+    }
+
     pub fn set_game_failure(
         &mut self,
         failure: Option<&GenerationFailure>,
     ) -> Result<(), EngineError> {
         self.write(TxWrite::SetGameFailure, |conn, game| {
-            conn.execute(
-                "UPDATE games SET failure = ?1 WHERE id = ?2",
-                rusqlite::params![
-                    failure.map(serde_json::to_string).transpose()?,
-                    game.0 as i64
-                ],
-            )
-            .db_context("Failed to set the failure line")?;
-            Ok(())
+            let affected = conn
+                .execute(
+                    "UPDATE games SET failure = ?1 WHERE id = ?2",
+                    rusqlite::params![
+                        failure.map(serde_json::to_string).transpose()?,
+                        game.0 as i64
+                    ],
+                )
+                .db_context("Failed to set the failure line")?;
+            Self::require_game_row_affected(affected, game)
         })
     }
 
@@ -448,10 +456,7 @@ impl<'a> Tx<'a> {
                     rusqlite::params_from_iter(values),
                 )
                 .db_context("Failed to update the Game settings")?;
-            if affected == 0 {
-                return Err(EngineError::GameNotFound(game.0));
-            }
-            Ok(())
+            Self::require_game_row_affected(affected, game)
         })
     }
 
