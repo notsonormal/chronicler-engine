@@ -116,8 +116,7 @@ impl GameViewQuery {
         Ok(character_data)
     }
 
-    /// The text check ignores every name this returns.
-    pub fn proper_nouns(&self, game_id: GameId) -> Result<Vec<String>, ApplicationError> {
+    pub fn game_names(&self, game_id: GameId) -> Result<Vec<String>, ApplicationError> {
         let game = self.storage.require_game(game_id.0)?;
         let world_with_map = self.storage.require_world(&game.world_key)?;
         let characters = self.storage.list_characters(world_with_map.world_id)?;

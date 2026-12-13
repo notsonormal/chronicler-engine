@@ -53,7 +53,7 @@ async fn test_action_check_disabled_forwards_to_action() {
             http::header::CONTENT_TYPE,
             "application/x-www-form-urlencoded",
         )
-        .body(Body::from("command=look"))
+        .body(Body::from("command=look+at+the+casle"))
         .unwrap();
     let response = app.oneshot(req).await.unwrap();
 

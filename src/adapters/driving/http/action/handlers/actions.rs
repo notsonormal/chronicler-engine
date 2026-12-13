@@ -71,14 +71,14 @@ pub async fn action_check_handler(
         return dispatch_action(&state, game_id, command);
     }
 
-    let proper_nouns = match state.game_view_query.proper_nouns(game_id) {
+    let game_names = match state.game_view_query.game_names(game_id) {
         Ok(names) => names,
         Err(e) => {
             tracing::error!("Failed to read the Game names for text check: {e}");
-            return dispatch_action(&state, game_id, command);
+            Vec::new()
         }
     };
-    let ignored_words = [text_check.ignored_words, proper_nouns].concat();
+    let ignored_words = [text_check.ignored_words, game_names].concat();
     let result = state
         .text_checker
         .check(&command, text_check.mode, &ignored_words);
