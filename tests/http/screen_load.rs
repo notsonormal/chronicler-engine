@@ -40,8 +40,6 @@ fn revision_of(stamp: &str) -> u64 {
     stamp.rsplit_once(':').unwrap().1.parse().unwrap()
 }
 
-/// The header names the Game as a plain line: `.game-name` holds `name`, and the header
-/// holds no control.
 fn assert_header_names_the_game(header: &str, name: &str) {
     let shown = header
         .split_once(r#"<span class="game-name">"#)

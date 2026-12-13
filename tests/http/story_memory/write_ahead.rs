@@ -69,7 +69,6 @@ fn assert_the_inputs_hold_their_sizes() {
     );
 }
 
-/// Sized so the next cut is the one the write ahead planned.
 fn input_as_long_as_the_stand_in() -> String {
     INPUT_LONGER_THAN_THE_STAND_IN
         .chars()

@@ -6,7 +6,6 @@ use chronicler_engine::TestAppBuilder;
 
 use crate::support::http_requests::fetch_part;
 
-/// A saved change answers nothing, so a test reads the result from the panel.
 async fn settings_panel(app: &axum::Router) -> String {
     fetch_part(app, "settings").await
 }

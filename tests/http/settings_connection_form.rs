@@ -20,8 +20,6 @@ use crate::support::http_requests::{
     wait_settled, fetch_part,
 };
 
-/// One Mock connection serving both roles, so the production graph can resolve
-/// its eager boot check.
 fn single_mock_settings(id: &str, model: &str) -> AppSettings {
     AppSettings {
         connections: vec![mock_connection(id, model)],
@@ -34,9 +32,6 @@ fn single_mock_settings(id: &str, model: &str) -> AppSettings {
 // [docs/specs/settings.md] SCENARIO: 20.25
 #[tokio::test]
 async fn test_connection_context_window_applies_from_the_next_narration() {
-    // An empty window on a mock connection resolves the provider default of
-    // 4096 tokens; the edit sets a window wide enough for the whole story log.
-    // The padding story makes the window's size show in the prompt.
     let (app, state, _storage, _game_id) = long_story_app(None);
 
     assert!(post_action(&app, "first look").await.status().is_success());

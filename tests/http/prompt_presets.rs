@@ -59,8 +59,7 @@ fn empty_post_request(uri: &str) -> Request<Body> {
         .unwrap()
 }
 
-/// Read through the preset module, not scraped from the panel: a name match
-/// against the panel's text can hit a truncated or escaped form.
+/// A name match against the panel's HTML can hit a truncated or escaped form.
 fn preset_id_by_name(presets: &PromptPresetService, name: &str) -> String {
     use chronicler_engine::domain::model::prompt_preset::PresetType;
     for preset_type in [
@@ -101,8 +100,6 @@ fn extract_first_preset_id(body: &str) -> String {
     body[id_start..delete_pos].to_string()
 }
 
-/// Cards carry no data-id, so the slice is located via the always-rendered
-/// duplicate URL.
 fn preset_card_slice<'a>(body: &'a str, preset_id: &str) -> &'a str {
     let anchor = format!(r#"hx-post="/prompt-presets/{preset_id}/duplicate""#);
     preset_card_html_slice(body, &anchor)
@@ -124,8 +121,6 @@ async fn test_prompt_presets_panel_renders_full_surface() {
     assert!(body.contains("<h2>Quantifier Prompts</h2>"));
     assert!(body.contains("Add System Prompt Preset"));
     assert!(body.contains("Add Quantifier Prompt Preset"));
-    // Default test fixture seeds one default system preset; the spec assumes a
-    // default quantifier preset is also present, but the fixture does not seed one.
     assert!(body.contains("preset-card"));
     assert!(
         body.contains(r#"id="preset-card-system_default""#),
@@ -951,7 +946,6 @@ async fn test_activate_system_preset_renders_active_badge() {
         .await
         .unwrap();
     let body = panel_after(&app, response).await;
-    // A check over the whole panel could pass on another preset's badge.
     let card = preset_card_slice(&body, &preset_id);
     assert!(
         card.contains("Active · Novel"),
@@ -1108,8 +1102,6 @@ async fn test_panel_gates_activation_buttons_by_allowed_modes() {
     );
 }
 
-// The click handling between the hops is wiring, which no server response can
-// observe.
 // [docs/specs/prompt_presets.md] SCENARIO: 21.27
 #[tokio::test]
 async fn test_allowed_modes_duplicate_edit_save_chain_http() {
@@ -1604,7 +1596,6 @@ fn connection_with_ceiling(id: &str, model: &str, ceiling: u32) -> LlmConnection
     }
 }
 
-/// No ceiling, and a window that leaves room for the largest default response length.
 fn connection_with_room(id: &str, model: &str) -> LlmConnection {
     LlmConnection {
         max_context_tokens: Some(MAX_CONTEXT_TOKENS),
