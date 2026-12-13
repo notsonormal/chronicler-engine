@@ -1,7 +1,7 @@
 # Fix `build.py` single-tier compile, `clippy` slot, compile `nice`, and profile `py-tests`
 
 Type: task (AFK)
-Status: open
+Status: resolved
 
 ## Question
 
@@ -60,3 +60,26 @@ Eliminate three concrete `build.py` friction and CPU-contention issues found at 
 - Pure compile commands execute with `nice -n 10` by default on POSIX (overridable via `CHRONICLER_COMPILE_NICE`, `0` disables, invalid/negative values fail open safely), test execution and `cargo llvm-cov nextest` stay unprefixed, unit tests cover wrapping and edge cases, real build logs show `$ nice -n 10 cargo ...` on compiles and no `nice` on `cargo nextest run`, and `ENVIRONMENT.md` documents it.
 - `py-tests` per-module / per-test timing breakdown (and any trivial, risk-free speedup) is recorded under `## Answer`, along with before/after verification logs.
 - `python build.py py-tests`, `python build.py --no-browser`, and `python build.py browser` (or full gate) pass.
+
+## Answer
+
+Merged to `main` at `deb826fd` (2026-12-13, commits `1eaf50eb`, `f270bf6d`, `83e6d7ed` from branch `test-suite-lean/03-build-py-compile-slot`):
+
+1. **Single-tier binary compilation:** Added `TIER_TEST_TARGETS` in `build.py` (`guardrails`: `architecture`, `guardrails`; `integration`: `http`, `storage`, `bootstrap`; `browser`: `browser`; `llm`: `llm`). Switched `_INTEGRATION_CMD` to `cargo nextest run --lib --test http --test storage --test bootstrap` and `_BROWSER_CMD` to `cargo nextest run --test browser`, appended `--test llm` in `_test_tier_step` when `--include-llm` is set, and added `test_every_cargo_toml_test_binary_belongs_to_a_build_tier` plus `test_include_llm_adds_llm_target_and_profile_to_integration` in `scripts/tests/test_build_cli_gate.py`. Updated `AGENTS.md` to match the changed `clippy` and `integration` step descriptions.
+2. **Continuous `build` slot in narrow `clippy`:** Moved `test-structure` before `clippy` in `_plan(["clippy"])` (and updated `REGISTRY["clippy"].help`). Added `Step.carry_locks` and `_CarriedLocks` on `Ctx` to acquire the checkout lock first and the `build` slot second across `clippy` and `guardrails` compilation, skip re-acquiring the checkout lock in `_checkout_lock`, release only the `build` slot in `_run_nextest` right after `_cargo_slot` exits, and always unwind in `_run_plan`'s `finally:` block. Covered by `NarrowClippyLocksTests` in `scripts/tests/test_build_cli_locks.py`. `scripts/checkout_lock.py`, `scripts/machine_slot.py`, and `scripts/nextest_reuse.py` stayed unchanged.
+3. **Compile CPU priority (`nice`):** Added `_compile_nice_value()` and `_with_compile_nice()` in `build.py`, wrapping pure compile commands (`cargo check|clippy|build` and `cargo nextest list ... --list-type binaries-only`) with `nice -n 10` on POSIX inside `_run_command` after `machine_slot.is_heavy` and `_with_json_output`. `CHRONICLER_COMPILE_NICE` configures the value (`0` disables, invalid or negative values fall back to `10`, values above `19` clamp to `19`, and non-POSIX or missing `nice` fails open). Documented in `ENVIRONMENT.md` and covered by `CompileNiceTests` in `scripts/tests/test_build_cli_summary.py`.
+4. **`py-tests` profiling (2026-12-13):** Profiled all 40 test modules (`1,107` baseline tests) with per-test `perf_counter` timing under host contention from sibling worktrees (`178.28 s` total = `2.36 s` discover + `175.92 s` test runtime; full-gate `py-tests` took `74.76 s` with 1,118 tests). No trivial risk-free fix existed without design trade-offs; follow-up work sits in [Skip `py-tests` and `pi-tests` in the gate when their files did not change, and hoist `LiveUse.read()`](07-task-skip-unchanged-py-and-pi-tests-in-gate.md) (unblocked by this merge).
+   - **Top 4 modules account for 84.3 % (`148.27 s` / `175.92 s`):**
+     - `test_remove_worktrees.py`: `88.79 s` (48 tests, 50.5 %) — `RemoveTests.setUp` spawns 9 `git` subprocesses per test plus `git worktree add`/`rev-parse` and `remove_worktrees.main()` git calls.
+     - `test_machine_slot.py`: `31.01 s` (46 tests, 17.6 %) — spawns real Python holder/waiter subprocesses with `hold_secs=0.2–0.5`, `poll_secs=0.02–0.4`, and `time.sleep(...)`.
+     - `test_mutation.py`: `16.05 s` (40 tests, 9.1 %) — `GitRepoTestCase.setUp` spawns 6 `git` subprocesses per test.
+     - `test_prepare_review_bundle.py`: `12.42 s` (18 tests, 7.1 %) — spawns 5 `git` subprocesses in `setUp` plus a fresh `python scripts/prepare_review_bundle.py` subprocess per test.
+   - **Next tier:** `test_evidence.py` (`4.12 s`, 14 tests), `test_validate_docs.py` (`3.96 s`, 84 tests; `test_live_anchor_scan_smoke` = `2.24 s`), `test_trial.py` (`2.80 s`, 96 tests), `test_eval_loop.py` (`2.33 s`, 59 tests), `test_mutation_shim.py` (`1.98 s`, 6 tests), `test_checkout_lock.py` (`1.57 s`, 3 tests). All remaining 30 modules summed to `10.89 s`.
+   - **Slowest individual tests:** `test_keep_targets_prunes_oldest_fresh_targets_past_the_limit` (`7.66 s`), `test_one_freed_place_goes_to_the_waiters_in_the_order_they_asked` (`5.14 s`), `test_two_freed_places_go_to_the_two_waiters_that_asked_first` (`4.50 s`), `test_live_process_in_the_tree_keeps_the_target` (`4.28 s`), `test_live_process_protects_target_over_keep_limit` (`3.97 s`).
+
+### Verification logs
+
+- **Full gate (`python build.py`, commit `83e6d7ed`):** `logs/build_20261213_184705_4055380.log` — 19/19 steps passed (`Total: 505.09s`, including 313 s browser-slot wait behind sibling worktrees): `clippy` `$ nice -n 10 cargo clippy ...`, `guardrails` (`260 passed`), `integration` (`993 passed` across 4 binaries `--lib --test http --test storage --test bootstrap`), `browser` (`49 passed` across `--test browser`, un-niced `cargo nextest run`), `py-tests` (`1,118 passed`).
+- **Narrow `clippy` (`python build.py clippy`):** `logs/build_20261213_181735_3913455.log` and post-polish `logs/build_20261213_190120_4120852.log` (`21.86 s`, commit `83e6d7ed`) — ran `fmt --check`, `test-structure`, `$ nice -n 10 cargo clippy ...`, `$ nice -n 10 cargo nextest list ... --test architecture --test guardrails`, held checkout + `build` slot continuously across both compiles while a sibling waited, then released the `build` slot before `guardrails` tests (`Test run outside the build slot`, `260 passed`).
+- **Single-tier `integration` (`python build.py integration`):** `logs/build_20261213_182151_3926807.log` — `binaries-metadata.json` built only `bootstrap`, `chronicler_engine`, `http`, `storage`; skipped `_runs_browser_binary` listing; `993 passed`.
+- **Single-tier `browser` (`python build.py browser`):** `logs/build_20261213_182405_3937886.log` — `binaries-metadata.json` built only `browser` test binary plus `chronicler_engine` bin-exe (`CARGO_BIN_EXE_chronicler_engine`); `49 passed`.

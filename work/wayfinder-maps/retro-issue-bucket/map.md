@@ -191,3 +191,5 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [164 — A commit links to work records that are not committed, and every other branch fails the gate](./issues/164-a-commit-links-to-work-records-that-are-not-committed.md)
 - [165 — Duplicate scenario numbers in one spec file pass spec validation](./issues/165-duplicate-scenario-ids-pass-spec-validation.md)
 - [166 — The comment finder reports Python triple-quoted SQL strings as docstrings](./issues/166-comment-finder-flags-python-sql-strings-as-docstrings.md)
+- [169 — Comment-fixer carve-outs miss `sleep` reasons, `src/lib.rs` deny rationales, and `src/`-only enum doc scope](./issues/169-comment-fixer-carve-outs-miss-sleep-reason-and-deny-rationales.md)
+- [170 — Comment finder prints `SCENARIO:` carve-outs by default, overflowing read limits on test branches](./issues/170-comment-finder-prints-scenario-carve-outs-by-default.md)

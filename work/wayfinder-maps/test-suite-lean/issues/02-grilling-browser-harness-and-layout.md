@@ -12,11 +12,13 @@ Specifically, settle:
 1. **`assert_screen_converged()` (245 sweeps, 6–8+ HTTP fetches after every check):** Keep it mandatory on every check, skip it automatically on pure-CSS (`layout.rs`) and pure-JS checks (making it opt-in or tier-scoped), or make it lighter (skip the full `GET /` shell re-fetch and random `60–140 ms` retry sleep when the stub poll timer is paused)?
 2. **Tier-3 full-stack isolation (18 tests, 5.69 s avg, 102.5 CPU-test-s):** After misplaced Tier-3 tests are cut/demoted, should the remaining Tier-3 journeys keep one fresh `TestServer` + Chromium per test, or share one `TestServer` + `SharedBrowser` per module (isolating via fresh `POST /games`)?
 3. **`tests/browser/stub/layout.rs` (23 untagged CSS/computed-style checks, 35.6 s) and the 6 layout checks currently inside `browser_*.md`:** Keep all 29 layout checks in the default `browser` gate, trim them to high-value visual invariants (dropping low-signal CSS checks), or move layout checks into a separate opt-in step outside the default gate?
-4. **Stub-harness timing cleanups to bundle in the graduated build ticket:**
+4. **Per-check stub overhead & timing cleanups to bundle in the graduated build ticket:**
+   - Reusing one resettable `StubServer` per runner bucket (8 servers instead of 236 port-locked TCP binds/teardowns), and reusing or speeding up `open_page`.
    - Initializing `StubServer` with a paused poll interval (`data-poll-ms="3600000"`) so `start_current` skips `stop_page_timer`'s synchronous 100 ms sleep.
    - Making `wait_for_story_log` opt-in in `SharedBrowser::open_page` for checks that never inspect `#story-log`.
    - Replacing `failure_display.rs:988` (`16.43`, 5.65 s, 34 `load_screen_now` round-trips coupled to `data/settings.json`) with 1–2 representative longest-sentence checks per viewport.
    - Lowering `wait.rs` 200–500 ms poll intervals to 25–50 ms and replacing the 5 remaining `tokio::time::sleep` calls (`2,000 ms` total) with event/counter waits where kept.
+   - Adding a `#[must_use]` / `Drop` guard on `StubRunner` (`tests/browser/stub/support.rs`) so omitting `runner.finish().await` in a `runners.rs` batch cannot silently drop caught check failures (surfaced in the retro of [ticket 04](04-task-batch-tier-2-browser-runners.md)).
 
 ## Context
 

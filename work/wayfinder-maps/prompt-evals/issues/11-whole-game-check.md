@@ -1,7 +1,7 @@
 # Run one whole game with the rewritten presets
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 05, 10
 
 ## Question
