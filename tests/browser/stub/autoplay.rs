@@ -22,8 +22,6 @@ async fn rows_carrying_the_run_marker(page: &playwright_rs::Page) -> Vec<String>
     .unwrap()
 }
 
-/// A typed name is the proof that a load kept the open form: a re-rendered dialog would
-/// show the stored name.
 const TYPE_A_NAME: &str = r#"() => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     if (!form) return 'the dialog shows no Game settings form';
@@ -383,9 +381,7 @@ async fn check_an_open_game_settings_dialog_disables_save_when_a_run_starts(
     assert_eq!(eval_string(&page, THE_TYPED_NAME_IS_KEPT).await, "");
 }
 
-#[tokio::test]
-async fn run_autoplay_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -434,5 +430,4 @@ async fn run_autoplay_checks() {
             check_an_open_game_settings_dialog_disables_save_when_a_run_starts,
         )
         .await;
-    runner.finish().await;
 }

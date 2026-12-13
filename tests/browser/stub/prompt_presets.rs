@@ -5,9 +5,7 @@ use super::support::{
 };
 use super::*;
 
-/// The focus moves a page has made, in order. `focusin` is synchronous with the
-/// move, so the list is complete once the move the test waits for has happened:
-/// a landing that passed through another card is visible rather than assumed.
+/// `focusin` fires synchronously with each move, so `focus_landings` is complete once `wait_until_focused` returns.
 async fn install_focus_recorder(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         r#"() => {
@@ -117,8 +115,6 @@ async fn check_deleting_a_preset_card_keeps_keyboard_focus_on_a_card(
     );
 }
 
-// A default preset refuses its Edit load, so the page takes a refusal from a dialog
-// opener.
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 28.5
 async fn check_an_invalid_editor_open_reports_in_the_notice_and_keeps_focus(
     page: playwright_rs::Page,
@@ -209,9 +205,7 @@ async fn check_the_view_of_a_default_preset_opens_in_the_dialog_and_close_return
     );
 }
 
-#[tokio::test]
-async fn run_prompt_preset_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -236,5 +230,4 @@ async fn run_prompt_preset_checks() {
             check_the_view_of_a_default_preset_opens_in_the_dialog_and_close_returns_focus,
         )
         .await;
-    runner.finish().await;
 }

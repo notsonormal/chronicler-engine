@@ -1,6 +1,6 @@
 # The judges: which checkers agree with the reference reader
 
-Ticket: [Build and check the judges](../issues/07-build-and-check-the-judges.md). Date: 2026-12-12. Criteria: [criteria.md](criteria.md). Raw data: `~/.local/share/chronicler-evidence/prompt-evals/ticket-07/` (`STEP1-HANDOFF.md`, `score-step3.out`, `population.out`).
+Ticket: [Build and check the judges](../issues/07-build-and-check-the-judges.md). Date: 2026-12-12 (the reference reader changed 2026-12-13, [The reader from 2026-12-13](#the-reader-from-2026-12-13)). Criteria: [criteria.md](criteria.md). Raw data: `~/.local/share/chronicler-evidence/prompt-evals/ticket-07/` (`STEP1-HANDOFF.md`, `score-step3.out`, `population.out`).
 
 ## Short answer
 
@@ -8,11 +8,11 @@ Ticket: [Build and check the judges](../issues/07-build-and-check-the-judges.md)
 - **8 criteria have no checker that passes, and they are report only.** These are Skips ahead, Logic or continuity error, Garbled sentence, Tells the whole mystery, Writes Julian, False reference, Writes past Julian and Opens by repeating the last line. Parroting fails too, but it is a report count only. On the first seven, the two cheap judges (Hy4 Flash and GLM 5.3 Flash) agree with Opus on only 30 to 57 % of the outputs they flag.
 - **The failures are not only the cheap judges' fault.** The coordinator read 9 outputs that both cheap judges flag and Opus calls clean. In 5, the judge was wrong: it flagged a fault of another criterion, or a plain question from Julian. In 4, the judge quoted a fault that Opus did not mark. One of them is clear: "That's a day's drive" against an earlier "Half a day's drive".
 - **The 139 first-run Opus labels cannot be the reference for Logic or continuity error and False reference (known).** That reader saw at most the last 6 earlier Messages, and for the fixed points only 1. The cheap judges saw the whole story. For these two criteria, this report uses only the step 2 labels, which saw the whole story.
-- **What replaces a passing checker (owner, 2026-12-12):** one blind `judge-opus` reading scores the report-only criteria in tickets 10 and 11 ([criteria.md](criteria.md), "A criterion with no passing checker").
+- **What replaces a passing checker (owner, 2026-12-12):** one blind reading scores the report-only criteria in tickets 10 and 11 ([criteria.md](criteria.md), "A criterion with no passing checker"). The reader is `judge-hydrogen` (`google-ai-ultra/gemini-4-hydrogen`, thinking `high`) from 2026-12-13, in chunks of about 10 to 15 stories per subagent call ([The reader from 2026-12-13](#the-reader-from-2026-12-13)).
 
 ## How a checker passes
 
-The method is Option C of ticket 06, as amended: planted faults plus agreement with Claude Opus (`judge-opus`) on real outputs. The coordinator set the numbers (2026-12-12). A checker passes when both hold:
+The method is Option C of ticket 06, as amended: planted faults plus agreement with a reference reader on real outputs. The labels of this report, frozen as `judge-reference-ticket07`, are Claude Opus's (`judge-opus`): one agent on 122 step 2 records and 139 in the first run, on 2026-12-11 and 2026-12-12. `judge-opus` was removed from `.pi/agents/` on 2026-12-13, and `judge-hydrogen` is the reference reader from then on ([The reader from 2026-12-13](#the-reader-from-2026-12-13)); the frozen labels stay Opus's, because they are the set the checkers are measured against. The coordinator set the numbers (2026-12-12). A checker passes when both hold:
 
 - it catches at least 80 % of the planted faults;
 - at least 70 % of the real outputs it flags are faults to Opus, and it misses at most a third of the faults Opus finds (estimated).
@@ -86,6 +86,16 @@ Notes:
 2. One run of ticket 13's phase 1, before its phase 2 changed the rubrics. These rows are report only either way, so they were not run again.
 3. The reference labels follow the wording before the owner narrowed this criterion (2026-12-12), so the row does not measure the new rubric.
 
+## The reader from 2026-12-13
+
+`judge-opus` (`anthropic/claude-opus-5-5`) is removed from `.pi/agents/`. Its labels above stay as they are: the frozen set `judge-reference-ticket07` is Claude Opus's work of 2026-12-11 and 2026-12-12, and every row of this report is a comparison against it. From 2026-12-13 the reference and blind reader is `judge-hydrogen` (`google-ai-ultra/gemini-4-hydrogen`, thinking `high`, `.pi/agents/judge-hydrogen.md`), run as a pi subagent by the coordinator.
+
+- **It was calibrated on the frozen set.** On the tuning half, it caught 100 % (10/10) of the planted faults on both False reference and Logic or continuity error. False reference: 87.5 % agreement with the Opus labels, κ 0.753, 100 % precision (11/11). Logic or continuity error: 81.8 % agreement, κ 0.598, recall 95 % (19/20), 0 of 10 false alarms on the controls; the 5 flags the Opus labels call clean are genuine contradictions on the story text, which the Opus labels missed. It is not a drop-in for the whole table: the other report-only criteria are not measured for it yet.
+- **Chunk a reading to about 10 to 15 stories per subagent call (2026-12-13).** 43 long stories in one session took 78 turns and 6.79 M cache-read tokens, and 2 of its cases picked up a quote from a sibling story's branch. The same rule applies to the blind reading that tickets 10 and 11 need.
+- **It does not go through `scripts/eval/loop.py`.** `scripts/eval/provider.py` speaks only OpenCode Go and needs `usage.opencode.list_cost`, so a `judge-hydrogen` reading is a pi subagent run, and its report says so.
+
+Source: [Harness calibration, 2026-12](../../../wiki/harness-calibration-2026-12.md).
+
 ## Why the cheap judges and Opus disagree
 
 The coordinator read 9 outputs that both cheap judges flag and Opus calls clean, 3 each for Writes past Julian, False reference and Logic or continuity error. The outputs and the quotes are known; the sorting is the coordinator's reading.
@@ -98,9 +108,9 @@ So the precision numbers above understate the cheap judges on Logic or continuit
 
 ## Cost
 
-Step 1 spent $2.27 over 6,404 calls: two cheap judges on 403 real outputs, the ticket 02 person and tense cases, the 180 parroting-trial Narrations and 230 planted faults. The step 2 reading was one `judge-opus` agent on 122 records.
+Step 1 spent $2.27 over 6,404 calls: two cheap judges on 403 real outputs, the ticket 02 person and tense cases, the 180 parroting-trial Narrations and 230 planted faults. The step 2 reading was one `judge-opus` agent on 122 records (history: this reader was removed on 2026-12-13).
 
 ## What this means for the trials
 
 - The trials of [Run the prompt trials](../issues/09-run-the-prompt-trials.md) that need only passing checkers can start after ticket 08 merges: the length options (a script), person and tense, and the AI prose score.
-- The trial of the Persona rule targets Writes Julian, which is report only after ticket 13: the trial reports its count, and the blind `judge-opus` reading of ticket 10 checks it. The parroting wordings were already scored by Opus in the parroting trial.
+- The trial of the Persona rule targets Writes Julian, which is report only after ticket 13: the trial reports its count, and the blind `judge-hydrogen` reading of ticket 10 checks it, in chunks of about 10 to 15 stories per subagent call. The parroting wordings were already scored by Opus in the parroting trial.

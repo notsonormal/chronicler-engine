@@ -227,7 +227,7 @@ I don't know which of these you approved. There are two cases:
 - the `parser.rs` `npcs_in_room` alias
 - the `llm_message.rs` pre-`raw_request_json` rows
 - the old Swipe-state keys
-- the `requires_migration/` quarantine (already tracked as `work/issues/pending/20-drain-requires-migration-quarantine.md`)
+- the `requires_migration/` quarantine (already tracked as `work/issues/closed/20-drain-requires-migration-quarantine.md`)
 
 ## Actions, in order of value
 

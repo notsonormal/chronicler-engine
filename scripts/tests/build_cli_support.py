@@ -66,6 +66,17 @@ def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
     return build.Ctx(gate_args(**args), env, [])
 
 
+def default_compile_nice_prefix(testcase) -> str:
+    """Clear any ambient nice override for the test and return the default compile prefix."""
+    patcher = mock.patch.dict(build.os.environ, {}, clear=False)
+    patcher.start()
+    testcase.addCleanup(patcher.stop)
+    build.os.environ.pop(build.COMPILE_NICE_ENV, None)
+    if build.os.name == "posix" and shutil.which("nice"):
+        return f"nice -n {build.DEFAULT_COMPILE_NICE} "
+    return ""
+
+
 def fake_subprocess(stdout="", stderr="", rc=0, junit=None, junit_path=None, build_answer=None, calls=None):
     """The answer of a nextest step's build (``cargo nextest list``) is ``build_answer``, a
     ``CompletedProcess``-like (rc, stdout, stderr) triple; by default a green build that prints the

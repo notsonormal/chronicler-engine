@@ -10,9 +10,9 @@ Drive a Chronicler dashboard and capture evidence for an expectation the caller 
 
 ## Prerequisites
 
-- Browser tools: `chrome_devtools_navigate`, `chrome_devtools_evaluate`, `chrome_devtools_screenshot`, `chrome_devtools_list_pages`, `chrome_devtools_select_page`, plus the `chrome_devtools_load` loader. If a capability is missing, call the loader with a task query (`/chrome-devtools enable` activates everything too); if the loader itself is missing, `/reload`.
+- Browser tools (in `pi`): `chrome_devtools_navigate`, `chrome_devtools_evaluate`, `chrome_devtools_screenshot`, `chrome_devtools_list_pages`, `chrome_devtools_select_page`, plus the `chrome_devtools_load` loader. If a capability is missing, call the loader with a task query (`/chrome-devtools enable` activates everything too); if the loader itself is missing, `/reload`.
 - Chrome must already be running. `~/.bashrc` starts it via `/home/node/.pi/start-browser.sh`. If a tool reports an unreachable endpoint, or `Page.enable` times out on a wedged page, run that script and retry. A `Runtime.evaluate` timeout is different. See the 10 s cap in step 2.
-- No browser tools at all: drive `node scripts/cdp.mjs` (`list`, `shot`, `snap`, `html`, `eval`, `nav`, `click`, `type`) from `bash`, or use the Playwright harness below.
+- In Antigravity (`agy`) or any session without `chrome_devtools_*` tools: drive `node scripts/cdp.mjs` (`list`, `shot`, `snap`, `html`, `eval`, `nav`, `click`, `type`) from the shell, or use the Playwright harness below.
 - [ENVIRONMENT.md](ENVIRONMENT.md) has the rest of the machinery: the extension, viewports, delegated sweeps, and what breaks in this container.
 
 ## Workflow

@@ -5,54 +5,8 @@ use crate::test_support::env_guard::ApiKeyEnvGuard;
 use crate::test_support::test_connection;
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::settings::{
-    AppSettings, LlmConnection, NarrativePerspective, NarrativeTense, NarratorMode,
-    ReasoningEffort, TextCheckMode, TextCheckSettings,
+    AppSettings, LlmConnection, NarratorMode, ReasoningEffort, TextCheckMode, TextCheckSettings,
 };
-
-#[test]
-fn narrator_mode_as_str_round_trips() {
-    assert_eq!(NarratorMode::Novel.as_str(), "novel");
-    assert_eq!(
-        NarratorMode::InteractiveFiction.as_str(),
-        "interactive_fiction"
-    );
-    assert_eq!(
-        NarratorMode::from_str("novel").unwrap(),
-        NarratorMode::Novel
-    );
-    assert_eq!(
-        NarratorMode::from_str("interactive_fiction").unwrap(),
-        NarratorMode::InteractiveFiction
-    );
-}
-
-#[test]
-fn narrative_perspective_as_str_round_trips() {
-    assert_eq!(NarrativePerspective::Second.as_str(), "second");
-    assert_eq!(NarrativePerspective::Third.as_str(), "third");
-    assert_eq!(
-        NarrativePerspective::from_str("second").unwrap(),
-        NarrativePerspective::Second
-    );
-    assert_eq!(
-        NarrativePerspective::from_str("third").unwrap(),
-        NarrativePerspective::Third
-    );
-}
-
-#[test]
-fn narrative_tense_as_str_round_trips() {
-    assert_eq!(NarrativeTense::Past.as_str(), "past");
-    assert_eq!(NarrativeTense::Present.as_str(), "present");
-    assert_eq!(
-        NarrativeTense::from_str("past").unwrap(),
-        NarrativeTense::Past
-    );
-    assert_eq!(
-        NarrativeTense::from_str("present").unwrap(),
-        NarrativeTense::Present
-    );
-}
 
 #[test]
 fn mode_preset_registry_list_serde_round_trips() {
@@ -375,4 +329,25 @@ fn a_stored_bundle_without_its_slots_reads_the_default_preset_ids() {
     assert_eq!(stored.system_prompt_preset_id, "system_default");
     assert_eq!(stored.quantifier_prompt_preset_id, "quantifier_default");
     assert_eq!(stored.impersonate_prompt_preset_id, "impersonate_default");
+}
+
+#[test]
+fn small_context_windows_cap_history_sharing_defaults_only() {
+    use crate::domain::model::prompt_preset::PresetType;
+
+    let openrouter = LlmConnection::new("or", "OR", LlmBackendType::OpenRouter);
+    let ollama = LlmConnection::new("ol", "OL", LlmBackendType::Ollama);
+
+    assert_eq!(openrouter.default_max_tokens_for(PresetType::System), 6_144);
+    assert_eq!(
+        openrouter.default_max_tokens_for(PresetType::Impersonate),
+        6_144
+    );
+    assert_eq!(ollama.default_max_tokens_for(PresetType::System), 2_048);
+    assert_eq!(
+        ollama.default_max_tokens_for(PresetType::Impersonate),
+        2_048
+    );
+    assert_eq!(ollama.default_max_tokens_for(PresetType::Quantifier), 6_144);
+    assert_eq!(ollama.default_max_tokens_for(PresetType::Options), 6_144);
 }

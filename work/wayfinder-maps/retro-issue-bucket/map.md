@@ -69,6 +69,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **121 — the verify-gate warning has a short path (2026-12-06).** Option C. The warning and `verify-gate/SKILL.md` say: when the model describes nothing the change touches, run `record --function NAME` and state the judgement in the report, because `check.py` proves nothing when the model did not change.
 
 - **157 — moved out (2026-12-10).** The replay question moved to the [`prompt-evals`](../prompt-evals/map.md) map, ticket [Decide what the eval loop must do](../prompt-evals/issues/03-eval-loop-design.md), which holds its options. The file is deleted.
+- **167 — comment-fixer verification matches touched file types (2026-12-13).** `.agents/skills/chronicler-comment-fixer/SKILL.md` §3 (`Verify`) now picks checks by edited file type: `clippy` for `.rs`, `docstrings` + `py-tests` (scoped to matching test modules when clear) for `.py`, `guardrails` for `assets/*.js` or `assets/*.html` when no `.rs` changed, and finder re-run only for `.css`. The ticket file is deleted.
 
 ## Won't do
 

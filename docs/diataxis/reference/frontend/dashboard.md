@@ -48,7 +48,7 @@ The shell owns only client state:
 
 The page has a header, a failure banner, a tab bar, and the body of the active tab. The header shows the Display name of the active Game.
 
-The Game tab has seven parts of the screen. They are the story log, the visual sidebar, the Rewrite panel, the options dock, the send control, the autoplay controls, and the status display. The action area holds the last three and the controls that are no part: the Action input and the cycle budget.
+The screen table below lists the parts of the Game tab. The action area holds the send control, the autoplay controls, and the status display. It also holds two controls that are no part: the Action input and the cycle budget.
 
 - **Story log**: the story window of the Game, its newest Messages in order.
 - **Visual sidebar**: the image of the current room and the portraits of the Characters in it.
@@ -68,7 +68,7 @@ During a story memory write, the status display names its step, and the story me
 
 ## The Screen
 
-The screen is the header, the failure banner and the parts of the visible tab. Each part is an element with `data-part`. The server holds one renderer for each part name. `GET /screen?parts=<names>` answers one fragment for each name, with the headers `X-Revision` and `X-Game`.
+The screen is the header, the failure banner and the parts of the visible tab. Each part is an element with `data-part`. The server holds one renderer for each part name. The server reads the revision, the active Game, and the busy state once before rendering. `GET /screen?parts=<names>` answers one fragment for each name, with the headers `X-Revision` and `X-Game`.
 
 | Section | Parts |
 |---|---|

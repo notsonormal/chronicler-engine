@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::adapters::driven::storage::{Storage, Tx, TxToken};
-use crate::application::errors::ApplicationError;
+use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
@@ -30,6 +30,8 @@ pub enum NotAccepted {
     LastMessageChanged,
     /// The Game that the request names is no longer the active Game: `409`.
     GameChanged,
+    /// A record that the request named does not exist: `400`.
+    NotFound(MissingRecord),
     /// The request itself is wrong: `400`, with the reason line.
     BadRequest(String),
     /// The request could not run: `500`, carrying the failure's own line. The accept wrote
@@ -45,6 +47,7 @@ impl NotAccepted {
                 "The page showed a Message that is no longer the last one.".to_string()
             }
             Self::GameChanged => "The request named a Game that is no longer active.".to_string(),
+            Self::NotFound(record) => record.to_string(),
             Self::BadRequest(line) => line.clone(),
             Self::Failed(failure) => failure.line(),
         }
@@ -298,6 +301,25 @@ impl Busy {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct BusySnapshot {
+    games: HashMap<GameId, Busy>,
+}
+
+impl BusySnapshot {
+    pub fn of(&self, game: Option<GameId>) -> Option<&Busy> {
+        game.and_then(|game_id| self.games.get(&game_id))
+    }
+
+    pub fn is_busy(&self, game: Option<GameId>) -> bool {
+        self.of(game).is_some()
+    }
+
+    pub fn autoplay_holds(&self, game_id: GameId) -> bool {
+        self.games.get(&game_id).is_some_and(Busy::is_autoplay)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Decision {
     /// The run goes on: this request becomes its next Job.
@@ -526,6 +548,12 @@ impl GameWriter {
         self.hold(|holders, _opener| holders.get(&game).map(Holder::busy))
     }
 
+    pub fn busy_snapshot(&self) -> BusySnapshot {
+        BusySnapshot {
+            games: self.hold(|holders, _opener| BusyRegistry::busy_of_each(holders)),
+        }
+    }
+
     pub fn stop(&self, game: GameId) -> Result<(), EngineError> {
         self.hold(|holders, opener| {
             // The read goes before the remove, so a failed read leaves the Job running.
@@ -597,7 +625,7 @@ impl GameWriter {
             Self::require_idle(holders, game)?;
             let at = match self.storage.stories().active_swipe(game, message) {
                 Ok(Some(at)) => at,
-                Ok(None) => return Err(NotAccepted::BadRequest("Message not found".to_string())),
+                Ok(None) => return Err(NotAccepted::NotFound(MissingRecord::Message)),
                 Err(error) => return Err(self.unreadable(game, Record::Message, &error, opener)),
             };
             opener

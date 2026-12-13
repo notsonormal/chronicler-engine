@@ -4,17 +4,14 @@ use tower::util::ServiceExt;
 use chronicler_engine::test_support::assert_answers_nothing;
 use chronicler_engine::TestAppBuilder;
 
-use crate::SettingsTestGuard;
 use crate::support::http_requests::fetch_part;
 
-/// A saved change answers nothing, so a test reads the result from the panel.
 async fn settings_panel(app: &axum::Router) -> String {
     fetch_part(app, "settings").await
 }
 
 #[tokio::test]
 async fn test_add_connection_openrouter() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()
@@ -40,7 +37,6 @@ async fn test_add_connection_openrouter() {
 
 #[tokio::test]
 async fn test_set_narrator() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()
@@ -64,7 +60,6 @@ async fn test_set_narrator() {
 
 #[tokio::test]
 async fn test_set_quantifier() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()
@@ -88,7 +83,6 @@ async fn test_set_quantifier() {
 
 #[tokio::test]
 async fn test_set_narrator_not_found() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()
@@ -119,7 +113,6 @@ async fn test_set_narrator_not_found() {
 
 #[tokio::test]
 async fn test_delete_connection() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()
@@ -139,7 +132,6 @@ async fn test_delete_connection() {
 
 #[tokio::test]
 async fn test_delete_connection_not_found() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()
@@ -166,7 +158,6 @@ async fn test_delete_connection_not_found() {
 
 #[tokio::test]
 async fn test_edit_connection() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()
@@ -192,7 +183,6 @@ async fn test_edit_connection() {
 
 #[tokio::test]
 async fn test_edit_connection_not_found() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()
@@ -274,7 +264,6 @@ async fn test_edit_connection_form_not_found() {
 
 #[tokio::test]
 async fn test_add_connection_with_single_user_message() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()
@@ -300,7 +289,6 @@ async fn test_add_connection_with_single_user_message() {
 
 #[tokio::test]
 async fn test_edit_connection_preserves_single_user_message() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let req = Request::builder()

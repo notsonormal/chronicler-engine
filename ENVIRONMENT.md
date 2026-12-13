@@ -40,6 +40,11 @@ Each script's docstring has its details. These are the reasons and measurements 
   2026-12-06 on the five binaries of a mutant run, without the browser binary). A test run uses
   3 threads on the 3-CPU quota, so a compile that overlaps it runs slower. This is inferred, not
   measured. It is accepted, because otherwise the compile waits for the whole test run.
+- **Compile CPU priority** (`CHRONICLER_COMPILE_NICE`): on POSIX, `build.py` runs pure cargo
+  compile commands under `nice -n 10` by default, so concurrent browser tests get CPU first.
+  To change the priority, set `CHRONICLER_COMPILE_NICE` to an integer from `1` to `19`. To
+  disable compile nicing, set `CHRONICLER_COMPILE_NICE=0`. Test runs,
+  `cargo llvm-cov nextest`, and `sccache` daemon cache misses still run at `nice 0`.
 - **Browser slot** (`scripts/machine_slot.py`): a test run that executes the browser binary holds the
   machine-wide browser slot, so browser runs from all checkouts queue. It is apart from the build
   slot, because a browser run lasts minutes (150 s alone on 2026-12-08) and must not block the
@@ -60,10 +65,11 @@ Each script's docstring has its details. These are the reasons and measurements 
 - **Target seeding** (`scripts/target_seed.py`): a cold target dir copies dependency artifacts from
   another target dir of the shared root with the same build signature. A seeded new-worktree gate
   took 344 s, against 728 s unseeded.
-- **Stale target pruning** (`scripts/remove_worktrees.py --prune-targets`): a pruned target dir
-  costs build time, not correctness. The next build re-seeds from a warm sibling, 344 s against
-  728 s cold. That recovery cost is why the gate reclaims on idleness alone, without the git-level
-  vetoes that guard worktree removal.
+- **Stale target pruning** (`scripts/remove_worktrees.py --prune-targets`): each target dir takes
+  about 5 GiB. A busy day of worktrees can fill the disk before the idle cutoff triggers. A pruned
+  target dir costs only build time, because the next build re-seeds from a warm sibling (344 s
+  against 728 s cold). That low recovery cost lets the gate reclaim an idle or excess target dir
+  apart from its tree's git state.
 - **lld linker** (`build.py`, `scripts/lld-linker.sh`): it links about 4 times faster than GNU ld.
   It is set through an environment variable, not `.cargo/config.toml`, because cargo hashes the
   linker's absolute path into every unit.

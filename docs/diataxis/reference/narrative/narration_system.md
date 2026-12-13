@@ -38,7 +38,7 @@ A Game plays in one of two narrator modes:
 
 Each Game owns its mode, its posture and its presets. A create takes them from the World and the mode preset registry. A reset takes them from the Game it replaces. A Game can switch mode later.
 
-The system preset of each mode has its own role, instructions and output format. Steering and Options are the same in both modes.
+The system preset of each mode has its own role, instructions and output format. So does the Impersonate preset: in Interactive Fiction it writes the Impersonate Input as one short Action. Steering and Options are the same in both modes.
 
 ## Posture
 

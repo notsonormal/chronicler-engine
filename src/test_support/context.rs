@@ -16,9 +16,8 @@ use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::utils::settings_defaults;
 
-/// Mirrors the production system presets' macro-bearing writing style, so
-/// posture macros resolve in recorded prompts.
-const FIXTURE_WRITING_STYLE: &str = "{{narrative_perspective}}-person limited perspective, focused on the player character.\n{{narrative_tense}} tense narrative prose.";
+/// Mirrors production system presets so posture macros resolve in recorded prompts.
+const FIXTURE_WRITING_STYLE: &str = "{{narrative_perspective}}-person limited perspective, focused on {{user}}.\n{{narrative_tense}} tense narrative prose.";
 
 pub fn seed_default_preset(storage: &Storage) {
     storage
@@ -53,12 +52,10 @@ pub fn seed_default_preset(storage: &Storage) {
         })
         .expect("test setup: save_preset must succeed for IF default preset");
 
-    seed_default_impersonate_preset(storage);
+    seed_default_impersonate_presets(storage);
     seed_default_hook_presets(storage);
 }
 
-/// The Quantifier and Options presets that a new Game picks: a Job with no such
-/// preset fails.
 fn seed_default_hook_presets(storage: &Storage) {
     for (id, name, role, preset_type) in [
         (
@@ -91,28 +88,42 @@ fn seed_default_hook_presets(storage: &Storage) {
     }
 }
 
-pub fn seed_default_impersonate_preset(storage: &Storage) {
+pub fn seed_default_impersonate_presets(storage: &Storage) {
     storage
         .save_preset(&PromptPreset {
-            id: "impersonate_default".to_string(),
+            id: settings_defaults::DEFAULT_IMPERSONATE_PROMPT_PRESET_ID.to_string(),
             name: "Default Test Impersonate".to_string(),
             role: Some("You are writing as {{user}}. {{persona_description}}".to_string()),
             instructions: Some("Write only as {{user}}.".to_string()),
             writing_style: Some("First person as {{user}}.".to_string()),
             output_format: Some("Write {{user}}'s next message.".to_string()),
-            allowed_modes: settings_defaults::default_allowed_modes(),
+            allowed_modes: vec![NarratorMode::Novel],
             is_default: true,
             preset_type: PresetType::Impersonate,
             ..PromptPreset::default()
         })
         .expect("test setup: save_preset must succeed for default impersonate preset");
+
+    storage
+        .save_preset(&PromptPreset {
+            id: settings_defaults::DEFAULT_IF_IMPERSONATE_PROMPT_PRESET_ID.to_string(),
+            name: "Test Interactive Fiction Impersonate".to_string(),
+            role: Some("You are writing an Action as {{user}}.".to_string()),
+            instructions: Some("Write only the Action of {{user}}.".to_string()),
+            writing_style: Some("A short Action as {{user}}.".to_string()),
+            output_format: Some("Write {{user}}'s next Action.".to_string()),
+            allowed_modes: vec![NarratorMode::InteractiveFiction],
+            is_default: true,
+            preset_type: PresetType::Impersonate,
+            ..PromptPreset::default()
+        })
+        .expect("test setup: save_preset must succeed for IF default impersonate preset");
 }
 
 pub fn configured_runner(recorder: Arc<LlmCallRecorder>) -> AgentRunner {
     runner_from_configs(&AgentConfig::defaults(), recorder)
 }
 
-/// Mirrors an `[agents]` section with no entry for that type.
 pub fn configured_runner_without(recorder: Arc<LlmCallRecorder>, agent_type: &str) -> AgentRunner {
     let configs: Vec<AgentConfig> = AgentConfig::defaults()
         .into_iter()
@@ -123,7 +134,6 @@ pub fn configured_runner_without(recorder: Arc<LlmCallRecorder>, agent_type: &st
 
 fn runner_from_configs(configs: &[AgentConfig], recorder: Arc<LlmCallRecorder>) -> AgentRunner {
     AgentRunner::from_configs(configs, Arc::clone(&recorder), recorder)
-        .expect("configured Agents build from the default configs")
 }
 
 pub fn make_test_job_deps(

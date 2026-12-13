@@ -27,8 +27,6 @@ CREATE TABLE llm_messages (
     agent_name TEXT NOT NULL,
     backend_name TEXT NOT NULL,
     model_name TEXT NOT NULL,
-    system_prompt TEXT NOT NULL,
-    user_prompt TEXT NOT NULL,
     raw_request_json TEXT NOT NULL,
     raw_response_json TEXT NOT NULL,
     parsed_response TEXT NOT NULL,

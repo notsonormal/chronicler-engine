@@ -2,14 +2,14 @@
 
 use axum::response::{IntoResponse, Response};
 
-use super::utils::error::{AnswerPolicy, answer_for_error};
+use super::utils::error::answer_for_error;
 
 use crate::application::errors::ApplicationError;
 use crate::application::generation::gate::NotAccepted;
 
 impl IntoResponse for ApplicationError {
     fn into_response(self) -> Response {
-        answer_for_error(self, None, AnswerPolicy::GenericText)
+        answer_for_error(self, None)
     }
 }
 

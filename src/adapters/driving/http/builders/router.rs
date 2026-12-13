@@ -23,6 +23,7 @@ use crate::adapters::driving::http::utils::request_layers::{
     refuse_cross_site_request, refuse_stale_game, stamp_request_answers,
 };
 use crate::adapters::driving::http::utils::answer_words::describe_answers;
+use crate::adapters::driving::http::utils::data_files;
 use crate::adapters::driving::http::worlds;
 
 fn game_bound_routes() -> Router<AppState> {
@@ -222,7 +223,11 @@ pub fn build_router(app_state: AppState) -> Router {
             post(prompt_presets::handlers::activate_preset_handler),
         )
         .nest_service("/assets", ServeDir::new("assets"))
-        .nest_service("/data", ServeDir::new("data"))
+        .nest_service(
+            "/data",
+            data_files::data_service(app_state.seed_dirs.clone()),
+        );
+    let routes = data_files::mount_seed_image_routes(routes, &app_state.seed_dirs)
         .fallback_service(ServeDir::new("assets"));
     with_request_layers(routes, &app_state)
         .layer(tower_http::trace::TraceLayer::new_for_http())

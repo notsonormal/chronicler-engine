@@ -10,15 +10,12 @@ use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::error::EngineError;
 
-/// Resolves the provider for one call, so a dashboard change to the narrator or
-/// quantifier connection takes effect on the next call without a restart.
+/// A dashboard change to the narrator or quantifier connection takes effect on the next call without a restart.
 pub type ProviderResolver =
     Arc<dyn Fn() -> Result<Arc<dyn LlmProvider>, EngineError> + Send + Sync>;
 
 pub type SaveLlmMessageFn = Arc<dyn Fn(&LlmMessage) -> Result<(), EngineError> + Send + Sync>;
 
-/// An Agent call gets one more try with the same prompt; a third rarely helps and
-/// holds the Game longer.
 const AGENT_CALL_TRIES: u32 = 2;
 
 pub struct LlmCallRecorder {
@@ -40,8 +37,6 @@ impl LlmCallRecorder {
         }
     }
 
-    /// The production constructor: `resolve` runs inside `complete`, so a
-    /// dangling connection id surfaces as a call error.
     pub fn with_resolver(resolve: ProviderResolver, save_fn: SaveLlmMessageFn) -> Self {
         Self { resolve, save_fn }
     }
@@ -67,10 +62,6 @@ impl LlmCallRecorder {
             .map(|(result, ())| result)
     }
 
-    /// `read` judges the sanitized answer before the save. An answer it refuses is
-    /// recorded as a failed call, so the role health shows the failure. A failed
-    /// call or a refused answer gets one more try with the same prompt, as
-    /// `AGENT_CALL_TRIES` says.
     pub fn complete_and_read<T>(
         &self,
         agent_name: &str,
@@ -126,7 +117,7 @@ impl LlmCallRecorder {
         let verdict = judge(&result);
 
         let mut message = result.to_message(settings.game);
-        message.error_message = verdict.as_ref().err().map(EngineError::llm_error_string);
+        message.error_message = verdict.as_ref().err().map(Self::recorded_error_message);
         (*self.save_fn)(&message)?;
 
         verdict.map(|value| (result, value))
@@ -146,14 +137,19 @@ impl LlmCallRecorder {
             agent_name: agent_name.to_string(),
             backend_name: backend_name.to_string(),
             model_name: model_name.to_string(),
-            system_prompt: String::new(),
-            user_prompt: String::new(),
             raw_request_json,
             raw_response_json,
             parsed_response: String::new(),
-            error_message: Some(error.llm_error_string()),
+            error_message: Some(Self::recorded_error_message(error)),
             created_at: chrono::Utc::now(),
             game,
+        }
+    }
+
+    fn recorded_error_message(error: &EngineError) -> String {
+        match error {
+            EngineError::Llm(failure) => format!("LLM Error: {failure}"),
+            other => format!("LLM Error: {other}"),
         }
     }
 }

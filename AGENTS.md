@@ -26,7 +26,7 @@ Do not commit or merge into main without explicit approval. You can commit and p
 
 `tmp/` is the git-ignored folder for scratch files. A clone of another project for research goes in `/tmp/research/<name>/`. Linked worktrees go in `/workspace/worktrees/chronicler-engine/<name>/`.
 
-Every build, lint and test action goes through `python build.py` (`--help` lists the steps). Run it in the foreground with the bash tool timeout set to 1200. Other agents build at the same time. So send the output to a file of your own, and read the log named on its first `Full build log:` line:
+Every build, lint and test action goes through `python build.py` (`--help` lists the steps). Allow up to 1200 s for a build. In `pi`, run it in the foreground with the bash tool timeout set to 1200. In Antigravity, let `run_command` continue in the background and wait for completion. Other agents build at the same time. So send the output to a file of your own, and read the log named on its first `Full build log:` line:
 
 ```bash
 python build.py clippy > tmp/build-<tag>.out 2>&1
@@ -35,10 +35,10 @@ tail -n 10 "$(sed -n 's/^Full build log: //p' tmp/build-<tag>.out | head -1)"
 
 Pick the cheapest step that proves the change. The steps, from the cheapest to the most expensive:
 
-- `clippy`: the fmt check, lint with warnings as errors, then the guardrails.
+- `clippy`: the fmt check, `test-structure`, lint with warnings as errors, then the `guardrails` test binaries.
 - `test-pattern "<pattern>" --test-target <name>`: the tests whose name contains the pattern, in one test binary. `lib` is the binary of the unit tests in `src/`.
 - `guardrails`: the architecture and guardrails binaries.
-- `integration`: every test binary except browser, architecture and guardrails.
+- `integration`: the `lib` unit tests and the `http`, `storage`, and `bootstrap` test binaries (excludes `llm`).
 - `--no-browser`: the full gate without the browser tests.
 - `browser`: the browser (Playwright) tests only.
 - No step: the full gate. It rewrites tracked files: fmt, and the generated `http_routes.md`.
@@ -58,3 +58,8 @@ Delegate only substantial work: each sub-agent pays again to load the context. A
 - `scout` is for a substantial investigation whose result is a finding. Name the finding in the brief.
 
 When you delegate, keep the scope strict, ask for proof of work instead of a summary, and do a one-step review of the diff.
+
+## Prototypes and temporary servers
+
+Serve prototypes and temporary HTML previews on ports `19440–19449` (forwarded to the host machine).
+

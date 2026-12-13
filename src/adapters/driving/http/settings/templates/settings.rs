@@ -105,13 +105,32 @@ impl SettingsTemplate {
             degraded_marker: SafeHtml::new(connections_degraded_marker(connections_degraded(
                 roles,
             ))),
-            connections: settings.connections.clone(),
+            connections: Self::ordered_connections(settings),
             narration_connection_id: settings.narration_connection_id.clone(),
             quantifier_connection_id: settings.quantifier_connection_id.clone(),
             text_check_card: SafeHtml::new(render_or_error_fragment(
                 &TextCheckCardTemplate::from_settings(settings),
             )),
         }
+    }
+
+    fn ordered_connections(settings: &AppSettings) -> Vec<LlmConnection> {
+        let mut active_ids = vec![settings.narration_connection_id.as_str()];
+        if settings.quantifier_connection_id != settings.narration_connection_id {
+            active_ids.push(settings.quantifier_connection_id.as_str());
+        }
+        let mut ordered = Vec::with_capacity(settings.connections.len());
+        for active_id in &active_ids {
+            if let Some(conn) = settings.find_connection(active_id) {
+                ordered.push(conn.clone());
+            }
+        }
+        for conn in &settings.connections {
+            if !active_ids.contains(&conn.id.as_str()) {
+                ordered.push(conn.clone());
+            }
+        }
+        ordered
     }
 
     fn lacks_api_key(&self, connection_id: &str) -> bool {
@@ -285,8 +304,6 @@ impl ConnectionFormTemplate {
     }
 }
 
-/// The test result is the answer of a request, so the dialog opens outside the Settings
-/// screen.
 #[derive(Template)]
 #[template(
     source = r##"

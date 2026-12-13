@@ -216,9 +216,7 @@ async fn check_new_narration_and_options_are_announced_once(
     );
 }
 
-#[tokio::test]
-async fn run_announcements_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -231,5 +229,4 @@ async fn run_announcements_checks() {
             check_new_narration_and_options_are_announced_once,
         )
         .await;
-    runner.finish().await;
 }

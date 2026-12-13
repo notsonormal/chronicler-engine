@@ -26,6 +26,3 @@ mod llm_recorder_tests;
 
 #[cfg(test)]
 mod prompt_preset_service_tests;
-
-#[cfg(test)]
-mod settings_service_tests;

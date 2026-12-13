@@ -576,9 +576,7 @@ async fn check_a_refused_switch_or_an_invalid_new_game_from_the_games_tab_keeps_
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
 }
 
-#[tokio::test]
-async fn run_games_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -633,5 +631,4 @@ async fn run_games_checks() {
             check_a_refused_switch_or_an_invalid_new_game_from_the_games_tab_keeps_the_open_tab,
         )
         .await;
-    runner.finish().await;
 }

@@ -141,10 +141,12 @@ To place a new UI test, ask these questions in order.
 lower belongs there.
 
 **Stub-tier shape.** A tier-2 test is an `async fn check_*(page, stub)` that a
-`run_*` runner test passes to `StubRunner::run`. The runner shares one Chromium.
-Each check gets its own `StubServer` and page. The SCENARIO tag goes above the
-`check_*` function, and `scripts/validate_feature_spec.py` exempts `run_*`.
-Split a runner when it becomes the longest browser test by a wide margin.
+module's `run_checks` helper passes to `StubRunner::run`. Balanced `run_*`
+runner tests in `tests/browser/stub/runners.rs` call those helpers so each
+runner shares one Chromium across modules. Each check gets its own `StubServer`
+and page. The SCENARIO tag goes above the `check_*` function, and
+`scripts/validate_feature_spec.py` exempts `run_*`. Rebalance or split a runner
+when it becomes the longest browser test by a wide margin.
 
 **Check:** review-only.
 

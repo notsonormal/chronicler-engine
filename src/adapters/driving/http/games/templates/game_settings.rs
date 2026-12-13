@@ -279,15 +279,15 @@ pub enum GameSettingsFormKind {
             <div class="game-settings-pair">
                 <div class="form-group">
                     <label for="game-settings-system">System</label>
-                    <select id="game-settings-system" name="system_preset_id">{{ preset_options(fields.system_options) }}</select>
+                    <select id="game-settings-system" name="system_preset_id" data-mode-tagged>{{ preset_options(fields.system_options) }}</select>
                 </div>
                 <div class="form-group">
                     <label for="game-settings-quantifier">Quantifier</label>
-                    <select id="game-settings-quantifier" name="quantifier_preset_id">{{ preset_options(fields.quantifier_options) }}</select>
+                    <select id="game-settings-quantifier" name="quantifier_preset_id" data-mode-tagged>{{ preset_options(fields.quantifier_options) }}</select>
                 </div>
                 <div class="form-group">
                     <label for="game-settings-impersonate">Impersonate</label>
-                    <select id="game-settings-impersonate" name="impersonate_preset_id">{{ preset_options(fields.impersonate_options) }}</select>
+                    <select id="game-settings-impersonate" name="impersonate_preset_id" data-mode-tagged>{{ preset_options(fields.impersonate_options) }}</select>
                 </div>
                 <div class="form-group">
                     <label for="game-settings-options">Options</label>

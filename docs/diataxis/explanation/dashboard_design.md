@@ -18,7 +18,7 @@ The engine has one revision. The page asks `GET /changes`, and when the revision
 The costs:
 
 - A move of the revision loads the whole visible tab, also when no visible part shows the change. The morph keeps each unchanged node, so the player sees nothing.
-- The server reads the parts one after the other. A load shows at least the revision that it names, and one Game. A story log from before a Narration can show beside a status display from after it. This lasts until the next ask.
+- The server takes the revision, the active Game, and a snapshot of the busy state before it reads the parts one after the other. A load shows at least that revision, one Game, and one busy state across its parts. A story log from before a Narration can still show beside a visual sidebar or an options dock from after it. This lasts until the next ask.
 
 ### A request answers only its outcome
 

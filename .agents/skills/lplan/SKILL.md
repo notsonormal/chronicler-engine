@@ -51,7 +51,9 @@ Get ahead of any challenges you might run into while achieving the requested tas
 
 The intent of this skill is to not overwhelm the user with background info / alternative choices for every proposal, but to have this information available should they want to read it.
 
-In this project, pi renders a `<details><summary>…</summary>…</details>` block in your reply as a closed fold-out: one line with the summary, which the user clicks or opens with alt+o. The fold-outs extension in `.pi/extensions/fold-outs/` does this.
+Only use `<details><summary>…</summary>…</details>` fold-outs when your host announces fold-out support (in this project, `pi` injects a `## Fold-outs in replies` instruction via `.pi/extensions/fold-outs/`, rendering each `<details>` block as a closed one-line fold-out that opens on click or `alt+o`).
+
+#### When the host supports `<details>` fold-outs (`pi`)
 
 Write each proposal once, as plain text, and put its background section in a `<details>` block right after it. The summary is the background title. Markdown works in the body. Leave a blank line before and after each block:
 
@@ -76,3 +78,18 @@ Rules for the blocks:
 - Never add the `open` attribute. Background sections always start closed.
 - Do not put a `<details>` block inside another one. No other HTML renders.
 - Put the reply table of the first round after the last block, as normal Markdown.
+
+#### When the host does not support `<details>` fold-outs (e.g. Antigravity / `agy`)
+
+Never emit `<details>`, `<summary>`, or any other raw HTML tags. Instead, write each proposal once, followed immediately by its background section inline as a compact Markdown blockquote so it stays visually distinct from the proposal statement:
+
+```
+1. **Load the CSV in a background job.** The upload returns at once, and the job reports its progress.
+
+   > **Why not import during the request?** A 100,000-row import takes minutes, so the request would time out.
+   > Alternatives: **A.** Import during the request, and raise the timeout. **B.** Split the file in the browser and send it in batches.
+
+2. **…**
+```
+
+Keep each inline background section brief so the round stays easy to scan, and put the reply table of the first round after the last proposal as normal Markdown.

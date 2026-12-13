@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::application::errors::ApplicationError;
+use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::error::EngineError;
 use crate::application::games::active::ActiveGame;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
@@ -50,10 +50,10 @@ impl GameCatalogue {
         let storage = &self.storage;
         let world_with_map = storage
             .get_world(world_key)?
-            .ok_or_else(|| ApplicationError::validation("World not found"))?;
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::World(None)))?;
         let player = storage
             .get_persona(persona_key)?
-            .ok_or_else(|| ApplicationError::validation("Persona not found"))?;
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona))?;
         let existing_names: Vec<String> = storage
             .list_games()?
             .iter()
@@ -92,7 +92,7 @@ impl GameCatalogue {
     pub fn switch_game(&self, id: u64) -> Result<(), ApplicationError> {
         let mut pointer = self.active_game.lock();
         if self.storage.get_game(id)?.is_none() {
-            return Err(ApplicationError::validation("Game not found"));
+            return Err(ApplicationError::not_found(MissingRecord::Game));
         }
 
         pointer.set(GameId(id))?;
@@ -102,9 +102,7 @@ impl GameCatalogue {
     pub fn delete_game(&self, id: u64) -> Result<(), ApplicationError> {
         let pointer = self.active_game.lock();
         if pointer.get() == Some(GameId(id)) {
-            return Err(ApplicationError::validation(
-                "Cannot delete the active game",
-            ));
+            return Err(ApplicationError::invalid("Cannot delete the active game"));
         }
         self.game_writer.delete(GameId(id))?;
         Ok(())
@@ -196,7 +194,7 @@ impl GameCatalogue {
 
     fn required_display_name(text: &str) -> Result<DisplayName, ApplicationError> {
         DisplayName::parse(text)
-            .ok_or_else(|| ApplicationError::validation("The Display name cannot be empty"))
+            .ok_or_else(|| ApplicationError::invalid("The Display name cannot be empty"))
     }
 
     /// `base` is what the form started from: the Game settings of the World for a create,
@@ -218,10 +216,10 @@ impl GameCatalogue {
                 continue;
             }
             let preset = self.storage.get_preset(new_id)?.ok_or_else(|| {
-                ApplicationError::validation(format!("Preset not found: {new_id}"))
+                ApplicationError::not_found(MissingRecord::Preset(Some(new_id.to_string())))
             })?;
             if mode_tagged && !preset.allows(mode) {
-                return Err(ApplicationError::validation(format!(
+                return Err(ApplicationError::invalid(format!(
                     "Preset not allowed for {} mode: {}",
                     mode.as_str(),
                     preset.name
@@ -234,23 +232,23 @@ impl GameCatalogue {
     fn require_game(&self, id: u64) -> Result<Game, ApplicationError> {
         self.storage
             .get_game(id)?
-            .ok_or_else(|| ApplicationError::validation("Game not found"))
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Game))
     }
 
     pub fn reset(&self, current_id: GameId) -> Result<(), ApplicationError> {
         let storage = &self.storage;
         let game = storage
             .get_game(current_id.0)?
-            .ok_or_else(|| ApplicationError::validation("Game not found"))?;
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Game))?;
         let world_key = game.world_key.clone();
         let persona_key = game.persona_key.clone();
 
         let world_with_map = storage
             .get_world(&world_key)?
-            .ok_or_else(|| ApplicationError::validation("World not found"))?;
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::World(None)))?;
         let player = storage
             .get_persona(&persona_key)?
-            .ok_or_else(|| ApplicationError::validation("Persona not found"))?;
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona))?;
 
         // The fresh Game replaces the old one, so the old name counts as free.
         let existing_names: Vec<String> = storage

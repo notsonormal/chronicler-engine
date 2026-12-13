@@ -8,7 +8,7 @@ use axum::{
 
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::utils::current_game::CurrentGame;
-use crate::adapters::driving::http::utils::error::{AnswerPolicy, answer_for_error};
+use crate::adapters::driving::http::utils::error::answer_for_error;
 use crate::adapters::driving::http::utils::handler_helpers::{
     LastMessageForm, names_no_message, start_job,
 };
@@ -25,7 +25,7 @@ pub async fn reset_handler(
 ) -> Response<Body> {
     match state.game_catalogue.reset(game_id) {
         Ok(()) => ok(""),
-        Err(e) => answer_for_error(e, None, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e, None),
     }
 }
 

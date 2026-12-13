@@ -21,8 +21,7 @@ async fn select_state(page: &playwright_rs::Page) -> (String, bool) {
     .unwrap()
 }
 
-/// Reads through `GET /screen?parts=settings`, which counts as a load: a check reads the
-/// server value before it records the load count.
+/// Increments the `"settings"` load count; call before recording `loads("settings")`.
 async fn server_value_of_quantifier(page: &playwright_rs::Page) -> String {
     page.evaluate::<(), String>(
         r#"async () => {
@@ -68,8 +67,6 @@ async fn wait_for_a_settings_load_after(
     changes: &StubChangesHandle,
     loads_before: usize,
 ) {
-    // A load records the stamp even when it skipped a control in flight, so the page stamp
-    // catches up with the stub's.
     let loaded = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
         changes.loads("settings") > loads_before
             && page
@@ -257,9 +254,7 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
     }
 }
 
-#[tokio::test]
-async fn run_draft_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -284,5 +279,4 @@ async fn run_draft_checks() {
             check_no_part_of_any_tab_holds_a_draft_control,
         )
         .await;
-    runner.finish().await;
 }

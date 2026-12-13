@@ -26,4 +26,6 @@ Closed issues:
 
 On 2026-12-07 a host load investigation found that browser test runs were never measured when issue 54 moved test runs out of the slot. The container sat at its 8 GiB cap, and the owner proposed a separate browser slot, which became issue 68: [Host load investigation, 2026-12-07](../host-load-2026-12-07.md).
 
+On 2026-12-13 at `chronicler-engine@1ba2812b`, the [integration and browser test review](../test-suite-review-2026-12-13.md) measured full-gate runs at 373–376 s (up from 268–283 s on 2026-12-06): `browser` took 200–228 s (49 Chromium launches: 18 Tier-3 at 5.7 s avg + 31 Tier-2 runners at 2.66 s launch overhead + 236 checks at 1.75 s avg), `integration` took 21–30 s uncontended (78 s alongside concurrent Chromium; 191 s cold compile), and `py-tests` took 31.5–69.0 s. It also found that `build.py` compiled all 9 test binaries on single-tier `integration` / `browser` runs and released the `build` slot between `clippy` and `guardrails`. On 2026-12-13 the owner charted the build-included map [Lean and fast integration and browser tests](../../wayfinder-maps/test-suite-lean/map.md) to act on these findings (absorbing issues 20 and 49; leaving issue 37 separate).
+
 Related: [retro-issue-bucket ticket 129](../../wayfinder-maps/retro-issue-bucket/issues/129-build-slot-has-no-order.md), the build slot had no order (resolved by issue 55).

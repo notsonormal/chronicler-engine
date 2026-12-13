@@ -6,9 +6,7 @@ use playwright_rs::{EmulateMediaOptions, ForcedColors, Page, Viewport};
 use super::support::StubRunner;
 use super::*;
 
-#[tokio::test]
-async fn run_layout() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(StubActionOutcome::Pending, check_story_log_scrollable)
         .await;
@@ -134,7 +132,6 @@ async fn run_layout() {
             check_the_display_name_placeholder_takes_the_placeholder_colour,
         )
         .await;
-    runner.finish().await;
 }
 
 /// The measure keeps the eye returning to the left of the column.
@@ -192,8 +189,6 @@ async fn check_the_story_text_and_the_world_description_keep_one_reading_measure
     );
 }
 
-/// The browser draws its own placeholder in a colour under 4.5:1, so every
-/// placeholder takes the token that clears it.
 async fn check_the_display_name_placeholder_takes_the_placeholder_colour(
     page: Page,
     _stub: StubServer,
@@ -601,8 +596,6 @@ async fn check_root_design_tokens(page: Page, _stub: StubServer) {
     );
 }
 
-/// The forced-colors rule in `assets/styles.css` restores the focus ring that
-/// the field's `outline: none` reset removes.
 async fn check_forced_colors_focus_ring(page: Page, _stub: StubServer) {
     page.emulate_media(Some(
         EmulateMediaOptions::builder()
@@ -646,7 +639,6 @@ async fn check_forced_colors_focus_ring(page: Page, _stub: StubServer) {
     );
 }
 
-/// A silently hidden tail reads as the end of the sentence.
 async fn check_a_long_status_sentence_clamps_with_a_visible_cut(page: Page, _stub: StubServer) {
     let (
         line_clamp,
@@ -791,8 +783,6 @@ async fn check_action_area_makes_room_for_the_inline_error(page: Page, _stub: St
     );
 }
 
-/// Delete and Retrigger come and go with the last entry, so Edit stays at the
-/// edge, where a new entry cannot move it.
 async fn check_every_edit_button_sits_at_the_right_edge_of_its_entry(
     page: Page,
     _stub: StubServer,
@@ -1079,8 +1069,6 @@ async fn check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_ope
                 dialog.scrollTop = Math.round((dialog.scrollHeight - dialog.clientHeight) / 2);
                 const stuck = row.getBoundingClientRect();
                 const stuckSave = save.getBoundingClientRect();
-                // The row must hide everything that scrolls under it, the padding of the dialog
-                // included: a form control that showed there would read as one of the actions.
                 const shows = [];
                 for (let y = stuckSave.bottom + 2; y < box.bottom - 1; y += 3) {
                     for (const x of [stuck.left + 4, (stuck.left + stuck.right) / 2, stuck.right - 4]) {

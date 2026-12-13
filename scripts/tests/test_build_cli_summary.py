@@ -1,10 +1,4 @@
-"""Unit tests for how build.py reads a finished step, and for its epilogue and log stamp.
-
-The step tests run ``_run_step`` against a fake ``subprocess.run`` that answers with output
-recorded from cargo and nextest (``fixtures/build_output/``).
-
-Run via ``python -m unittest discover scripts/tests`` or via ``build.py``.
-"""
+"""Unit tests for how build.py reads a finished step, and for its epilogue and log stamp."""
 
 from __future__ import annotations
 
@@ -21,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build  # noqa: E402
 from build_cli_support import (  # noqa: E402
+    default_compile_nice_prefix,
     fake_subprocess,
     fixture,
     junit_path,
@@ -197,6 +192,7 @@ class RunStepReadsOutputTests(unittest.TestCase):
 
     def test_cargo_runs_with_split_streams_and_other_commands_with_merged_ones(self):
         calls = []
+        nice_prefix = default_compile_nice_prefix(self)
         with mock.patch.object(
             build.subprocess,
             "run",
@@ -206,7 +202,7 @@ class RunStepReadsOutputTests(unittest.TestCase):
         ):
             build._run_command("cargo check", {})
             build._run_command("python x.py", {})
-        self.assertEqual(calls[0], ("cargo check --message-format json", build.subprocess.PIPE))
+        self.assertEqual(calls[0], (f"{nice_prefix}cargo check --message-format json", build.subprocess.PIPE))
         self.assertEqual(calls[1], ("python x.py", build.subprocess.STDOUT))
 
     def test_a_failed_plain_step_keeps_its_last_three_lines(self):
@@ -464,3 +460,82 @@ class ExitCodeTests(unittest.TestCase):
             build.StepResult("pattern", counts=counts),
         ]
         self.assertEqual(build._tier_sizes(results), {"integration": 1572})
+
+
+class CompileNiceTests(unittest.TestCase):
+    def setUp(self):
+        default_compile_nice_prefix(self)
+
+    def test_pure_compile_commands_get_default_nice_on_posix(self):
+        compile_cmds = (
+            "cargo check --all-targets",
+            "cargo clippy --all-targets -- -D warnings",
+            "cargo build --bin chronicler_engine",
+            "cargo nextest list --cargo-message-format json --list-type binaries-only --test http",
+        )
+        with mock.patch.object(build.os, "name", "posix"), mock.patch.object(
+            build.shutil, "which", return_value="/usr/bin/nice"
+        ):
+            for cmd in compile_cmds:
+                with self.subTest(cmd=cmd):
+                    self.assertEqual(build._with_compile_nice(cmd), f"nice -n 10 {cmd}")
+
+    def test_non_compile_commands_stay_unprefixed(self):
+        other_cmds = (
+            "cargo nextest run --binaries-metadata m.json --test http",
+            "cargo llvm-cov nextest --no-report",
+            "cargo nextest list --binaries-metadata m.json --message-format json",
+            "cargo fmt --check -- -l",
+            "python scripts/validate_docs.py",
+        )
+        with mock.patch.object(build.os, "name", "posix"), mock.patch.object(
+            build.shutil, "which", return_value="/usr/bin/nice"
+        ):
+            for cmd in other_cmds:
+                with self.subTest(cmd=cmd):
+                    self.assertEqual(build._with_compile_nice(cmd), cmd)
+
+    def test_env_override_and_edge_cases(self):
+        cases = (
+            ("0", "cargo check"),
+            ("15", "nice -n 15 cargo check"),
+            ("99", "nice -n 19 cargo check"),
+            ("-5", "nice -n 10 cargo check"),
+            ("abc", "nice -n 10 cargo check"),
+            ("", "nice -n 10 cargo check"),
+        )
+        with mock.patch.object(build.os, "name", "posix"), mock.patch.object(
+            build.shutil, "which", return_value="/usr/bin/nice"
+        ):
+            for env_val, expected in cases:
+                with self.subTest(env_val=env_val):
+                    os.environ[build.COMPILE_NICE_ENV] = env_val
+                    self.assertEqual(build._with_compile_nice("cargo check"), expected)
+
+    def test_non_posix_and_missing_nice_fail_open(self):
+        with mock.patch.object(build.os, "name", "nt"), mock.patch.object(
+            build.shutil, "which", return_value="/usr/bin/nice"
+        ):
+            self.assertEqual(build._with_compile_nice("cargo check"), "cargo check")
+        with mock.patch.object(build.os, "name", "posix"), mock.patch.object(
+            build.shutil, "which", return_value=None
+        ):
+            self.assertEqual(build._with_compile_nice("cargo check"), "cargo check")
+
+    def test_run_command_echoes_and_executes_niced_compile(self):
+        printed = []
+        calls = []
+        with (
+            mock.patch.object(build.os, "name", "posix"),
+            mock.patch.object(build.shutil, "which", return_value="/usr/bin/nice"),
+            mock.patch.object(build, "both_print", side_effect=printed.append),
+            mock.patch.object(
+                build.subprocess,
+                "run",
+                side_effect=lambda cmd, **kw: calls.append(cmd) or mock.Mock(returncode=0, stdout="", stderr=""),
+            ),
+        ):
+            build._run_command("cargo check --all-targets", {})
+        expected = "nice -n 10 cargo check --message-format json --all-targets"
+        self.assertEqual(printed, [f"$ {expected}"])
+        self.assertEqual(calls, [expected])

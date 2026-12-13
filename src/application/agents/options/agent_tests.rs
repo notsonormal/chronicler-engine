@@ -206,8 +206,8 @@ fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
         errors,
         vec![
             Some(
-                "LLM Error: unexpected response format (expected options as `<suggestion>` tags, \
-                 a numbered list or `Suggestion N:` lines): the answer has none of these shapes"
+                "LLM Error: Failed to parse LLM response as options as `<suggestion>` tags, \
+                 a numbered list or `Suggestion N:` lines: the answer has none of these shapes"
             ),
             None,
         ]

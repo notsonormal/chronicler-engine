@@ -18,3 +18,9 @@ Should `comment_finder.py` distinguish real Python docstrings from ordinary trip
 
 - **A (recommended):** Parse Python files with `ast` (for real docstrings only: first statement of module, class, or function) alongside `tokenize` for `#` comments, with a unit test covering a triple-quoted SQL literal inside a call.
 - **B:** Leave `comment_finder.py` as-is and rely on the comment fixer to skip non-docstring triple-quoted strings.
+
+## Additional evidence (2026-12-13, session `01a26f72`, comment fixer `01a26fa1-8d69`)
+
+- **known** `.agents/skills/chronicler-comment-fixer/scripts/comment_finder.py:324-329` scans `.py` files with `line.strip().startswith(("#", '"""', "'''"))`.
+- **known** That prefix scan missed a trailing inline `#` comment on `scripts/remove_worktrees.py:345` (`live = LiveUse.read()  # one snapshot per tree, as the module docstring promises`, a task/docstring reference); the fixer found it only by reading the full file, outside the finder's 27-comment count.
+- **known** It also reported the opening `"""` (line 1) and closing `"""` (line 59) of the module docstring as two separate matches while skipping all 57 interior lines. Option A (`ast` + `tokenize`) fixes all three Python scanner defects at once.

@@ -38,10 +38,11 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 ## Decisions so far
 
 - [Give the stored Swipe state its own shape](issues/13-task-a-storage-shape-for-the-swipe-state.md) (U20) — moved on 2026-12-05 (owner) to [Characters and Personas in the dashboard](../character-and-persona-editor/map.md), which decides the stored shape before it builds an editor of Characters.
+- [Read the busy state once for each screen load](issues/11-task-one-busy-read-for-each-screen-load.md) (U25) and the class and words of a failure answer (U10) — resolved on 2026-12-13 via [simplify ticket 14](../../_closed/simplify/issues/14-task-single-screen-busy-read-and-error-answers.md) (`be062578`).
 
 ## Not yet specified
 
-- **The tasks of the findings that another effort may own.** These findings have no ticket here yet: the Game rules that read the clock and the hash order (U1, the fix), the Agents that disappear at boot (U2), the seed loop that stops on one bad file (U3), a failed read that renders as a success (U8), the class and words of a failure answer (U10), the edit rules in the HTTP handlers (U11), the rules of a Message left to the callers of `Tx` (U12), and the kind of a Message stored three times (U13). Also the check-or-send rule of an Input (U19). Each one graduates when its ownership is decided (see Notes). Some may leave this map.
+- **The tasks of the findings that another effort may own.** These findings have no ticket here yet: the Game rules that read the clock and the hash order (U1, the fix), the Agents that disappear at boot (U2), the seed loop that stops on one bad file (U3), a failed read that renders as a success (U8), the edit rules in the HTTP handlers (U11), the rules of a Message left to the callers of `Tx` (U12), and the kind of a Message stored three times (U13). Also the check-or-send rule of an Input (U19). Each one graduates when its ownership is decided (see Notes). Some may leave this map.
 - **The tasks that the grilling tickets graduate.** Ticket 01 graduates the tasks of U16 and U9 (its U6 answer feeds [ticket 06](issues/06-task-judge-an-empty-answer-once.md)). Ticket 03 graduates a task for each decision that it reopens (U5, U7, U26).
 - **How far the model call ticket goes.** The answer of ticket 02 decides whether [ticket 05](issues/05-task-one-call-plan-for-each-model-call.md) stops at one plan for each call, or hands its provider to one set of inputs for each generation.
 

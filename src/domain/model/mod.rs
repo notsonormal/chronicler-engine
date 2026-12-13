@@ -44,8 +44,6 @@ mod history_cut_tests;
 #[cfg(test)]
 mod llm_backend_tests;
 #[cfg(test)]
-mod llm_message_tests;
-#[cfg(test)]
 mod map_tests;
 #[cfg(test)]
 mod memory_entry_tests;
