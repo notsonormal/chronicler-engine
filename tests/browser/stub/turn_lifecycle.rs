@@ -303,6 +303,48 @@ async fn check_an_empty_send_reads_continue(page: playwright_rs::Page, _stub: St
     );
 }
 
+/// Makes `game` the active Game, as another tab would, and loads the screen.
+async fn switch_to_game(page: &playwright_rs::Page, game: u64) {
+    page.evaluate::<String, ()>(
+        "(url) => fetch(url, { method: 'POST' }).then(() => {})",
+        Some(&format!("/games/{game}/switch")),
+    )
+    .await
+    .expect("the stub switches the Game");
+    load_screen_now(page).await;
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.93
+async fn check_a_switch_to_another_game_keeps_the_action_of_its_game(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    switch_to_game(&page, 1).await;
+    send_action(&page, "look at the door").await;
+    wait_for_pending_row(&page, "the Job of the Action runs").await;
+    wait_for_command_input(&page, "", "the send cleared the Action input").await;
+
+    stub.status_handle().set(StubStatus::Error(
+        GenerationFailureKind::Other,
+        "narration failed".to_string(),
+    ));
+    switch_to_game(&page, 2).await;
+    load_screen_now(&page).await;
+    assert_eq!(
+        read_command_input(&page).await,
+        "",
+        "the screen of Game 2 shows a failure line, but the Action belongs to Game 1"
+    );
+
+    switch_to_game(&page, 1).await;
+    wait_for_command_input(
+        &page,
+        "look at the door",
+        "the failed turn of Game 1 stored nothing, so its Action goes back on its screen",
+    )
+    .await;
+}
+
 #[tokio::test]
 async fn run_turn_lifecycle_checks() {
     let mut runner = StubRunner::launch().await;
@@ -340,6 +382,12 @@ async fn run_turn_lifecycle_checks() {
         .run(
             StubActionOutcome::Pending,
             check_an_empty_send_reads_continue,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_switch_to_another_game_keeps_the_action_of_its_game,
         )
         .await;
     runner.finish().await;

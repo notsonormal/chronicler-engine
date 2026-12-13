@@ -194,6 +194,11 @@ function storyLogShowsMemoryLine(log) {
   return !!log.querySelector(".story-memory-line");
 }
 
+// The pending row of a running Job is no `.log-entry`, like the story memory line.
+function storyLogShowsPendingTurn(log) {
+  return !!log.querySelector("#pending-turn");
+}
+
 function storyLogCanScroll(log) {
   return log.scrollHeight > log.clientHeight;
 }
@@ -263,6 +268,7 @@ document.addEventListener("screen:beforemorph", function (evt) {
     atBottom: storyLogIsAtBottom(log),
     entries: storyLogEntryCount(log),
     memoryLine: storyLogShowsMemoryLine(log),
+    pendingTurn: storyLogShowsPendingTurn(log),
   };
 });
 
@@ -274,7 +280,8 @@ document.addEventListener("screen:loaded", function (evt) {
   if (editState !== null) return;
   const addsEntry = storyLogEntryCount(log) > start.entries;
   const addsMemoryLine = !start.memoryLine && storyLogShowsMemoryLine(log);
-  if (start.atBottom && (addsEntry || addsMemoryLine)) {
+  const addsPendingTurn = !start.pendingTurn && storyLogShowsPendingTurn(log);
+  if (start.atBottom && (addsEntry || addsMemoryLine || addsPendingTurn)) {
     followStoryLogBottom(log);
     return;
   }

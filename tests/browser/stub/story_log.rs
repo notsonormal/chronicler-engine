@@ -411,9 +411,11 @@ async fn check_first_load_swap_lands_at_the_logs_bottom(
     );
 }
 
-const STORY_MEMORY_LINE_PROBE: &str = r#"(() => {
+/// A row at the end of the story log that is no `.log-entry`: the story memory line or
+/// the pending row.
+const END_ROW_PROBE: &str = r#"((selector) => {
     const log = document.getElementById('story-log');
-    const line = log.querySelector('.story-memory-line');
+    const line = log.querySelector(selector);
     const entries = log.querySelectorAll('.log-entry');
     const newest = entries[entries.length - 1];
     const view = log.getBoundingClientRect();
@@ -426,10 +428,10 @@ const STORY_MEMORY_LINE_PROBE: &str = r#"(() => {
         bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
         entries: entries.length,
     };
-})()"#;
+})"#;
 
 #[derive(serde::Deserialize)]
-struct StoryMemoryLine {
+struct EndRow {
     present: bool,
     last: bool,
     #[serde(rename = "belowNewest")]
@@ -441,10 +443,14 @@ struct StoryMemoryLine {
     entries: f64,
 }
 
-async fn read_story_memory_line(page: &playwright_rs::Page) -> StoryMemoryLine {
-    page.evaluate::<(), StoryMemoryLine>(STORY_MEMORY_LINE_PROBE, None)
+async fn read_end_row(page: &playwright_rs::Page, selector: &str) -> EndRow {
+    page.evaluate::<String, EndRow>(END_ROW_PROBE, Some(&selector.to_string()))
         .await
         .unwrap()
+}
+
+async fn read_story_memory_line(page: &playwright_rs::Page) -> EndRow {
+    read_end_row(page, ".story-memory-line").await
 }
 
 // The line arrives in a load that adds no entry, after the Narration it stands under,
@@ -506,6 +512,60 @@ async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
         before.entries,
         "the log keeps the entries it showed before"
     );
+}
+
+// The pending row arrives in the load that shows the accepted send, and it adds no
+// entry, so the follow of a new entry alone would leave it below the fold.
+// [docs/specs/browser_story_log.md] SCENARIO: 30.35
+async fn check_load_that_adds_the_pending_row_follows_the_bottom(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    scroll_story_log_to_bottom(&page).await;
+    let before = read_story_log_scroll(&page).await;
+    assert!(
+        before.overflows,
+        "the canned log must overflow its container for the follow check"
+    );
+    assert!(
+        before.bottom_gap <= 8.0,
+        "the test must start with the log at its bottom, gap {} px",
+        before.bottom_gap
+    );
+
+    fill_command_input(&page, "look at the door").await;
+    page.locator("#submit-btn").await.click(None).await.unwrap();
+    let followed = wait_for_condition_async(
+        Duration::from_secs(8),
+        Duration::from_millis(25),
+        || async {
+            let row = read_end_row(&page, "#pending-turn").await;
+            row.present && row.bottom_gap <= 8.0
+        },
+    )
+    .await;
+    let shown = read_end_row(&page, "#pending-turn").await;
+    assert!(
+        followed,
+        "the load must show the pending row with the log at its bottom, present {} gap {} px",
+        shown.present, shown.bottom_gap
+    );
+    assert!(
+        shown.last,
+        "the pending row is the last element of the story log"
+    );
+    assert!(
+        shown.below_newest,
+        "the pending row stands below the newest entry"
+    );
+    assert!(shown.in_view, "the pending row is in view");
+    assert_eq!(
+        shown.entries, before.entries,
+        "the pending row adds no entry to the log"
+    );
+
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
 }
 
 const AUTHOR_IMAGES_PROBE: &str = r#"(() => {
@@ -1228,6 +1288,12 @@ async fn run_story_log_checks() {
         .run(
             StubActionOutcome::Pending,
             check_load_that_adds_the_story_memory_line_follows_the_bottom,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_load_that_adds_the_pending_row_follows_the_bottom,
         )
         .await;
     runner

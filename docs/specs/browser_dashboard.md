@@ -970,3 +970,16 @@ When the player empties the input
 Then #submit-btn reads "Continue"
 ```
 
+#### Scenario 16.93: A switch to another Game keeps the unsaved Action of its own Game
+
+The page keeps the unsaved Action of each Game apart, so a switch neither drops it nor gives it back on the wrong Game.
+
+```gherkin
+Given the player sent "look at the door" in Game 1 and its Job runs
+When the Job fails before its text save
+And the screen shows Game 2 with a failure line
+Then the Action input stays empty
+When the screen shows Game 1 again
+Then the Action input holds "look at the door"
+```
+

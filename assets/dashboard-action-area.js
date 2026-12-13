@@ -29,11 +29,12 @@ function endPending() {
   giveBackAnUnsavedAction();
 }
 
-// The Action of the last accepted send, with the last entry of the story log at the
-// send. The engine saves a typed Action with its Narration, so a Job that fails or
-// stops before that save stores nothing, and the Action goes back into the input.
-let unsavedAction = null;
-let stopAccepted = false;
+// The Action of the last accepted send of each Game, with the last entry of its story
+// log at the send. The engine saves a typed Action with its Narration, so a Job that
+// fails or stops before that save stores nothing, and the Action goes back into the
+// input. The key is the Game the request named, so a switch to another Game neither
+// drops a running Game's Action nor gives it back on the wrong Game.
+const unsavedActions = new Map();
 
 function lastStoryEntryId() {
   const log = document.getElementById("story-log");
@@ -42,29 +43,39 @@ function lastStoryEntryId() {
   return entries.length === 0 ? null : entries[entries.length - 1].dataset.id;
 }
 
-function rememberUnsavedAction(text) {
-  unsavedAction = { text: text, lastEntryId: lastStoryEntryId() };
-  stopAccepted = false;
+function gameOfRequest(event) {
+  const headers = event.detail.requestConfig && event.detail.requestConfig.headers;
+  return (headers && headers[GAME_HEADER]) || screenRoot.dataset.game || "";
+}
+
+// The last entry is read from the screen, so a send whose draft names a Game that the
+// screen no longer shows is not remembered: the page cannot tell later whether its
+// story gained an entry.
+function rememberUnsavedAction(event, text) {
+  const game = gameOfRequest(event);
+  if (game !== (screenRoot.dataset.game || "")) return;
+  unsavedActions.set(game, { text: text, lastEntryId: lastStoryEntryId(), stopped: false });
 }
 
 function onStopAfterRequest(event) {
-  if (requestAnswer(event).outcome === "done") stopAccepted = true;
+  if (requestAnswer(event).outcome !== "done") return;
+  const action = unsavedActions.get(gameOfRequest(event));
+  if (action) action.stopped = true;
 }
 
-// The Job is over once the screen shows no Job and no pending row. Only a failure or a
-// stop gives the Action back, and only when the story gained no entry: a stop after the
-// text save keeps the saved Action, and `/options` saves no Message when it succeeds.
-// New text that the player typed during the Job stays.
+// The Job is over once the screen of its Game shows no Job and no pending row. Only a
+// failure or a stop gives the Action back, and only when the story gained no entry: a
+// stop after the text save keeps the saved Action, and `/options` saves no Message when
+// it succeeds. New text that the player typed during the Job stays.
 function giveBackAnUnsavedAction() {
-  if (!unsavedAction || sendPending || statusIsGenerating() || statusIsAutoplay()) return;
+  const game = screenRoot.dataset.game || "";
+  const action = unsavedActions.get(game);
+  if (!action || sendPending || statusIsGenerating() || statusIsAutoplay()) return;
   if (!document.getElementById("story-log") || document.getElementById("pending-turn")) {
     return;
   }
-  const action = unsavedAction;
-  const stopped = stopAccepted;
-  unsavedAction = null;
-  stopAccepted = false;
-  if (!stopped && !statusShows("failed")) return;
+  unsavedActions.delete(game);
+  if (!action.stopped && !statusShows("failed")) return;
   if (lastStoryEntryId() !== action.lastEntryId) return;
   const input = commandInput();
   if (!input || input.value !== "") return;
@@ -320,7 +331,7 @@ function onCommandAfterRequest(event) {
   if (answer.outcome === "refused") retakeDraftGameWhenScreenShows(answer.stamp);
   if (answer.outcome === "done" && !previewIsOpen()) {
     const sentText = event.detail.requestConfig.parameters.command;
-    rememberUnsavedAction(sentText);
+    rememberUnsavedAction(event, sentText);
     clearCommandInputAfterScreenShows(answer.stamp, sentText);
     beginPendingUntilScreenShows(answer.stamp);
   }
@@ -340,7 +351,7 @@ function onPreviewSendAfterRequest(event) {
   const answer = requestAnswer(event);
   if (answer.outcome === "refused") retakeDraftGameWhenScreenShows(answer.stamp);
   if (answer.outcome !== "done") return;
-  rememberUnsavedAction(previewSentText);
+  rememberUnsavedAction(event, previewSentText);
   clearCommandInputAfterScreenShows(answer.stamp, previewSentText);
   beginPendingUntilScreenShows(answer.stamp);
   closeActionPreview();

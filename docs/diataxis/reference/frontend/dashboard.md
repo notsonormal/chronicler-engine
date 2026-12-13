@@ -62,6 +62,8 @@ The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Ga
 
 The engine saves a typed Action with its Narration, so a Job that fails or stops before that save stores nothing. The action area then puts the Action back into the Action input, unless the player typed new text during the Job. It knows the Job is over when the screen shows no Job and no pending row. It gives the Action back only when the status display shows a failure line or the engine accepted the Stop of this page. The story log must also have gained no entry since the send.
 
+The page keeps the unsaved Action of each Game apart, keyed by the Game that the send named. So a switch neither drops it nor gives it back on another Game.
+
 While an Autoplay run holds the Game, the Game is view-only. The controls that change the story and the Game's settings are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
 
 While a running Job has not saved its text, the pending row `#pending-turn` shows after the newest story-log entry. The server renders it from the busy state, with the typed Action and a neutral placeholder, and the saved Messages replace it whole.
