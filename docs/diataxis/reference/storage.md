@@ -63,6 +63,12 @@ Settings occupy a singleton row in the `settings` table — the engine's only se
 
 A statement that SQLite refuses gives `EngineError::Database`. Its `context` names the storage operation that failed, and its `source` holds the rusqlite error. A rusqlite error becomes `EngineError` only through `db_context`, so every storage site names its context. A Message row with no Swipe row is a load error.
 
+## Schema Versions
+
+`PRAGMA user_version` holds the schema version of a database. The base schema, `schema.sql`, creates a new database at the base version. Each migration step after it adds one version. Opening a database runs each step that is newer than its version, in one transaction.
+
+A database below the base version cannot open. The engine stops with an error that names both versions.
+
 ## Tables
 
 The tables form three logical clusters:

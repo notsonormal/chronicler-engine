@@ -82,8 +82,8 @@ observe the SQLite file that it opens. This is the only tier that reaches the
 CLI startup path.
 
 `run` opens the database that `Args.db` names. Give each test
-its own temporary folder (`args_with_own_db`). A shared file makes migrations
-re-apply `ALTER TABLE` statements ("duplicate column name"), and WAL files from
+its own temporary folder (`args_with_own_db`). A shared file makes two runs create
+the base schema at once ("table already exists"), and WAL files from
 concurrent runs give a transient "disk I/O error".
 
 **Exemplar.** `tests/bootstrap/run_branches.rs`.

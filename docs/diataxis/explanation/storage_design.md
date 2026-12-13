@@ -15,6 +15,10 @@ Every save of data passes the one wrapper that dispatches a `Storage` method, or
 
 The numbers are counters, not dates, so they do not depend on the system clock. The application layer holds no counter port, because the storage adapter may not depend on the application layer.
 
+## One base schema and few migration steps
+
+An engine update can discard the saved Games, so an upgrade path from each old version earns nothing. The migration steps therefore fold into the base schema from time to time. A new database then runs one script, and the reader sees the whole schema in one file. A database older than the base version gets an error and not a half-built schema.
+
 ## The database as the sole source of truth at runtime
 
 The engine reads seed JSON files once, at boot, and reads only the database after that. A runtime card carries no file pointer, so runtime code has no path back to the files. Code that reads a JSON file at runtime has crossed the bootstrap boundary.
