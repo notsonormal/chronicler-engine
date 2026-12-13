@@ -2,6 +2,7 @@
 
 pub mod browser;
 pub mod convergence;
+pub mod fake_model;
 pub mod html;
 pub mod htmx_settle;
 pub mod screen;
@@ -15,6 +16,8 @@ pub mod wait;
 pub use browser::*;
 #[allow(unused_imports)]
 pub use convergence::*;
+#[allow(unused_imports)]
+pub use fake_model::*;
 #[allow(unused_imports)]
 pub use html::*;
 #[allow(unused_imports)]

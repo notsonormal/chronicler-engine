@@ -40,7 +40,7 @@ pub const PARTS: [Part; 14] = [
         closed: false,
     },
     Part {
-        selector: ".rewrite-panel-host",
+        selector: ".rewrite-part",
         name: "rewrite-panel",
         section: "game",
         closed: true,

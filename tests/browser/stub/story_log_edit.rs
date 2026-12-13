@@ -493,7 +493,7 @@ const CLICK_RETRY_AND_COUNT: &str = r#"(() => {
         });
     }
     const before = window.__retries;
-    const retry = document.querySelector('.log-entry.narration .swipe-controls .swipe-btn:last-child');
+    const retry = document.querySelector('.log-entry.narration .swipe-controls .swipe-btn[title="Retry"]');
     retry.click();
     return window.__retries - before;
 })()"#;

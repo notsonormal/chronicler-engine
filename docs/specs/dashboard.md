@@ -269,3 +269,19 @@ Given a Game whose Job is at its narrator call
 When the client requests GET /screen?parts=story-log
 Then the story log holds no .story-memory-line
 ```
+
+#### Scenario 39.20: While a Draft Job runs, Autoplay renders disabled beside Stop
+
+```gherkin
+Given a Game whose Draft Job is at its narrator call
+When the client requests GET /screen?parts=send-control,autoplay-controls
+Then #submit-btn carries the disabled attribute and the label "Generating…"
+And #autoplay-btn carries the disabled attribute
+And the autoplay answer holds #stop-btn without data-autoplay
+
+When the Draft Job ends
+And the client requests GET /screen?parts=send-control,autoplay-controls
+Then #submit-btn does not carry the disabled attribute and has the label "Send"
+And #autoplay-btn does not carry the disabled attribute
+And the autoplay answer holds no #stop-btn
+```

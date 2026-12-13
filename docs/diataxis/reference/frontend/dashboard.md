@@ -17,7 +17,7 @@ Six statements hold for every part and every request:
 2. **The page shows one screen, loaded in one request.** Any change moves the revision, and the visible screen loads. No request targets a part element, and no answer writes out of band.
 3. **A screen load keeps what it does not change.** The page morphs each part into place. A kept node keeps its focus, selection, scroll position and view state. A load skips an element that holds unsaved input.
 4. **A load never writes into a draft.** A form that waits for a Save is in the edit dialog, outside every part. The one draft in a part is the story-log message in edit, which a load skips.
-5. **The server renders data and control states. The browser owns view state.** No script writes `disabled`, with one exception. The Save of the open Game settings form follows the run state of its Game, because the edit dialog is outside every part.
+5. **The server renders data and control states. The browser owns view state.** No script writes `disabled`, with one exception. The Save of the open Game settings form follows its Game's run state, because the edit dialog sits outside every part. The Rewrite request form sits outside its part too. A script sets `aria-disabled` and `readOnly` on its controls while the panel reports busy.
 6. **A list sends short rows.** The full item loads when the player opens it. A list with no natural limit has pages.
 
 Every request ends in one of five outcomes. The status chooses the outcome:
@@ -30,18 +30,19 @@ Every request ends in one of five outcomes. The status chooses the outcome:
 
 Every `POST` answer carries `X-Revision`, the stamp `<server>:<revision>` of the engine after the request. A confirmation shows only when the screen shows that stamp. When the engine refuses, it takes nothing and writes nothing. The first line of a failed answer is the summary of its report.
 
-A request names what its control showed. Delete, Retry, Retrigger, a swipe switch and the four Rewrite routes name the Message that their page rendered them on. Every request that is not a read names a Game in `X-Chronicler-Game`. A draft names the Game that it was written for. The engine refuses a request for a Game that is not active, or for a Message that is not the last one.
+A request names what its control showed. Delete, Retry, Retrigger and a swipe switch name the Message that their page rendered them on. The four Rewrite routes name the Message of the open panel. Every request that is not a read names a Game in `X-Chronicler-Game`. A draft names the Game that it was written for. The engine refuses a request for a Game that is not active, or for a Message that is not the last one.
 
 The shell owns only client state:
 
 - the active tab, the active Settings sub-tab and the page of the saved Games, which `sessionStorage` keeps for a reload
-- the open state of an error popover or a Details disclosure, which a load keeps
+- the open state of an error popover, a Details disclosure or a Draft's Show changes toggle, which a load keeps
 - the stamp and the Game of the screen that the page shows
 - the report that the notice place shows, and its source
 - the control that opened the edit dialog
 - the action-area state, and the action area's own status element `#action-status`
 - the Unreachable health state
 - the slash palette
+- the Message of the open Rewrite panel
 
 ## Parts of the Game Tab
 
@@ -51,15 +52,17 @@ The screen table below lists the parts of the Game tab. The action area holds th
 
 - **Story log**: the story window of the Game, its newest Messages in order.
 - **Visual sidebar**: the image of the current room and the portraits of the Characters in it.
-- **Rewrite panel**: the Rewrite chat of an open Message.
+- **Rewrite panel**: the Rewrite chat of one Message, beside the story log.
 - **Options dock**: the Options that the player can pick from, or the Options failure of the Game.
 - **Action area**: the Action input, the send control, the cycle budget, the autoplay controls, the text-check preview, and the status display.
 
 The action area is in one of five states: **Idle**, **Checking**, **Generating**, **Autoplay**, and **Preview**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and writes nothing into it.
 
-The send control holds Send. The autoplay controls hold Autoplay and Stop. While an Autoplay run holds the Game, the action area is in the Autoplay state. Stop then shows in place of the Action input, Send and the Autoplay form.
+The send control holds Send. The autoplay controls hold Autoplay and Stop. Stop shows while an Autoplay run or a Draft Job holds the Game. While an Autoplay run holds the Game, the action area is in the Autoplay state. Only then does Stop show in place of the Action input, Send and the Autoplay form.
 
 While an Autoplay run holds the Game, the Game is view-only. The controls that change the story and the Game's settings are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
+
+The Rewrite panel `#rewrite-panel` takes the place of the visual sidebar. The shell holds the panel frame: the close control, the refusal slot `.rewrite-refusal` and the request form. The `rewrite-panel` part renders the current text and the Rewrite chat while the panel is open.
 
 During a story memory write, the status display names its step, and the story memory line shows under the newest story-log entry.
 
@@ -83,7 +86,9 @@ The edit dialog is one modal dialog of the shell, outside every part. It holds e
 
 ## Failures and Health
 
-A failure shows where its scope is. An invalid answer to a form with typed input shows in the slot of that form. Every other report shows in the notice place `#notice` under the header, on every tab. A generation failure shows in the status display. A failure that affects the whole engine shows in the failure banner. A request that gets no answer shows the Unreachable banner, which is the failure banner in the Unreachable state.
+A failure shows where its scope is. An invalid answer to a form with typed input shows in the slot of that form. A failed answer to a control of the Rewrite panel shows in `.rewrite-refusal`. Every other report shows in the notice place `#notice` under the header, on every tab.
+
+A generation failure shows in the status display. A failure that affects the whole engine shows in the failure banner. A request that gets no answer shows the Unreachable banner, which is the failure banner in the Unreachable state.
 
 Four health states describe the engine's roles and the engine itself:
 

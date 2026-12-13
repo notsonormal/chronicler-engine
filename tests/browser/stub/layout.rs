@@ -134,6 +134,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .await;
 }
 
+/// The measure keeps the eye returning to the left of the column.
 async fn check_the_story_text_and_the_world_description_keep_one_reading_measure(
     page: Page,
     stub: StubServer,
@@ -953,6 +954,7 @@ async fn check_a_changing_number_does_not_change_the_width_of_its_text(
     );
 }
 
+/// A running Autoplay swaps the Send and Autoplay buttons for one wider Stop button.
 async fn check_every_action_control_fits_a_tablet_width(page: Page, _stub: StubServer) {
     page.set_viewport_size(Viewport {
         width: 600,
@@ -990,6 +992,7 @@ async fn check_every_action_control_fits_a_tablet_width(page: Page, _stub: StubS
                 const shown = Array.from(controls.childNodes);
                 const stop = document.createElement('button');
                 stop.id = 'stop-btn';
+                stop.dataset.autoplay = '';
                 stop.textContent = 'Stop';
                 controls.replaceChildren(stop);
                 const running = cutControls('Autoplay running');
