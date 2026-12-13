@@ -6,10 +6,9 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
-use super::parts::{PartRenderer, ScreenView, SCREEN_PARTS};
+use super::parts::{PartRenderer, ScreenView, REWRITE_PANEL_PART, SCREEN_PARTS};
+use crate::adapters::driving::http::utils::error::{failed_answer, invalid_answer};
 use crate::adapters::driving::http::utils::request_layers::REVISION_HEADER;
-use crate::adapters::driving::http::utils::error::error_fragment;
-use crate::adapters::driving::http::utils::response::{bad_request, internal_error};
 use crate::adapters::driving::http::AppState;
 
 const ANSWER_GAME_HEADER: &str = "x-game";
@@ -18,10 +17,9 @@ const ANSWER_GAME_HEADER: &str = "x-game";
 pub struct ScreenQuery {
     parts: Option<String>,
     games_page: Option<String>,
+    rewrite_message: Option<String>,
 }
 
-/// The page of the Games part: page 1 when the request names none. A value that is not
-/// a whole number of at least 1 is a `400` that names it.
 fn games_page_named(value: Option<&str>) -> Result<u64, String> {
     let Some(value) = value else { return Ok(1) };
     match value.parse::<u64>() {
@@ -32,8 +30,19 @@ fn games_page_named(value: Option<&str>) -> Result<u64, String> {
     }
 }
 
-/// The renderers of the named parts, in the order of the request. A missing,
-/// unknown or repeated name is a `400` that names it.
+fn rewrite_message_named(value: Option<&str>, panel_named: bool) -> Result<Option<u64>, String> {
+    match value {
+        Some(value) => value
+            .parse::<u64>()
+            .map(Some)
+            .map_err(|_| format!("rewrite_message \"{value}\" is not the id of a Message")),
+        None if panel_named => Err(format!(
+            "The part {REWRITE_PANEL_PART} needs rewrite_message, the id of its Message"
+        )),
+        None => Ok(None),
+    }
+}
+
 fn renderers_named(parts: Option<&str>) -> Result<Vec<(&'static str, PartRenderer)>, String> {
     let names: Vec<&str> = parts
         .map(|list| list.split(',').map(str::trim).collect())
@@ -54,25 +63,38 @@ fn renderers_named(parts: Option<&str>) -> Result<Vec<(&'static str, PartRendere
     Ok(chosen)
 }
 
-/// The stamp is read before the render, so the parts show at least that revision.
-/// One part that fails to render fails the whole answer.
 pub async fn screen_handler(
     State(state): State<AppState>,
     Query(query): Query<ScreenQuery>,
 ) -> Response<Body> {
     let renderers = match renderers_named(query.parts.as_deref()) {
         Ok(renderers) => renderers,
-        Err(message) => return bad_request(error_fragment(message)),
+        Err(message) => return invalid_answer(message),
     };
     let games_page = match games_page_named(query.games_page.as_deref()) {
         Ok(page) => page,
-        Err(message) => return bad_request(error_fragment(message)),
+        Err(message) => return invalid_answer(message),
+    };
+    let panel_named = renderers
+        .iter()
+        .any(|(name, _)| *name == REWRITE_PANEL_PART);
+    let rewrite_message = match rewrite_message_named(query.rewrite_message.as_deref(), panel_named)
+    {
+        Ok(message) => message,
+        Err(message) => return invalid_answer(message),
     };
     let stamp = state.game_view_query.revision_snapshot().stamp();
-    // Read after the revision stamp, not taken from the request's early read: the screen must
-    // never show the old Game under a revision that already counts a switch (S.1 of screen.md).
+    // Read `stamp` before `active_game_id()`, `busy_snapshot()`, active `Game`, and rendering so `x-revision` is never newer than the Game or parts (S.1 of screen.md).
     let game = state.game_catalogue.active_game_id();
-    let view = ScreenView { game, games_page };
+    let busy = state.game_view_query.busy_snapshot();
+    let active_game = game.map(|game_id| state.game_catalogue.game(game_id));
+    let view = ScreenView {
+        game,
+        active_game,
+        busy,
+        games_page,
+        rewrite_message,
+    };
 
     let mut body = String::new();
     for (name, render) in renderers {
@@ -80,7 +102,7 @@ pub async fn screen_handler(
             Ok(html) => body.push_str(&format!("<template data-part=\"{name}\">{html}</template>")),
             Err(error) => {
                 tracing::error!("screen part {name} failed: {error}");
-                return internal_error(error_fragment(format!("Failed to render {name}: {error}")));
+                return failed_answer(format!("Failed to render {name}: {error}"));
             }
         }
     }

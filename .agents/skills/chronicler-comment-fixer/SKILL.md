@@ -42,7 +42,12 @@ Report `classified N, kept K, rewritten R, deleted D`.
 
 ## 3. Verify
 
-Re-run the finder with the same mode and confirm the count dropped by at least D. Then run `python build.py clippy`, which catches the orphaned-doc lint that `python build.py check` does not. That clippy run is the only gate this pass needs; leave the test suite alone.
+Re-run the finder with the same mode and confirm the count dropped by at least D. Then run only the `build.py` checks that cover the file types you edited:
+
+- **`.rs`:** `python build.py clippy` (catches orphaned doc comments, formatting, and the Rust and asset guardrails).
+- **`.py`:** `python build.py docstrings` and `python build.py py-tests` (pass the matching dotted test module names when clear, else run the whole `py-tests` step).
+- **`assets/*.js` or `assets/*.html` (when no `.rs` changed):** `python build.py guardrails`.
+- **`.css` only:** the finder re-run is the only check.
 
 # The KEEP test
 

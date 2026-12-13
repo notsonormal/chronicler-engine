@@ -22,7 +22,6 @@ use crate::support::http_fixtures::{
 use crate::support::http_requests::{
     post_action, post_form, response_body, wait_for_jobs, wait_settled,
 };
-use crate::SettingsTestGuard;
 
 async fn fetch_changes(app: &axum::Router) -> Value {
     let request = Request::builder()
@@ -140,7 +139,6 @@ async fn test_the_server_id_is_the_same_in_one_server_and_differs_between_two() 
 // [docs/specs/changes.md] SCENARIO: 43.3
 #[tokio::test]
 async fn test_a_read_leaves_the_revision() {
-    let _guard = SettingsTestGuard::new();
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
     let (app, state, _storage) = app_with_script(model);
     assert!(post_action(&app, "look").await.status().is_success());
@@ -173,7 +171,6 @@ async fn test_a_read_leaves_the_revision() {
 // [docs/specs/changes.md] SCENARIO: 43.4
 #[tokio::test]
 async fn test_a_committed_save_raises_the_revision() {
-    let _guard = SettingsTestGuard::new();
     let map = TestMap::single_room("start");
     for row in [
         "create",
@@ -264,7 +261,6 @@ enum FailingWrite {
 // [docs/specs/changes.md] SCENARIO: 43.5
 #[tokio::test]
 async fn test_a_save_that_fails_leaves_the_revision() {
-    let _guard = SettingsTestGuard::new();
     for row in [
         "rename",
         "text check",
@@ -419,4 +415,63 @@ async fn test_a_job_in_a_game_that_is_not_active_raises_the_revision() {
         "the end of a Job in a Game that is not active",
     )
     .await;
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 47.70
+#[tokio::test]
+async fn test_a_rewrite_chat_write_raises_the_revision() {
+    for row in ["request", "new-draft", "show", "use"] {
+        let model = ScriptedModel::new()
+            .turn("The door creaks open.")
+            .narration("Draft one.")
+            .narration("Draft two.");
+        let model = match row {
+            "request" | "new-draft" => model.narration("Draft three."),
+            "use" => {
+                model.after_narration(chronicler_engine::test_support::analysis_report(&[], None))
+            }
+            _ => model,
+        };
+        let (app, state, _storage) = app_with_script(model);
+        assert!(
+            post_action(&app, "open the door")
+                .await
+                .status()
+                .is_success()
+        );
+        assert!(
+            wait_settled(&state, 2000).await,
+            "{row}: the Action settles"
+        );
+        let narration = story_of(&state).pop().expect("a story").id;
+        let named = format!("message={narration}");
+        for (uri, body) in [
+            ("/rewrite", format!("{named}&request=Shorter")),
+            ("/rewrite/new-draft", named.clone()),
+        ] {
+            assert_eq!(post_form(&app, uri, &body).await.status(), StatusCode::OK);
+            assert!(wait_settled(&state, 2000).await, "{row}: {uri} settles");
+        }
+        let first_draft = state
+            .game_view_query
+            .rewrite_panel(active_game_of(&state), narration)
+            .expect("the panel reads")
+            .expect("the Narration is in the story")
+            .chat
+            .requests[0]
+            .drafts[0]
+            .id;
+
+        let (uri, body) = match row {
+            "request" => ("/rewrite", format!("{named}&request=Darker")),
+            "new-draft" => ("/rewrite/new-draft", named.clone()),
+            "show" => ("/rewrite/show", format!("{named}&draft={first_draft}")),
+            _ => ("/rewrite/use", format!("{named}&draft={first_draft}")),
+        };
+        let before = revision_of(&app).await;
+        let response = post_form(&app, uri, &body).await;
+        assert_eq!(response.status(), StatusCode::OK, "{row}");
+        assert!(wait_settled(&state, 2000).await, "{row}: the Job settles");
+        assert_revision_went_up_since(&app, before, row).await;
+    }
 }

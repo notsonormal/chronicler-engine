@@ -1,6 +1,7 @@
 use crate::answer_words::{
-    check_post_handlers_can_answer_an_error, check_post_routes_have_words,
-    check_request_paths_have_words, check_words_rows_are_router_routes,
+    check_http_answers_no_ad_hoc_not_found, check_post_handlers_can_answer_an_error,
+    check_post_routes_have_words, check_request_paths_have_words,
+    check_words_rows_are_router_routes,
 };
 
 const ROWS: [&str; 4] = [
@@ -183,4 +184,12 @@ fn test_check_post_handlers_can_answer_an_error_rejects_a_handler_with_no_defini
     let violations = check_post_handlers_can_answer_an_error("router.rs", STOP_ROUTER, &[], &[]);
     assert_eq!(violations.len(), 1, "{violations:?}");
     assert!(violations[0].message.contains("no definition"));
+}
+
+#[test]
+fn test_check_http_answers_no_ad_hoc_not_found_rejects_literal_not_found_and_allows_comments() {
+    let source = "// \"Game not found\" in a comment stays allowed\nreturn not_found_answer(MissingRecord::Game);\nreturn invalid_answer(\"World not found\");\n";
+    let violations = check_http_answers_no_ad_hoc_not_found("worlds.rs", source);
+    assert_eq!(violations.len(), 1, "{violations:?}");
+    assert_eq!(violations[0].line, 3);
 }

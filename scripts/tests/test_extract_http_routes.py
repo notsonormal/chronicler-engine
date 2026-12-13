@@ -23,7 +23,6 @@ ENGINE_ROOT = REPO_ROOT
 
 
 def _run_main(argv: list[str]) -> tuple[int, str]:
-    """Run the script's ``main`` on ``argv``, returning its exit code and stdout."""
     captured = io.StringIO()
     with redirect_stdout(captured):
         return er.main(argv), captured.getvalue()
@@ -237,8 +236,6 @@ class TestDocEmission(unittest.TestCase):
 
 class TestRealRouter(unittest.TestCase):
     def test_real_router_route_count_matches_grep(self) -> None:
-        # Cross-check against `grep -c '\.route('` on the same file —
-        # guards against parser drift from the file's structure.
         router_path = ENGINE_ROOT / er.ROUTER_REL
         if not router_path.exists():
             self.skipTest(f"router.rs not found: {router_path}")
@@ -248,9 +245,6 @@ class TestRealRouter(unittest.TestCase):
         self.assertEqual(len(routes), grep_count)
 
     def test_real_router_doc_passes_validator(self) -> None:
-        # Write the doc to a temp file under a fake engine root; run the
-        # validator in single-file mode so unrelated warnings from other
-        # docs do not contaminate the result.
         router_path = ENGINE_ROOT / er.ROUTER_REL
         if not router_path.exists():
             self.skipTest(f"router.rs not found: {router_path}")
@@ -270,15 +264,14 @@ class TestRealRouter(unittest.TestCase):
             prefix="http-routes-validate-"
         ) as tmp_str:
             fake_engine_root = Path(tmp_str)
-            # docs_root for a reference doc under docs/diataxis/reference/
-            # is <engine_root>/docs/diataxis; doc's relative links traverse
-            # `../../` back into engine_root territory, so stub those files.
             (
                 fake_engine_root / "docs" / "diataxis" / "reference" / "frontend"
             ).mkdir(parents=True)
             (fake_engine_root / "docs" / "AGENTS.md").write_text(
                 "# stub\n", encoding="utf-8"
             )
+            # The generated doc names `router.rs` and this script as backticked
+            # repo paths, so BROKEN_SOURCE_PATH needs them under the fake root.
             (
                 fake_engine_root / "src" / "adapters" / "driving" / "http" / "builders"
             ).mkdir(parents=True)
@@ -357,6 +350,70 @@ class TestWriter(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("unchanged", second)
             write_text.assert_not_called()
+
+
+class TestRouteCheck(unittest.TestCase):
+    TABLE = (
+        "| Method | Path | Handler |\n|---|---|---|\n"
+        "| GET | `/` | `index_handler` |\n"
+        "| GET | `/status/busy` | `busy_status_handler` |\n"
+        "| POST | `/games/:id/switch` | `switch_game_handler` |\n"
+        "| POST | `/message/:id/swipe/:index` | `switch_swipe_handler` |\n"
+        "| GET | `/fragment/header` | `header_fragment` |\n"
+    )
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        table = self.root / er.OUTPUT_REL
+        table.parent.mkdir(parents=True)
+        table.write_text(self.TABLE, encoding="utf-8")
+        self.routes = er.load_route_table(self.root)
+
+    def unknown(self, text: str) -> list[tuple[int, str]]:
+        return er.unknown_routes(text, self.routes)
+
+    def test_prefixes_come_from_the_table(self) -> None:
+        self.assertEqual(er.route_prefixes(self.routes), {"status", "games", "message", "fragment"})
+
+    def test_listed_routes_pass_including_params_and_hosts(self) -> None:
+        text = (
+            "Poll `/status/busy`, then `curl http://localhost:3001/fragment/header`.\n"
+            "```sh\ncurl -X POST localhost:$PORT/games/7/switch\n```\n"
+            "Use `/message/{id}/swipe/2` or `/games/:id/switch`.\n"
+        )
+        self.assertEqual(self.unknown(text), [])
+
+    def test_unknown_route_has_its_line_and_route(self) -> None:
+        text = "ok `/status/busy`\nstale `/status/generating` here\n"
+        self.assertEqual(self.unknown(text), [(2, "/status/generating")])
+
+    def test_wrong_segment_count_is_unknown(self) -> None:
+        self.assertEqual(len(self.unknown("`/games/7/switch/now` and `/games/7`")), 2)
+
+    def test_source_paths_and_file_paths_are_not_routes(self) -> None:
+        text = (
+            "`application/games/active.rs`, `data/settings.json`, "
+            "`<target-dir>/status/x`, `http/fragment/y`.\n"
+        )
+        self.assertEqual(self.unknown(text), [])
+
+    def test_family_mentions_are_not_routes(self) -> None:
+        self.assertEqual(self.unknown("`/fragment/\u2026`, `/fragment/*`, `/fragment/<name>`, `/fragment/`"), [])
+
+    def test_trailing_punctuation_is_not_part_of_the_route(self) -> None:
+        self.assertEqual(self.unknown("See /status/busy. Also (/fragment/header)."), [])
+
+    def test_a_missing_table_loads_as_none(self) -> None:
+        (self.root / er.OUTPUT_REL).unlink()
+        self.assertIsNone(er.load_route_table(self.root))
+
+    def test_live_table_lists_a_param_route_and_rejects_a_removed_one(self) -> None:
+        routes = er.load_route_table(REPO_ROOT)
+        self.assertTrue(er.route_is_listed("/message/3/swipe/1", routes))
+        self.assertTrue(er.route_is_listed("/screen", routes))
+        self.assertFalse(er.route_is_listed("/status/generating", routes))
 
 
 if __name__ == "__main__":

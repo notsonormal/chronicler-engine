@@ -1,5 +1,3 @@
-// Failure surfaces: the one reader and reporter of a request answer, the form slots, the notice place, the failure banner and the details popovers.
-
 function escapeHtml(value) {
   const entities = {
     "&": "&amp;",
@@ -44,6 +42,21 @@ function clearInlineError(slot) {
 function formSlotOf(elt) {
   const container = elt && elt.closest ? elt.closest("form, .edit-actions") : null;
   return container ? container.querySelector(":scope > [data-error-slot]") : null;
+}
+
+function panelSlotOf(elt) {
+  const panel = elt && elt.closest ? elt.closest("[data-report-slot]") : null;
+  return panel
+    ? panel.querySelector('[data-error-slot="' + panel.dataset.reportSlot + '"]')
+    : null;
+}
+
+function anySlotOf(elt) {
+  return panelSlotOf(elt) || formSlotOf(elt);
+}
+
+function reportSlotOf(elt, outcome) {
+  return panelSlotOf(elt) || (outcome === "invalid" ? formSlotOf(elt) : null);
 }
 
 function refreshFailureBanner() {
@@ -108,12 +121,12 @@ function requestAnswer(event) {
   };
 }
 
-// The place holds one report, and its `data-source` decides which clear applies:
-// a screen load never clears the report of a request.
 function noticeElement() {
   return document.getElementById("notice");
 }
 
+// The place holds one report, and its `data-source` decides which clear applies:
+// a screen load never clears the report of a request.
 function noticeShows(place, summary, detail, source) {
   if (place.hidden || place.dataset.source !== source) return false;
   const shownSummary = place.querySelector(".error-disclosure-text");
@@ -161,7 +174,7 @@ function reportAnswer(event) {
   const [sentence, ...engineLines] = text.split("\n");
   const summary = sentence.trim() || "The server answered " + answer.status + ".";
   const detail = engineLines.join("\n").trim();
-  const slot = answer.outcome === "invalid" ? formSlotOf(event.detail.elt) : null;
+  const slot = reportSlotOf(event.detail.elt, answer.outcome);
   if (slot) renderInlineError(slot, summary, detail);
   else showNotice(summary, detail, "request");
 }
@@ -170,7 +183,7 @@ document.body.addEventListener("htmx:afterRequest", reportAnswer);
 
 document.body.addEventListener("htmx:beforeRequest", function (evt) {
   clearNotice();
-  clearInlineError(formSlotOf(evt.detail.elt));
+  clearInlineError(anySlotOf(evt.detail.elt));
 });
 
 document.addEventListener("click", function (evt) {
@@ -183,8 +196,6 @@ document.addEventListener("click", function (evt) {
 
 document.addEventListener("screen:loaded", refreshFailureBanner);
 
-// A load of the part keeps the open state and the position of a popover: each
-// lives in an attribute that `data-keep` lists.
 function closeErrorPopover(popover) {
   if (!popover) return;
   popover.hidden = true;
@@ -203,8 +214,7 @@ function closeAllErrorPopovers() {
 const POPOVER_MARGIN = 8;
 const POPOVER_GAP = 6;
 
-// The popover is shown before this runs, so its width is known. A toggle near
-// the right edge of the window must not push the popover off the screen.
+// The popover is already shown when this runs, so its width is known.
 function positionErrorPopover(popover, toggle) {
   const rect = toggle.getBoundingClientRect();
   const rightmost = window.innerWidth - popover.offsetWidth - POPOVER_MARGIN;

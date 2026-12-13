@@ -38,7 +38,6 @@ async fn action_area_nodes_unchanged(page: &playwright_rs::Page) -> (bool, bool)
     .unwrap()
 }
 
-/// The player can still submit the form while the primary button is disabled mid-generation.
 async fn submit_intercepted_command_direct(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         r#"(() => {
@@ -664,9 +663,7 @@ async fn check_the_action_area_shows_its_own_state_until_the_status_display_show
     );
 }
 
-#[tokio::test]
-async fn run_dashboard_action_area_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -721,12 +718,6 @@ async fn run_dashboard_action_area_checks() {
             check_refused_concurrent_send_keeps_the_command_and_reports_in_the_notice,
         )
         .await;
-    runner.finish().await;
-}
-
-#[tokio::test]
-async fn run_dashboard_chrome_checks() {
-    let mut runner = StubRunner::launch().await;
     runner
         .run(
             StubActionOutcome::Pending,
@@ -745,5 +736,4 @@ async fn run_dashboard_chrome_checks() {
             check_dashboard_exposes_landmarks_and_a_labelled_command_input,
         )
         .await;
-    runner.finish().await;
 }

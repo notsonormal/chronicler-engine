@@ -6,7 +6,6 @@ use crate::test_support::fixtures::{
 };
 use crate::test_support::{TestAppBuilder, TestData};
 
-/// `TestAppBuilder` seeds the Game through the create path, so it holds its opening Narration.
 fn minimal_data() -> TestData {
     TestData {
         world: Arc::new(TestWorld::minimal()),

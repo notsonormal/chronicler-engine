@@ -2,6 +2,7 @@
 
 pub mod answer_words;
 pub mod current_game;
+pub mod data_files;
 pub mod error;
 pub mod fragment;
 pub mod handler_helpers;

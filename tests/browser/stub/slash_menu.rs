@@ -1,13 +1,8 @@
-// The palette is a document-level `input` listener plus `<body>` child on the
-// shipped shell, so the stub's only job is to serve `assets/index.html`.
-
 use std::time::Duration;
 
 use super::*;
 use super::support::StubRunner;
 
-/// Type text into the command input one keystroke at a time so the `input`
-/// event (which opens the menu) fires for every character.
 async fn type_into_command(page: &playwright_rs::Page, text: &str) {
     let input = page
         .locator(r##"#command-form input[name="command"]"##)
@@ -163,7 +158,6 @@ async fn check_slash_menu_enter_populates_input(page: playwright_rs::Page, _stub
     let input = page
         .locator(r##"#command-form input[name="command"]"##)
         .await;
-    // First suggestion (/impersonate) is active by default.
     input.press("Enter", None).await.unwrap();
 
     wait_until_hidden(&page, "#slash-menu", Duration::from_millis(1000)).await;
@@ -196,7 +190,6 @@ async fn check_slash_menu_click_populates_input(page: playwright_rs::Page, _stub
     type_into_command(&page, "/").await;
     wait_until_visible(&page, "#slash-menu", Duration::from_millis(1000)).await;
 
-    // Click the /guide suggestion by its command text, independent of menu order.
     page.locator("#slash-menu .slash-suggestion:has(.slash-cmd:text-is('/guide'))")
         .await
         .click(None)
@@ -217,9 +210,7 @@ async fn check_slash_menu_click_populates_input(page: playwright_rs::Page, _stub
     );
 }
 
-#[tokio::test]
-async fn run_slash_menu_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(StubActionOutcome::Pending, check_slash_menu_opens_on_slash)
         .await;
@@ -250,5 +241,4 @@ async fn run_slash_menu_checks() {
             check_slash_menu_click_populates_input,
         )
         .await;
-    runner.finish().await;
 }

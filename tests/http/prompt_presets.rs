@@ -10,7 +10,7 @@ use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::application::prompt_preset_service::PromptPresetService;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::generation_parameters::GenerationParameters;
-use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
+use chronicler_engine::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType, PromptPreset};
 use chronicler_engine::application::prompting::token_budget::MAX_CONTEXT_TOKENS;
 use chronicler_engine::domain::model::settings::{
     AppSettings, LlmConnection, NarratorMode, DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS,
@@ -29,7 +29,6 @@ use crate::test_utils::panel_section_html_slice;
 use crate::support::app_wiring::{app_with_script_and_agents, two_game_app};
 use crate::support::http_fixtures::mock_connection;
 use crate::support::http_requests::{fetch_body, fetch_part, post_action, post_form, wait_settled};
-use crate::SettingsTestGuard;
 
 fn assert_one_error_message_holding(body: &str, failure_text: &str) {
     assert!(
@@ -60,8 +59,7 @@ fn empty_post_request(uri: &str) -> Request<Body> {
         .unwrap()
 }
 
-/// Read through the preset module, not scraped from the panel: a name match
-/// against the panel's text can hit a truncated or escaped form.
+/// A name match against the panel's HTML can hit a truncated or escaped form.
 fn preset_id_by_name(presets: &PromptPresetService, name: &str) -> String {
     use chronicler_engine::domain::model::prompt_preset::PresetType;
     for preset_type in [
@@ -102,8 +100,6 @@ fn extract_first_preset_id(body: &str) -> String {
     body[id_start..delete_pos].to_string()
 }
 
-/// Cards carry no data-id, so the slice is located via the always-rendered
-/// duplicate URL.
 fn preset_card_slice<'a>(body: &'a str, preset_id: &str) -> &'a str {
     let anchor = format!(r#"hx-post="/prompt-presets/{preset_id}/duplicate""#);
     preset_card_html_slice(body, &anchor)
@@ -113,7 +109,6 @@ fn preset_card_slice<'a>(body: &'a str, preset_id: &str) -> &'a str {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.1
 #[tokio::test]
 async fn test_prompt_presets_panel_renders_full_surface() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let body = fetch_part(&app, "prompt-presets").await;
@@ -126,8 +121,6 @@ async fn test_prompt_presets_panel_renders_full_surface() {
     assert!(body.contains("<h2>Quantifier Prompts</h2>"));
     assert!(body.contains("Add System Prompt Preset"));
     assert!(body.contains("Add Quantifier Prompt Preset"));
-    // Default test fixture seeds one default system preset; the spec assumes a
-    // default quantifier preset is also present, but the fixture does not seed one.
     assert!(body.contains("preset-card"));
     assert!(
         body.contains(r#"id="preset-card-system_default""#),
@@ -145,7 +138,6 @@ async fn test_prompt_presets_panel_renders_full_surface() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.28
 #[tokio::test]
 async fn test_prompt_presets_add_controls_open_the_dialog() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let body = fetch_part(&app, "prompt-presets").await;
@@ -171,7 +163,6 @@ async fn test_prompt_presets_add_controls_open_the_dialog() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.42
 #[tokio::test]
 async fn test_prompt_preset_add_form_is_a_dialog_fragment_for_its_type() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     for (preset_type, has_writing_style) in [
@@ -224,7 +215,6 @@ async fn test_prompt_preset_add_form_is_a_dialog_fragment_for_its_type() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.43
 #[tokio::test]
 async fn test_prompt_preset_add_form_of_an_unknown_type_is_refused() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = app
@@ -242,7 +232,6 @@ async fn test_prompt_preset_add_form_of_an_unknown_type_is_refused() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.4
 #[tokio::test]
 async fn test_prompt_preset_edit_form_renders_for_non_default() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let create_response = post_form(
@@ -288,7 +277,6 @@ async fn test_prompt_preset_edit_form_renders_for_non_default() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.5
 #[tokio::test]
 async fn test_prompt_preset_edit_form_missing_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = app
@@ -306,7 +294,6 @@ async fn test_prompt_preset_edit_form_missing_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.6
 #[tokio::test]
 async fn test_prompt_preset_edit_form_default_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = app
@@ -324,7 +311,6 @@ async fn test_prompt_preset_edit_form_default_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.7
 #[tokio::test]
 async fn test_prompt_preset_view_form_renders_for_default() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = app
@@ -352,7 +338,6 @@ async fn test_prompt_preset_view_form_renders_for_default() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.8
 #[tokio::test]
 async fn test_prompt_preset_view_form_missing_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = app
@@ -370,7 +355,6 @@ async fn test_prompt_preset_view_form_missing_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.9
 #[tokio::test]
 async fn test_create_system_preset_renders_panel() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(
@@ -389,7 +373,6 @@ async fn test_create_system_preset_renders_panel() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.10
 #[tokio::test]
 async fn test_create_quantifier_preset_renders_panel() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(
@@ -406,7 +389,6 @@ async fn test_create_quantifier_preset_renders_panel() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.11
 #[tokio::test]
 async fn test_create_preset_invalid_type_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(
@@ -426,7 +408,6 @@ async fn test_create_preset_invalid_type_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.12
 #[tokio::test]
 async fn test_create_preset_missing_type_returns_422() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(
@@ -451,7 +432,6 @@ async fn test_create_preset_missing_type_returns_422() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.13
 #[tokio::test]
 async fn test_create_preset_reports_save_failure() {
-    let _guard = SettingsTestGuard::new();
     let mut app_state = TestAppBuilder::default_test().build_service();
     app_state.prompt_preset_service =
         PromptPresetService::new(Arc::new(empty_sqlite_storage().with_failure(
@@ -474,7 +454,6 @@ async fn test_create_preset_reports_save_failure() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.14
 #[tokio::test]
 async fn test_update_preset_renders_card_with_new_name() {
-    let _guard = SettingsTestGuard::new();
     let app_state = TestAppBuilder::default_test().build_service();
     let app = build_router(app_state.clone());
 
@@ -523,7 +502,6 @@ async fn test_update_preset_renders_card_with_new_name() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.15
 #[tokio::test]
 async fn test_update_missing_preset_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(
@@ -543,7 +521,6 @@ async fn test_update_missing_preset_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.16
 #[tokio::test]
 async fn test_update_preset_ignores_form_preset_type() {
-    let _guard = SettingsTestGuard::new();
     let app_state = TestAppBuilder::default_test().build_service();
     let app = build_router(app_state.clone());
 
@@ -576,7 +553,6 @@ async fn test_update_preset_ignores_form_preset_type() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.17
 #[tokio::test]
 async fn test_update_default_preset_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = post_form(
@@ -596,7 +572,6 @@ async fn test_update_default_preset_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.18
 #[tokio::test]
 async fn test_delete_non_default_preset_returns_empty_body() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let create_response = post_form(
@@ -628,7 +603,6 @@ async fn test_delete_non_default_preset_returns_empty_body() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.19
 #[tokio::test]
 async fn test_delete_missing_preset_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = app
@@ -646,7 +620,6 @@ async fn test_delete_missing_preset_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.20
 #[tokio::test]
 async fn test_delete_default_preset_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = app
@@ -664,7 +637,6 @@ async fn test_delete_default_preset_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.37
 #[tokio::test]
 async fn test_delete_refuses_a_preset_referenced_as_a_mode_default() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     storage
         .save_preset(&TestPromptPreset::system("custom_ref", "Custom Ref"))
@@ -709,8 +681,10 @@ async fn test_delete_refuses_a_preset_referenced_as_a_mode_default() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.37
 #[tokio::test]
 async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonate_slot() {
-    for preset_type in [PresetType::Quantifier, PresetType::Impersonate] {
-        let _guard = SettingsTestGuard::new();
+    for preset_type in [
+        ModeTaggedPresetType::Quantifier,
+        ModeTaggedPresetType::Impersonate,
+    ] {
         let storage = Arc::new(empty_sqlite_storage());
         storage
             .save_preset(&PromptPreset {
@@ -718,7 +692,7 @@ async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonat
                 name: "Slot Ref".to_string(),
                 instructions: Some("Slot.".to_string()),
                 is_default: false,
-                preset_type,
+                preset_type: preset_type.into(),
                 ..Default::default()
             })
             .expect("seed a preset");
@@ -731,7 +705,7 @@ async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonat
                 let mut bundle = settings
                     .mode_preset_registry
                     .bundle_for(NarratorMode::Novel);
-                *bundle.slot_mut(preset_type).expect("a mode slot") = "slot_ref".to_string();
+                *bundle.slot_mut(preset_type) = "slot_ref".to_string();
                 settings.mode_preset_registry.set_bundle(bundle);
                 Ok(())
             })
@@ -767,7 +741,6 @@ async fn test_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonat
 // [docs/specs/prompt_presets.md] SCENARIO: 21.38
 #[tokio::test]
 async fn test_delete_refuses_the_active_options_default() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     storage
         .save_preset(&TestPromptPreset::options(
@@ -812,7 +785,6 @@ async fn test_delete_refuses_the_active_options_default() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.41
 #[tokio::test]
 async fn test_delete_preset_storage_failure_answers_non_2xx_and_keeps_the_preset() {
-    let _guard = SettingsTestGuard::new();
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     storage
         .save_preset(&TestPromptPreset::system("doomed_ref", "Doomed"))
@@ -850,7 +822,6 @@ async fn test_delete_preset_storage_failure_answers_non_2xx_and_keeps_the_preset
 async fn test_delete_refuses_a_preset_that_a_game_uses_and_names_the_count() {
     use chronicler_engine::domain::model::game::{Game, GameSettings, PresetSelection};
 
-    let _guard = SettingsTestGuard::new();
     let (app, state, _storage, other_id) = two_game_app();
     state
         .prompt_preset_service
@@ -912,7 +883,6 @@ async fn test_delete_refuses_a_preset_that_a_game_uses_and_names_the_count() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.21
 #[tokio::test]
 async fn test_duplicate_preset_renders_panel_with_copy() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let create_response = post_form(
@@ -938,7 +908,6 @@ async fn test_duplicate_preset_renders_panel_with_copy() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.22
 #[tokio::test]
 async fn test_duplicate_missing_preset_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = app
@@ -958,7 +927,6 @@ async fn test_duplicate_missing_preset_returns_error() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.23
 #[tokio::test]
 async fn test_activate_system_preset_renders_active_badge() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let create_response = post_form(
@@ -978,7 +946,6 @@ async fn test_activate_system_preset_renders_active_badge() {
         .await
         .unwrap();
     let body = panel_after(&app, response).await;
-    // A check over the whole panel could pass on another preset's badge.
     let card = preset_card_slice(&body, &preset_id);
     assert!(
         card.contains("Active · Novel"),
@@ -993,7 +960,6 @@ async fn test_activate_system_preset_renders_active_badge() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.24
 #[tokio::test]
 async fn test_activate_missing_preset_returns_error() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let response = app
@@ -1015,7 +981,6 @@ async fn test_activate_missing_preset_returns_error() {
 async fn test_activate_refuses_preset_not_allowed_for_mode() {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     let preset = PromptPreset {
         id: "if-only".to_string(),
@@ -1049,7 +1014,6 @@ async fn test_activate_refuses_preset_not_allowed_for_mode() {
 async fn test_activate_if_only_preset_via_if_mode_populates_if_bundle() {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     let preset = PromptPreset {
         id: "if-only".to_string(),
@@ -1111,7 +1075,6 @@ async fn test_activate_if_only_preset_via_if_mode_populates_if_bundle() {
 async fn test_panel_gates_activation_buttons_by_allowed_modes() {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     let preset = PromptPreset {
         id: "if-only".to_string(),
@@ -1139,12 +1102,9 @@ async fn test_panel_gates_activation_buttons_by_allowed_modes() {
     );
 }
 
-// The click handling between the hops is wiring, which no server response can
-// observe.
 // [docs/specs/prompt_presets.md] SCENARIO: 21.27
 #[tokio::test]
 async fn test_allowed_modes_duplicate_edit_save_chain_http() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     let app_state = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -1234,7 +1194,6 @@ async fn test_allowed_modes_duplicate_edit_save_chain_http() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.45
 #[tokio::test]
 async fn test_edit_form_checks_only_the_modes_the_preset_allows() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     storage
         .save_preset(&PromptPreset {
@@ -1275,7 +1234,6 @@ async fn test_edit_form_checks_only_the_modes_the_preset_allows() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.29
 #[tokio::test]
 async fn test_create_preset_duplicate_name_in_category_is_refused() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let first = post_form(
@@ -1305,7 +1263,6 @@ async fn test_create_preset_duplicate_name_in_category_is_refused() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.30
 #[tokio::test]
 async fn test_create_preset_case_and_space_variant_is_refused() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let first = post_form(
@@ -1337,7 +1294,6 @@ async fn test_create_preset_case_and_space_variant_is_refused() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.31
 #[tokio::test]
 async fn test_create_preset_same_name_in_another_category_is_allowed() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let first = post_form(
@@ -1366,7 +1322,6 @@ async fn test_create_preset_same_name_in_another_category_is_allowed() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.32
 #[tokio::test]
 async fn test_update_preset_keeps_its_own_name() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let created = post_form(
@@ -1404,7 +1359,6 @@ async fn test_update_preset_keeps_its_own_name() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.33
 #[tokio::test]
 async fn test_duplicate_same_preset_twice_yields_distinct_copies() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     let created = post_form(
@@ -1450,7 +1404,6 @@ async fn test_duplicate_same_preset_twice_yields_distinct_copies() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.34
 #[tokio::test]
 async fn test_update_preset_onto_sibling_name_is_refused() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     let app_state = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -1495,7 +1448,6 @@ async fn test_update_preset_onto_sibling_name_is_refused() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.35
 #[tokio::test]
 async fn test_prompt_presets_panel_renders_options_section() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     storage
         .save_preset(&TestPromptPreset::options(
@@ -1528,7 +1480,6 @@ async fn test_prompt_presets_panel_renders_options_section() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.36
 #[tokio::test]
 async fn test_activate_options_preset_sets_the_settings_default() {
-    let _guard = SettingsTestGuard::new();
     let storage = Arc::new(empty_sqlite_storage());
     storage
         .save_preset(&TestPromptPreset::options(
@@ -1567,7 +1518,6 @@ async fn test_activate_options_preset_sets_the_settings_default() {
 // [docs/specs/prompt_presets.md] SCENARIO: 21.39
 #[tokio::test]
 async fn test_update_preset_storage_failure_answers_non_2xx_and_keeps_the_preset() {
-    let _guard = SettingsTestGuard::new();
     let storage = empty_sqlite_storage();
     let (storage, failures) = storage.with_test_failures();
     storage
@@ -1646,7 +1596,6 @@ fn connection_with_ceiling(id: &str, model: &str, ceiling: u32) -> LlmConnection
     }
 }
 
-/// No ceiling, and a window that leaves room for the largest default response length.
 fn connection_with_room(id: &str, model: &str) -> LlmConnection {
     LlmConnection {
         max_context_tokens: Some(MAX_CONTEXT_TOKENS),
@@ -1829,7 +1778,6 @@ async fn test_a_call_whose_preset_sets_no_response_length_asks_for_the_default_o
 // [docs/specs/prompt_presets.md] SCENARIO: 21.46
 #[tokio::test]
 async fn test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only() {
-    let _guard = SettingsTestGuard::new();
     let app_state = TestAppBuilder::default_test().build_service();
     let app = build_router(app_state.clone());
 
@@ -1883,7 +1831,6 @@ async fn test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only()
 // [docs/specs/prompt_presets.md] SCENARIO: 21.47
 #[tokio::test]
 async fn test_each_list_of_the_panel_shows_the_presets_of_its_own_type() {
-    let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
     for (preset_type, name) in [

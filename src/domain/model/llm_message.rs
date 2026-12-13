@@ -12,8 +12,6 @@ pub struct LlmMessage {
     pub agent_name: String,
     pub backend_name: String,
     pub model_name: String,
-    pub system_prompt: String,
-    pub user_prompt: String,
     pub raw_request_json: String,
     pub raw_response_json: String,
     pub parsed_response: String,
@@ -25,10 +23,8 @@ pub struct LlmMessage {
 }
 
 impl LlmMessage {
-    /// A row from before `raw_request_json` holds two columns in its place, and a
-    /// failure before any send holds nothing.
     pub fn sent_parts(&self) -> Vec<PromptPart> {
-        let from_payload = serde_json::from_str::<serde_json::Value>(&self.raw_request_json)
+        serde_json::from_str::<serde_json::Value>(&self.raw_request_json)
             .ok()
             .and_then(|payload| payload.get("messages")?.as_array().cloned())
             .map(|messages| {
@@ -40,18 +36,8 @@ impl LlmMessage {
                             text: message.get("content")?.as_str()?.to_string(),
                         })
                     })
-                    .collect::<Vec<_>>()
+                    .collect()
             })
-            .unwrap_or_default();
-        if !from_payload.is_empty() {
-            return from_payload;
-        }
-        [
-            PromptPart::system(&self.system_prompt),
-            PromptPart::user(&self.user_prompt),
-        ]
-        .into_iter()
-        .filter(|part| !part.text.is_empty())
-        .collect()
+            .unwrap_or_default()
     }
 }

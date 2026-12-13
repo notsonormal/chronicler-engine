@@ -21,8 +21,7 @@ async fn select_state(page: &playwright_rs::Page) -> (String, bool) {
     .unwrap()
 }
 
-/// The read is a `GET /screen`, so it counts as a load of the `settings` part:
-/// a check reads the server value before it records the load count.
+/// Increments the `"settings"` load count; call before recording `loads("settings")`.
 async fn server_value_of_quantifier(page: &playwright_rs::Page) -> String {
     page.evaluate::<(), String>(
         r#"async () => {
@@ -68,8 +67,6 @@ async fn wait_for_a_settings_load_after(
     changes: &StubChangesHandle,
     loads_before: usize,
 ) {
-    // A load records the stamp of what it rendered, also when it skipped a control in
-    // flight, so the stamp of the page equals the stamp of the stub after it.
     let loaded = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
         changes.loads("settings") > loads_before
             && page
@@ -172,8 +169,6 @@ async fn check_a_load_that_skipped_a_select_in_flight_records_the_stamp_and_the_
         .select_option(chosen, None)
         .await
         .unwrap();
-    // The engine committed the save and moved its number, and the answer is held:
-    // the panel loads while the select still has its request in flight.
     wait_for_a_settings_load_after(&page, &changes, loads_before).await;
     let (shown, in_flight) = select_state(&page).await;
     assert!(
@@ -224,7 +219,8 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
         let loaded = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
             page.evaluate::<String, bool>(
                 r#"(tab) => {
-                    const parts = document.querySelectorAll('#' + tab + '-tab [data-part]');
+                    // A closed part (`hidden`) is not asked for, so it stays empty.
+                    const parts = document.querySelectorAll('#' + tab + '-tab [data-part]:not([hidden])');
                     return parts.length > 0 && Array.from(parts).every((part) => part.childNodes.length > 0);
                 }"#,
                 Some(&tab.to_string()),
@@ -258,9 +254,7 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
     }
 }
 
-#[tokio::test]
-async fn run_draft_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -285,5 +279,4 @@ async fn run_draft_checks() {
             check_no_part_of_any_tab_holds_a_draft_control,
         )
         .await;
-    runner.finish().await;
 }

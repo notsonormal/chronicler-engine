@@ -19,7 +19,8 @@ CONSTANTS
   MaxJobs,      \* the number of Jobs that can be accepted (the job ids 1..MaxJobs)
   MaxRuns,      \* the number of Autoplay runs that can start (the run ids 1..MaxRuns)
   Budget,       \* the budget of each run, in cycles
-  PlainKinds,   \* the kinds of plain Job a request can start: "action", "options"
+  PlainKinds,   \* the kinds of plain Job a request can start: "action", "options", "draft"
+                \* (a Draft Job of a new request), "use" (the use of a Draft)
   Env           \* the requests that this config allows
 
 AllGames == Games0 \cup NewGames
@@ -28,12 +29,13 @@ RunIds == 1..MaxRuns
 NoJob == 0
 
 \* The values of the fields below. `fail` is the failure that the Job carries to its end.
-JobPcs == {"idle", "start", "memory", "memnext", "memstep", "call", "save", "analyse", "quant", "update",
+JobPcs == {"idle", "start", "memory", "memsave", "memnext", "memstep", "call", "save", "draftcall",
+           "draftsave", "usesave", "analyse", "quant", "update",
            "afterGens", "optstart", "optcall", "optsave", "ahead", "aheadcall", "aheadsave", "aheadnext",
            "endfail", "drop", "done"}
 \* The states of the write ahead, after the Options step.
 AheadPcs == {"ahead", "aheadcall", "aheadsave", "aheadnext"}
-JobKinds == {"none", "action", "options", "impersonate", "continue"}
+JobKinds == {"none", "action", "options", "impersonate", "continue", "draft", "use"}
 RunPcs == {"idle", "accept", "job", "end", "over"}
 RunEnds == {"none", "stopped", "budget", "jobFailed", "notAccepted"}
 
@@ -65,9 +67,11 @@ vars == <<exists, fresh, active, pointerBy, holder, failLine, optFail, last, nex
           pending, cut, cutRuns, late, storyBusy, settingsRun, badAccept, deletedActive>>
 
 Idle == [kind |-> "none", job |-> NoJob, run |-> 0, done |-> 0]
+\* `asked` is a record of the Game, kept on the Job for short: the chat of the last Message
+\* holds the request of this Draft Job.
 NoJobState == [g |-> 0, run |-> 0, kind |-> "none", pc |-> "idle", gen |-> "first",
                narr |-> FALSE, text |-> FALSE, fail |-> "none", lineBy |-> "none", opt |-> "none",
-               optRes |-> "none"]
+               optRes |-> "none", asked |-> FALSE]
 NoRunState == [g |-> 0, pc |-> "idle", done |-> 0, after |-> FALSE, job |-> NoJob,
                end |-> "none", endLine |-> 0, endIdle |-> FALSE]
 
@@ -118,9 +122,16 @@ CutOf(g) ==
 Wrote(j) == late' = (late \/ j \in cut \/ job[j].g \notin exists)
 
 \* The record of an ended Job keeps only what the run loop and the rules read, so
-\* that two ended Jobs with the same outcome are one state.
+\* that two ended Jobs with the same outcome are one state. `DraftJobKeepsRequest` reads
+\* whether the Job was a Draft Job and whether the chat holds its request.
 Done(rec, fail) == [NoJobState EXCEPT !.g = rec.g, !.run = rec.run, !.pc = "done",
-                                      !.fail = fail, !.lineBy = rec.lineBy]
+                                      !.fail = fail, !.lineBy = rec.lineBy,
+                                      !.kind = IF rec.kind = "draft" THEN "draft" ELSE "none",
+                                      !.asked = rec.asked]
+
+\* The model call after the story memory writer: the Draft call of a Draft Job
+\* (`Job::narrate_draft`), the narrator call of every other Job.
+CallPc(j) == IF job[j].kind = "draft" THEN "draftcall" ELSE "call"
 
 \* The Job ends with no further write: `JobFailure::EntryMoved`. The drop of the
 \* `JobWriter` checks its id again, finds another entry, and does nothing.
@@ -138,7 +149,10 @@ JobSide == UNCHANGED <<exists, fresh, active, pointerBy, pending, nextRun, run>>
 \* Requests (the HTTP driving side)
 
 \* `GameWriter::accept` (job.rs `Job::start`): in one hold, the busy check, the story
-\* read, the plan, `accept_in_tx` (it clears the failure line), and the job entry.
+\* read, the plan, `accept_in_tx` (it clears the failure line, and for a Draft Job of a
+\* new request (`JobPlan::Draft` with a request) it saves the request in the same
+\* transaction), and the job entry. A Draft Job of `POST /rewrite/new-draft` saves no
+\* request: the model leaves it out, as it writes less than the Draft Job of a request.
 YouStartAJob(g, k) ==
   /\ "plain" \in Env
   /\ g \in exists
@@ -150,8 +164,13 @@ YouStartAJob(g, k) ==
   /\ failLine' = [failLine EXCEPT ![g] = 0]
   /\ job' = [job EXCEPT ![nextJob] =
                [NoJobState EXCEPT !.g = g, !.kind = k,
-                  !.pc = IF k = "options" THEN "optstart" ELSE "start",
-                  !.opt = IF k = "options" THEN "ondemand" ELSE "after"]]
+                  !.pc = CASE k = "options" -> "optstart"
+                           [] k = "use" -> "usesave"
+                           [] OTHER -> "start",
+                  !.opt = CASE k = "options" -> "ondemand"
+                            [] k = "draft" -> "none"
+                            [] OTHER -> "after",
+                  !.asked = (k = "draft")]]
   /\ nextJob' = nextJob + 1
   /\ UNCHANGED <<exists, fresh, active, pointerBy, optFail, last, nextRun, run, pending,
                  cut, cutRuns, late, settingsRun, badAccept, deletedActive>>
@@ -300,6 +319,17 @@ YouEditAMessage(g) ==
   /\ UNCHANGED <<exists, fresh, active, pointerBy, holder, failLine, optFail, last, nextJob, nextRun,
                  job, run, pending, cut, cutRuns, late, settingsRun, badAccept, deletedActive>>
 
+\* `GameWriter::show_draft`: the busy check, then the chat write that makes another Draft
+\* the shown one. It is not a Job. It changes no variable of the model, because the model
+\* leaves out the chat content.
+YouShowADraft(g) ==
+  /\ "story" \in Env
+  /\ g \in exists
+  /\ holder[g].kind = "none"                         \* `require_idle`
+  /\ storyBusy' = (storyBusy \/ holder[g].kind # "none")
+  /\ UNCHANGED <<exists, fresh, active, pointerBy, holder, failLine, optFail, last, nextJob, nextRun,
+                 job, run, pending, cut, cutRuns, late, settingsRun, badAccept, deletedActive>>
+
 \* `GameWriter::switch_swipe` and `GameWriter::delete_last`: the busy check, the
 \* write, and `clear_failure_and_put_dock` (the failure line and the Options failure go).
 YouSwitchOrDeleteASwipe(g) ==
@@ -334,34 +364,67 @@ YouSaveTheGameSettings(g) ==
 \* saved with the text, in `TheTextIsSaved`. `cuts` is the branch of `Job::narrate` where
 \* Messages that the story memory does not cover leave the history: the action then
 \* also covers the hold of `JobWriter::step(Step::WritingStoryMemory)` before the first
-\* writer call of `Job::write_story_memory`, because only reads sit between these holds.
-\* In the other branch `Job::write_story_memory` makes no writer call (no Message leaves,
-\* or the Narration Connection gives no call settings, which `Job::write_story_memory`
+\* writer call of `Job::narrate_over_one_cut`, because only reads sit between these holds.
+\* In the other branch `Job::narrate_over_one_cut` makes no writer call (no Message leaves,
+\* or the Narration Connection gives no call settings, which `Job::write_entries`
 \* logs), and the action also covers its last hold, `JobWriter::step(kind.step())`,
 \* for the same reason.
+\* A Draft Job (`Job::write_draft`) takes the same holds: the `run_step` hold of its room
+\* check, the `run_step` hold of `Job::narrate_draft`, then the first
+\* `JobWriter::step(Step::WritingStoryMemory)` hold of `Job::run_writer_calls` or, with no
+\* writer call, `JobWriter::step(Kind::Draft.step())` before the Draft call.
 \* The model keeps no story content, so either branch can happen in each generation.
 AJobStartsAGeneration(j, cuts) ==
   /\ job[j].pc = "start"
   /\ cuts \in BOOLEAN
   /\ IF Own(j)
-       THEN job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE "call"]
+       THEN job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE CallPc(j)]
        ELSE Moved(j)
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide /\ GhostsSame
 
-\* `Job::write_story_memory`: one story memory writer call, outside every hold. It
+\* `Job::narrate_over_one_cut`: one story memory writer call, outside every hold. It
 \* writes no record: its memory entries go to the next writer call, the narrator call
 \* and the text save, which writes them in the transaction of the text. `more` is the
 \* branch where the cut has a further writer call: the Job runs the calls one after
 \* the other.
 TheMemoryWriterAnswers(j, more) ==
   /\ job[j].pc = "memory"
+  /\ job[j].kind # "draft"
   /\ more \in BOOLEAN
   /\ job' = [job EXCEPT ![j].pc = IF more THEN "memnext" ELSE "memstep"]
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide /\ GhostsSame
 
-\* `Job::write_story_memory`, a failed writer call: it ends the run of writer calls.
+\* `Job::run_writer_calls` of a Draft Job (`EntriesLand::InRewrittenSwipe`): one story
+\* memory writer call, outside every hold. Its entries do not wait for a text: no Swipe
+\* follows a Draft, so the next action saves them at once.
+TheDraftMemoryWriterAnswers(j) ==
+  /\ job[j].pc = "memory"
+  /\ job[j].kind = "draft"
+  /\ job' = [job EXCEPT ![j].pc = "memsave"]
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame
+
+\* `JobWriter::save_memory_entries` in a Draft Job: the entries of one writer call land at
+\* once on the active Swipe of the last Message, the Message that the Draft rewrites.
+\* `more` is the branch where the cut has a further writer call. A stop, a reset or a
+\* delete during the call ends the Job here, and the entries of that call land nowhere;
+\* the entries of the calls before it stay (story_memory.md 46.32). A failed save is a
+\* storage fault (SKILL.md, Scope).
+TheDraftMemoryIsSaved(j, more) ==
+  /\ job[j].pc = "memsave"
+  /\ more \in BOOLEAN
+  /\ IF Own(j)
+       THEN /\ Wrote(j)
+            /\ job' = [job EXCEPT ![j].pc = IF more THEN "memnext" ELSE "memstep"]
+       ELSE /\ Moved(j)
+            /\ UNCHANGED late
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
+
+\* `Job::narrate_over_one_cut`, a failed writer call: it ends the run of writer calls.
 \* The Job keeps the earlier memory entries and goes on to its narrator call. It saves
 \* no failure line.
 TheMemoryWriterFails(j) ==
@@ -370,7 +433,7 @@ TheMemoryWriterFails(j) ==
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide /\ GhostsSame
 
-\* `Job::write_story_memory`, the `JobWriter::step(Step::WritingStoryMemory)` hold
+\* `Job::narrate_over_one_cut`, the `JobWriter::step(Step::WritingStoryMemory)` hold
 \* before each later writer call. A stop, a reset or a delete during the call before
 \* ends the Job here.
 TheNextMemoryCallStarts(j) ==
@@ -379,12 +442,13 @@ TheNextMemoryCallStarts(j) ==
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide /\ GhostsSame
 
-\* `Job::write_story_memory`, its last line: the `JobWriter::step(kind.step())` hold
+\* `Job::narrate_over_one_cut`, its last line: the `JobWriter::step(kind.step())` hold
 \* sets the name of the narration step again. A stop, a reset or a delete during the
-\* writer call ends the Job here, before its narrator call.
+\* writer call ends the Job here, before its narrator call. In a Draft Job, it is the
+\* `JobWriter::step(Kind::Draft.step())` hold of `Job::narrate_draft` before the Draft call.
 TheNarrationStepReturns(j) ==
   /\ job[j].pc = "memstep"
-  /\ IF Own(j) THEN job' = [job EXCEPT ![j].pc = "call"] ELSE Moved(j)
+  /\ IF Own(j) THEN job' = [job EXCEPT ![j].pc = CallPc(j)] ELSE Moved(j)
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide /\ GhostsSame
 
@@ -401,6 +465,57 @@ TheNarratorFails(j) ==
   /\ job' = [job EXCEPT ![j].pc = "afterGens", ![j].fail = "line", ![j].lineBy = "narrator"]
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide /\ GhostsSame
+
+\* `Job::narrate_draft`: the Draft call (`Narrator::write_draft`), outside every hold.
+TheDraftCallAnswers(j) ==
+  /\ job[j].pc = "draftcall"
+  /\ job' = [job EXCEPT ![j].pc = "draftsave"]
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame
+
+\* The Draft call fails: `Job::run` ends the Draft Job with its failure line. No
+\* Quantifier, no Options and no write ahead follow a Draft Job.
+TheDraftCallFails(j) ==
+  /\ job[j].pc = "draftcall"
+  /\ job' = [job EXCEPT ![j].pc = "endfail", ![j].fail = "line", ![j].lineBy = "narrator"]
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame
+
+\* `Job::write_draft`, its last line: the `run_step` hold, then `JobWriter::save_draft`,
+\* with no model call between. The Draft lands in the chat and nothing of the story
+\* changes. Then the Job ends with no failure.
+TheDraftIsSaved(j) ==
+  /\ job[j].pc = "draftsave"
+  /\ IF Own(j)
+       THEN /\ Wrote(j)
+            /\ job' = [job EXCEPT ![j].pc = "drop"]
+       ELSE /\ Moved(j)
+            /\ UNCHANGED late
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
+
+\* The use of a Draft (`TextSource::UsedDraft` in `Job::generate`): the `run_step` hold of
+\* the room check, then the `run_step` hold and `JobWriter::save_used_draft`, with no
+\* model call between. One transaction adds the Draft as a new active Swipe of the last
+\* Message, copies the memory entries and marks the Draft used. A Draft of a Narration
+\* saves a Narration, so it empties the dock; a Draft of an Input does not. The type of
+\* the last Message stays. Then the Quantifier, the Game rules, the Options and the
+\* write ahead run as after a Retry. The model always takes the Quantifier, as it does
+\* for every text: an order that `GenerationOrder::is_analysed` skips makes no further hold.
+TheUsedDraftIsSaved(j) ==
+  /\ job[j].pc = "usesave"
+  /\ LET g == job[j].g
+         savesNarr == last[g] = "narr"
+     IN IF Own(j)
+          THEN /\ optFail' = IF savesNarr THEN [optFail EXCEPT ![g] = 0] ELSE optFail
+               /\ Wrote(j)
+               /\ job' = [job EXCEPT ![j].pc = "analyse", ![j].narr = savesNarr, ![j].text = TRUE]
+          ELSE /\ Moved(j)
+               /\ UNCHANGED <<optFail, late>>
+  /\ UNCHANGED <<holder, failLine, last, nextJob>>
+  /\ JobSide
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
 
 \* `JobWriter::save_text`, with its `run_step` hold. For the first generation of an
 \* Action, the one transaction saves the Input and its Narration together, so the
@@ -695,16 +810,23 @@ Next ==
   \/ \E g \in AllGames : YouSwitchTheGame(g)
   \/ \E g \in AllGames : TheSwitchSetsThePointer(g)
   \/ \E g \in AllGames : YouEditAMessage(g)
+  \/ \E g \in AllGames : YouShowADraft(g)
   \/ \E g \in AllGames : YouSwitchOrDeleteASwipe(g)
   \/ \E g \in AllGames : YouSaveTheGameSettings(g)
   \/ \E j \in JobIds :
        \/ \E cuts \in BOOLEAN : AJobStartsAGeneration(j, cuts)
        \/ \E more \in BOOLEAN : TheMemoryWriterAnswers(j, more)
+       \/ TheDraftMemoryWriterAnswers(j)
+       \/ \E more \in BOOLEAN : TheDraftMemoryIsSaved(j, more)
        \/ TheMemoryWriterFails(j)
        \/ TheNextMemoryCallStarts(j)
        \/ TheNarrationStepReturns(j)
        \/ TheNarratorAnswers(j)
        \/ TheNarratorFails(j)
+       \/ TheDraftCallAnswers(j)
+       \/ TheDraftCallFails(j)
+       \/ TheDraftIsSaved(j)
+       \/ TheUsedDraftIsSaved(j)
        \/ TheTextIsSaved(j)
        \/ TheAnalysisStarts(j)
        \/ TheAnalysisAnswers(j)
@@ -740,6 +862,8 @@ OneJob ==
   \A g \in AllGames : Cardinality({j \in JobIds : Live(j) /\ job[j].g = g /\ j \notin cut}) <= 1
 
 \* screen.md 45.17: "Given a Job holds the Game ... Then each response status is 409".
+\* rewrite.md 47.32: "Each route is refused while the Game is busy, before its other
+\* checks ... Then each response is 409 ... And the chat is as it was".
 BusyRefusesStory == ~storyBusy
 
 \* dashboard.md 39.5: "the story log holds no Input and no Narration of the stopped Job";
@@ -747,6 +871,11 @@ BusyRefusesStory == ~storyBusy
 \* dashboard.md 39.4: "the Narration, with no room on the Narration"; and its row of the
 \* writer call after the Narration: "the Narration and the room it arrived in, and no
 \* memory entry of the held call".
+\* rewrite.md 47.42: "When the held Draft answer arrives after the stop Then the panel shows
+\* the request "Shorter" with no Draft under it"; rewrite.md 47.43: "And the Quantifier answer
+\* arrives after the stop ... And the story log shows no room on that Message";
+\* story_memory.md 46.32: "And the held writer answer arrives after the stop Then the last
+\* Narration still has 1 Swipe".
 StoppedJobWritesNothing == ~late
 
 \* dashboard.md 39.4: "And the status display answers with no failure line".
@@ -807,6 +936,12 @@ WriteAheadAfterNoFailure ==
 
 \* games.md 19.2: "Deleting the active game returns 400".
 DeleteNotActive == ~deletedActive
+
+\* rewrite.md 47.40: "the panel shows the request "Shorter" with no Draft under it";
+\* 47.42: "Then the panel shows the request "Shorter" with no Draft under it".
+\* A reset or a delete deletes the chat with its Game.
+DraftJobKeepsRequest ==
+  \A j \in JobIds : job[j].kind = "draft" /\ job[j].g \in exists => job[j].asked
 
 \* game_flow.md: "The pointer always names a Game that exists." games.md 18.2 and 19.2
 \* name its two sides: a switch to a Game that does not exist is refused, and so is a

@@ -3,6 +3,7 @@
 use crate::domain::model::agent::Kind;
 use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
 use crate::domain::model::prompt_preset::PresetType;
+use crate::domain::model::rewrite::{ChatRefusal, DraftOf, RewriteChat, UsedDraft};
 use crate::domain::model::state::generation_status::{Record, Step};
 use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
 use crate::domain::model::state::swipe_state::SwipeState;
@@ -23,6 +24,7 @@ pub enum Generation {
     Narration { guide: Option<String> },
     Impersonate { direction: Option<String> },
     Event(EventRecord),
+    TypedInputDraft,
 }
 
 impl Generation {
@@ -31,6 +33,7 @@ impl Generation {
             Self::Narration { .. } => Kind::Narration,
             Self::Impersonate { .. } => Kind::Impersonate,
             Self::Event(_) => Kind::Event,
+            Self::TypedInputDraft => Kind::Draft,
         }
     }
 
@@ -60,6 +63,10 @@ pub struct NewSwipe {
 impl GenerationOrder {
     pub fn kind(&self) -> Kind {
         self.generation.kind()
+    }
+
+    pub fn is_analysed(&self) -> bool {
+        !matches!(self.generation, Generation::TypedInputDraft)
     }
 
     pub fn new_message_after(tail: &Tail, generation: Generation) -> Self {
@@ -115,6 +122,11 @@ impl GenerationOrder {
                     },
                 }
             }
+            Generation::TypedInputDraft => NewSwipe {
+                message_type: MessageType::Input,
+                kind: MessageKind::TypedInput,
+                swipe: Swipe::new(text, Maker::Player, Self::without_context(start)),
+            },
         }
     }
 
@@ -167,6 +179,14 @@ pub enum JobRequest {
     /// A Retrigger of the Trigger the last Message holds. The id is the Message that
     /// the player's page showed as the last one.
     Retrigger(u64),
+    /// A Draft of the last Message. `request` is the text the player typed, which joins
+    /// the chat; `None` asks for another Draft of the last request of the chat.
+    Rewrite {
+        message: u64,
+        request: Option<String>,
+    },
+    /// The use of a Draft of the chat of the last Message: it becomes a new Swipe.
+    UseDraft { message: u64, draft: u64 },
 }
 
 impl JobRequest {
@@ -238,17 +258,42 @@ impl OptionsRun {
     }
 }
 
+/// The plan of a Job that writes the story: its Messages, Swipes and Options.
 #[derive(Debug, Clone, PartialEq)]
-pub struct JobPlan {
+pub struct StoryPlan {
     pub input: Option<String>,
+    /// The text of the first order is this Draft, so the first generation makes no
+    /// narrator call.
+    pub draft: Option<UsedDraft>,
     pub first: Option<GenerationOrder>,
     pub options: OptionsRun,
+}
+
+/// The plan of a Draft Job: a Retry of the last Message with no save of the story.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DraftOrder {
+    /// The Message the Draft rewrites: the last one.
+    pub message: u64,
+    /// The view, the preset and the start state of a Retry of the Message.
+    pub order: GenerationOrder,
+    pub of: DraftOf,
+    /// A new request, which the accept saves in its transaction.
+    pub request: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum JobPlan {
+    /// The Job writes the story.
+    Story(StoryPlan),
+    /// The Job writes a Draft and nothing of the story.
+    Draft(DraftOrder),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryEnd {
     pub tail: Option<Tail>,
     pub has_text: bool,
+    pub chat: RewriteChat,
 }
 
 impl StoryEnd {
@@ -269,33 +314,44 @@ pub enum PlanError {
     LastMessageChanged,
 }
 
+impl From<ChatRefusal> for PlanError {
+    fn from(refusal: ChatRefusal) -> Self {
+        Self::BadRequest(refusal.line().to_string())
+    }
+}
+
 impl JobPlan {
     pub fn for_request(request: &JobRequest, story: StoryEnd) -> Result<Self, PlanError> {
-        let StoryEnd { tail, has_text } = story;
+        let StoryEnd {
+            tail,
+            has_text,
+            chat,
+        } = story;
         match request {
             JobRequest::Options if !has_text => Err(PlanError::BadRequest(
                 "No scene to generate options for yet".to_string(),
             )),
-            JobRequest::Options => Ok(Self {
+            JobRequest::Options => Ok(Self::Story(StoryPlan {
                 input: None,
+                draft: None,
                 first: None,
                 options: OptionsRun::OnDemand,
-            }),
+            })),
             JobRequest::Retry(named) => {
                 let tail =
                     tail.ok_or_else(|| PlanError::BadRequest("No input to retry".to_string()))?;
                 Self::require_last(&tail, *named)?;
-                Ok(Self::of_one(Self::redo(&tail)?, None))
+                Ok(Self::Story(Self::of_one(Self::redo(&tail)?, None)))
             }
             JobRequest::Retrigger(named) => {
                 let bad_request = || PlanError::BadRequest("No event record available".to_string());
                 let tail = tail.ok_or_else(bad_request)?;
                 Self::require_last(&tail, *named)?;
                 let record = tail.retrigger_record().ok_or_else(bad_request)?.clone();
-                Ok(Self::of_one(
+                Ok(Self::Story(Self::of_one(
                     GenerationOrder::event_after(tail.current_at(), record),
                     None,
-                ))
+                )))
             }
             JobRequest::Action(text) => {
                 let input = (!text.is_empty()).then(|| text.clone());
@@ -315,7 +371,42 @@ impl JobPlan {
                 },
                 None,
             ),
+            JobRequest::Rewrite { message, request } => {
+                let tail = Self::last_named(tail, *message)?;
+                let request = match request {
+                    Some(text) => Some(RewriteChat::check_request(text)?.to_string()),
+                    None => {
+                        chat.check_new_draft()?;
+                        None
+                    }
+                };
+                Ok(Self::Draft(DraftOrder {
+                    message: tail.last.id,
+                    order: Self::rewrite_order(&tail),
+                    of: DraftOf::of(&tail.last.kind),
+                    request,
+                }))
+            }
+            JobRequest::UseDraft { message, draft } => {
+                let tail = Self::last_named(tail, *message)?;
+                let used = chat.check_use(*draft)?;
+                Ok(Self::Story(StoryPlan {
+                    draft: Some(UsedDraft {
+                        id: used.id,
+                        text: used.text.clone(),
+                    }),
+                    ..Self::of_one(Self::rewrite_order(&tail), None)
+                }))
+            }
         }
+    }
+
+    /// A story with no Message holds no Message that the request names, as a deleted
+    /// Message does not.
+    fn last_named(tail: Option<Tail>, named: u64) -> Result<Tail, PlanError> {
+        let tail = tail.ok_or(PlanError::LastMessageChanged)?;
+        Self::require_last(&tail, named)?;
+        Ok(tail)
     }
 
     fn require_last(tail: &Tail, named: u64) -> Result<(), PlanError> {
@@ -326,16 +417,42 @@ impl JobPlan {
         }
     }
 
+    /// A used Draft is on screen as soon as its text is saved, so its Job starts at the
+    /// Quantifier and not at a narrator call.
     pub fn first_step(&self) -> Step {
-        match &self.first {
-            Some(order) => order.kind().step(),
-            None => Step::Options,
+        match self {
+            Self::Draft(_) => Kind::Draft.step(),
+            Self::Story(StoryPlan {
+                first: Some(_),
+                draft: Some(_),
+                ..
+            }) => Step::Quantifying,
+            Self::Story(StoryPlan {
+                first: Some(order), ..
+            }) => order.kind().step(),
+            Self::Story(StoryPlan { first: None, .. }) => Step::Options,
         }
     }
 
-    fn of_one(order: GenerationOrder, input: Option<String>) -> Self {
-        Self {
+    /// The kind of the first generation; `None` for an Options run alone.
+    pub fn first_kind(&self) -> Option<Kind> {
+        match self {
+            Self::Draft(_) => Some(Kind::Draft),
+            Self::Story(plan) => plan.first.as_ref().map(GenerationOrder::kind),
+        }
+    }
+
+    pub fn first_order(&self) -> Option<&GenerationOrder> {
+        match self {
+            Self::Draft(draft) => Some(&draft.order),
+            Self::Story(plan) => plan.first.as_ref(),
+        }
+    }
+
+    fn of_one(order: GenerationOrder, input: Option<String>) -> StoryPlan {
+        StoryPlan {
             input,
+            draft: None,
             first: Some(order),
             options: OptionsRun::AfterNarration,
         }
@@ -347,10 +464,21 @@ impl JobPlan {
         input: Option<String>,
     ) -> Result<Self, PlanError> {
         let tail = tail.ok_or(PlanError::Missing(Record::Story))?;
-        Ok(Self::of_one(
+        Ok(Self::Story(Self::of_one(
             GenerationOrder::new_message_after(tail, generation),
             input,
-        ))
+        )))
+    }
+
+    fn rewrite_order(tail: &Tail) -> GenerationOrder {
+        match Self::redo(tail) {
+            Ok(order) => order,
+            Err(_) => GenerationOrder {
+                generation: Generation::TypedInputDraft,
+                place: Place::NewSwipeOnLast,
+                start: tail.start_at(),
+            },
+        }
     }
 
     fn redo(tail: &Tail) -> Result<GenerationOrder, PlanError> {

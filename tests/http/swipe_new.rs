@@ -1378,8 +1378,8 @@ async fn test_a_typed_input_has_no_retry_http() {
     let story_before = story_of(&state);
     let log = fetch_part(&app, "story-log").await;
     assert!(
-        !log.contains("swipe-controls"),
-        "a typed Input as the last entry shows no Swipe controls and no Retry: {log}"
+        !log.contains("/swipe/new") && !log.contains("swipe-counter"),
+        "a typed Input as the last entry shows no Swipe arrows and no Retry: {log}"
     );
 
     let resp = post_on_last_message(&app, "/swipe/new").await;

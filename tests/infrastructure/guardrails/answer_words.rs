@@ -1,27 +1,63 @@
+use std::sync::LazyLock;
+
 use regex::Regex;
 
-use crate::Violation;
+use crate::{line_of, Violation};
 
-fn line_of(content: &str, offset: usize) -> usize {
-    content[..offset].matches('\n').count() + 1
+static POST_ROUTE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\bpost\(").expect("post route pattern"));
+static ANY_ROUTE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"\.route\(\s*"([^"]+)""#).expect("route pattern"));
+static WORDS_ROW: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"RouteWords::new\("([^"]+)""#).expect("row pattern"));
+static HX_REQUEST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"hx-(get|post)=\\?"([^"\\]*)\\?""#).expect("hx attribute pattern")
+});
+static PLACEHOLDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\{\{[^}]*\}\}").expect("placeholder pattern"));
+static POST_HANDLER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\bpost\(\s*(?:\w+::)*(\w+)\s*\)").expect("post handler pattern"));
+static FN_DEFINITION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\bfn\s+(\w+)\s*\(").expect("fn definition pattern"));
+static NOT_FOUND_LITERAL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)"[^"]*\bnot found\b[^"]*""#).expect("not found pattern"));
+
+/// HTTP handlers report missing records through `MissingRecord`, so `"not found"`
+/// wording lives in one place and a missing dialog record never turns into ad-hoc prose.
+pub fn check_http_answers_no_ad_hoc_not_found(path: &str, content: &str) -> Vec<Violation> {
+    content
+        .lines()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            if line.trim().starts_with("//") {
+                return None;
+            }
+            NOT_FOUND_LITERAL.is_match(line).then(|| {
+                Violation::new(
+                    path,
+                    index + 1,
+                    "the HTTP adapter writes an ad-hoc `not found` string; use `MissingRecord` via `not_found_answer` or `ApplicationError::not_found`.",
+                )
+            })
+        })
+        .collect()
 }
 
 /// A route without a row would answer a failure with no sentence of what was not done.
 pub fn check_post_routes_have_words(path: &str, source: &str, rows: &[&str]) -> Vec<Violation> {
-    let post_handler = Regex::new(r"\bpost\(").expect("post handler");
     let mut offset = 0;
     let mut violations = Vec::new();
     for (index, chunk) in source.split(".route(").enumerate() {
         let start = offset;
         offset += chunk.len() + ".route(".len();
-        if index == 0 || !post_handler.is_match(chunk) {
+        if index == 0 || !POST_ROUTE.is_match(chunk) {
             continue;
         }
         let Some(route) = chunk.split('"').nth(1) else {
             continue;
         };
         if !rows.contains(&route) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_of(source, start),
                 format!(
@@ -40,16 +76,15 @@ pub fn check_words_rows_are_router_routes(
     words_path: &str,
     words_source: &str,
 ) -> Vec<Violation> {
-    let any_route = Regex::new(r#"\.route\(\s*"([^"]+)""#).expect("route");
-    let row = Regex::new(r#"RouteWords::new\("([^"]+)""#).expect("row");
-    let routes: Vec<&str> = any_route
+    let routes: Vec<&str> = ANY_ROUTE
         .captures_iter(router_source)
         .map(|route| route.get(1).expect("route path").as_str())
         .collect();
-    row.captures_iter(words_source)
+    WORDS_ROW
+        .captures_iter(words_source)
         .filter(|found| !routes.contains(&&found[1]))
         .map(|found| {
-            Violation::error(
+            Violation::new(
                 words_path,
                 line_of(words_source, found.get(0).expect("whole match").start()),
                 format!(
@@ -61,39 +96,37 @@ pub fn check_words_rows_are_router_routes(
         .collect()
 }
 
-/// `None` for a segment that is wholly a placeholder, which stands for any parameter.
-fn comparable_segment(segment: &str, placeholder: &Regex) -> Option<String> {
-    let literal = placeholder.replace_all(segment, "");
+fn comparable_segment(segment: &str) -> Option<String> {
+    let literal = PLACEHOLDER.replace_all(segment, "");
     (!literal.is_empty() || segment.is_empty()).then(|| literal.into_owned())
 }
 
-fn path_matches_row(path: &str, row: &str, placeholder: &Regex) -> bool {
+fn path_matches_row(path: &str, row: &str) -> bool {
     let wanted: Vec<&str> = row.split('/').collect();
     let actual: Vec<&str> = path.split('/').collect();
     wanted.len() == actual.len()
-        && wanted.iter().zip(&actual).all(|(wanted, actual)| {
-            match comparable_segment(actual, placeholder) {
+        && wanted
+            .iter()
+            .zip(&actual)
+            .all(|(wanted, actual)| match comparable_segment(actual) {
                 None => wanted.starts_with(':'),
                 Some(literal) => wanted.starts_with(':') || *wanted == literal,
-            }
-        })
+            })
 }
 
 /// A value that is wholly a placeholder names its route in a Rust string, so only the
 /// `post` route check covers it.
 pub fn check_request_paths_have_words(path: &str, content: &str, rows: &[&str]) -> Vec<Violation> {
-    let attribute = Regex::new(r#"hx-(get|post)=\\?"([^"\\]*)\\?""#).expect("hx attribute");
-    let placeholder = Regex::new(r"\{\{[^}]*\}\}").expect("placeholder");
-    attribute
+    HX_REQUEST
         .captures_iter(content)
         .filter_map(|found| {
             let value = found[2].split('?').next().unwrap_or_default().to_string();
             let named = value.starts_with('/');
             let unmatched = !rows
                 .iter()
-                .any(|row| path_matches_row(&value, row, &placeholder));
+                .any(|row| path_matches_row(&value, row));
             (named && unmatched).then(|| {
-                Violation::error(
+                Violation::new(
                     path,
                     line_of(content, found.get(0).expect("whole match").start()),
                     format!(
@@ -106,8 +139,6 @@ pub fn check_request_paths_have_words(path: &str, content: &str, rows: &[&str]) 
         .collect()
 }
 
-/// The `post` handlers whose result is content and not a request outcome, each with its
-/// reason.
 pub const HTML_ANSWER_ALLOWED: &[(&str, &str)] = &[
     (
         "test_saved_connection_handler",
@@ -133,7 +164,6 @@ pub fn check_post_handlers_can_answer_an_error(
     handler_files: &[(String, String)],
     allowed: &[(&str, &str)],
 ) -> Vec<Violation> {
-    let post_handler = Regex::new(r"\bpost\(\s*(?:\w+::)*(\w+)\s*\)").expect("post handler");
     let mut offset = 0;
     let mut violations = Vec::new();
     for (index, chunk) in router_source.split(".route(").enumerate() {
@@ -142,7 +172,7 @@ pub fn check_post_handlers_can_answer_an_error(
         if index == 0 {
             continue;
         }
-        let Some(found) = post_handler.captures(chunk) else {
+        let Some(found) = POST_HANDLER.captures(chunk) else {
             continue;
         };
         let handler = &found[1];
@@ -150,16 +180,17 @@ pub fn check_post_handlers_can_answer_an_error(
             continue;
         }
         let line = line_of(router_source, start);
-        let definition =
-            Regex::new(&format!(r"\bfn\s+{handler}\s*\(")).expect("handler definition");
         let signature = handler_files.iter().find_map(|(_, content)| {
-            definition.find(content).map(|at| {
-                let rest = &content[at.start()..];
-                rest[..rest.find('{').unwrap_or(rest.len())].to_string()
-            })
+            FN_DEFINITION
+                .captures_iter(content)
+                .find(|definition| &definition[1] == handler)
+                .map(|definition| {
+                    let rest = &content[definition.get(0).expect("whole match").start()..];
+                    rest[..rest.find('{').unwrap_or(rest.len())].to_string()
+                })
         });
         let Some(signature) = signature else {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 router_path,
                 line,
                 format!("the `post` handler `{handler}` has no definition under the HTTP adapter, so its return type is unread."),
@@ -171,7 +202,7 @@ pub fn check_post_handlers_can_answer_an_error(
             .map(|(_, returned)| returned.split_whitespace().collect::<String>())
             .unwrap_or_default();
         if returned == "Html<String>" {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 router_path,
                 line,
                 format!(

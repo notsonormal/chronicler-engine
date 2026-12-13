@@ -6,7 +6,7 @@ use crate::adapters::driving::http::builders::forms::{textarea_field, textarea_f
 use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
 use crate::adapters::driving::http::utils::template_helpers::truncated_preview;
 use crate::adapters::driving::http::view_models::SafeHtml;
-use crate::domain::model::prompt_preset::PromptPreset;
+use crate::domain::model::prompt_preset::{ModeTaggedPresetType, PromptPreset};
 use crate::domain::model::settings::{AppSettings, NarratorMode};
 
 #[derive(Template)]
@@ -140,8 +140,8 @@ pub fn preset_edit_form_html(preset: &PromptPreset, preset_type: &str) -> String
             6,
         ),
         shows_allowed_modes: preset.preset_type.is_mode_tagged(),
-        novel_checked: preset.allows_novel(),
-        interactive_fiction_checked: preset.allows_interactive_fiction(),
+        novel_checked: preset.allows(NarratorMode::Novel),
+        interactive_fiction_checked: preset.allows(NarratorMode::InteractiveFiction),
         novel_label: NarratorMode::Novel.display_label(),
         interactive_fiction_label: NarratorMode::InteractiveFiction.display_label(),
     })
@@ -169,10 +169,9 @@ pub struct ActivateButton {
 
 impl PresetCardTemplate {
     pub fn from_settings(preset: &PromptPreset, settings: &AppSettings) -> Self {
-        let (active_badges, activate_buttons) = if preset.preset_type.is_mode_tagged() {
-            mode_slot_actions(preset, settings)
-        } else {
-            options_slot_actions(preset, settings)
+        let (active_badges, activate_buttons) = match preset.preset_type.mode_tagged() {
+            Some(preset_type) => mode_slot_actions(preset, preset_type, settings),
+            None => options_slot_actions(preset, settings),
         };
         Self {
             preset: preset.clone(),
@@ -185,12 +184,13 @@ impl PresetCardTemplate {
 
 fn mode_slot_actions(
     preset: &PromptPreset,
+    preset_type: ModeTaggedPresetType,
     settings: &AppSettings,
 ) -> (Vec<String>, Vec<ActivateButton>) {
     let mut active_badges = Vec::new();
     let mut activate_buttons = Vec::new();
     for mode in NarratorMode::ALL {
-        let is_active = settings.active_preset_id(preset.preset_type, mode) == preset.id;
+        let is_active = settings.active_preset_id(preset_type, mode) == preset.id;
         if is_active {
             active_badges.push(format!("Active · {}", mode.display_label()));
         } else if preset.allows(mode) {
@@ -203,13 +203,11 @@ fn mode_slot_actions(
     (active_badges, activate_buttons)
 }
 
-/// The Options slot is settings-level, so the Novel slot decides its button.
 fn options_slot_actions(
     preset: &PromptPreset,
     settings: &AppSettings,
 ) -> (Vec<String>, Vec<ActivateButton>) {
-    let is_active = settings.active_preset_id(preset.preset_type, NarratorMode::Novel) == preset.id;
-    if is_active {
+    if settings.active_options_preset_id() == preset.id {
         (vec!["Active".to_string()], Vec::new())
     } else {
         (

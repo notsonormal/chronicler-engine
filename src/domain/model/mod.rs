@@ -17,6 +17,7 @@ pub mod message;
 pub mod prompt_part;
 pub mod prompt_preset;
 pub mod quantifier;
+pub mod rewrite;
 pub mod saved_games_page;
 pub mod scenario;
 pub mod settings;
@@ -43,8 +44,6 @@ mod history_cut_tests;
 #[cfg(test)]
 mod llm_backend_tests;
 #[cfg(test)]
-mod llm_message_tests;
-#[cfg(test)]
 mod map_tests;
 #[cfg(test)]
 mod memory_entry_tests;
@@ -52,6 +51,8 @@ mod memory_entry_tests;
 mod message_tests;
 #[cfg(test)]
 mod prompt_preset_tests;
+#[cfg(test)]
+mod rewrite_tests;
 #[cfg(test)]
 mod scenario_tests;
 #[cfg(test)]

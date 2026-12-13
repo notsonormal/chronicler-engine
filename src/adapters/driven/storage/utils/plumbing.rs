@@ -2,6 +2,7 @@
 
 use rusqlite::Connection;
 
+use super::interactive_fiction_impersonate_migration::rewrite_default_presets_and_add_interactive_fiction_impersonate;
 use crate::error::{DatabaseContext, EngineError};
 
 pub(crate) fn parse_datetime(
@@ -22,7 +23,20 @@ pub(crate) struct MigrationStep {
     pub(crate) apply: fn(&Connection) -> Result<(), EngineError>,
 }
 
-pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[];
+pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
+    MigrationStep {
+        version: 39,
+        apply: create_rewrite_chats,
+    },
+    MigrationStep {
+        version: 40,
+        apply: drop_llm_message_prompt_columns,
+    },
+    MigrationStep {
+        version: 41,
+        apply: rewrite_default_presets_and_add_interactive_fiction_impersonate,
+    },
+];
 
 const _: () = {
     let mut index = 0;
@@ -35,7 +49,7 @@ const _: () = {
     }
 };
 
-const LATEST_VERSION: i32 = BASE_VERSION + MIGRATION_STEPS.len() as i32;
+pub(crate) const LATEST_VERSION: i32 = BASE_VERSION + MIGRATION_STEPS.len() as i32;
 
 pub(crate) fn run_migrations(conn: &Connection) -> Result<(), EngineError> {
     migrate_up_to(conn, MIGRATION_STEPS, LATEST_VERSION)
@@ -54,6 +68,13 @@ pub(crate) fn migrate_up_to(
         return Err(EngineError::Config(format!(
             "the database schema version {version} is older than the base version \
              {BASE_VERSION} and cannot be migrated: delete the database file to start a new one"
+        )));
+    }
+
+    if version > up_to {
+        return Err(EngineError::Config(format!(
+            "the database schema version {version} is newer than this binary supports \
+             (version {up_to}): upgrade the binary to open this database"
         )));
     }
 
@@ -81,5 +102,39 @@ pub(crate) fn migrate_up_to(
 
     tx.commit().db_context("Failed to commit migrations")?;
 
+    Ok(())
+}
+
+fn create_rewrite_chats(conn: &Connection) -> Result<(), EngineError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS rewrite_rows (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            request_id INTEGER REFERENCES rewrite_rows(id) ON DELETE CASCADE,
+            text TEXT NOT NULL,
+            shown INTEGER NOT NULL DEFAULT 0,
+            used INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_rewrite_rows_message ON rewrite_rows(message_id);",
+    )
+    .db_context("Migration 39 (create_rewrite_chats) failed")?;
+    Ok(())
+}
+
+fn drop_llm_message_prompt_columns(conn: &Connection) -> Result<(), EngineError> {
+    for column in ["system_prompt", "user_prompt"] {
+        let has_column: bool = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('llm_messages') WHERE name = ?",
+                [column],
+                |row| row.get::<_, i64>(0),
+            )
+            .db_context("Migration 40 (drop_llm_message_prompt_columns) failed")?
+            > 0;
+        if has_column {
+            conn.execute_batch(&format!("ALTER TABLE llm_messages DROP COLUMN {column};"))
+                .db_context("Migration 40 (drop_llm_message_prompt_columns) failed")?;
+        }
+    }
     Ok(())
 }

@@ -19,11 +19,13 @@ Clippy lints are denied at the crate root in `src/lib.rs` via `#![deny(...)]`. T
 
 `arch-lint.toml` holds the declarative layer rules. Only these rules run. It switches off each built-in rule of the arch-lint `recommended` preset. Clippy's `unwrap_used` and `expect_used` lints cover `no-unwrap-expect`, and the other preset rules only warned, so they could not fail a build.
 
-## 3. Custom syn-Based Convention Tests
+## 3. Custom Convention Tests
 
-`tests/infrastructure/guardrails/` holds the AST walkers and the registered convention set (see `tests/infrastructure/guardrails/mod.rs` for the current rule count and per-rule registration). Per-rule details (which patterns are checked, which scopes apply, which exemptions exist) live in the individual rule files alongside the walker code. The walker code is the source for each rule's standard and severity.
+`tests/infrastructure/guardrails/mod.rs` registers each convention rule with the files it reads. The rule files beside it hold what each rule checks. Every violation fails the build.
 
-Four table-driven walkers enforce the design rules of the game-state lifecycle: banned name in a scope, call-site allowlist, type check, and call count. Their rows live in `tests/infrastructure/guardrails/walker_rows.rs`, one row per rule. Each row carries its rule number and its reason as typed fields, so the compiler requires both. A violation prints the reason of its row.
+A rule scope, exception prefix, or design-rule row that selects no file fails its guardrail.
+
+The numbered design rules of the game-state lifecycle and HTTP screen-load reads have their guardrails in `walker_rows.rs` and `walkers.rs`. Table rows in `walker_rows.rs` carry a rule number and a reason as typed fields, and each violation prints the reason of its row. Design rules 7 and 18 are bespoke checks in `walkers.rs` whose rule numbers stay in the uniqueness check.
 
 ## 4. Coverage Exclusion Policy
 

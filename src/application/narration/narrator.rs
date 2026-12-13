@@ -6,15 +6,16 @@ use std::sync::Arc;
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::prompting::token_budget::{TokenBudget, CHARS_PER_TOKEN, STAND_IN_INPUT_TOKENS};
 use crate::application::prompting::{
-    AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, ReservedCut,
+    AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, ReservedCut, RewriteBlock,
 };
-use crate::domain::model::agent::Cast;
+use crate::domain::model::agent::{Cast, Kind, Role};
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
+use crate::domain::model::rewrite::DraftOf;
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
@@ -60,6 +61,12 @@ pub struct NarrationLoad {
     pub authors_note: String,
 }
 
+impl NarrationValues<'_> {
+    pub fn cast(&self) -> Cast {
+        Cast::new(&self.persona.sheet.name, self.characters.all_characters)
+    }
+}
+
 impl NarrationLoad {
     pub fn values<'a>(&'a self, input: Option<&'a str>) -> NarrationValues<'a> {
         NarrationValues {
@@ -80,7 +87,7 @@ impl NarrationLoad {
     }
 
     pub fn cast(&self) -> Cast {
-        Cast::new(&self.persona.sheet.name, &self.all_characters)
+        self.values(None).cast()
     }
 
     pub fn history_with_input(&self, input: Option<&StoryRow>) -> Cow<'_, [StoryRow]> {
@@ -109,6 +116,36 @@ impl NarrationLoad {
     /// The cut reads an Input only through its size, so the stand-in text is filler.
     pub fn stand_in_input(id: u64) -> StoryRow {
         StoryRow::typed_input(id, "x".repeat(STAND_IN_INPUT_TOKENS * CHARS_PER_TOKEN))
+    }
+}
+
+/// What one narrator call writes. A Draft call reads the view of a Retry of the Message,
+/// so both go through one path.
+#[derive(Clone, Copy)]
+pub enum Writing<'a> {
+    /// A text of the story.
+    Generation(&'a Generation),
+    /// A Draft, which the story does not hold.
+    Draft(RewriteBlock<'a>),
+}
+
+impl Writing<'_> {
+    pub fn kind(self) -> Kind {
+        match self {
+            Self::Generation(generation) => generation.kind(),
+            Self::Draft(_) => Kind::Draft,
+        }
+    }
+
+    fn role(self) -> Role {
+        self.kind().role()
+    }
+
+    pub fn preset_type(self) -> PresetType {
+        match self {
+            Self::Generation(generation) => generation.preset_type(),
+            Self::Draft(rewrite) => rewrite.of.preset_type(),
+        }
     }
 }
 
@@ -178,36 +215,36 @@ impl Narrator {
     /// adds entries.
     pub fn reserve_cut(
         &self,
-        generation: &Generation,
+        writing: Writing,
         values: &NarrationValues,
         preset: &PromptPreset,
         budget: TokenBudget,
     ) -> ReservedCut {
-        let user_message = Self::user_message(generation, values);
-        let context = Self::context(generation, values, &user_message);
+        let user_message = Self::user_message(writing, values);
+        let context = Self::context(writing, values, &user_message);
         self.assembler
             .reserve_cut(&context, preset, &context.world.global_rules, budget)
     }
 
     pub fn narrate(
         &self,
-        generation: &Generation,
+        writing: Writing,
         values: &NarrationValues,
         preset: &PromptPreset,
         call: &CallSettings,
         budget: TokenBudget,
         reserved: &ReservedCut,
     ) -> Result<Narrated, GenerationFailure> {
-        let role = generation.kind().role();
-        let user_message = Self::user_message(generation, values);
-        let context = Self::context(generation, values, &user_message);
+        let role = writing.role();
+        let user_message = Self::user_message(writing, values);
+        let context = Self::context(writing, values, &user_message);
         let assembled = self
             .assemble(&context, preset, budget, reserved)
             .map_err(|e| GenerationFailure::from_engine_error(&e))?;
 
         tracing::info!("Narration LLM call (agent={})", role.agent_name());
         let narration_result = self
-            .recorder_for(generation.preset_type())
+            .recorder_for(writing.preset_type())
             .complete(
                 role.agent_name(),
                 &assembled.parts,
@@ -235,7 +272,7 @@ impl Narrator {
     }
 
     fn context<'a>(
-        generation: &Generation,
+        writing: Writing<'a>,
         values: &NarrationValues<'a>,
         user_message: &'a str,
     ) -> PromptContext<'a> {
@@ -251,14 +288,26 @@ impl Narrator {
         )
         .with_memory_entries(values.memory_entries)
         .with_authors_note(values.authors_note);
+        let generation = match writing {
+            Writing::Generation(generation) => generation,
+            Writing::Draft(rewrite) => {
+                return context
+                    .with_impersonate(rewrite.of == DraftOf::Input)
+                    .with_rewrite(rewrite);
+            }
+        };
         match generation {
             Generation::Impersonate { .. } => context.with_impersonate(true),
             Generation::Narration { guide } => context.with_guide(guide.clone()),
-            Generation::Event(_) => context,
+            Generation::Event(_) | Generation::TypedInputDraft => context,
         }
     }
 
-    fn user_message(generation: &Generation, values: &NarrationValues) -> String {
+    /// A Draft call shows no Player Input: its closing block holds the request.
+    fn user_message(writing: Writing, values: &NarrationValues) -> String {
+        let Writing::Generation(generation) = writing else {
+            return String::new();
+        };
         match generation {
             Generation::Impersonate { direction } => direction.clone().unwrap_or_default(),
             Generation::Event(record) => {
@@ -270,6 +319,7 @@ impl Narrator {
                     .unwrap_or_default()
                     .to_string(),
             },
+            Generation::TypedInputDraft => String::new(),
         }
     }
 

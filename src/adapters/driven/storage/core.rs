@@ -46,6 +46,8 @@ pub enum StorageCall {
     ListPresets,
     ListSavedGames,
     ListWorlds,
+    RewriteChat,
+    RewriteMessageChat,
     NewestGameOfWorld,
     NewestLlmMessageOfRole,
     SaveLlmMessage,
@@ -61,6 +63,7 @@ pub enum StorageCall {
     StoriesHasText,
     StoriesMessages,
     StoriesMemoryEntries,
+    StoriesSwipeMemoryEntries,
     StoriesSwipeState,
     StoriesTail,
     StoriesWindow,
@@ -105,6 +108,8 @@ impl StorageCall {
             | Self::ListPresets
             | Self::ListSavedGames
             | Self::ListWorlds
+            | Self::RewriteChat
+            | Self::RewriteMessageChat
             | Self::NewestGameOfWorld
             | Self::NewestLlmMessageOfRole
             | Self::StoriesActiveSwipe
@@ -112,6 +117,7 @@ impl StorageCall {
             | Self::StoriesHasText
             | Self::StoriesMessages
             | Self::StoriesMemoryEntries
+            | Self::StoriesSwipeMemoryEntries
             | Self::StoriesSwipeState
             | Self::StoriesTail
             | Self::StoriesWindow
@@ -125,20 +131,15 @@ pub enum BackendKind {
     Direct(Backend),
     #[cfg(feature = "testing")]
     Test {
-        // `Box<Backend>`, not `Box<BackendKind>`: pins the replace-not-nest invariant, so at
-        // most one `Test` layer wraps one `Direct` backend.
         base: Box<Backend>,
         overrides: Arc<Mutex<HashMap<StorageCall, TestOverride>>>,
-        // Checked inside the unit, unlike `overrides`, which keys on the storage
-        // method.
         writes: Arc<Mutex<HashMap<TxWrite, TestOverride>>>,
     },
 }
 
+/// [TRIVIAL_ENUM]
 pub(crate) enum WriteOverrides {
-    /// No records fail: a `Direct` backend, or a build without the test layer.
     Direct,
-    /// The `Test` layer's map of record-write failures.
     #[cfg(feature = "testing")]
     Test(Arc<Mutex<HashMap<TxWrite, TestOverride>>>),
 }
@@ -167,7 +168,6 @@ impl Storage {
         }
     }
 
-    /// Storage bumps the revision itself; the busy registry bumps it for the busy state.
     pub fn changes(&self) -> &ChangeRevision {
         &self.changes
     }
@@ -297,8 +297,6 @@ impl Storage {
 }
 
 impl Storage {
-    /// The `updated_at` of a Game orders the Games of a World that hold no
-    /// Message.
     pub fn touch_game_updated_at(&self, game_id: GameId) -> Result<(), EngineError> {
         self.with_backend_mut(StorageCall::TouchGameUpdatedAt, |backend| match backend {
             Backend::Sqlite { pool } => {

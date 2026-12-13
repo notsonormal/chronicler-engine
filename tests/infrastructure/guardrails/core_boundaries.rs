@@ -1,20 +1,18 @@
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
-use crate::{dead_scope_violation, ParsedFile, Violation};
+use crate::{guards_nothing, ParsedFile, Violation};
 
-/// The file that holds the allowlists, named in every violation so a reader knows where to edit.
+/// Named in every violation, so a reader knows where to edit the allowlist.
 const ALLOWLIST_FILE: &str = "tests/infrastructure/guardrails/core_boundaries.rs";
 
-/// A file that an allowlist lets break a core boundary, and why.
 pub struct AllowedFile {
     /// A path relative to `src/`.
     pub path: &'static str,
     pub reason: &'static str,
 }
 
-/// One violation for each entry of `allowed` whose file is not in `needed`: the
-/// boundary no longer needs the entry, so it must go before it hides a new file.
+/// A stale entry must go before it hides the next file that breaks the boundary.
 fn stale_allowed_files(
     allowed: &[AllowedFile],
     needed: &[&str],
@@ -25,22 +23,17 @@ fn stale_allowed_files(
         .iter()
         .filter(|entry| !needed.contains(&entry.path))
         .map(|entry| {
-            Violation::error(
+            guards_nothing(
                 entry.path,
-                0,
-                format!(
-                    "this `{list_name}` entry names a file that {stale_because}: remove the \
-                     entry from `{ALLOWLIST_FILE}`. Its reason was: {}",
-                    entry.reason
-                ),
+                &format!("the `{list_name}` entry in `{ALLOWLIST_FILE}`"),
+                format!("its file {stale_because}. Its reason was: {}", entry.reason),
             )
         })
         .collect()
 }
 
-/// The folders of the synchronous core, relative to `src/`. Async I/O stays in the
-/// HTTP layer, and the application runs on the blocking pool, so the services and
-/// storage need no async trait and no runtime in a unit test.
+/// Async I/O stays in the HTTP layer, and the application runs on the blocking pool,
+/// so the services and storage need no async trait and no runtime in a unit test.
 pub const SYNCHRONOUS_CORE_SCOPES: &[&str] =
     &["application/", "domain/", "adapters/driven/storage/"];
 
@@ -52,22 +45,18 @@ pub const ASYNC_ALLOWED: &[AllowedFile] = &[AllowedFile {
 
 /// Rejects an `async fn`, an `async` block or closure, and an `.await` in a
 /// production file of the synchronous core, and an `ASYNC_ALLOWED` entry that
-/// names a file with no async code.
-pub fn check_synchronous_core(files: &[ParsedFile]) -> Vec<Violation> {
+/// names a file with no async code. The sweep gives it the production files under
+/// `SYNCHRONOUS_CORE_SCOPES`.
+pub fn check_synchronous_core(files: &[&ParsedFile]) -> Vec<Violation> {
     check_synchronous_core_with(files, ASYNC_ALLOWED)
 }
 
 /// [`check_synchronous_core`] with the allowlist as a parameter.
 pub fn check_synchronous_core_with(
-    files: &[ParsedFile],
+    files: &[&ParsedFile],
     allowed: &[AllowedFile],
 ) -> Vec<Violation> {
-    let rule_name = "synchronous core";
-    let mut violations: Vec<Violation> = SYNCHRONOUS_CORE_SCOPES
-        .iter()
-        .filter(|scope| !files.iter().any(|file| file.path.starts_with(*scope)))
-        .map(|scope| dead_scope_violation(rule_name, scope))
-        .collect();
+    let mut violations = Vec::new();
     let core_folders = SYNCHRONOUS_CORE_SCOPES
         .iter()
         .map(|scope| format!("`{scope}`"))
@@ -75,12 +64,6 @@ pub fn check_synchronous_core_with(
         .join(", ");
     let mut needed = Vec::new();
     for file in files {
-        let in_core = SYNCHRONOUS_CORE_SCOPES
-            .iter()
-            .any(|scope| file.path.starts_with(scope));
-        if !in_core || file.path.ends_with("_tests.rs") {
-            continue;
-        }
         let mut finder = AsyncCode::default();
         finder.visit_file(&file.ast);
         if finder.hits.is_empty() {
@@ -91,7 +74,7 @@ pub fn check_synchronous_core_with(
             continue;
         }
         for (line, what) in finder.hits {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 &file.path,
                 line,
                 format!(
@@ -148,11 +131,9 @@ impl<'ast> Visit<'ast> for AsyncCode {
     }
 }
 
-/// The application folder, relative to `src/`.
 pub const APPLICATION_SCOPE: &str = "application/";
 
-/// The production files of `src/application/` that may import the storage
-/// adapter. `Storage` has no port trait, so review decides which files sit on
+/// `Storage` has no port trait, so review decides which files sit on
 /// the persistence boundary; this list makes each decision a visible edit.
 pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
     AllowedFile {
@@ -197,22 +178,20 @@ pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
 
 /// Rejects a production file of `src/application/` that names
 /// `adapters::driven::storage` and is not in `APPLICATION_STORAGE_IMPORTERS`,
-/// and an entry of that list that names no such file.
-pub fn check_application_storage_importers(files: &[ParsedFile]) -> Vec<Violation> {
+/// and an entry of that list that names no such file. The sweep gives it the
+/// production files under `APPLICATION_SCOPE`.
+pub fn check_application_storage_importers(files: &[&ParsedFile]) -> Vec<Violation> {
     check_application_storage_importers_with(files, APPLICATION_STORAGE_IMPORTERS)
 }
 
 /// [`check_application_storage_importers`] with the allowlist as a parameter.
 pub fn check_application_storage_importers_with(
-    files: &[ParsedFile],
+    files: &[&ParsedFile],
     importers: &[AllowedFile],
 ) -> Vec<Violation> {
     let mut violations = Vec::new();
     let mut found_importers = Vec::new();
     for file in files {
-        if !file.path.starts_with(APPLICATION_SCOPE) || file.path.ends_with("_tests.rs") {
-            continue;
-        }
         let mut finder = StoragePaths::default();
         finder.visit_file(&file.ast);
         let Some(line) = finder.first_line else {
@@ -220,7 +199,7 @@ pub fn check_application_storage_importers_with(
         };
         found_importers.push(file.path.as_str());
         if !importers.iter().any(|entry| entry.path == file.path) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 &file.path,
                 line,
                 format!(

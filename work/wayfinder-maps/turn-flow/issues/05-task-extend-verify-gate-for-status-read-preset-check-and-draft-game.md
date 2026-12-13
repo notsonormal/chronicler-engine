@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 02
+Blocked by: 06
 
 ## Question
 
@@ -26,3 +26,7 @@ Close three races that share state with `VerifyGate.tla`, and model each one in 
 2. `VerifyGate.tla` holds the three additions and their invariants, and `/verify-gate` passes on the fixed code.
 3. The diagrams in `docs/diataxis/reference/diagrams/` are regenerated.
 4. `python build.py test-pattern` for each new test, `python build.py integration` and `python build.py validate-docs` pass.
+
+## Comments
+
+- 2026-12-13 (coordinator, resolving [ticket 02](02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md)): the blocker moves from ticket 02 to [Build the atomic turn save, the pending row and single-Job Stop](06-task-atomic-turn-save-pending-row-and-single-job-stop.md), which makes the first `/verify-gate` pass. This ticket pairs with [Release Send early and lock Game settings mid-Job](07-task-early-send-release-and-mid-job-settings-lock.md) for the second pass, so `VerifyGate.tla` and its diagrams change once for B1, B12, G5, the `send_free` phase and the mid-Job settings lock.

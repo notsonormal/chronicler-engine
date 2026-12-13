@@ -864,3 +864,72 @@ async fn test_the_narrator_prompt_of_an_action_is_the_prompt_of_the_same_action_
         "the call settings, max_tokens among them, are the ones a saved Action gives"
     );
 }
+
+// [docs/specs/dashboard.md] SCENARIO: 39.23
+#[tokio::test]
+async fn test_while_a_draft_job_runs_send_renders_disabled_beside_stop() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("You look around.")
+            .narration("A shorter look."),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model))
+        .build_with_state();
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 1000).await,
+        "the opening Narration should complete"
+    );
+    let narration_id = story_of(&state)
+        .last()
+        .expect("the story holds the Narration")
+        .id
+        .to_string();
+
+    let hold = model.hold(Role::Narrator);
+    let started = crate::support::http_requests::post_form(
+        &app,
+        "/rewrite",
+        &format!("message={narration_id}&request=Shorter"),
+    )
+    .await;
+    assert!(started.status().is_success(), "the Draft Job starts");
+    assert!(
+        hold.wait_started(1000),
+        "the held Draft call should reach the model"
+    );
+
+    let during = fetch_action_controls(&app).await;
+    assert_action_controls(
+        &during,
+        true,
+        true,
+        StopShown::BesideSend,
+        "a Draft Job runs",
+    );
+    assert!(
+        during.send.contains("Generating…"),
+        "Send renders Generating… during a Draft Job: {}",
+        during.send
+    );
+
+    hold.release();
+    assert!(
+        wait_settled(&state, 1000).await,
+        "the released Draft Job should complete"
+    );
+    let after = fetch_action_controls(&app).await;
+    assert_action_controls(
+        &after,
+        false,
+        false,
+        StopShown::Nowhere,
+        "the Draft Job ended",
+    );
+    assert!(
+        after.send.contains("Send") && !after.send.contains("Generating"),
+        "Send is labelled Send again: {}",
+        after.send
+    );
+}

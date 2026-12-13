@@ -9,9 +9,7 @@ const TOKENS_AFTER_SYSTEM: usize = 1_000;
 const FIXED_USER_TOKENS: usize = 200;
 
 const SMALL_WINDOW: u32 = 4096;
-/// The largest system part that the small window fits: 4096 less the safety margin of
-/// 256 and the minimum input budget of 512.
-const LARGEST_SYSTEM_TOKENS: usize = 3328;
+const LARGEST_SYSTEM_TOKENS: usize = (SMALL_WINDOW - 256 - 512) as usize;
 
 fn window(max_context_tokens: u32, max_tokens: u32) -> TokenBudget {
     TokenBudget {

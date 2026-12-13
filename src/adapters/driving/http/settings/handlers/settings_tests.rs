@@ -22,7 +22,7 @@ fn make_app_state_with_settings(settings: AppSettings) -> AppState {
     storage
         .save_settings(&settings)
         .expect("save_settings should succeed");
-    let wired = build_app_graph_for_tests(Arc::clone(&storage), None, None)
+    let wired = build_app_graph_for_tests(Arc::clone(&storage), None, None, Vec::new())
         .expect("build_app_graph_for_tests should succeed");
     AppState::from_wired(wired)
 }

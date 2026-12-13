@@ -3,6 +3,7 @@ use super::generation::{
 };
 use super::message::{Maker, Message, Swipe, SwipeAt};
 use super::prompt_preset::PresetType;
+use super::rewrite::RewriteChat;
 use super::state::message_types::{MessageKind, MessageType};
 use super::state::movement::MovementState;
 use super::state::scene_state::SceneState;
@@ -67,6 +68,7 @@ fn story_of(tail: Tail) -> StoryEnd {
     StoryEnd {
         tail: Some(tail),
         has_text: true,
+        chat: RewriteChat::default(),
     }
 }
 
@@ -76,7 +78,8 @@ fn plan(request: JobRequest, tail: Tail) -> Result<JobPlan, PlanError> {
 
 fn first_order(plan: Result<JobPlan, PlanError>) -> GenerationOrder {
     plan.expect("the request has a plan")
-        .first
+        .first_order()
+        .cloned()
         .expect("the plan has a generation")
 }
 

@@ -21,7 +21,7 @@ Run all phases regardless of earlier outcomes. A clean phase does not end the au
 
 ## Phase 1 — Validator
 
-Run the validator first (`python scripts/validate_docs.py --strict`). Surface any overlap in `Findings` rather than re-litigating machine-layer warnings.
+Run the validator first (`python scripts/validate_docs.py`). Surface any overlap in `Findings` rather than re-litigating machine-layer errors.
 
 ## Phase 2 — Conventions compliance
 

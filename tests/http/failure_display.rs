@@ -14,13 +14,13 @@ use chronicler_engine::domain::model::state::generation_status::{
 };
 use chronicler_engine::error::EngineError;
 use chronicler_engine::domain::model::state::message_types::MessageType;
+use chronicler_engine::test_support::env_guard::ApiKeyEnvGuard;
 use chronicler_engine::test_support::fixtures::llm_message;
 use chronicler_engine::test_support::{
     analysis_report, configured_runner, test_connection, ScriptedModel, TestAppBuilder,
 };
 use chronicler_engine::test_support::{empty_sqlite_storage, set_game_settings_row};
 
-use crate::SettingsTestGuard;
 use crate::support::app_wiring::{
     app_with_model, app_with_model_and_storage, production_graph_with_a_game,
 };
@@ -488,9 +488,6 @@ async fn test_empty_answer_keeps_its_own_line_clamps() {
 // [docs/specs/failure_display.md] SCENARIO: 38.10
 #[tokio::test]
 async fn test_contradiction_clamps_with_its_own_line_and_keeps_the_text() {
-    // The start state's encounters name a Character the World does not hold,
-    // so the game rules refuse to apply the analysis. The narration itself answers
-    // and is saved first.
     let storage = Arc::new(empty_sqlite_storage());
     let (app, state) = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -550,7 +547,6 @@ async fn test_contradiction_clamps_with_its_own_line_and_keeps_the_text() {
 // [docs/specs/failure_display.md] SCENARIO: 38.11
 #[tokio::test]
 async fn test_save_failure_clamps_with_the_save_line_and_saves_no_narration() {
-    let _guard = SettingsTestGuard::new();
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new().narration("You look around."));
     let hold = model.hold(Role::Narrator);
@@ -617,9 +613,6 @@ async fn test_save_failure_clamps_with_the_save_line_and_saves_no_narration() {
 // [docs/specs/failure_display.md] SCENARIO: 38.12
 #[tokio::test]
 async fn test_context_overflow_clamps_with_the_prompt_too_long_line() {
-    let _guard = SettingsTestGuard::new();
-    // The fixed safety margin and minimum input budget together exceed this
-    // window, so the prompt can never fit beside the system prompt.
     let connection = LlmConnection {
         max_context_tokens: Some(512),
         ..test_connection("narration-conn", LlmBackendType::Mock)
@@ -671,17 +664,11 @@ async fn test_context_overflow_clamps_with_the_prompt_too_long_line() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.21
-#[tokio::test]
-async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line() {
-    let _guard = SettingsTestGuard::new();
+async fn run_keyless_action_and_fetch_status(connection: LlmConnection) -> String {
     let settings = AppSettings {
-        connections: vec![
-            keyless_connection("keyless-go", "Keyless Go"),
-            mock_connection("mock-conn", "mock-model"),
-        ],
-        narration_connection_id: "keyless-go".into(),
+        narration_connection_id: connection.id.clone(),
         quantifier_connection_id: "mock-conn".into(),
+        connections: vec![connection, mock_connection("mock-conn", "mock-model")],
         ..AppSettings::default()
     };
     let (app, state) = production_graph_with_a_game(settings).await;
@@ -696,10 +683,18 @@ async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line(
         "the Job should end before the status reads"
     );
 
-    let body = fetch_busy_status(&app).await;
+    fetch_busy_status(&app).await
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 38.21
+#[tokio::test]
+async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line() {
+    let body =
+        run_keyless_action_and_fetch_status(keyless_connection("keyless-go", "Keyless Go")).await;
+
     assert!(
-        body.contains("The connection has no API key. Set one in Settings."),
-        "a keyless Connection keeps the missing-key line: {body}"
+        body.contains("No key: Keyless Go (set in Settings)."),
+        "a keyless Connection at a custom address names the Connection and Settings: {body}"
     );
     assert!(
         !body.contains("The engine failed with an internal error."),
@@ -710,22 +705,35 @@ async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line(
         raw.contains("Keyless Go") && raw.contains("OPENCODE_GO_API_KEY"),
         "the disclosure names the Connection and the environment variable: {body}"
     );
-    assert_eq!(
-        body.matches("Keyless Go").count(),
-        1,
-        "the Connection name is reachable only inside the disclosure: {body}"
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 38.21
+#[tokio::test]
+async fn test_a_default_address_keyless_connection_surfaces_export_hint_in_status_display() {
+    let mut env_guard = ApiKeyEnvGuard::new();
+    env_guard.set("OPENCODE_GO_API_KEY", "");
+    let default_url_keyless = LlmConnection {
+        name: "Keyless Default".into(),
+        model: "keyless-model".into(),
+        base_url: None,
+        ..test_connection("keyless-default", LlmBackendType::OpenCodeGo)
+    };
+    let body = run_keyless_action_and_fetch_status(default_url_keyless).await;
+
+    assert!(
+        body.contains("No key: Keyless Default (export OPENCODE_GO_API_KEY)."),
+        "a keyless Connection at its default address surfaces its name and export env var: {body}"
     );
-    assert_eq!(
-        body.matches("OPENCODE_GO_API_KEY").count(),
-        1,
-        "the environment variable is reachable only inside the disclosure: {body}"
+    let raw = status_error_message(&body);
+    assert!(
+        raw.contains("Keyless Default") && raw.contains("OPENCODE_GO_API_KEY"),
+        "the structured Details disclosure stays intact: {body}"
     );
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 38.13
 #[tokio::test]
 async fn preset_game_read_fails() {
-    let _guard = SettingsTestGuard::new();
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new().narration("You look around."));
     let hold = model.hold(Role::Narrator);
@@ -741,8 +749,6 @@ async fn preset_game_read_fails() {
         hold.wait_started(1000),
         "the held narration call should reach the model"
     );
-    // Every read the Job made before the Quantifier preset is behind it, so the
-    // refused read is the one that chooses that preset.
     failures.set(
         StorageCall::GetGame,
         TestOverride::internal("the game row is unreadable"),
@@ -757,7 +763,6 @@ async fn preset_game_read_fails() {
         "the Job should end before the status reads"
     );
 
-    // The status reads the Game row, so the read works again before it asks.
     failures.clear(StorageCall::GetGame);
     let body = fetch_busy_status(&app).await;
     assert!(
@@ -785,10 +790,7 @@ async fn preset_game_read_fails() {
     );
 }
 
-/// A Job whose call of `held` is held while `call` starts to fail: the Job reads
-/// again after the call, so the refused read is one of the steps behind it.
 async fn status_after_a_read_fails_behind_a_call(call: StorageCall, held: Role) -> (String, usize) {
-    let _guard = SettingsTestGuard::new();
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let script = ScriptedModel::new().narration("You look around.");
     let model = Arc::new(if held == Role::Quantifier {
@@ -817,7 +819,6 @@ async fn status_after_a_read_fails_behind_a_call(call: StorageCall, held: Role) 
         "the Job should end before the status reads"
     );
 
-    // The status reads the Game row, so every read works again before it asks.
     failures.clear_all();
     let body = fetch_busy_status(&app).await;
     let narrations = story_of(&state)
@@ -877,8 +878,6 @@ async fn job_read_names_record_world() {
         AppSettings::default(),
         configured_runner,
     );
-    // The accept reads the Game, the Persona and the start state; only the Job
-    // reads the World.
     failures.set(
         StorageCall::GetWorld,
         TestOverride::internal("the world is unreadable"),
@@ -960,8 +959,6 @@ async fn job_read_names_record_accept_start_state() {
     );
 }
 
-/// A delete through the service is refused while a Game uses the preset, so the row is
-/// written directly.
 fn game_picks_a_missing_preset(
     storage: &chronicler_engine::adapters::driven::storage::Storage,
     state: &chronicler_engine::adapters::driving::http::AppState,
@@ -982,8 +979,6 @@ fn game_picks_a_missing_preset(
 async fn job_read_names_record_preset() {
     use chronicler_engine::domain::model::prompt_preset::PresetType;
 
-    // The narrator preset is needed at the first model call; the Quantifier preset
-    // behind the Narration.
     for (preset_type, narrations, quantifier_asked) in [
         (PresetType::System, 1, false),
         (PresetType::Quantifier, 2, false),
@@ -1088,7 +1083,6 @@ async fn state_update_refused() {
 // [docs/specs/failure_display.md] SCENARIO: 38.19
 #[tokio::test]
 async fn test_a_failure_line_that_cannot_be_saved_leaves_the_game_idle_with_no_failure_line() {
-    let _guard = SettingsTestGuard::new();
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
     let hold = model.hold(Role::Narrator);
@@ -1104,8 +1098,6 @@ async fn test_a_failure_line_that_cannot_be_saved_leaves_the_game_idle_with_no_f
         hold.wait_started(1000),
         "the held narration call should reach the model"
     );
-    // The accept has already cleared the failure line, so only the write at
-    // the end of the Job meets this failure.
     failures.set_write(
         TxWrite::SetGameFailure,
         TestOverride::internal("the failure line write failed"),

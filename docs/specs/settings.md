@@ -100,6 +100,18 @@ And the client GET /screen?parts=settings
 Then the panel holds no API key warning and no "No API key" badge
 ```
 
+#### Scenario 20.79: The Connections list places the Narration and Quantifier Connections first
+
+```gherkin
+Given an app state with four Connections in stored order Alpha, Beta, Gamma, Delta
+And whose Narration slot names Delta and whose Quantifier slot names Beta
+When the client GET /screen?parts=settings
+Then the Connection rows appear in order Delta, Beta, Alpha, Gamma
+When the client sets the Quantifier slot to Delta
+And the client GET /screen?parts=settings
+Then the Connection rows appear in order Delta, Alpha, Beta, Gamma
+```
+
 #### Scenario 20.23: A failed Settings panel load answers non-2xx and carries the failure
 
 ```gherkin

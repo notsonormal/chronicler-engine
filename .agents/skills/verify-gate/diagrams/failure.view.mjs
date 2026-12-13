@@ -17,6 +17,7 @@ export const step = (action, from, to) => {
     case "YouPressStop": return "the player presses Stop";
     case "YouSwitchOrDeleteASwipe": return "a Swipe switch or delete";
     case "TheTextIsSaved": return "the save of a Narration";
+    case "TheUsedDraftIsSaved": return "the save of a used Draft of a Narration";
     case "TheOptionsAreSaved":
       return to.optFail[1] === 0 ? "the save of a set of Options" : "the save of the Options failure";
     case "TheFailureLineIsSaved": return "the save of the failure line of a Job";

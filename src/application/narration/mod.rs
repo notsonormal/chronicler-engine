@@ -2,7 +2,7 @@
 
 pub mod narrator;
 
-pub use narrator::{NarrationValues, Narrated, Narrator};
+pub use narrator::{NarrationValues, Narrated, Narrator, Writing};
 
 #[cfg(test)]
 mod narrator_tests;

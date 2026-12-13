@@ -1,7 +1,4 @@
-"""Unit tests for build.py's gate plan and the run of a plan.
-
-Run via ``python -m unittest discover scripts/tests`` or via ``build.py``.
-"""
+"""Unit tests for build.py's gate plan and the run of a plan."""
 
 from __future__ import annotations
 
@@ -29,7 +26,7 @@ def labels(plan):
 
 class GatePlanTests(unittest.TestCase):
     def plan(self, **overrides):
-        return build._plan_gate_steps(gate_args(**overrides))
+        return build._plan(gate_args(**overrides))
 
     def by_label(self, **overrides):
         return {step.label: step for step in self.plan(**overrides)}
@@ -40,7 +37,7 @@ class GatePlanTests(unittest.TestCase):
         self.assertEqual(
             labels(plan)[:3],
             [
-                "Installing git hooks...",
+                "Linking the worktrees folder...",
                 "Removing safe worktrees and pruning stale target dirs...",
                 "Formatting...",
             ],
@@ -51,7 +48,7 @@ class GatePlanTests(unittest.TestCase):
         self.assertEqual(
             report_only,
             [
-                "Installing git hooks...",
+                "Linking the worktrees folder...",
                 "Removing safe worktrees and pruning stale target dirs...",
             ],
         )
@@ -64,11 +61,42 @@ class GatePlanTests(unittest.TestCase):
     def test_gate_splits_browser_from_integration(self):
         by_label = self.by_label()
         integration = by_label["Running integration tests..."].cmd
-        for excluded in ("browser", "architecture", "guardrails"):
-            self.assertIn(f"not binary({excluded})", integration)
+        self.assertIn("--lib", integration)
+        for target in ("http", "storage", "bootstrap"):
+            self.assertIn(f"--test {target}", integration)
+        for excluded in ("browser", "architecture", "guardrails", "llm"):
+            self.assertNotIn(f"--test {excluded}", integration)
         browser = by_label["Running browser tests..."].cmd
-        self.assertIn("-E 'binary(browser)'", browser)
-        self.assertNotIn("not binary(browser)", browser)
+        self.assertIn("--test browser", browser)
+        self.assertNotIn("--lib", browser)
+
+    def test_include_llm_adds_llm_target_and_profile_to_integration(self):
+        by_label = self.by_label(include_llm=True)
+        integration = by_label["Running integration tests..."].cmd
+        self.assertIn("--test llm", integration)
+        self.assertIn("--profile llm", integration)
+        self.assertIn("--run-ignored all", integration)
+
+    def test_every_cargo_toml_test_binary_belongs_to_a_build_tier(self):
+        import tomllib
+
+        cargo = tomllib.loads((REPO_ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        cargo_tests = {entry["name"] for entry in cargo["test"]}
+        self.assertEqual(set(build.TIER_TEST_TARGETS), {"guardrails", "integration", "browser", "llm"})
+        all_tiered = [target for targets in build.TIER_TEST_TARGETS.values() for target in targets]
+        self.assertEqual(len(all_tiered), len(set(all_tiered)), "duplicate tier target")
+        self.assertEqual(set(all_tiered), cargo_tests)
+
+        include_llm_cmd = self.by_label(include_llm=True)["Running integration tests..."].cmd
+        tier_cmds = {
+            "guardrails": build.REGISTRY["guardrails"].cmd,
+            "integration": build.REGISTRY["integration"].cmd,
+            "browser": build.REGISTRY["browser"].cmd,
+            "llm": include_llm_cmd,
+        }
+        for tier, targets in build.TIER_TEST_TARGETS.items():
+            for target in targets:
+                self.assertIn(f"--test {target}", tier_cmds[tier], tier)
 
     def test_no_browser_drops_only_the_browser_tier(self):
         plan = self.plan(no_browser=True)
@@ -79,7 +107,7 @@ class GatePlanTests(unittest.TestCase):
     def test_no_fmt_prunes_fmt_only(self):
         plan = self.plan(no_fmt=True)
         self.assertNotIn("Formatting...", labels(plan))
-        self.assertIn("Installing git hooks...", labels(plan))
+        self.assertIn("Linking the worktrees folder...", labels(plan))
         self.assertEqual(len(plan), 18)
 
     def test_fmt_regenerates_the_generated_doc(self):
@@ -159,7 +187,7 @@ class GatePlanTests(unittest.TestCase):
         self.assertEqual(
             [s.output for s in self.plan() if s.label == "Formatting..."], [build.OUTPUT_RUSTFMT]
         )
-        check = build._step_plan(build.parse_args(["clippy"]))[0]
+        check = build._plan(build.parse_args(["clippy"]))[0]
         self.assertEqual(check.output, build.OUTPUT_RUSTFMT_CHECK)
 
     def test_llm_note_follows_the_first_tier_only_without_include_llm(self):
@@ -178,7 +206,6 @@ def fake_result(step, rc=0):
 
 class RunPlanTests(unittest.TestCase):
     def run_plan(self, plan, failing=None):
-        """``failing`` maps a step label to the exit code its stubbed run returns."""
         ctx = make_ctx(self)
         printed = []
 
@@ -195,7 +222,7 @@ class RunPlanTests(unittest.TestCase):
         return completed, ctx.results, printed
 
     def test_every_step_advances_the_counter_once_with_the_plan_length_as_total(self):
-        plan = build._plan_gate_steps(gate_args())
+        plan = build._plan(gate_args())
         completed, results, printed = self.run_plan(plan)
         progress = [msg for msg in printed if re.match(r"^\[\d+/\d+\]", msg)]
         self.assertTrue(completed)
@@ -205,14 +232,14 @@ class RunPlanTests(unittest.TestCase):
         self.assertEqual(len(results), len(plan) - 1)
 
     def test_a_fatal_failure_stops_the_run(self):
-        plan = build._plan_gate_steps(gate_args())
+        plan = build._plan(gate_args())
         completed, results, _ = self.run_plan(plan, failing={"Running clippy...": 101})
         self.assertFalse(completed)
         self.assertEqual(results[-1].label, "Running clippy...")
         self.assertTrue(results[-1].fatal)
 
     def test_a_failing_test_tier_lets_the_gate_go_on(self):
-        plan = build._plan_gate_steps(gate_args())
+        plan = build._plan(gate_args())
         completed, results, _ = self.run_plan(
             plan, failing={"Running integration tests...": 100}
         )
@@ -221,7 +248,7 @@ class RunPlanTests(unittest.TestCase):
         self.assertEqual(build._exit_code(results), 1)
 
     def test_a_failing_guardrails_step_fails_the_gate_before_the_suite(self):
-        plan = build._plan_gate_steps(gate_args())
+        plan = build._plan(gate_args())
         completed, results, _ = self.run_plan(plan, failing={"Running guardrail tests...": 100})
         self.assertFalse(completed)
         self.assertNotIn("Running integration tests...", [r.label for r in results])

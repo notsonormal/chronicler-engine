@@ -1,7 +1,8 @@
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
-use crate::{ParsedFile, Violation};
+use crate::walker_rows::{JOB_RECORD_RULE, JOB_RECORD_TYPES, WRITER_HOLD_RULE};
+use crate::{guards_nothing, ParsedFile, Violation};
 
 pub enum BannedName {
     /// A `static` item declaration; a `&'static str` lifetime is not an item.
@@ -15,9 +16,7 @@ pub enum BannedName {
 }
 
 pub struct BannedNameRow {
-    /// The design-rule number this row enforces.
     pub rule: u8,
-    /// Why the rule holds, printed in every violation of the row.
     pub reason: &'static str,
     /// A path prefix relative to `src/`.
     pub scope: &'static str,
@@ -25,9 +24,7 @@ pub struct BannedNameRow {
 }
 
 pub struct CallSiteRow {
-    /// The design-rule number this row enforces.
     pub rule: u8,
-    /// Why the rule holds, printed in every violation of the row.
     pub reason: &'static str,
     /// A path prefix relative to `src/`.
     pub scope: &'static str,
@@ -47,41 +44,6 @@ pub struct CallSiteRow {
     pub allowed: &'static [&'static str],
 }
 
-pub enum TypeCheckPosition {
-    /// Struct fields, and the fields of struct variants.
-    Fields,
-    /// Function and method parameters.
-    Parameters,
-    /// Both of the above.
-    FieldsAndParameters,
-}
-
-pub struct TypeCheckRow {
-    /// The design-rule number this row enforces.
-    pub rule: u8,
-    /// Why the rule holds, printed in every violation of the row.
-    pub reason: &'static str,
-    /// A path prefix relative to `src/`.
-    pub scope: &'static str,
-    /// Banned types, matched on the type's last path segment.
-    pub banned_types: &'static [&'static str],
-    pub position: TypeCheckPosition,
-}
-
-pub struct CallCountRow {
-    /// The design-rule number this row enforces.
-    pub rule: u8,
-    /// Why the rule holds, printed in every violation of the row.
-    pub reason: &'static str,
-    /// A path prefix relative to `src/`.
-    pub scope: &'static str,
-    /// Narrows the count to this file inside the scope.
-    pub file: Option<&'static str>,
-    /// An associated path suffix, or a method or free-function name.
-    pub callee: &'static str,
-    pub max_calls: usize,
-}
-
 fn row_violation(
     file: &str,
     line: usize,
@@ -90,77 +52,47 @@ fn row_violation(
     reason: &str,
     item: &str,
 ) -> Violation {
-    Violation::error(
+    Violation::new(
         file,
         line,
         format!("{kind} violation of design rule {rule}: {item}, in `{file}`. {reason}"),
     )
 }
 
-fn dead_path_violation(rule: u8, kind: &str, scope: &str, file: Option<&str>) -> Violation {
-    let target = match file {
-        Some(file) => format!("`{file}`"),
-        None => format!("no file under `{scope}`"),
-    };
-    Violation::error(
-        "src/",
-        0,
-        format!(
-            "the {kind} walker row of design rule {rule} matches {target}: the row \
-             guards no file, so point it at the code it guards or remove it"
-        ),
-    )
-}
-
-fn in_scope(path: &str, scope: &str) -> bool {
-    path.starts_with(scope)
-}
-
-/// Whether `path` is selected by an allowlist entry: a folder entry (ending in
-/// `/`) covers everything under it, any other entry names one file.
 fn allowed(path: &str, allowed: &[&str]) -> bool {
     allowed.iter().any(|entry| match entry.strip_suffix('/') {
-        Some(_) => in_scope(path, entry),
+        Some(_) => path.starts_with(entry),
         None => *entry == path,
     })
 }
 
-/// Runs one row over the files it selects, and reports the row when it selects none.
-fn scan_row(
-    files: &[ParsedFile],
+fn scan_row<'a>(
+    files: &[&'a ParsedFile],
     kind: &str,
     rule: u8,
     scope: &str,
-    file: Option<&str>,
-    skip: impl Fn(&ParsedFile) -> bool,
-    on_file: impl Fn(&ParsedFile, &mut Vec<Violation>),
+    on_file: impl Fn(&'a ParsedFile, &mut Vec<Violation>),
 ) -> Vec<Violation> {
-    let selected: Vec<&ParsedFile> = match file {
-        Some(only) => files
-            .iter()
-            .filter(|candidate| candidate.path == only)
-            .collect(),
-        None => files
-            .iter()
-            .filter(|candidate| in_scope(&candidate.path, scope))
-            .collect(),
-    };
-    if selected.is_empty() {
-        return vec![dead_path_violation(rule, kind, scope, file)];
+    let mut selected = files
+        .iter()
+        .filter(|candidate| candidate.path.starts_with(scope))
+        .peekable();
+    if selected.peek().is_none() {
+        return vec![guards_nothing(
+            "src/",
+            &format!("the {kind} walker row of design rule {rule}"),
+            format!("it matches no file under `{scope}`"),
+        )];
     }
-
     let mut violations = Vec::new();
     for source in selected {
-        if skip(source) {
-            continue;
-        }
         on_file(source, &mut violations);
     }
     violations
 }
 
 /// Runs the banned-name table: each row's scope must not name a banned name.
-pub fn check_banned_name_rows(files: &[ParsedFile], rows: &[BannedNameRow]) -> Vec<Violation> {
+pub fn check_banned_name_rows(files: &[&ParsedFile], rows: &[BannedNameRow]) -> Vec<Violation> {
     let mut violations = Vec::new();
     for row in rows {
         violations.extend(scan_row(
@@ -168,8 +100,6 @@ pub fn check_banned_name_rows(files: &[ParsedFile], rows: &[BannedNameRow]) -> V
             "banned name",
             row.rule,
             row.scope,
-            None,
-            |_| false,
             |file, out| {
                 BannedNameVisitor {
                     path: &file.path,
@@ -299,7 +229,6 @@ fn path_matches_callee(path: &syn::Path, callee: &str) -> bool {
         .all(|(found, want)| found == want)
 }
 
-/// The type of an associated callee: the segment before the last one.
 fn associated_type(callee: &str) -> Option<&str> {
     let parts: Vec<&str> = callee.split("::").collect();
     parts.len().checked_sub(2).map(|index| parts[index])
@@ -310,7 +239,6 @@ fn callee_name(callee: &str) -> &str {
     parts[parts.len() - 1]
 }
 
-/// How a type name appears when it is stored in a variable or a field.
 fn snake_case(name: &str) -> String {
     let mut rendered = String::new();
     for (index, character) in name.chars().enumerate() {
@@ -345,15 +273,16 @@ fn receiver_names_type(receiver: &syn::Expr, type_name: &str) -> bool {
     }
 }
 
+/// Each hit is the line and the callee that matched.
 struct CallCollector<'a> {
-    callee: &'a str,
-    hits: Vec<usize>,
+    callees: &'a [&'a str],
+    hits: Vec<(usize, &'a str)>,
 }
 
-impl CallCollector<'_> {
-    fn new(callee: &str) -> CallCollector<'_> {
+impl<'a> CallCollector<'a> {
+    fn new(callees: &'a [&'a str]) -> Self {
         CallCollector {
-            callee,
+            callees,
             hits: Vec::new(),
         }
     }
@@ -362,131 +291,107 @@ impl CallCollector<'_> {
 impl<'ast> Visit<'ast> for CallCollector<'_> {
     fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
         if let syn::Expr::Path(callee) = node.func.as_ref() {
-            if path_matches_callee(&callee.path, self.callee) {
-                self.hits.push(node.func.span().start().line);
+            for &wanted in self.callees {
+                if path_matches_callee(&callee.path, wanted) {
+                    self.hits.push((node.func.span().start().line, wanted));
+                }
             }
         }
         syn::visit::visit_expr_call(self, node);
     }
 
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
-        let callee = self.callee;
-        let matches = match associated_type(callee) {
-            Some(type_name) => {
-                node.method == callee_name(callee) && receiver_names_type(&node.receiver, type_name)
+        for &wanted in self.callees {
+            let matches = node.method == callee_name(wanted)
+                && associated_type(wanted)
+                    .is_none_or(|type_name| receiver_names_type(&node.receiver, type_name));
+            if matches {
+                self.hits.push((node.method.span().start().line, wanted));
             }
-            None => node.method == callee_name(callee),
-        };
-        if matches {
-            self.hits.push(node.method.span().start().line);
         }
         syn::visit::visit_expr_method_call(self, node);
     }
 }
 
 /// Runs the call-site table: only what a row allows may call its callees.
-pub fn check_call_site_rows(files: &[ParsedFile], rows: &[CallSiteRow]) -> Vec<Violation> {
+pub fn check_call_site_rows(files: &[&ParsedFile], rows: &[CallSiteRow]) -> Vec<Violation> {
     let mut violations: Vec<Violation> = Vec::new();
-    for row in rows {
-        for callee in row.callees {
-            violations.extend(scan_row(
-                files,
-                "call site",
-                row.rule,
-                row.scope,
-                None,
-                |file| allowed(&file.path, row.allowed),
-                |file, out| {
-                    let mut collector = CallCollector::new(callee);
-                    collector.visit_file(&file.ast);
-                    for line in collector.hits {
-                        let item = format!("call to `{callee}`");
-                        out.push(row_violation(
-                            &file.path,
-                            line,
-                            "call site",
-                            row.rule,
-                            row.reason,
-                            &item,
-                        ));
-                    }
-                },
-            ));
-        }
-    }
-    violations
-}
-
-/// Runs the type-check table: no listed field or parameter holds a banned type.
-pub fn check_type_check_rows(files: &[ParsedFile], rows: &[TypeCheckRow]) -> Vec<Violation> {
-    let mut violations = Vec::new();
     for row in rows {
         violations.extend(scan_row(
             files,
-            "type check",
+            "call site",
             row.rule,
             row.scope,
-            None,
-            |_| false,
             |file, out| {
-                BannedTypeVisitor {
-                    path: &file.path,
-                    row,
-                    violations: out,
+                if allowed(&file.path, row.allowed) {
+                    return;
                 }
-                .visit_file(&file.ast);
+                let mut collector = CallCollector::new(row.callees);
+                collector.visit_file(&file.ast);
+                for (line, callee) in collector.hits {
+                    let item = format!("call to `{callee}`");
+                    out.push(row_violation(
+                        &file.path,
+                        line,
+                        "call site",
+                        row.rule,
+                        row.reason,
+                        &item,
+                    ));
+                }
             },
         ));
     }
     violations
 }
 
-struct BannedTypeVisitor<'a> {
-    path: &'a str,
-    row: &'a TypeCheckRow,
-    violations: &'a mut Vec<Violation>,
+/// Design rule 7: between the steps of a Job, pass ids. A record that one step loads
+/// can go stale in another step's hands, so `job.rs` holds no field and takes no
+/// parameter of a record type (`JOB_RECORD_TYPES`).
+pub fn check_job_passes_ids_not_records(file: &ParsedFile) -> Vec<Violation> {
+    let mut visitor = RecordTypes {
+        path: &file.path,
+        violations: Vec::new(),
+    };
+    visitor.visit_file(&file.ast);
+    visitor.violations
 }
 
-impl BannedTypeVisitor<'_> {
+struct RecordTypes<'a> {
+    path: &'a str,
+    violations: Vec<Violation>,
+}
+
+impl RecordTypes<'_> {
     fn check_type(&mut self, ty: &syn::Type, position: &str) {
         let mut finder = BannedTypeFinder {
-            banned: self.row.banned_types,
+            banned: JOB_RECORD_TYPES,
             hits: Vec::new(),
         };
         finder.visit_type(ty);
         for (line, name) in finder.hits {
-            let item = format!("{position} type `{name}`");
-            self.violations.push(row_violation(
+            self.violations.push(Violation::new(
                 self.path,
                 line,
-                "type check",
-                self.row.rule,
-                self.row.reason,
-                &item,
+                format!(
+                    "{position} type `{name}` breaks design rule {JOB_RECORD_RULE}: a Job step \
+                     passes ids, not records. Pass the id and let the step that needs the record \
+                     load it"
+                ),
             ));
         }
     }
 }
 
-impl<'ast> Visit<'ast> for BannedTypeVisitor<'_> {
+impl<'ast> Visit<'ast> for RecordTypes<'_> {
     fn visit_field(&mut self, node: &'ast syn::Field) {
-        if matches!(
-            self.row.position,
-            TypeCheckPosition::Fields | TypeCheckPosition::FieldsAndParameters
-        ) {
-            self.check_type(&node.ty, "field");
-        }
+        self.check_type(&node.ty, "field");
         syn::visit::visit_field(self, node);
     }
 
     fn visit_fn_arg(&mut self, node: &'ast syn::FnArg) {
-        if matches!(
-            self.row.position,
-            TypeCheckPosition::Parameters | TypeCheckPosition::FieldsAndParameters
-        ) {
-            if let syn::FnArg::Typed(typed) = node {
-                self.check_type(&typed.ty, "parameter");
-            }
+        if let syn::FnArg::Typed(typed) = node {
+            self.check_type(&typed.ty, "parameter");
         }
         syn::visit::visit_fn_arg(self, node);
     }
@@ -509,79 +414,53 @@ impl<'ast> Visit<'ast> for BannedTypeFinder<'_> {
     }
 }
 
-/// Runs the call-count table: no function calls a row's callee more than the row allows.
-pub fn check_call_count_rows(files: &[ParsedFile], rows: &[CallCountRow]) -> Vec<Violation> {
-    let mut violations = Vec::new();
-    for row in rows {
-        violations.extend(scan_row(
-            files,
-            "call count",
-            row.rule,
-            row.scope,
-            row.file,
-            |_| false,
-            |file, out| {
-                for (name, line, calls) in function_call_counts(&file.ast, row.callee) {
-                    if calls <= row.max_calls {
-                        continue;
-                    }
-                    let item = format!(
-                        "function `{name}` calls `{}` {calls} times (max {})",
-                        row.callee, row.max_calls
-                    );
-                    out.push(row_violation(
-                        &file.path,
-                        line,
-                        "call count",
-                        row.rule,
-                        row.reason,
-                        &item,
-                    ));
-                }
-            },
-        ));
-    }
-    violations
+/// Design rule 18: each writer takes the guard once, so a check and its writes are
+/// one critical section. No function of `gate.rs` calls `hold` twice. A second lock, a
+/// weak-ordering atomic in the write path, or a background Agent save that checks
+/// "this Swipe is still active" outside `hold` earns a `loom` model test.
+pub fn check_writer_holds_the_guard_once(file: &ParsedFile) -> Vec<Violation> {
+    function_hold_counts(&file.ast)
+        .into_iter()
+        .filter(|(_, _, calls)| *calls > 1)
+        .map(|(name, line, calls)| {
+            Violation::new(
+                &file.path,
+                line,
+                format!(
+                    "function `{name}` calls `hold` {calls} times, and design rule \
+                     {WRITER_HOLD_RULE} allows one: take the guard once and do the check and its \
+                     writes under it"
+                ),
+            )
+        })
+        .collect()
 }
 
-/// Every function definition in `ast`, with the number of matching calls in its body.
-fn function_call_counts(ast: &syn::File, callee: &str) -> Vec<(String, usize, usize)> {
-    let mut counts = Vec::new();
+fn function_hold_counts(ast: &syn::File) -> Vec<(String, usize, usize)> {
+    let mut functions: Vec<(&syn::Ident, &syn::Block)> = Vec::new();
     for item in &ast.items {
         match item {
-            syn::Item::Fn(function) => {
-                counts.push(count_in_block(
-                    &function.sig.ident.to_string(),
-                    function.sig.ident.span().start().line,
-                    &function.block,
-                    callee,
-                ));
-            }
+            syn::Item::Fn(function) => functions.push((&function.sig.ident, &function.block)),
             syn::Item::Impl(impl_block) => {
                 for impl_item in &impl_block.items {
                     if let syn::ImplItem::Fn(function) = impl_item {
-                        counts.push(count_in_block(
-                            &function.sig.ident.to_string(),
-                            function.sig.ident.span().start().line,
-                            &function.block,
-                            callee,
-                        ));
+                        functions.push((&function.sig.ident, &function.block));
                     }
                 }
             }
             _ => {}
         }
     }
-    counts
-}
-
-fn count_in_block(
-    name: &str,
-    line: usize,
-    block: &syn::Block,
-    callee: &str,
-) -> (String, usize, usize) {
-    let mut collector = CallCollector::new(callee);
-    collector.visit_block(block);
-    (name.to_string(), line, collector.hits.len())
+    functions
+        .into_iter()
+        .map(|(ident, block)| {
+            let mut collector = CallCollector::new(&["hold"]);
+            collector.visit_block(block);
+            (
+                ident.to_string(),
+                ident.span().start().line,
+                collector.hits.len(),
+            )
+        })
+        .collect()
 }

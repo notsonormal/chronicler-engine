@@ -36,7 +36,6 @@ def gate_args(**overrides) -> SimpleNamespace:
         coverage=False,
         include_llm=False,
         test_timings=False,
-        release=False,
         fail_fast=None,
     )
     defaults.update(overrides)
@@ -44,9 +43,8 @@ def gate_args(**overrides) -> SimpleNamespace:
 
 
 def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
-    """nextest writes its JUnit report under the repo root whatever the cargo target dir is, so the
-    report directory is a temp dir and ``target_dir`` only goes into the environment. The shared
-    root of the target dirs is a temp dir too, so no test seeds or stamps a real target dir."""
+    """Nextest writes its JUnit report under the repo root whatever the cargo target dir is, so
+    every path here is a temp dir and no test seeds or stamps a real target dir."""
     tmp = tempfile.TemporaryDirectory()
     testcase.addCleanup(tmp.cleanup)
     patcher = mock.patch.object(build, "_NEXTEST_DIR", Path(tmp.name) / "nextest")
@@ -66,6 +64,17 @@ def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
     testcase.addCleanup(slot.stop)
     env = {"CARGO_TARGET_DIR": target_dir} if target_dir else {}
     return build.Ctx(gate_args(**args), env, [])
+
+
+def default_compile_nice_prefix(testcase) -> str:
+    """Clear any ambient nice override for the test and return the default compile prefix."""
+    patcher = mock.patch.dict(build.os.environ, {}, clear=False)
+    patcher.start()
+    testcase.addCleanup(patcher.stop)
+    build.os.environ.pop(build.COMPILE_NICE_ENV, None)
+    if build.os.name == "posix" and shutil.which("nice"):
+        return f"nice -n {build.DEFAULT_COMPILE_NICE} "
+    return ""
 
 
 def fake_subprocess(stdout="", stderr="", rc=0, junit=None, junit_path=None, build_answer=None, calls=None):

@@ -2,7 +2,6 @@ use chronicler_engine::application::prompting::token_budget::{CHARS_PER_TOKEN, S
 
 use super::*;
 use chronicler_engine::adapters::driven::storage::{TestOverride, TxWrite};
-use crate::SettingsTestGuard;
 use crate::support::app_wiring::{
     story_near_a_cut_app, INPUT_SHORTER_THAN_THE_STAND_IN, NEAR_A_CUT_HISTORY_TOKENS,
     NEAR_A_CUT_NARRATION,
@@ -70,7 +69,6 @@ fn assert_the_inputs_hold_their_sizes() {
     );
 }
 
-/// As long as the stand-in, so the next cut is the one the write ahead planned.
 fn input_as_long_as_the_stand_in() -> String {
     INPUT_LONGER_THAN_THE_STAND_IN
         .chars()
@@ -88,7 +86,7 @@ async fn look_writes_ahead(story: &StoryApp) -> Vec<u64> {
     story.transcribed_ids(&of_role(&calls, Role::StoryMemory))
 }
 
-async fn edit_history_space(story: &StoryApp, tokens: u32) {
+pub(super) async fn edit_history_space(story: &StoryApp, tokens: u32) {
     let edited = post_form(
         &story.app,
         "/connections/narration-conn/edit",
@@ -144,8 +142,7 @@ async fn test_a_narration_before_a_cut_writes_the_entries_after_it_is_saved() {
     }
 }
 
-/// The Narration of the write ahead has one Swipe, so its Previous swipe control is
-/// disabled whatever the Game does.
+/// The Narration of the write ahead has one Swipe, so its Previous swipe control is disabled.
 fn edit_delete_and_retry(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let mut controls = story_changing_controls(story_log);
     controls.retain(|(kind, _)| *kind != "Previous swipe");
@@ -263,7 +260,6 @@ async fn test_an_input_longer_than_the_stand_in_leaves_the_rest_to_the_writer_be
 // [docs/specs/story_memory.md] SCENARIO: 46.20
 #[tokio::test]
 async fn test_an_entry_whose_messages_are_all_in_the_history_stays_out_of_the_prompt() {
-    let _guard = SettingsTestGuard::new();
     let story = StoryApp::near_a_cut(
         ScriptedModel::new()
             .turn(NEAR_A_CUT_NARRATION)

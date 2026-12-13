@@ -1,4 +1,4 @@
-use crate::{dead_scope_violation, print_violations, ParsedFile, SourceFile, Violation};
+use crate::{guards_nothing, print_violations, ParsedFile, SourceFile, Violation};
 
 pub const PARSE_RULE: &str = "parse";
 
@@ -7,17 +7,53 @@ pub enum SweepCheck {
     Text(fn(&str, &str) -> Vec<Violation>),
     /// The syntax tree of one file.
     Tree(fn(&ParsedFile) -> Vec<Violation>),
-    /// The text of every file at once.
-    Texts(fn(&[SourceFile]) -> Vec<Violation>),
     /// The syntax tree of every file at once.
-    Trees(fn(&[ParsedFile]) -> Vec<Violation>),
+    Trees(fn(&[&ParsedFile]) -> Vec<Violation>),
+}
+
+/// Which kind of file a rule reads.
+pub enum Files {
+    /// Every file.
+    All,
+    /// Every file but a `_tests.rs` file.
+    Production,
+    /// The `_tests.rs` files only.
+    Tests,
+}
+
+/// The files of a tree that a rule reads. The sweep selects them, so a rule reads
+/// every file it is given and cannot forget its own filter.
+pub struct Scope {
+    /// The path prefixes the rule guards; empty is the whole tree. A prefix that
+    /// selects no file fails the sweep, so a stale scope cannot pass by checking
+    /// nothing.
+    pub under: &'static [&'static str],
+    pub except: &'static [&'static str],
+    pub files: Files,
+}
+
+impl Scope {
+    pub const TREE: Scope = Scope {
+        under: &[],
+        except: &[],
+        files: Files::All,
+    };
+
+    pub fn selects(&self, path: &str) -> bool {
+        let is_test = path.ends_with("_tests.rs");
+        let kind = match self.files {
+            Files::All => true,
+            Files::Production => !is_test,
+            Files::Tests => is_test,
+        };
+        kind && (self.under.is_empty() || self.under.iter().any(|under| path.starts_with(under)))
+            && !self.except.iter().any(|except| path.starts_with(except))
+    }
 }
 
 pub struct SweepRule {
     pub name: &'static str,
-    /// The path prefix the rule guards. When no file of the tree is under it, the
-    /// sweep fails, so a stale scope cannot pass by checking nothing.
-    pub scope: Option<&'static str>,
+    pub scope: Scope,
     pub check: SweepCheck,
 }
 
@@ -33,7 +69,7 @@ pub fn sweep(files: Vec<SourceFile>, rules: &[SweepRule]) -> Vec<(&'static str, 
     for file in &files {
         match ParsedFile::parse(&file.path, &file.content) {
             Ok(one) => parsed.push(one),
-            Err(error) => parse_failures.push(Violation::error(
+            Err(error) => parse_failures.push(Violation::new(
                 &file.path,
                 error.span().start().line,
                 format!("the guardrail sweep could not parse this file: {error}"),
@@ -47,18 +83,35 @@ pub fn sweep(files: Vec<SourceFile>, rules: &[SweepRule]) -> Vec<(&'static str, 
     }
     for rule in rules {
         eprintln!("guardrail sweep: running `{}`", rule.name);
-        let mut violations = match rule.check {
-            SweepCheck::Text(check) => files
-                .iter()
+        let selected_files = files.iter().filter(|file| rule.scope.selects(&file.path));
+        let selected_trees = parsed.iter().filter(|file| rule.scope.selects(&file.path));
+        let mut violations: Vec<Violation> = match rule.check {
+            SweepCheck::Text(check) => selected_files
+                .clone()
                 .flat_map(|file| check(&file.path, &file.content))
                 .collect(),
-            SweepCheck::Tree(check) => parsed.iter().flat_map(check).collect(),
-            SweepCheck::Texts(check) => check(&files),
-            SweepCheck::Trees(check) => check(&parsed),
+            SweepCheck::Tree(check) => selected_trees.flat_map(check).collect(),
+            SweepCheck::Trees(check) => check(&selected_trees.collect::<Vec<_>>()),
         };
-        if let Some(scope) = rule.scope {
-            if !files.iter().any(|file| file.path.starts_with(scope)) {
-                violations.push(dead_scope_violation(rule.name, scope));
+        for under in rule.scope.under {
+            if !selected_files
+                .clone()
+                .any(|file| file.path.starts_with(under))
+            {
+                violations.push(guards_nothing(
+                    under,
+                    rule.name,
+                    format!("its scope `{under}` selects no file"),
+                ));
+            }
+        }
+        for except in rule.scope.except {
+            if !files.iter().any(|file| file.path.starts_with(except)) {
+                violations.push(guards_nothing(
+                    except,
+                    rule.name,
+                    format!("its exception `{except}` matches no file"),
+                ));
             }
         }
         if !violations.is_empty() {

@@ -12,8 +12,6 @@ async fn show_status(page: &playwright_rs::Page, stub: &StubServer, status: Stub
 
 const HELD_REASON: &str = "An Autoplay run is playing this Game. Stop it to save.";
 
-/// The items of the Games panel that carry the marker of a run: the server renders it on the
-/// item of the Game that the run holds, and on no other.
 async fn rows_carrying_the_run_marker(page: &playwright_rs::Page) -> Vec<String> {
     page.evaluate::<(), Vec<String>>(
         r#"() => Array.from(document.querySelectorAll('[data-part="games"] [data-run-held]'))
@@ -24,8 +22,6 @@ async fn rows_carrying_the_run_marker(page: &playwright_rs::Page) -> Vec<String>
     .unwrap()
 }
 
-/// A typed name is the proof that a load kept the open form: a re-rendered dialog would
-/// show the stored name.
 const TYPE_A_NAME: &str = r#"() => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     if (!form) return 'the dialog shows no Game settings form';
@@ -72,7 +68,7 @@ async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_sto
         "Autoplay: cycle 2/10 Generating narration…"
     );
     assert!(
-        is_visible(&page, "#stop-btn").await,
+        is_visible(&page, "#autoplay-controls #stop-btn").await,
         "Stop shows during a run"
     );
     for selector in COMMAND_FORM_AND_START {
@@ -94,7 +90,7 @@ async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_sto
     .await;
     assert_eq!(status_display_text(&page).await, "Autoplay: cycle 2/10");
     assert!(
-        is_visible(&page, "#stop-btn").await,
+        is_visible(&page, "#autoplay-controls #stop-btn").await,
         "Stop shows between two Jobs of the run"
     );
 
@@ -385,9 +381,7 @@ async fn check_an_open_game_settings_dialog_disables_save_when_a_run_starts(
     assert_eq!(eval_string(&page, THE_TYPED_NAME_IS_KEPT).await, "");
 }
 
-#[tokio::test]
-async fn run_autoplay_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -436,5 +430,4 @@ async fn run_autoplay_checks() {
             check_an_open_game_settings_dialog_disables_save_when_a_run_starts,
         )
         .await;
-    runner.finish().await;
 }

@@ -1,73 +1,32 @@
 use std::sync::Arc;
 
-use crate::application::narration::{NarrationValues, Narrated, Narrator};
+use crate::application::narration::{NarrationValues, Narrated, Narrator, Writing};
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
 };
 use crate::application::prompting::{CharacterContext, PromptAssembler};
-use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation::{Generation, PendingInput};
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
-use crate::domain::model::map::MapDef;
 use crate::domain::model::prompt_part::PromptPart;
-use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
+use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, DEFAULT_MAX_HISTORY_TOKENS};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
-use crate::domain::model::world::WorldCard;
-use crate::test_support::fixtures::{
-    default_story_row, prompt_block, TestMap, TestCharacter, TestPersona, TestSwipeState, TestWorld,
-};
+use crate::test_support::fixtures::{default_story_row, prompt_block, TestSwipeState};
+use crate::test_support::prompt_scene::{prompt_preset, TestPromptScene};
 use crate::test_support::{make_test_recorder, ModelCall, ScriptedModel};
 use crate::domain::model::state::generation_status::GenerationFailure;
 
-const WRITING_STYLE: &str = "{{narrative_perspective}}-person limited perspective, {{narrative_tense}} tense narrative prose.";
-const OUTPUT_FORMAT: &str = "Write one paragraph.\n\nResponse Length:\nShort";
-
-fn preset() -> PromptPreset {
-    PromptPreset {
-        id: "system_test".to_string(),
-        name: "Test System".to_string(),
-        role: Some("You are a test narrator.".to_string()),
-        instructions: Some("Follow the world's rules.".to_string()),
-        writing_style: Some(WRITING_STYLE.to_string()),
-        output_format: Some(OUTPUT_FORMAT.to_string()),
-        allowed_modes: vec![],
-        is_default: true,
-        preset_type: PresetType::System,
-        ..PromptPreset::default()
-    }
-}
-
 struct Fixture {
-    world: WorldCard,
-    map: MapDef,
-    persona: PersonaCard,
-    characters: Vec<CharacterCard>,
-    present: Vec<CharacterCard>,
-    history: Vec<StoryRow>,
+    scene: TestPromptScene,
 }
 
 impl Fixture {
     fn new() -> Self {
-        let characters = vec![TestCharacter::named("character_1", "Test Character")];
-        let mut world = TestWorld::minimal();
-        world.global_rules = vec!["No fast travel.".to_string()];
         Self {
-            world,
-            map: TestMap::single_room("room_1"),
-            persona: TestPersona::standard(),
-            present: characters.clone(),
-            characters,
-            history: vec![StoryRow {
-                id: 1,
-                text: "You enter the inn.".to_string(),
-                message_type: MessageType::Narration,
-                timestamp: chrono::Utc::now(),
-                ..default_story_row(MessageType::Narration)
-            }],
+            scene: TestPromptScene::standard(),
         }
     }
 
@@ -89,22 +48,19 @@ impl Fixture {
         history: &'a [StoryRow],
         input: Option<&'a str>,
     ) -> NarrationCase<'a> {
-        let room = self
-            .map
-            .get_room_by_id("room_1")
-            .expect("the fixture's room exists");
+        let scene = &self.scene;
         NarrationCase {
             generation,
             values: NarrationValues {
-                world: &self.world,
+                world: &scene.world,
                 narrative_perspective: NarrativePerspective::Second,
                 narrative_tense: NarrativeTense::Present,
-                room,
+                room: scene.room(),
                 characters: CharacterContext {
-                    all_characters: &self.characters,
-                    characters_present: &self.present,
+                    all_characters: &scene.characters,
+                    characters_present: &scene.present,
                 },
-                persona: &self.persona,
+                persona: &scene.persona,
                 history,
                 input,
                 memory_entries: MemoryEntries::none(),
@@ -149,15 +105,9 @@ fn narrate_on(
     budget: TokenBudget,
 ) -> Result<Narrated, GenerationFailure> {
     let call = CallSettings::of(&preset.parameters, budget.max_tokens, GameId(7));
-    let reserved = narrator.reserve_cut(&case.generation, &case.values, preset, budget);
-    narrator.narrate(
-        &case.generation,
-        &case.values,
-        preset,
-        &call,
-        budget,
-        &reserved,
-    )
+    let writing = Writing::Generation(&case.generation);
+    let reserved = narrator.reserve_cut(writing, &case.values, preset, budget);
+    narrator.narrate(writing, &case.values, preset, &call, budget, &reserved)
 }
 
 fn sent_prompt(case: &NarrationCase, preset: &PromptPreset) -> ModelCall {
@@ -193,7 +143,7 @@ fn event_record() -> EventRecord {
 #[test]
 fn test_each_generation_makes_its_user_message_and_flags() {
     let fixture = Fixture::new();
-    let history = fixture.history.clone();
+    let history = fixture.scene.history.clone();
     let rows = [
         (
             Generation::Narration {
@@ -226,7 +176,7 @@ fn test_each_generation_makes_its_user_message_and_flags() {
         let label = format!("{:?}", generation.kind());
         let case = fixture.case_for(generation, &history, input);
 
-        let user = sent_prompt(&case, &preset()).user_prompt();
+        let user = sent_prompt(&case, &prompt_preset()).user_prompt();
 
         let rendered = prompt_block(&user, "<PlayerInput>", "</PlayerInput>");
         assert!(
@@ -248,7 +198,7 @@ fn test_each_generation_makes_its_user_message_and_flags() {
 #[test]
 fn test_a_pending_typed_input_gives_the_prompt_of_the_same_input_saved() {
     let fixture = Fixture::new();
-    let mut saved = fixture.history.clone();
+    let mut saved = fixture.scene.history.clone();
     saved.push(StoryRow {
         id: 2,
         text: TYPED_INPUT.to_string(),
@@ -256,7 +206,7 @@ fn test_a_pending_typed_input_gives_the_prompt_of_the_same_input_saved() {
         ..default_story_row(MessageType::Input)
     });
     let pending_input = PendingInput::new(TYPED_INPUT, &TestSwipeState::in_room("room_1"));
-    let mut pending = fixture.history.clone();
+    let mut pending = fixture.scene.history.clone();
     pending.push(pending_input.story_row(2));
 
     let saved_case = fixture.narration(&saved, TYPED_INPUT);
@@ -264,8 +214,8 @@ fn test_a_pending_typed_input_gives_the_prompt_of_the_same_input_saved() {
     assert_eq!(saved_case.values.input, Some(TYPED_INPUT));
     assert_eq!(pending_case.values.input, Some(TYPED_INPUT));
 
-    let saved_call = sent_prompt(&saved_case, &preset());
-    let pending_call = sent_prompt(&pending_case, &preset());
+    let saved_call = sent_prompt(&saved_case, &prompt_preset());
+    let pending_call = sent_prompt(&pending_case, &prompt_preset());
     assert_eq!(
         pending_call.system_prompt(),
         saved_call.system_prompt(),
@@ -284,7 +234,7 @@ fn test_a_pending_typed_input_gives_the_prompt_of_the_same_input_saved() {
 #[test]
 fn test_a_continue_whose_input_left_the_history_still_sends_that_input() {
     let fixture = Fixture::new();
-    let mut ends_in_input = fixture.history.clone();
+    let mut ends_in_input = fixture.scene.history.clone();
     ends_in_input.push(StoryRow {
         id: 2,
         text: "I wait.".to_string(),
@@ -298,7 +248,8 @@ fn test_a_continue_whose_input_left_the_history_still_sends_that_input() {
     let case = fixture.narration(&ends_in_input, "");
     let model = Arc::new(ScriptedModel::new().narration("Narration."));
 
-    narrate_with(&model, &case, &preset(), no_history_space).expect("a narration is a result");
+    narrate_with(&model, &case, &prompt_preset(), no_history_space)
+        .expect("a narration is a result");
 
     let user = prompt_of(&model).user_prompt();
     assert!(
@@ -315,10 +266,10 @@ fn test_the_response_length_is_clamped_to_the_room_the_prompt_leaves() {
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
         max_tokens: 2000,
     };
-    let case = fixture.narration(&fixture.history, TYPED_INPUT);
+    let case = fixture.narration(&fixture.scene.history, TYPED_INPUT);
     let model = Arc::new(ScriptedModel::new().narration("Narration."));
 
-    narrate_with(&model, &case, &preset(), small_window).expect("a narration is a result");
+    narrate_with(&model, &case, &prompt_preset(), small_window).expect("a narration is a result");
 
     let call = prompt_of(&model);
     let tokens_of = |part: &PromptPart| estimate_tokens(&part.text) + MESSAGE_OVERHEAD_TOKENS;
@@ -349,7 +300,7 @@ fn test_the_preset_samplers_and_the_game_reach_the_model_call() {
                 .unwrap()
                 .clone(),
         },
-        ..preset()
+        ..prompt_preset()
     };
     let fixture = Fixture::new();
     let budget = TokenBudget {
@@ -358,9 +309,9 @@ fn test_the_preset_samplers_and_the_game_reach_the_model_call() {
         max_tokens: 700,
     };
     for case in [
-        fixture.narration(&fixture.history, TYPED_INPUT),
+        fixture.narration(&fixture.scene.history, TYPED_INPUT),
         fixture
-            .narration(&fixture.history, TYPED_INPUT)
+            .narration(&fixture.scene.history, TYPED_INPUT)
             .impersonating(None),
     ] {
         let model = Arc::new(ScriptedModel::new().narration("Narration."));

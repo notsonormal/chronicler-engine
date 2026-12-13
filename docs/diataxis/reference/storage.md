@@ -9,7 +9,7 @@ title: Storage
 
 ## Game Scoping
 
-Every game-scoped read and write names its Game, typed `GameId`. `Storage::newest_game_of_world` finds a Game, so it takes no `GameId`. The active Game is in the Game Flow reference.
+Every game-scoped read and write names its Game, typed `GameId`. `Storage::newest_game_of_world` finds the most recently updated Game of a World, so it takes no `GameId`. The active Game is in the Game Flow reference.
 
 ## Records of a Game
 
@@ -18,12 +18,13 @@ Every game-scoped read and write names its Game, typed `GameId`. `Storage::newes
 | Game | The World, the Persona, the Game settings, the names, and the **failure line** | `games` |
 | Message | The place in the story, its kind (typed Input, Impersonate Input, Narration or event Narration) and the active Swipe. An event Narration also holds its event record. | `messages` |
 | Swipe | The text, the stored inputs of its generation, the maker and the **Swipe state** | `message_swipes` |
-| Memory entry | One scene of the Messages that left the history. It belongs to the Swipe whose Job wrote it. | `memory_entries` |
+| Memory entry | One scene of the Messages that left the history. It belongs to one Swipe. | `memory_entries` |
+| Rewrite chat | The requests of the player on one Message, and the Drafts that answer each request. | `rewrite_rows` |
 | Dock record | The offered set and at most one Options failure. A Game has one. | `game_docks` |
 
 ## Reads of the Story
 
-`Storage::stories()` and `Storage::docks()` return the read handles `StoryReads` and `DockReads`. Each read names its Game. The story window, with the end-of-story facts, comes from one read.
+`Storage::stories()`, `Storage::docks()` and `Storage::rewrite()` return the read handles `StoryReads`, `DockReads` and `RewriteReads`. Each read names its Game. The story window, with the end-of-story facts, comes from one read.
 
 ## Transactions
 
@@ -64,7 +65,7 @@ A statement that SQLite refuses gives `EngineError::Database`. Its `context` nam
 
 `PRAGMA user_version` holds the schema version of a database. The base schema, `schema.sql`, creates a new database at the base version. Each migration step after it adds one version. An upgrade lands whole: the base schema and the steps newer than the database version commit in one transaction.
 
-A database below the base version cannot open.
+Open accepts an unversioned database or a database whose version is from the base version through the binary's latest version.
 
 ## Tables
 
@@ -97,11 +98,13 @@ flowchart TD
     swipes["message_swipes<br/>texts and Swipe states"]
     entries["memory_entries<br/>story memory of a cut"]
     docks["game_docks<br/>dock record"]
+    chats["rewrite_rows<br/>the Rewrite chat"]
 
     games -->|"1 → ∞, cascades"| messages
     games -->|"1 → 1, cascades"| docks
     messages -->|"1 → ∞, cascades, UNIQUE(message_id, swipe_index)"| swipes
     swipes -->|"1 → ∞, cascades"| entries
+    messages -->|"1 → ∞, cascades"| chats
 ```
 
 ### World catalogue cluster

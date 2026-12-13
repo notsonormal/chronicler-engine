@@ -29,6 +29,10 @@ The player can rewrite the last Message by talking about it in the Rewrite panel
 
 - [Prototype the look of the Rewrite panel](issues/04-prototype-the-look-of-the-rewrite-panel.md): the owner picked look A ("Chat"), at half the width. Drafts show plain text by default, with a "Show changes" toggle on each Draft. The real-rewrites probe also replaced the closing block's instruction with a middle-ground wording (S3). It keeps untouched text on small edits, and allows full rewrites for tone or style.
 
+- [Build Drafts and the use of a Draft](issues/02-task-build-drafts-and-the-use-of-a-draft.md): built on 2026-12-13. The engine, storage migration, HTTP routes, `docs/specs/rewrite.md`, `CONTEXT.md` and `/verify-gate` are in place. `#rewrite-request` stays outside the `rewrite-panel` part so screen polls never erase typed text.
+
+- [Build the Rewrite panel](issues/03-task-build-the-rewrite-panel.md): built on 2026-12-13. Look A ("Chat") runs in the Game tab with server-rendered word diffs, Stop during Draft Jobs, and `docs/specs/browser_rewrite.md` covered by Playwright tests.
+
 The decisions below are all from the owner, 2026-12-12.
 
 **What a Rewrite is**

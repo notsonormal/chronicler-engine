@@ -18,7 +18,7 @@ The engine has one revision. The page asks `GET /changes`, and when the revision
 The costs:
 
 - A move of the revision loads the whole visible tab, also when no visible part shows the change. The morph keeps each unchanged node, so the player sees nothing.
-- The server reads the parts one after the other. A load shows at least the revision that it names, and one Game. A story log from before a Narration can show beside a status display from after it. This lasts until the next ask.
+- The server takes the revision, the active Game, and a snapshot of the busy state before it reads the parts one after the other. A load shows at least that revision, one Game, and one busy state across its parts. A story log from before a Narration can still show beside a visual sidebar or an options dock from after it. This lasts until the next ask.
 
 ### A request answers only its outcome
 
@@ -48,19 +48,21 @@ The cost is a refusal that the player did not cause. Another browser tab, an Aut
 
 ### A report shows where the player can act on it
 
-An invalid answer to a form with typed input shows in that form, because the fix is in that text. Every other report shows in the one notice place under the header, because its cause is the state of the engine. An open dialog repeats the summary, because the modal hides the page. The latest report wins, and a one-line report wraps.
+An invalid answer to a form with typed input shows in that form, because the fix is in that text. A failed answer from the Rewrite panel shows in the panel's `.rewrite-refusal`, so a stale-panel refusal stays beside the chat that caused it. Every other report shows in the one notice place under the header, because its cause is the state of the engine. An open dialog repeats the summary, because the modal hides the page. The latest report wins, and a one-line report wraps.
 
-The costs: a refusal shows away from the control that the player pressed, so its sentence names what was not done. A failing screen load repeats each second and replaces the notice of a request. So the player can lose a refusal report after about one second.
+The costs: other refusals show away from the control that the player pressed, so their sentences name what was not done. A failing screen load repeats each second and replaces the notice of a request. So the player can lose a refusal report after about one second.
 
 ### One reader reports every answer
 
 One piece of browser code reads every request answer and shows every report. A new request needs no reader of its own, and its words and its place follow from its outcome.
 
-The server renders every control that sends a request and every place for a report, except in the shell. The shell holds `#notice`, the command form and the Autoplay form, because they must survive a load and a tab change. The shell is a second source of markup, so a sweep test checks the report places of both sources.
+The server renders every control that sends a request and every place for a report, except in the shell. The shell holds `#notice`, the command form, the Autoplay form and the Rewrite panel frame (its close control, refusal slot and request form), because they must survive a load and a tab change. The shell is a second source of markup, so a sweep test checks the report places of both sources.
 
 ### Cannot act has more than one source
 
-The server renders `disabled` for what the engine knows: a busy Game, a view-only Game. The Games pager uses `aria-disabled`, so it keeps focus through a load. CSS shows a request in flight as busy. The story-log edit lock, with its click guard, stops Edit and the swipe controls, because only the browser knows the edit. No script writes `disabled`, so each load corrects every control and no failure leaves one disabled. The Action input and the cycle budget stay enabled during their request, so focus stays in the input.
+The server renders `disabled` for what the engine knows: a busy Game, a view-only Game. The Games pager uses `aria-disabled`, so it keeps focus through a load. CSS shows a request in flight as busy. The story-log edit lock, with its click guard, stops Edit and the swipe controls, because only the browser knows the edit.
+
+No script writes `disabled`, so each load corrects every control and no failure leaves one disabled. The Action input and the cycle budget stay enabled during their request, so focus stays in the input. The Rewrite request form lives in the shell outside its part. A script sets `aria-disabled` and `readOnly` on its controls while the panel reports busy.
 
 The Save of an open Game settings form is the exception: no load reaches the dialog, so a script follows the `data-run-held` marker of its Game.
 
@@ -74,13 +76,13 @@ The cost is a second kind of element in the story log, beside the Message entrie
 
 ### A draft lives outside the screen
 
-A form that waits for a Save opens in one modal dialog outside the screen. So no load meets a draft, and the page needs no check of what counts as a draft. The Action input and the Autoplay form live in the shell for the same reason. The cost is that the dialog takes the player out of the list, and it shows the data as it was when it opened. The last save wins.
+A form that waits for a Save opens in one modal dialog outside the screen. So no load meets a draft, and the page needs no check of what counts as a draft. The Action input, the Autoplay form and the Rewrite request form live in the shell for the same reason. A screen load then keeps the typed request. The cost is that the dialog takes the player out of the list, and it shows the data as it was when it opened. The last save wins.
 
 The inline Message edit is the one draft inside a part. The edit stays in the story, next to the text that it changes. Its cost is a list of rules that no other draft needs:
 
 - A load skips the entry in edit.
 - The edit lock and its click guard stop the controls that would change the story under the draft.
-- Its report slot is the one slot that is not in a form.
+- Its report slot is one of two slots outside a form, alongside the Rewrite panel's `.rewrite-refusal`.
 - The Save hint reads the status display of another part.
 
 ### View state and tabs

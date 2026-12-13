@@ -921,8 +921,85 @@ class ScoreTests(unittest.TestCase):
 
         self.assertEqual(
             seen,
-            [{"case_id": "n1", "kind": "narration", "narrator_mode": "novel", "perspective": "third", "tense": "past", "persona": "Julian", "input": "Julian asks n1.", "previous": [{"kind": "narration", "text": "The gate stands open."}], "answer": "The porter nods."}],
+            [{"case_id": "n1", "kind": "narration", "narrator_mode": "novel", "perspective": "third", "tense": "past", "persona": "Julian", "input": "Julian asks n1.", "previous": [{"kind": "narration", "text": "The gate stands open."}], "answer": "The porter nods.", "request": narration_case("n1")["messages"]}],
         )
+
+    def test_a_checker_reads_the_request_after_the_versions_edit(self):
+        seen = []
+        make_set("set", [narration_case("n1")], None)
+        versions_path = Path(self.directory.name) / "versions.json"
+        versions_path.write_text(
+            json.dumps(
+                {
+                    "versions": [
+                        {
+                            "name": "calm",
+                            "edits": [{"find": "CRITICAL! DO NOT parrot.", "replace": "Answer in your own words."}],
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        with quiet():
+            loop.cmd_run(
+                run_args("set", self.out, repeats=1, versions=str(versions_path)),
+                make_ctx=context_maker(AnsweringProvider(lambda payload: chat_response("The porter nods."))),
+            )
+
+        self.score([checker_module("s", "spy", lambda item, ctx: seen.append((item["request"][0]["content"])) or {"fault": False})])
+
+        self.assertEqual(sorted(seen), ["Narrate. Answer in your own words.", "Narrate. CRITICAL! DO NOT parrot."])
+
+    def test_a_not_applicable_verdict_is_neither_a_value_nor_missing(self):
+        self.replay([narration_case("n1"), narration_case("n2")], lambda payload: chat_response("The porter nods."), labels=None, repeats=1)
+
+        def applies_to_n1(item, ctx):
+            if item["case_id"] == "n1":
+                return {"fault": True}
+            return {"invalid": scoring.NOT_APPLICABLE}
+
+        self.score(
+            [
+                checker_module("a", "applies_to_n1", applies_to_n1),
+                checker_module("n", "never_applies", lambda item, ctx: {"invalid": scoring.NOT_APPLICABLE}),
+            ]
+        )
+
+        text = self.results()
+        self.assertIn("| applies_to_n1 | script | yes | % with the fault | 100.0 | 100.0 | 0.0 | 1 | 0 |", text)
+        self.assertNotIn("never_applies", text)
+
+    def test_the_change_against_base_takes_the_larger_spread(self):
+        make_set("set", [narration_case("n1"), narration_case("n2")], None)
+        versions_path = Path(self.directory.name) / "versions.json"
+        versions_path.write_text(
+            json.dumps(
+                {
+                    "versions": [
+                        {"name": "calm", "edits": [{"find": "CRITICAL! DO NOT parrot.", "replace": "Calm."}]}
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        answers = {"base": iter(["Who?", "Who?", "Who?", "He nods."]), "calm": iter(["He nods."] * 4)}
+
+        def answer(payload):
+            version = "calm" if "Calm." in payload["messages"][0]["content"] else "base"
+            return chat_response(next(answers[version]))
+
+        with quiet():
+            loop.cmd_run(
+                run_args("set", self.out, repeats=2, workers=1, versions=str(versions_path)),
+                make_ctx=context_maker(AnsweringProvider(answer)),
+            )
+
+        self.score([checker_module("e", "ends_on_question", ends_on_question)])
+
+        text = self.results()
+        self.assertIn("## Change against `base`", text)
+        self.assertIn("| ends_on_question | yes | `calm` | -75.0 | 50.0 | yes |", text)
 
     def test_a_scoring_pass_stopped_by_the_budget_writes_no_table_and_continues_later(self):
         self.replay([narration_case("n1"), narration_case("n2")], lambda payload: chat_response("Plain.", cost=0.9), labels=None, repeats=1)

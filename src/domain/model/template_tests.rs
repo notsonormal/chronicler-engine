@@ -1,4 +1,5 @@
-use crate::domain::model::prompt_preset::PromptPreset;
+use crate::domain::model::prompt_preset::{PresetField, PresetType, PromptPreset};
+use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::template::TemplateVars;
 
 #[test]
@@ -17,80 +18,222 @@ fn render_option_count_survives_preset_seed_render() {
 
 fn make_vars(perspective: &str, tense: &str) -> TemplateVars {
     let mut vars = TemplateVars::new("Julian");
+    vars.persona_description = "A courier with a torn coat.".to_string();
+    vars.persona_personality = "Guarded, dry, slow to trust.".to_string();
+    vars.persona_background = "Raised in the docks of Islaport.".to_string();
     vars.narrative_perspective = perspective.to_string();
     vars.narrative_tense = tense.to_string();
     vars
 }
 
-fn load_system_preset_seed_json() -> PromptPreset {
-    let content = include_str!("../../../data/prompt_presets/system/default.json");
-    serde_json::from_str(content).expect("system preset JSON should parse")
+const NOVEL_SYSTEM_SEED: &str = include_str!("../../../data/prompt_presets/system/default.json");
+const IF_SYSTEM_SEED: &str = include_str!("../../../data/prompt_presets/system/if_default.json");
+const NOVEL_IMPERSONATE_SEED: &str =
+    include_str!("../../../data/prompt_presets/impersonate/default.json");
+const IF_IMPERSONATE_SEED: &str =
+    include_str!("../../../data/prompt_presets/impersonate/if_default.json");
+
+fn seed_preset(json: &str) -> PromptPreset {
+    serde_json::from_str(json).expect("a shipped seed should parse")
 }
 
-fn load_impersonate_preset_seed_json() -> PromptPreset {
-    let content = include_str!("../../../data/prompt_presets/impersonate/default.json");
-    serde_json::from_str(content).expect("impersonate preset JSON should parse")
+/// One field as the assembler builds it for this fixture, macros rendered.
+fn rendered_field(preset: &PromptPreset, vars: &TemplateVars, field: PresetField) -> String {
+    preset
+        .render_field_parts(&[], Some(vars))
+        .into_iter()
+        .find_map(|(part, text)| (part == field).then_some(text))
+        .unwrap_or_else(|| panic!("{} has no {field:?} field", preset.id))
+}
+
+#[test]
+fn each_system_seed_serves_one_narrator_mode() {
+    for (mode, seed) in [
+        (NarratorMode::Novel, NOVEL_SYSTEM_SEED),
+        (NarratorMode::InteractiveFiction, IF_SYSTEM_SEED),
+    ] {
+        let preset = seed_preset(seed);
+        assert_eq!(
+            preset.allowed_modes,
+            [mode],
+            "{} serves one Mode",
+            preset.id
+        );
+    }
 }
 
 #[test]
 fn system_preset_writing_style_renders_coherently_for_all_voices() {
-    let preset = load_system_preset_seed_json();
-    let writing_style = preset
-        .writing_style
-        .expect("system preset has writing_style");
+    for seed in [NOVEL_SYSTEM_SEED, IF_SYSTEM_SEED] {
+        let preset = seed_preset(seed);
+        let writing_style = |perspective: &str, tense: &str| {
+            rendered_field(
+                &preset,
+                &make_vars(perspective, tense),
+                PresetField::WritingStyle,
+            )
+        };
 
-    let third_past = make_vars("third", "past").render(&writing_style);
-    assert!(third_past.contains("third-person limited perspective"));
-    assert!(third_past.contains("past tense narrative prose"));
+        let third_past = writing_style("third", "past");
+        assert!(third_past.contains("third-person limited perspective"));
+        assert!(third_past.contains("focused on Julian"));
+        assert!(third_past.contains("past tense narrative prose"));
 
-    let second_past = make_vars("second", "past").render(&writing_style);
-    assert!(second_past.contains("second-person limited perspective"));
-    assert!(second_past.contains("past tense narrative prose"));
+        let second_past = writing_style("second", "past");
+        assert!(second_past.contains("second-person limited perspective"));
+        assert!(second_past.contains("past tense narrative prose"));
 
-    let third_present = make_vars("third", "present").render(&writing_style);
-    assert!(third_present.contains("third-person limited perspective"));
-    assert!(third_present.contains("present tense narrative prose"));
+        let third_present = writing_style("third", "present");
+        assert!(third_present.contains("third-person limited perspective"));
+        assert!(third_present.contains("present tense narrative prose"));
 
-    let second_present = make_vars("second", "present").render(&writing_style);
-    assert!(second_present.contains("second-person limited perspective"));
-    assert!(second_present.contains("present tense narrative prose"));
+        let second_present = writing_style("second", "present");
+        assert!(second_present.contains("second-person limited perspective"));
+        assert!(second_present.contains("present tense narrative prose"));
+    }
 }
 
-/// One line names the person and the tense, and it is the closing
-/// instruction: a second line that names them again, in other words, gave the
-/// model two rules to reconcile, and GLM 5.3 Flash followed a mid-prompt rule
-/// in 0 of 10 samples but the closing line in 10 of 10.
-#[test]
-fn impersonate_preset_names_the_perspective_and_tense_once_in_its_closing_line() {
-    let preset = load_impersonate_preset_seed_json();
-    let instructions = preset
-        .instructions
-        .expect("impersonate preset has instructions");
-    let writing_style = preset
-        .writing_style
-        .expect("impersonate preset has writing_style");
-    let output_format = preset
-        .output_format
-        .expect("impersonate preset has output_format");
+fn impersonate_seeds() -> [(PromptPreset, NarratorMode); 2] {
+    [
+        (seed_preset(NOVEL_IMPERSONATE_SEED), NarratorMode::Novel),
+        (
+            seed_preset(IF_IMPERSONATE_SEED),
+            NarratorMode::InteractiveFiction,
+        ),
+    ]
+}
 
-    for (perspective, tense) in [("third", "past"), ("second", "present")] {
-        let vars = make_vars(perspective, tense);
-        assert!(vars.render(&output_format).contains(&format!(
-            "in {perspective} person and {tense} tense, as the story does."
-        )));
-        for (field, text) in [
-            ("instructions", &instructions),
-            ("writing_style", &writing_style),
-        ] {
-            let rendered = vars.render(text);
+#[test]
+fn the_impersonate_seeds_give_each_narrator_mode_its_own_default() {
+    for (preset, mode) in impersonate_seeds() {
+        assert_eq!(preset.preset_type, PresetType::Impersonate, "{}", preset.id);
+        assert!(preset.is_default, "{} is a built-in default", preset.id);
+        assert_eq!(
+            preset.allowed_modes,
+            [mode],
+            "{} serves one Mode only",
+            preset.id
+        );
+    }
+    assert_ne!(
+        seed_preset(NOVEL_IMPERSONATE_SEED).id,
+        seed_preset(IF_IMPERSONATE_SEED).id,
+        "each Mode has its own Impersonate preset"
+    );
+}
+
+#[test]
+fn the_impersonate_seeds_render_every_template_variable() {
+    for (preset, _mode) in impersonate_seeds() {
+        for (perspective, tense) in [("third", "past"), ("second", "present")] {
+            let vars = make_vars(perspective, tense);
+            let assembled = preset.assemble_text(&[], Some(&vars));
             assert!(
-                !rendered.contains(&format!("{perspective} person")),
-                "{field} names the perspective: {rendered}"
+                !assembled.contains("{{"),
+                "{} keeps a placeholder: {assembled}",
+                preset.id
+            );
+
+            let role = rendered_field(&preset, &vars, PresetField::Role);
+            assert!(
+                role.contains("Julian"),
+                "{} role names the Persona",
+                preset.id
             );
             assert!(
-                !rendered.contains(&format!("{tense} tense")),
-                "{field} names the tense: {rendered}"
+                role.contains("A courier with a torn coat.")
+                    && role.contains("Guarded, dry, slow to trust.")
+                    && role.contains("Raised in the docks of Islaport."),
+                "{} role carries the Persona sheet: {role}",
+                preset.id
             );
         }
     }
+}
+
+/// GLM 5.3 Flash followed a mid-prompt person-and-tense rule in 0 of 10 samples, but the output_format line in 10 of 10.
+#[test]
+fn the_impersonate_seeds_name_the_person_and_tense_only_in_their_output_format() {
+    for (preset, _mode) in impersonate_seeds() {
+        for (perspective, tense) in [("third", "past"), ("second", "present")] {
+            let vars = make_vars(perspective, tense);
+            let output_format = rendered_field(&preset, &vars, PresetField::OutputFormat);
+            assert!(
+                output_format.contains(&format!("in {perspective} person and {tense} tense")),
+                "{} names the person and the tense in its output format: {output_format}",
+                preset.id
+            );
+            for field in [PresetField::Instructions, PresetField::WritingStyle] {
+                let rendered = rendered_field(&preset, &vars, field);
+                assert!(
+                    !rendered.contains(&format!("{perspective} person")),
+                    "{} {field:?} names the perspective: {rendered}",
+                    preset.id
+                );
+                assert!(
+                    !rendered.contains(&format!("{tense} tense")),
+                    "{} {field:?} names the tense: {rendered}",
+                    preset.id
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_impersonate_seeds_carry_the_perspective_selector_rule() {
+    for (preset, _mode) in impersonate_seeds() {
+        for perspective in ["third", "second"] {
+            let rendered = rendered_field(
+                &preset,
+                &make_vars(perspective, "past"),
+                PresetField::OutputFormat,
+            );
+            assert!(
+                rendered.contains(&format!(
+                    "This story uses the {perspective}-person rule below, whatever person earlier messages used:"
+                )),
+                "{} points at the rule for the story's person: {rendered}",
+                preset.id
+            );
+            assert!(
+                rendered.contains("Second-person rule: outside dialogue,")
+                    && rendered.contains("Third-person rule: outside dialogue,"),
+                "{} states both pronoun rules: {rendered}",
+                preset.id
+            );
+        }
+    }
+}
+
+#[test]
+fn the_if_impersonate_seed_asks_for_one_short_action() {
+    let vars = make_vars("third", "past");
+    let if_format = rendered_field(
+        &seed_preset(IF_IMPERSONATE_SEED),
+        &vars,
+        PresetField::OutputFormat,
+    );
+    assert!(
+        if_format.contains("one short paragraph of one or two brief sentences, under 60 words"),
+        "the Interactive Fiction output format caps the Action: {if_format}"
+    );
+    assert!(
+        if_format.contains("Write Julian's next Action only"),
+        "the Interactive Fiction output format names the Action: {if_format}"
+    );
+
+    let novel_format = rendered_field(
+        &seed_preset(NOVEL_IMPERSONATE_SEED),
+        &vars,
+        PresetField::OutputFormat,
+    );
+    assert!(
+        novel_format.contains("Write Julian's next message only"),
+        "the Novel output format writes a message: {novel_format}"
+    );
+    assert!(
+        !novel_format.contains("under 60 words"),
+        "the Novel message is not capped as an Action: {novel_format}"
+    );
 }

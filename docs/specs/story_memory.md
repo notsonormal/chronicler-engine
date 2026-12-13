@@ -5,6 +5,7 @@ Endpoints:
 - `POST /swipe/new`
 - `POST /message/:id/swipe/:index`
 - `POST /history/delete`
+- `POST /rewrite` and `POST /rewrite/use`
 - `POST /connections/:id/edit`
 - `GET /screen?parts=failure-banner`
 - `GET /screen?parts=send-control`
@@ -15,7 +16,9 @@ The story memory is the first Message of the story and a list of memory entries.
 
 Each narrator call shows the story memory before the history in a `<StoryMemory>` block. The block holds the first Message of the story word for word in `<Opening>`, and then the memory entries, oldest first, in `<MemoryEntries>`. A call shows a memory entry once the first Message of the entry has left its history. A story with no cut yet has no block.
 
-A memory entry belongs to the Swipe whose Job wrote it. A call shows the entries of the active Swipes of the Messages before its place. For a Retry, that is the Messages before the last Message.
+A memory entry belongs to one Swipe. The Job that saves the Swipe writes its entries. A Draft Job also writes entries into the active Swipe of the Message it drafts. A Swipe made from a Draft starts with a copy of the entries of the Swipe it came from. The copy leaves out an entry that covers the Message itself.
+
+A call shows the entries of the active Swipes of the Messages before its place. For a Retry, that is the Messages before the last Message. A Draft call also shows the entries of the active Swipe of the last Message that cover only the Messages before it.
 
 Each writer call gets the Messages that leave, the cast names, and the last memory entry written before. A cut over 4,000 tokens of Messages goes to several writer calls of at most 4,000 tokens each, one after the other.
 
@@ -27,7 +30,7 @@ The writer before the narrator call then writes only what is still uncovered.
 
 A scenario sees the memory entries of the active Swipes through the next Action. "The next Action shows X" means that the narrator's `<MemoryEntries>` of that Action holds X. A scenario that names the writer's previous entry means the entry in the `<PreviousEntry>` of the writer's prompt.
 
-A stop at each story memory writer call, before or after the Narration, is a row of the Examples table of Scenario 39.4 in `dashboard.md`.
+A stop at a story memory writer call of a Narration Job is a row of Scenario 39.4 in `dashboard.md`. Scenario 46.32 covers a Draft Job's writer call.
 
 ## Scenarios
 
@@ -371,4 +374,70 @@ Given a cut story whose opening Narration holds an image line between two paragr
 When the client sends POST /action with command="look"
 Then the story memory writer's prompt holds both paragraphs of the opening Narration and no image line
 And the narrator's <Opening> holds both paragraphs and no image line
+```
+
+### Drafts and the use of a Draft
+
+#### Scenario 46.28: A Draft call shows the memory entries that a Retry shows, and the entries of the Message's own Swipe
+
+```gherkin
+Given a Game whose last Narration keeps a memory entry from a cut
+And an older memory entry on the Narration before it
+When the client POST /rewrite for the last Narration with request="Shorter"
+Then the Draft call's prompt holds a <StoryMemory> block before the first history entry
+And the block holds the older memory entry and the memory entry of the last Narration, oldest first
+And the model receives no story memory writer call
+```
+
+#### Scenario 46.29: A Draft Job whose cut drops uncovered Messages writes their entries first, and the next Action shows them
+
+```gherkin
+Given a Game whose last Narration keeps no memory entry
+And a history space that the history of the Draft prompt exceeds, so its cut drops Messages that no memory entry covers
+When the client POST /rewrite for the last Narration with request="Shorter"
+Then the story memory writer is called before the Draft call
+And the Draft call's prompt holds the new memory entry in <MemoryEntries>
+And the last Narration still has 1 Swipe
+When the client sends POST /action with an Input shorter than the stand-in
+Then the narrator's prompt holds that memory entry
+And the model receives no story memory writer call for those Messages
+```
+
+#### Scenario 46.30: A Swipe made from a Draft shows the entries of the Swipe it came from, with no writer call
+
+```gherkin
+Given a Game whose last Narration keeps a memory entry from a cut, which covers Messages before it
+And a history space that keeps every Message after the covered ones, with room for the next Actions
+And a chat on that Narration that holds a Draft
+When the client POST /rewrite/use with that Draft
+Then the Job makes a Quantifier call and no story memory writer call
+When the client sends POST /action with an Input shorter than the stand-in
+Then the narrator's prompt holds the memory entry of the first Swipe in <MemoryEntries>
+And the model receives no story memory writer call before the narrator call
+```
+
+#### Scenario 46.31: A Swipe made from a Draft leaves out an entry that covers the Message itself, and its write ahead writes it again
+
+```gherkin
+Given a Game whose last Narration keeps a memory entry, written ahead, that covers the Narration itself
+And a chat on that Narration that holds a Draft as long as the Narration
+When the client POST /rewrite/use with that Draft
+Then after the Quantifier, the story memory writer writes ahead
+And the writer's prompt holds the Draft and not the text of the first Swipe
+When the client switches the last Narration back to its first Swipe
+And the client sends POST /action with an Input shorter than the stand-in
+Then the narrator's prompt holds the memory entry of the first Swipe
+```
+
+#### Scenario 46.32: A Stop during the writer of a Draft Job keeps the entries of the calls before it
+
+```gherkin
+Given a Game whose Draft prompt cut makes two writer calls
+And a model held at the second writer call
+And the status display answers "Writing the story memory…"
+When the client POST /status/reset-busy
+And the held writer answer arrives after the stop
+Then the last Narration still has 1 Swipe
+And the next Action shows the memory entry of the first writer call
+And the panel shows the request with no Draft under it
 ```

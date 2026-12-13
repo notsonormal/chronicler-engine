@@ -12,6 +12,7 @@ pub mod games;
 pub mod history;
 pub mod layout;
 pub mod prompt_presets;
+pub mod rewrite;
 pub mod screen;
 pub mod settings;
 pub mod templates;

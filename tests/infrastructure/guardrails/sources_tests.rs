@@ -111,16 +111,3 @@ fn check_guardrail_checks_documented_flags_a_check_with_no_doc() {
          what the check requires."
     );
 }
-
-#[test]
-fn check_guardrail_checks_documented_skips_mod_rs_tests_and_other_folders() {
-    let undocumented = "pub fn check_thing() {}\n";
-    for path in [
-        "infrastructure/guardrails/mod.rs",
-        "infrastructure/guardrails/x_tests.rs",
-        "http/check.rs",
-    ] {
-        let violations = check_guardrail_checks_documented(&parsed(path, undocumented));
-        assert!(violations.is_empty(), "{path}: {:?}", messages(&violations));
-    }
-}

@@ -54,29 +54,35 @@ Length is not a criterion of the normal trials (owner, 2026-12-11). A separate l
 - **Long:** "above 300 words"
 - **Chapter** ("chapter long, between 4000 and 8000 words") is left out: the engine's answer limit is 2,048 tokens.
 
-The criterion of the length trial is "stays in the range it asked for" (a script; Flexible needs an LLM judge to say if the scene is a conversation). Today's rule in the Narrator preset is an older Marinara Flexible text. The owner thinks a length choice for each Game would be useful, because stories and writing styles want different lengths; if the options give clearly different lengths, that choice becomes an engine issue.
+The criterion of the length trial is "stays in the range it asked for" (a script; Flexible needs an LLM judge to say if the scene is a conversation). Today's rule in the Narrator preset is an older Marinara Flexible text. The owner thinks a length choice for each Game would be useful, because stories and writing styles want different lengths; ticket 09's length trial confirmed Short (<150 words) and Moderate (150–300 words) hit their range in 60 of 60 answers, and the owner approved filing [issue 88](../../../issues/pending/88-feature-per-game-response-length-option.md) (2026-12-13).
 
 ## Person and tense combinations
 
 A Game offers 8 combinations: Novel or Interactive Fiction, second or third person, past or present tense. A voice trial in ticket 09 first gives the opening greeting a version for each person (today it is fixed in the third person, and the model follows it), then runs all 8 and scores Wrong person and Wrong tense. A combination with more than 1 wrong answer in 10 after that fix is proposed to the owner for removal from the Game. Owner (2026-12-11): "If some things just don't work, maybe there is a problem with what we are doing."
 
+**Result (owner, 2026-12-13):** 6 of 8 combinations passed at 0–6.7 %, and only `second person × past tense` exceeded 10 % (26.7 % Novel, 30.0 % Interactive Fiction). Because only one person × tense pair struggles, the owner decided to keep it for now and let the player choose.
+
 ## How a judge is shown to be right
 
-Option C (owner, 2026-12-11), amended the same day. A checker counts when both hold:
+Option C (owner, 2026-12-11), amended the same day and again on 2026-12-13. A checker counts when both hold:
 
 1. It catches faults planted on purpose into good outputs. This measures what it misses.
-2. A reference reader, Claude Opus (`judge-opus`), agrees with what it flags on real outputs. The owner does not read them.
+2. A reference reader agrees with what it flags on real outputs. The owner does not read them.
 
-How the reading is done (amendment, owner, 2026-12-11). The first plan, about 40 real outputs per criterion read by Opus, needed 13 Opus readers and still found only 1 to 9 faults for the rare Narration criteria. So agreement there mostly counted clean outputs. The reading now goes like this:
+**The reference reader (2026-12-13).** The reader is `judge-hydrogen` (`google-ai-ultra/gemini-4-hydrogen`, thinking `high`, `.pi/agents/judge-hydrogen.md`), started as a subagent by the coordinator. `judge-opus` was removed from `.pi/agents/` the same day. The labels the checkers are compared against stay Claude Opus's: the frozen Ticket 07 set (`judge-reference-ticket07`, [judges.md](judges.md)) was made by `judge-opus` on 2026-12-11 and 2026-12-12, and a report that names Opus where it describes that work is accurate. `judge-hydrogen` matched or beat those labels on the tuning half of that set, on the two criteria it was calibrated on (False reference, Logic or continuity error), and it is the reader for every new reading.
 
-- A criterion that a measured checker already settles gets no new Opus reading. These are person and tense (ticket 02, Part 2), the question rate (a script) and Parroting (the 180 Opus labels of the parroting trial).
-- For the other criteria, two cheap judges read every real output, as plain script calls. Opus then reads only the outputs that a judge flags, the outputs where the two judges disagree, and about 20 that both call clean.
-- Opus gets only the context a criterion needs. Only Logic error and False reference get the whole earlier story.
-- One `judge-opus` agent does the reading, started by the coordinator. No agent starts other agents or `pi` processes.
+How the reading is done (amendment, owner, 2026-12-11). The first plan, about 40 real outputs per criterion read by the reference reader, needed 13 readers and still found only 1 to 9 faults for the rare Narration criteria. So agreement there mostly counted clean outputs. The reading now goes like this:
+
+- A criterion that a measured checker already settles gets no new reference reading. These are person and tense (ticket 02, Part 2), the question rate (a script) and Parroting (the 180 Opus labels of the parroting trial).
+- For the other criteria, two cheap judges read every real output, as plain script calls. The reference reader then reads only the outputs that a judge flags, the outputs where the two judges disagree, and about 20 that both call clean.
+- The reference reader gets only the context a criterion needs. Only Logic error and False reference get the whole earlier story.
+- One `judge-hydrogen` subagent call does the reading, started by the coordinator. No agent starts other agents or `pi` processes. Its brief gets the document review of [map.md](../map.md) before the reading.
+
+**Chunk a reading (2026-12-13).** About 10 to 15 stories per `judge-hydrogen` call, not the whole run in one session. A reading of 43 long stories in one session took 78 turns and 6.79 M cache-read tokens, and two of its cases picked up a quote from a sibling story's branch. Chunks keep the prompt cache small and keep one branch's quote out of another's verdict ([Harness calibration, 2026-12](../../../wiki/harness-calibration-2026-12.md)). `judge-hydrogen` runs as a pi subagent, not through `scripts/eval/loop.py`: `scripts/eval/provider.py` speaks only OpenCode Go.
 
 A fault that appears in about 2 % of Narrations changes by 1 or 2 cases in a 60-Narration trial, which is inside the spread between repeats (inferred). Such a criterion can stop a change that makes it clearly worse, but it cannot be the target of a change unless the trial uses many more cases.
 
-**A criterion with no passing checker (owner, 2026-12-12).** After [ticket 13](../issues/13-make-the-failing-judges-agree.md), the cheap judges still fail on Skips ahead, Logic or continuity error, Garbled sentence, Tells the whole mystery, Writes Julian, False reference and Writes past Julian. Opens by repeating the last line joined them on 2026-12-12: over three runs it misses more than a third of the faults. These stay "report only" in the trials. Where the rule below needs them (the rewrite against today's preset in [ticket 10](../issues/10-write-each-preset-from-the-results.md), and the whole-game run in [ticket 11](../issues/11-whole-game-check.md)), one `judge-opus` reader scores them blind: it reads the outputs of both versions mixed together and does not know which version wrote which.
+**A criterion with no passing checker (owner, 2026-12-12).** After [ticket 13](../issues/13-make-the-failing-judges-agree.md), the cheap judges still fail on Skips ahead, Logic or continuity error, Garbled sentence, Tells the whole mystery, Writes Julian, False reference and Writes past Julian. Opens by repeating the last line joined them on 2026-12-12: over three runs it misses more than a third of the faults. These stay "report only" in the trials. Where the rule below needs them (the rewrite against today's preset in [ticket 10](../issues/10-write-each-preset-from-the-results.md), and the whole-game run in [ticket 11](../issues/11-whole-game-check.md)), one `judge-hydrogen` reader scores them blind: it reads the outputs of both versions mixed together and does not know which version wrote which, in chunks of about 10 to 15 stories per subagent call, with the labels unblinded after the last chunk.
 
 Planted faults alone are not enough: on the prose habits, Jev and an LLM judge caught every planted fault and then disagreed with the reader on real Narrations (ticket 02, Part 2).
 

@@ -9,13 +9,13 @@ use crate::{ParsedFile, Violation};
 /// Checks all files in `src/` for inherent impls that violate the module-per-type rule.
 ///
 /// An inherent impl is allowed only in the type's defining file or inside a folder named after the type.
-/// Paths are relative to `src/`. Unit-test files and `main.rs` are skipped.
-pub fn check_inherent_impl_locality(files: &[ParsedFile]) -> Vec<Violation> {
+pub fn check_inherent_impl_locality(files: &[&ParsedFile]) -> Vec<Violation> {
+    // Scope matches prefixes only, so `*/main.rs` and `*_test.rs` stay filtered here.
     let checked: Vec<&ParsedFile> = files
         .iter()
+        .copied()
         .filter(|file| {
-            !file.path.ends_with("_tests.rs")
-                && !file.path.ends_with("_test.rs")
+            !file.path.ends_with("_test.rs")
                 && file.path != "main.rs"
                 && !file.path.ends_with("/main.rs")
         })
@@ -118,7 +118,7 @@ impl<'ast, 'a> Visit<'ast> for ImplCollector<'a> {
         }
 
         let line = node.self_ty.span().start().line;
-        self.violations.push(Violation::error(
+        self.violations.push(Violation::new(
             self.path,
             line,
             format!(

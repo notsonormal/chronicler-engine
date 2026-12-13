@@ -178,10 +178,6 @@ async fn check_focus_moves_to_a_surviving_row_when_a_load_removes_the_focused_no
 
 const MOVES_PER_ENGAGED_PART: usize = 2;
 
-/// What a part keeps through a load, and how the check engages it. `engage`
-/// puts the controls of the part in their engaged state and may remember
-/// nodes in `window`. `check` answers "" when the engaged state is as it was.
-/// `end` ends the edits the engaged state holds.
 pub(super) struct Engaged {
     part: &'static str,
     pub(super) engage: &'static str,
@@ -476,9 +472,7 @@ async fn check_a_load_keeps_the_notice_of_a_request(page: playwright_rs::Page, s
     ask_once(&page).await;
 }
 
-#[tokio::test]
-async fn run_screen_keep_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     let outcome = StubActionOutcome::Pending;
     runner
         .run(
@@ -511,5 +505,4 @@ async fn run_screen_keep_checks() {
     runner
         .run(outcome, check_a_load_keeps_the_notice_of_a_request)
         .await;
-    runner.finish().await;
 }

@@ -1,6 +1,5 @@
 #[path = "../test_utils/mod.rs"]
 mod test_utils;
-pub use test_utils::settings_guard::SettingsTestGuard;
 pub use test_utils::TEST_PERSONA;
 
 mod actions;
@@ -24,6 +23,7 @@ mod prompt_presets;
 mod races;
 mod reset;
 mod retrigger;
+mod rewrite;
 mod screen;
 mod screen_load;
 mod settings;

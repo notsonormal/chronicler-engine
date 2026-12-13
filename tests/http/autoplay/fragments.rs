@@ -17,8 +17,7 @@ use crate::support::http_requests::{
     fetch_body, fetch_part, post_action, post_empty, wait_settled, post_on_last_message,
 };
 
-/// The story of a run paused between two Jobs ends on the Impersonate Input, which has
-/// one Swipe: its Previous swipe control is disabled whatever the run does.
+/// Excluded because between Jobs the trailing Impersonate Input has only one Swipe, so Previous swipe is always disabled.
 fn between_jobs_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let mut controls = story_changing_controls(story_log);
     controls.retain(|(kind, _)| *kind != "Previous swipe");
@@ -246,7 +245,6 @@ fn item_of_game<'a>(games_panel: &'a str, game_name: &str) -> &'a str {
     let named = games_panel
         .find(&name)
         .unwrap_or_else(|| panic!("the Games panel lists {game_name}"));
-    // The markers of a Game sit on the opening tag of its item, so the item starts there.
     let start = games_panel[..named]
         .rfind("<div class=\"game-item")
         .unwrap_or_else(|| panic!("{game_name} sits in an item"));
@@ -299,7 +297,7 @@ async fn test_the_games_fragment_marks_a_game_that_a_run_holds() {
         "the active Game that a run holds carries the badge and the marker"
     );
 
-    // One wait covers the loops of both Games, so Game A's loop ends first.
+    // `end_paused_run` calls `wait_for_jobs`, covering Game A's released run too.
     state
         .game_writer
         .stop(game_a)
@@ -307,7 +305,7 @@ async fn test_the_games_fragment_marks_a_game_that_a_run_holds() {
     pause_a.release();
     end_paused_run(&app, &state, game_b, &pause_b).await;
     assert!(
-        !state.game_view_query.is_busy(game_a),
+        state.game_view_query.busy(game_a).is_none(),
         "the stopped run no longer holds Game A"
     );
 }

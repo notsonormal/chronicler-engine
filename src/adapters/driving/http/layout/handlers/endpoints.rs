@@ -9,27 +9,25 @@ use axum::{
 
 use crate::adapters::driving::http::utils::current_game::CurrentGame;
 use crate::adapters::driving::http::utils::error::{
-    AnswerPolicy, answer_for_error, failed_answer, not_found_answer, error_disclosure,
-    raw_error_detail,
+    answer_for_error, error_disclosure, not_found_answer, raw_error_detail,
 };
 use crate::adapters::driving::http::utils::response::{html_escape, ok};
 use crate::adapters::driving::http::AppState;
-use crate::application::games::view_query::Status;
+use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::generation::gate::Busy;
 use crate::domain::model::change::RevisionSnapshot;
-use crate::domain::model::game::GameId;
+use crate::domain::model::game::Game;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
+use crate::error::EngineError;
 
-/// The dialog opens only on a 2xx answer: a missing record answers a 404 and a failed
-/// read a 500, and the notice reports either.
 pub async fn llm_message_record_fragment(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Response<Body> {
     match state.render_llm_message_record(id) {
         Ok(Some(html)) => Html(html).into_response(),
-        Ok(None) => not_found_answer("LLM message not found"),
-        Err(e) => failed_answer(e),
+        Ok(None) => not_found_answer(MissingRecord::LlmMessage),
+        Err(e) => answer_for_error(e, None),
     }
 }
 
@@ -37,17 +35,33 @@ pub async fn changes_handler(State(state): State<AppState>) -> Json<RevisionSnap
     Json(state.game_view_query.revision_snapshot())
 }
 
-pub fn render_status_display(state: &AppState, game: Option<GameId>) -> String {
-    let Some(game_id) = game else {
+pub fn render_status_display(
+    active_game: Option<&Result<Option<Game>, ApplicationError>>,
+    busy: Option<&Busy>,
+) -> String {
+    if let Some(busy) = busy {
+        return busy_answer(busy);
+    }
+    let Some(result) = active_game else {
         return idle_answer();
     };
-    match state.game_view_query.status(game_id) {
-        Ok(Status::Busy(busy)) => busy_answer(&busy),
-        Ok(Status::Failed(failure)) => failure_answer(&failure),
-        Ok(Status::Idle) => idle_answer(),
-        Err(e) => {
-            tracing::error!("render_status_display: {e}");
-            failure_answer(&GenerationFailure::unreadable(Record::Game, &e))
+    match result {
+        Ok(Some(game)) => game
+            .failure
+            .as_ref()
+            .map_or_else(idle_answer, failure_answer),
+        Ok(None) => idle_answer(),
+        Err(error) => {
+            tracing::error!("render_status_display: {error}");
+            let failure = match error {
+                ApplicationError::Engine(engine) => {
+                    GenerationFailure::unreadable(Record::Game, engine)
+                }
+                other => {
+                    GenerationFailure::unreadable(Record::Game, &EngineError::Io(other.to_string()))
+                }
+            };
+            failure_answer(&failure)
         }
     }
 }
@@ -56,7 +70,6 @@ pub fn idle_answer() -> String {
     status_element("idle", "ready", "Ready")
 }
 
-/// `data-status` holds the machine state that the action area reads.
 fn status_element(state: &str, class: &str, label: &str) -> String {
     format!(
         "<span class=\"status {class}\" data-status=\"{state}\">{}</span>",
@@ -71,12 +84,14 @@ fn step_label(step: &Step) -> &'static str {
         Step::Quantifying => "Quantifying…",
         Step::GeneratingEvent => "Generating event…",
         Step::Options => "Generating options…",
+        Step::WritingDraft => "Writing a Draft…",
     }
 }
 
 pub fn busy_answer(busy: &Busy) -> String {
     match busy {
         Busy::Job(job) => status_element("thinking", "thinking", step_label(&job.step)),
+        Busy::Draft(step) => status_element("thinking", "thinking", step_label(step)),
         Busy::Autoplay { progress, job } => {
             let mut label = format!("Autoplay: cycle {}/{}", progress.cycle(), progress.budget);
             if let Some(job) = job {
@@ -103,6 +118,6 @@ pub async fn reset_busy_handler(
 ) -> Response<Body> {
     match state.game_writer.stop(game_id) {
         Ok(()) => ok("reset"),
-        Err(e) => answer_for_error(e.into(), None, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e.into(), None),
     }
 }

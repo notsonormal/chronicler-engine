@@ -5,15 +5,12 @@ use chronicler_engine::domain::model::state::generation_status::Step;
 use super::*;
 use super::support::{StubRunner, install_story_load_counter, open_section, story_load_count};
 
-/// A state that survives one morph by chance must also survive the next, so
-/// the preservation tests load the story log twice.
+/// A state that survives one morph by chance must also survive the next.
 async fn load_story_log_twice(page: &playwright_rs::Page) {
     load_screen_now(page).await;
     load_screen_now(page).await;
 }
 
-// An innerHTML swap would replace the node and lose the selection, so the load
-// must morph.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.11
 async fn check_text_selection_survives_the_load(page: playwright_rs::Page, _stub: StubServer) {
     install_story_load_counter(&page).await;
@@ -66,7 +63,6 @@ async fn check_text_selection_survives_the_load(page: playwright_rs::Page, _stub
     );
 }
 
-// An innerHTML swap would drop focus to the body, so the load must morph.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.12
 async fn check_entry_focus_survives_the_load(page: playwright_rs::Page, _stub: StubServer) {
     install_story_load_counter(&page).await;
@@ -106,7 +102,6 @@ async fn check_entry_focus_survives_the_load(page: playwright_rs::Page, _stub: S
     );
 }
 
-// A scroll container needs focus before a keyboard user can arrow-scroll it.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.13
 async fn check_story_log_is_keyboard_scrollable(page: playwright_rs::Page, _stub: StubServer) {
     let (focusable, label, overflows) = page
@@ -137,8 +132,7 @@ async fn check_story_log_is_keyboard_scrollable(page: playwright_rs::Page, _stub
         .unwrap();
     assert!(focused, "focusing #story-log must put the keyboard on it");
 
-    // The load swap leaves the log at its bottom (30.23), where ArrowDown
-    // cannot scroll further, so the start position is explicit here.
+    // The load swap leaves the log at its bottom (30.23), where ArrowDown cannot scroll further.
     scroll_story_log_to_top(&page).await;
     let before = page
         .evaluate::<(), f64>(
@@ -167,8 +161,6 @@ async fn check_story_log_is_keyboard_scrollable(page: playwright_rs::Page, _stub
     assert!(scrolled, "ArrowDown must scroll the focused log");
 }
 
-// The 50-entry cap drops the oldest entry, so the morph's removal matching must
-// keep every surviving entry's nodes.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.14
 async fn check_load_removal_keeps_the_surviving_entries(
     page: playwright_rs::Page,
@@ -450,9 +442,6 @@ async fn read_end_row(page: &playwright_rs::Page, selector: &str) -> EndRow {
 async fn read_story_memory_line(page: &playwright_rs::Page) -> EndRow {
     read_end_row(page, ".story-memory-line").await
 }
-
-// The line arrives in a load that adds no entry, after the Narration it stands under,
-// so the follow of a new entry alone would leave it below the fold.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.27
 async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
     page: playwright_rs::Page,
@@ -606,7 +595,6 @@ async fn read_author_images(page: &playwright_rs::Page) -> AuthorImages {
         .unwrap()
 }
 
-// The size is DOM layout, which no HTTP test sees.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.28
 async fn check_author_images_fill_the_column_under_the_height_limit(
     page: playwright_rs::Page,
@@ -720,8 +708,6 @@ async fn wait_for_the_logs_bottom(page: &playwright_rs::Page, why: &str) {
     );
 }
 
-/// The stub holds the picture back, so this waits for the state a check acts in: the
-/// Message that holds the picture is rendered and the picture has not grown the log.
 async fn wait_for_pending_slow_image(page: &playwright_rs::Page) -> SlowImage {
     let pending = wait_for_condition_async(
         Duration::from_secs(8),
@@ -806,8 +792,7 @@ async fn wait_for_slow_image_load_reading(page: &playwright_rs::Page) -> SlowIma
     readings.remove(0)
 }
 
-/// A follow of an arriving picture is a write of `scrollTop` from the picture's load
-/// event; scrolling sets its own event in the same frame.
+/// Waits past the frames that the resulting `scroll` event needs before a picture's `load` event runs.
 async fn scroll_story_log_and_settle(page: &playwright_rs::Page, to_bottom: bool) {
     page.evaluate::<bool, bool>(
         r#"(toBottom) => new Promise((resolve) => {
@@ -821,8 +806,6 @@ async fn scroll_story_log_and_settle(page: &playwright_rs::Page, to_bottom: bool
     .unwrap();
 }
 
-// A stored picture has no size of its own, so the first load that shows it leaves the log
-// short until it arrives.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.29
 async fn check_the_first_load_picture_arrives_with_the_log_at_its_bottom(
     page: playwright_rs::Page,
@@ -960,8 +943,6 @@ async fn check_the_first_load_picture_keeps_the_position_of_an_open_edit(
         .unwrap();
     wait_until_visible(&page, "#edit-textarea", Duration::from_millis(500)).await;
 
-    // The draft grows its entry, so the player reads the end of the log again and the
-    // draft owns that position.
     install_slow_image_load_recorder(&page).await;
     scroll_story_log_and_settle(&page, true).await;
     let scrolled = read_story_log_scroll(&page).await;
@@ -1013,8 +994,6 @@ async fn check_the_first_load_picture_keeps_the_position_of_an_open_edit(
     );
 }
 
-// A player who scrolls up and comes back to the end pins the log there, so the picture that
-// arrives next keeps it at its end.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.32
 async fn check_the_first_load_picture_after_a_return_to_the_bottom_ends_at_the_logs_bottom(
     page: playwright_rs::Page,
@@ -1069,16 +1048,11 @@ async fn check_the_first_load_picture_after_a_return_to_the_bottom_ends_at_the_l
     );
 }
 
-/// The log after a load grew the newest Message in the entry it holds. `followed` is the
-/// position that the follow of the first load wrote, which is no longer the end of the log.
 struct GrownLog {
     followed_scroll_top: f64,
     grown: StoryLogScroll,
 }
 
-/// Loads the first screen of a Game whose opening holds a picture that the browser still
-/// fetches, and then grows the newest Message's text with a load that adds no entry, so no
-/// follow moves the log.
 async fn load_a_log_that_grows_under_its_follow(
     page: &playwright_rs::Page,
     stub: &StubServer,
@@ -1118,7 +1092,7 @@ async fn load_a_log_that_grows_under_its_follow(
     }
 }
 
-/// Scrolls #story-log to a scroll position, past the frames that its scroll event needs.
+/// Waits past the frames that the resulting `scroll` event needs before a picture's `load` event runs.
 async fn scroll_story_log_to_position(page: &playwright_rs::Page, position: f64) {
     page.evaluate::<f64, bool>(
         r#"(position) => new Promise((resolve) => {
@@ -1132,9 +1106,6 @@ async fn scroll_story_log_to_position(page: &playwright_rs::Page, position: f64)
     .unwrap();
 }
 
-// A load that grows the log without adding an entry leaves no follow behind, so the pin of the
-// follow before it does not hold the new end of the log. A picture that arrives next stays
-// where the player reads.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.33
 async fn check_the_picture_after_a_load_that_grows_the_last_entry_leaves_the_log_alone(
     page: playwright_rs::Page,
@@ -1172,8 +1143,6 @@ async fn check_the_picture_after_a_load_that_grows_the_last_entry_leaves_the_log
     );
 }
 
-// The equality that keeps the pin of a follow's own write holds for that write alone. A player
-// who scrolls to the position of an old follow later does not pin the log there.
 // [docs/specs/browser_story_log.md] SCENARIO: 30.34
 async fn check_the_picture_after_a_scroll_to_the_position_of_an_old_follow_leaves_the_log_alone(
     page: playwright_rs::Page,
@@ -1229,15 +1198,12 @@ async fn check_the_picture_after_a_scroll_to_the_position_of_an_old_follow_leave
     );
 }
 
-/// Lines that a load adds to the newest Message, so the log grows without a new entry.
 const LONGER_LAST_ENTRY_TEXT: &str = "The tavern door swings shut behind you, and the cold of \
     the pass comes with it. The innkeeper looks up from the same clean spot on the bar and \
     says nothing, and the card player folds his hand as though he had lost on purpose. Above \
     the village the bell rings once more, and this time every lamp in the room leans with it.";
 
-#[tokio::test]
-async fn run_story_log_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -1334,5 +1300,4 @@ async fn run_story_log_checks() {
             check_the_picture_after_a_scroll_to_the_position_of_an_old_follow_leaves_the_log_alone,
         )
         .await;
-    runner.finish().await;
 }

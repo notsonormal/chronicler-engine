@@ -29,10 +29,10 @@ pub enum LlmFailure {
     /// cut text is never an answer.
     #[error("LLM answer is longer than its size limit (finish_reason: length)")]
     AnswerTooLong { raw_response: String },
-    /// HTTP response carried a non-2xx status; `status`/`body` captured for forensics and retry decisions.
+    /// HTTP response carried a non-2xx status; `status`/`body` are kept for the disclosure.
     #[error("LLM API returned HTTP {status}: {body}")]
     Http { status: u16, body: String },
-    /// Transport-level failure (DNS, connection refused, TLS); URL unreachable, not an HTTP error.
+    /// The request never reached the API: DNS, a refused connection or TLS.
     #[error("LLM network error contacting {url}: {detail}")]
     Network { url: String, detail: String },
     /// Transport succeeded but response body did not match `expected_format`; raw bytes retained for diagnostics.
@@ -43,7 +43,7 @@ pub enum LlmFailure {
         expected_format: &'static str,
         reason: String,
     },
-    /// Request exceeded the configured deadline before any response arrived; circuit-breaker may engage.
+    /// Request exceeded the configured deadline before any response arrived.
     #[error("LLM request timed out")]
     Timeout,
 }
@@ -162,6 +162,10 @@ pub enum EngineError {
     #[error("Message not found: {0}")]
     MessageNotFound(u64),
 
+    /// A write named a Draft that no chat of the Game holds.
+    #[error("Draft not found: {0}")]
+    DraftNotFound(u64),
+
     /// A Game id with no row in storage.
     #[error("Game not found: {0}")]
     GameNotFound(u64),
@@ -193,8 +197,12 @@ pub enum EngineError {
 
     /// A Connection whose provider needs an API key has none, stored or in the environment;
     /// the message names the Connection and where to set the key.
-    #[error("{0}")]
-    MissingApiKey(String),
+    #[error("{detail}")]
+    MissingApiKey {
+        connection: String,
+        env_var: Option<String>,
+        detail: String,
+    },
 
     /// Use-case guard rejected the request (e.g. no story to act on); message is user-facing.
     #[error("Validation error: {0}")]
@@ -228,7 +236,6 @@ pub enum EngineError {
     },
 }
 
-/// `EngineError` has no `From<rusqlite::Error>`, so every `?` on a rusqlite result passes through here.
 pub trait DatabaseContext<T> {
     fn db_context(self, context: &'static str) -> Result<T>;
 }
@@ -254,45 +261,6 @@ impl EngineError {
         match self {
             EngineError::Llm(failure) => failure.raw_response_body(),
             _ => None,
-        }
-    }
-
-    pub fn llm_error_string(&self) -> String {
-        match self {
-            EngineError::Llm(LlmFailure::Timeout) => "LLM Error: request timed out".to_string(),
-            EngineError::Llm(LlmFailure::Network { url, detail }) => {
-                format!("LLM Error: network error ({url}) \u{2014} {detail}")
-            }
-            EngineError::Llm(LlmFailure::ParseError {
-                expected_format,
-                reason,
-                ..
-            }) => {
-                format!(
-                    "LLM Error: unexpected response format (expected {expected_format}): {reason}"
-                )
-            }
-            EngineError::Llm(LlmFailure::EmptyResponse { finish_reason, .. }) => format!(
-                "LLM Error: empty response{}",
-                LlmFailure::finish_reason_suffix(finish_reason.as_deref())
-            ),
-            EngineError::Llm(LlmFailure::TokenBudgetSpent {
-                completion_tokens,
-                reasoning_tokens,
-                ..
-            }) => format!(
-                "LLM Error: the model spent its whole token budget before writing an answer{}",
-                LlmFailure::token_counts_suffix(*completion_tokens, *reasoning_tokens)
-            ),
-            EngineError::Llm(LlmFailure::AnswerTooLong { .. }) => {
-                "LLM Error: the answer is longer than its size limit (finish_reason: length)"
-                    .to_string()
-            }
-            EngineError::Llm(LlmFailure::Http { status, body }) => {
-                format!("LLM Error: HTTP {status} \u{2014} {body}")
-            }
-            EngineError::Narration(nf) => format!("LLM Error: {nf}"),
-            _ => format!("LLM Error: {self}"),
         }
     }
 }

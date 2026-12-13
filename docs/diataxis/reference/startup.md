@@ -10,7 +10,7 @@ Bootstrap has two phases with a strict boundary:
 - **File seeding** reads JSON seed files and creates any missing database rows. Seeding is idempotent.
 - **DB-first runtime** uses database rows for all subsequent reads.
 
-File seeding reads the Worlds, Characters and Personas of `data/` and of each `--seed-dir` folder. The test World, its Characters and the test Persona live in `tests/data/`, so only a run with `--seed-dir tests/data` seeds them.
+File seeding reads the Worlds, Characters and Personas of `data/` and of each `--seed-dir` folder, and the HTTP server serves `images/` from each folder under `/data/images/` (and under `/<seed-dir>/images/` for a relative `--seed-dir`). The test World, its Characters, the test Persona and the test images live in `tests/data/`, so only a run with `--seed-dir tests/data` seeds and serves them.
 
 ### Seeding Order
 
@@ -23,7 +23,7 @@ Seeding completes before the HTTP server starts. A malformed World, map, Charact
 
 ## Game-State Initialization
 
-Bootstrap picks the newest Game of the selected World through `GameCatalogue`.
+Bootstrap picks the most recently updated Game of the selected World through `GameCatalogue`. The selection uses the same order as the Games list.
 A World with no Game gets one through
 `GameCatalogue::create_game`, the path the Games page uses.
 

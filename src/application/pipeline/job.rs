@@ -17,8 +17,10 @@ use crate::application::generation::gate::{
 };
 use crate::application::autoplay::pause::AutoplayPause;
 use crate::application::generation::job_tasks::JobTasks;
-use crate::application::narration::narrator::{NarrationLoad, NarrationValues, Narrator};
-use crate::application::prompting::ReservedCut;
+use crate::application::narration::narrator::{
+    NarrationLoad, NarrationValues, Narrated, Narrator, Writing,
+};
+use crate::application::prompting::{ReservedCut, RewriteBlock};
 use crate::application::prompting::token_budget::{
     TokenBudget, MEMORY_WRITER_CALL_TOKENS, MEMORY_WRITER_MAX_TOKENS,
 };
@@ -28,12 +30,14 @@ use crate::domain::model::agent::{
 use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
-    GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput, Place,
+    DraftOrder, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput, Place,
+    StoryPlan,
 };
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
+use crate::domain::model::rewrite::UsedDraft;
 use crate::domain::model::settings::AppSettings;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
 use crate::domain::model::state::message_types::StoryRow;
@@ -69,12 +73,24 @@ struct CallPlan {
     budget: TokenBudget,
 }
 
+/// What one narrator call of a step writes, with what the call reads besides the story.
+#[derive(Clone, Copy)]
+struct NarratorCall<'a> {
+    writing: Writing<'a>,
+    settings: &'a AppSettings,
+    preset: &'a PromptPreset,
+    call: &'a CallPlan,
+}
+
 #[derive(Clone, Copy)]
 enum EntriesLand {
     /// In the transaction of the text that the narrate step goes on to save.
     WithTheText,
     /// At once, in a Swipe the Job saved, after the entries it holds.
     InSavedSwipe(SwipeAt),
+    /// At once, in the active Swipe of the Message that a Draft rewrites: a Draft saves
+    /// no Swipe, and the entries cover only Messages before that one.
+    InRewrittenSwipe(SwipeAt),
 }
 
 impl EntriesLand {
@@ -82,10 +98,25 @@ impl EntriesLand {
     /// which of the two writers runs.
     fn step(&self) -> Step {
         match self {
-            Self::WithTheText => Step::WritingStoryMemory,
+            Self::WithTheText | Self::InRewrittenSwipe(_) => Step::WritingStoryMemory,
             Self::InSavedSwipe(_) => Step::WritingAhead,
         }
     }
+
+    fn saves_at_once(&self) -> Option<SwipeAt> {
+        match self {
+            Self::WithTheText => None,
+            Self::InSavedSwipe(at) | Self::InRewrittenSwipe(at) => Some(*at),
+        }
+    }
+}
+
+/// Where the text of a generation comes from.
+enum TextSource {
+    /// The narrator writes it. The request's Input, if any, saves with its Narration.
+    Narrator { input: Option<String> },
+    /// The player uses this Draft as the text.
+    UsedDraft(UsedDraft),
 }
 
 #[derive(Default)]
@@ -165,18 +196,29 @@ impl Job {
     fn record_on_span(writer: &JobWriter, plan: &JobPlan) {
         let span = tracing::Span::current();
         span.record("job", writer.job_id());
-        span.record(
-            "kind",
-            tracing::field::debug(plan.first.as_ref().map(GenerationOrder::kind)),
-        );
+        span.record("kind", tracing::field::debug(plan.first_kind()));
         span.record("step", tracing::field::debug(plan.first_step()));
     }
 
     /// Every transaction that landed before a failed step stays. The write ahead runs
     /// last, so a failure line shows at once and the plan reads the story the Job leaves.
     fn run(&self, plan: JobPlan) -> JobEnd {
-        let JobPlan {
+        match plan {
+            JobPlan::Story(plan) => self.run_story(plan),
+            JobPlan::Draft(order) => {
+                let failure = self
+                    .write_draft(&order)
+                    .err()
+                    .map(|error| error.of_generation(Kind::Draft));
+                self.end(failure)
+            }
+        }
+    }
+
+    fn run_story(&self, plan: StoryPlan) -> JobEnd {
+        let StoryPlan {
             mut input,
+            mut draft,
             first,
             options,
         } = plan;
@@ -184,7 +226,13 @@ impl Job {
         let mut failure = None;
         let mut next = first;
         while let Some(order) = next.take() {
-            match self.generate(&order, input.take().as_deref(), &mut saved) {
+            let source = match draft.take() {
+                Some(used) => TextSource::UsedDraft(used),
+                None => TextSource::Narrator {
+                    input: input.take(),
+                },
+            };
+            match self.generate(&order, source, &mut saved) {
                 Ok(event) => next = event,
                 Err(error) => failure = Some(error.of_generation(order.kind())),
             }
@@ -207,26 +255,47 @@ impl Job {
         self.end(failure)
     }
 
+    /// A used Draft is the text already, so its steps before the save run under the step of
+    /// the Quantifier that follows them.
     fn generate(
         &self,
         order: &GenerationOrder,
-        input: Option<&str>,
+        source: TextSource,
         saved_texts: &mut SavedTexts,
     ) -> Result<Option<GenerationOrder>, JobFailure> {
         let kind = order.kind();
-        let step = kind.step();
+        let step = match source {
+            TextSource::UsedDraft(_) => Step::Quantifying,
+            TextSource::Narrator { .. } => kind.step(),
+        };
 
-        self.writer.start_generation(kind, input)?;
+        if let TextSource::Narrator { input } = &source {
+            self.writer.start_generation(kind, input.as_deref())?;
+        }
         self.run_step(step.clone(), Some(kind), || self.room_check(order))?;
 
-        let narrated = self.run_step(step.clone(), Some(kind), || self.narrate(order, input))?;
-        let text = narrated.text.clone();
-
-        let saved = self.run_step(step, Some(kind), || self.save_text(order, narrated))?;
+        let (saved, text) = match source {
+            TextSource::Narrator { input } => {
+                let narrated = self.run_step(step.clone(), Some(kind), || {
+                    self.narrate(order, input.as_deref())
+                })?;
+                let text = narrated.text.clone();
+                let saved = self.run_step(step, Some(kind), || self.save_text(order, narrated))?;
+                (saved, text)
+            }
+            TextSource::UsedDraft(draft) => {
+                let saved =
+                    self.run_step(step, Some(kind), || self.save_used_draft(order, &draft))?;
+                (saved, draft.text)
+            }
+        };
         let at = saved.at();
         saved_texts.narration |= kind.saves_a_narration();
         saved_texts.last = Some(at);
 
+        if !order.is_analysed() {
+            return Ok(None);
+        }
         let quantified = self.run_step(Step::Quantifying, Some(kind), || {
             self.analyse(order, at, &text)
         })?;
@@ -268,9 +337,9 @@ impl Job {
     ) -> Result<NarratedText, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-        let preset_type = order.generation.preset_type();
+        let writing = Writing::Generation(&order.generation);
         let (preset, call) =
-            self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
+            self.preset_and_plan(&settings, &game.settings.presets, writing.preset_type())?;
         let load = self.load_narration(order, &game.settings)?;
         let pending = match input {
             Some(text) => Some(PendingInput::new(text, &self.start_state(order)?)),
@@ -284,36 +353,128 @@ impl Job {
             history: &history,
             ..load.values(input)
         };
-
-        let reserved = self
-            .narrator
-            .reserve_cut(&order.generation, &planned, &preset, call.budget);
-        let leaving_calls = load.saved_leaving_calls(&reserved, MEMORY_WRITER_CALL_TOKENS);
-        let written = self.write_story_memory(
-            order.kind(),
-            &settings,
-            &leaving_calls,
-            load.memory_entries.last(),
-            &load.cast(),
-        )?;
-
-        let shown = load.memory_entries.with_written(&written);
-        let narrated = self.narrator.narrate(
-            &order.generation,
-            &NarrationValues {
-                memory_entries: &shown,
-                ..planned
-            },
-            &preset,
-            &call.settings,
-            call.budget,
-            &reserved,
+        let narrator_call = NarratorCall {
+            writing,
+            settings: &settings,
+            preset: &preset,
+            call: &call,
+        };
+        let (narrated, written) = self.narrate_over_one_cut(
+            &narrator_call,
+            planned,
+            load.history.len(),
+            EntriesLand::WithTheText,
         )?;
         Ok(NarratedText {
             text: narrated.text,
             memory_entries: written,
             input: pending,
         })
+    }
+
+    /// A Draft is a Retry of the Message whose text the Job saves only in the chat: no
+    /// Quantifier, no Options and no write ahead follow it.
+    fn write_draft(&self, order: &DraftOrder) -> Result<(), JobFailure> {
+        let step = Kind::Draft.step();
+        self.run_step(step.clone(), Some(Kind::Draft), || {
+            self.room_check(&order.order)
+        })?;
+        let text = self.run_step(step.clone(), Some(Kind::Draft), || {
+            self.narrate_draft(order)
+        })?;
+        self.run_step(step, Some(Kind::Draft), || {
+            self.writer.save_draft(order.message, &text)
+        })
+    }
+
+    /// The prompt is the one of a Retry, so the memory entries are those of the Messages
+    /// before the last one. The entries that the last Message's active Swipe holds over
+    /// those Messages join them. The writer's entries save at once in that Swipe, as no
+    /// Swipe follows the Draft.
+    fn narrate_draft(&self, order: &DraftOrder) -> Result<String, JobFailure> {
+        let game = self.game_row()?;
+        let settings = Self::read(Record::Settings, self.storage.get_settings())?;
+        let mut load = self.load_narration(&order.order, &game.settings)?;
+        let rewritten = load.tail.current_at();
+        let held = self.memory_entries_of_swipe(rewritten, load.tail.last.id)?;
+        load.memory_entries = load.memory_entries.with_written(&held);
+        let chat = Self::present(
+            Record::Message,
+            self.storage
+                .rewrite()
+                .chat(self.writer.game(), order.message),
+        )?;
+        let chat_so_far = chat.so_far();
+        let writing = Writing::Draft(RewriteBlock {
+            of: order.of,
+            current_text: load.tail.last.text(),
+            chat: &chat_so_far,
+        });
+        let (preset, call) =
+            self.preset_and_plan(&settings, &game.settings.presets, writing.preset_type())?;
+        let narrator_call = NarratorCall {
+            writing,
+            settings: &settings,
+            preset: &preset,
+            call: &call,
+        };
+        let (drafted, _) = self.narrate_over_one_cut(
+            &narrator_call,
+            load.values(None),
+            load.history.len(),
+            EntriesLand::InRewrittenSwipe(rewritten),
+        )?;
+        Ok(drafted.text)
+    }
+
+    /// The cut is reserved once, before the story memory writer call, so the writer and
+    /// the narrator see one cut. The writer's entries join the ones the narrator shows.
+    fn narrate_over_one_cut(
+        &self,
+        narrator_call: &NarratorCall,
+        planned: NarrationValues,
+        saved_messages: usize,
+        land: EntriesLand,
+    ) -> Result<(Narrated, Vec<MemoryEntry>), JobFailure> {
+        let NarratorCall {
+            writing,
+            settings,
+            preset,
+            call,
+        } = *narrator_call;
+        let reserved = self
+            .narrator
+            .reserve_cut(writing, &planned, preset, call.budget);
+        let saved = saved_messages.min(reserved.entry_tokens().len());
+        let leaving_calls = LeavingMessages::writer_calls(
+            &planned.history[..saved],
+            &reserved.entry_tokens()[..saved],
+            reserved.cut(),
+            planned.memory_entries,
+            MEMORY_WRITER_CALL_TOKENS,
+        );
+        let written = self.write_entries(
+            settings,
+            &leaving_calls,
+            planned.memory_entries.last(),
+            &planned.cast(),
+            land,
+        )?;
+        self.writer.step(writing.kind().step())?;
+
+        let shown = planned.memory_entries.with_written(&written);
+        let narrated = self.narrator.narrate(
+            writing,
+            &NarrationValues {
+                memory_entries: &shown,
+                ..planned
+            },
+            preset,
+            &call.settings,
+            call.budget,
+            &reserved,
+        )?;
+        Ok((narrated, written))
     }
 
     fn load_narration(
@@ -347,27 +508,6 @@ impl Job {
             memory_entries,
             authors_note: game_settings.authors_note.clone(),
         })
-    }
-
-    /// The backup of the write ahead: it writes what the write ahead of the Job before
-    /// left uncovered.
-    fn write_story_memory(
-        &self,
-        kind: Kind,
-        settings: &AppSettings,
-        leaving_calls: &[LeavingMessages],
-        previous_entry: Option<&MemoryEntry>,
-        cast: &Cast,
-    ) -> Result<Vec<MemoryEntry>, JobFailure> {
-        let written = self.write_entries(
-            settings,
-            leaving_calls,
-            previous_entry,
-            cast,
-            EntriesLand::WithTheText,
-        )?;
-        self.writer.step(kind.step())?;
-        Ok(written)
     }
 
     fn write_entries(
@@ -412,7 +552,7 @@ impl Job {
                 .run(&hook_input, &call.settings, call.budget)
             {
                 Ok(entries) => {
-                    if let EntriesLand::InSavedSwipe(at) = land {
+                    if let Some(at) = land.saves_at_once() {
                         self.writer.save_memory_entries(at, &entries)?;
                     }
                     written.extend(entries);
@@ -467,9 +607,12 @@ impl Job {
                 input: stand_in.as_ref().map(|row| row.text.as_str()),
                 ..load.values(None)
             };
-            Ok(self
-                .narrator
-                .reserve_cut(&next.generation(), &planned, &preset, call.budget))
+            Ok(self.narrator.reserve_cut(
+                Writing::Generation(&next.generation()),
+                &planned,
+                &preset,
+                call.budget,
+            ))
         };
         let plans = candidates
             .iter()
@@ -521,6 +664,16 @@ impl Job {
         let start = self.start_state(order)?;
         let tail = self.tail()?;
         self.writer.save_text(order, narrated, &start, &tail)
+    }
+
+    fn save_used_draft(
+        &self,
+        order: &GenerationOrder,
+        draft: &UsedDraft,
+    ) -> Result<SavedText, JobFailure> {
+        let start = self.start_state(order)?;
+        let tail = self.tail()?;
+        self.writer.save_used_draft(order, draft, &start, &tail)
     }
 
     /// The Quantifier must not see the new text, so its window ends at the Message
@@ -603,6 +756,19 @@ impl Job {
             self.storage
                 .stories()
                 .memory_entries(self.writer.game(), before),
+        )
+    }
+
+    fn memory_entries_of_swipe(
+        &self,
+        at: SwipeAt,
+        before: u64,
+    ) -> Result<Vec<MemoryEntry>, JobFailure> {
+        Self::read(
+            Record::Story,
+            self.storage
+                .stories()
+                .memory_entries_of_swipe(self.writer.game(), at, before),
         )
     }
 
@@ -722,7 +888,7 @@ impl Job {
             preset
                 .parameters
                 .max_tokens
-                .unwrap_or(preset_type.default_max_tokens()),
+                .unwrap_or_else(|| connection.default_max_tokens_for(preset_type)),
         );
         Ok(CallPlan {
             settings: CallSettings::of(&preset.parameters, max_tokens, self.writer.game()),

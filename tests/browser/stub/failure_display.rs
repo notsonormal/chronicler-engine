@@ -1,9 +1,10 @@
-// A failing request answers 500, so htmx fires `htmx:responseError` with no
-// dispatched event.
-
 use std::time::Duration;
 
-use chronicler_engine::domain::model::state::generation_status::GenerationFailureKind;
+use chronicler_engine::domain::model::settings::AppSettings;
+use chronicler_engine::domain::model::state::generation_status::{
+    GenerationFailure, GenerationFailureKind,
+};
+use chronicler_engine::error::EngineError;
 use playwright_rs::Viewport;
 
 use super::*;
@@ -12,8 +13,7 @@ use super::support::{
     read_banner, read_command_input, start_current,
 };
 
-/// A failed request swaps nothing on its 500, and the form is submitted directly so the
-/// check does not depend on the Send control.
+/// Keeps failure checks independent of the Send control.
 async fn submit_command(page: &playwright_rs::Page, command: &str) {
     fill_command_input(page, command).await;
     page.evaluate::<(), ()>(
@@ -935,8 +935,6 @@ async fn read_clamped_line(page: &playwright_rs::Page) -> ClampedLine {
         .unwrap()
 }
 
-/// A viewport change reflows asynchronously, so the clamp check waits for the
-/// new width before it measures anything.
 async fn wait_for_viewport_width(page: &playwright_rs::Page, width: u32) {
     assert!(
         wait_for_condition_async(
@@ -955,11 +953,54 @@ async fn read_viewport_width(page: &playwright_rs::Page) -> f64 {
         .unwrap_or_default()
 }
 
-/// The status column clamps its sentence to two lines inside fixed widths, so
-/// every failure sentence has to fit at every supported width.
+fn shipped_missing_api_key_payloads() -> Vec<String> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/data/settings.json");
+    let settings: AppSettings =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut payloads = Vec::new();
+    for conn in &settings.connections {
+        let Some(env_var) = conn.provider.api_key_env_var() else {
+            continue;
+        };
+        let label = if conn.name.trim().is_empty() {
+            &conn.id
+        } else {
+            &conn.name
+        };
+        let env_var_at_default =
+            (conn.resolve_base_url() == conn.provider.default_base_url()).then_some(env_var);
+        let failure = GenerationFailure::from_engine_error(&EngineError::MissingApiKey {
+            connection: label.to_string(),
+            env_var: env_var_at_default.map(str::to_string),
+            detail: String::new(),
+        });
+        if !payloads.contains(&failure.named) {
+            payloads.push(failure.named);
+        }
+    }
+    assert!(
+        !payloads.is_empty(),
+        "data/settings.json should ship at least one key-requiring connection"
+    );
+    payloads
+}
+
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.43
 async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, stub: StubServer) {
     let status = stub.status_handle();
+    let missing_api_key_payloads = shipped_missing_api_key_payloads();
+    let cases: Vec<(GenerationFailureKind, String)> = GenerationFailureKind::ALL
+        .iter()
+        .flat_map(|&kind| match kind {
+            GenerationFailureKind::MissingData => vec![(kind, "the story".to_string())],
+            GenerationFailureKind::MissingApiKey => missing_api_key_payloads
+                .iter()
+                .cloned()
+                .map(|raw| (kind, raw))
+                .collect(),
+            _ => vec![(kind, format!("stub raw failure for {kind:?}"))],
+        })
+        .collect();
     for (width, height) in [(1280u32, 800u32), (1024, 700)] {
         page.set_viewport_size(Viewport { width, height })
             .await
@@ -967,15 +1008,9 @@ async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, s
         wait_for_viewport_width(&page, width).await;
 
         let (baseline_input, baseline_area) = measure_action_area(&page).await;
-        for &kind in GenerationFailureKind::ALL {
-            // The missing-data line carries what is missing, so this check uses a
-            // name a real failure carries; the other kinds ignore the raw text.
-            let raw = match kind {
-                GenerationFailureKind::MissingData => "the story".to_string(),
-                _ => format!("stub raw failure for {kind:?}"),
-            };
-            let sentence = kind.line(&raw);
-            status.set(StubStatus::Error(kind, raw));
+        for (kind, raw) in &cases {
+            let sentence = kind.line(raw);
+            status.set(StubStatus::Error(*kind, raw.clone()));
             load_screen_now(&page).await;
             assert!(
                 wait_for_condition_async(
@@ -1030,8 +1065,6 @@ async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, s
     }
 }
 
-// The stub fails every panel load from the start, so the first load of each tab
-// reports the failure.
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.33
 async fn check_failed_panel_load_reports_in_the_screen_error(
     page: playwright_rs::Page,
@@ -1118,8 +1151,6 @@ async fn check_failed_row_button_reports_in_the_notice(
             .await
             .unwrap_or_else(|e| panic!("click tab '{tab}' failed: {e}"));
 
-        // A section loads its panel when it opens, so the rows exist once the
-        // control does.
         wait_until_visible(&page, control, Duration::from_secs(5)).await;
         let rows_before = page.query_selector_all(row).await.unwrap_or_default().len();
         page.locator(control)
@@ -1224,9 +1255,7 @@ async fn check_engine_recovery_clears_the_banner(page: playwright_rs::Page, stub
     );
 }
 
-#[tokio::test]
-async fn run_failure_display_banner_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -1251,12 +1280,6 @@ async fn run_failure_display_banner_checks() {
             check_banner_details_popover_survives_a_banner_load,
         )
         .await;
-    runner.finish().await;
-}
-
-#[tokio::test]
-async fn run_failure_display_slot_checks() {
-    let mut runner = StubRunner::launch().await;
     runner
         .run(
             StubActionOutcome::Error,
@@ -1339,5 +1362,4 @@ async fn run_failure_display_slot_checks() {
             check_engine_recovery_clears_the_banner,
         )
         .await;
-    runner.finish().await;
 }

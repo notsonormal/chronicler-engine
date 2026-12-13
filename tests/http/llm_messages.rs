@@ -158,17 +158,15 @@ const RAW_REQUEST_MARKER: &str = "RAW-REQUEST-MARKER";
 const RAW_RESPONSE_MARKER: &str = "RAW-RESPONSE-MARKER";
 const FAILURE_MARKER: &str = "FAILURE-TEXT-MARKER";
 
-/// A recorded attempt that carries every field, so a marker shows where the
-/// field reaches the client.
 fn full_attempt(offset_secs: i64) -> LlmMessage {
     LlmMessage {
         id: 0,
         agent_name: "narrator".to_string(),
         backend_name: "Mock".to_string(),
         model_name: "mock-model".to_string(),
-        system_prompt: SYSTEM_MARKER.to_string(),
-        user_prompt: USER_MARKER.to_string(),
-        raw_request_json: format!(r#"{{"request":"{RAW_REQUEST_MARKER}"}}"#),
+        raw_request_json: format!(
+            r#"{{"request":"{RAW_REQUEST_MARKER}","messages":[{{"role":"system","content":"{SYSTEM_MARKER}"}},{{"role":"user","content":"{USER_MARKER}"}}]}}"#
+        ),
         raw_response_json: format!(r#"{{"response":"{RAW_RESPONSE_MARKER}"}}"#),
         parsed_response: RESPONSE_MARKER.to_string(),
         error_message: None,
@@ -329,8 +327,6 @@ async fn test_llm_message_record_of_a_missing_id_is_a_404_http() {
 async fn test_llm_message_record_shows_the_messages_of_the_payload_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
     let attempt = LlmMessage {
-        system_prompt: String::new(),
-        user_prompt: String::new(),
         raw_request_json: r#"{"messages":[
             {"role":"system","content":"MSG-ONE"},
             {"role":"user","content":"MSG-TWO"},

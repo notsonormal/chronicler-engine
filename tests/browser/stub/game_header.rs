@@ -547,9 +547,7 @@ async fn check_an_edit_opened_for_a_game_saves_to_that_game_after_a_switch(
     assert_eq!(entries_in_edit, 0, "after Cancel no entry is in edit");
 }
 
-#[tokio::test]
-async fn run_game_header_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -622,5 +620,4 @@ async fn run_game_header_checks() {
             check_an_option_edited_after_a_game_change_names_the_new_game,
         )
         .await;
-    runner.finish().await;
 }

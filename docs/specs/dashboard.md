@@ -85,6 +85,10 @@ Examples:
 | Impersonate | the analysis call | Quantifying… | the Input of the Job and no Narration |
 | event Narration | the event narrator call | Generating event… | the Narration that fired the Trigger, and no event Narration |
 | event Narration | the analysis call | Quantifying… | the Input of the Job, the Narration that fired the Trigger and the event Narration, with the one-shot Trigger fired in the state of the event Narration |
+| Draft | the Draft call | Writing a Draft… | the request of the Job, and no Draft |
+| use of a Draft | the analysis call | Quantifying… | the Swipe made from the Draft, with no room on it, and the Draft marked as used |
+
+A stop inside a transaction is not observable: a transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
 ```
 
 The text save stores a typed Action and its Narration in one transaction. So a stop before that save leaves no Message of the Job. A stop inside a transaction is not observable. A transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
@@ -319,3 +323,19 @@ And the second copy holds the Input "look" as a saved Message, and the client se
 Then the narrator calls of both copies carry the same system prompt and the same user prompt
 ```
 
+#### Scenario 39.23: While a Draft Job runs, Send renders disabled beside Stop
+
+```gherkin
+Given a Game whose Draft Job is at its narrator call
+When the client requests GET /screen?parts=send-control,autoplay-controls
+Then #submit-btn carries the disabled attribute and the label "Generating…"
+And the send answer holds #stop-btn after #submit-btn, which posts /status/reset-busy
+And #autoplay-btn carries the disabled attribute
+And the autoplay answer holds no #stop-btn
+
+When the Draft Job ends
+And the client requests GET /screen?parts=send-control,autoplay-controls
+Then #submit-btn does not carry the disabled attribute and has the label "Send"
+And #autoplay-btn does not carry the disabled attribute
+And neither answer holds a #stop-btn
+```

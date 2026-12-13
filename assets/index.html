@@ -6,7 +6,7 @@
     <title>Chronicler Engine</title>
     <script src="/assets/htmx.min.js?v=1"></script>
     <script src="/assets/idiomorph-ext.min.js?v=1"></script>
-    <link rel="stylesheet" href="/assets/styles.css?v=29" />
+    <link rel="stylesheet" href="/assets/styles.css?v=30" />
     <link rel="stylesheet" href="/assets/worlds.css?v=8" />
     <link rel="stylesheet" href="/assets/games.css?v=11" />
   </head>
@@ -48,6 +48,16 @@
       </symbol>
       <symbol id="i-check" viewBox="0 0 24 24">
         <path d="M20 6 9 17l-5-5" />
+      </symbol>
+      <symbol id="i-wand-sparkles" viewBox="0 0 24 24">
+        <path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" />
+        <path d="m14 7 3 3" />
+        <path d="M5 6v4" />
+        <path d="M19 14v4" />
+        <path d="M10 2v2" />
+        <path d="M7 8H3" />
+        <path d="M21 16h-4" />
+        <path d="M11 3H9" />
       </symbol>
       <symbol id="i-x" viewBox="0 0 24 24">
         <path d="M18 6 6 18" />
@@ -109,6 +119,43 @@
           data-part="story-log"
         ></div>
         <div class="visual-sidebar" data-part="visual-sidebar"></div>
+        <!-- The part loads only while it names its Message in data-rewrite-message;
+             the request form sits outside it, so a load keeps what the player types. -->
+        <aside
+          id="rewrite-panel"
+          class="rewrite-panel"
+          aria-labelledby="rewrite-title"
+          data-report-slot="rewrite"
+          hidden
+        >
+          <div class="rewrite-header">
+            <h2 class="rewrite-title" id="rewrite-title">Rewrite</h2>
+            <button type="button" class="rewrite-close" title="Close" aria-label="Close the Rewrite panel">
+              <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+            </button>
+          </div>
+          <div class="rewrite-refusal" data-error-slot="rewrite" role="alert" hidden></div>
+          <div class="rewrite-part" data-part="rewrite-panel" hidden></div>
+          <form
+            id="rewrite-form"
+            class="rewrite-composer"
+            hx-post="/rewrite"
+            hx-swap="none"
+            hx-sync="this:drop"
+          >
+            <input type="hidden" name="message" value="" />
+            <label class="visually-hidden" for="rewrite-request">Request</label>
+            <textarea
+              id="rewrite-request"
+              name="request"
+              rows="2"
+              placeholder="Ask for a change…"
+            ></textarea>
+            <button type="submit" id="rewrite-send" class="rewrite-send" title="Send" aria-label="Send the request" aria-disabled="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-send"></use></svg>
+            </button>
+          </form>
+        </aside>
       </div>
 
       <div id="options-dock" data-part="options-dock"></div>
@@ -220,7 +267,7 @@
     </dialog>
 
 
-    <script src="/assets/dashboard-errors.js?v=17"></script>
+    <script src="/assets/dashboard-errors.js?v=18"></script>
     <script src="/assets/dashboard-screen.js?v=13"></script>
     <script src="/assets/dashboard-saves.js?v=5"></script>
     <script src="/assets/dashboard-action-area.js?v=18"></script>
@@ -229,5 +276,6 @@
     <script src="/assets/dashboard-panels.js?v=11"></script>
     <script src="/assets/dashboard-dialog.js?v=15"></script>
     <script src="/assets/dashboard-game-settings.js?v=4"></script>
+    <script src="/assets/dashboard-rewrite.js?v=1"></script>
   </body>
 </html>

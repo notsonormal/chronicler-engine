@@ -20,13 +20,14 @@ const ENTRY_COLUMNS: &str = "m.id, m.message_type, m.kind, m.timestamp, COALESCE
      (SELECT COUNT(*) FROM message_swipes WHERE message_id = m.id), m.active_swipe_index, s.maker";
 // The index of the column after `ENTRY_COLUMNS`: keep it equal to the columns that `story_row` reads.
 const ENTRY_COLUMN_COUNT: usize = 9;
+const MEMORY_ENTRY_COLUMNS: &str = "e.from_message, e.to_message, e.story_time, e.place, \
+     e.took_part, e.others, e.what_happened";
 const ENTRY_FROM: &str = "FROM messages m \
      LEFT JOIN message_swipes s ON s.message_id = m.id AND s.swipe_index = m.active_swipe_index";
 
 pub struct StoryWindowRead {
     pub entries: Vec<(StoryRow, SwipeState)>,
     pub retrigger_allowed: bool,
-    /// The entries start at the first Message of the story.
     pub holds_the_first_message: bool,
 }
 
@@ -41,7 +42,7 @@ impl Storage {
 }
 
 impl StoryReads<'_> {
-    /// No other Message and no other Swipe state is read than the two it names.
+    /// Reads the last two Messages and their Swipe states, and nothing else.
     pub fn tail(&self, game: GameId) -> Result<Option<Tail>, EngineError> {
         self.storage
             .with_backend_mut(StorageCall::StoriesTail, |backend| match backend {
@@ -198,36 +199,83 @@ impl StoryReads<'_> {
             })
     }
 
+    /// The memory entries of the Swipe at `at` whose Messages all come before `before`,
+    /// oldest first. An entry that covers the Message `before` itself tells its old text.
+    pub fn memory_entries_of_swipe(
+        &self,
+        game: GameId,
+        at: SwipeAt,
+        before: u64,
+    ) -> Result<Vec<MemoryEntry>, EngineError> {
+        self.storage
+            .with_backend_mut(
+                StorageCall::StoriesSwipeMemoryEntries,
+                |backend| match backend {
+                    Backend::Sqlite { pool } => {
+                        let conn = pool.conn();
+                        require_message_of_game(&conn, at.message, game)?;
+                        Self::swipe_memory_entries_of(&conn, at, before)
+                    }
+                },
+            )
+    }
+
+    pub(super) fn swipe_memory_entries_of(
+        conn: &rusqlite::Connection,
+        at: SwipeAt,
+        before: u64,
+    ) -> Result<Vec<MemoryEntry>, EngineError> {
+        Self::read_memory_entries(
+            conn,
+            &format!(
+                "SELECT {MEMORY_ENTRY_COLUMNS} FROM memory_entries e \
+                 JOIN message_swipes s ON s.id = e.swipe_id \
+                 WHERE s.message_id = ?1 AND s.swipe_index = ?2 AND e.to_message < ?3 \
+                 ORDER BY e.position"
+            ),
+            rusqlite::params![at.message as i64, at.swipe as i64, before as i64],
+        )
+    }
+
     fn memory_entries_of(
         conn: &rusqlite::Connection,
         game: GameId,
         before: Option<u64>,
     ) -> Result<MemoryEntries, EngineError> {
-        let mut stmt = conn
-            .prepare(
-                "SELECT e.from_message, e.to_message, e.story_time, e.place, e.took_part, e.others, e.what_happened \
-                 FROM memory_entries e \
+        Self::read_memory_entries(
+            conn,
+            &format!(
+                "SELECT {MEMORY_ENTRY_COLUMNS} FROM memory_entries e \
                  JOIN message_swipes s ON s.id = e.swipe_id \
                  JOIN messages m ON m.id = s.message_id AND s.swipe_index = m.active_swipe_index \
                  WHERE m.game_id = ?1 AND m.id < ?2 \
-                 ORDER BY m.id, e.position",
-            )
+                 ORDER BY m.id, e.position"
+            ),
+            rusqlite::params![game.0 as i64, Self::before_bound(before)],
+        )
+        .map(MemoryEntries::new)
+    }
+
+    fn read_memory_entries(
+        conn: &rusqlite::Connection,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Vec<MemoryEntry>, EngineError> {
+        let mut stmt = conn
+            .prepare(sql)
             .db_context("Failed to prepare the memory entries")?;
         let rows = stmt
-            .query_map(
-                rusqlite::params![game.0 as i64, Self::before_bound(before)],
-                |row| {
-                    Ok((
-                        row.get::<_, i64>(0)? as u64,
-                        row.get::<_, i64>(1)? as u64,
-                        row.get::<_, String>(2)?,
-                        row.get::<_, String>(3)?,
-                        row.get::<_, String>(4)?,
-                        row.get::<_, String>(5)?,
-                        row.get::<_, String>(6)?,
-                    ))
-                },
-            )
+            .query_map(params, |row| {
+                Ok((
+                    row.get::<_, i64>(0)? as u64,
+                    row.get::<_, i64>(1)? as u64,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            })
             .db_context("Failed to read the memory entries")?;
 
         let mut entries = Vec::new();
@@ -244,7 +292,7 @@ impl StoryReads<'_> {
                 what_happened,
             });
         }
-        Ok(MemoryEntries::new(entries))
+        Ok(entries)
     }
 
     fn entries_of(

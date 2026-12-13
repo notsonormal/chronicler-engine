@@ -6,16 +6,20 @@ use super::*;
 const WAIT: Duration = Duration::from_secs(5);
 
 /// Each place holds one slot as a direct child, and a slot is a direct child of one of
-/// them, or the report container of the notice.
+/// them, or the report container of the notice. A panel that names its slot in
+/// `data-report-slot` is a place too.
 const SWEEP: &str = r#"() => {
-    const places = '#edit-dialog form, #command-form, #autoplay-form, .edit-actions';
+    const places = '#edit-dialog form, #command-form, #autoplay-form, .edit-actions, [data-report-slot]';
     const problems = [];
     let examined = 0;
     for (const place of document.querySelectorAll(places)) {
         examined += 1;
-        const slots = place.querySelectorAll(':scope > [data-error-slot]').length;
-        if (slots !== 1) {
-            problems.push('<' + place.tagName.toLowerCase() + ' ' + (place.id || place.className) + '> holds ' + slots + ' direct slots');
+        const slots = place.querySelectorAll(':scope > [data-error-slot]');
+        const named = place.dataset.reportSlot;
+        if (slots.length !== 1) {
+            problems.push('<' + place.tagName.toLowerCase() + ' ' + (place.id || place.className) + '> holds ' + slots.length + ' direct slots');
+        } else if (named !== undefined && slots[0].dataset.errorSlot !== named) {
+            problems.push('<' + place.tagName.toLowerCase() + ' ' + (place.id || place.className) + '> names the slot "' + named + '" and holds "' + slots[0].dataset.errorSlot + '"');
         }
     }
     for (const slot of document.querySelectorAll('[data-error-slot]')) {
@@ -225,9 +229,7 @@ async fn check_each_control_that_opens_the_dialog_renders_a_unique_id(
     );
 }
 
-#[tokio::test]
-async fn run_slot_sweep() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -240,5 +242,4 @@ async fn run_slot_sweep() {
             check_each_control_that_opens_the_dialog_renders_a_unique_id,
         )
         .await;
-    runner.finish().await;
 }

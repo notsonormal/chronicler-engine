@@ -60,7 +60,6 @@ async fn check_deleting_a_world_keeps_keyboard_focus_in_the_panel(
     );
 }
 
-// The world still has games, so the delete is refused.
 // [docs/specs/browser_worlds.md] SCENARIO: 29.5
 async fn check_an_invalid_world_delete_reports_in_the_notice_and_keeps_focus(
     page: playwright_rs::Page,
@@ -162,9 +161,7 @@ async fn check_a_world_posture_save_leaves_the_dialog_open_with_the_draft(
     assert_eq!(saved, "");
 }
 
-#[tokio::test]
-async fn run_world_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -183,5 +180,4 @@ async fn run_world_checks() {
             check_a_world_posture_save_leaves_the_dialog_open_with_the_draft,
         )
         .await;
-    runner.finish().await;
 }

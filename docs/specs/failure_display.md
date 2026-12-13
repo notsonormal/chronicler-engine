@@ -181,12 +181,19 @@ And the story log holds no Narration of that Action
 #### Scenario 38.21: A Narration Connection with no API key shows the missing-key line
 
 ```gherkin
-Given a Game whose Narration Connection needs an API key and has none
+Given a Game whose Narration Connection needs an API key, has none, and uses another address than its provider's default
 When the client POST /action with command="look"
 And the Job ends
 And the client GET /screen?parts=status-display
-Then the status response carries the missing-key line that points to Settings, not the line for an unnamed failure
-And the raw text that names the Connection and its environment variable is reachable only inside the response's disclosure
+Then the status response carries the missing-key line naming the Connection and setting the key in Settings, not the line for an unnamed failure
+And the full raw text is reachable only inside the response's disclosure
+
+Given a Game whose Narration Connection needs an API key, has none, and uses its provider's default address
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries the missing-key line naming the Connection and its environment variable, not the line for an unnamed failure
+And the full raw text is reachable only inside the response's disclosure
 ```
 
 #### Scenario 38.13: An unreadable Game while the Job chooses a hook preset ends the Job with a failure line

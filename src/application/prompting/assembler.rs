@@ -22,7 +22,8 @@ use crate::application::prompting::builders::sections::{
     sanitize_for_prompt, LAYER_SEPARATOR,
 };
 use crate::application::prompting::builders::story_memory::{render_story_memory_layer, MemorySpace};
-use crate::application::prompting::types::CharacterContext;
+use crate::application::prompting::types::{CharacterContext, RewriteBlock};
+use crate::domain::model::rewrite::{ChatLine, DraftOf};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssembledPrompt {
@@ -51,6 +52,9 @@ pub struct PromptContext<'a> {
     /// Oldest first.
     pub memory_entries: &'a MemoryEntries,
     pub authors_note: &'a str,
+    /// Set for a Draft call: it closes the prompt in place of the Player Input and the
+    /// Guide.
+    pub rewrite: Option<RewriteBlock<'a>>,
 }
 
 #[derive(Default)]
@@ -126,6 +130,7 @@ impl PromptAssembler {
             impersonate: context.impersonate,
             memory_entries: context.memory_entries,
             authors_note: context.authors_note,
+            rewrite: context.rewrite,
         }
     }
 }
@@ -156,7 +161,13 @@ impl<'a> PromptContext<'a> {
             impersonate: false,
             memory_entries: MemoryEntries::none(),
             authors_note: "",
+            rewrite: None,
         }
+    }
+
+    pub fn with_rewrite(mut self, rewrite: RewriteBlock<'a>) -> Self {
+        self.rewrite = Some(rewrite);
+        self
     }
 
     pub fn with_memory_entries(mut self, memory_entries: &'a MemoryEntries) -> Self {
@@ -197,6 +208,7 @@ struct LayerRenderer<'a> {
     impersonate: bool,
     memory_entries: &'a MemoryEntries,
     authors_note: &'a str,
+    rewrite: Option<RewriteBlock<'a>>,
 }
 
 const HISTORY_OPEN: &str = "<ConversationHistory>\n";
@@ -383,6 +395,11 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn after_layers(&self, last_kept: Option<&PromptPart>) -> Vec<String> {
+        if let Some(rewrite) = &self.rewrite {
+            let mut layers = self.fixed_after_layers();
+            layers.push(self.render_rewrite_layer(rewrite));
+            return layers;
+        }
         let input_in_history = last_kept.is_some_and(|entry| {
             entry.role == PromptRole::User && entry.text.trim() == self.user_message.trim()
         });
@@ -570,6 +587,38 @@ impl<'a> LayerRenderer<'a> {
     fn render_user_layer(&self) -> String {
         let sanitized = sanitize_for_prompt(self.user_message);
         render_non_blank_layer("<PlayerInput>", "", &sanitized, "</PlayerInput>")
+    }
+
+    /// The wording is fixed in code, as the Guide's is. Only the request is player text,
+    /// so only it is sanitized.
+    fn render_rewrite_layer(&self, rewrite: &RewriteBlock) -> String {
+        let message = match rewrite.of {
+            DraftOf::Narration => "a Narration",
+            DraftOf::Input => "an Input of {{user}}, written as {{user}}",
+        };
+        let task = self.template_vars.render(&format!(
+            "Write a new text of the last Message of the story. That Message is {message}. \
+             Keep what happens in it. Change only what the request asks for, and keep the rest \
+             word for word. A request about the whole text, such as a new tone or style, may \
+             change every sentence."
+        ));
+        let chat = rewrite
+            .chat
+            .iter()
+            .map(|line| match line {
+                ChatLine::Request(text) => {
+                    format!("<Request>{}</Request>", sanitize_for_prompt(text))
+                }
+                ChatLine::Draft(text) => format!("<Draft>{text}</Draft>"),
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        format!(
+            "<Rewrite>\n{task}\n<CurrentText>\n{}\n</CurrentText>\n<Chat>\n{chat}\n</Chat>\n\
+             Follow the last Request. If a Draft comes before it, revise that Draft. Answer with \
+             the new text only, with no title and no comment.\n</Rewrite>\n",
+            rewrite.current_text
+        )
     }
 
     fn render_guide_layer(&self) -> String {

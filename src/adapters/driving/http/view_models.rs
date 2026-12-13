@@ -192,6 +192,7 @@ impl PendingRowView {
             Kind::Narration => ("narration", "The narrator is writing…"),
             Kind::Impersonate => ("impersonate", "The narrator is writing your next Action…"),
             Kind::Event => ("event", "The narrator is writing the event…"),
+            Kind::Draft => ("draft", "The narrator is writing a Draft…"),
         };
         Self {
             kind,

@@ -65,7 +65,7 @@ The first Message of the story and the memory entries of the Messages that left 
 _Avoid_: Recap, summary, long-term memory
 
 **Memory entry**:
-One written record in the story memory of what happened in a range of Messages that leave the history space. It is written once, and it belongs to the Swipe whose Job wrote it.
+One written record in the story memory of what happened in a range of Messages that leave the history space. It is written once, and it belongs to one Swipe.
 _Avoid_: Scene entry, Summary, recap, chapter
 
 **Swipe**:
@@ -81,6 +81,13 @@ _Avoid_: Command (alone), verb
 **Retry**:
 Redoing the generation of the last Message as a new Swipe of it. Only a Message that the model wrote has a Retry: a Narration, an event Narration or an Impersonate Input.
 _Avoid_: Regenerate, regen, reroll, resend
+
+**Rewrite**:
+Asking the narrator for a new text of the last Message that keeps what happens in it.
+_Avoid_: Retry with a direction
+
+**Draft**:
+A text that a Rewrite writes. It becomes a Swipe of the Message only when the player uses it.
 
 **Impersonate**:
 Having the narrator write the player's next Message as the Persona, which makes an Impersonate Input.
@@ -144,12 +151,16 @@ Code, tests, docs and specs use these names. These names change with the design.
 
 ### Jobs
 
+**Rewrite chat**:
+The requests of the player on one Message and the Drafts that answer each request, in order. One Message has at most one Rewrite chat.
+_Avoid_: Chat row
+
 **Job**:
 The background work of one accepted request, such as an Action or a Retry. A player or an Autoplay run starts it, and while it runs its Game is busy.
 _Avoid_: Turn
 
 **Step**:
-One named part of a Job that the player sees while the Job runs. The Steps are writing the story memory, narrating, quantifying, generating an event, making Options, and writing ahead.
+One named part of a Job that the player sees while the Job runs. The Steps are writing the story memory, narrating, writing a Draft, quantifying, generating an event, making Options, and writing ahead.
 _Avoid_: Phase, stage, hook
 
 **Pending row**:

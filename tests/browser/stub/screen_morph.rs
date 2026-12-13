@@ -22,8 +22,6 @@ async fn add_probe_host(page: &playwright_rs::Page) {
     .unwrap();
 }
 
-/// Makes each `GET /screen` answer carry `window.__probeHeader` at the start of the
-/// header part, so a check changes what a load writes without a second stub.
 async fn add_probe_to_the_header_answer(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         r#"() => {
@@ -55,9 +53,6 @@ async fn set_probe_header(page: &playwright_rs::Page, html: &str) {
     load_screen_now(page).await;
 }
 
-// A load fires no htmx swap for a part, so a new row has no `hx-post` listener until
-// the screen script lets htmx process the part, and a kept node keeps the listener
-// of its old `hx-post` unless htmx processes it again.
 // [docs/specs/browser_screen.md] SCENARIO: 44.30
 async fn check_a_load_makes_a_new_rows_post_work_and_a_changed_post_use_its_new_value(
     page: playwright_rs::Page,
@@ -217,9 +212,7 @@ async fn check_a_direct_morph_skips_a_control_in_flight(
     );
 }
 
-#[tokio::test]
-async fn run_screen_morph_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -238,5 +231,4 @@ async fn run_screen_morph_checks() {
             check_a_direct_morph_skips_a_control_in_flight,
         )
         .await;
-    runner.finish().await;
 }

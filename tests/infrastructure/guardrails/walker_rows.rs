@@ -1,5 +1,5 @@
 use crate::walkers::BannedName::{NameContains, NamePrefix, StaticItem};
-use crate::walkers::{BannedNameRow, CallCountRow, CallSiteRow, TypeCheckPosition, TypeCheckRow};
+use crate::walkers::{BannedNameRow, CallSiteRow};
 
 pub const BANNED_NAME_ROWS: &[BannedNameRow] = &[
     BannedNameRow {
@@ -26,7 +26,6 @@ pub const GENERATION_CALLEES: &[&str] = &[
     "StoryMemoryWriter::run",
 ];
 
-// `narrator_tests.rs` tests the `Narrator` through its own entry point.
 pub const GENERATION_CALLERS: &[&str] = &[
     "application/pipeline/job.rs",
     "application/narration/narrator_tests.rs",
@@ -53,7 +52,43 @@ pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
         callees: GENERATION_CALLEES,
         allowed: GENERATION_CALLERS,
     },
+    CallSiteRow {
+        rule: 19,
+        reason: "HTTP handlers read busy state and the active `Game` once per screen load \
+                 at `screen.rs`, never `GameViewQuery::status`.",
+        scope: "adapters/driving/http/",
+        callees: &["GameViewQuery::status"],
+        allowed: &[],
+    },
+    CallSiteRow {
+        rule: 20,
+        reason: "One screen load snapshots busy holders once at `screen.rs` and passes \
+                 the `BusySnapshot` down to every screen part.",
+        scope: "adapters/driving/http/",
+        callees: &["GameViewQuery::busy_snapshot"],
+        allowed: &["adapters/driving/http/screen/handlers/screen.rs"],
+    },
+    CallSiteRow {
+        rule: 21,
+        reason: "Screen parts read busy state from the request's `BusySnapshot`, not \
+                 from per-part `GameViewQuery::busy` calls; only direct endpoints \
+                 outside screen loading may read a single Game's busy entry.",
+        scope: "adapters/driving/http/",
+        callees: &["GameViewQuery::busy"],
+        allowed: &[
+            "adapters/driving/http/debug/handlers/debug.rs",
+            "adapters/driving/http/games/handlers/games.rs",
+        ],
+    },
 ];
+
+pub const JOB_RECORD_RULE: u8 = 7;
+
+pub const WRITER_HOLD_RULE: u8 = 18;
+
+pub const JOB_FILE: &str = "application/pipeline/job.rs";
+
+pub const WRITER_FILE: &str = "application/generation/gate.rs";
 
 pub const JOB_RECORD_TYPES: &[&str] = &[
     "Game",
@@ -64,25 +99,3 @@ pub const JOB_RECORD_TYPES: &[&str] = &[
     "WorldBundle",
     "NarrationLoad",
 ];
-
-pub const TYPE_CHECK_ROWS: &[TypeCheckRow] = &[TypeCheckRow {
-    rule: 7,
-    reason: "Between steps, pass ids. A record that a step loads can go stale in \
-                 another step's hands, so `job.rs` holds no record field and takes no record \
-                 parameter.",
-    scope: "application/pipeline/job.rs",
-    banned_types: JOB_RECORD_TYPES,
-    position: TypeCheckPosition::FieldsAndParameters,
-}];
-
-pub const CALL_COUNT_ROWS: &[CallCountRow] = &[CallCountRow {
-    rule: 18,
-    reason: "Each writer takes the guard once, so a check and its writes are one \
-                 critical section. A second lock, a weak-ordering atomic in the write path, or \
-                 a background Agent save that checks \"this Swipe is still active\" outside \
-                 `hold` earns a `loom` model test.",
-    scope: "application/generation/gate.rs",
-    file: None,
-    callee: "hold",
-    max_calls: 1,
-}];

@@ -5,7 +5,7 @@ title: HTTP Routes
 
 ## Overview
 
-Generated from `src/adapters/driving/http/builders/router.rs` — re-run `python scripts/extract_http_routes.py` after any `router.rs` change. Covers `.route()` calls only. `.nest_service` (assets/data) and `fallback_service` live in `router.rs` but aren't enumerated.
+Generated from `src/adapters/driving/http/builders/router.rs` — re-run `python scripts/extract_http_routes.py` after any `router.rs` change. Covers `.route()` calls only. `.nest_service` (assets, data, and relative `--seed-dir` image folders) and `fallback_service` live in `router.rs` but aren't enumerated.
 
 ## Core
 
@@ -104,4 +104,8 @@ The following routes have handler-module prefixes not listed in the script's `AR
 
 | Method | Path | Handler |
 |--------|------|---------|
+| POST | `/rewrite` | `rewrite_handler` |
+| POST | `/rewrite/new-draft` | `new_draft_handler` |
+| POST | `/rewrite/show` | `show_draft_handler` |
+| POST | `/rewrite/use` | `use_draft_handler` |
 | GET | `/screen` | `screen_handler` |

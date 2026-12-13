@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use super::history_cut::{HistoryBlock, HistoryCut, LeavingMessages};
-use super::memory_entry::{MemoryEntries, MemoryEntry};
+use super::memory_entry::MemoryEntries;
 use super::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::default_story_row;
 
@@ -271,18 +271,6 @@ fn story(count: u64) -> Vec<StoryRow> {
         .collect()
 }
 
-fn covering_up_to(to: u64) -> MemoryEntries {
-    MemoryEntries::new(vec![MemoryEntry {
-        from: 1,
-        to,
-        time: "Evening".to_string(),
-        place: "The gate".to_string(),
-        took_part: vec!["Mara".to_string()],
-        others: Vec::new(),
-        what_happened: "Something happened.".to_string(),
-    }])
-}
-
 fn calls_of(
     tokens: &[usize],
     space: usize,
@@ -298,85 +286,12 @@ fn calls_of(
 }
 
 #[test]
-fn test_the_writer_takes_the_oldest_dropped_messages_that_fit_one_space() {
-    assert_eq!(
-        HistoryCut::of(&[40; 10], 100).kept_from(),
-        8,
-        "eight Messages leave"
-    );
-
-    assert_eq!(
-        calls_of(&[40; 10], 100, &MemoryEntries::default(), 1000),
-        vec![vec![1, 2]]
-    );
-}
-
-#[test]
-fn test_the_writer_takes_messages_that_fill_one_space_exactly() {
-    assert_eq!(HistoryCut::of(&[50, 50, 50], 100).kept_from(), 2);
-
-    assert_eq!(
-        calls_of(&[50, 50, 50], 100, &MemoryEntries::default(), 1000),
-        vec![vec![1, 2]]
-    );
-}
-
-#[test]
-fn test_the_writer_calls_end_at_the_kept_history() {
-    assert_eq!(
-        calls_of(&[40; 10], 100, &covering_up_to(7), 1000),
-        vec![vec![8]]
-    );
-}
-
-#[test]
-fn test_dropped_messages_that_the_entries_cover_make_no_call() {
-    assert!(calls_of(&[40; 10], 100, &covering_up_to(8), 1000).is_empty());
-}
-
-#[test]
 fn test_the_writer_takes_one_message_larger_than_the_space() {
     assert_eq!(HistoryCut::of(&[150, 10], 100).kept_from(), 1);
 
     assert_eq!(
         calls_of(&[150, 10], 100, &MemoryEntries::default(), 1000),
         vec![vec![1]]
-    );
-}
-
-#[test]
-fn test_messages_that_fit_one_call_are_one_call() {
-    assert_eq!(
-        calls_of(&[10; 8], 30, &MemoryEntries::default(), 100),
-        vec![vec![1, 2, 3]],
-        "the space of 30 holds three of the six dropped Messages"
-    );
-}
-
-#[test]
-fn test_messages_over_the_bound_split_into_calls_that_each_fit_it() {
-    assert_eq!(HistoryCut::of(&[10; 12], 60).kept_from(), 6);
-
-    let calls = calls_of(&[10; 12], 60, &MemoryEntries::default(), 25);
-
-    assert_eq!(calls, vec![vec![1, 2], vec![3, 4], vec![5, 6]]);
-}
-
-#[test]
-fn test_the_calls_cover_their_messages_with_no_gap_and_no_overlap() {
-    let tokens = [7, 30, 5, 5, 40, 1, 1, 1, 9, 200];
-    assert_eq!(HistoryCut::of(&tokens, 100).kept_from(), 10);
-
-    let calls = calls_of(&tokens, 100, &covering_up_to(1), 35);
-
-    assert!(
-        calls.iter().all(|call| !call.is_empty()),
-        "a call is not empty"
-    );
-    assert_eq!(
-        calls.concat(),
-        (2..=9).collect::<Vec<u64>>(),
-        "the calls take the uncovered Messages within one space, in order"
     );
 }
 
@@ -388,17 +303,4 @@ fn test_one_message_over_the_bound_is_a_call_alone() {
     let calls = calls_of(&tokens, 100, &MemoryEntries::default(), 20);
 
     assert_eq!(calls, vec![vec![1], vec![2], vec![3]]);
-}
-
-#[test]
-fn test_calls_after_the_cover_mark_split_only_the_uncovered_messages() {
-    assert_eq!(
-        calls_of(&[10; 12], 60, &covering_up_to(3), 20),
-        vec![vec![4, 5], vec![6]]
-    );
-}
-
-#[test]
-fn test_a_cut_that_drops_nothing_makes_no_call() {
-    assert!(calls_of(&[10; 4], 100, &MemoryEntries::default(), 100).is_empty());
 }

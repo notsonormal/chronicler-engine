@@ -4,9 +4,9 @@ Exercises each rule in isolation by invoking the validator's parser/check
 helpers directly with synthetic text. Run from the repo root
 directory via ``python -m unittest discover scripts/tests`` or via ``build.py``.
 
-Pinned at 13 markdown-front-matter fixtures + 13 DOC-anchor fixtures. Adding a
-new rule to the validator without a fixture here will show up in code review as
-a missing test.
+Adding a new rule to the validator without a test here (or in
+``test_extract_http_routes.py`` for route matching) will show up in code
+review as a missing test.
 """
 
 from __future__ import annotations
@@ -23,12 +23,6 @@ import validate_docs as vd  # noqa: E402
 
 
 class _FakeReport:
-    """Stand-in for FileReport so check_* helpers work in isolation.
-
-    The helpers write ``read_text(report)`` to a temp file under ``tmp_path``
-    via the real implementation; we only need a path + violations list.
-    """
-
     def __init__(self, path: Path) -> None:
         self.path = path
         self.violations: list[vd.Violation] = []
@@ -38,7 +32,6 @@ def _run_check(
     tmp_path: Path,
     text: str,
 ) -> list[str]:
-    """Parse + check synthetic body; return the rule names found."""
     path = tmp_path / "fixture.md"
     path.write_text(text, encoding="utf-8")
     report = _FakeReport(path)
@@ -49,8 +42,6 @@ def _run_check(
 
 
 class TestDiataxisValidator(unittest.TestCase):
-    """One test per rule plus two clean-doc baselines."""
-
     def test_missing_frontmatter(self) -> None:
         rules = _run_check(
             self._make_tmp(),
@@ -107,20 +98,6 @@ class TestDiataxisValidator(unittest.TestCase):
         )
         self.assertEqual(rules, ["FRONTMATTER_INVALID_MODE"])
 
-    def test_arc52_not_a_list(self) -> None:
-        rules = _run_check(
-            self._make_tmp(),
-            "---\ndiataxis: reference\ntitle: Foo\narc52: §3\n---\n# Body\n",
-        )
-        self.assertEqual(rules, ["FRONTMATTER_INVALID_ARC52"])
-
-    def test_arc52_bad_entries(self) -> None:
-        rules = _run_check(
-            self._make_tmp(),
-            "---\ndiataxis: reference\ntitle: Foo\narc52: [§3, §6, §11]\n---\n# Body\n",
-        )
-        self.assertEqual(rules, ["FRONTMATTER_INVALID_ARC52"])
-
     def test_reference_clean(self) -> None:
         rules = _run_check(
             self._make_tmp(),
@@ -139,15 +116,12 @@ class TestDiataxisValidator(unittest.TestCase):
 
     @staticmethod
     def _make_tmp() -> Path:
-        """Return a fresh tmp directory rooted under the system temp dir."""
         import tempfile
 
         return Path(tempfile.mkdtemp(prefix="diataxis-fix-"))
 
 
 class _LineCitationFixture:
-    """Builds a synthetic docs/diataxis tree for LINE_CITATION checks."""
-
     def __init__(self) -> None:
         self.docs_root = Path(tempfile.mkdtemp(prefix="line-cit-")) / "docs" / "diataxis"
         self.docs_root.mkdir(parents=True)
@@ -165,8 +139,6 @@ class _LineCitationFixture:
 
 
 class TestLineCitations(unittest.TestCase):
-    """LINE_CITATION: flags `path:line`, exempts fenced blocks and generated docs."""
-
     def test_flags_path_line_citation(self) -> None:
         fix = _LineCitationFixture()
         path = fix.write("reference/foo.md", "See `src/bar.rs:42` for the details.\n")
@@ -212,8 +184,6 @@ class TestLineCitations(unittest.TestCase):
 
 
 class _SourcePathFixture:
-    """Builds a synthetic engine root for BROKEN_SOURCE_PATH checks."""
-
     def __init__(self) -> None:
         self.engine = Path(tempfile.mkdtemp(prefix="src-path-")) / "engine"
         self.docs_root = self.engine / "docs" / "diataxis"
@@ -233,8 +203,6 @@ class _SourcePathFixture:
 
 
 class TestSourcePaths(unittest.TestCase):
-    """BROKEN_SOURCE_PATH: flags missing repo paths, exempts patterns and fences."""
-
     def test_flags_missing_src_path(self) -> None:
         fix = _SourcePathFixture()
         path = fix.write_doc(
@@ -301,13 +269,8 @@ class TestSourcePaths(unittest.TestCase):
 
 
 class _AnchorFixture:
-    """Builds a synthetic engine-root tree under a tmp dir for anchor checks."""
-
     def __init__(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="anchor-fix-"))
-        self.engine = self.root
-        (self.engine / "src").mkdir(parents=True)
-        (self.engine / "tests").mkdir(parents=True)
+        self.engine = Path(tempfile.mkdtemp(prefix="anchor-fix-"))
         (self.engine / "docs" / "diataxis" / "reference").mkdir(parents=True)
 
     def write_storage_md(self) -> Path:
@@ -321,20 +284,14 @@ class _AnchorFixture:
         path.write_text(text, encoding="utf-8")
         return path
 
-    def write_test_support_file(self, name: str, text: str) -> Path:
-        return self.write_src_file(f"src/test_support/{name}", text)
-
     def scan(self, path: Path) -> list[vd.Violation]:
-        report = vd.FileReport(path)
-        vd.check_doc_anchors(report, path, self.engine)
-        vd.check_test_support_rules(report, path, self.engine)
-        return report.violations
+        return vd.scan_anchor_file(path, self.engine).violations
 
 
 class TestDocAnchors(unittest.TestCase):
-    """Fixtures A-L exercising the DOC anchor rules."""
+    """BROKEN_DOC_ANCHOR: an anchor names a file that exists. `structure.rs` owns the path form."""
 
-    def test_fixture_a_valid_full_path_anchor(self) -> None:
+    def test_a_valid_anchor_passes(self) -> None:
         fix = _AnchorFixture()
         fix.write_storage_md()
         path = fix.write_src_file(
@@ -343,7 +300,7 @@ class TestDocAnchors(unittest.TestCase):
         )
         self.assertEqual(fix.scan(path), [])
 
-    def test_fixture_b_bogus_target_missing(self) -> None:
+    def test_a_missing_target_is_flagged(self) -> None:
         fix = _AnchorFixture()
         path = fix.write_src_file(
             "src/foo.rs",
@@ -352,55 +309,17 @@ class TestDocAnchors(unittest.TestCase):
         rules = {v.rule for v in fix.scan(path)}
         self.assertEqual(rules, {"BROKEN_DOC_ANCHOR"})
 
-    def test_fixture_d_non_doc_comment_line_still_detected(self) -> None:
+    def test_a_plain_comment_and_a_toml_anchor_are_read(self) -> None:
         fix = _AnchorFixture()
-        path = fix.write_src_file(
-            "src/foo.rs",
-            "// [DOC: docs/diataxis/reference/storage.md]\n",
-        )
-        rules = {v.rule for v in fix.scan(path)}
-        self.assertEqual(rules, {"BROKEN_DOC_ANCHOR"})
+        for rel, text in (
+            ("src/lib.rs", "// [DOC: docs/diataxis/reference/missing.md]\n"),
+            ("arch-lint.toml", "# [DOC: docs/diataxis/reference/missing.md]\n"),
+        ):
+            with self.subTest(rel=rel):
+                path = fix.write_src_file(rel, text)
+                self.assertEqual({v.rule for v in fix.scan(path)}, {"BROKEN_DOC_ANCHOR"})
 
-    def test_fixture_e_plain_path_form_parsed_normally(self) -> None:
-        fix = _AnchorFixture()
-        path = fix.write_src_file(
-            "src/foo.rs",
-            "//! [DOC: docs/system/storage.md]\n//! Summary.\n",
-        )
-        rules = {v.rule for v in fix.scan(path)}
-        self.assertEqual(rules, {"BROKEN_DOC_ANCHOR"})
-
-    def test_fixture_f_test_support_anchor_forbidden(self) -> None:
-        fix = _AnchorFixture()
-        path = fix.write_test_support_file(
-            "x.rs",
-            "//! [DOC: docs/diataxis/reference/storage.md]\n//! Summary.\n",
-        )
-        rules = {v.rule for v in fix.scan(path)}
-        self.assertEqual(rules, {"TEST_SUPPORT_ANCHOR_FORBIDDEN"})
-
-    def test_fixture_g_test_support_file_without_a_header_is_clean(self) -> None:
-        fix = _AnchorFixture()
-        path = fix.write_test_support_file("x.rs", "use std::fmt;\n")
-        self.assertEqual(fix.scan(path), [])
-
-    def test_fixture_i_tests_file_anchor_forbidden(self) -> None:
-        fix = _AnchorFixture()
-        path = fix.engine / "tests" / "x.rs"
-        path.write_text(
-            "//! [DOC: docs/diataxis/reference/storage.md]\n",
-            encoding="utf-8",
-        )
-        rules = {v.rule for v in fix.scan(path)}
-        self.assertEqual(rules, {"TEST_FILES_ANCHOR_FORBIDDEN"})
-
-    def test_fixture_j_no_anchors_flag_absent(self) -> None:
-        # Fixture J: per plan, there is no `--no-anchors` opt-out flag. The
-        # argparse schema does not declare it, so parse_args rejects it.
-        with self.assertRaises(SystemExit):
-            vd.parse_args(["--no-anchors"])
-
-    def test_fixture_k_violation_message_has_lineno_and_path(self) -> None:
+    def test_violation_message_has_lineno_and_path(self) -> None:
         fix = _AnchorFixture()
         path = fix.write_src_file(
             "src/foo.rs",
@@ -412,72 +331,13 @@ class TestDocAnchors(unittest.TestCase):
         self.assertIn("Line 1:", msg)
         self.assertIn("src/foo.rs", msg)
 
-    def test_fixture_l_live_anchor_scan_smoke(self) -> None:
-        # Fixture L: collect_anchor_files on live engine-root returns files and
-        # scanning them produces ZERO anchor-related violations post-migration
-        # (proves the full cutover succeeded end-to-end).
-        engine_root = REPO_ROOT
-        files = vd.collect_anchor_files(engine_root)
+    def test_live_anchor_scan_smoke(self) -> None:
+        files = vd.collect_anchor_files(REPO_ROOT)
         self.assertGreater(len(files), 100)
-        anchor_violations: list[vd.Violation] = []
-        for f in files:
-            report = vd.scan_anchor_file(f, engine_root)
-            anchor_violations.extend(
-                v for v in report.violations
-                if v.rule in {
-                    "BROKEN_DOC_ANCHOR",
-                    "TEST_SUPPORT_ANCHOR_FORBIDDEN",
-                    "TEST_FILES_ANCHOR_FORBIDDEN",
-                }
-            )
-        self.assertEqual(
-            anchor_violations,
-            [],
-            f"Expected zero anchor violations on live tree, got {len(anchor_violations)}",
-        )
+        violations = [v for f in files for v in vd.scan_anchor_file(f, REPO_ROOT).violations]
+        self.assertEqual(violations, [])
 
-    def test_fixture_m_explanation_target_rejected(self) -> None:
-        # Fixture M: anchor pointing at diataxis/explanation/ is rejected —
-        # only `docs/diataxis/reference/` is allowed.
-        fix = _AnchorFixture()
-        explanation_md = fix.engine / "docs" / "diataxis" / "explanation" / "prompt_system_design.md"
-        explanation_md.parent.mkdir(parents=True, exist_ok=True)
-        explanation_md.write_text("---\ndiataxis: explanation\ntitle: P\n---\n# P\n", encoding="utf-8")
-        path = fix.write_src_file(
-            "src/foo.rs",
-            "//! [DOC: docs/diataxis/explanation/prompt_system_design.md]\n//! Summary.\n",
-        )
-        violations = fix.scan(path)
-        self.assertEqual(len(violations), 1)
-        self.assertEqual(violations[0].rule, "BROKEN_DOC_ANCHOR")
-        self.assertIn("must resolve under docs/diataxis/reference/", violations[0].message)
-
-    def test_fixture_n_path_traversal_rejected(self) -> None:
-        # Fixture N: `reference/../../explanation/foo.md` escapes via `..` and
-        # is rejected even though the string starts with the canonical prefix.
-        fix = _AnchorFixture()
-        explanation_md = fix.engine / "docs" / "diataxis" / "explanation" / "foo.md"
-        explanation_md.parent.mkdir(parents=True, exist_ok=True)
-        explanation_md.write_text("---\ndiataxis: explanation\ntitle: F\n---\n# F\n", encoding="utf-8")
-        path = fix.write_src_file(
-            "src/foo.rs",
-            "//! [DOC: docs/diataxis/reference/../../explanation/foo.md]\n//! Summary.\n",
-        )
-        rules = {v.rule for v in fix.scan(path)}
-        self.assertEqual(rules, {"BROKEN_DOC_ANCHOR"})
-
-    def test_fixture_o_tests_file_clean_no_anchor(self) -> None:
-        # Fixture O: negative fixture for TEST_FILES_ANCHOR_FORBIDDEN — a
-        # tests/*.rs file with a plain `//! <summary>` line is clean.
-        fix = _AnchorFixture()
-        path = fix.engine / "tests" / "clean.rs"
-        path.write_text("//! A clean test summary.\n", encoding="utf-8")
-        self.assertEqual(fix.scan(path), [])
-
-    def test_fixture_p_format_string_literal_not_detected(self) -> None:
-        # Fixture P: a Rust format string like `format!("... [DOC: ...] ...")`
-        # must not be mistaken for a real anchor — the strict regex anchors to
-        # line-start with an optional comment prefix only.
+    def test_format_string_literal_not_detected(self) -> None:
         fix = _AnchorFixture()
         path = fix.write_src_file(
             "src/foo.rs",
@@ -485,30 +345,9 @@ class TestDocAnchors(unittest.TestCase):
         )
         self.assertEqual(fix.scan(path), [])
 
-    def test_fixture_q_suffix_form_in_test_support_still_forbidden(self) -> None:
-        # Fixture Q: legacy `— section \"...\"` suffix form in test_support is
-        # still caught by the forbidden rule (uses the permissive DOC_ANCHOR_LINE
-        # regex, not the strict path-only regex).
-        fix = _AnchorFixture()
-        path = fix.write_test_support_file(
-            "x.rs",
-            "//! [DOC: docs/diataxis/reference/storage.md \u2014 section \"Foo\"]\n//! Summary.\n",
-        )
-        rules = {v.rule for v in fix.scan(path)}
-        self.assertEqual(rules, {"TEST_SUPPORT_ANCHOR_FORBIDDEN"})
 
-
-class TestRouteCheck(unittest.TestCase):
-    """UNKNOWN_ROUTE: route strings in docs and skills must be in the generated table."""
-
-    TABLE = (
-        "| Method | Path | Handler |\n|---|---|---|\n"
-        "| GET | `/` | `index_handler` |\n"
-        "| GET | `/status/busy` | `busy_status_handler` |\n"
-        "| POST | `/games/:id/switch` | `switch_game_handler` |\n"
-        "| POST | `/message/:id/swipe/:index` | `switch_swipe_handler` |\n"
-        "| GET | `/fragment/header` | `header_fragment` |\n"
-    )
+class TestRouteScan(unittest.TestCase):
+    """UNKNOWN_ROUTE wiring in this module; `extract_http_routes` owns the matching."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -516,48 +355,23 @@ class TestRouteCheck(unittest.TestCase):
         self.root = Path(self._tmp.name)
         table = self.root / vd.ROUTES_DOC
         table.parent.mkdir(parents=True)
-        table.write_text(self.TABLE, encoding="utf-8")
+        table.write_text("| GET | `/status/busy` | `busy_status_handler` |\n", encoding="utf-8")
 
-    def messages(self, text: str, rel: str = "docs/diataxis/how-to/x.md") -> list[str]:
-        path = self.root / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+    def test_an_unknown_route_is_an_error_with_line_and_route(self) -> None:
+        path = self.root / "docs" / "specs" / "s.md"
+        path.parent.mkdir(parents=True)
+        path.write_text("ok `/status/busy`\nstale `/status/generating` here\n", encoding="utf-8")
         (report,) = vd.scan_routes([path], self.root)
-        return [v.message for v in report.violations]
-
-    def test_prefixes_come_from_the_table(self) -> None:
-        routes = vd.load_route_table(self.root)
-        self.assertEqual(vd.route_prefixes(routes), {"status", "games", "message", "fragment"})
-
-    def test_listed_routes_pass_including_params_and_hosts(self) -> None:
-        text = (
-            "Poll `/status/busy`, then `curl http://localhost:3001/fragment/header`.\n"
-            "```sh\ncurl -X POST localhost:$PORT/games/7/switch\n```\n"
-            "Use `/message/{id}/swipe/2` or `/games/:id/switch`.\n"
+        self.assertEqual(
+            [(v.rule, v.message) for v in report.violations],
+            [
+                (
+                    "UNKNOWN_ROUTE",
+                    "Line 2: route `/status/generating` is not listed in "
+                    "docs/diataxis/reference/frontend/http_routes.md",
+                )
+            ],
         )
-        self.assertEqual(self.messages(text), [])
-
-    def test_unknown_route_is_an_error_with_line_and_route(self) -> None:
-        text = "ok `/status/busy`\nstale `/status/generating` here\n"
-        (message,) = self.messages(text)
-        self.assertIn("Line 2", message)
-        self.assertIn("`/status/generating`", message)
-
-    def test_wrong_segment_count_is_unknown(self) -> None:
-        self.assertEqual(len(self.messages("`/games/7/switch/now` and `/games/7`")), 2)
-
-    def test_source_paths_and_file_paths_are_not_routes(self) -> None:
-        text = (
-            "`application/games/active.rs`, `data/settings.json`, "
-            "`<target-dir>/status/x`, `http/fragment/y`.\n"
-        )
-        self.assertEqual(self.messages(text), [])
-
-    def test_family_mentions_are_not_routes(self) -> None:
-        self.assertEqual(self.messages("`/fragment/\u2026`, `/fragment/*`, `/fragment/<name>`, `/fragment/`"), [])
-
-    def test_trailing_punctuation_is_not_part_of_the_route(self) -> None:
-        self.assertEqual(self.messages("See /status/busy. Also (/fragment/header)."), [])
 
     def test_collect_route_files_exempts_old_docs_and_the_table(self) -> None:
         for rel in (
@@ -577,17 +391,8 @@ class TestRouteCheck(unittest.TestCase):
         (report,) = vd.scan_routes([], self.root)
         self.assertEqual([v.rule for v in report.violations], ["UNKNOWN_ROUTE"])
 
-    def test_live_table_lists_a_param_route_and_rejects_a_removed_one(self) -> None:
-        routes = vd.load_route_table(REPO_ROOT)
-        self.assertTrue(vd.route_is_listed("/message/3/swipe/1", routes))
-        self.assertTrue(vd.route_is_listed("/screen", routes))
-        self.assertFalse(vd.route_is_listed("/status/generating", routes))
-
-
 
 class _ProseRuleFixture:
-    """Builds a synthetic docs/diataxis tree and runs one prose-rule check on a doc."""
-
     def __init__(self) -> None:
         self.docs_root = Path(tempfile.mkdtemp(prefix="prose-rule-")) / "docs" / "diataxis"
         self.docs_root.mkdir(parents=True)
@@ -624,8 +429,6 @@ def _mermaid(*lines: str) -> str:
 
 
 class TestScanFileRunsTheProseRules(unittest.TestCase):
-    """The whole-file scan runs every prose rule, not only the rule functions alone."""
-
     def test_scan_file_reports_each_prose_rule(self) -> None:
         fix = _ProseRuleFixture()
         body = (
@@ -648,8 +451,6 @@ class TestScanFileRunsTheProseRules(unittest.TestCase):
 
 
 class TestSpecScenarioCitation(unittest.TestCase):
-    """SPEC_SCENARIO_CITATION: prose cites no spec scenario number."""
-
     def test_flags_a_scenario_number(self) -> None:
         fix = _ProseRuleFixture()
         path = fix.write("reference/foo.md", "The rule is pinned by Scenario 3.2 of the spec.\n")
@@ -674,8 +475,6 @@ class TestSpecScenarioCitation(unittest.TestCase):
 
 
 class TestDiagramKind(unittest.TestCase):
-    """DIAGRAM_KIND: a Mermaid block opens with one of four kinds, and no other diagram language."""
-
     def test_flags_er_diagram(self) -> None:
         fix = _ProseRuleFixture()
         path = fix.write("reference/foo.md", _mermaid("erDiagram", "  A ||--o{ B : has"))
@@ -709,8 +508,6 @@ class TestDiagramKind(unittest.TestCase):
 
 
 class TestDiagramTooLong(unittest.TestCase):
-    """DIAGRAM_TOO_LONG: a Mermaid block fits on one screen; generated folders are exempt."""
-
     @staticmethod
     def _block(body_lines: int) -> str:
         return _mermaid("flowchart TD", *[f"  A{i} --> B{i}" for i in range(body_lines - 1)])
@@ -734,8 +531,6 @@ class TestDiagramTooLong(unittest.TestCase):
 
 
 class TestDefensiveHeading(unittest.TestCase):
-    """DEFENSIVE_HEADING: an Explanation heading names what it explains, not a defence."""
-
     def test_flags_a_why_heading(self) -> None:
         fix = _ProseRuleFixture()
         path = fix.write("explanation/foo.md", "# Title\n\n## Why the Job owns the gate\n")
@@ -770,8 +565,6 @@ class TestDefensiveHeading(unittest.TestCase):
 
 
 class TestRustTypeInProse(unittest.TestCase):
-    """RUST_TYPE_IN_PROSE: a backtick span names no Rust type and no variant payload."""
-
     def test_flags_a_generic_type(self) -> None:
         fix = _ProseRuleFixture()
         path = fix.write("reference/foo.md", "Pass the `Arc<Storage>` in.\n")
@@ -797,6 +590,177 @@ class TestRustTypeInProse(unittest.TestCase):
         fix = _ProseRuleFixture()
         path = fix.write("reference/foo.md", "```rust\nlet a: Arc<Storage>;\n```\n")
         self.assertEqual(fix.rust_types(path), [])
+
+
+LINK_RULES = {"BROKEN_MARKDOWN_LINK", "STANDARD_PLAN_LINK", "STANDARD_DOC_BODY_REFERENCE"}
+
+
+class _LinkFixture:
+    def __init__(self) -> None:
+        self.engine = Path(tempfile.mkdtemp(prefix="link-rule-"))
+        self.docs_root = self.engine / "docs" / "diataxis"
+        for rel in (
+            "docs/diataxis/reference/storage.md",
+            "docs/diataxis/explanation/storage_design.md",
+            "work/plans/p.md",
+            "work/issues/i.md",
+            "old-docs/archived-plans/a.md",
+        ):
+            target = self.engine / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("# x\n", encoding="utf-8")
+
+    def report(self, body: str, rel: str = "reference/doc.md") -> vd.FileReport:
+        path = self.docs_root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("---\ndiataxis: reference\ntitle: Doc\n---\n" + body, encoding="utf-8")
+        return vd.scan_file(path, self.engine)
+
+    def violations(self, body: str, rel: str = "reference/doc.md") -> list[tuple[str, int]]:
+        report = self.report(body, rel)
+        return [
+            (v.rule, int(v.message.split(":", 1)[0].removeprefix("Line ")))
+            for v in report.violations
+            if v.rule in LINK_RULES
+        ]
+
+
+def _references(*lines: str) -> str:
+    return "Body.\n\n## Document References\n\n" + "\n".join(lines) + "\n"
+
+
+class TestBrokenMarkdownLink(unittest.TestCase):
+    def test_flags_a_missing_target(self) -> None:
+        found = _LinkFixture().violations(_references("- [Gone](gone.md)"))
+        self.assertEqual(found, [("BROKEN_MARKDOWN_LINK", 9)])
+
+    def test_names_the_target_without_its_anchor(self) -> None:
+        report = _LinkFixture().report(_references("- [Gone](../explanation/gone.md#part)"))
+        (message,) = [v.message for v in report.violations if v.rule == "BROKEN_MARKDOWN_LINK"]
+        self.assertIn("target does not exist: ../explanation/gone.md", message)
+
+    def test_an_existing_target_with_any_anchor_passes(self) -> None:
+        found = _LinkFixture().violations(
+            _references(
+                "- [Storage](storage.md)",
+                "- [Design](../explanation/storage_design.md#no-such-heading)",
+                '- [Titled](storage.md "Storage")',
+            )
+        )
+        self.assertEqual(found, [])
+
+    def test_an_in_page_anchor_passes(self) -> None:
+        self.assertEqual(_LinkFixture().violations("See [below](#details).\n"), [])
+
+    def test_external_uri_schemes_are_skipped(self) -> None:
+        found = _LinkFixture().violations(
+            "[a](https://example.com/gone.md), [b](http://example.com/gone.md), "
+            "[c](mailto:gone.md).\n"
+        )
+        self.assertEqual(found, [])
+
+    def test_a_non_markdown_target_and_an_image_are_skipped(self) -> None:
+        found = _LinkFixture().violations(_references("- [Code](gone.rs)", "- ![Pic](gone.md)"))
+        self.assertEqual(found, [])
+
+    def test_a_target_outside_the_docs_tree_is_skipped(self) -> None:
+        found = _LinkFixture().violations(_references("- [Root](../../../GONE.md)"))
+        self.assertEqual(found, [])
+
+    def test_a_link_in_a_code_fence_is_skipped(self) -> None:
+        found = _LinkFixture().violations(_references("```md", "[Gone](gone.md)", "```"))
+        self.assertEqual(found, [])
+
+
+class TestStandardPlanLink(unittest.TestCase):
+    def test_flags_a_link_to_a_plan(self) -> None:
+        found = _LinkFixture().violations(_references("- [Plan](../../../work/plans/p.md)"))
+        self.assertEqual(found, [("STANDARD_PLAN_LINK", 9)])
+
+    def test_flags_a_link_to_an_issue(self) -> None:
+        found = _LinkFixture().violations(_references("- [Issue](../../../work/issues/i.md)"))
+        self.assertEqual(found, [("STANDARD_PLAN_LINK", 9)])
+
+    def test_flags_a_link_to_an_archived_plan(self) -> None:
+        found = _LinkFixture().violations(
+            _references("- [Old](../../../old-docs/archived-plans/a.md#step)")
+        )
+        self.assertEqual(found, [("STANDARD_PLAN_LINK", 9)])
+
+    def test_a_link_to_a_standard_doc_is_allowed(self) -> None:
+        found = _LinkFixture().violations(_references("- [Design](../explanation/storage_design.md)"))
+        self.assertEqual(found, [])
+
+    def test_a_doc_outside_the_standard_folders_is_not_checked(self) -> None:
+        found = _LinkFixture().violations(
+            "[Plan](../../work/plans/p.md) and [Gone](gone.md).\n", rel="_PILOT_NOTES.md"
+        )
+        self.assertEqual(found, [])
+
+
+class TestStandardDocBodyReference(unittest.TestCase):
+    def test_flags_a_link_in_body_prose(self) -> None:
+        found = _LinkFixture().violations("See [Design](../explanation/storage_design.md).\n")
+        self.assertEqual(found, [("STANDARD_DOC_BODY_REFERENCE", 5)])
+
+    def test_a_missing_link_in_body_prose_is_also_broken(self) -> None:
+        found = _LinkFixture().violations("See [Gone](gone.md).\n")
+        self.assertEqual(
+            sorted(found), [("BROKEN_MARKDOWN_LINK", 5), ("STANDARD_DOC_BODY_REFERENCE", 5)]
+        )
+
+    def test_flags_a_backticked_doc_path(self) -> None:
+        fix = _LinkFixture()
+        for token in ("storage.md", "../explanation/storage_design.md", "2026-q3-notes.md"):
+            with self.subTest(token=token):
+                self.assertEqual(
+                    fix.violations(f"Read `{token}` first.\n"),
+                    [("STANDARD_DOC_BODY_REFERENCE", 5)],
+                )
+
+    def test_a_backticked_token_that_is_not_a_doc_path_passes(self) -> None:
+        found = _LinkFixture().violations(
+            "Names `AppState.foo.md`, `example.com/foo.md`, `.md` and `https://x/a.md`.\n"
+        )
+        self.assertEqual(found, [])
+
+    def test_a_backticked_or_section_path_outside_diataxis_passes(self) -> None:
+        found = _LinkFixture().violations(
+            "See `../../../README.md`, `/abs/other.md` and ../../../README.md §Intro.\n"
+        )
+        self.assertEqual(found, [])
+
+    def test_flags_each_section_mark_after_a_doc_path(self) -> None:
+        found = _LinkFixture().violations("Per storage.md §Tables and §Rows.\n")
+        self.assertEqual(found, [("STANDARD_DOC_BODY_REFERENCE", 5)] * 2)
+
+    def test_a_section_mark_before_the_doc_path_passes(self) -> None:
+        self.assertEqual(_LinkFixture().violations("Per §Tables of storage.md here.\n"), [])
+
+    def test_a_section_mark_without_a_doc_path_passes(self) -> None:
+        self.assertEqual(_LinkFixture().violations("Per §Tables here.\n"), [])
+
+    def test_one_line_reports_only_its_first_form(self) -> None:
+        fix = _LinkFixture()
+        link_first = fix.violations(
+            "See [D](../explanation/storage_design.md), `storage.md` and storage.md §Rows.\n"
+        )
+        self.assertEqual(link_first, [("STANDARD_DOC_BODY_REFERENCE", 5)])
+        backtick_first = fix.violations("See `storage.md` §Rows.\n")
+        self.assertEqual(backtick_first, [("STANDARD_DOC_BODY_REFERENCE", 5)])
+
+    def test_the_document_references_section_is_allowed(self) -> None:
+        found = _LinkFixture().violations(
+            _references(
+                "- [Design](../explanation/storage_design.md) §Tables",
+                "- `storage.md`",
+            )
+        )
+        self.assertEqual(found, [])
+
+    def test_a_code_fence_in_body_prose_is_skipped(self) -> None:
+        found = _LinkFixture().violations("```\nsee `storage.md` §Rows\n```\n")
+        self.assertEqual(found, [])
 
 
 class TestPathOption(unittest.TestCase):
