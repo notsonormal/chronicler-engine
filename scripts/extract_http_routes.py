@@ -1,7 +1,8 @@
-"""Generate `docs/diataxis/reference/frontend/http_routes.md` from `router.rs`.
+"""Generate `docs/diataxis/reference/frontend/http_routes.md` from `router.rs`, and match routes against it.
 
 Covers `.route()` calls only; `.nest_service` / `fallback_service` are static
-mounts and are not enumerated.
+mounts and are not enumerated. `unknown_routes` is the route check that
+`validate_docs.py` runs over the docs and skills (UNKNOWN_ROUTE).
 """
 
 from __future__ import annotations
@@ -32,6 +33,12 @@ AREA_GROUPS: tuple[tuple[str, str], ...] = (
 # Paths (relative to repo root) the script must find.
 ROUTER_REL = "src/adapters/driving/http/builders/router.rs"
 OUTPUT_REL = "docs/diataxis/reference/frontend/http_routes.md"
+
+# A row of the generated route table: `| POST | `/games/:id/switch` | `handler` |`.
+ROUTE_TABLE_ROW = re.compile(r"^\|\s*[A-Z]+\s*\|\s*`(/[^`]*)`\s*\|")
+
+# Characters that follow a route and show it is a family or a pattern.
+ROUTE_FAMILY_FOLLOWERS = ("\u2026", "...", "*", "<")
 
 
 
@@ -239,6 +246,70 @@ def write_document(engine_root: Path, text: str) -> Path:
     out_path.write_text(text, encoding="utf-8")
     return out_path
 
+
+def load_route_table(engine_root: Path) -> list[list[str]] | None:
+    """Return the routes of the generated table as segment lists, or None if absent."""
+    table_path = engine_root / OUTPUT_REL
+    if not table_path.is_file():
+        return None
+    routes: list[list[str]] = []
+    for line in table_path.read_text(encoding="utf-8").splitlines():
+        match = ROUTE_TABLE_ROW.match(line)
+        if match:
+            routes.append([seg for seg in match.group(1).split("/") if seg])
+    return routes
+
+
+def route_prefixes(routes: list[list[str]]) -> set[str]:
+    """The first segments of the table routes: the prefixes that mark a route string."""
+    return {segments[0] for segments in routes if segments}
+
+
+def route_pattern(prefixes: set[str]) -> re.Pattern[str]:
+    """Regex that finds a route string whose first segment is one of `prefixes`.
+
+    A URL or `localhost` host and port before the path are consumed, so
+    `curl localhost:8080/x` is found. A bare route must not follow a path character: `http/action`
+    in a source path is not the route `/action`.
+    """
+    alternatives = "|".join(re.escape(prefix) for prefix in sorted(prefixes, key=len, reverse=True))
+    return re.compile(
+        r"(?:(?:https?://[\w.-]+|localhost|127\.0\.0\.1)(?::[\w${}]+)?(?=/)|(?<![\w./:{}~>\-]))"
+        rf"(/(?:{alternatives})(?![\w-])(?:/[\w:{{}}.\-]*)*)"
+    )
+
+
+def route_is_listed(route: str, routes: list[list[str]]) -> bool:
+    """True when `route` equals a table route, a `:param` segment matching any one segment."""
+    segments = [seg for seg in route.split("/") if seg]
+    for listed in routes:
+        if len(listed) != len(segments):
+            continue
+        if all(want.startswith(":") or want == got for want, got in zip(listed, segments)):
+            return True
+    return False
+
+
+def unknown_routes(text: str, routes: list[list[str]]) -> list[tuple[int, str]]:
+    """The (line number, route) of each route string in `text` that `routes` does not list.
+
+    A route followed by a family marker (`…`, `...`, `*`, `<`) or a trailing `/`
+    names a family, not a route, and is skipped.
+    """
+    pattern = route_pattern(route_prefixes(routes))
+    found: list[tuple[int, str]] = []
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        for match in pattern.finditer(line):
+            raw = match.group(1)
+            if raw.endswith("/"):
+                continue
+            route = raw.rstrip(".,;:)")
+            follower = line[match.start(1) + len(route):][:3]
+            if follower.startswith(ROUTE_FAMILY_FOLLOWERS):
+                continue
+            if not route_is_listed(route, routes):
+                found.append((lineno, route))
+    return found
 
 
 def _parser(argv: list[str] | None = None) -> argparse.Namespace:

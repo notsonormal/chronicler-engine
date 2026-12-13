@@ -359,5 +359,71 @@ class TestWriter(unittest.TestCase):
             write_text.assert_not_called()
 
 
+class TestRouteCheck(unittest.TestCase):
+    """`unknown_routes`: route strings in docs and skills must be in the generated table."""
+
+    TABLE = (
+        "| Method | Path | Handler |\n|---|---|---|\n"
+        "| GET | `/` | `index_handler` |\n"
+        "| GET | `/status/busy` | `busy_status_handler` |\n"
+        "| POST | `/games/:id/switch` | `switch_game_handler` |\n"
+        "| POST | `/message/:id/swipe/:index` | `switch_swipe_handler` |\n"
+        "| GET | `/fragment/header` | `header_fragment` |\n"
+    )
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        table = self.root / er.OUTPUT_REL
+        table.parent.mkdir(parents=True)
+        table.write_text(self.TABLE, encoding="utf-8")
+        self.routes = er.load_route_table(self.root)
+
+    def unknown(self, text: str) -> list[tuple[int, str]]:
+        return er.unknown_routes(text, self.routes)
+
+    def test_prefixes_come_from_the_table(self) -> None:
+        self.assertEqual(er.route_prefixes(self.routes), {"status", "games", "message", "fragment"})
+
+    def test_listed_routes_pass_including_params_and_hosts(self) -> None:
+        text = (
+            "Poll `/status/busy`, then `curl http://localhost:3001/fragment/header`.\n"
+            "```sh\ncurl -X POST localhost:$PORT/games/7/switch\n```\n"
+            "Use `/message/{id}/swipe/2` or `/games/:id/switch`.\n"
+        )
+        self.assertEqual(self.unknown(text), [])
+
+    def test_unknown_route_has_its_line_and_route(self) -> None:
+        text = "ok `/status/busy`\nstale `/status/generating` here\n"
+        self.assertEqual(self.unknown(text), [(2, "/status/generating")])
+
+    def test_wrong_segment_count_is_unknown(self) -> None:
+        self.assertEqual(len(self.unknown("`/games/7/switch/now` and `/games/7`")), 2)
+
+    def test_source_paths_and_file_paths_are_not_routes(self) -> None:
+        text = (
+            "`application/games/active.rs`, `data/settings.json`, "
+            "`<target-dir>/status/x`, `http/fragment/y`.\n"
+        )
+        self.assertEqual(self.unknown(text), [])
+
+    def test_family_mentions_are_not_routes(self) -> None:
+        self.assertEqual(self.unknown("`/fragment/\u2026`, `/fragment/*`, `/fragment/<name>`, `/fragment/`"), [])
+
+    def test_trailing_punctuation_is_not_part_of_the_route(self) -> None:
+        self.assertEqual(self.unknown("See /status/busy. Also (/fragment/header)."), [])
+
+    def test_a_missing_table_loads_as_none(self) -> None:
+        (self.root / er.OUTPUT_REL).unlink()
+        self.assertIsNone(er.load_route_table(self.root))
+
+    def test_live_table_lists_a_param_route_and_rejects_a_removed_one(self) -> None:
+        routes = er.load_route_table(REPO_ROOT)
+        self.assertTrue(er.route_is_listed("/message/3/swipe/1", routes))
+        self.assertTrue(er.route_is_listed("/screen", routes))
+        self.assertFalse(er.route_is_listed("/status/generating", routes))
+
+
 if __name__ == "__main__":
     unittest.main()

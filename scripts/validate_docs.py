@@ -10,21 +10,25 @@ roles which determine which rules apply:
 
 Rules (only enforced on STANDARD docs):
 
-  BROKEN_MARKDOWN_LINK     — [text](relative/path.md) where target file missing.
-  STANDARD_PLAN_LINK       — link into a plans/ folder (work/plans/ or
-                              old-docs/archived-plans/).
-                              Standards must be self-contained; plans are transient
-                              and cannot be leaned on as canonical reference.
-  STANDARD_DOC_BODY_REFERENCE — doc-internal reference in body prose (before the
-                              file's `## Document References` section). Catches any
-                              `.md` mention before that section, in any of:
-                                (a) `[text](relative/path.md)` markdown-link form
+  Link rules — where a doc may point at another doc. Fenced code blocks are
+  exempt, and so are external URIs and in-page `#anchors`:
+
+  BROKEN_MARKDOWN_LINK     — [text](relative/path.md) inside the docs tree
+                              whose target file is missing. The `#anchor` of
+                              a link is not checked.
+  STANDARD_PLAN_LINK       — link into `work/` or `old-docs/`. Standards must
+                              be self-contained; work records and archived
+                              plans are transient.
+  STANDARD_DOC_BODY_REFERENCE — reference to a doc of the docs tree in body
+                              prose (before the file's `## Document References`
+                              section), in one of three forms:
+                                (a) `[text](relative/path.md)` markdown link
                                 (b) backtick form `` `path.md` `` where the content
                                     is a path-like token ending in `.md`
                                 (c) plain §Section text on a line whose earlier text
                                     contains a `.md` path
-                              All forms must appear only in the `## Document
-                              References` section at the bottom of the file.
+                              A line reports only its first form that matches,
+                              in that order: (c) can report each § token.
   LINE_CITATION            — backticked `path:line` citation (e.g. `foo.rs:42`).
                               Line numbers rot; cite the symbol instead. Fenced
                               code blocks are exempt, as are the
@@ -76,31 +80,20 @@ docs/diataxis/):
   FRONTMATTER_NOT_MAPPING      — YAML parses but the root is not a mapping.
   FRONTMATTER_MISSING_KEY      — required key (`diataxis:` or `title:`) absent.
   FRONTMATTER_INVALID_MODE     — `diataxis:` value not in the vocabulary.
-  FRONTMATTER_INVALID_ARC52    — `arc52:` present but not a list of valid sections.
 
 Mirrors the validator structure (Violation NamedTuple, per-file report,
 summary line at bottom). Intentionally decoupled from the
 `chronicler-docs-hygiene` skill — skill handles LLM semantic analysis, this
 script handles deterministic checks. CI / pre-commit can run this in <1s.
 
-DOC anchor rules (applied to src/**/*.rs, tests/**/*.rs, *.toml):
+DOC anchor rule (applied to src/**/*.rs, tests/**/*.rs, *.toml):
 
-  BROKEN_DOC_ANCHOR              — `[DOC: <path>.md]` target file missing,
-                                  OR path not under
-                                  `docs/diataxis/reference/`
-                                  (two message variants of one rule).
-  TEST_SUPPORT_ANCHOR_FORBIDDEN  — any `src/test_support/*.rs` carrying a
-                                  `[DOC: ...]` line. Test helpers are
-                                  organised by fixture weight.
-  TEST_FILES_ANCHOR_FORBIDDEN    — any `tests/**/*.rs` carrying a
-                                  `[DOC: ...]` line.
-
-The validator does NOT support the `— section "..."` suffix form. Anchors are
-path-only. Anchors are scanned unconditionally — there is no opt-out flag.
+  BROKEN_DOC_ANCHOR        — `[DOC: <path>.md]` target file missing. Where an
+                              anchor may sit and where it may point is the Rust
+                              guardrail `tests/infrastructure/guardrails/structure.rs`.
 
 Usage:
     python scripts/validate_docs.py
-    python scripts/validate_docs.py --strict
     python scripts/validate_docs.py --list
     python scripts/validate_docs.py --path reference/data_layer.md
 """
@@ -110,13 +103,15 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
 import yaml
 
-ERROR = "error"  # fails build.
-WARNING = "warning"  # does not fail unless --strict.
+import extract_http_routes
+
+ERROR = "error"
 
 MARKDOWN_LINK = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)]+)\)")
 
@@ -167,25 +162,17 @@ MAX_DIAGRAM_LINES = 40
 
 FOREIGN_DIAGRAM_LANGUAGES: frozenset[str] = frozenset({"plantuml", "dot", "ditaa"})
 
-# An anchor in any form, so a malformed or suffix-form anchor in test_support or tests still shows.
 # Anchored to line start (after an optional comment prefix) so a format string or prose
 # doc-comment that mentions `[DOC: ...]` is not read as an anchor.
-DOC_ANCHOR_LINE = re.compile(r"^\s*(?://!|//|#)?\s*\[DOC:[^]]*\]")
-
-# The path-only anchor. The character class excludes the em dash, so the legacy
-# `— section "..."` suffix form does not match. Anchored to line start like `DOC_ANCHOR_LINE`.
 DOC_ANCHOR = re.compile(r"^\s*(?://!|//|#)?\s*\[DOC:\s+([a-zA-Z0-9_/.\\-]+\.md)\s*\]")
 
-# A row of the generated route table: `| POST | `/games/:id/switch` | `handler` |`.
-ROUTE_TABLE_ROW = re.compile(r"^\|\s*[A-Z]+\s*\|\s*`(/[^`]*)`\s*\|")
-
-ROUTES_DOC = Path("docs") / "diataxis" / "reference" / "frontend" / "http_routes.md"
+ROUTES_DOC = Path(extract_http_routes.OUTPUT_REL)
 
 # Directories under docs/ whose routes are not checked (see UNKNOWN_ROUTE).
 ROUTE_EXEMPT_DIR_NAMES: set[str] = {"old-docs"}
 
-# Characters that follow a route and show it is a family or a pattern.
-ROUTE_FAMILY_FOLLOWERS = ("\u2026", "...", "*", "<")
+# Repo-root folders of transient records that a standard doc must not link (STANDARD_PLAN_LINK).
+TRANSIENT_DIR_NAMES: tuple[str, ...] = ("work", "old-docs")
 
 # Paths whose existence we never check (network, mail, in-page anchors).
 URI_SCHEMES = ("http://", "https://", "mailto:")
@@ -193,8 +180,6 @@ URI_SCHEMES = ("http://", "https://", "mailto:")
 VALID_DIATAXIS_MODES: frozenset[str] = frozenset(
     {"tutorial", "how-to", "reference", "explanation"}
 )
-
-VALID_ARC52_SECTIONS: frozenset[str] = frozenset({"§3", "§5", "§7", "§10"})
 
 # Files exempt from all checks regardless of tree.
 EXCLUDED_FILE_NAMES: set[str] = {
@@ -466,98 +451,16 @@ def body_text(text: str, fm: FrontmatterResult) -> str:
     return "\n".join(lines[fm.body_offset:])
 
 
-def check_markdown_links(report: FileReport, docs_root: Path) -> None:
-    """Flag [text](relative/path.md) where target file does not exist."""
-    text = read_text(report)
-    if text is None:
-        return
-
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        for match in MARKDOWN_LINK.finditer(line):
-            target = match.group(1).strip()
-            target_path_only = target.split(" ", 1)[0].split("#", 1)[0]
-            if not target_path_only:
-                continue
-            if target_path_only.startswith(URI_SCHEMES):
-                continue
-            if target_path_only.startswith("#"):
-                continue
-            if not target_path_only.endswith(".md"):
-                continue
-            resolved = (report.path.parent / target_path_only).resolve()
-            try:
-                resolved.relative_to(docs_root.resolve())
-            except ValueError:
-                continue
-            if not resolved.exists():
-                report.violations.append(
-                    Violation(
-                        ERROR,
-                        "BROKEN_MARKDOWN_LINK",
-                        f"Line {lineno}: target does not exist: {target_path_only}",
-                    )
-                )
+def local_doc_target(raw: str) -> str | None:
+    """The path of a link target that names a local `.md` doc, without its title or `#anchor`."""
+    path = raw.strip().split(" ", 1)[0].split("#", 1)[0]
+    if not path.endswith(".md") or path.startswith(URI_SCHEMES):
+        return None
+    return path
 
 
-def check_standard_plan_links(report: FileReport, docs_root: Path) -> None:
-    """Flag standards linking into a plans/ folder or old-docs/archived-plans/."""
-    text = read_text(report)
-    if text is None:
-        return
-
-    docs_root_resolved = docs_root.resolve()
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        for match in MARKDOWN_LINK.finditer(line):
-            target = match.group(1).strip()
-            target_path_only = target.split(" ", 1)[0].split("#", 1)[0]
-            if not target_path_only:
-                continue
-            if target_path_only.startswith(URI_SCHEMES):
-                continue
-            if target_path_only.startswith("#"):
-                continue
-            if not target_path_only.endswith(".md"):
-                continue
-
-            normalised = target_path_only.replace("\\", "/").lstrip("./")
-            lower = normalised.lower()
-
-            is_plan_link = (
-                lower.startswith("plans/")
-                or "/plans/".lower() in lower
-                or "old-docs/archived-plans/" in lower
-            )
-            if not is_plan_link:
-                continue
-
-            resolved = (report.path.parent / target_path_only).resolve()
-            try:
-                rel_to_docs = resolved.relative_to(docs_root_resolved)
-            except ValueError:
-                report.violations.append(
-                    Violation(
-                        ERROR,
-                        "STANDARD_PLAN_LINK",
-                        f"Line {lineno}: standards must not link to plans: "
-                        f"{target_path_only}",
-                    )
-                )
-                continue
-
-            rel_str = rel_to_docs.as_posix()
-            if rel_str.startswith("old-docs/archived-plans/"):
-                report.violations.append(
-                    Violation(
-                        ERROR,
-                        "STANDARD_PLAN_LINK",
-                        f"Line {lineno}: standards must not link to plans: "
-                        f"{target_path_only}",
-                    )
-                )
-
-
-def _is_md_path_in_backticks(token: str) -> bool:
-    """True if a backtick-wrapped token looks like a `.md` doc-path, not code.
+def is_backticked_doc_path(token: str) -> bool:
+    """True if a backtick-wrapped token looks like a `.md` doc path, not code.
 
     Accepts:
       - paths with explicit prefix: `./foo.md`, `../foo/bar.md`, `/abs/foo.md`
@@ -571,146 +474,96 @@ def _is_md_path_in_backticks(token: str) -> bool:
         return False
     if token.startswith(("./", "../", "/")):
         return True
-    stem = token[:-3]
-    if not stem:
-        return False
-    return all(c.isalnum() or c in "_-" for c in stem)
+    return all(c.isalnum() or c in "_-" for c in token[:-3])
 
 
-def check_standard_body_references(report: FileReport, docs_root: Path) -> None:
-    """Flag doc-internal references in body prose.
+MOVE_TO_DOC_REFERENCES = "Move to `## Document References` section at the bottom of the file."
 
-    Body prose = lines before the file's `## Document References` section
-    (or the entire file if no such section exists). Fenced code blocks
-    inside body prose are exempt.
 
-    Fires on any of the following in body prose, when the resolved target is
-    inside the docs root:
+def body_references(line: str, in_docs_tree: Callable[[str], bool]) -> list[str]:
+    """The doc references on one line of body prose, in the first form that has any.
 
-      (a) Markdown link form: `[text](path.md)`.
-      (b) Backtick form: `` `path.md` `` (backtick content is path-shaped;
-          see _is_md_path_in_backticks).
-      (c) Plain §Section text where the same line earlier in the text
-          contains a `.md` path token (resolves via that preceding path).
-
-    Forms (a) and (b) are primary: if either fires on a line, form (c) is
-    skipped for that line to avoid noise (the existing markdown-link
-    dedup is preserved). Form (c) can fire multiple times on a single line when
-    several different § tokens appear with the same preceding path.
+    The forms are tried in order: markdown link, backticked doc path, then a
+    § token after a `.md` path on the same line. One reference is one
+    finding, so a line reports a later form only when the earlier ones are absent.
     """
-    try:
-        rel_to_docs = report.path.resolve().relative_to(docs_root.resolve())
-    except ValueError:
-        return
+    linked = [
+        target
+        for target in (local_doc_target(m.group(1)) for m in MARKDOWN_LINK.finditer(line))
+        if target is not None and in_docs_tree(target)
+    ]
+    if linked:
+        return [
+            f"doc-internal link to {target} appears in body prose. {MOVE_TO_DOC_REFERENCES}"
+            for target in linked
+        ]
+
+    backticked = [
+        token
+        for token in (m.group(1).strip() for m in BACKTICK_SPAN.finditer(line))
+        if is_backticked_doc_path(token) and in_docs_tree(token)
+    ]
+    if backticked:
+        return [
+            f"doc-internal backtick ref `{token}` appears in body prose. {MOVE_TO_DOC_REFERENCES}"
+            for token in backticked
+        ]
+
+    paths = list(LINE_MD_TOKEN.finditer(line))
+    references: list[str] = []
+    for section_match in SECTION_TOKEN.finditer(line):
+        preceding = [p.group(0) for p in paths if p.start() < section_match.start()]
+        if not preceding or not in_docs_tree(preceding[-1]):
+            continue
+        # The token regex is greedy, so it takes the sentence punctuation after the section name.
+        section = section_match.group(0).rstrip(".,;:!?")
+        references.append(
+            f"body-prose `{section}` cross-ref preceded by `{preceding[-1]}` on the same "
+            f"line. {MOVE_TO_DOC_REFERENCES}"
+        )
+    return references
+
+
+def check_links(report: FileReport, docs_root: Path) -> None:
+    """BROKEN_MARKDOWN_LINK, STANDARD_PLAN_LINK and STANDARD_DOC_BODY_REFERENCE.
+
+    Each rule answers where a STANDARD doc may point at another doc; see the
+    module docstring. Fenced code blocks are exempt from all three.
+    """
     text = read_text(report)
     if text is None:
         return
 
-    docs_root_resolved = docs_root.resolve()
-    lines = text.splitlines()
+    docs_tree = docs_root.resolve()
+    transient_roots = [docs_tree.parent.parent / name for name in TRANSIENT_DIR_NAMES]
 
-    body_end_lineno = len(lines) + 1
-    for idx, line in enumerate(lines, start=1):
-        if DOC_REFERENCES_HEADING.match(line):
-            body_end_lineno = idx
-            break
+    def in_docs_tree(path: str) -> bool:
+        return (report.path.parent / path).resolve().is_relative_to(docs_tree)
 
-    def _line_has_flag() -> bool:
-        return any(
-            v.rule == "STANDARD_DOC_BODY_REFERENCE"
-            and v.message.startswith(f"Line {lineno}:")
-            for v in report.violations
-        )
+    def add(rule: str, message: str) -> None:
+        report.violations.append(Violation(ERROR, rule, message))
 
     prose, _ = split_fences(text)
+    in_body = True
     for lineno, line in prose:
-        if lineno >= body_end_lineno:
-            break
-
+        if DOC_REFERENCES_HEADING.match(line):
+            in_body = False
         for match in MARKDOWN_LINK.finditer(line):
-            target = match.group(1).strip()
-            target_path_only = target.split(" ", 1)[0].split("#", 1)[0]
-            if not target_path_only:
+            target = local_doc_target(match.group(1))
+            if target is None:
                 continue
-            if target_path_only.startswith(URI_SCHEMES):
-                continue
-            if target_path_only.startswith("#"):
-                continue
-            if not target_path_only.endswith(".md"):
-                continue
-            resolved = (report.path.parent / target_path_only).resolve()
-            try:
-                resolved.relative_to(docs_root_resolved)
-            except ValueError:
-                continue
-            report.violations.append(
-                Violation(
-                    ERROR,
-                    "STANDARD_DOC_BODY_REFERENCE",
-                    f"Line {lineno}: doc-internal link to "
-                    f"{target_path_only} appears in body prose. Move to "
-                    f"`## Document References` section at the bottom of the "
-                    f"file.",
+            resolved = (report.path.parent / target).resolve()
+            if any(resolved.is_relative_to(root) for root in transient_roots):
+                add(
+                    "STANDARD_PLAN_LINK",
+                    f"Line {lineno}: standards must not link to work records or "
+                    f"archived plans: {target}",
                 )
-            )
-
-        if _line_has_flag():
-            # Existing dedup: a markdown link on this line already flags the
-            # same conceptual issue; skip the secondary forms.
-            continue
-
-        for match in BACKTICK_SPAN.finditer(line):
-            inner = match.group(1).strip()
-            if not _is_md_path_in_backticks(inner):
-                continue
-            resolved = (report.path.parent / inner).resolve()
-            try:
-                resolved.relative_to(docs_root_resolved)
-            except ValueError:
-                continue
-            report.violations.append(
-                Violation(
-                    ERROR,
-                    "STANDARD_DOC_BODY_REFERENCE",
-                    f"Line {lineno}: doc-internal backtick ref "
-                    f"`{inner}` appears in body prose. Move to "
-                    f"`## Document References` section at the bottom of the "
-                    f"file.",
-                )
-            )
-
-        if _line_has_flag():
-            continue
-
-        line_md_tokens = list(LINE_MD_TOKEN.finditer(line))
-        if line_md_tokens:
-            for sect_match in SECTION_TOKEN.finditer(line):
-                preceding_token = None
-                for cand in line_md_tokens:
-                    if cand.start() < sect_match.start():
-                        preceding_token = cand
-                if preceding_token is None:
-                    continue
-                path = preceding_token.group(0)
-                resolved = (report.path.parent / path).resolve()
-                try:
-                    resolved.relative_to(docs_root_resolved)
-                except ValueError:
-                    continue
-                # Trim trailing sentence punctuation from the § token for the
-                # message; the regex is greedy and would otherwise report
-                # `§Messages.` or `§Rel` etc.
-                section = sect_match.group(0).rstrip(".,;:!?")
-                report.violations.append(
-                    Violation(
-                        ERROR,
-                        "STANDARD_DOC_BODY_REFERENCE",
-                        f"Line {lineno}: body-prose `{section}` cross-ref "
-                        f"preceded by `{path}` on the same line. Move to "
-                        f"`## Document References` section at the bottom of "
-                        f"the file.",
-                    )
-                )
+            elif resolved.is_relative_to(docs_tree) and not resolved.exists():
+                add("BROKEN_MARKDOWN_LINK", f"Line {lineno}: target does not exist: {target}")
+        if in_body:
+            for message in body_references(line, in_docs_tree):
+                add("STANDARD_DOC_BODY_REFERENCE", f"Line {lineno}: {message}")
 
 
 def check_line_citations(report: FileReport, docs_root: Path) -> None:
@@ -945,9 +798,8 @@ def check_diataxis_frontmatter(report: FileReport) -> None:
     """Enforce YAML front-matter conventions on docs/diataxis/ STANDARD docs.
 
     Emits MISSING_FRONTMATTER, EMPTY_FRONTMATTER, FRONTMATTER_PARSE_ERROR,
-    FRONTMATTER_NOT_MAPPING, FRONTMATTER_MISSING_KEY, FRONTMATTER_INVALID_MODE,
-    and FRONTMATTER_INVALID_ARC52 violations as appropriate. See module
-    docstring for the rule set.
+    FRONTMATTER_NOT_MAPPING, FRONTMATTER_MISSING_KEY and FRONTMATTER_INVALID_MODE
+    violations as appropriate. See module docstring for the rule set.
     """
     text = read_text(report)
     if text is None:
@@ -1020,76 +872,22 @@ def check_diataxis_frontmatter(report: FileReport) -> None:
                 )
             )
 
-    if "arc52" in parsed:
-        arc52_value = parsed["arc52"]
-        if not isinstance(arc52_value, list):
-            report.violations.append(
-                Violation(
-                    ERROR,
-                    "FRONTMATTER_INVALID_ARC52",
-                    f"Line 1: `arc52:` must be a YAML list, got "
-                    f"{type(arc52_value).__name__}",
-                )
-            )
-        else:
-            bad: list[str] = []
-            for entry in arc52_value:
-                if not isinstance(entry, str) or entry not in VALID_ARC52_SECTIONS:
-                    bad.append(repr(entry))
-            if bad:
-                valid = ", ".join(sorted(VALID_ARC52_SECTIONS))
-                report.violations.append(
-                    Violation(
-                        ERROR,
-                        "FRONTMATTER_INVALID_ARC52",
-                        f"Line 1: `arc52:` contains invalid entries "
-                        f"{bad}. Valid sections: {valid}.",
-                    )
-                )
 
+def check_doc_anchors(report: FileReport, engine_root: Path) -> None:
+    """BROKEN_DOC_ANCHOR: a `[DOC: path]` anchor names a file that exists.
 
-def check_doc_anchors(report: FileReport, path: Path, engine_root: Path) -> None:
-    """Emit BROKEN_DOC_ANCHOR for src/ (non-test_support) and top-level *.toml.
-
-    Two violation variants under one rule name:
-      * Path-form variant: target not under
-        `docs/diataxis/reference/`.
-      * Target-missing variant: target file does not exist on disk.
-
-    `src/test_support/**` and `tests/**` paths are handled by
-    `check_test_support_rules`; here we skip them to avoid double-counting.
+    The Rust guardrail `structure.rs` owns where an anchor may sit and where it
+    may point. It reads the text only, so the file system check lives here.
     """
-    rel = relative_to(path, engine_root)
-    if rel is None:
-        return
-    parts = rel.parts
-    if parts[:1] == ("tests",):
-        return
-    if "test_support" in parts:
-        return
-
+    rel = relative_to(report.path, engine_root)
     text = read_text(report)
     if text is None:
         return
 
-    repo_root = engine_root
-    reference_root = (repo_root / "docs" / "diataxis" / "reference").resolve()
     for lineno, line in enumerate(text.splitlines(), start=1):
         for match in DOC_ANCHOR.finditer(line):
             target = match.group(1)
-            resolved = (repo_root / target).resolve()
-            try:
-                resolved.relative_to(reference_root)
-            except ValueError:
-                report.violations.append(
-                    Violation(
-                        ERROR,
-                        "BROKEN_DOC_ANCHOR",
-                        f"Line {lineno}: DOC anchor must resolve under docs/diataxis/reference/: `{target}` ({rel})",
-                    )
-                )
-                continue
-            if not resolved.is_file():
+            if not (engine_root / target).is_file():
                 report.violations.append(
                     Violation(
                         ERROR,
@@ -1099,107 +897,19 @@ def check_doc_anchors(report: FileReport, path: Path, engine_root: Path) -> None
                 )
 
 
-def check_test_support_rules(report: FileReport, path: Path, engine_root: Path) -> None:
-    """Emit TEST_SUPPORT_ANCHOR_FORBIDDEN / TEST_FILES_ANCHOR_FORBIDDEN
-    for src/test_support/*.rs and tests/**/*.rs.
-    """
-    rel = relative_to(path, engine_root)
-    if rel is None:
-        return
-    parts = rel.parts
-
-    is_test_support = parts[:1] == ("src",) and "test_support" in parts
-    is_test_file = parts[:1] == ("tests",)
-    if not (is_test_support or is_test_file):
-        return
-
+def check_routes(report: FileReport, routes: list[list[str]]) -> None:
+    """UNKNOWN_ROUTE: a route string that the generated route table does not list."""
     text = read_text(report)
     if text is None:
         return
-
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        if DOC_ANCHOR_LINE.search(line):
-            rule = (
-                "TEST_SUPPORT_ANCHOR_FORBIDDEN"
-                if is_test_support
-                else "TEST_FILES_ANCHOR_FORBIDDEN"
+    for lineno, route in extract_http_routes.unknown_routes(text, routes):
+        report.violations.append(
+            Violation(
+                ERROR,
+                "UNKNOWN_ROUTE",
+                f"Line {lineno}: route `{route}` is not listed in {ROUTES_DOC.as_posix()}",
             )
-            report.violations.append(
-                Violation(
-                    ERROR,
-                    rule,
-                    f"Line {lineno}: `{rule}`: this file must not carry a `[DOC: ...]` line ({rel})",
-                )
-            )
-
-
-def load_route_table(engine_root: Path) -> list[list[str]] | None:
-    """Return the routes of the generated table as segment lists, or None if absent."""
-    table_path = engine_root / ROUTES_DOC
-    if not table_path.is_file():
-        return None
-    routes: list[list[str]] = []
-    for line in table_path.read_text(encoding="utf-8").splitlines():
-        match = ROUTE_TABLE_ROW.match(line)
-        if match:
-            routes.append([seg for seg in match.group(1).split("/") if seg])
-    return routes
-
-
-def route_prefixes(routes: list[list[str]]) -> set[str]:
-    """The first segments of the table routes: the prefixes that mark a route string."""
-    return {segments[0] for segments in routes if segments}
-
-
-def route_pattern(prefixes: set[str]) -> re.Pattern[str]:
-    """Regex that finds a route string whose first segment is one of `prefixes`.
-
-    A URL or `localhost` host and port before the path are consumed, so
-    `curl localhost:8080/x` is found. A bare route must not follow a path character: `http/action`
-    in a source path is not the route `/action`.
-    """
-    alternatives = "|".join(re.escape(prefix) for prefix in sorted(prefixes, key=len, reverse=True))
-    return re.compile(
-        r"(?:(?:https?://[\w.-]+|localhost|127\.0\.0\.1)(?::[\w${}]+)?(?=/)|(?<![\w./:{}~>\-]))"
-        rf"(/(?:{alternatives})(?![\w-])(?:/[\w:{{}}.\-]*)*)"
-    )
-
-
-def route_is_listed(route: str, routes: list[list[str]]) -> bool:
-    """True when `route` equals a table route, a `:param` segment matching any one segment."""
-    segments = [seg for seg in route.split("/") if seg]
-    for listed in routes:
-        if len(listed) != len(segments):
-            continue
-        if all(want.startswith(":") or want == got for want, got in zip(listed, segments)):
-            return True
-    return False
-
-
-def check_routes(report: FileReport, routes: list[list[str]], pattern: re.Pattern[str]) -> None:
-    """Flag a route string that the generated route table does not list."""
-    text = read_text(report)
-    if text is None:
-        return
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        for match in pattern.finditer(line):
-            raw = match.group(1)
-            if raw.endswith("/"):
-                continue
-            route = raw.rstrip(".,;:)")
-            follower = line[match.start(1) + len(route):][:3]
-            if follower.startswith(ROUTE_FAMILY_FOLLOWERS):
-                continue
-            if route_is_listed(route, routes):
-                continue
-            report.violations.append(
-                Violation(
-                    ERROR,
-                    "UNKNOWN_ROUTE",
-                    f"Line {lineno}: route `{route}` is not listed in "
-                    f"{ROUTES_DOC.as_posix()}",
-                )
-            )
+        )
 
 
 def collect_route_files(engine_root: Path) -> list[Path]:
@@ -1220,18 +930,17 @@ def collect_route_files(engine_root: Path) -> list[Path]:
 
 def scan_routes(files: list[Path], engine_root: Path) -> list[FileReport]:
     """Route check over `files`. A missing route table is one error, not a silent pass."""
-    routes = load_route_table(engine_root)
+    routes = extract_http_routes.load_route_table(engine_root)
     if routes is None:
         report = FileReport(engine_root / ROUTES_DOC)
         report.violations.append(
             Violation(ERROR, "UNKNOWN_ROUTE", "route table missing; run scripts/extract_http_routes.py")
         )
         return [report]
-    pattern = route_pattern(route_prefixes(routes))
     reports = []
     for path in files:
         report = FileReport(path)
-        check_routes(report, routes, pattern)
+        check_routes(report, routes)
         reports.append(report)
     return reports
 
@@ -1259,9 +968,7 @@ def scan_file(
     if role != "STANDARD":
         return report
 
-    check_markdown_links(report, docs_root)
-    check_standard_plan_links(report, docs_root)
-    check_standard_body_references(report, docs_root)
+    check_links(report, docs_root)
     check_line_citations(report, docs_root)
     check_source_paths(report, engine_root)
     check_spec_scenario_citations(report)
@@ -1281,14 +988,10 @@ def scan_root_doc(path: Path, engine_root: Path) -> FileReport:
     return report
 
 
-def render_reports(
-    reports: list[FileReport],
-    engine_root: Path,
-) -> tuple[str, int, int, int]:
-    """Return (rendered_text, error_count, warning_count, file_count_with_violations)."""
+def render_reports(reports: list[FileReport], engine_root: Path) -> tuple[str, int]:
+    """Return (rendered_text, error_count)."""
     lines: list[str] = []
     error_count = 0
-    warning_count = 0
     files_with_violations = 0
 
     for report in reports:
@@ -1301,20 +1004,14 @@ def render_reports(
             rel_path = report.path
         for v in report.violations:
             lines.append(f"{rel_path} [{v.rule}] ({v.severity}): {v.message}")
-            if v.severity == ERROR:
-                error_count += 1
-            elif v.severity == WARNING:
-                warning_count += 1
+            error_count += 1
 
-    summary = (
-        f"{error_count} error(s), {warning_count} warning(s) across "
-        f"{files_with_violations} file(s)"
-    )
+    summary = f"{error_count} error(s) across {files_with_violations} file(s)"
     lines.append("")
     lines.append("=" * 60)
     lines.append(f"Scanned {len(reports)} file(s)")
     lines.append(f"Summary: {summary}")
-    return "\n".join(lines), error_count, warning_count, files_with_violations
+    return "\n".join(lines), error_count
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -1329,11 +1026,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Validate a single file (relative to repo root or absolute).",
     )
     parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="Treat warnings as errors (exit non-zero if any warning present).",
-    )
-    parser.add_argument(
         "--list",
         action="store_true",
         dest="list_only",
@@ -1345,8 +1037,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def scan_anchor_file(path: Path, engine_root: Path) -> FileReport:
     """Doc-anchor scan for a single .rs/.toml file."""
     report = FileReport(path)
-    check_doc_anchors(report, path, engine_root)
-    check_test_support_rules(report, path, engine_root)
+    check_doc_anchors(report, engine_root)
     return report
 
 
@@ -1400,37 +1091,26 @@ def main(argv: list[str] | None = None) -> int:
             for rel in ROOT_DOCS
             if (engine_root / rel).is_file()
         ]
-    rendered, error_count, warning_count, _ = render_reports(reports, engine_root)
+    rendered, error_count = render_reports(reports, engine_root)
     print(rendered)
 
-    md_errors, md_warnings = error_count, warning_count
-
     route_files = [target] if args.path else collect_route_files(engine_root)
-    route_render, route_err, route_warn, _ = render_reports(
-        scan_routes(route_files, engine_root), engine_root
-    )
+    route_render, route_errors = render_reports(scan_routes(route_files, engine_root), engine_root)
     print(route_render)
-    md_errors += route_err
-    md_warnings += route_warn
+    error_count += route_errors
 
     anchor_files = collect_anchor_files(engine_root)
     if anchor_files:
         anchor_reports = [scan_anchor_file(f, engine_root) for f in anchor_files]
-        anchor_render, anchor_err, anchor_warn, _ = render_reports(
-            anchor_reports, engine_root
-        )
+        anchor_render, anchor_errors = render_reports(anchor_reports, engine_root)
         print(anchor_render)
-        md_errors += anchor_err
-        md_warnings += anchor_warn
+        error_count += anchor_errors
 
     if args.list_only:
         return 0
 
-    if md_errors > 0:
+    if error_count > 0:
         print("\nFAIL — see violations above.")
-        return 1
-    if args.strict and md_warnings > 0:
-        print("\nFAIL (--strict) — warnings present.")
         return 1
 
     print("\nPASS")
