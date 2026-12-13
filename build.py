@@ -163,7 +163,6 @@ def require_nextest():
         sys.exit(1)
 
 
-# Each browser test spawns a real engine server plus Chromium, so the tier runs apart with its own verdict.
 _BROWSER_TEST_BINARY = "browser"
 _BROWSER_FILTER = f"binary({_BROWSER_TEST_BINARY})"
 _NON_BROWSER_FILTER = f"not binary({_BROWSER_TEST_BINARY})"
@@ -180,7 +179,6 @@ def _test_flags(targets: tuple[str, ...]) -> str:
     return " ".join(f"--test {name}" for name in targets)
 
 
-# `_with_fail_flag` appends the fail flag so the gate and a step run share one registry command.
 _NEXTEST_RUN = "cargo nextest run"
 _FAIL_FAST = "--fail-fast"
 _NO_FAIL_FAST = "--no-fail-fast"
@@ -194,7 +192,6 @@ def _coverage_cmd(filter_expr: str) -> str:
     return f"cargo llvm-cov nextest --no-report --no-fail-fast -E '{filter_expr}'"
 
 
-# Cargo steps emit JSON diagnostics; rustfmt emits only text, so its errors need a text parser.
 OUTPUT_PLAIN = "plain"
 OUTPUT_RUSTFMT = "rustfmt"
 OUTPUT_RUSTFMT_CHECK = "rustfmt-check"
@@ -220,7 +217,6 @@ _PY_TESTS_NAMED_CMD = "python -m unittest -v"
 
 
 def _fail_flag(args) -> str:
-    """A step run asks whether the code is still red, so it stops at the first failure."""
     explicit = getattr(args, "fail_fast", None)
     if explicit is not None:
         return _FAIL_FAST if explicit else _NO_FAIL_FAST
@@ -541,7 +537,7 @@ def parse_args(argv=None):
                 ),
             )
         if spec.name == "run":
-            # REMAINDER keeps the leading `--`; _strip_passthrough drops it.
+            # REMAINDER keeps the leading `--`.
             step_parser.add_argument(
                 "server_flags",
                 nargs=argparse.REMAINDER,
@@ -768,8 +764,6 @@ class Step(NamedTuple):
 
 
 class _CarriedLocks:
-    """Holds the checkout lock and build slot across clippy and guardrails compilation."""
-
     def __init__(self) -> None:
         self._lock_stack = contextlib.ExitStack()
         self._build_slot_stack: contextlib.ExitStack | None = None
@@ -983,13 +977,10 @@ def _run_nextest(step: Step, ctx: Ctx) -> _Run:
     return run._replace(text=f"{build.text}\n{run.text}", errors=build.errors, elapsed=build.elapsed + run.elapsed)
 
 
-# A metadata record or a test listing whose shape this module does not read.
 _BAD_JSON = (ValueError, KeyError, TypeError, AttributeError)
 
 
 def _runs_browser_binary(metadata: str, metadata_path: Path, run_args: list[str], ctx: Ctx) -> bool:
-    """A run whose build made no browser binary needs no listing. A listing that fails counts as a
-    browser run, so a doubt costs a wait, not an overlap of two browser runs."""
     try:
         if _BROWSER_TEST_BINARY not in nextest_reuse.built_binary_names(metadata):
             return False
@@ -1192,7 +1183,6 @@ _GATE_CHECKS = (
     "vale",
 )
 
-# A run with fmt rewrites these docs: fmt rewrites tracked files too, and a stale doc must not stop the run that would refresh it.
 _GATE_DOC_REWRITERS = {
     "http-routes-check": "http-routes",
 }
@@ -1246,7 +1236,6 @@ def _parse_porcelain_z(output: str) -> set[str] | None:
 
 
 def _changed_files(repo_root: Path | None = None) -> set[str] | None:
-    """Return paths changed in the working tree or on this branch vs ``main``, or ``None`` if unknown."""
     root = repo_root or Path.cwd()
     status_out = _git_output(root, "status", "--porcelain", "-z")
     if status_out is None:
@@ -1434,7 +1423,7 @@ def _strip_passthrough(flags: list[str]) -> list[str]:
 
 
 def _parse_bind_target(flags: list[str]) -> tuple[int, str] | None:
-    """None skips the check: a non-serving mode, or a value this parser cannot read (the server's clap parser gives the authoritative error)."""
+    """Non-serving modes and unparsed values return ``None`` so the server's clap parser gives the authoritative error."""
     if any(
         flag in ("--list-worlds", "--help", "-h", "--version", "-V")
         for flag in flags
@@ -1531,7 +1520,7 @@ def run_server(args, results):
 
 
 def _exec_pending(exit_code: int, argv: list[str] | None) -> None:
-    """Re-checks the port, because the build took time and another process may have taken it."""
+    """Guards against another process binding the port while the build ran."""
     if exit_code != 0 or not argv:
         return
     _require_free_port(_parse_bind_target(argv[1:]))
@@ -1734,7 +1723,6 @@ def main(argv=None) -> tuple[int, list[str] | None]:
         exit_code = int(e.code) if e.code is not None else 1
         raise
     finally:
-        # The epilogue goes before the log closes, so it reaches the log file.
         _print_epilogue(results, log_path, browser_skipped)
 
         both_print("=" * 60)

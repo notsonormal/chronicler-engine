@@ -172,7 +172,7 @@ def refusal(
 def target_idle_hours(target: Path) -> float | None:
     try:
         stamps = [entry.stat(follow_symlinks=False).st_mtime for entry in target.iterdir()]
-        # An empty target dates itself: a directory's mtime is its last gained or lost entry.
+        # A directory's mtime records its last gained or lost entry.
         newest = max(stamps) if stamps else target.stat().st_mtime
     except OSError:
         return None
@@ -180,7 +180,7 @@ def target_idle_hours(target: Path) -> float | None:
 
 
 def dir_size(target: Path) -> int:
-    """Bytes the files below ``target`` occupy; cargo hard-links uplifted artifacts."""
+    """Cargo hard-links uplifted artifacts, so count each inode once."""
     total = 0
     seen: set[tuple[int, int]] = set()
     for root, _dirs, names in os.walk(target):
