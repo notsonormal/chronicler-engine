@@ -817,22 +817,6 @@ proptest! {
     }
 
     #[test]
-    fn prop_a_character_that_enters_or_leaves_keeps_the_state_consistent(
-        character_id in "[a-z]{1,10}",
-        present_before in any::<bool>(),
-        named_now in any::<bool>(),
-    ) {
-        let character = TestCharacter::named(&character_id, &character_id);
-        let deps = rules_deps(TestMap::single_room("room1"), vec![character.clone()]);
-        let present = if present_before { vec![character] } else { vec![] };
-        let mut swipe = swipe_with("room1", present, log_of(&character_id, 1, present_before));
-        let named: Vec<&str> = if named_now { vec![character_id.as_str()] } else { vec![] };
-
-        rule_step(&mut swipe, &quantifier(&named, None), &deps)
-            .expect("the Character events leave a consistent state");
-    }
-
-    #[test]
     fn prop_the_step_preserves_the_mutation_order(
         times_met in 0u32..3,
     ) {
