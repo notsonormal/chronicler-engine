@@ -2,8 +2,8 @@
 
 Endpoints:
 - `GET /screen?parts=status-display` (the status display)
-- `GET /screen?parts=send-control` (the Send control) and `GET /screen?parts=autoplay-controls` (the Autoplay and Stop controls)
-- `GET /screen?parts=story-log` (the story memory line at the end of the story log)
+- `GET /screen?parts=send-control` (Send, and Stop during a single Job) and `GET /screen?parts=autoplay-controls` (Autoplay, and Stop during an Autoplay run)
+- `GET /screen?parts=story-log` (the pending row and the story memory line at the end of the story log)
 - `POST /status/reset-busy` (the stop)
 - `GET /screen?parts=options-dock`
 - `GET /debug/is_busy`
@@ -76,18 +76,17 @@ Then the Game holds exactly the records of that row
 
 Examples:
 | Kind of Job | Model call | Status while held | Records of the Game after the stop |
-| Narration | the narrator call | Generating narration… | the Input of the Job, and no Narration |
+| Narration | the narrator call | Generating narration… | no Message of the Job |
 | Narration | the analysis call | Quantifying… | the Input of the Job and the Narration, with no room on the Narration and no event Narration |
 | Narration | the Options call | Generating options… | the Input of the Job, the Narration, and the room the Narration arrived in |
-| Narration at a history cut | the story memory writer calls | Writing the story memory… | the Input of the Job, and no Narration |
+| Narration at a history cut | the story memory writer calls | Writing the story memory… | no Message of the Job |
 | Narration before a history cut | the story memory writer call after the Narration | Writing the story memory… | the Input of the Job, the Narration and the room it arrived in, and no memory entry of the held call |
 | Impersonate | the narrator call | Generating narration… | no Message of the Job |
 | Impersonate | the analysis call | Quantifying… | the Input of the Job and no Narration |
-| Retry of a typed Input | the narrator call | Generating narration… | the Messages of the story before the Retry |
 | event Narration | the event narrator call | Generating event… | the Narration that fired the Trigger, and no event Narration |
 | event Narration | the analysis call | Quantifying… | the Input of the Job, the Narration that fired the Trigger and the event Narration, with the one-shot Trigger fired in the state of the event Narration |
 
-A stop inside a transaction is not observable: a transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
+A typed Action is saved together with its Narration, in the one transaction of the text save, so a stop before that save leaves no Message of the Job. A stop inside a transaction is not observable: a transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
 ```
 
 #### Scenario 39.5: A stopped Job's late answer changes nothing, and the next Job saves its own text
@@ -98,9 +97,8 @@ And the client stopped that Job
 And a second Job is held at its narrator call
 When the stopped Job's model answer arrives
 And the second Job's model answer arrives
-Then the story log holds the Input of the stopped Job
-And the story log holds the Input and the Narration of the second Job
-And the story log holds no Narration of the stopped Job
+Then the story log holds the Input and the Narration of the second Job
+And the story log holds no Input and no Narration of the stopped Job
 ```
 
 #### Scenario 39.6: The debug state names a Step only while a Job runs
@@ -134,7 +132,7 @@ Given a Game whose Job is held at its narrator call
 And a storage that rejects the read of the dock record
 When the client POST /status/reset-busy
 Then the response status is "500 Internal Server Error"
-And the first line of the body is "The Autoplay run was not stopped."
+And the first line of the body is "The Generation was not stopped."
 And the status display still answers with the step of the Job
 When the Job's model answer arrives
 Then the Job saves its Narration and the Game is idle
@@ -169,7 +167,7 @@ Then the template of status-display is a status element with data-status "idle" 
 
 #### Scenario 39.12: The action controls render Send and Autoplay enabled while the Game is idle
 
-The action controls are two parts of the screen: `send-control` holds Send, and `autoplay-controls` holds Autoplay and Stop. The server renders their `disabled` state from the busy state of the Game, and no script writes it. Send belongs to `#command-form` and Autoplay belongs to `#autoplay-form` through the `form` attribute, so each submits the form that stays in the shell. Each scenario below requests both parts.
+The action controls are two parts of the screen. `send-control` holds Send, and Stop while a single Job runs. `autoplay-controls` holds Autoplay, and Stop while an Autoplay run holds the Game. The server renders their `disabled` state from the busy state of the Game, and no script writes it. Send belongs to `#command-form` and Autoplay belongs to `#autoplay-form` through the `form` attribute, so each submits the form that stays in the shell. Each scenario below requests both parts.
 
 ```gherkin
 Given a Game with no Job and no failure line
@@ -178,15 +176,18 @@ Then the send answer holds #submit-btn with form "command-form" and the label "S
 And #submit-btn does not carry the disabled attribute
 And the autoplay answer holds #autoplay-btn with form "autoplay-form"
 And #autoplay-btn does not carry the disabled attribute
-And the autoplay answer holds no #stop-btn
+And neither answer holds a #stop-btn
 ```
 
-#### Scenario 39.13: While a Job runs, Send renders disabled as a generating indicator and Autoplay renders disabled
+#### Scenario 39.13: While a Job runs, Send renders disabled as a generating indicator, Stop renders beside it, and Autoplay renders disabled
+
+A single Job can be stopped like an Autoplay run. Its Stop sits beside Send, so the Action input stays on screen and usable while the Job runs.
 
 ```gherkin
 Given a Game whose Job is at the narrator call of a Narration
 When the client requests GET /screen?parts=send-control,autoplay-controls
 Then #submit-btn carries the disabled attribute and the label "Generating…"
+And the send answer holds #stop-btn after #submit-btn, which posts /status/reset-busy
 And #autoplay-btn carries the disabled attribute
 And the autoplay answer holds no #stop-btn
 
@@ -194,6 +195,7 @@ When the Job ends
 And the client requests GET /screen?parts=send-control,autoplay-controls
 Then #submit-btn does not carry the disabled attribute and has the label "Send"
 And #autoplay-btn does not carry the disabled attribute
+And neither answer holds a #stop-btn
 ```
 
 #### Scenario 39.14: A Game with a failure line is not busy, so its action controls render enabled
@@ -202,7 +204,7 @@ And #autoplay-btn does not carry the disabled attribute
 Given a Game with no Job and a failure line
 When the client requests GET /screen?parts=send-control,autoplay-controls
 Then #submit-btn and #autoplay-btn do not carry the disabled attribute
-And the autoplay answer holds no #stop-btn
+And neither answer holds a #stop-btn
 ```
 
 #### Scenario 39.15: With no active Game, the action controls render as for an idle Game
@@ -212,7 +214,7 @@ Given no active Game
 When the client requests GET /screen?parts=send-control,autoplay-controls
 Then the answer is 200
 And #submit-btn and #autoplay-btn do not carry the disabled attribute
-And the autoplay answer holds no #stop-btn
+And neither answer holds a #stop-btn
 ```
 
 #### Scenario 39.16: A status that cannot be read does not fail the action controls
@@ -254,10 +256,10 @@ Then #submit-btn does not carry the disabled attribute and has the label "Send"
 The story memory line is no entry of the story log. It names no Message, and the server renders it from the busy state of the Game.
 
 ```gherkin
-Given a Game whose Job is at a story memory writer call before its narrator call
+Given a Game whose Job of the Action "look" is at a story memory writer call before its narrator call
 When the client requests GET /screen?parts=story-log
 Then the story log ends with .story-memory-line, which says "Writing the story memory…"
-And the entry above it is the Input of the Job
+And the row above it is the pending row #pending-turn, which shows "look"
 
 When the client stops the Job
 And the client requests GET /screen?parts=story-log
@@ -267,3 +269,53 @@ Given a Game whose Job is at its narrator call
 When the client requests GET /screen?parts=story-log
 Then the story log holds no .story-memory-line
 ```
+
+#### Scenario 39.20: While a Job has not saved the text of its generation, the story log ends with its pending row
+
+The pending row is no entry of the story log: it names no Message. The server renders it from the busy state of the Game, which holds it in memory only. The saved Messages replace it whole. Its words are placeholders.
+
+```gherkin
+Given a Game whose Job of the Action "look" is at its narrator call
+When the client requests GET /screen?parts=story-log
+Then the story log ends with #pending-turn, with data-kind "narration", which shows "look"
+And the story log holds no entry of the Action "look"
+
+When the narrator answers and the Job is at its analysis call
+And the client requests GET /screen?parts=story-log
+Then the story log holds no #pending-turn
+And the story log ends with the Input "look" and its Narration
+
+Given a Game whose Job of /impersonate is at its narrator call
+When the client requests GET /screen?parts=story-log
+Then the story log ends with #pending-turn, with data-kind "impersonate", which shows no Action text
+
+When the client POST /status/reset-busy
+And the client requests GET /screen?parts=story-log
+Then the story log holds no #pending-turn
+```
+
+#### Scenario 39.21: A failed narrator call of an Action stores nothing of the turn
+
+The previous scene stays as it was, so its Options stay on the dock and stay valid.
+
+```gherkin
+Given a Game whose dock offers a set of Options
+And a narrator backend that fails
+When the client sends POST /action with command="look"
+And the Job ends
+Then the status display answers with the failure line
+And the story holds no Input "look" and no new Narration
+And the dock renders the same set of Options
+```
+
+#### Scenario 39.22: The narrator prompt of an Action is the prompt of the same Action already saved
+
+The Action travels in memory as the last history row, so the prompt does not depend on the save.
+
+```gherkin
+Given two copies of one Game
+When the client sends POST /action with command="look" to the first copy
+And the second copy holds the Input "look" as a saved Message, and the client sends an empty POST /action to it
+Then the narrator calls of both copies carry the same system prompt and the same user prompt
+```
+

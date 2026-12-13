@@ -10,15 +10,15 @@ use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
-    analysis_report, empty_sqlite_storage, ModelHold, ScriptedModel, TestAppBuilder,
+    active_game_of, analysis_report, empty_sqlite_storage, ModelHold, ScriptedModel, TestAppBuilder,
 };
 
 use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
 use crate::support::http_assertions::{
-    assert_action_controls, assert_story_log_ends_with_message, defined_icons, referenced_icons,
-    story_memory_line_of, ActionControls,
+    assert_action_controls, defined_icons, pending_turn_of, referenced_icons, story_memory_line_of,
+    ActionControls, StopShown,
 };
-use crate::support::http_fixtures::{seed_offered_set, story_of};
+use crate::support::http_fixtures::{append_typed_input, seed_offered_set, story_of};
 use crate::support::http_requests::{
     fetch_status_label, fetch_body, fetch_busy_status, fetch_part, post_action, post_empty,
     response_body, wait_for_jobs, wait_settled,
@@ -302,7 +302,7 @@ async fn stop_dock_read_fails() {
     );
     let stop_body = response_body(stop).await;
     assert!(
-        stop_body.contains("The Autoplay run was not stopped."),
+        stop_body.contains("The Generation was not stopped."),
         "the first line of the answer is the sentence of the stop, got: {stop_body}"
     );
     assert_eq!(
@@ -399,7 +399,7 @@ async fn test_the_action_controls_render_send_and_autoplay_enabled_while_the_gam
 
     let controls = fetch_action_controls(&app).await;
 
-    assert_action_controls(&controls, false, false, false, "idle");
+    assert_action_controls(&controls, false, false, StopShown::Nowhere, "idle");
     assert!(
         controls.send.contains("Send") && !controls.send.contains("Generating"),
         "an idle Game labels the primary button Send: {}",
@@ -424,7 +424,7 @@ async fn test_while_a_job_runs_send_renders_as_a_generating_indicator_and_autopl
 
     let during = fetch_action_controls(&app).await;
 
-    assert_action_controls(&during, true, true, false, "a Job runs");
+    assert_action_controls(&during, true, true, StopShown::BesideSend, "a Job runs");
     assert!(
         during.send.contains("Generating…"),
         "the primary button is the generating indicator: {}",
@@ -437,7 +437,7 @@ async fn test_while_a_job_runs_send_renders_as_a_generating_indicator_and_autopl
         "the released Job should complete"
     );
     let after = fetch_action_controls(&app).await;
-    assert_action_controls(&after, false, false, false, "the Job ended");
+    assert_action_controls(&after, false, false, StopShown::Nowhere, "the Job ended");
     assert!(
         after.send.contains("Send") && !after.send.contains("Generating"),
         "the primary button is labelled Send again: {}",
@@ -465,7 +465,13 @@ async fn test_a_game_with_a_failure_line_is_not_busy_so_its_action_controls_rend
 
     let controls = fetch_action_controls(&app).await;
 
-    assert_action_controls(&controls, false, false, false, "a failure line");
+    assert_action_controls(
+        &controls,
+        false,
+        false,
+        StopShown::Nowhere,
+        "a failure line",
+    );
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 39.15
@@ -478,7 +484,13 @@ async fn test_with_no_active_game_the_action_controls_render_as_for_an_idle_game
 
     let controls = fetch_action_controls(&app).await;
 
-    assert_action_controls(&controls, false, false, false, "no active Game");
+    assert_action_controls(
+        &controls,
+        false,
+        false,
+        StopShown::Nowhere,
+        "no active Game",
+    );
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 39.16
@@ -495,7 +507,13 @@ async fn test_a_status_that_cannot_be_read_does_not_fail_the_action_controls() {
 
     let controls = fetch_action_controls(&app).await;
 
-    assert_action_controls(&controls, false, false, false, "an unreadable Game");
+    assert_action_controls(
+        &controls,
+        false,
+        false,
+        StopShown::Nowhere,
+        "an unreadable Game",
+    );
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 39.17
@@ -573,7 +591,13 @@ async fn test_while_the_writer_before_the_narrator_call_runs_send_renders_genera
 
     let during = fetch_action_controls(&held.app).await;
 
-    assert_action_controls(&during, true, true, false, "a writer call runs");
+    assert_action_controls(
+        &during,
+        true,
+        true,
+        StopShown::BesideSend,
+        "a writer call runs",
+    );
     assert!(
         during.send.contains("Generating…"),
         "Send reads Generating… while the Narration is still to come: {}",
@@ -587,7 +611,13 @@ async fn test_while_the_writer_before_the_narrator_call_runs_send_renders_genera
 
     held.stop().await;
     let after = fetch_action_controls(&held.app).await;
-    assert_action_controls(&after, false, false, false, "the Job was stopped");
+    assert_action_controls(
+        &after,
+        false,
+        false,
+        StopShown::Nowhere,
+        "the Job was stopped",
+    );
     assert!(
         after.send.contains("Send") && !after.send.contains("Generating…"),
         "Send is labelled Send again: {}",
@@ -607,19 +637,11 @@ async fn test_while_a_story_memory_writer_call_runs_the_story_log_ends_with_the_
         Some(STORY_MEMORY_LINE),
         "the story log ends with the story memory line: {log}"
     );
-    let input = story_of(&held.state)
-        .into_iter()
-        .rfind(|message| message.message_type == MessageType::Input)
-        .expect("the Job saved its Input");
+    let pending = pending_turn_of(&log).expect("the line follows the pending row of the Job");
     assert_eq!(
-        input.text(),
-        "look",
-        "the Input of the Job is the newest Message"
-    );
-    assert_story_log_ends_with_message(
-        &log,
-        input.id,
-        "the entry above the line is the Input of the Job",
+        pending.text.as_deref(),
+        Some("look"),
+        "the pending row above the line shows the Action of the Job: {log}"
     );
 
     held.stop().await;
@@ -653,5 +675,188 @@ async fn test_while_a_story_memory_writer_call_runs_the_story_log_ends_with_the_
     assert!(
         wait_settled(&state, 1000).await,
         "the released Job should complete"
+    );
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.20
+#[tokio::test]
+async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pending_row() {
+    let model = Arc::new(ScriptedModel::new().turn("You look around."));
+    let narrator = model.hold(Role::Narrator);
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model))
+        .build_with_state();
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        narrator.wait_started(1000),
+        "the Job reaches its narrator call"
+    );
+
+    let log = fetch_part(&app, "story-log").await;
+    let pending = pending_turn_of(&log).expect("the story log ends with the pending row");
+    assert_eq!(pending.kind, "narration", "the row names its kind: {log}");
+    assert_eq!(
+        pending.text.as_deref(),
+        Some("look"),
+        "the row shows the Action: {log}"
+    );
+    assert!(
+        story_of(&state)
+            .iter()
+            .all(|message| message.message_type != MessageType::Input),
+        "the story holds no Input of the Action while it is pending"
+    );
+
+    let analysis = model.hold(Role::Quantifier);
+    narrator.release();
+    assert!(
+        analysis.wait_started(1000),
+        "the Job reaches its analysis call"
+    );
+    let log = fetch_part(&app, "story-log").await;
+    assert_eq!(
+        pending_turn_of(&log),
+        None,
+        "the saved Messages replace the pending row: {log}"
+    );
+    assert!(
+        !log.contains("pending-turn"),
+        "no pending row anywhere: {log}"
+    );
+    let texts: Vec<String> = story_of(&state)
+        .iter()
+        .rev()
+        .take(2)
+        .map(|message| message.text().to_string())
+        .collect();
+    assert_eq!(
+        texts,
+        vec!["You look around.".to_string(), "look".to_string()],
+        "the story ends with the Input and its Narration"
+    );
+    analysis.release();
+    assert!(wait_settled(&state, 2000).await, "the Job settles");
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.20
+#[tokio::test]
+async fn test_a_stopped_impersonate_job_drops_its_pending_row() {
+    let model = Arc::new(ScriptedModel::new().narration("I look around."));
+    let narrator = model.hold(Role::Narrator);
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model))
+        .build_with_state();
+    assert!(
+        post_action(&app, "/impersonate")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        narrator.wait_started(1000),
+        "the Job reaches its narrator call"
+    );
+
+    let log = fetch_part(&app, "story-log").await;
+    let pending = pending_turn_of(&log).expect("the story log ends with the pending row");
+    assert_eq!(pending.kind, "impersonate", "the row names its kind: {log}");
+    assert_eq!(
+        pending.text, None,
+        "an Impersonate turn shows no Action: {log}"
+    );
+
+    let stop = post_empty(&app, "/status/reset-busy").await;
+    assert_eq!(response_body(stop).await, "reset", "the stop answers reset");
+    let log = fetch_part(&app, "story-log").await;
+    assert!(
+        !log.contains("pending-turn"),
+        "the stop drops the pending row: {log}"
+    );
+    narrator.release();
+    assert!(wait_for_jobs(&state, 2000).await, "the stopped Job ends");
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.21
+#[tokio::test]
+async fn test_a_failed_narrator_call_of_an_action_stores_nothing_of_the_turn() {
+    let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model))
+        .build_with_state();
+    seed_offered_set(&state, &["Ask the bartender"]);
+    let story_before = story_of(&state);
+    let dock_before = fetch_part(&app, "options-dock").await;
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await, "the failing Job ends");
+
+    assert!(
+        fetch_busy_status(&app)
+            .await
+            .contains("status-error-popover"),
+        "the failed Job leaves a failure line"
+    );
+    assert_eq!(
+        story_of(&state),
+        story_before,
+        "the failed turn stores no Input and no Narration"
+    );
+    assert_eq!(
+        fetch_part(&app, "options-dock").await,
+        dock_before,
+        "the previous scene keeps its Options"
+    );
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.22
+#[tokio::test]
+async fn test_the_narrator_prompt_of_an_action_is_the_prompt_of_the_same_action_saved() {
+    let pending_model = Arc::new(ScriptedModel::new().turn("You look around."));
+    let (pending_app, pending_state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&pending_model))
+        .build_with_state();
+    assert!(
+        post_action(&pending_app, "look")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        wait_settled(&pending_state, 2000).await,
+        "the Action settles"
+    );
+
+    let saved_model = Arc::new(ScriptedModel::new().turn("You look around."));
+    let (saved_app, saved_state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&saved_model))
+        .build_with_state();
+    append_typed_input(
+        &saved_state.job_deps.storage,
+        active_game_of(&saved_state),
+        "look",
+    );
+    assert!(post_action(&saved_app, "").await.status().is_success());
+    assert!(
+        wait_settled(&saved_state, 2000).await,
+        "the Continue settles"
+    );
+
+    let narrator_call = |model: &ScriptedModel| {
+        model
+            .calls()
+            .into_iter()
+            .find(|call| call.role == Role::Narrator)
+            .expect("the Job made a narrator call")
+    };
+    let pending = narrator_call(&pending_model);
+    let saved = narrator_call(&saved_model);
+    assert_eq!(
+        pending.system_prompt(),
+        saved.system_prompt(),
+        "the system prompt does not depend on the save of the Action"
+    );
+    assert_eq!(
+        pending.parts, saved.parts,
+        "every prompt part is the one a saved Action gives"
     );
 }

@@ -56,11 +56,17 @@ The Game tab has six parts of the screen. They are the story log, the visual sid
 
 The action area is in one of five states: **Idle**, **Checking**, **Generating**, **Autoplay**, and **Preview**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and writes nothing into it.
 
-The send control holds Send. The autoplay controls hold Autoplay and Stop. While an Autoplay run holds the Game, the action area is in the Autoplay state. Stop then shows in place of the Action input, Send and the Autoplay form.
+The send control holds Send, and Stop while a single Job runs. Send reads "Continue" while the Action input is empty, since an empty Send narrates on from the story, and "Send" once the input holds text. A stylesheet rule on the empty input picks the word, so no script writes the label. During a single Job the Action input stays usable.
+
+The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state (`data-state="autoplay"`), and Stop shows in place of the Action input, Send and the Autoplay form.
+
+The engine saves a typed Action with its Narration, so a Job that fails or stops before that save stores nothing. The action area then puts the Action back into the Action input, unless the player typed new text during the Job. It knows the Job is over when the screen shows no Job and no pending row. It gives the Action back only when the status display shows a failure line or the engine accepted the Stop of this page. The story log must also have gained no entry since the send.
 
 While an Autoplay run holds the Game, the Game is view-only. The controls that change the story and the Game's settings are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
 
-During a story memory write, the status display names its step, and the story memory line shows under the newest story-log entry.
+While a running Job has not saved its text, the pending row `#pending-turn` shows after the newest story-log entry. The server renders it from the busy state, with the typed Action and a neutral placeholder, and the saved Messages replace it whole.
+
+During a story memory write, the status display names its step. The story memory line shows under the newest story-log entry, after the pending row.
 
 ## The Screen
 

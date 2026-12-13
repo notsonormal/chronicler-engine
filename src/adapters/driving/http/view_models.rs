@@ -9,6 +9,8 @@ use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
 };
+use crate::application::generation::gate::PendingTurn;
+use crate::domain::model::agent::Kind;
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::adapters::driven::text_check::CheckResult;
@@ -137,6 +139,8 @@ pub struct StoryRowView {
     pub prev_swipe_index: Option<usize>,
     pub next_swipe_index: Option<usize>,
     pub show_retrigger: bool,
+    /// The last entry shows its Swipe controls and its Retry only when the model wrote it.
+    pub has_retry: bool,
 }
 
 impl From<&StoryWindowEntry> for StoryRowView {
@@ -171,7 +175,33 @@ impl From<&StoryWindowEntry> for StoryRowView {
                 None
             },
             show_retrigger: false,
+            has_retry: entry.message_type != MessageType::System && entry.kind.has_retry(),
         }
+    }
+}
+
+/// The last row of the story log while a running Job has not saved the text of its
+/// generation. The saved Messages replace it whole. Its words are placeholders.
+#[derive(Debug, Clone)]
+pub struct PendingTurnView {
+    pub kind: &'static str,
+    /// The typed Action of the turn, which the player sent and the story does not hold yet.
+    pub text: Option<String>,
+    pub placeholder: &'static str,
+}
+
+impl PendingTurnView {
+    pub fn of(turn: &PendingTurn) -> Option<Self> {
+        let (kind, placeholder) = match turn.kind? {
+            Kind::Narration => ("narration", "The narrator is writing…"),
+            Kind::Impersonate => ("impersonate", "The narrator is writing your next Action…"),
+            Kind::Event => ("event", "The narrator is writing the event…"),
+        };
+        Some(Self {
+            kind,
+            text: turn.text.clone(),
+            placeholder,
+        })
     }
 }
 

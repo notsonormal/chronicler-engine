@@ -566,8 +566,8 @@ async fn test_save_failure_clamps_with_the_save_line_and_saves_no_narration() {
         hold.wait_started(1000),
         "the held narration call should reach the model"
     );
-    // The Input is saved before the call, so the refused write is the Swipe of
-    // the Narration.
+    // The Input and its Narration are saved in one transaction after the call, and the
+    // refused write is the Swipe of the Narration.
     failures.set_write(
         TxWrite::InsertSwipe,
         TestOverride::internal("the swipe write failed"),
@@ -611,8 +611,8 @@ async fn test_save_failure_clamps_with_the_save_line_and_saves_no_narration() {
         .filter(|message| message.message_type == MessageType::Input)
         .count();
     assert_eq!(
-        inputs, 1,
-        "the Input saved before the failure stays in the story"
+        inputs, 0,
+        "the refused save rolled back the Input with its Narration"
     );
 }
 
@@ -1138,8 +1138,8 @@ async fn test_a_failure_line_that_cannot_be_saved_leaves_the_game_idle_with_no_f
             .iter()
             .filter(|message| message.message_type == MessageType::Input)
             .count(),
-        1,
-        "the Input saved before the failure stays in the story"
+        0,
+        "a failed narrator call saves no Input of the Action"
     );
     assert_eq!(
         messages

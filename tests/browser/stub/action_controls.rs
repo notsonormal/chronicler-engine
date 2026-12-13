@@ -120,7 +120,7 @@ async fn read_controls(page: &playwright_rs::Page) -> (bool, bool, String, Strin
             const send = document.getElementById('submit-btn');
             const input = document.getElementById('command-input');
             const area = document.getElementById('action-area');
-            return [send.disabled, input.disabled, send.textContent.trim(), area.dataset.state || ''];
+            return [send.disabled, input.disabled, send.innerText.trim(), area.dataset.state || ''];
         })()"#,
         None,
     )

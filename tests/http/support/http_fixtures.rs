@@ -306,6 +306,23 @@ pub fn append_narrations(
         .expect("the seeded story should persist");
 }
 
+/// A typed Input saved as the Job's text save would save it, with no Narration after it.
+pub fn append_typed_input(storage: &Storage, game: GameId, text: &str) {
+    let tail = storage
+        .stories()
+        .tail(game)
+        .expect("the story reads back")
+        .expect("a Game holds its story");
+    let state = tail.current_state().cloned().expect("a current state");
+    let swipe = Swipe::new(text, Maker::Player, state);
+    let message = Message::new(MessageType::Input, MessageKind::TypedInput, swipe);
+    storage
+        .transaction(game, tx_token(), |tx| {
+            tx.insert_message_with_swipes(&message)
+        })
+        .expect("the seeded Input should persist");
+}
+
 /// Presents a broken record that no client request writes.
 pub fn corrupt_start_state(storage: &Storage, game: GameId, edit: impl FnOnce(&mut SwipeState)) {
     let tail = storage

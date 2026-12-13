@@ -23,8 +23,8 @@ use crate::support::http_fixtures::{
     break_start_room, create_game_in, room_header_of, story_of, two_scenario_data,
 };
 use crate::support::http_requests::{
-    fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, post_empty,
-    post_form, wait_settled, post_on_last_message, response_body,
+    fetch_status_label, fetch_part, assert_answers_nothing, fetch_busy_status, post_action,
+    post_empty, post_form, wait_settled, post_on_last_message, response_body,
 };
 
 fn story_log_counts(state: &AppState) -> (usize, usize) {
@@ -1356,16 +1356,10 @@ async fn test_retry_of_a_bare_impersonate_runs_http() {
 
 // [docs/specs/swipe_new.md] SCENARIO: 22.2
 #[tokio::test]
-async fn test_retry_typed_input_generates_input_swipe_http() {
-    // A Retry of a typed Input only narrates, so the script holds no analysis for it.
-    let data = TestDataBuilder::default_test().build();
-    let model = ScriptedModel::new()
-        .narration("You walk forward.")
-        .after_narration(analysis_report(&[], None))
-        .narration("I sprint forward.");
+async fn test_a_typed_input_has_no_retry_http() {
+    let model = Arc::new(ScriptedModel::new().turn("You walk forward."));
     let (app, state) = TestAppBuilder::default_test()
-        .data(data)
-        .model(Arc::new(model))
+        .model(Arc::clone(&model))
         .build_with_state();
 
     assert!(
@@ -1380,49 +1374,34 @@ async fn test_retry_typed_input_generates_input_swipe_http() {
     );
     let resp = post_on_last_message(&app, "/history/delete").await;
     assert_eq!(resp.status(), StatusCode::OK, "the delete should accept");
-    let room_before = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
-
-    let swipes_before = newest_swipes(&state, MessageType::Input);
+    let story_before = story_of(&state);
+    let log = fetch_part(&app, "story-log").await;
+    assert!(
+        !log.contains("swipe-controls"),
+        "a typed Input as the last entry shows no Swipe controls and no Retry: {log}"
+    );
 
     let resp = post_on_last_message(&app, "/swipe/new").await;
-    assert_eq!(resp.status(), StatusCode::OK);
-    assert!(wait_settled(&state, 2000).await, "retry should complete");
 
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body = response_body(resp).await;
+    assert!(
+        body.contains("The Retry was not started: Only a Message that the model wrote has a Retry"),
+        "the refusal speaks in the words of a Retry, got: {body}"
+    );
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the refused Retry leaves the Game idle"
+    );
+    assert_eq!(
+        story_of(&state),
+        story_before,
+        "the refused Retry changes no Message"
+    );
     assert_eq!(
         fetch_status_label(&app).await,
         "Ready",
-        "retry should finish in the Idle state"
-    );
-
-    let messages = story_of(&state);
-    let inputs: Vec<_> = messages
-        .into_iter()
-        .filter(|m| m.message_type == MessageType::Input)
-        .collect();
-    assert_eq!(inputs.len(), 1, "exactly one Input message");
-    let input = &inputs[0];
-    assert_eq!(
-        input.swipes.len(),
-        swipes_before + 1,
-        "retry appended a swipe to the Input"
-    );
-    assert_eq!(
-        input.text(),
-        "I sprint forward.",
-        "active swipe is the retried Input"
-    );
-    let room_after = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
-    assert_eq!(
-        room_before, room_after,
-        "the player has not moved: the quantifier did not re-run"
+        "the refused Retry leaves the Game Ready"
     );
 }
 

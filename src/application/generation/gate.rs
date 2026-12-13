@@ -11,12 +11,11 @@ use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
 use crate::domain::model::agent::Kind;
 use crate::domain::model::generation::{
-    GenerationOrder, JobPlan, JobRequest, NewSwipe, PlanError, Place, StoryEnd,
+    GenerationOrder, JobPlan, JobRequest, NewSwipe, PendingInput, PlanError, Place, StoryEnd,
 };
-use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
+use crate::domain::model::message::{Message, Swipe, SwipeAt};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
-use crate::domain::model::state::message_types::{MessageKind, MessageType};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
 use crate::error::EngineError;
@@ -98,7 +97,7 @@ impl SavedText {
 
 struct JobEntry {
     id: u64,
-    step: Step,
+    turn: PendingTurn,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -150,10 +149,10 @@ impl Holder {
 
     fn busy(&self) -> Busy {
         match self {
-            Self::Job(entry) => Busy::Job(entry.step.clone()),
+            Self::Job(entry) => Busy::Job(entry.turn.clone()),
             Self::Autoplay { progress, job, .. } => Busy::Autoplay {
                 progress: *progress,
-                step: job.as_ref().map(|entry| entry.step.clone()),
+                turn: job.as_ref().map(|entry| entry.turn.clone()),
             },
         }
     }
@@ -225,24 +224,56 @@ impl TxOpener {
     }
 }
 
+/// What a running Job is doing, held in memory only: the registry drops it with the Job
+/// entry, so a stop or the end of the Job clears it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingTurn {
+    pub step: Step,
+    /// The generation whose text the Job has not saved yet. `None` once the text save
+    /// landed, and during the Options run.
+    pub kind: Option<Kind>,
+    /// The typed Action of that generation: the one text known before the model answers.
+    pub text: Option<String>,
+}
+
+impl PendingTurn {
+    fn of_plan(plan: &JobPlan) -> Self {
+        Self {
+            step: plan.first_step(),
+            kind: plan.first.as_ref().map(GenerationOrder::kind),
+            text: plan.input.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Busy {
     /// One Job holds the Game; it ends when the Job does.
-    Job(Step),
-    /// An Autoplay run holds the Game. `step` is the step of the run's Job, and
-    /// `None` between two Jobs of the run.
+    Job(PendingTurn),
+    /// An Autoplay run holds the Game. `turn` is the turn of the run's Job, and `None`
+    /// between two Jobs of the run.
     Autoplay {
         progress: AutoplayProgress,
-        step: Option<Step>,
+        turn: Option<PendingTurn>,
     },
 }
 
 impl Busy {
-    pub fn step(&self) -> Option<&Step> {
+    pub fn turn(&self) -> Option<&PendingTurn> {
         match self {
-            Self::Job(step) => Some(step),
-            Self::Autoplay { step, .. } => step.as_ref(),
+            Self::Job(turn) => Some(turn),
+            Self::Autoplay { turn, .. } => turn.as_ref(),
         }
+    }
+
+    pub fn step(&self) -> Option<&Step> {
+        self.turn().map(|turn| &turn.step)
+    }
+
+    /// The turn whose generation has not saved its text yet: the story log shows it as
+    /// its last row until the text lands.
+    pub fn pending_turn(&self) -> Option<&PendingTurn> {
+        self.turn().filter(|turn| turn.kind.is_some())
     }
 
     pub fn is_autoplay(&self) -> bool {
@@ -344,8 +375,8 @@ impl GameWriter {
             Self::require_idle(holders, game)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let (plan, step) = self.plan_and_start(opener, game, story, &request)?;
-            holders.insert(game, Holder::Job(JobEntry { id: job_id, step }));
+            let (plan, turn) = self.plan_and_start(opener, game, story, &request)?;
+            holders.insert(game, Holder::Job(JobEntry { id: job_id, turn }));
             Ok(self.accepted(game, job_id, plan))
         })
     }
@@ -397,7 +428,7 @@ impl GameWriter {
             }
             Decision::Next(progress, request) => (progress, request),
         };
-        let (plan, step) = match self.plan_and_start(opener, game, story, &request) {
+        let (plan, turn) = match self.plan_and_start(opener, game, story, &request) {
             Ok(started) => started,
             Err(not_accepted) => return AutoplayAccept::NotAccepted(not_accepted),
         };
@@ -406,7 +437,7 @@ impl GameWriter {
             Holder::Autoplay {
                 run,
                 progress,
-                job: Some(JobEntry { id: job_id, step }),
+                job: Some(JobEntry { id: job_id, turn }),
             },
         );
         AutoplayAccept::Accepted(self.accepted(game, job_id, plan), progress)
@@ -420,16 +451,16 @@ impl GameWriter {
         game: GameId,
         story: StoryEnd,
         request: &JobRequest,
-    ) -> Result<(JobPlan, Step), NotAccepted> {
+    ) -> Result<(JobPlan, PendingTurn), NotAccepted> {
         let plan = JobPlan::for_request(request, story).map_err(|plan_error| match plan_error {
             PlanError::BadRequest(line) => NotAccepted::BadRequest(line),
             PlanError::Missing(record) => self.missing(game, record, opener),
             PlanError::LastMessageChanged => NotAccepted::LastMessageChanged,
         })?;
         self.require_records(game, &plan, opener)?;
-        let step = plan.first_step();
+        let turn = PendingTurn::of_plan(&plan);
         self.accept_in_tx(game, opener)?;
-        Ok((plan, step))
+        Ok((plan, turn))
     }
 
     fn accepted(&self, game: GameId, job_id: u64, plan: JobPlan) -> AcceptedJob {
@@ -768,53 +799,39 @@ impl JobWriter {
             .map_err(|error| GenerationFailure::save_failed(&error).into())
     }
 
-    pub fn save_input(&self, text: &str, start: &SwipeState) -> Result<SwipeAt, JobFailure> {
-        self.hold(|_entry, opener| {
-            let swipe = Swipe::new(text, Maker::Player, start.clone());
-            let message = Message::new(MessageType::Input, MessageKind::TypedInput, swipe.clone());
-
-            Self::in_tx(opener, self.game, |tx| {
-                let message_id = tx.insert_message(&message)?;
-                let at = SwipeAt {
-                    message: message_id,
-                    swipe: 0,
-                };
-                tx.insert_swipe(at, &swipe)?;
-                Ok(at)
-            })
-        })
-    }
-
+    /// The typed Action of the generation lands in the transaction of its text, so the
+    /// story never holds an Action without its Narration. The hold ends the pending turn
+    /// with the save, so the story log shows the saved Messages in its place.
     pub fn save_text(
         &self,
         order: &GenerationOrder,
         text: String,
         start: &SwipeState,
         tail: &Tail,
+        input: Option<&PendingInput>,
         memory_entries: &[MemoryEntry],
     ) -> Result<SavedText, JobFailure> {
-        self.hold(|_entry, opener| {
+        self.hold(|entry, opener| {
             let empties_the_dock = order.kind().saves_a_narration();
             let NewSwipe {
                 message_type,
                 kind,
                 swipe,
             } = order.write(text, start);
+            let new = NewText {
+                swipe: &swipe,
+                memory_entries,
+                empties_the_dock,
+            };
             let at = match order.place {
                 Place::NewMessage => {
                     let message = Message::new(message_type, kind, swipe.clone());
-                    self.write_new_message(
-                        &message,
-                        &swipe,
-                        memory_entries,
-                        empties_the_dock,
-                        opener,
-                    )?
+                    self.write_new_message(input, &message, &new, opener)?
                 }
-                Place::NewSwipeOnLast => {
-                    self.write_new_swipe(tail, &swipe, memory_entries, empties_the_dock, opener)?
-                }
+                Place::NewSwipeOnLast => self.write_new_swipe(tail, &new, opener)?,
             };
+            entry.turn.kind = None;
+            entry.turn.text = None;
             Ok(SavedText { at })
         })
     }
@@ -865,26 +882,46 @@ impl JobWriter {
 
     pub fn step(&self, step: Step) -> Result<(), JobFailure> {
         self.hold(|entry, _opener| {
-            entry.step = step;
+            entry.turn.step = step;
+            Ok(())
+        })
+    }
+
+    /// A generation of a Job starts: the story log shows it as pending until its text
+    /// save.
+    pub fn start_generation(&self, kind: Kind, input: Option<&str>) -> Result<(), JobFailure> {
+        self.hold(|entry, _opener| {
+            entry.turn = PendingTurn {
+                step: kind.step(),
+                kind: Some(kind),
+                text: input.map(str::to_string),
+            };
             Ok(())
         })
     }
 
     fn write_new_message(
         &self,
+        input: Option<&PendingInput>,
         message: &Message,
-        swipe: &Swipe,
-        memory_entries: &[MemoryEntry],
-        empties_the_dock: bool,
+        new: &NewText<'_>,
         opener: &TxOpener,
     ) -> Result<SwipeAt, JobFailure> {
         Self::in_tx(opener, self.game, |tx| {
+            if let Some(input) = input {
+                let input_id = tx.insert_message(&input.message())?;
+                let input_at = SwipeAt {
+                    message: input_id,
+                    swipe: 0,
+                };
+                tx.insert_swipe(input_at, input.swipe())?;
+            }
             let message_id = tx.insert_message(message)?;
             let at = SwipeAt {
                 message: message_id,
                 swipe: 0,
             };
-            Self::write_swipe(tx, at, swipe, memory_entries, empties_the_dock)?;
+            Self::write_swipe(tx, at, new)?;
             Ok(at)
         })
     }
@@ -892,9 +929,7 @@ impl JobWriter {
     fn write_new_swipe(
         &self,
         tail: &Tail,
-        swipe: &Swipe,
-        memory_entries: &[MemoryEntry],
-        empties_the_dock: bool,
+        new: &NewText<'_>,
         opener: &TxOpener,
     ) -> Result<SwipeAt, JobFailure> {
         let at = SwipeAt {
@@ -902,7 +937,7 @@ impl JobWriter {
             swipe: tail.last.swipes.len(),
         };
         Self::in_tx(opener, self.game, |tx| {
-            Self::write_swipe(tx, at, swipe, memory_entries, empties_the_dock)?;
+            Self::write_swipe(tx, at, new)?;
             tx.set_active_swipe(at)
         })?;
         Ok(at)
@@ -910,22 +945,22 @@ impl JobWriter {
 
     /// The memory entries of the writer before the narrator call land in the unit of
     /// their Swipe, so a failed text save loses both.
-    fn write_swipe(
-        tx: &mut Tx<'_>,
-        at: SwipeAt,
-        swipe: &Swipe,
-        memory_entries: &[MemoryEntry],
-        empties_the_dock: bool,
-    ) -> Result<(), EngineError> {
-        tx.insert_swipe(at, swipe)?;
-        if !memory_entries.is_empty() {
-            tx.insert_memory_entries(at, memory_entries)?;
+    fn write_swipe(tx: &mut Tx<'_>, at: SwipeAt, new: &NewText<'_>) -> Result<(), EngineError> {
+        tx.insert_swipe(at, new.swipe)?;
+        if !new.memory_entries.is_empty() {
+            tx.insert_memory_entries(at, new.memory_entries)?;
         }
-        if empties_the_dock {
+        if new.empties_the_dock {
             tx.put_dock(&DockRecord::default())?;
         }
         Ok(())
     }
+}
+
+struct NewText<'a> {
+    swipe: &'a Swipe,
+    memory_entries: &'a [MemoryEntry],
+    empties_the_dock: bool,
 }
 
 impl Drop for JobWriter {

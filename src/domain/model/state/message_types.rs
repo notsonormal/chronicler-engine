@@ -26,6 +26,13 @@ pub enum MessageKind {
     EventNarration(EventRecord),
 }
 
+impl MessageKind {
+    /// Only a Message that the model wrote has a Retry: the player edits a typed Input.
+    pub fn has_retry(&self) -> bool {
+        !matches!(self, Self::TypedInput)
+    }
+}
+
 /// The one story entry. It takes no Swipe state: every field here is a
 /// Message's own text or a header it shows.
 #[derive(Debug, Clone, PartialEq, Serialize)]

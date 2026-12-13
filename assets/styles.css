@@ -439,6 +439,25 @@ body {
     color: var(--color-text-primary);
 }
 
+/* A running Job's turn before its text save. Its look stays with the design of how a
+   generation shows on the Game tab. */
+.pending-turn {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    padding: var(--spacing-sm) 0;
+}
+
+.pending-turn-text {
+    color: var(--color-text-primary);
+}
+
+.pending-turn-placeholder {
+    font-size: var(--font-size-small);
+    font-style: italic;
+    color: var(--color-text-muted);
+}
+
 .story-memory-line {
     display: flex;
     align-items: center;
@@ -760,10 +779,17 @@ body {
     background: var(--color-tint-red);
 }
 
-.action-area:has(#stop-btn) #command-form,
-.action-area:has(#stop-btn) #autoplay-form,
-.action-area:has(#stop-btn) #send-control,
-.action-area:has(#stop-btn) #autoplay-btn {
+/* An Autoplay run hides the Action input; a single Job keeps it usable beside Stop. */
+.action-area[data-state="autoplay"] #command-form,
+.action-area[data-state="autoplay"] #autoplay-form,
+.action-area[data-state="autoplay"] #send-control,
+.action-area[data-state="autoplay"] #autoplay-btn {
+    display: none;
+}
+
+/* An empty Send narrates on from the story, so its label says "Continue". */
+.action-area:has(#command-input:placeholder-shown) #submit-btn .send-label-send,
+.action-area:not(:has(#command-input:placeholder-shown)) #submit-btn .send-label-continue {
     display: none;
 }
 
@@ -779,13 +805,19 @@ body {
 
 #send-control {
     width: var(--action-button-width);
+    gap: var(--spacing-sm);
+}
+
+/* The Stop of a single Job sits beside Send. */
+#send-control:has(#stop-btn) {
+    width: calc(var(--action-button-width) * 2 + var(--spacing-sm));
 }
 
 #autoplay-controls {
     width: var(--autoplay-button-width);
 }
 
-.action-area:has(#stop-btn) #autoplay-controls {
+.action-area[data-state="autoplay"] #autoplay-controls {
     width: var(--action-button-width);
 }
 
@@ -837,10 +869,10 @@ body {
     overflow: hidden;
 }
 
-/* The input is gone while Stop shows, so the status can take the free space and
+/* The input is gone during an Autoplay run, so the status can take the free space and
    hold "Autoplay: cycle 28/100 Generating narration…" on one line. */
-.action-area:has(#stop-btn) #status-display,
-.action-area:has(#stop-btn) #action-status {
+.action-area[data-state="autoplay"] #status-display,
+.action-area[data-state="autoplay"] #action-status {
     flex: 1 1 auto;
     width: auto;
 }
@@ -2025,8 +2057,9 @@ input[type="checkbox"]:focus {
     }
 
     #send-control,
+    #send-control:has(#stop-btn),
     #autoplay-form,
-    .action-area:has(#stop-btn) #autoplay-controls {
+    .action-area[data-state="autoplay"] #autoplay-controls {
         width: 100%;
     }
 

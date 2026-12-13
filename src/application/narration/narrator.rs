@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use crate::application::llm_recorder::LlmCallRecorder;
@@ -11,6 +12,7 @@ use crate::domain::model::agent::Cast;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntries;
@@ -39,7 +41,6 @@ pub struct NarrationValues<'a> {
     pub persona: &'a PersonaCard,
     pub history: &'a [StoryRow],
     pub input: Option<&'a str>,
-    pub tail: &'a Tail,
     pub memory_entries: &'a MemoryEntries,
     pub authors_note: &'a str,
 }
@@ -74,7 +75,6 @@ impl NarrationLoad {
             persona: &self.persona,
             history: &self.history,
             input,
-            tail: &self.tail,
             memory_entries: &self.memory_entries,
             authors_note: &self.authors_note,
         }
@@ -82,6 +82,32 @@ impl NarrationLoad {
 
     pub fn cast(&self) -> Cast {
         Cast::new(&self.persona.sheet.name, &self.all_characters)
+    }
+
+    /// The history of a call that narrates an Input the story does not hold yet: that
+    /// Input is its last row, after every saved Message.
+    pub fn history_with_input(&self, input: Option<&StoryRow>) -> Cow<'_, [StoryRow]> {
+        match input {
+            Some(row) => Cow::Owned([self.history.as_slice(), std::slice::from_ref(row)].concat()),
+            None => Cow::Borrowed(&self.history),
+        }
+    }
+
+    /// An Input that the story does not hold yet is the last entry of its plan: only the
+    /// saved Messages and their sizes go to the writer, so no writer prompt holds it.
+    pub fn saved_leaving_calls(
+        &self,
+        reserved: &ReservedCut,
+        call_tokens: usize,
+    ) -> Vec<LeavingMessages<'_>> {
+        let saved_messages = self.history.len().min(reserved.entry_tokens().len());
+        LeavingMessages::writer_calls(
+            &self.history[..saved_messages],
+            &reserved.entry_tokens()[..saved_messages],
+            reserved.cut(),
+            &self.memory_entries,
+            call_tokens,
+        )
     }
 
     /// The cut reads an Input only through its size, so the stand-in text is filler.
@@ -242,14 +268,13 @@ impl Narrator {
         match generation {
             Generation::Impersonate { .. } => context.with_impersonate(true),
             Generation::Narration { guide } => context.with_guide(guide.clone()),
-            Generation::InputRetry | Generation::Event(_) => context,
+            Generation::Event(_) => context,
         }
     }
 
     fn user_message(generation: &Generation, values: &NarrationValues) -> String {
         match generation {
             Generation::Impersonate { direction } => direction.clone().unwrap_or_default(),
-            Generation::InputRetry => values.tail.last.text().to_string(),
             Generation::Event(record) => {
                 Self::continuation_user_message(values.history, &record.direction)
             }

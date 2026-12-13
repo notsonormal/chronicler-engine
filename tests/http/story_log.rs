@@ -173,11 +173,7 @@ async fn test_delete_of_the_only_message_is_refused_http() {
 #[tokio::test]
 async fn test_delete_input_then_retry_fails_gracefully_http() {
     let (app, state) = TestAppBuilder::default_test()
-        .model(Arc::new(
-            ScriptedModel::new()
-                .turn("You examine the room.")
-                .narration("The room is empty."),
-        ))
+        .model(Arc::new(ScriptedModel::new().turn("You examine the room.")))
         .build_with_state();
 
     let _ = post_action(&app, "examine room").await;
@@ -188,10 +184,10 @@ async fn test_delete_input_then_retry_fails_gracefully_http() {
     assert_eq!(resp.status(), StatusCode::OK);
 
     let resp = post_on_last_message(&app, "/swipe/new").await;
-    assert_ne!(
+    assert_eq!(
         resp.status(),
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "retry after delete should not 500"
+        StatusCode::BAD_REQUEST,
+        "a typed Input has no Retry, so the retry after the delete is refused"
     );
     assert!(
         wait_settled(&state, 1000).await,

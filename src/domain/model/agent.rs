@@ -53,8 +53,6 @@ pub enum Kind {
     Narration,
     /// The narrator writing the player's next Message as the Persona.
     Impersonate,
-    /// The Retry of a typed Input: the player's own message is written again.
-    InputRetry,
     /// A Trigger's continuation narration.
     Event,
 }

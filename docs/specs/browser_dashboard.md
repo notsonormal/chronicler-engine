@@ -38,7 +38,7 @@ When the client confirms the preview, so a generation starts
 Then the primary button is disabled and labelled as a generating indicator
 And the command form is the same node as before
 When the screen loads idle and the status display returns to Ready
-Then the primary button is enabled again with a "Send" label
+Then the primary button is enabled again with the label "Continue", since the send cleared the Action input
 ```
 
 #### Scenario 16.10: A status error after confirming a preview shows in the status display
@@ -583,7 +583,7 @@ Given an Autoplay run holds the Game and Stop shows
 And the engine switched the active Game, and the page has not asked since
 When the client presses Stop
 Then the engine refuses it with 409 and "The active Game changed"
-And #notice says "The active Game changed, so the Autoplay run was not stopped."
+And #notice says "The active Game changed, so the Generation was not stopped."
 ```
 
 #### Scenario 16.59: A Reset for a Game that is no longer active reports in the notice
@@ -902,3 +902,71 @@ When the engine switches the active Game to Game 2 and the page shows Game 2
 And the client activates "Edit before send" of an Option and presses Enter
 Then the request carries the header X-Chronicler-Game with the id of Game 2
 ```
+
+#### Scenario 16.87: A failed turn gives the Action back to the Action input
+
+The engine saves a typed Action with its Narration, so a turn that fails before that save stores nothing (Scenario 39.21).
+
+```gherkin
+Given an idle Game
+When the player sends "look at the door"
+And the Job fails before its text save, so the story log gains no entry
+Then the Action input holds "look at the door"
+And the story log holds no #pending-turn
+```
+
+#### Scenario 16.88: Text typed during the Job stays after a failed turn
+
+```gherkin
+Given the player sent "look at the door" and its Job runs
+And the player typed "open the door" into the Action input
+When the Job fails before its text save
+Then the Action input still holds "open the door"
+```
+
+#### Scenario 16.89: The pending row shows the Action, and the saved Messages replace it
+
+```gherkin
+Given an idle Game
+When the player sends "look at the door"
+Then the last row of #story-log is #pending-turn, with data-kind "narration", which shows "look at the door"
+When the Job saves its text and ends
+Then the story log holds no #pending-turn and shows the saved Message
+And the Action input stays empty
+```
+
+#### Scenario 16.90: A single Job's Stop leaves Ready and gives the Action back
+
+```gherkin
+Given the player sent "look at the door" and its Job runs
+Then #stop-btn shows inside #send-control, beside Send
+And the Action input is visible and enabled, and the action area is in the state "generating"
+When the player presses Stop
+Then the status display answers Ready with no failure line
+And the story log holds no #pending-turn
+And the Action input holds "look at the door"
+And the page shows no #stop-btn
+```
+
+#### Scenario 16.91: A failed /impersonate gives the command back
+
+```gherkin
+Given the player sent "/impersonate"
+Then #pending-turn shows with data-kind "impersonate" and no Action text
+When the Job fails before its text save
+Then the Action input holds "/impersonate"
+```
+
+#### Scenario 16.92: Send reads "Continue" while the Action input is empty
+
+An empty Send narrates on from the story.
+
+```gherkin
+Given an idle Game whose Action input is empty
+Then #submit-btn reads "Continue"
+When the player types "look"
+Then #submit-btn reads "Send"
+When the player empties the input
+Then #submit-btn reads "Continue"
+```
+

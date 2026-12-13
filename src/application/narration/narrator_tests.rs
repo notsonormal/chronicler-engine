@@ -10,15 +10,12 @@ use crate::domain::model::game::GameId;
 use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
 use crate::domain::model::map::MapDef;
-use crate::domain::model::message::{Maker, Message, Swipe};
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, DEFAULT_MAX_HISTORY_TOKENS};
-use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
-use crate::domain::model::state::swipe_state::SwipeState;
+use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
-use crate::domain::model::tail::Tail;
 use crate::domain::model::world::WorldCard;
 use crate::test_support::fixtures::{
     default_story_row, prompt_block, TestMap, TestCharacter, TestPersona, TestWorld,
@@ -51,7 +48,6 @@ struct Fixture {
     characters: Vec<CharacterCard>,
     present: Vec<CharacterCard>,
     history: Vec<StoryRow>,
-    tail: Tail,
 }
 
 impl Fixture {
@@ -72,19 +68,6 @@ impl Fixture {
                 timestamp: chrono::Utc::now(),
                 ..default_story_row(MessageType::Narration)
             }],
-            tail: Tail {
-                last: Message::new(
-                    MessageType::Input,
-                    MessageKind::TypedInput,
-                    Swipe::new(
-                        TYPED_INPUT,
-                        Maker::Player,
-                        SwipeState::starting(None, &Default::default(), "room_1"),
-                    ),
-                ),
-                state_before_last: None,
-                count: 1,
-            },
         }
     }
 
@@ -124,7 +107,6 @@ impl Fixture {
                 persona: &self.persona,
                 history,
                 input,
-                tail: &self.tail,
                 memory_entries: MemoryEntries::none(),
                 authors_note: "",
             },
@@ -231,8 +213,6 @@ fn test_each_generation_makes_its_user_message_and_flags() {
             None,
             false,
         ),
-        // The Retry of a typed Input repeats the Input the tail ends with.
-        (Generation::InputRetry, None, TYPED_INPUT, None, true),
         (
             Generation::Event(event_record()),
             None,

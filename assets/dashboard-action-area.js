@@ -26,6 +26,50 @@ function endPending() {
   sendPending = false;
   renderActionStatus();
   syncActionState();
+  giveBackAnUnsavedAction();
+}
+
+// The Action of the last accepted send, with the last entry of the story log at the
+// send. The engine saves a typed Action with its Narration, so a Job that fails or
+// stops before that save stores nothing, and the Action goes back into the input.
+let unsavedAction = null;
+let stopAccepted = false;
+
+function lastStoryEntryId() {
+  const log = document.getElementById("story-log");
+  if (!log) return null;
+  const entries = log.querySelectorAll(".log-entry");
+  return entries.length === 0 ? null : entries[entries.length - 1].dataset.id;
+}
+
+function rememberUnsavedAction(text) {
+  unsavedAction = { text: text, lastEntryId: lastStoryEntryId() };
+  stopAccepted = false;
+}
+
+function onStopAfterRequest(event) {
+  if (requestAnswer(event).outcome === "done") stopAccepted = true;
+}
+
+// The Job is over once the screen shows no Job and no pending row. Only a failure or a
+// stop gives the Action back, and only when the story gained no entry: a stop after the
+// text save keeps the saved Action, and `/options` saves no Message when it succeeds.
+// New text that the player typed during the Job stays.
+function giveBackAnUnsavedAction() {
+  if (!unsavedAction || sendPending || statusIsGenerating() || statusIsAutoplay()) return;
+  if (!document.getElementById("story-log") || document.getElementById("pending-turn")) {
+    return;
+  }
+  const action = unsavedAction;
+  const stopped = stopAccepted;
+  unsavedAction = null;
+  stopAccepted = false;
+  if (!stopped && !statusShows("failed")) return;
+  if (lastStoryEntryId() !== action.lastEntryId) return;
+  const input = commandInput();
+  if (!input || input.value !== "") return;
+  input.value = action.text;
+  syncCommandDraft();
 }
 
 function endPendingWhenScreenShows(stamp) {
@@ -202,6 +246,9 @@ document.addEventListener("screen:loaded", function (evt) {
   if (parts.includes("status-display")) applyStatusDisplay();
   else syncActionState();
   if (parts.includes("story-log")) announceNewNarration();
+  if (parts.includes("story-log") && parts.includes("status-display")) {
+    giveBackAnUnsavedAction();
+  }
   if (parts.includes("options-dock")) announceOptions();
 });
 
@@ -272,7 +319,9 @@ function onCommandAfterRequest(event) {
   const answer = requestAnswer(event);
   if (answer.outcome === "refused") retakeDraftGameWhenScreenShows(answer.stamp);
   if (answer.outcome === "done" && !previewIsOpen()) {
-    clearCommandInputAfterScreenShows(answer.stamp, event.detail.requestConfig.parameters.command);
+    const sentText = event.detail.requestConfig.parameters.command;
+    rememberUnsavedAction(sentText);
+    clearCommandInputAfterScreenShows(answer.stamp, sentText);
     beginPendingUntilScreenShows(answer.stamp);
   }
   syncActionState();
@@ -291,6 +340,7 @@ function onPreviewSendAfterRequest(event) {
   const answer = requestAnswer(event);
   if (answer.outcome === "refused") retakeDraftGameWhenScreenShows(answer.stamp);
   if (answer.outcome !== "done") return;
+  rememberUnsavedAction(previewSentText);
   clearCommandInputAfterScreenShows(answer.stamp, previewSentText);
   beginPendingUntilScreenShows(answer.stamp);
   closeActionPreview();

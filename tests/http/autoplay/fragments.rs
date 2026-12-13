@@ -8,7 +8,7 @@ use super::{
     SECOND_NARRATION,
 };
 use crate::support::http_assertions::{
-    assert_action_controls, assert_controls, button_tags_with_class, opening_tag_of_id,
+    assert_action_controls, assert_controls, StopShown, button_tags_with_class, opening_tag_of_id,
     story_changing_controls, ActionControls,
 };
 use crate::support::app_wiring::{app_after_an_impersonate_with_a_failed_event, app_with_script};
@@ -92,10 +92,17 @@ async fn test_while_a_run_holds_the_game_the_story_log_renders_its_controls_disa
 // [docs/specs/autoplay.md] SCENARIO: 41.18
 #[tokio::test]
 async fn test_while_a_plain_job_runs_the_story_log_renders_its_controls_enabled() {
-    let model = Arc::new(ScriptedModel::new().turn(FIRST_NARRATION));
-    let hold = model.hold(Role::Narrator);
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(FIRST_NARRATION)
+            .turn(SECOND_NARRATION),
+    );
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
+    // A saved turn gives the story log a last entry past the opening, with its Delete.
     assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await, "the first Job settles");
+    let hold = model.hold(Role::Narrator);
+    assert!(post_action(&app, "listen").await.status().is_success());
     assert!(hold.wait_started(2000), "the Job reaches its narrator call");
 
     let during = fetch_part(&app, "story-log").await;
@@ -388,9 +395,15 @@ async fn test_while_a_run_holds_the_game_the_action_controls_render_send_and_aut
 
     let pause = pause_between_two_jobs(&app, &state, game).await;
     let during = fetch_action_controls(&app).await;
-    assert_action_controls(&during, true, true, true, "a run holds the Game");
+    assert_action_controls(
+        &during,
+        true,
+        true,
+        StopShown::InAutoplayPart,
+        "a run holds the Game",
+    );
 
     end_paused_run(&app, &state, game, &pause).await;
     let after = fetch_action_controls(&app).await;
-    assert_action_controls(&after, false, false, false, "after the stop");
+    assert_action_controls(&after, false, false, StopShown::Nowhere, "after the stop");
 }

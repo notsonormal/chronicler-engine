@@ -71,7 +71,7 @@ async fn read_submit_button(page: &playwright_rs::Page) -> (bool, String) {
         r#"(() => {
             const btn = document.getElementById('submit-btn');
             if (!btn) return [false, ''];
-            return [btn.disabled, btn.textContent.trim()];
+            return [btn.disabled, btn.innerText.trim()];
         })()"#,
         None,
     )
@@ -124,9 +124,9 @@ async fn check_primary_button_locks_and_unlocks_after_confirm(
         !disabled,
         "Send should unlock once the status returns to Ready"
     );
-    assert!(
-        label.contains("Send"),
-        "unlocked button should read Send, got {label:?}"
+    assert_eq!(
+        label, "Continue",
+        "the send cleared the Action input, so the unlocked button reads Continue"
     );
 }
 

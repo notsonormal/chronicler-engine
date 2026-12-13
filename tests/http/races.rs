@@ -55,8 +55,9 @@ async fn test_action_while_job_runs_is_refused_http() {
     assert_still_thinking(&body);
     assert_eq!(
         texts_of(&state, active_game_of(&state), MessageType::Input),
-        vec!["look".to_string()],
-        "the refused Action must save no input of its own"
+        Vec::<String>::new(),
+        "the held Action saves its Input with its Narration, and the refused Action saves \
+         no Input of its own"
     );
 
     hold.release();
@@ -243,8 +244,8 @@ async fn test_a_stopped_job_writes_nothing_and_the_next_job_saves_its_own_text()
 
     assert_eq!(
         texts_of(&state, game, MessageType::Input),
-        vec!["look".to_string(), "listen".to_string()],
-        "the stopped Job's Input stays, and the next Job saves its own"
+        vec!["listen".to_string()],
+        "the stopped Job saved no Input, and the next Job saves its own"
     );
     let narrations = texts_of(&state, game, MessageType::Narration);
     assert_eq!(
@@ -713,7 +714,6 @@ enum JobKind {
     NarrationBeforeCut,
     /// The Input of an Impersonate Job comes at its text save.
     Impersonate,
-    InputRetry,
     EventNarration,
     /// Held at the event's own analysis call, the second analysis call of the Job.
     EventNarrationAnalysis,
@@ -731,7 +731,6 @@ impl JobKind {
             Self::NarrationAtCut => "Narration at a history cut".to_string(),
             Self::NarrationBeforeCut => "Narration before a history cut".to_string(),
             Self::Impersonate => "Impersonate".to_string(),
-            Self::InputRetry => "Retry of a typed Input".to_string(),
             Self::EventNarration | Self::EventNarrationAnalysis => "event Narration".to_string(),
         }
     }
@@ -742,7 +741,7 @@ impl JobKind {
                 Some(ACTION_INPUT)
             }
             Self::EventNarration | Self::EventNarrationAnalysis => Some(EVENT_ACTION_INPUT),
-            Self::Impersonate | Self::InputRetry => None,
+            Self::Impersonate => None,
         }
     }
 }
@@ -753,12 +752,10 @@ const EVENT_TEXT: &str = "The event's narration.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum StoryLogAfterStop {
-    PlanInput,
     InputAndNarration,
     InRoom { room: &'static str },
     ImpersonateInput,
     NoMessage,
-    InputOnly,
     InRoomWithNoMemoryEntry { room: &'static str },
     MainNarrationOnly,
     EventNarrationWithFiredTrigger,
@@ -780,7 +777,7 @@ static STOP_ROWS: &[StopRow] = &[
         },
         held: Role::Narrator,
         status: Some("Generating narration…"),
-        after_stop: StoryLogAfterStop::PlanInput,
+        after_stop: StoryLogAfterStop::NoMessage,
     },
     StopRow {
         kind: JobKind::Narration {
@@ -802,7 +799,7 @@ static STOP_ROWS: &[StopRow] = &[
         kind: JobKind::NarrationAtCut,
         held: Role::StoryMemory,
         status: Some("Writing the story memory…"),
-        after_stop: StoryLogAfterStop::InputOnly,
+        after_stop: StoryLogAfterStop::NoMessage,
     },
     StopRow {
         kind: JobKind::NarrationBeforeCut,
@@ -821,12 +818,6 @@ static STOP_ROWS: &[StopRow] = &[
         held: Role::Quantifier,
         status: Some("Quantifying…"),
         after_stop: StoryLogAfterStop::ImpersonateInput,
-    },
-    StopRow {
-        kind: JobKind::InputRetry,
-        held: Role::Narrator,
-        status: Some("Generating narration…"),
-        after_stop: StoryLogAfterStop::NoMessage,
     },
     StopRow {
         kind: JobKind::EventNarration,
@@ -943,42 +934,6 @@ async fn start_stop_job(row: &StopRow) -> StopJob {
             let story_before = story_of_game(&state, game);
             assert!(
                 post_action(&app, "/impersonate hello")
-                    .await
-                    .status()
-                    .is_success()
-            );
-            StopJob {
-                app,
-                state,
-                game,
-                model,
-                hold,
-                story_before,
-            }
-        }
-        JobKind::InputRetry => {
-            let model = Arc::new(
-                ScriptedModel::new()
-                    .turn(SCRIPTED_NARRATION)
-                    .narration(SCRIPTED_NARRATION)
-                    .after_narration(analysis_report(&[], None))
-                    .optional(),
-            );
-            let (app, state, _storage) = app_with_script(Arc::clone(&model));
-            let game = active_game_of(&state);
-            // A typed Input is the last Message, so `/swipe/new` retries it.
-            assert!(post_action(&app, ACTION_INPUT).await.status().is_success());
-            assert!(wait_settled(&state, 2000).await, "the first Job settles");
-            assert!(
-                post_on_last_message(&app, "/history/delete")
-                    .await
-                    .status()
-                    .is_success()
-            );
-            let story_before = story_of_game(&state, game);
-            let hold = model.hold(row.held);
-            assert!(
-                post_on_last_message(&app, "/swipe/new")
                     .await
                     .status()
                     .is_success()
@@ -1142,19 +1097,6 @@ async fn assert_story_log_after_stop(row: &StopRow, label: &str, start: &StopJob
     let plan_input = row.kind.action_input();
 
     match row.after_stop {
-        StoryLogAfterStop::PlanInput => {
-            let input = plan_input.expect("this row's Job saves a plan Input");
-            assert_eq!(
-                texts_of(&start.state, start.game, MessageType::Input),
-                vec![input.to_string()],
-                "{label}: the Input of the Job stays, and nothing else"
-            );
-            assert_eq!(
-                texts_of(&start.state, start.game, MessageType::Narration),
-                vec![WORLD_OPENING_TEXT.to_string()],
-                "{label}: the cancelled narrator call saves no Narration"
-            );
-        }
         StoryLogAfterStop::InputAndNarration => {
             let input = plan_input.expect("this row's Job saves a plan Input");
             assert_eq!(
@@ -1237,15 +1179,6 @@ async fn assert_story_log_after_stop(row: &StopRow, label: &str, start: &StopJob
             assert_eq!(
                 room, STARTING_ROOM,
                 "{label}: the refused state update leaves the player in the room the Job started in"
-            );
-        }
-        StoryLogAfterStop::InputOnly => {
-            let input = plan_input.expect("this row's Job saves a plan Input");
-            let mut expected = before_texts.clone();
-            expected.push(input.to_string());
-            assert_eq!(
-                after_texts, expected,
-                "{label}: the Input of the Job joins the story, and no Narration"
             );
         }
         StoryLogAfterStop::InRoomWithNoMemoryEntry { room } => {

@@ -1,6 +1,5 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
-use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::sync::Arc;
 
@@ -28,7 +27,7 @@ use crate::domain::model::agent::{
 use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
-    GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, Place,
+    GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput, Place,
 };
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::message::SwipeAt;
@@ -86,6 +85,13 @@ impl EntriesLand {
             Self::InSavedSwipe(_) => Step::WritingAhead,
         }
     }
+}
+
+/// The answer of a narrate step, with what its text save stores beside it.
+struct NarratedTurn {
+    text: String,
+    memory_entries: Vec<MemoryEntry>,
+    input: Option<PendingInput>,
 }
 
 #[derive(Default)]
@@ -207,8 +213,8 @@ impl Job {
         self.end(failure)
     }
 
-    /// The room check runs before the request's Input save, so an invalid room
-    /// saves no Input.
+    /// The typed Action of the request stays in memory until the text save stores it with
+    /// its Narration, so a failure or a stop before that save stores nothing of the turn.
     fn generate(
         &self,
         order: &GenerationOrder,
@@ -218,25 +224,16 @@ impl Job {
         let kind = order.kind();
         let step = kind.step();
 
+        self.writer.start_generation(kind, input)?;
         self.run_step(step.clone(), Some(kind), || self.room_check(order))?;
 
-        if let Some(text) = input {
-            self.run_step(step.clone(), Some(kind), || self.save_input(order, text))?;
-        }
+        let narrated = self.run_step(step.clone(), Some(kind), || self.narrate(order, input))?;
+        let text = narrated.text.clone();
 
-        let (text, memory_entries) =
-            self.run_step(step.clone(), Some(kind), || self.narrate(order, input))?;
-
-        let saved = self.run_step(step, Some(kind), || {
-            self.save_text(order, text.clone(), &memory_entries)
-        })?;
+        let saved = self.run_step(step, Some(kind), || self.save_text(order, narrated))?;
         let at = saved.at();
         saved_texts.narration |= kind.saves_a_narration();
         saved_texts.last = Some(at);
-
-        if !order.is_analysed() {
-            return Ok(None);
-        }
 
         let quantified = self.run_step(Step::Quantifying, Some(kind), || {
             self.analyse(order, at, &text)
@@ -270,37 +267,36 @@ impl Job {
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))
     }
 
-    fn save_input(&self, order: &GenerationOrder, text: &str) -> Result<(), JobFailure> {
-        let start = self.start_state(order)?;
-        self.writer.save_input(text, &start).map(|_| ())
-    }
-
-    /// Rule 7 keeps loaded records inside one step, so the story memory writer runs
-    /// inside this step and not as a step of its own in `generate`. The cut is reserved
-    /// once, before the writer call, so the writer and the narrator see one cut.
+    /// Rule 7 keeps the story memory writer inside this step, and one reserved cut serves
+    /// the writer and the narrator. The typed Action is the last history row, as if saved.
     fn narrate(
         &self,
         order: &GenerationOrder,
         input: Option<&str>,
-    ) -> Result<(String, Vec<MemoryEntry>), JobFailure> {
+    ) -> Result<NarratedTurn, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let preset_type = order.generation.preset_type();
         let (preset, call) =
             self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
         let load = self.load_narration(order, &game.settings)?;
-        let planned = load.values(input);
+        let pending = match input {
+            Some(text) => Some(PendingInput::new(text, &self.start_state(order)?)),
+            None => None,
+        };
+        let pending_row = pending
+            .as_ref()
+            .map(|input| input.story_row(load.tail.last.id + 1));
+        let history = load.history_with_input(pending_row.as_ref());
+        let planned = NarrationValues {
+            history: &history,
+            ..load.values(input)
+        };
 
         let reserved = self
             .narrator
             .reserve_cut(&order.generation, &planned, &preset, call.budget);
-        let leaving_calls = LeavingMessages::writer_calls(
-            &load.history,
-            reserved.entry_tokens(),
-            reserved.cut(),
-            &load.memory_entries,
-            MEMORY_WRITER_CALL_TOKENS,
-        );
+        let leaving_calls = load.saved_leaving_calls(&reserved, MEMORY_WRITER_CALL_TOKENS);
         let written = self.write_story_memory(
             order.kind(),
             &settings,
@@ -321,7 +317,11 @@ impl Job {
             call.budget,
             &reserved,
         )?;
-        Ok((narrated.text, written))
+        Ok(NarratedTurn {
+            text: narrated.text,
+            memory_entries: written,
+            input: pending,
+        })
     }
 
     fn load_narration(
@@ -469,12 +469,7 @@ impl Job {
             let stand_in = next
                 .takes_a_new_input()
                 .then(|| NarrationLoad::stand_in_input(load.tail.last.id + 1));
-            let history: Cow<[StoryRow]> = match &stand_in {
-                Some(row) => {
-                    Cow::Owned([load.history.as_slice(), std::slice::from_ref(row)].concat())
-                }
-                None => Cow::Borrowed(&load.history),
-            };
+            let history = load.history_with_input(stand_in.as_ref());
             let planned = NarrationValues {
                 history: &history,
                 input: stand_in.as_ref().map(|row| row.text.as_str()),
@@ -496,16 +491,7 @@ impl Job {
             return Ok(());
         };
 
-        // The stand-in Input is the last entry of its plan: only the real Messages and
-        // their sizes go to the writer, so no writer prompt holds the stand-in.
-        let real_messages = load.history.len().min(reserved.entry_tokens().len());
-        let leaving_calls = LeavingMessages::writer_calls(
-            &load.history[..real_messages],
-            &reserved.entry_tokens()[..real_messages],
-            reserved.cut(),
-            &load.memory_entries,
-            MEMORY_WRITER_CALL_TOKENS,
-        );
+        let leaving_calls = load.saved_leaving_calls(&reserved, MEMORY_WRITER_CALL_TOKENS);
         self.write_entries(
             &settings,
             &leaving_calls,
@@ -538,13 +524,18 @@ impl Job {
     fn save_text(
         &self,
         order: &GenerationOrder,
-        text: String,
-        memory_entries: &[MemoryEntry],
+        narrated: NarratedTurn,
     ) -> Result<SavedText, JobFailure> {
         let start = self.start_state(order)?;
         let tail = self.tail()?;
-        self.writer
-            .save_text(order, text, &start, &tail, memory_entries)
+        self.writer.save_text(
+            order,
+            narrated.text,
+            &start,
+            &tail,
+            narrated.input.as_ref(),
+            &narrated.memory_entries,
+        )
     }
 
     /// The Quantifier must not see the new text, so its window ends at the Message

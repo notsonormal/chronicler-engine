@@ -23,7 +23,7 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry and Retrigger st
 
 ## The Gate
 
-`GameWriter` in `application/generation/gate.rs` owns the busy-state registry. The registry maps each busy Game to its **holder**: a plain Job or an Autoplay run. A Game has at most one holder. The **job entry** of the holder names the running Job and its `Step`. The holder lives in memory only, so every Game is idle after a start.
+`GameWriter` in `application/generation/gate.rs` owns the busy-state registry. The registry maps each busy Game to its **holder**: a plain Job or an Autoplay run. A Game has at most one holder. The **job entry** of the holder names the running Job, its `Step` and its pending row. The holder lives in memory only, so every Game is idle after a start.
 
 The **writer rule** makes `GameWriter` the only code that opens a transaction. A running Job writes through its own `JobWriter`. The **id check** of each `JobWriter` save compares the Job's id with the job entry of the holder. A stop, a reset and a delete remove the holder, so the id check refuses the later saves of that Job. Each hold of the registry covers one check and its transactions, and it ends before an LLM call starts.
 
@@ -45,9 +45,8 @@ Every kind of generation runs the same parts. The kind changes the inputs and sk
 ```mermaid
 flowchart TD
     Start([Request accepted]) --> Room[room check]
-    Room --> Input[Input save: free text only]
-    Input --> Narrate[narration: the story memory writer calls, then the narrator call]
-    Narrate --> TextSave[text save]
+    Room --> Narrate[narration: the story memory writer calls, then the narrator call]
+    Narrate --> TextSave[text save: the typed Action with its Narration]
     TextSave --> AfterNarration[after-narration hook]
     AfterNarration --> Rules[game rules]
     Rules --> Update[state update]
@@ -61,6 +60,10 @@ flowchart TD
 
 Each part loads by id the records it uses and returns its result. Between parts only ids, texts and part results move.
 
+A typed Action is no record until the text save. The narration part reads it as the last row of the history, so its prompt is the prompt of the same Action saved. The text save stores the Input and its Narration in one transaction, and no transaction is open during a model call. A Job that fails or stops before the text save stores nothing of its turn, and the Options of the previous scene stay.
+
+While the Job runs, its job entry holds the **pending row** in memory: the `Step`, the kind of the generation and the typed Action. The story log shows it after its last entry until the text save, and the saved Messages replace it whole.
+
 ## The State of a Game
 
 Each Swipe holds one **Swipe state**. The **current state** is the Swipe state of the active Swipe of the last Message, and no separate record holds it.
@@ -68,7 +71,7 @@ Each Swipe holds one **Swipe state**. The **current state** is the Swipe state o
 - The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives the start state and the current state.
 - The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
 - Only the Job or the create that makes a Swipe writes its Swipe state. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
-- A Retry adds a Swipe to the last Message, from the start state of that Message.
+- A Retry adds a Swipe to the last Message, from the start state of that Message. Only a Message that the model wrote has a Retry.
 - The **memory entries** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. A call reads the memory entries of the active Swipes of the Messages before its place. So a swipe switch or a delete changes them with the Swipe.
 
 The story log shows the **story window**, the newest Messages of the Game. The entries of the window and the end-of-story facts always come from the same moment of the story.

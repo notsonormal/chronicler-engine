@@ -326,9 +326,12 @@ YouSaveTheGameSettings(g) ==
 -----------------------------------------------------------------------------
 \* One Job (job.rs `Job::run` and `Job::generate`, through `JobWriter`)
 
-\* `run_step` and its `JobWriter::step` hold before the narrator call. For the first
+\* `JobWriter::start_generation`, then `run_step` and its `JobWriter::step` hold before
+\* the narrator call; only reads sit between these holds, and `start_generation` sets
+\* the pending turn of the job entry, which no rule reads. For the first
 \* generation of an Action, this action also covers the room check (a read) and the
-\* hold of `JobWriter::save_input`. `cuts` is the branch of `Job::narrate` where
+\* build of the pending Input (`PendingInput`), which writes no record: the Input is
+\* saved with the text, in `TheTextIsSaved`. `cuts` is the branch of `Job::narrate` where
 \* Messages that the story memory does not cover leave the history: the action then
 \* also covers the hold of `JobWriter::step(Step::WritingStoryMemory)` before the first
 \* writer call of `Job::write_story_memory`, because only reads sit between these holds.
@@ -341,16 +344,10 @@ AJobStartsAGeneration(j, cuts) ==
   /\ job[j].pc = "start"
   /\ cuts \in BOOLEAN
   /\ IF Own(j)
-       THEN /\ IF job[j].kind = "action" /\ job[j].gen = "first"
-                 THEN /\ last' = [last EXCEPT ![job[j].g] = "input"]
-                      /\ Wrote(j)
-                 ELSE UNCHANGED <<last, late>>
-            /\ job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE "call"]
-       ELSE /\ Moved(j)
-            /\ UNCHANGED <<last, late>>
-  /\ UNCHANGED <<holder, failLine, optFail, nextJob>>
-  /\ JobSide
-  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>
+       THEN job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE "call"]
+       ELSE Moved(j)
+  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ JobSide /\ GhostsSame
 
 \* `Job::write_story_memory`: one story memory writer call, outside every hold. It
 \* writes no record: its memory entries go to the next writer call, the narrator call
@@ -405,7 +402,9 @@ TheNarratorFails(j) ==
   /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
   /\ JobSide /\ GhostsSame
 
-\* `JobWriter::save_text`, with its `run_step` hold. A Narration and an event
+\* `JobWriter::save_text`, with its `run_step` hold. For the first generation of an
+\* Action, the one transaction saves the Input and its Narration together, so the
+\* last Message is the Narration. A Narration and an event
 \* Narration empty the dock (`empties_the_dock`), so the Options failure goes too.
 TheTextIsSaved(j) ==
   /\ job[j].pc = "save"
@@ -825,6 +824,16 @@ StopLeavesIdle ==
        /\ holder'[g].kind = "none"
        /\ failLine'[g] = 0
        /\ optFail'[g] = 0]_vars
+
+\* dashboard.md 39.5: "And the story log holds no Input and no Narration of the stopped
+\* Job". dashboard.md 39.21: "And the story holds no Input "look" and no new Narration".
+\* A step of the Job of a typed Action changes the story only when it saves the text
+\* (the step to "analyse"), so a Job that stops or fails before that save stores nothing.
+TurnSavedWhole ==
+  [][\A j \in JobIds :
+       /\ job[j].kind = "action" /\ job[j].gen = "first"
+       /\ job'[j].pc # job[j].pc /\ job'[j].pc # "analyse"
+       => last'[job[j].g] = last[job[j].g]]_vars
 
 \* swipe_switch.md 36.7: "When the client switches to the other Swipe Then the status
 \* display answers Ready And the dock renders no Options failure".

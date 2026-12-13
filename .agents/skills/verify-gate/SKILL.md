@@ -93,12 +93,12 @@ For the upkeep after changes that skipped this skill (merges, many commits), use
 | `YouEditAMessage` | `GameWriter::edit` |
 | `YouSwitchOrDeleteASwipe` | `GameWriter::switch_swipe`, `GameWriter::delete_last`, with `clear_failure_and_put_dock` |
 | `YouSaveTheGameSettings` | `GameWriter::save_game_settings` (from `GameCatalogue::save_game_settings`) |
-| `AJobStartsAGeneration` | `Job::run_step` and `JobWriter::step` before the narrator call; for the first generation of an Action, also `JobWriter::save_input`; when Messages that the story memory does not cover are outside the history (the `cuts` parameter of the action: a history cut, not the ghost variable `cut` of a stop), also the first `JobWriter::step(Step::WritingStoryMemory)` hold of `Job::run_writer_calls` |
+| `AJobStartsAGeneration` | `JobWriter::start_generation`, then `Job::run_step` and `JobWriter::step` before the narrator call; for the first generation of an Action, the Input stays in memory (`PendingInput`) and writes no record; when Messages that the story memory does not cover are outside the history (the `cuts` parameter of the action: a history cut, not the ghost variable `cut` of a stop), also the first `JobWriter::step(Step::WritingStoryMemory)` hold of `Job::run_writer_calls` |
 | `TheMemoryWriterAnswers`, `TheMemoryWriterFails` | one story memory writer call of `Job::run_writer_calls`, outside every hold. A failed call ends the run of writer calls: the Job keeps the earlier memory entries and goes on. A Narration Connection that `Job::story_memory_call` cannot read makes no writer call and no `WritingStoryMemory` hold: it is the branch of `AJobStartsAGeneration` where `cuts` is false |
 | `TheNextMemoryCallStarts` | the `JobWriter::step(Step::WritingStoryMemory)` hold before each later writer call of `Job::run_writer_calls`. A cut can need several writer calls, one after the other |
 | `TheNarrationStepReturns` | the `JobWriter::step(kind.step())` hold at the end of `Job::write_story_memory`, before the narrator call |
 | `TheNarratorAnswers`, `TheNarratorFails` | the narrator call of `Job::narrate`, outside every hold |
-| `TheTextIsSaved` | `JobWriter::save_text` (`write_new_message`, `write_new_swipe`) |
+| `TheTextIsSaved` | `JobWriter::save_text` (`write_new_message`, `write_new_swipe`); for the first generation of an Action, the one transaction saves the Input with its Narration |
 | `TheAnalysisStarts`, `TheAnalysisAnswers` | `run_step(Step::Quantifying)`, then the Quantifier call |
 | `TheStateIsSaved` | `Job::update_state` and `JobWriter::save_state_update`; a fired Trigger orders the event generation |
 | `TheOptionsRunFollows`, `TheJobSkipsTheOptionsRun` | `OptionsRun::follows` in `Job::run`. After the Options step, a Job with no failure that saved a text (`SavedTexts::last`) goes on to the write ahead |
@@ -124,6 +124,7 @@ Every write of a Job goes through `Own(j)`, the job id check of `JobWriter::hold
 | `StopLeavesIdle` | dashboard.md 39.4: "Then the stop answers "reset" And the Game is idle". dashboard.md 39.17: "And the status display answers Ready". options.md 24.5: "Then the dock renders set A". | `stop-keeps-the-run`, `idle-stop-keeps-failure-line` |
 | `StopNoFailureLine` | dashboard.md 39.4: "And the status display answers with no failure line" | `stop-keeps-failure-line` |
 | `StopClearsOptionsFailure` | options.md 24.5: "When the client POST /status/reset-busy Then the dock renders set A" | `stop-keeps-options-failure` |
+| `TurnSavedWhole` | dashboard.md 39.5: "And the story log holds no Input and no Narration of the stopped Job"; 39.21: "And the story holds no Input "look" and no new Narration" | `action-saved-at-the-start` |
 | `SwipeClearsFailures` | swipe_switch.md 36.7: "Then the status display answers Ready And the dock renders no Options failure" | `swipe-switch-keeps-failure-line`, `swipe-switch-keeps-options-failure` |
 | `StoppedJobWritesNothing` | dashboard.md 39.5: "the story log holds no Narration of the stopped Job"; reset.md 7.3; dashboard.md 39.4: "no memory entry of the held call" | `job-writer-without-id-check`, `reset-keeps-the-holder`, `write-ahead-save-without-id-check` |
 | `NextJobKeepsHolder` | dashboard.md 39.5: "the story log holds the Input and the Narration of the second Job" | `job-drop-without-id-check` |
