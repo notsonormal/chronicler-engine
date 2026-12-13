@@ -25,7 +25,7 @@ The history tags cost a little of the cache. `</ConversationHistory>` and `<Last
 
 The history space leaves out the `<PlayerInput>` layer and the Guide. The Input changes on every call, and the Guide shows only on a Guided Generation. A space that depended on them would move the history start on every call. A reserve for them keeps the history start still on an ordinary Input.
 
-Reasoning counts against the response length, so every preset type uses a default large enough for both reasoning and the answer.
+Reasoning counts against the response length, so every preset type uses a default large enough for both reasoning and the answer. History-sharing defaults cap at a quarter of the context window so small windows keep room for the story.
 
 ## The story memory before the history
 
