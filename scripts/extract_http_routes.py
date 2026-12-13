@@ -1,7 +1,8 @@
-"""Generate `docs/diataxis/reference/frontend/http_routes.md` from `router.rs`.
+"""Generate `docs/diataxis/reference/frontend/http_routes.md` from `router.rs`, and match routes against it.
 
 Covers `.route()` calls only; `.nest_service` / `fallback_service` are static
-mounts and are not enumerated.
+mounts and are not enumerated. `unknown_routes` is the route check that
+`validate_docs.py` runs over the docs and skills (UNKNOWN_ROUTE).
 """
 
 from __future__ import annotations
@@ -12,10 +13,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# (handler_module_prefix, area_h2). Order matters — the script emits H2s in
-# this sequence. A new handler-module prefix surfaces as a warning to the
-# operator, who decides whether to add a new area or fold it into an existing
-# one.
+# Order matters: `_render_document` emits H2 sections in this sequence, and any
+# unmapped handler-module prefix lands in `_unknown` so the operator sees it.
 AREA_GROUPS: tuple[tuple[str, str], ...] = (
     ("chat_window::", "Core"),
     ("debug::", "Core"),
@@ -29,17 +28,19 @@ AREA_GROUPS: tuple[tuple[str, str], ...] = (
     ("prompt_presets::", "Prompt presets"),
 )
 
-# Paths (relative to repo root) the script must find.
 ROUTER_REL = "src/adapters/driving/http/builders/router.rs"
 OUTPUT_REL = "docs/diataxis/reference/frontend/http_routes.md"
 
+ROUTE_TABLE_ROW = re.compile(r"^\|\s*[A-Z]+\s*\|\s*`(/[^`]*)`\s*\|")
+
+ROUTE_FAMILY_FOLLOWERS = ("\u2026", "...", "*", "<")
 
 
 @dataclass(frozen=True)
 class Route:
-    verb: str  # 'GET' or 'POST'
-    path: str  # literal path, e.g. '/message/:id/swipe/:index'
-    handler: str  # fully-qualified handler, e.g. 'fragments::action_handler'
+    verb: str
+    path: str
+    handler: str  # fully-qualified, e.g. 'fragments::action_handler'
 
     @property
     def module_prefix(self) -> str:
@@ -51,11 +52,8 @@ class Route:
 
 
 def _collect_use_imports(source: str) -> dict[str, str]:
-    # Accepts both `use super::...` and `use crate::...` paths. Router source
-    # uses fully-qualified `use crate::...`; handler files use `use super::...`.
-    # Intermediate `crate::` segments are discarded because router imports
-    # all start at `crate::adapters::driving::http::`.
-    # ponytail: grouped `use ...::{a, b, c};` not supported; add if it appears.
+    # ponytail: a grouped `use ...::{a, b};` is skipped, so a handler it names
+    # stays unqualified and lands in the unknown-area bucket.
     imports: dict[str, str] = {}
     pattern = re.compile(
         r"^\s*use\s+(?:super|crate)::(?P<path>[A-Za-z_][A-Za-z0-9_]*"
@@ -67,7 +65,6 @@ def _collect_use_imports(source: str) -> dict[str, str]:
             continue
         parts = m.group("path").split("::")
         if len(parts) == 1:
-            # Module import: local reference `module` -> `module::`.
             module = parts[0]
             imports[module] = f"{module}::"
         else:
@@ -93,10 +90,6 @@ def _find_outer_args(text: str, start: int) -> tuple[str, int] | None:
 
 
 def _parse_route_args(args: str) -> Route | None:
-    # Expected shape:  "<path>", <verb>(<handler>)
-    # Verb is `get` or `post`; handler may contain `::` (module separator)
-    # and must not contain parens. Path is a double-quoted string; the path
-    # itself may contain `:` (axum path parameters) but not `"`.
     path_match = re.match(r'\s*"([^"]*)"\s*,\s*', args)
     if not path_match:
         return None
@@ -152,8 +145,6 @@ def extract_routes(source: str) -> list[Route]:
 
 
 def group_routes_by_area(routes: list[Route]) -> dict[str, list[Route]]:
-    # Unknown prefixes land in a sentinel bucket "_unknown" so the operator
-    # sees them and decides whether to add a new area.
     prefix_to_area: dict[str, str] = dict(AREA_GROUPS)
     grouped: dict[str, list[Route]] = {area: [] for _, area in AREA_GROUPS}
     grouped["_unknown"] = []
@@ -239,6 +230,58 @@ def write_document(engine_root: Path, text: str) -> Path:
     out_path.write_text(text, encoding="utf-8")
     return out_path
 
+
+def load_route_table(engine_root: Path) -> list[list[str]] | None:
+    table_path = engine_root / OUTPUT_REL
+    if not table_path.is_file():
+        return None
+    routes: list[list[str]] = []
+    for line in table_path.read_text(encoding="utf-8").splitlines():
+        match = ROUTE_TABLE_ROW.match(line)
+        if match:
+            routes.append([seg for seg in match.group(1).split("/") if seg])
+    return routes
+
+
+def route_prefixes(routes: list[list[str]]) -> set[str]:
+    return {segments[0] for segments in routes if segments}
+
+
+def route_pattern(prefixes: set[str]) -> re.Pattern[str]:
+    """Consumes a URL or `localhost` host and port before the path (so `curl localhost:8080/x`
+    matches) and requires a lookbehind boundary so `http/action` in a source path is not a route."""
+    alternatives = "|".join(re.escape(prefix) for prefix in sorted(prefixes, key=len, reverse=True))
+    return re.compile(
+        r"(?:(?:https?://[\w.-]+|localhost|127\.0\.0\.1)(?::[\w${}]+)?(?=/)|(?<![\w./:{}~>\-]))"
+        rf"(/(?:{alternatives})(?![\w-])(?:/[\w:{{}}.\-]*)*)"
+    )
+
+
+def route_is_listed(route: str, routes: list[list[str]]) -> bool:
+    segments = [seg for seg in route.split("/") if seg]
+    for listed in routes:
+        if len(listed) != len(segments):
+            continue
+        if all(want.startswith(":") or want == got for want, got in zip(listed, segments)):
+            return True
+    return False
+
+
+def unknown_routes(text: str, routes: list[list[str]]) -> list[tuple[int, str]]:
+    pattern = route_pattern(route_prefixes(routes))
+    found: list[tuple[int, str]] = []
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        for match in pattern.finditer(line):
+            raw = match.group(1)
+            if raw.endswith("/"):
+                continue
+            route = raw.rstrip(".,;:)")
+            follower = line[match.start(1) + len(route):][:3]
+            if follower.startswith(ROUTE_FAMILY_FOLLOWERS):
+                continue
+            if not route_is_listed(route, routes):
+                found.append((lineno, route))
+    return found
 
 
 def _parser(argv: list[str] | None = None) -> argparse.Namespace:
