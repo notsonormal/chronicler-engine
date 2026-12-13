@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 import unittest
@@ -15,7 +14,7 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build  # noqa: E402
-from build_cli_support import fixture, make_ctx  # noqa: E402
+from build_cli_support import default_compile_nice_prefix, fixture, make_ctx  # noqa: E402
 from nextest_support import BINARIES_METADATA, DEFAULT_BUILD_ANSWER  # noqa: E402
 
 _BROWSER_METADATA = (
@@ -43,11 +42,7 @@ def _held(lock: Path) -> bool:
 class StepLockTests(unittest.TestCase):
     def setUp(self):
         self.ctx = make_ctx(self)
-        env_patch = mock.patch.dict(os.environ, {}, clear=False)
-        env_patch.start()
-        self.addCleanup(env_patch.stop)
-        os.environ.pop(build.COMPILE_NICE_ENV, None)
-        self.nice_prefix = "nice -n 10 " if os.name == "posix" and shutil.which("nice") else ""
+        self.nice_prefix = default_compile_nice_prefix(self)
         cargo_target_dir, _ = build._target_paths()
         self.checkout_lock = build.checkout_lock.lock_path(cargo_target_dir)
         self.calls: list[tuple[str, bool, bool]] = []
@@ -170,10 +165,7 @@ class StepLockTests(unittest.TestCase):
 class NarrowClippyLocksTests(unittest.TestCase):
     def setUp(self):
         self.ctx = make_ctx(self)
-        env_patch = mock.patch.dict(os.environ, {}, clear=False)
-        env_patch.start()
-        self.addCleanup(env_patch.stop)
-        os.environ.pop(build.COMPILE_NICE_ENV, None)
+        self.nice_prefix = default_compile_nice_prefix(self)
         cargo_target_dir, _ = build._target_paths()
         self.checkout_lock = build.checkout_lock.lock_path(cargo_target_dir)
         self.build_lock = build.machine_slot.BUILD.lock_path()
@@ -235,8 +227,8 @@ class NarrowClippyLocksTests(unittest.TestCase):
         expected_prefixes = [
             "cargo fmt --check",
             "python scripts/check_test_structure.py",
-            "nice -n 10 cargo clippy",
-            "nice -n 10 cargo nextest list",
+            f"{self.nice_prefix}cargo clippy",
+            f"{self.nice_prefix}cargo nextest list",
             "cargo nextest run --binaries-metadata",
         ]
         expected_locks = [

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import os
-import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -16,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build  # noqa: E402
 from build_cli_support import (  # noqa: E402
+    default_compile_nice_prefix,
     fake_subprocess,
     fixture,
     junit_path,
@@ -192,15 +192,14 @@ class RunStepReadsOutputTests(unittest.TestCase):
 
     def test_cargo_runs_with_split_streams_and_other_commands_with_merged_ones(self):
         calls = []
-        nice_prefix = "nice -n 10 " if os.name == "posix" and shutil.which("nice") else ""
-        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(
+        nice_prefix = default_compile_nice_prefix(self)
+        with mock.patch.object(
             build.subprocess,
             "run",
             side_effect=lambda cmd, **kw: calls.append((cmd, kw["stderr"])) or mock.Mock(
                 returncode=0, stdout="", stderr=""
             ),
         ):
-            os.environ.pop(build.COMPILE_NICE_ENV, None)
             build._run_command("cargo check", {})
             build._run_command("python x.py", {})
         self.assertEqual(calls[0], (f"{nice_prefix}cargo check --message-format json", build.subprocess.PIPE))
@@ -465,10 +464,7 @@ class ExitCodeTests(unittest.TestCase):
 
 class CompileNiceTests(unittest.TestCase):
     def setUp(self):
-        patcher = mock.patch.dict(os.environ, {}, clear=False)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        os.environ.pop(build.COMPILE_NICE_ENV, None)
+        default_compile_nice_prefix(self)
 
     def test_pure_compile_commands_get_default_nice_on_posix(self):
         compile_cmds = (

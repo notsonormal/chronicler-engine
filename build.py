@@ -761,7 +761,39 @@ class Step(NamedTuple):
     before: str = ""
     after: str = ""
     browser_run_declared: bool = False
-    carry_build_slot: bool = False
+    carry_locks: bool = False
+
+
+class _CarriedLocks:
+    """Holds the checkout lock and build slot across clippy and guardrails compilation."""
+
+    def __init__(self) -> None:
+        self._lock_stack = contextlib.ExitStack()
+        self._build_slot_stack: contextlib.ExitStack | None = None
+        self.checkout_locked = False
+
+    def acquire(self, label: str) -> None:
+        if self.checkout_locked:
+            return
+        cargo_target_dir, _ = _target_paths()
+        self._lock_stack.enter_context(
+            checkout_lock.hold(checkout_lock.lock_path(cargo_target_dir), label, both_print)
+        )
+        self.checkout_locked = True
+        build_stack = contextlib.ExitStack()
+        build_stack.enter_context(machine_slot.hold(machine_slot.BUILD, label, both_print))
+        self._lock_stack.callback(build_stack.close)
+        self._build_slot_stack = build_stack
+
+    def release_build_slot(self) -> None:
+        if self._build_slot_stack is not None:
+            self._build_slot_stack.close()
+            self._build_slot_stack = None
+
+    def release_all(self) -> None:
+        self._lock_stack.close()
+        self._build_slot_stack = None
+        self.checkout_locked = False
 
 
 @dataclass
@@ -770,9 +802,7 @@ class Ctx:
     env: dict
     results: list[StepResult]
     seeded: bool = False
-    lock_stack: contextlib.ExitStack = field(default_factory=contextlib.ExitStack)
-    build_slot_stack: contextlib.ExitStack | None = None
-    checkout_locked: bool = False
+    carried_locks: _CarriedLocks = field(default_factory=_CarriedLocks)
 
 
 def _prelude(args, results, nextest: bool = True) -> Ctx:
@@ -934,7 +964,7 @@ def _run_nextest(step: Step, ctx: Ctx) -> _Run:
     build_cmd = shlex.join(["cargo", *nextest_reuse.list_binaries_args(build_args)])
     with _cargo_slot(build_cmd, step.label, ctx):
         build = _run_command(build_cmd, ctx.env)
-    _release_carried_build_slot(ctx)
+    ctx.carried_locks.release_build_slot()
     if build.rc != 0:
         return build
     if build.binaries_metadata is None:
@@ -1016,7 +1046,7 @@ def _run_whole(step: Step, ctx: Ctx) -> _Run:
 
 @contextlib.contextmanager
 def _checkout_lock(step: Step, ctx: Ctx):
-    if ctx.checkout_locked or not machine_slot.is_heavy(step.cmd):
+    if ctx.carried_locks.checkout_locked or not machine_slot.is_heavy(step.cmd):
         yield
         return
     cargo_target_dir, _ = _target_paths()
@@ -1083,33 +1113,6 @@ def _run_step(step: Step, ctx: Ctx) -> StepResult:
     return result
 
 
-def _acquire_carried_locks(step: Step, ctx: Ctx) -> None:
-    """Acquire checkout lock first, then build slot, so both stay held across clippy and guardrails compilation."""
-    if not step.carry_build_slot or ctx.checkout_locked:
-        return
-    cargo_target_dir, _ = _target_paths()
-    ctx.lock_stack.enter_context(
-        checkout_lock.hold(checkout_lock.lock_path(cargo_target_dir), step.label, both_print)
-    )
-    ctx.checkout_locked = True
-    build_stack = contextlib.ExitStack()
-    build_stack.enter_context(machine_slot.hold(machine_slot.BUILD, step.label, both_print))
-    ctx.lock_stack.callback(build_stack.close)
-    ctx.build_slot_stack = build_stack
-
-
-def _release_carried_build_slot(ctx: Ctx) -> None:
-    if ctx.build_slot_stack is not None:
-        ctx.build_slot_stack.close()
-        ctx.build_slot_stack = None
-
-
-def _release_carried_locks(ctx: Ctx) -> None:
-    ctx.lock_stack.close()
-    ctx.build_slot_stack = None
-    ctx.checkout_locked = False
-
-
 def _run_plan(plan: list[Step], ctx: Ctx) -> bool:
     counter = StepCounter(len(plan))
     try:
@@ -1119,7 +1122,8 @@ def _run_plan(plan: list[Step], ctx: Ctx) -> bool:
                 continue
             if step.before:
                 both_print(step.before)
-            _acquire_carried_locks(step, ctx)
+            if step.carry_locks:
+                ctx.carried_locks.acquire(step.label)
             result = _run_step(step, ctx)
             ctx.results.append(result)
             if step.after:
@@ -1128,7 +1132,7 @@ def _run_plan(plan: list[Step], ctx: Ctx) -> bool:
                 return False
         return True
     finally:
-        _release_carried_locks(ctx)
+        ctx.carried_locks.release_all()
 
 
 def _print_timing_report(report: build_report.JunitReport | None) -> None:
@@ -1243,7 +1247,7 @@ def _plan(args) -> list[Step]:
         return [
             Step(_FORMAT_CHECK_LABEL, _FORMAT_CHECK_CMD, output=OUTPUT_RUSTFMT_CHECK),
             _spec_step("test-structure", args),
-            step._replace(carry_build_slot=True),
+            step._replace(carry_locks=True),
             _spec_step("guardrails", args),
         ]
     plan = [

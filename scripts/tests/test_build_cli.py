@@ -600,7 +600,7 @@ class NarrowClippyStepTests(unittest.TestCase):
                 "cargo clippy --all-targets --all-features -- -D warnings",
             ],
         )
-        self.assertTrue(steps[2].carry_build_slot)
+        self.assertTrue(steps[2].carry_locks)
         self.assertEqual(steps[3].label, "Running guardrail tests...")
         self.assertIn("--test architecture --test guardrails", steps[3].cmd)
 
