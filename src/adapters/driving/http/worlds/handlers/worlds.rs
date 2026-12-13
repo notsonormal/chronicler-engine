@@ -14,11 +14,9 @@ use crate::domain::model::world::WorldCard;
 use crate::adapters::driving::http::AppState;
 
 use crate::adapters::driving::http::utils::answer_words::item_named;
-use crate::adapters::driving::http::utils::error::{
-    AnswerPolicy, not_found_answer, invalid_answer, answer_for_error,
-};
+use crate::adapters::driving::http::utils::error::{answer_for_error, invalid_answer, not_found_answer};
 use crate::adapters::driving::http::utils::fragment::render_response;
-use crate::application::errors::ApplicationError;
+use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::error::EngineError;
 use crate::adapters::driving::http::utils::response::ok;
 use crate::adapters::driving::http::utils::view_mappers::games_per_world;
@@ -38,8 +36,6 @@ pub struct WorldForm {
     pub narrator_mode: Option<String>,
     pub narrative_perspective: Option<String>,
     pub narrative_tense: Option<String>,
-    // Urlencoded checkbox: posts value="true" only when checked; an absent
-    // field defaults to false (same grammar as the PresetForm flags).
     #[serde(default)]
     pub options_always_on: bool,
 }
@@ -99,21 +95,15 @@ impl WorldForm {
     }
 }
 
-pub fn render_worlds_panel(state: &AppState) -> Result<String, EngineError> {
-    let worlds = state
-        .world_catalogue
-        .list_worlds()
-        .map_err(ApplicationError::into_engine_error)?;
+pub fn render_worlds_panel(state: &AppState) -> Result<String, ApplicationError> {
+    let worlds = state.world_catalogue.list_worlds()?;
 
-    let games = state
-        .game_catalogue
-        .list_games()
-        .map_err(ApplicationError::into_engine_error)?;
+    let games = state.game_catalogue.list_games()?;
     let games_per_world = games_per_world(&games);
 
     WorldsPanelTemplate::from_worlds(&worlds, &games_per_world)
         .render()
-        .map_err(|e| EngineError::Template(e.to_string()))
+        .map_err(|e| EngineError::Template(e.to_string()).into())
 }
 
 pub async fn create_world_handler(
@@ -124,17 +114,13 @@ pub async fn create_world_handler(
     let (world_card, map) = match form.into_world_card() {
         Ok(w) => w,
         Err(message) => {
-            return answer_for_error(
-                ApplicationError::validation(message),
-                name,
-                AnswerPolicy::EngineText,
-            );
+            return answer_for_error(ApplicationError::invalid(message), name);
         }
     };
 
     match state.world_catalogue.create_world(world_card, map) {
         Ok(_) => ok(""),
-        Err(e) => answer_for_error(e, name, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e, name),
     }
 }
 
@@ -148,8 +134,8 @@ pub async fn edit_world_form_handler(
 ) -> Response<axum::body::Body> {
     let (_, world_card, map) = match state.world_catalogue.get_world(&key) {
         Ok(Some(w)) => w,
-        Ok(None) => return not_found_answer(format!("World '{key}' not found")),
-        Err(e) => return answer_for_error(e, None, AnswerPolicy::EngineText),
+        Ok(None) => return not_found_answer(MissingRecord::World(Some(key))),
+        Err(e) => return answer_for_error(e, None),
     };
 
     render_response(&WorldFormTemplate::from_world_data(
@@ -165,17 +151,17 @@ pub async fn update_world_handler(
     Form(form): Form<WorldForm>,
 ) -> Response<axum::body::Body> {
     let name = item_named(&form.name);
-    let invalid = |message: String| {
-        answer_for_error(
-            ApplicationError::validation(message),
-            name.clone(),
-            AnswerPolicy::EngineText,
-        )
-    };
+    let invalid =
+        |message: String| answer_for_error(ApplicationError::invalid(message), name.clone());
     let (world_id, mut world_card, _) = match state.world_catalogue.get_world(&key) {
         Ok(Some(w)) => w,
-        Ok(None) => return invalid(format!("World '{key}' not found")),
-        Err(e) => return answer_for_error(e, name, AnswerPolicy::EngineText),
+        Ok(None) => {
+            return answer_for_error(
+                ApplicationError::not_found(MissingRecord::World(Some(key))),
+                name,
+            );
+        }
+        Err(e) => return answer_for_error(e, name),
     };
 
     let map = match form.parse_map() {
@@ -212,7 +198,7 @@ pub async fn update_world_handler(
         .update_world(world_id, world_card, map)
     {
         Ok(()) => ok(""),
-        Err(e) => answer_for_error(e, name, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e, name),
     }
 }
 
@@ -229,7 +215,7 @@ pub async fn delete_world_handler(
                 .ok()
                 .flatten()
                 .and_then(|(_, card, _)| item_named(&card.name));
-            answer_for_error(e, name, AnswerPolicy::EngineText)
+            answer_for_error(e, name)
         }
     }
 }
@@ -241,9 +227,6 @@ pub struct WorldPostureForm {
     pub narrative_tense: Option<String>,
 }
 
-/// Auto-save the world's narrative posture. Patches only the posture
-/// fields; a saved change answers nothing, and an invalid value answers a 400
-/// error fragment and mutates nothing.
 pub async fn update_world_posture_handler(
     State(state): State<AppState>,
     Path(key): Path<String>,
@@ -272,8 +255,13 @@ pub async fn update_world_posture_handler(
 
     let (world_id, mut world_card, map) = match state.world_catalogue.get_world(&key) {
         Ok(Some(w)) => w,
-        Ok(None) => return invalid_answer(format!("World '{key}' not found")),
-        Err(e) => return answer_for_error(e, None, AnswerPolicy::EngineText),
+        Ok(None) => {
+            return answer_for_error(
+                ApplicationError::not_found(MissingRecord::World(Some(key))),
+                None,
+            );
+        }
+        Err(e) => return answer_for_error(e, None),
     };
 
     if let Some(mode) = mode {
@@ -291,6 +279,6 @@ pub async fn update_world_posture_handler(
         .update_world(world_id, world_card, map)
     {
         Ok(()) => ok(""),
-        Err(e) => answer_for_error(e, None, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e, None),
     }
 }

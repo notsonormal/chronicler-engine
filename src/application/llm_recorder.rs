@@ -16,7 +16,6 @@ pub type ProviderResolver =
 
 pub type SaveLlmMessageFn = Arc<dyn Fn(&LlmMessage) -> Result<(), EngineError> + Send + Sync>;
 
-/// A third try rarely helps and holds the Game longer.
 const AGENT_CALL_TRIES: u32 = 2;
 
 pub struct LlmCallRecorder {
@@ -63,7 +62,6 @@ impl LlmCallRecorder {
             .map(|(result, ())| result)
     }
 
-    /// A refused answer is saved as a failed call so role health reports it.
     pub fn complete_and_read<T>(
         &self,
         agent_name: &str,
@@ -119,7 +117,7 @@ impl LlmCallRecorder {
         let verdict = judge(&result);
 
         let mut message = result.to_message(settings.game);
-        message.error_message = verdict.as_ref().err().map(EngineError::llm_error_string);
+        message.error_message = verdict.as_ref().err().map(Self::recorded_error_message);
         (*self.save_fn)(&message)?;
 
         verdict.map(|value| (result, value))
@@ -142,9 +140,16 @@ impl LlmCallRecorder {
             raw_request_json,
             raw_response_json,
             parsed_response: String::new(),
-            error_message: Some(error.llm_error_string()),
+            error_message: Some(Self::recorded_error_message(error)),
             created_at: chrono::Utc::now(),
             game,
+        }
+    }
+
+    fn recorded_error_message(error: &EngineError) -> String {
+        match error {
+            EngineError::Llm(failure) => format!("LLM Error: {failure}"),
+            other => format!("LLM Error: {other}"),
         }
     }
 }

@@ -232,7 +232,6 @@ pub enum EngineError {
     },
 }
 
-/// `EngineError` has no `From<rusqlite::Error>`, so every `?` on a rusqlite result passes through here.
 pub trait DatabaseContext<T> {
     fn db_context(self, context: &'static str) -> Result<T>;
 }
@@ -258,45 +257,6 @@ impl EngineError {
         match self {
             EngineError::Llm(failure) => failure.raw_response_body(),
             _ => None,
-        }
-    }
-
-    pub fn llm_error_string(&self) -> String {
-        match self {
-            EngineError::Llm(LlmFailure::Timeout) => "LLM Error: request timed out".to_string(),
-            EngineError::Llm(LlmFailure::Network { url, detail }) => {
-                format!("LLM Error: network error ({url}) \u{2014} {detail}")
-            }
-            EngineError::Llm(LlmFailure::ParseError {
-                expected_format,
-                reason,
-                ..
-            }) => {
-                format!(
-                    "LLM Error: unexpected response format (expected {expected_format}): {reason}"
-                )
-            }
-            EngineError::Llm(LlmFailure::EmptyResponse { finish_reason, .. }) => format!(
-                "LLM Error: empty response{}",
-                LlmFailure::finish_reason_suffix(finish_reason.as_deref())
-            ),
-            EngineError::Llm(LlmFailure::TokenBudgetSpent {
-                completion_tokens,
-                reasoning_tokens,
-                ..
-            }) => format!(
-                "LLM Error: the model spent its whole token budget before writing an answer{}",
-                LlmFailure::token_counts_suffix(*completion_tokens, *reasoning_tokens)
-            ),
-            EngineError::Llm(LlmFailure::AnswerTooLong { .. }) => {
-                "LLM Error: the answer is longer than its size limit (finish_reason: length)"
-                    .to_string()
-            }
-            EngineError::Llm(LlmFailure::Http { status, body }) => {
-                format!("LLM Error: HTTP {status} \u{2014} {body}")
-            }
-            EngineError::Narration(nf) => format!("LLM Error: {nf}"),
-            _ => format!("LLM Error: {self}"),
         }
     }
 }

@@ -71,7 +71,6 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
         }
     }
 
-    // Runs before any reader of the settings row, so the boot reads the seeded values.
     seed_settings(&storage, &data_dir)?;
 
     let world_with_map = match storage.get_world(&args.world)? {
@@ -92,8 +91,7 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
         }
     };
 
-    // The persona is checked before the Game is resolved, so an unknown persona
-    // stops the boot with its own error on both the create and the resume path.
+    // Checked before `resolve_boot_game` so an unknown `--persona` fails boot on the resume path too.
     storage.require_persona(&args.persona)?;
     let active_game_id =
         resolve_boot_game(&storage, &world_with_map.world_card.key, &args.persona)?;
@@ -103,8 +101,6 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
     })
 }
 
-/// Boot resolves its Game before the wired graph exists, so this builds its own
-/// catalogue.
 pub(super) fn resolve_boot_game(
     storage: &Arc<Storage>,
     world_key: &str,
@@ -116,8 +112,13 @@ pub(super) fn resolve_boot_game(
         Arc::new(ActiveGame::new(Arc::clone(storage))),
         None,
     )?;
-    let game_id = super::init_game::resolve_game_id(&catalogue, world_key, persona_key)
-        .map_err(ApplicationError::into_engine_error)?;
+    let game_id =
+        super::init_game::resolve_game_id(&catalogue, world_key, persona_key).map_err(|err| {
+            match err {
+                ApplicationError::Engine(engine) => engine,
+                other => EngineError::Config(other.to_string()),
+            }
+        })?;
     match storage.get_game(game_id.0) {
         Ok(Some(game)) => tracing::info!(
             "Starting on game '{}' (id={game_id}) with persona '{persona_key}'",
@@ -218,8 +219,6 @@ fn process_preset_file(
         return Ok(());
     };
 
-    // `allowed_modes` are user-owned from the first write, so a seed only sets
-    // them at insert.
     let allowed_modes = match seed.get("allowed_modes") {
         None | Some(serde_json::Value::Null) => settings_defaults::default_allowed_modes(),
         Some(value) => {

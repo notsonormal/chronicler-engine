@@ -102,7 +102,7 @@ fn complete_records_a_spent_token_budget_for_role_health() {
     assert_eq!(
         saved.error_message.as_deref(),
         Some(
-            "LLM Error: the model spent its whole token budget before writing an answer (2048 completion tokens, 2041 of them reasoning)"
+            "LLM Error: LLM returned no answer after spending its whole token budget (2048 completion tokens, 2041 of them reasoning)"
         ),
         "role health and the banner read this column"
     );

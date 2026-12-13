@@ -17,7 +17,7 @@ use crate::application::connection_test_service::ConnectionTestService;
 use crate::application::errors::ApplicationError;
 use crate::application::games::catalogue::GameCatalogue;
 use crate::application::games::view_query::GameViewQuery;
-use crate::application::generation::gate::GameWriter;
+use crate::application::generation::gate::{Busy, GameWriter};
 use crate::application::persona_catalogue::PersonaCatalogue;
 use crate::application::pipeline::job::JobDeps;
 use crate::application::prompt_preset_service::PromptPresetService;
@@ -26,9 +26,8 @@ use crate::application::world_catalogue::WorldCatalogue;
 use crate::bootstrap::wiring::WiredApp;
 use crate::domain::model::game::GameId;
 use crate::domain::model::settings::AppSettings;
-use crate::error::{EngineError, Result};
+use crate::error::{EngineError, Result as EngineResult};
 
-/// The panel reads fewer LLM messages than storage keeps, so one render stays small.
 const LLM_MESSAGES_PANEL_SIZE: usize = 50;
 
 #[derive(Clone)]
@@ -61,7 +60,7 @@ impl AppState {
         }
     }
 
-    pub fn settings(&self) -> Result<AppSettings> {
+    pub fn settings(&self) -> EngineResult<AppSettings> {
         self.settings_service.get_settings()
     }
 
@@ -76,40 +75,30 @@ impl AppState {
         self
     }
 
-    fn template_failure_context(name: &str, e: impl std::fmt::Display) -> String {
-        format!("Failed to render {name}: {e}")
+    fn template_error(name: &str, e: impl std::fmt::Display) -> ApplicationError {
+        EngineError::Template(format!("Failed to render {name}: {e}")).into()
     }
 
-    pub fn render_failure_banner(&self) -> Result<String> {
-        let roles = self
-            .game_view_query
-            .role_health()
-            .map_err(ApplicationError::into_engine_error)?;
+    pub fn render_failure_banner(&self) -> Result<String, ApplicationError> {
+        let roles = self.game_view_query.role_health()?;
         Ok(failure_banner_html(&roles))
     }
 
-    pub fn render_story_log(&self, game_id: GameId) -> Result<String> {
-        let window = self
-            .game_view_query
-            .story_window(game_id)
-            .map_err(ApplicationError::into_engine_error)?;
-
-        let busy = self.game_view_query.busy(game_id);
-        NarrationLogTemplate::new(&window, game_id, busy.as_ref())
+    pub fn render_story_log(
+        &self,
+        game_id: GameId,
+        busy: Option<&Busy>,
+    ) -> Result<String, ApplicationError> {
+        let window = self.game_view_query.story_window(game_id)?;
+        NarrationLogTemplate::new(&window, game_id, busy)
             .render()
-            .map_err(|e| EngineError::Template(Self::template_failure_context("story log", e)))
+            .map_err(|e| Self::template_error("story log", e))
     }
 
-    pub fn render_visual_sidebar(&self, game_id: GameId) -> Result<String> {
-        let (room_name, image_path) = self
-            .game_view_query
-            .get_current_room_view(game_id)
-            .map_err(ApplicationError::into_engine_error)?;
+    pub fn render_visual_sidebar(&self, game_id: GameId) -> Result<String, ApplicationError> {
+        let (room_name, image_path) = self.game_view_query.get_current_room_view(game_id)?;
 
-        let character_data = self
-            .game_view_query
-            .get_character_headshots(game_id)
-            .map_err(ApplicationError::into_engine_error)?;
+        let character_data = self.game_view_query.get_character_headshots(game_id)?;
 
         let character_portraits: Vec<CharacterPortraitView> = character_data
             .into_iter()
@@ -120,48 +109,42 @@ impl AppState {
         let template = VisualSidebarTemplate::new(vm);
         template
             .render()
-            .map_err(|e| EngineError::Template(Self::template_failure_context("visual sidebar", e)))
+            .map_err(|e| Self::template_error("visual sidebar", e))
     }
 
-    pub fn render_options_dock(&self, game_id: GameId) -> Result<String> {
-        let dock = self
-            .game_view_query
-            .dock(game_id)
-            .map_err(ApplicationError::into_engine_error)?;
-        let is_busy = self.game_view_query.is_busy(game_id);
+    pub fn render_options_dock(
+        &self,
+        game_id: GameId,
+        is_busy: bool,
+    ) -> Result<String, ApplicationError> {
+        let dock = self.game_view_query.dock(game_id)?;
 
         let vm = OptionsDockViewModel::new(dock.offered, is_busy, dock.failure);
         let template = OptionsDockTemplate::new(vm);
         template
             .render()
-            .map_err(|e| EngineError::Template(Self::template_failure_context("options dock", e)))
+            .map_err(|e| Self::template_error("options dock", e))
     }
 
-    pub fn render_llm_messages(&self) -> Result<String> {
+    pub fn render_llm_messages(&self) -> Result<String, ApplicationError> {
         let messages = self
             .game_view_query
-            .list_latest_llm_messages(LLM_MESSAGES_PANEL_SIZE)
-            .map_err(ApplicationError::into_engine_error)?;
+            .list_latest_llm_messages(LLM_MESSAGES_PANEL_SIZE)?;
 
         let template = LlmMessagesTemplate::new(&messages);
         template
             .render()
-            .map_err(|e| EngineError::Template(Self::template_failure_context("LLM messages", e)))
+            .map_err(|e| Self::template_error("LLM messages", e))
     }
 
-    /// `None` when no record has this id: retention removes the oldest records.
-    pub fn render_llm_message_record(&self, id: i64) -> Result<Option<String>> {
-        let message = self
-            .game_view_query
-            .llm_message(id)
-            .map_err(ApplicationError::into_engine_error)?;
+    /// Retention removes the oldest records, so a valid id can be missing.
+    pub fn render_llm_message_record(&self, id: i64) -> Result<Option<String>, ApplicationError> {
+        let message = self.game_view_query.llm_message(id)?;
         message
             .map(|message| {
                 LlmMessageRecordTemplate::new(&message)
                     .render()
-                    .map_err(|e| {
-                        EngineError::Template(Self::template_failure_context("LLM message", e))
-                    })
+                    .map_err(|e| Self::template_error("LLM message", e))
             })
             .transpose()
     }

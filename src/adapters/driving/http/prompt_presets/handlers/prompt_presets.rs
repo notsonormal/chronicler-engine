@@ -12,10 +12,8 @@ use crate::application::prompt_preset_service::{PresetEdit, PromptPresetService}
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::builders::presets::{preset_edit_form_html, preset_view_form_html};
 use crate::adapters::driving::http::utils::answer_words::item_named;
-use crate::application::errors::ApplicationError;
-use crate::adapters::driving::http::utils::error::{
-    AnswerPolicy, failed_answer, not_found_answer, invalid_answer, answer_for_error,
-};
+use crate::application::errors::{ApplicationError, MissingRecord};
+use crate::adapters::driving::http::utils::error::{answer_for_error, invalid_answer, not_found_answer};
 use crate::adapters::driving::http::utils::fragment::render_response;
 use crate::adapters::driving::http::utils::handler_helpers::generate_storage_id;
 use crate::adapters::driving::http::utils::response::ok;
@@ -51,14 +49,12 @@ fn presets_template(app_state: &AppState, settings: &AppSettings) -> PromptPrese
     }
 }
 
-/// The dialog forms open only on a 2xx answer: a missing preset answers a 404 and a
-/// failed read a 500, and the notice reports either.
 macro_rules! require_preset {
     ($storage:expr, $id:expr) => {
         match $storage.get_preset($id) {
             Ok(Some(p)) => p,
-            Ok(None) => return not_found_answer("Preset not found"),
-            Err(e) => return failed_answer(e),
+            Ok(None) => return not_found_answer(MissingRecord::Preset(None)),
+            Err(e) => return answer_for_error(e.into(), None),
         }
     };
 }
@@ -67,8 +63,13 @@ macro_rules! require_preset_or_invalid {
     ($storage:expr, $id:expr) => {
         match $storage.get_preset($id) {
             Ok(Some(p)) => p,
-            Ok(None) => return invalid_answer("Preset not found"),
-            Err(e) => return failed_answer(e),
+            Ok(None) => {
+                return answer_for_error(
+                    ApplicationError::not_found(MissingRecord::Preset(None)),
+                    None,
+                );
+            }
+            Err(e) => return answer_for_error(e.into(), None),
         }
     };
 }
@@ -97,19 +98,14 @@ pub async fn new_preset_form_handler(
     }
 }
 
-pub fn render_prompt_presets_panel(app_state: &AppState) -> Result<String, EngineError> {
+pub fn render_prompt_presets_panel(app_state: &AppState) -> Result<String, ApplicationError> {
     let settings = app_state.settings()?;
     presets_template(app_state, &settings)
         .render()
-        .map_err(|e| EngineError::Template(e.to_string()))
+        .map_err(|e| EngineError::Template(e.to_string()).into())
 }
 
-/// Checkbox fields encode the mode flags: a checked box posts
-/// `value="true"`, an unchecked box posts nothing (serde default false).
-///
-/// axum's `Form` (serde_urlencoded) cannot deserialize `Vec<String>` from
-/// checkbox groups — a single checked box yields one scalar value — so the
-/// flags are two independent booleans instead of a repeated field.
+/// Independent booleans instead of `Vec`: `serde_urlencoded` fails to deserialize a single checked checkbox into a `Vec`.
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct PresetForm {
     pub name: String,
@@ -167,8 +163,7 @@ pub async fn save_preset_handler(
         None => return invalid_answer("Invalid preset type"),
     };
 
-    // Create forms render no checkboxes; both-false means "flags not
-    // offered" → default to both modes.
+    // Create forms omit mode checkboxes, so both-false means "not offered" rather than empty.
     let allowed_modes = if form.allowed_mode_novel || form.allowed_mode_if {
         form_allowed_modes(form.allowed_mode_novel, form.allowed_mode_if)
     } else {
@@ -178,7 +173,7 @@ pub async fn save_preset_handler(
     let preset = form.into_preset(generate_storage_id("preset"), preset_type, allowed_modes);
 
     if let Err(e) = app_state.prompt_preset_service.save_preset(&preset) {
-        return answer_for_error(e, item_named(&preset.name), AnswerPolicy::EngineText);
+        return answer_for_error(e, item_named(&preset.name));
     }
 
     ok("")
@@ -190,7 +185,7 @@ pub async fn edit_preset_form_handler(
 ) -> Response<Body> {
     let preset = require_preset!(app_state.prompt_preset_service, &id);
     if let Err(e) = PromptPresetService::ensure_editable(&preset) {
-        return answer_for_error(e, None, AnswerPolicy::EngineText);
+        return answer_for_error(e, None);
     }
     Html(preset_edit_form_html(&preset, preset.preset_type.as_str())).into_response()
 }
@@ -200,9 +195,7 @@ pub async fn update_preset_handler(
     axum::extract::Path(id): axum::extract::Path<String>,
     Form(form): Form<PresetForm>,
 ) -> Response<Body> {
-    // preset_type is fixed at creation, so the form's hidden input is
-    // ignored. Both-false = flags absent — urlencoded checkboxes cannot
-    // distinguish "unchecked all" from "field omitted", so preserve.
+    // Both-false preserves stored modes because urlencoded forms cannot distinguish "all unchecked" from "omitted".
     let allowed_modes = (form.allowed_mode_novel || form.allowed_mode_if)
         .then(|| form_allowed_modes(form.allowed_mode_novel, form.allowed_mode_if));
     let name = item_named(&form.name);
@@ -217,7 +210,7 @@ pub async fn update_preset_handler(
 
     match app_state.prompt_preset_service.edit_preset(&id, edit) {
         Ok(_) => ok(""),
-        Err(e) => answer_for_error(e, name, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e, name),
     }
 }
 
@@ -232,7 +225,7 @@ pub async fn delete_preset_handler(
             .ok()
             .flatten()
             .and_then(|preset| item_named(&preset.name));
-        return answer_for_error(e, name, AnswerPolicy::EngineText);
+        return answer_for_error(e, name);
     }
 
     ok("")
@@ -249,12 +242,12 @@ pub async fn duplicate_preset_handler(
     copy.id = generate_storage_id("preset");
     copy.name = match app_state.prompt_preset_service.next_copy_name(&preset) {
         Ok(copy_name) => copy_name,
-        Err(e) => return answer_for_error(e, name, AnswerPolicy::EngineText),
+        Err(e) => return answer_for_error(e, name),
     };
     copy.is_default = false;
 
     if let Err(e) = app_state.prompt_preset_service.save_preset(&copy) {
-        return answer_for_error(e, name, AnswerPolicy::EngineText);
+        return answer_for_error(e, name);
     }
 
     ok("")
@@ -272,18 +265,13 @@ pub async fn activate_preset_handler(
 ) -> Response<Body> {
     let preset = require_preset_or_invalid!(app_state.prompt_preset_service, &id);
 
-    // Absent or invalid mode falls back to Novel (the single panel button).
-    // An Options preset is mode-agnostic, so its flags do not gate activation.
     let mode = NarratorMode::parse_or_default(query.mode.as_deref().unwrap_or("novel"));
     let name = item_named(&preset.name);
 
-    // Answer `400` before any write so a rejected activation leaves settings
-    // untouched.
     if preset.preset_type.is_mode_tagged() && !preset.allows(mode) {
         return answer_for_error(
-            ApplicationError::validation(format!("Preset not allowed for {} mode", mode.as_str())),
+            ApplicationError::invalid(format!("Preset not allowed for {} mode", mode.as_str())),
             name,
-            AnswerPolicy::EngineText,
         );
     }
 
@@ -294,6 +282,6 @@ pub async fn activate_preset_handler(
 
     match outcome {
         Ok(_) => ok(""),
-        Err(e) => answer_for_error(e.into(), name, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e.into(), name),
     }
 }

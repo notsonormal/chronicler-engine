@@ -27,7 +27,7 @@ async fn start_autoplay(app: &axum::Router, body: &str) -> axum::response::Respo
 async fn wait_for_run(state: &AppState, game: GameId) {
     assert!(wait_for_jobs(state, 5000).await, "the run should end");
     assert!(
-        !state.game_view_query.is_busy(game),
+        state.game_view_query.busy(game).is_none(),
         "an ended run leaves its Game idle"
     );
     assert_no_unscripted_model_call(state);

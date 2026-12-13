@@ -4,9 +4,7 @@ use crate::walkers::{
 };
 use crate::{parsed, ParsedFile};
 
-/// The rule number of a fixture row. A fixture proves the walker's reach, never a
-/// design rule, so it carries a number outside the design rule set; a case that
-/// mirrors a landed row keeps that row's number instead.
+/// Synthetic rule number outside real design rules; cases mirroring a landed rule keep its number.
 const FIXTURE_RULE: u8 = 99;
 
 const FIXTURE_REASON: &str = "The fixture reason of the row.";
@@ -14,8 +12,6 @@ const FIXTURE_REASON: &str = "The fixture reason of the row.";
 pub struct WalkerCase<Row> {
     pub row: Row,
     pub files: &'static [(&'static str, &'static str)],
-    /// The item each expected violation must name. A case that expects more
-    /// than one proves which items the walker flagged, not only how many.
     pub names: &'static [&'static str],
 }
 
@@ -152,7 +148,6 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
         )],
         names: &[],
     },
-    // The case mirrors the rule-6 row of `BANNED_NAME_ROWS`.
     WalkerCase {
         row: BannedNameRow {
             rule: 6,
@@ -378,7 +373,6 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
         ],
         names: &["call to `TxToken::new`"],
     },
-    // The case mirrors the rule-13 row of `CALL_SITE_ROWS`.
     WalkerCase {
         row: CallSiteRow {
             rule: 13,
@@ -413,6 +407,63 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
             "call to `AgentRunner::end_of_job`",
             "call to `AgentRunner::after_narration`",
         ],
+    },
+    WalkerCase {
+        row: CallSiteRow {
+            rule: 19,
+            reason: FIXTURE_REASON,
+            scope: "adapters/driving/http/",
+            callees: &["GameViewQuery::status"],
+            allowed: &[],
+        },
+        files: &[(
+            "adapters/driving/http/layout/handlers/endpoints.rs",
+            "fn render(&self) {\n    self.game_view_query.status(id);\n}\n",
+        )],
+        names: &["call to `GameViewQuery::status`"],
+    },
+    WalkerCase {
+        row: CallSiteRow {
+            rule: 20,
+            reason: FIXTURE_REASON,
+            scope: "adapters/driving/http/",
+            callees: &["GameViewQuery::busy_snapshot"],
+            allowed: &["adapters/driving/http/screen/handlers/screen.rs"],
+        },
+        files: &[
+            (
+                "adapters/driving/http/screen/handlers/screen.rs",
+                "fn ok(&self) {\n    self.game_view_query.busy_snapshot();\n}\n",
+            ),
+            (
+                "adapters/driving/http/screen/handlers/parts.rs",
+                "fn bad(&self) {\n    self.game_view_query.busy_snapshot();\n}\n",
+            ),
+        ],
+        names: &["call to `GameViewQuery::busy_snapshot`"],
+    },
+    WalkerCase {
+        row: CallSiteRow {
+            rule: 21,
+            reason: FIXTURE_REASON,
+            scope: "adapters/driving/http/",
+            callees: &["GameViewQuery::busy"],
+            allowed: &[
+                "adapters/driving/http/debug/handlers/debug.rs",
+                "adapters/driving/http/games/handlers/games.rs",
+            ],
+        },
+        files: &[
+            (
+                "adapters/driving/http/debug/handlers/debug.rs",
+                "fn ok(&self) {\n    self.game_view_query.busy(id);\n}\n",
+            ),
+            (
+                "adapters/driving/http/app_state.rs",
+                "fn bad(&self) {\n    self.game_view_query.busy(id);\n}\n",
+            ),
+        ],
+        names: &["call to `GameViewQuery::busy`"],
     },
 ];
 

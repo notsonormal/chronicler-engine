@@ -12,40 +12,36 @@ use crate::adapters::driving::http::settings::templates::settings::{
 };
 use crate::adapters::driving::http::utils::answer_words::item_named;
 use crate::adapters::driving::http::utils::error::{
-    AnswerPolicy, failed_answer, not_found_answer, answer_for_error, error_disclosure,
-    raw_error_detail,
+    answer_for_error, error_disclosure, not_found_answer, raw_error_detail,
 };
 use crate::adapters::driving::http::utils::response::ok;
 use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
 use crate::adapters::driving::http::utils::handler_helpers::{generate_storage_id, opt_string};
 use crate::application::connection_test_service::ConnectionTestResult;
-use crate::application::errors::ApplicationError;
+use crate::application::errors::{ApplicationError, MissingRecord, Refusal};
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::settings::{
     AppSettings, LlmConnection, ReasoningEffort, RemoveConnectionError, TextCheckMode,
 };
 use crate::error::EngineError;
 
-pub fn render_settings_panel(app_state: &AppState) -> Result<String, EngineError> {
+pub fn render_settings_panel(app_state: &AppState) -> Result<String, ApplicationError> {
     let settings = app_state.settings()?;
-    let roles = app_state
-        .game_view_query
-        .role_health()
-        .map_err(ApplicationError::into_engine_error)?;
+    let roles = app_state.game_view_query.role_health()?;
     SettingsTemplate::from_settings(&settings, &roles)
         .render()
-        .map_err(|e| EngineError::Template(e.to_string()))
+        .map_err(|e| EngineError::Template(e.to_string()).into())
 }
 
-fn remove_refusal_message(refusal: &RemoveConnectionError) -> String {
+fn remove_refusal(refusal: &RemoveConnectionError) -> Refusal {
     let roles: Vec<&str> = match refusal {
-        RemoveConnectionError::NotFound => return "Connection not found".to_string(),
+        RemoveConnectionError::NotFound => return Refusal::NotFound(MissingRecord::Connection),
         RemoveConnectionError::LastConnection => {
-            return "Cannot delete the last connection".to_string();
+            return Refusal::InUse("Cannot delete the last connection".to_string());
         }
         RemoveConnectionError::InUse(roles) => roles.iter().map(|&role| role_label(role)).collect(),
     };
-    match roles.as_slice() {
+    let message = match roles.as_slice() {
         [one] => {
             format!("{one} uses this connection. Change the {one} role above before deleting it.")
         }
@@ -53,7 +49,8 @@ fn remove_refusal_message(refusal: &RemoveConnectionError) -> String {
             "{first} and {second} use this connection. Change those roles above before deleting it."
         ),
         _ => "A role uses this connection. Change that role above before deleting it.".to_string(),
-    }
+    };
+    Refusal::InUse(message)
 }
 
 fn optional_token_count(typed: &str, refusal: &str) -> Result<Option<u32>, String> {
@@ -84,13 +81,11 @@ pub struct ConnectionForm {
     pub single_user_message: bool,
     #[serde(default)]
     pub conn_provider_order: String,
-    /// An unchecked box sends nothing, so an absent value keeps the fallbacks.
     #[serde(default)]
     pub pin_provider_order: bool,
 }
 
 impl ConnectionForm {
-    /// `None` lets `LlmConnection::resolve_max_context_tokens` apply the provider default.
     fn resolved_max_context_tokens(&self) -> Result<Option<u32>, String> {
         optional_token_count(
             &self.conn_max_context_tokens,
@@ -98,7 +93,6 @@ impl ConnectionForm {
         )
     }
 
-    /// `None` lets `LlmConnection::resolve_max_history_tokens` apply the default.
     fn resolved_max_history_tokens(&self) -> Result<Option<u32>, String> {
         optional_token_count(
             &self.conn_max_history_tokens,
@@ -106,7 +100,6 @@ impl ConnectionForm {
         )
     }
 
-    /// A blank field omits `reasoning_effort`, so the provider's model default applies.
     fn resolved_reasoning_effort(&self) -> Result<Option<ReasoningEffort>, String> {
         let typed = self.conn_reasoning_effort.trim();
         if typed.is_empty() {
@@ -135,9 +128,6 @@ impl ConnectionForm {
             .map_err(|e| e.to_string())
     }
 
-    /// Shared by add, edit and the form test. `id` is the stored connection id, or empty
-    /// for the form test, which tests unsaved values. No form field owns `max_tokens_ceiling`,
-    /// so it comes back `None`.
     fn into_config(self, id: String) -> Result<LlmConnection, String> {
         let provider = self.resolved_provider()?;
         let max_context_tokens = self.resolved_max_context_tokens()?;
@@ -190,7 +180,7 @@ pub async fn save_text_check_handler(
 
     match outcome {
         Ok(_) => ok(""),
-        Err(e) => answer_for_error(e.into(), None, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e.into(), None),
     }
 }
 
@@ -198,15 +188,13 @@ pub async fn new_connection_form(State(_app_state): State<AppState>) -> Html<Str
     Html(render_or_error_fragment(&ConnectionFormTemplate::new(None)))
 }
 
-/// htmx swaps no target on a non-2xx, so the connection list stays on screen and the
-/// notice reports the failure.
 pub async fn edit_connection_form(
     State(app_state): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> Response<Body> {
     let settings = match app_state.settings() {
         Ok(s) => s,
-        Err(e) => return failed_answer(e.to_string()),
+        Err(e) => return answer_for_error(e.into(), None),
     };
 
     match settings.find_connection(&id) {
@@ -214,7 +202,7 @@ pub async fn edit_connection_form(
             Some(conn),
         )))
         .into_response(),
-        None => not_found_answer("Connection not found"),
+        None => not_found_answer(MissingRecord::Connection),
     }
 }
 
@@ -226,17 +214,13 @@ pub async fn add_connection_handler(
     let connection = match form.into_config(generate_storage_id("conn")) {
         Ok(connection) => connection,
         Err(message) => {
-            return answer_for_error(
-                ApplicationError::validation(message),
-                name,
-                AnswerPolicy::EngineText,
-            );
+            return answer_for_error(ApplicationError::invalid(message), name);
         }
     };
 
     match app_state.settings_service.add_connection(connection) {
         Ok(_) => ok(""),
-        Err(e) => answer_for_error(e, name, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e, name),
     }
 }
 
@@ -249,11 +233,7 @@ pub async fn edit_connection_handler(
     let replacement = match form.into_config(id.clone()) {
         Ok(connection) => connection,
         Err(message) => {
-            return answer_for_error(
-                ApplicationError::validation(message),
-                name,
-                AnswerPolicy::EngineText,
-            );
+            return answer_for_error(ApplicationError::invalid(message), name);
         }
     };
     let outcome = app_state
@@ -268,7 +248,7 @@ pub async fn edit_connection_handler(
 
     match outcome {
         Ok(_) => ok(""),
-        Err(e) => answer_for_error(e, name, AnswerPolicy::EngineText),
+        Err(e) => answer_for_error(e, name),
     }
 }
 
@@ -289,7 +269,7 @@ impl ConnectionTestSurface<'_> {
     }
 }
 
-/// A failed test answers 200, so htmx swaps the disclosure into its target: the result slot of the form for the form Test, and the dialog body for a saved connection, where the caller wraps it.
+/// Answers 200 (`Html`) rather than an error status so htmx swaps the disclosure into the test slot instead of triggering the error notice.
 fn connection_test_error(message: &str, surface: ConnectionTestSurface<'_>) -> Html<String> {
     Html(connection_test_failure_html(&surface.popover_id(), message))
 }
@@ -310,8 +290,7 @@ fn connection_test_success(result: &ConnectionTestResult) -> Html<String> {
     }))
 }
 
-/// The provider's `complete` is sync (`reqwest::blocking`), so the test runs on
-/// the blocking pool to keep the async runtime free.
+/// `LlmProvider::complete` uses blocking I/O, so run it on `spawn_blocking` to avoid stalling the async runtime.
 async fn run_connection_test<T>(
     test: impl FnOnce() -> Result<T, crate::application::errors::ApplicationError> + Send + 'static,
 ) -> Result<T, String>
@@ -370,11 +349,13 @@ pub async fn delete_connection_handler(
     State(app_state): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> Response<Body> {
-    let outcome = app_state.settings_service.update_settings(|settings| {
-        settings
-            .remove_connection(&id)
-            .map_err(|refusal| EngineError::Validation(remove_refusal_message(&refusal)))
-    });
+    let outcome = app_state
+        .settings_service
+        .update_settings_checked(|settings| {
+            settings
+                .remove_connection(&id)
+                .map_err(|refusal| remove_refusal(&refusal))
+        });
 
     match outcome {
         Ok(()) => ok(""),
@@ -384,7 +365,7 @@ pub async fn delete_connection_handler(
                     .find_connection(&id)
                     .and_then(|c| item_named(&c.name))
             });
-            answer_for_error(e.into(), name, AnswerPolicy::SettingsSave)
+            answer_for_error(e, name)
         }
     }
 }
@@ -394,17 +375,19 @@ async fn set_role(
     connection_id: &str,
     assign: impl FnOnce(&mut AppSettings, &str),
 ) -> Response<Body> {
-    let outcome = app_state.settings_service.update_settings(|settings| {
-        if settings.find_connection(connection_id).is_none() {
-            return Err(EngineError::Validation("Connection not found".to_string()));
-        }
-        assign(settings, connection_id);
-        Ok(())
-    });
+    let outcome = app_state
+        .settings_service
+        .update_settings_checked(|settings| {
+            if settings.find_connection(connection_id).is_none() {
+                return Err(Refusal::NotFound(MissingRecord::Connection));
+            }
+            assign(settings, connection_id);
+            Ok(())
+        });
 
     match outcome {
         Ok(()) => ok(""),
-        Err(e) => answer_for_error(e.into(), None, AnswerPolicy::SettingsSave),
+        Err(e) => answer_for_error(e, None),
     }
 }
 

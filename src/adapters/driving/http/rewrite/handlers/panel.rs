@@ -5,18 +5,22 @@ use askama::Template;
 use crate::adapters::driving::http::rewrite::templates::{RewritePanelTemplate, RewritePanelView};
 use crate::adapters::driving::http::AppState;
 use crate::application::errors::ApplicationError;
+use crate::application::generation::gate::Busy;
 use crate::domain::model::game::GameId;
-use crate::error::{EngineError, Result};
+use crate::error::EngineError;
 
-/// The panel of `message` in `game`, or the gone line when the story no longer holds it.
-pub fn render_rewrite_panel(state: &AppState, game: GameId, message: u64) -> Result<String> {
+pub fn render_rewrite_panel(
+    state: &AppState,
+    game: GameId,
+    message: u64,
+    busy: Option<&Busy>,
+) -> Result<String, ApplicationError> {
     let panel = state
         .game_view_query
-        .rewrite_panel(game, message)
-        .map_err(ApplicationError::into_engine_error)?;
+        .rewrite_panel_with_busy(game, message, busy)?;
     RewritePanelTemplate {
         view: panel.map(|panel| RewritePanelView::new(message, panel)),
     }
     .render()
-    .map_err(|e| EngineError::Template(format!("Failed to render rewrite panel: {e}")))
+    .map_err(|e| EngineError::Template(format!("Failed to render rewrite panel: {e}")).into())
 }

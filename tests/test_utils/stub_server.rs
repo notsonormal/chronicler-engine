@@ -42,6 +42,7 @@ use chronicler_engine::adapters::driving::http::utils::handler_helpers::{
     names_no_message, LastMessageForm,
 };
 use chronicler_engine::adapters::driving::http::utils::response::refused;
+use chronicler_engine::application::errors::MissingRecord;
 use chronicler_engine::application::generation::gate::{AutoplayProgress, Busy};
 use chronicler_engine::application::games::view_query::RoleHealth;
 use chronicler_engine::domain::model::agent::Role;
@@ -123,8 +124,7 @@ fn story_log_html(
         .expect("render story log")
 }
 
-/// The template renders swipe/retrigger controls only on the trailing entry, so
-/// the order of this vec is load-bearing.
+/// Trailing entry gets swipe/retrigger controls from `NarrationLogTemplate`, so vec order is load-bearing.
 fn default_story_log_entries() -> Vec<StoryRow> {
     vec![
         StoryRow {
@@ -413,38 +413,23 @@ fn text_check_preview_html() -> String {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum StubActionOutcome {
-    /// "Thinking..." acknowledgement — the shapes a test uses to observe a
-    /// pending generation.
     #[default]
     Pending,
-    /// A 500, as a failing engine action would produce. The body is the
-    /// engine's own error render naming the command, so the disclosure's raw
-    /// text is the server's response rather than the input echoed back.
     Error,
-    /// A 409 that refuses the command: the engine answers its busy refusal
-    /// because a generation is already in flight.
     Refused,
-    /// A 400 for a value the engine cannot use, as the Action input and the
-    /// Autoplay cycles receive it.
     Invalid,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum StubStatus {
-    /// The engine is idle; the status display answers Ready.
     #[default]
     Idle,
-    /// A Job runs at this step; the status display answers the label of the step.
     Step(Step),
-    /// An Autoplay run holds the Game: the cycle, the budget and the step of the
-    /// run's Job, or none between two Jobs.
     Autoplay {
         done: u32,
         budget: u32,
         step: Option<Step>,
     },
-    /// A failed generation; the status display answers the error fragment,
-    /// clamped to the sentence the failure kind names, over this raw text.
     Error(GenerationFailureKind, String),
 }
 
@@ -939,7 +924,7 @@ async fn game_settings_form_fragment(
             &stub_game_settings(),
         ))
         .into_response(),
-        None => not_found_answer("Game not found"),
+        None => not_found_answer(MissingRecord::Game),
     }
 }
 
@@ -970,7 +955,7 @@ async fn llm_message_record_fragment(
                 .expect("render the LLM message record"),
         )
         .into_response(),
-        None => not_found_answer("LLM message not found"),
+        None => not_found_answer(MissingRecord::LlmMessage),
     }
 }
 
@@ -1768,7 +1753,7 @@ async fn preset_edit_form_fragment(
     let presets = state.presets.lock().expect("stub presets lock poisoned");
     match presets.find(&id) {
         Some(preset) => Html(preset_edit_form_html(&preset, "system")).into_response(),
-        None => not_found_answer("Preset not found"),
+        None => not_found_answer(MissingRecord::Preset(None)),
     }
 }
 
@@ -1779,7 +1764,7 @@ async fn preset_view_form_fragment(
     let presets = state.presets.lock().expect("stub presets lock poisoned");
     match presets.find(&id) {
         Some(preset) => Html(preset_view_form_html(&preset)).into_response(),
-        None => not_found_answer("Preset not found"),
+        None => not_found_answer(MissingRecord::Preset(None)),
     }
 }
 
@@ -1795,7 +1780,7 @@ async fn edit_world_form_fragment(
     let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
     match worlds.worlds.iter().find(|world| world.key == key) {
         Some(world) => Html(world_form_html(Some(world))).into_response(),
-        None => not_found_answer("World not found"),
+        None => not_found_answer(MissingRecord::World(None)),
     }
 }
 
@@ -1847,10 +1832,7 @@ async fn delete_world(
         .find(|world| world.key == key)
         .and_then(|world| item_named(&world.name));
     if state.world_delete_refused.load(SeqCst) {
-        return answer_response(
-            StatusCode::BAD_REQUEST,
-            ErrorAnswer::invalid("World still has games").with_item(name),
-        );
+        return answer_response(ErrorAnswer::invalid("World still has games").with_item(name));
     }
     if state.row_deletes_succeed.load(SeqCst) {
         state
@@ -1862,10 +1844,7 @@ async fn delete_world(
         state.bump();
         (StatusCode::OK, "").into_response()
     } else {
-        answer_response(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorAnswer::failed("Stub world delete failure").with_item(name),
-        )
+        answer_response(ErrorAnswer::failed("Stub world delete failure").with_item(name))
     }
 }
 
