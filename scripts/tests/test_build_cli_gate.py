@@ -1,7 +1,4 @@
-"""Unit tests for build.py's gate plan and the run of a plan.
-
-Run via ``python -m unittest discover scripts/tests`` or via ``build.py``.
-"""
+"""Unit tests for build.py's gate plan and the run of a plan."""
 
 from __future__ import annotations
 

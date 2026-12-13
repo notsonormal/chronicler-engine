@@ -179,7 +179,7 @@ def _test_flags(targets: tuple[str, ...]) -> str:
     return " ".join(f"--test {name}" for name in targets)
 
 
-# No fail mode here: `_with_fail_flag` adds it, so the gate and a step share one registry string.
+# `_with_fail_flag` appends the fail flag so the gate and a step run share one registry command.
 _NEXTEST_RUN = "cargo nextest run"
 _FAIL_FAST = "--fail-fast"
 _NO_FAIL_FAST = "--no-fail-fast"
@@ -189,11 +189,11 @@ _BROWSER_CMD = f"{_NEXTEST_RUN} {_test_flags(TIER_TEST_TARGETS['browser'])}"
 
 
 def _coverage_cmd(filter_expr: str) -> str:
-    """Runs once per tier half; ``--no-report`` defers the merge so both halves share one report."""
+    """``--no-report`` defers the merge so both tier halves share one coverage report."""
     return f"cargo llvm-cov nextest --no-report --no-fail-fast -E '{filter_expr}'"
 
 
-# cargo steps read JSON messages and need no entry. rustfmt has none, so its errors are read from the text.
+# Cargo steps emit JSON diagnostics; rustfmt emits only text, so its errors need a text parser.
 OUTPUT_PLAIN = "plain"
 OUTPUT_RUSTFMT = "rustfmt"
 OUTPUT_RUSTFMT_CHECK = "rustfmt-check"
@@ -745,13 +745,8 @@ class StepResult:
 
 
 class Step(NamedTuple):
-    """A step with neither ``cmd`` nor ``action`` is a counted marker. ``check=False`` lets the run
-    go on after a failure, which still fails the exit code. ``browser_run_declared`` marks a whole
-    run that declares itself a browser run (coverage): it cannot list its tests before its build,
-    so its tier declares it. A nextest step lists its tests instead, so its tier leaves the flag
-    False even when it runs the browser binary. ``carry_build_slot`` holds the checkout lock and
-    build slot across this step into the following nextest build, releasing the build slot when
-    that compilation finishes.
+    """``browser_run_declared`` is only for unsplit runs (coverage) that cannot list tests after
+    building; nextest steps detect browser tests from the built binary instead.
     """
 
     label: str
@@ -791,7 +786,7 @@ def _prelude(args, results, nextest: bool = True) -> Ctx:
 
 
 def _seed_cold_target(ctx: Ctx) -> None:
-    """Called inside the build slot, so the warm source dir is idle."""
+    """Requires the build slot so the warm source dir is idle."""
     if ctx.seeded:
         return
     ctx.seeded = True
@@ -846,7 +841,7 @@ _COMPILE_CMD_PATTERNS = (
 
 
 def _compile_nice_value() -> int:
-    """0 disables compile nicing; invalid or negative values fall back to the default so non-root nice never fails."""
+    """Negative values fall back to the default so non-root nice never fails."""
     raw = os.environ.get(COMPILE_NICE_ENV, "").strip()
     if not raw:
         return DEFAULT_COMPILE_NICE
@@ -1116,7 +1111,6 @@ def _release_carried_locks(ctx: Ctx) -> None:
 
 
 def _run_plan(plan: list[Step], ctx: Ctx) -> bool:
-    """False when a fatal failure stopped the plan."""
     counter = StepCounter(len(plan))
     try:
         for step in plan:
@@ -1659,7 +1653,7 @@ def main(argv=None) -> tuple[int, list[str] | None]:
             pass
         _set_log_fh(None)
 
-        # The finally runs on every exit path, so the journal cannot disagree with the exit code.
+        # Computed in finally so SystemExit paths record the real exit code in the journal.
         exit_code = exit_code or _exit_code(results)
 
         try:

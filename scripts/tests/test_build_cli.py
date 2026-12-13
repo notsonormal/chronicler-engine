@@ -1,7 +1,4 @@
-"""Unit tests for build.py CLI parsing, the step registry, and log stamping.
-
-Run via ``python -m unittest discover scripts/tests`` or via ``build.py``.
-"""
+"""Unit tests for build.py CLI parsing, the step registry, and log stamping."""
 
 from __future__ import annotations
 
@@ -427,8 +424,6 @@ class MainRunTests(unittest.TestCase):
 
 
 class StepCommandTests(unittest.TestCase):
-    # Every registry command pinned verbatim: a typo in any spec's cmd fails
-    # the suite instead of silently changing what a subcommand runs.
     EXPECTED_COMMANDS = {
         "worktrees-link": "python scripts/worktrees.py",
         "remove-worktrees": "python scripts/remove_worktrees.py --apply --prune-targets",
@@ -651,7 +646,7 @@ class CargoEnvTests(unittest.TestCase):
 
         config = tomllib.loads((REPO_ROOT / ".config" / "nextest.toml").read_text())
         self.assertEqual(Path(config["store"]["dir"]), build._NEXTEST_DIR)
-        # nextest puts its store under the workspace root, not under CARGO_TARGET_DIR.
+        # nextest resolves store.dir from the workspace root rather than CARGO_TARGET_DIR.
         self.assertNotIn("target", build._NEXTEST_DIR.parts)
 
 
@@ -687,7 +682,7 @@ class LldLinkerEnvTests(unittest.TestCase):
         with mock.patch.object(build, "__file__", str(other / "build.py")):
             second = build._lld_linker_env(self.HOST, self.cache)
         self.assertEqual(first, second)
-        self.assertIn("exec cc", Path(second[self.VAR]).read_text())  # the newer wrapper replaced it
+        self.assertIn("exec cc", Path(second[self.VAR]).read_text())
 
     def test_an_existing_linker_setting_wins(self):
         os.environ[self.VAR] = "/opt/my-linker"

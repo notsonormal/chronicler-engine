@@ -1,12 +1,4 @@
-"""Unit tests for the locks that a build.py step holds while each of its commands runs.
-
-A nextest step builds under the build slot and runs its test binaries outside it, and holds the
-checkout lock for both. A run that executes the browser binary holds the browser slot. The fake
-``subprocess.run`` probes the build slot and the checkout lock at each command, and the browser
-slot at each command of the browser tests.
-
-Run via ``python -m unittest discover scripts/tests`` or via ``build.py``.
-"""
+"""Unit tests for the locks that a build.py step holds while each of its commands runs."""
 
 from __future__ import annotations
 

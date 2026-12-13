@@ -1,10 +1,4 @@
-"""Unit tests for how build.py reads a finished step, and for its epilogue and log stamp.
-
-The step tests run ``_run_step`` against a fake ``subprocess.run`` that answers with output
-recorded from cargo and nextest (``fixtures/build_output/``).
-
-Run via ``python -m unittest discover scripts/tests`` or via ``build.py``.
-"""
+"""Unit tests for how build.py reads a finished step, and for its epilogue and log stamp."""
 
 from __future__ import annotations
 
