@@ -2,7 +2,7 @@
 
 Type: task (AFK)
 Status: open
-Blocked by: 02
+Blocked by: 06
 
 ## Question
 
@@ -28,3 +28,7 @@ Fix the known defects and test gaps of the action-area state machine, of the das
 - Checks: `python build.py test-pattern` for each new test, `python build.py browser` for items 1, 2, 4, 6, 7 and 8, `python build.py validate-docs` and `python build.py vale` for item 5 and the spec scenarios.
 
 Done when every item meets the "Done when" of its issue, and the answer lists the tests and the build steps that passed.
+
+## Comments
+
+- 2026-12-13 (coordinator, resolving [ticket 02](02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md)): the blocker moves from ticket 02 to [Build the atomic turn save, the pending row and single-Job Stop](06-task-atomic-turn-save-pending-row-and-single-job-stop.md). Ticket 02 is resolved, and this ticket builds on the action-area changes of ticket 06: the Action restore, the pending row, single-Job Stop and the empty-Send label.

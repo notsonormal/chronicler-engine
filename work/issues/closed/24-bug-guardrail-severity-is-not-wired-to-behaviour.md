@@ -22,4 +22,4 @@ A reader of `guardrails.md` gets the wrong contract in both directions. The rule
 
 ## Answer
 
-Closed by [simplify ticket 09](../../wayfinder-maps/simplify/issues/09-task-speed-up-and-shrink-guardrails.md) (merge `99d126c3`) and [issue 45](45-task-apply-the-guardrail-value-audit.md). Every guardrail violation fails the build through `Violation::new`, `guardrails.md` states that contract, and `assert_violations_fails_on_a_violation` covers it.
+Closed by [simplify ticket 09](../../_closed/simplify/issues/09-task-speed-up-and-shrink-guardrails.md) (merge `99d126c3`) and [issue 45](45-task-apply-the-guardrail-value-audit.md). Every guardrail violation fails the build through `Violation::new`, `guardrails.md` states that contract, and `assert_violations_fails_on_a_violation` covers it.

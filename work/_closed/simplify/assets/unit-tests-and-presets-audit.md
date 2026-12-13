@@ -424,7 +424,7 @@ Line impacts are measured. "Lines" means lines removed net, unless marked.
 
 #### C7. `system/default.json` vs `if_default.json` text
 
-- **Verdict: Out of scope.** It is tracked in [prompt-evals ticket 14](../../prompt-evals/issues/14-options-preset-and-system-deduplication.md).
+- **Verdict: Out of scope.** It is tracked in [prompt-evals ticket 14](../../../wayfinder-maps/prompt-evals/issues/14-options-preset-and-system-deduplication.md).
 
 ### Summary table
 

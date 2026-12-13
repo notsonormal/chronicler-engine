@@ -1,0 +1,27 @@
+# Decide browser harness trade-offs and `layout.rs`
+
+Type: grilling (HITL)
+Status: open
+
+## Question
+
+Beyond zero-trade-off runner batching (covered in [Consolidate Tier-2 browser runners into balanced buckets](04-task-batch-tier-2-browser-runners.md)), which browser-harness speed trade-offs and `layout.rs` changes do we accept?
+
+Specifically, settle:
+
+1. **`assert_screen_converged()` (245 sweeps, 6–8+ HTTP fetches after every check):** Keep it mandatory on every check, skip it automatically on pure-CSS (`layout.rs`) and pure-JS checks (making it opt-in or tier-scoped), or make it lighter (skip the full `GET /` shell re-fetch and random `60–140 ms` retry sleep when the stub poll timer is paused)?
+2. **Tier-3 full-stack isolation (18 tests, 5.69 s avg, 102.5 CPU-test-s):** After misplaced Tier-3 tests are cut/demoted, should the remaining Tier-3 journeys keep one fresh `TestServer` + Chromium per test, or share one `TestServer` + `SharedBrowser` per module (isolating via fresh `POST /games`)?
+3. **`tests/browser/stub/layout.rs` (23 untagged CSS/computed-style checks, 35.6 s) and the 6 layout checks currently inside `browser_*.md`:** Keep all 29 layout checks in the default `browser` gate, trim them to high-value visual invariants (dropping low-signal CSS checks), or move layout checks into a separate opt-in step outside the default gate?
+4. **Stub-harness timing cleanups to bundle in the graduated build ticket:**
+   - Initializing `StubServer` with a paused poll interval (`data-poll-ms="3600000"`) so `start_current` skips `stop_page_timer`'s synchronous 100 ms sleep.
+   - Making `wait_for_story_log` opt-in in `SharedBrowser::open_page` for checks that never inspect `#story-log`.
+   - Replacing `failure_display.rs:988` (`16.43`, 5.65 s, 34 `load_screen_now` round-trips coupled to `data/settings.json`) with 1–2 representative longest-sentence checks per viewport.
+   - Lowering `wait.rs` 200–500 ms poll intervals to 25–50 ms and replacing the 5 remaining `tokio::time::sleep` calls (`2,000 ms` total) with event/counter waits where kept.
+
+## Context
+
+- Read [integration and browser test review, 2026-12-13](../../../wiki/test-suite-review-2026-12-13.md), `tests/browser/stub/support.rs`, `tests/test_utils/browser.rs`, `tests/test_utils/convergence.js`, `tests/test_utils/screen.rs`, `tests/test_utils/wait.rs`, and `tests/browser/stub/layout.rs`.
+- Coordinate with [The turn flow](../../turn-flow/map.md) if `tests/browser/stub/failure_display.rs` or `action_controls.rs` is being edited concurrently.
+- Use `/grilling`. The owner answers for themselves.
+
+Done when each question has an owner answer under `## Answer` and the browser-harness build ticket is added to the map.

@@ -19,6 +19,8 @@ The one wiki of this repo. An effort page under `efforts/` ties together the map
 
 - [Harness calibration, 2026-12](harness-calibration-2026-12.md): what the post "Unhobbling agent harnesses" added to the agent-text audit, the two studies it started (issues 72 and 73), the move to Prompt evals on 2026-12-10, and the 2026-12-13 Opus quota audit plus `judge-hydrogen` blind calibration.
 
+- [Integration and browser test review, 2026-12-13](test-suite-review-2026-12-13.md): full inventory, runtime breakdown (`browser` at 200–228 s across 49 Chromium spawns, `integration` at 21–30 s uncontended), bloat findings across `tests/browser/` and `tests/http/`, and diagnosis of the `validate_feature_spec.py` 1:1 pinning ratchet at `1ba2812b`.
+
 ## Incidents
 
 - [Host load investigation, 2026-12-07](host-load-2026-12-07.md): load 43 on 4 threads. The build slot worked. The container sat at its 8 GiB cap, browser test runs were never measured, a headless Chrome had leaked, and `pi-session-search` 1.6.1 leaked one index worker per in-process subagent.

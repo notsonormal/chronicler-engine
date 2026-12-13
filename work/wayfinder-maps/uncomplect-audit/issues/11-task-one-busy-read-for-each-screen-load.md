@@ -22,4 +22,4 @@ Make one screen load read the busy state of the Game once, and let each part der
 
 ## Answer
 
-Holds. Implemented and fenced in [simplify ticket 14](../../simplify/issues/14-task-single-screen-busy-read-and-error-answers.md) (`be062578`): `screen_handler` snapshots `BusySnapshot` (via `GameWriter::busy_snapshot`) and the active `Game` once into `ScreenView`, every part derives its busy state from that snapshot, `busy_of_game` / `is_busy` / `autoplay_holds` are removed, and guardrail rows 19–21 in `tests/infrastructure/guardrails/walker_rows.rs` fence against new registry reads in screen renderers.
+Holds. Implemented and fenced in [simplify ticket 14](../../../_closed/simplify/issues/14-task-single-screen-busy-read-and-error-answers.md) (`be062578`): `screen_handler` snapshots `BusySnapshot` (via `GameWriter::busy_snapshot`) and the active `Game` once into `ScreenView`, every part derives its busy state from that snapshot, `busy_of_game` / `is_busy` / `autoplay_holds` are removed, and guardrail rows 19–21 in `tests/infrastructure/guardrails/walker_rows.rs` fence against new registry reads in screen renderers.

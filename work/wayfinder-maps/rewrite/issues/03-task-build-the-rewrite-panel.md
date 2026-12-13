@@ -1,7 +1,7 @@
 # Build the Rewrite panel
 
 Type: task (HITL)
-Status: open
+Status: claimed
 Blocked by: 02, 04
 
 ## Question

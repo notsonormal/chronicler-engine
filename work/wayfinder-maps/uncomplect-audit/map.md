@@ -38,7 +38,7 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 ## Decisions so far
 
 - [Give the stored Swipe state its own shape](issues/13-task-a-storage-shape-for-the-swipe-state.md) (U20) — moved on 2026-12-05 (owner) to [Characters and Personas in the dashboard](../character-and-persona-editor/map.md), which decides the stored shape before it builds an editor of Characters.
-- [Read the busy state once for each screen load](issues/11-task-one-busy-read-for-each-screen-load.md) (U25) and the class and words of a failure answer (U10) — resolved on 2026-12-13 via [simplify ticket 14](../simplify/issues/14-task-single-screen-busy-read-and-error-answers.md) (`be062578`).
+- [Read the busy state once for each screen load](issues/11-task-one-busy-read-for-each-screen-load.md) (U25) and the class and words of a failure answer (U10) — resolved on 2026-12-13 via [simplify ticket 14](../../_closed/simplify/issues/14-task-single-screen-busy-read-and-error-answers.md) (`be062578`).
 
 ## Not yet specified
 

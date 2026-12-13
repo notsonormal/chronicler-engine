@@ -12,7 +12,7 @@ Which Rust unit tests under `src/**/*_tests.rs` duplicate `tests/http/` without 
 
 - `src/**/*_tests.rs` holds roughly 12,000 lines of unit tests alongside ~26,000 lines of `tests/http/` spec tests.
 - `tests/STRATEGY.md` limits unit tests to three cases. A unit test must cover a mutant no spec test catches, a mutant-proof fact, or one of the 9 exception functions.
-- The December audit also flagged the `PromptPreset`, `ModePresetRegistry`, and `PresetSelection` stack (~4,700 lines across production code, tests, and specs) as heavy. Mode-switching rules also repeat between Rust and JavaScript. Deduplicating the text of `system/default.json` and `if_default.json` is already tracked in [prompt-evals ticket 14](../../prompt-evals/issues/14-options-preset-and-system-deduplication.md).
+- The December audit also flagged the `PromptPreset`, `ModePresetRegistry`, and `PresetSelection` stack (~4,700 lines across production code, tests, and specs) as heavy. Mode-switching rules also repeat between Rust and JavaScript. Deduplicating the text of `system/default.json` and `if_default.json` is already tracked in [prompt-evals ticket 14](../../../wayfinder-maps/prompt-evals/issues/14-options-preset-and-system-deduplication.md).
 
 ## Scope
 
