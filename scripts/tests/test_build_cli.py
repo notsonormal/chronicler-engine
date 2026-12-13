@@ -146,9 +146,16 @@ class ParseArgsTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             build.parse_args(["clippy", "--coverage"])
 
-    def test_gate_flag_before_step_rejected(self):
-        with self.assertRaises(SystemExit):
-            build.parse_args(["--coverage", "clippy"])
+    def test_every_gate_flag_is_rejected_next_to_a_step_and_named(self):
+        for flag in (
+            "--coverage", "--include-llm", "--llm-only", "--no-fmt",
+            "--no-browser", "--cleanup", "--test-timings",
+        ):
+            with self.subTest(flag=flag), self.assertRaises(SystemExit) as ctx:
+                with mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                    build.parse_args([flag, "run"])
+            self.assertEqual(ctx.exception.code, 2)
+            self.assertIn(f"{flag} only apply to the full gate", stderr.getvalue())
 
     def test_strict_flag_rejected(self):
         with self.assertRaises(SystemExit) as ctx:
@@ -196,17 +203,6 @@ class RunPassthroughTests(unittest.TestCase):
 
     def test_no_passthrough_is_empty(self):
         self.assertEqual(build.parse_args(["run"]).server_flags, [])
-
-    def test_every_gate_flag_is_rejected_next_to_a_step_and_named(self):
-        for flag in (
-            "--coverage", "--include-llm", "--llm-only", "--no-fmt",
-            "--no-browser", "--cleanup", "--test-timings",
-        ):
-            with self.subTest(flag=flag), self.assertRaises(SystemExit) as ctx:
-                with mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
-                    build.parse_args([flag, "run"])
-            self.assertEqual(ctx.exception.code, 2)
-            self.assertIn(f"{flag} only apply to the full gate", stderr.getvalue())
 
     def test_run_without_separator_rejects_server_flag(self):
         with self.assertRaises(SystemExit):
@@ -654,6 +650,7 @@ class CargoEnvTests(unittest.TestCase):
 
         config = tomllib.loads((REPO_ROOT / ".config" / "nextest.toml").read_text())
         self.assertEqual(Path(config["store"]["dir"]), build._NEXTEST_DIR)
+        # nextest puts its store under the workspace root, not under CARGO_TARGET_DIR.
         self.assertNotIn("target", build._NEXTEST_DIR.parts)
 
 

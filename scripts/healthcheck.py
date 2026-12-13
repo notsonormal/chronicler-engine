@@ -194,8 +194,7 @@ def largest_without_overlap(clones: list[Clone]) -> list[Clone]:
 
 @dataclass(frozen=True)
 class BranchChanges:
-    """``added_lines`` holds each changed file's line numbers in the working tree, the lines the
-    diff adds."""
+    """An untracked file adds every line. A renamed file adds only its edited lines."""
 
     base: str
     merge_base: str
@@ -269,7 +268,8 @@ def read_workspace_text(path: str) -> str | None:
 
 def list_branch_changes(base: str) -> BranchChanges | None:
     """Lines measured from the merge-base, not from ``base``, so commits that land on ``base``
-    later do not show as changes of this branch."""
+    later do not show as changes of this branch. Returns None when ``base`` and HEAD share no
+    common ancestor."""
     merge_base = _git_run("merge-base", base, "HEAD")
     if merge_base.returncode != 0:
         return None

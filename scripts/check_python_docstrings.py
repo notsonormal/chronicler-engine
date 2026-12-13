@@ -13,10 +13,10 @@ def check_python_file(filepath: Path) -> list[str]:
         return [f"{filepath}: error: {e}"]
 
     for number, line in enumerate(lines, start=1):
-        first_content = line.strip()
-        if not first_content:
+        stripped = line.strip()
+        if not stripped:
             continue
-        if first_content.startswith('"""') or first_content.startswith("'''"):
+        if stripped.startswith('"""') or stripped.startswith("'''"):
             return []
         return [
             f"{filepath}:{number}: error: Missing module docstring. "

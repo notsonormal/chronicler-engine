@@ -256,6 +256,7 @@ def main() -> int:
     if args.json_output:
         print_summary(len(targets), stdout)
 
+    # Vale rc: 0 = clean, 1 = violations, 2+ = error
     if rc >= 2:
         return 2
     return 1 if rc == 1 else 0

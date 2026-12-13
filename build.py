@@ -2,12 +2,34 @@
 
 ``AGENTS.md`` says which step to run when; ``ENVIRONMENT.md`` explains the machine-wide slots,
 the checkout lock, target seeding and the test runs outside the build slot. Each script under
-``scripts/`` documents its own ``CHRONICLER_*`` switches, and ``--help`` lists the steps and the
-gate flags.
+``scripts/`` documents its own ``CHRONICLER_*`` switches.
 
-Exit-code contract: the code is that of the step that stopped the run, else 1 when a test tier
-failed, else 0. A report-only step warns and never fails the run. ``run`` replaces this process
-with the dev-profile server binary, so the server links in the ``build.py`` environment.
+Invocation modes:
+
+- Full gate (default): ``python build.py`` removes the linked worktrees that are safe to lose,
+  then runs fmt, validation, clippy, guardrails and the test tiers (cargo-nextest).
+  ``--no-browser`` skips the browser tier, ``--coverage`` adds the coverage report, and the
+  other top-level flags are gate-only too.
+- Step mode: ``python build.py <step>`` runs one registry step (e.g. ``clippy``, ``fmt``,
+  ``test-pattern <pattern>``) with a minimal prelude. A gate-only flag next to a step is rejected.
+- ``python build.py run [-- <server flags>]`` builds the dev-profile binary under the build slot,
+  then replaces this process with it, so the server links in the ``build.py`` environment and a
+  switch between a step and the server costs no recompile. The port is checked before the build
+  and again just before the exec.
+- ``python build.py mutants start|status|stop`` runs mutation testing detached, in its own
+  worktree (``scripts/mutation.py``). It is never a gate step, and it writes no build log.
+- ``--cleanup`` deletes this checkout's cargo target dir and the machine-wide port-lock dir
+  ``<tmp>/chronicler_test_ports``. Do not run it while another checkout is testing.
+
+Test failure mode: a step run stops at the first failing test, and the full gate runs every
+test, so one red gate names every failure. ``--fail-fast`` and ``--no-fail-fast`` override either
+default, on either side of the step name; the last one wins. ``--coverage`` refuses
+``--fail-fast``, because the coverage report needs every test.
+
+Exit-code contract: a step run stops at its first failing step, and so does the full gate, except
+for the test tiers, which record their failure and let the gate go on. The exit code is that of
+the step that stopped the run, else 1 when a test tier failed, else 0. A report-only step warns
+and never fails the run.
 
 Output: stdout carries the step labels, ``$ cmd`` echoes, failure signals, the Step Timing
 Summary and a ``Full build log:`` line naming ``logs/build_*.log``. Each completed run appends one
@@ -715,9 +737,11 @@ class StepResult:
 
 
 class Step(NamedTuple):
-    """``browser_run_declared`` marks a whole run that declares itself a browser run (coverage): it
-    cannot list its tests before its build, so its tier declares it. A nextest step lists its tests
-    instead, so its tier leaves the flag False even when it runs the browser binary.
+    """A step with neither ``cmd`` nor ``action`` is a counted marker. ``check=False`` lets the run
+    go on after a failure, which still fails the exit code. ``browser_run_declared`` marks a whole
+    run that declares itself a browser run (coverage): it cannot list its tests before its build,
+    so its tier declares it. A nextest step lists its tests instead, so its tier leaves the flag
+    False even when it runs the browser binary.
     """
 
     label: str
@@ -1056,11 +1080,9 @@ def _print_timing_report(report: build_report.JunitReport | None) -> None:
     both_print("---")
 
 
-def _spec_step(
-    name: str, args, *, report_only: bool = False, cmd: str | None = None, **fields
-) -> Step:
+def _spec_step(name: str, args, *, report_only: bool = False, cmd: str | None = None) -> Step:
     spec = REGISTRY[name]
-    step = Step(
+    return Step(
         spec.label,
         _with_fail_flag(cmd or spec.cmd, args),
         tier=spec.tier,
@@ -1069,7 +1091,6 @@ def _spec_step(
         check=not report_only,
         report_only=report_only,
     )
-    return step._replace(**fields)
 
 
 # The doc rewrites come first: the Python tests read the generated docs.
@@ -1120,16 +1141,16 @@ def _test_tier_step(name: str, args) -> Step:
         cmd = _INTEGRATION_CMD + _LLM_ARGS
     else:
         cmd = None
-    if name == "integration" and not args.coverage and not args.include_llm:
-        fields["after"] = _LLM_SKIPPED_NOTE
-    return _spec_step(name, args, cmd=cmd, **fields)
+        if name == "integration":
+            fields["after"] = _LLM_SKIPPED_NOTE
+    return _spec_step(name, args, cmd=cmd)._replace(**fields)
 
 
 def _plan(args) -> list[Step]:
-    """The steps of a run. A step run plans its one registry step; the gate's ``fmt`` step rewrites
-    files and the gate runs the guardrails itself, so only the narrow ``clippy`` step adds the
-    format check, the test file rules and the guardrails. The full gate runs its guardrails step
-    before the test tiers, so a guardrail failure fails the build at once."""
+    """The gate's ``fmt`` step rewrites files and the gate runs the guardrails itself, so only the
+    narrow ``clippy`` step adds the format check, the test file rules and the guardrails. The full
+    gate runs its guardrails step before the test tiers, so a guardrail failure fails the build at
+    once."""
     if args.command:
         spec = REGISTRY[args.command]
         command = _step_command(
