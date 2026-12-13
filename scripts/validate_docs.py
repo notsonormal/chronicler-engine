@@ -122,21 +122,13 @@ BACKTICK_SPAN = re.compile(r"`([^`\n]+)`")
 
 SECTION_TOKEN = re.compile(r"§[\w\"]+(?:\s+[\w\-\"]+)*")
 
-# Plain path-shaped .md token on a body-prose line. Used only to find the
-# document a § token refers to (the preceding path on the same line). Resolves
-# via the same inside-docs_root check as MARKDOWN_LINK.
 LINE_MD_TOKEN = re.compile(r"[A-Za-z0-9_./-]+\.md")
 
 
-# Backticked `path:line` citation: `foo.rs:123`, `foo.rs:12-14`, `foo.rs:12,15`.
 LINE_CITATION = re.compile(
     r"`[A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:rs|py|toml|html|css|js|json):[0-9][0-9,\-]*`"
 )
 
-# Backticked repo-path token: `src/foo/bar.rs`, `tests/x.rs`, `scripts/y.py`,
-# `assets/z.css`. Existence is resolved against the repo root (see
-# check_source_paths). The lookbehind keeps the match from starting mid-token.
-# `data/` is deliberately absent — its contents are runtime artifacts.
 SOURCE_PATH_TOKEN = re.compile(
     r"(?<![\w/.-])((?:src|tests|scripts|assets)/[A-Za-z0-9_][A-Za-z0-9_./-]*)"
 )
@@ -150,50 +142,38 @@ SPEC_SCENARIO_CITATION = re.compile(r"(?i)\bscenario\s+\d+\.\d+")
 DEFENSIVE_HEADING = re.compile(r"^#{1,6}\s+Why\b")
 HEADING_LINE = re.compile(r"^#{1,6}\s+\S")
 
-# A generic type (`Option<String>`) or a variant payload (`Variant(String)`) in a backtick span.
 RUST_TYPE_SPAN = re.compile(r"[A-Z]\w*<.+>|\w+\((?:String|bool|u\d+|i\d+|usize)\)")
 
 MERMAID_KINDS: frozenset[str] = frozenset(
     {"flowchart", "graph", "sequenceDiagram", "stateDiagram-v2"}
 )
 
-# One diagram fits on one screen.
 MAX_DIAGRAM_LINES = 40
 
 FOREIGN_DIAGRAM_LANGUAGES: frozenset[str] = frozenset({"plantuml", "dot", "ditaa"})
 
-# Anchored to line start (after an optional comment prefix) so a format string or prose
-# doc-comment that mentions `[DOC: ...]` is not read as an anchor.
 DOC_ANCHOR = re.compile(r"^\s*(?://!|//|#)?\s*\[DOC:\s+([a-zA-Z0-9_/.\\-]+\.md)\s*\]")
 
 ROUTES_DOC = Path(extract_http_routes.OUTPUT_REL)
 
-# Directories under docs/ whose routes are not checked (see UNKNOWN_ROUTE).
 ROUTE_EXEMPT_DIR_NAMES: set[str] = {"old-docs"}
 
-# Repo-root folders of transient records that a standard doc must not link (STANDARD_PLAN_LINK).
 TRANSIENT_DIR_NAMES: tuple[str, ...] = ("work", "old-docs")
 
-# Paths whose existence we never check (network, mail, in-page anchors).
 URI_SCHEMES = ("http://", "https://", "mailto:")
 
 VALID_DIATAXIS_MODES: frozenset[str] = frozenset(
     {"tutorial", "how-to", "reference", "explanation"}
 )
 
-# Files exempt from all checks regardless of tree.
 EXCLUDED_FILE_NAMES: set[str] = {
     "AGENTS.md",
     "README.md",
     "_PILOT_NOTES.md",  # process artifact, not a Diátaxis doc
 }
 
-# Directories whose entire subtree is exempt (archives, etc.).
 EXCLUDED_DIR_NAMES: set[str] = {"old-docs"}
 
-# Docs outside docs/diataxis/ that agents read first. They name source paths,
-# and a deletion otherwise leaves them pointing at files that are gone. Only
-# BROKEN_SOURCE_PATH applies: the other rules are written for the diataxis tree.
 ROOT_DOCS: tuple[str, ...] = (
     "AGENTS.md",
     "tests/AGENTS.md",
@@ -204,22 +184,20 @@ ROOT_DOCS: tuple[str, ...] = (
     "VISION.md",
 )
 
-# Folders of generated docs, exempt from LINE_CITATION. The check.py of a
-# verify skill writes them from its TLA+ model (`.agents/skills/verify-*/diagrams/diagrams.toml`).
+# A verify skill's `check.py` regenerates these from its verified TLA+ model, so
+# a hand edit here is lost on the next run.
 GENERATED_DOC_DIRS: tuple[str, ...] = (
     "reference/diagrams/",  # .agents/skills/verify-gate/check.py
 )
 
 
 def is_generated_doc(rel: Path | None) -> bool:
-    """True for a doc that a generator writes. `rel` is relative to docs/diataxis/."""
     if rel is None:
         return False
     path = rel.as_posix()
     return path.startswith(GENERATED_DOC_DIRS)
 
-# Standard dir names. docs/diataxis/ uses reference/explanation/how-to/
-# (and tutorials/ once content earns it).
+# `tutorials/` is listed ahead of the folder: no tutorial has earned its place yet.
 STANDARD_DIR_NAMES: set[str] = {
     "reference",
     "explanation",
@@ -235,8 +213,6 @@ class Violation(NamedTuple):
 
 
 class FileReport:
-    """Per-file scan result."""
-
     __slots__ = ("path", "violations")
 
     def __init__(self, path: Path) -> None:
@@ -245,19 +221,6 @@ class FileReport:
 
 
 class FrontmatterResult(NamedTuple):
-    """Result of front-matter extraction.
-
-    `present`     True if the file has a `---` block at the top.
-    `empty`       True if the block exists but parses to nothing.
-    `parsed`      The parsed mapping (None on error or absence).
-    `error`       Human-readable error message if extraction failed.
-    `error_kind`  One of None / "yaml_parse" / "not_mapping" / "unterminated".
-                  Lets the caller map errors to specific violation rule
-                  names (FRONTMATTER_PARSE_ERROR vs FRONTMATTER_NOT_MAPPING).
-    `body_offset` Line index in the original file where the body starts
-                  (0 if no front-matter).
-    """
-
     present: bool
     empty: bool
     parsed: dict | None
@@ -267,7 +230,6 @@ class FrontmatterResult(NamedTuple):
 
 
 def relative_to(path: Path, root: Path) -> Path | None:
-    """Return path relative to root, or None if not inside root."""
     try:
         return path.resolve().relative_to(root.resolve())
     except ValueError:
@@ -275,14 +237,7 @@ def relative_to(path: Path, root: Path) -> Path | None:
 
 
 def classify_file(path: Path, docs_root: Path) -> str:
-    """Return one of: 'STANDARD', 'EXCLUDED'.
-
-    Classification rules (first match wins):
-      1. File name in EXCLUDED_FILE_NAMES  → EXCLUDED
-      2. Any path segment in EXCLUDED_DIR_NAMES → EXCLUDED
-      3. First segment in STANDARD_DIR_NAMES → STANDARD
-      4. Otherwise → EXCLUDED (unrecognized top-level doc — be permissive)
-    """
+    """An unrecognised top-level doc is EXCLUDED: this validator errs permissive."""
     rel = relative_to(path, docs_root)
     if rel is None:
         return "EXCLUDED"
@@ -304,7 +259,6 @@ def classify_file(path: Path, docs_root: Path) -> str:
 
 
 def is_diataxis_tree_path(rel_to_engine: Path) -> bool:
-    """True if `rel_to_engine` lives under engine_root/docs/diataxis/."""
     return (
         len(rel_to_engine.parts) >= 2
         and rel_to_engine.parts[0] == "docs"
@@ -313,11 +267,6 @@ def is_diataxis_tree_path(rel_to_engine: Path) -> bool:
 
 
 def collect_markdown_files(targets: list[Path], docs_root: Path) -> list[Path]:
-    """Expand targets to a sorted list of .md files under docs_root.
-
-    All files are returned regardless of role; role classification happens at
-    scan time. Excluded directories (old-docs/) are pruned here for efficiency.
-    """
     files: set[Path] = set()
     for target in targets:
         if target.is_file():
@@ -354,17 +303,6 @@ def read_text(report: FileReport) -> str | None:
 
 
 def parse_frontmatter(text: str) -> FrontmatterResult:
-    """Parse YAML front-matter from the top of `text`.
-
-    Front-matter shape:
-        ---
-        key: value
-        ---
-        <body>
-
-    The opening `---` must be on line 0 (line 1 in 1-indexed). Anything else
-    means "no front-matter" (caller decides what that implies).
-    """
     lines = text.splitlines()
     if not lines or not FRONTMATTER_DELIMITER.match(lines[0]):
         return FrontmatterResult(
@@ -446,13 +384,11 @@ def parse_frontmatter(text: str) -> FrontmatterResult:
 
 
 def body_text(text: str, fm: FrontmatterResult) -> str:
-    """Return the markdown body (lines after the front-matter)."""
     lines = text.splitlines()
     return "\n".join(lines[fm.body_offset:])
 
 
 def local_doc_target(raw: str) -> str | None:
-    """The path of a link target that names a local `.md` doc, without its title or `#anchor`."""
     path = raw.strip().split(" ", 1)[0].split("#", 1)[0]
     if not path.endswith(".md") or path.startswith(URI_SCHEMES):
         return None
@@ -460,14 +396,6 @@ def local_doc_target(raw: str) -> str | None:
 
 
 def is_backticked_doc_path(token: str) -> bool:
-    """True if a backtick-wrapped token looks like a `.md` doc path, not code.
-
-    Accepts:
-      - paths with explicit prefix: `./foo.md`, `../foo/bar.md`, `/abs/foo.md`
-      - bare filenames ending in `.md` whose stem has no dot/slash (so
-        `startup.md` and `2026-q3-notes.md` match, but `AppState.foo.md`
-        and `example.com/foo.md` do not).
-    """
     if not token.endswith(".md") or len(token) < 4:
         return False
     if token.startswith(URI_SCHEMES):
@@ -481,12 +409,6 @@ MOVE_TO_DOC_REFERENCES = "Move to `## Document References` section at the bottom
 
 
 def body_references(line: str, in_docs_tree: Callable[[str], bool]) -> list[str]:
-    """The doc references on one line of body prose, in the first form that has any.
-
-    The forms are tried in order: markdown link, backticked doc path, then a
-    § token after a `.md` path on the same line. One reference is one
-    finding, so a line reports a later form only when the earlier ones are absent.
-    """
     linked = [
         target
         for target in (local_doc_target(m.group(1)) for m in MARKDOWN_LINK.finditer(line))
@@ -515,7 +437,6 @@ def body_references(line: str, in_docs_tree: Callable[[str], bool]) -> list[str]
         preceding = [p.group(0) for p in paths if p.start() < section_match.start()]
         if not preceding or not in_docs_tree(preceding[-1]):
             continue
-        # The token regex is greedy, so it takes the sentence punctuation after the section name.
         section = section_match.group(0).rstrip(".,;:!?")
         references.append(
             f"body-prose `{section}` cross-ref preceded by `{preceding[-1]}` on the same "
@@ -525,11 +446,6 @@ def body_references(line: str, in_docs_tree: Callable[[str], bool]) -> list[str]
 
 
 def check_links(report: FileReport, docs_root: Path) -> None:
-    """BROKEN_MARKDOWN_LINK, STANDARD_PLAN_LINK and STANDARD_DOC_BODY_REFERENCE.
-
-    Each rule answers where a STANDARD doc may point at another doc; see the
-    module docstring. Fenced code blocks are exempt from all three.
-    """
     text = read_text(report)
     if text is None:
         return
@@ -567,13 +483,6 @@ def check_links(report: FileReport, docs_root: Path) -> None:
 
 
 def check_line_citations(report: FileReport, docs_root: Path) -> None:
-    """STANDARD docs cite symbols, not line numbers.
-
-    A backticked `path:line` citation rots the moment the target file gains or
-    loses a line. The symbol is the stable identity. Fenced code blocks are
-    exempt — they may quote real tool output — and so are auto-generated docs
-    whose line numbers are refreshed by their generator.
-    """
     if is_generated_doc(relative_to(report.path, docs_root)):
         return
 
@@ -584,7 +493,7 @@ def check_line_citations(report: FileReport, docs_root: Path) -> None:
     prose, _ = split_fences(text)
     for lineno, line in prose:
         for match in LINE_CITATION.finditer(line):
-            citation = match.group(0)[1:-1]  # strip the backticks
+            citation = match.group(0)[1:-1]
             report.violations.append(
                 Violation(
                     ERROR,
@@ -596,8 +505,6 @@ def check_line_citations(report: FileReport, docs_root: Path) -> None:
 
 
 class Fence(NamedTuple):
-    """A fenced block: the 1-based line of its opening fence, its marker, its language and its body lines."""
-
     lineno: int
     marker: str
     language: str
@@ -607,10 +514,8 @@ class Fence(NamedTuple):
 def split_fences(text: str) -> tuple[list[tuple[int, str]], list[Fence]]:
     """Split `text` into its prose lines, as (lineno, line), and its fenced blocks.
 
-    A fence opens on a line that starts with ``` or ~~~, with an optional language.
-    It closes only on a bare line of the same marker. Any other line inside it,
-    such as a ```rust line in a ``` block, is body. Every check that needs to
-    tell prose from code reads this split, so a line is prose for all of them or for none.
+    Every prose/code decision reads this split, so a line is prose for all
+    checks or for none.
     """
     prose: list[tuple[int, str]] = []
     fences: list[Fence] = []
@@ -651,7 +556,6 @@ def check_spec_scenario_citations(report: FileReport) -> None:
 
 
 def mermaid_kind(body: list[str]) -> str:
-    """The first keyword of a mermaid block, after an optional `---` config block."""
     lines = iter(body)
     for line in lines:
         stripped = line.strip()
@@ -667,7 +571,6 @@ def mermaid_kind(body: list[str]) -> str:
 
 
 def check_diagrams(report: FileReport, docs_root: Path) -> None:
-    """DIAGRAM_KIND and DIAGRAM_TOO_LONG: Mermaid only, in four kinds, one screen each."""
     text = read_text(report)
     if text is None:
         return
@@ -708,7 +611,6 @@ def check_diagrams(report: FileReport, docs_root: Path) -> None:
 
 
 def check_explanation_headings(report: FileReport, docs_root: Path) -> None:
-    """An Explanation heading of any level (# to ######) names what it explains, not a defence ("Why X?")."""
     rel = relative_to(report.path, docs_root)
     if rel is None or rel.parts[0] != "explanation":
         return
@@ -732,7 +634,6 @@ def check_explanation_headings(report: FileReport, docs_root: Path) -> None:
 
 
 def check_rust_types_in_prose(report: FileReport) -> None:
-    """Prose names a seam, not a Rust type or a variant payload."""
     text = read_text(report)
     if text is None:
         return
@@ -751,20 +652,6 @@ def check_rust_types_in_prose(report: FileReport) -> None:
 
 
 def check_source_paths(report: FileReport, engine_root: Path) -> None:
-    """Flag backticked repo paths whose target does not exist on disk.
-
-    A STANDARD doc that names `src/`, `tests/`, `scripts/` or `assets/` paths
-    must name paths that exist. A rename or move otherwise leaves the citation
-    pointing at a file that is gone, and no other rule in this validator
-    resolves a non-`.md` path against the tree.
-
-    Fenced code blocks are exempt — they may quote tool output or sketch a
-    tree. A backtick span carrying a wildcard, brace, angle bracket, ellipsis
-    or `:` is a pattern or a `path:line` citation rather than a path: patterns
-    are not paths, and `LINE_CITATION` already rejects the `path:line` form.
-    `data/` is out of scope — its contents are runtime artifacts, absent from
-    a fresh checkout.
-    """
     docs_root = engine_root / "docs" / "diataxis"
     if is_generated_doc(relative_to(report.path, docs_root)):
         return
@@ -795,12 +682,6 @@ def check_source_paths(report: FileReport, engine_root: Path) -> None:
 
 
 def check_diataxis_frontmatter(report: FileReport) -> None:
-    """Enforce YAML front-matter conventions on docs/diataxis/ STANDARD docs.
-
-    Emits MISSING_FRONTMATTER, EMPTY_FRONTMATTER, FRONTMATTER_PARSE_ERROR,
-    FRONTMATTER_NOT_MAPPING, FRONTMATTER_MISSING_KEY and FRONTMATTER_INVALID_MODE
-    violations as appropriate. See module docstring for the rule set.
-    """
     text = read_text(report)
     if text is None:
         return
@@ -874,11 +755,6 @@ def check_diataxis_frontmatter(report: FileReport) -> None:
 
 
 def check_doc_anchors(report: FileReport, engine_root: Path) -> None:
-    """BROKEN_DOC_ANCHOR: a `[DOC: path]` anchor names a file that exists.
-
-    The Rust guardrail `structure.rs` owns where an anchor may sit and where it
-    may point. It reads the text only, so the file system check lives here.
-    """
     rel = relative_to(report.path, engine_root)
     text = read_text(report)
     if text is None:
@@ -898,7 +774,6 @@ def check_doc_anchors(report: FileReport, engine_root: Path) -> None:
 
 
 def check_routes(report: FileReport, routes: list[list[str]]) -> None:
-    """UNKNOWN_ROUTE: a route string that the generated route table does not list."""
     text = read_text(report)
     if text is None:
         return
@@ -913,7 +788,6 @@ def check_routes(report: FileReport, routes: list[list[str]]) -> None:
 
 
 def collect_route_files(engine_root: Path) -> list[Path]:
-    """Markdown under docs/ (minus exempt dirs and the table) and every skill SKILL.md."""
     docs_root = engine_root / "docs"
     table_path = (engine_root / ROUTES_DOC).resolve()
     files: set[Path] = set()
@@ -929,7 +803,6 @@ def collect_route_files(engine_root: Path) -> list[Path]:
 
 
 def scan_routes(files: list[Path], engine_root: Path) -> list[FileReport]:
-    """Route check over `files`. A missing route table is one error, not a silent pass."""
     routes = extract_http_routes.load_route_table(engine_root)
     if routes is None:
         report = FileReport(engine_root / ROUTES_DOC)
@@ -949,18 +822,12 @@ def scan_file(
     path: Path,
     engine_root: Path,
 ) -> FileReport:
-    """Scan a single .md file with all checks.
-
-    `engine_root` is the repo root; the file's parent path
-    is used to determine which docs root it lives under. This script only
-    scans files under `docs/diataxis/`.
-    """
     report = FileReport(path)
     rel_to_engine = relative_to(path, engine_root)
     if rel_to_engine is None or not rel_to_engine.parts:
         return report
     if not is_diataxis_tree_path(rel_to_engine):
-        return report  # not under docs/diataxis/; nothing to check
+        return report
 
     docs_root = engine_root / "docs" / "diataxis"
 
@@ -982,14 +849,12 @@ def scan_file(
 
 
 def scan_root_doc(path: Path, engine_root: Path) -> FileReport:
-    """Source-path scan for one hand-written doc of ROOT_DOCS."""
     report = FileReport(path)
     check_source_paths(report, engine_root)
     return report
 
 
 def render_reports(reports: list[FileReport], engine_root: Path) -> tuple[str, int]:
-    """Return (rendered_text, error_count)."""
     lines: list[str] = []
     error_count = 0
     files_with_violations = 0
@@ -1035,14 +900,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def scan_anchor_file(path: Path, engine_root: Path) -> FileReport:
-    """Doc-anchor scan for a single .rs/.toml file."""
     report = FileReport(path)
     check_doc_anchors(report, engine_root)
     return report
 
 
 def collect_anchor_files(engine_root: Path) -> list[Path]:
-    """Collect .rs files under src/ and tests/, plus top-level *.toml files."""
     files: set[Path] = set()
     for pat in ("src/**/*.rs", "tests/**/*.rs"):
         files.update(p.resolve() for p in engine_root.glob(pat) if p.is_file())

@@ -23,7 +23,6 @@ ENGINE_ROOT = REPO_ROOT
 
 
 def _run_main(argv: list[str]) -> tuple[int, str]:
-    """Run the script's ``main`` on ``argv``, returning its exit code and stdout."""
     captured = io.StringIO()
     with redirect_stdout(captured):
         return er.main(argv), captured.getvalue()
@@ -237,8 +236,6 @@ class TestDocEmission(unittest.TestCase):
 
 class TestRealRouter(unittest.TestCase):
     def test_real_router_route_count_matches_grep(self) -> None:
-        # Cross-check against `grep -c '\.route('` on the same file —
-        # guards against parser drift from the file's structure.
         router_path = ENGINE_ROOT / er.ROUTER_REL
         if not router_path.exists():
             self.skipTest(f"router.rs not found: {router_path}")
@@ -248,9 +245,6 @@ class TestRealRouter(unittest.TestCase):
         self.assertEqual(len(routes), grep_count)
 
     def test_real_router_doc_passes_validator(self) -> None:
-        # Write the doc to a temp file under a fake engine root; run the
-        # validator in single-file mode so unrelated warnings from other
-        # docs do not contaminate the result.
         router_path = ENGINE_ROOT / er.ROUTER_REL
         if not router_path.exists():
             self.skipTest(f"router.rs not found: {router_path}")
@@ -270,15 +264,14 @@ class TestRealRouter(unittest.TestCase):
             prefix="http-routes-validate-"
         ) as tmp_str:
             fake_engine_root = Path(tmp_str)
-            # docs_root for a reference doc under docs/diataxis/reference/
-            # is <engine_root>/docs/diataxis; doc's relative links traverse
-            # `../../` back into engine_root territory, so stub those files.
             (
                 fake_engine_root / "docs" / "diataxis" / "reference" / "frontend"
             ).mkdir(parents=True)
             (fake_engine_root / "docs" / "AGENTS.md").write_text(
                 "# stub\n", encoding="utf-8"
             )
+            # The generated doc names `router.rs` and this script as backticked
+            # repo paths, so BROKEN_SOURCE_PATH needs them under the fake root.
             (
                 fake_engine_root / "src" / "adapters" / "driving" / "http" / "builders"
             ).mkdir(parents=True)
@@ -360,8 +353,6 @@ class TestWriter(unittest.TestCase):
 
 
 class TestRouteCheck(unittest.TestCase):
-    """`unknown_routes`: route strings in docs and skills must be in the generated table."""
-
     TABLE = (
         "| Method | Path | Handler |\n|---|---|---|\n"
         "| GET | `/` | `index_handler` |\n"

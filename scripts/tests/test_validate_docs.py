@@ -22,12 +22,6 @@ import validate_docs as vd  # noqa: E402
 
 
 class _FakeReport:
-    """Stand-in for FileReport so check_* helpers work in isolation.
-
-    The helpers write ``read_text(report)`` to a temp file under ``tmp_path``
-    via the real implementation; we only need a path + violations list.
-    """
-
     def __init__(self, path: Path) -> None:
         self.path = path
         self.violations: list[vd.Violation] = []
@@ -37,7 +31,6 @@ def _run_check(
     tmp_path: Path,
     text: str,
 ) -> list[str]:
-    """Parse + check synthetic body; return the rule names found."""
     path = tmp_path / "fixture.md"
     path.write_text(text, encoding="utf-8")
     report = _FakeReport(path)
@@ -48,8 +41,6 @@ def _run_check(
 
 
 class TestDiataxisValidator(unittest.TestCase):
-    """One test per rule plus two clean-doc baselines."""
-
     def test_missing_frontmatter(self) -> None:
         rules = _run_check(
             self._make_tmp(),
@@ -124,15 +115,12 @@ class TestDiataxisValidator(unittest.TestCase):
 
     @staticmethod
     def _make_tmp() -> Path:
-        """Return a fresh tmp directory rooted under the system temp dir."""
         import tempfile
 
         return Path(tempfile.mkdtemp(prefix="diataxis-fix-"))
 
 
 class _LineCitationFixture:
-    """Builds a synthetic docs/diataxis tree for LINE_CITATION checks."""
-
     def __init__(self) -> None:
         self.docs_root = Path(tempfile.mkdtemp(prefix="line-cit-")) / "docs" / "diataxis"
         self.docs_root.mkdir(parents=True)
@@ -150,8 +138,6 @@ class _LineCitationFixture:
 
 
 class TestLineCitations(unittest.TestCase):
-    """LINE_CITATION: flags `path:line`, exempts fenced blocks and generated docs."""
-
     def test_flags_path_line_citation(self) -> None:
         fix = _LineCitationFixture()
         path = fix.write("reference/foo.md", "See `src/bar.rs:42` for the details.\n")
@@ -197,8 +183,6 @@ class TestLineCitations(unittest.TestCase):
 
 
 class _SourcePathFixture:
-    """Builds a synthetic engine root for BROKEN_SOURCE_PATH checks."""
-
     def __init__(self) -> None:
         self.engine = Path(tempfile.mkdtemp(prefix="src-path-")) / "engine"
         self.docs_root = self.engine / "docs" / "diataxis"
@@ -218,8 +202,6 @@ class _SourcePathFixture:
 
 
 class TestSourcePaths(unittest.TestCase):
-    """BROKEN_SOURCE_PATH: flags missing repo paths, exempts patterns and fences."""
-
     def test_flags_missing_src_path(self) -> None:
         fix = _SourcePathFixture()
         path = fix.write_doc(
@@ -286,8 +268,6 @@ class TestSourcePaths(unittest.TestCase):
 
 
 class _AnchorFixture:
-    """Builds a synthetic engine-root tree under a tmp dir for anchor checks."""
-
     def __init__(self) -> None:
         self.engine = Path(tempfile.mkdtemp(prefix="anchor-fix-"))
         (self.engine / "docs" / "diataxis" / "reference").mkdir(parents=True)
@@ -361,8 +341,6 @@ class TestDocAnchors(unittest.TestCase):
         self.assertEqual(violations, [])
 
     def test_format_string_literal_not_detected(self) -> None:
-        # A format string that mentions `[DOC: ...]` is not an anchor: the regex
-        # anchors to line start with an optional comment prefix only.
         fix = _AnchorFixture()
         path = fix.write_src_file(
             "src/foo.rs",
@@ -372,7 +350,7 @@ class TestDocAnchors(unittest.TestCase):
 
 
 class TestRouteScan(unittest.TestCase):
-    """UNKNOWN_ROUTE wiring: which files are scanned, and the missing table. `extract_http_routes` owns the matching."""
+    """UNKNOWN_ROUTE wiring in this module; `extract_http_routes` owns the matching."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -418,8 +396,6 @@ class TestRouteScan(unittest.TestCase):
 
 
 class _ProseRuleFixture:
-    """Builds a synthetic docs/diataxis tree and runs one prose-rule check on a doc."""
-
     def __init__(self) -> None:
         self.docs_root = Path(tempfile.mkdtemp(prefix="prose-rule-")) / "docs" / "diataxis"
         self.docs_root.mkdir(parents=True)
@@ -456,8 +432,6 @@ def _mermaid(*lines: str) -> str:
 
 
 class TestScanFileRunsTheProseRules(unittest.TestCase):
-    """The whole-file scan runs every prose rule, not only the rule functions alone."""
-
     def test_scan_file_reports_each_prose_rule(self) -> None:
         fix = _ProseRuleFixture()
         body = (
@@ -480,8 +454,6 @@ class TestScanFileRunsTheProseRules(unittest.TestCase):
 
 
 class TestSpecScenarioCitation(unittest.TestCase):
-    """SPEC_SCENARIO_CITATION: prose cites no spec scenario number."""
-
     def test_flags_a_scenario_number(self) -> None:
         fix = _ProseRuleFixture()
         path = fix.write("reference/foo.md", "The rule is pinned by Scenario 3.2 of the spec.\n")
@@ -506,8 +478,6 @@ class TestSpecScenarioCitation(unittest.TestCase):
 
 
 class TestDiagramKind(unittest.TestCase):
-    """DIAGRAM_KIND: a Mermaid block opens with one of four kinds, and no other diagram language."""
-
     def test_flags_er_diagram(self) -> None:
         fix = _ProseRuleFixture()
         path = fix.write("reference/foo.md", _mermaid("erDiagram", "  A ||--o{ B : has"))
@@ -541,8 +511,6 @@ class TestDiagramKind(unittest.TestCase):
 
 
 class TestDiagramTooLong(unittest.TestCase):
-    """DIAGRAM_TOO_LONG: a Mermaid block fits on one screen; generated folders are exempt."""
-
     @staticmethod
     def _block(body_lines: int) -> str:
         return _mermaid("flowchart TD", *[f"  A{i} --> B{i}" for i in range(body_lines - 1)])
@@ -566,8 +534,6 @@ class TestDiagramTooLong(unittest.TestCase):
 
 
 class TestDefensiveHeading(unittest.TestCase):
-    """DEFENSIVE_HEADING: an Explanation heading names what it explains, not a defence."""
-
     def test_flags_a_why_heading(self) -> None:
         fix = _ProseRuleFixture()
         path = fix.write("explanation/foo.md", "# Title\n\n## Why the Job owns the gate\n")
@@ -602,8 +568,6 @@ class TestDefensiveHeading(unittest.TestCase):
 
 
 class TestRustTypeInProse(unittest.TestCase):
-    """RUST_TYPE_IN_PROSE: a backtick span names no Rust type and no variant payload."""
-
     def test_flags_a_generic_type(self) -> None:
         fix = _ProseRuleFixture()
         path = fix.write("reference/foo.md", "Pass the `Arc<Storage>` in.\n")
@@ -635,8 +599,6 @@ LINK_RULES = {"BROKEN_MARKDOWN_LINK", "STANDARD_PLAN_LINK", "STANDARD_DOC_BODY_R
 
 
 class _LinkFixture:
-    """An engine root with a docs/diataxis tree, a work/ tree and an old-docs/ tree."""
-
     def __init__(self) -> None:
         self.engine = Path(tempfile.mkdtemp(prefix="link-rule-"))
         self.docs_root = self.engine / "docs" / "diataxis"
@@ -652,7 +614,6 @@ class _LinkFixture:
             target.write_text("# x\n", encoding="utf-8")
 
     def violations(self, body: str, rel: str = "reference/doc.md") -> list[tuple[str, int]]:
-        """Scan a doc with `body`, and return its link violations as (rule, line)."""
         path = self.docs_root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("---\ndiataxis: reference\ntitle: Doc\n---\n" + body, encoding="utf-8")
@@ -669,8 +630,6 @@ def _references(*lines: str) -> str:
 
 
 class TestBrokenMarkdownLink(unittest.TestCase):
-    """BROKEN_MARKDOWN_LINK: a relative `.md` link inside the docs tree names a file that exists."""
-
     def test_flags_a_missing_target(self) -> None:
         found = _LinkFixture().violations(_references("- [Gone](gone.md)"))
         self.assertEqual(found, [("BROKEN_MARKDOWN_LINK", 9)])
@@ -717,8 +676,6 @@ class TestBrokenMarkdownLink(unittest.TestCase):
 
 
 class TestStandardPlanLink(unittest.TestCase):
-    """STANDARD_PLAN_LINK: a standard doc does not link a work record or an archived plan."""
-
     def test_flags_a_link_to_a_plan(self) -> None:
         found = _LinkFixture().violations(_references("- [Plan](../../../work/plans/p.md)"))
         self.assertEqual(found, [("STANDARD_PLAN_LINK", 9)])
@@ -745,8 +702,6 @@ class TestStandardPlanLink(unittest.TestCase):
 
 
 class TestStandardDocBodyReference(unittest.TestCase):
-    """STANDARD_DOC_BODY_REFERENCE: body prose names no other doc; `## Document References` does."""
-
     def test_flags_a_link_in_body_prose(self) -> None:
         found = _LinkFixture().violations("See [Design](../explanation/storage_design.md).\n")
         self.assertEqual(found, [("STANDARD_DOC_BODY_REFERENCE", 5)])
