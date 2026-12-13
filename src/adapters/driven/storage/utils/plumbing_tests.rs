@@ -213,7 +213,7 @@ fn test_a_v39_database_with_prompt_columns_upgrades_to_v40_and_keeps_raw_request
 
     run_migrations(&conn).unwrap();
 
-    assert_eq!(user_version(&conn), 40);
+    assert_eq!(user_version(&conn), LATEST_VERSION);
     assert!(!has_column(&conn, "llm_messages", "system_prompt"));
     assert!(!has_column(&conn, "llm_messages", "user_prompt"));
     assert!(has_column(&conn, "llm_messages", "raw_request_json"));

@@ -2,6 +2,7 @@
 
 use rusqlite::Connection;
 
+use super::interactive_fiction_impersonate_migration::rewrite_default_presets_and_add_interactive_fiction_impersonate;
 use crate::error::{DatabaseContext, EngineError};
 
 pub(crate) fn parse_datetime(
@@ -30,6 +31,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep {
         version: 40,
         apply: drop_llm_message_prompt_columns,
+    },
+    MigrationStep {
+        version: 41,
+        apply: rewrite_default_presets_and_add_interactive_fiction_impersonate,
     },
 ];
 
