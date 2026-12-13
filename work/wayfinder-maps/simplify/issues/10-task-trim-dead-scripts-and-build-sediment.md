@@ -1,7 +1,7 @@
 # Trim dead scripts and build.py sediment
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -34,3 +34,7 @@ Out of scope: machine slots, checkout locks, nextest reuse, target seeding, eval
 - Dead scripts and unused flags listed above are deleted, and `scripts/worktrees.py` replaces `scripts/install_git_hooks.py`.
 - `build.py` slots, locking, seeding, nextest reuse, evals, and mutation flows are unchanged.
 - `python build.py --no-browser` passes cleanly, including all Python tests under `scripts/tests/`.
+
+## Answer
+
+Merged into `main` as `bbf17429` (−522 net lines across 15 files). `scripts/worktrees.py` owns worktree linking under the `worktrees-link` gate step, `healthcheck.py` runs one flat `duplicates` command, and `build.py` uses one plan assembler (`_plan`).

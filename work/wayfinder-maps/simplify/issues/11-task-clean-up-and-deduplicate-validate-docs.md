@@ -1,7 +1,7 @@
 # Clean up and deduplicate validate_docs.py
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -34,3 +34,7 @@ Out of scope: `build.py` and the other scripts in ticket 10, and the shared Rust
 - `scripts/extract_http_routes.py` is the single authority for HTTP route parsing and matching, and docs are still checked against it in the gate.
 - Every link-rule form has regression tests in `scripts/tests/test_validate_docs.py`.
 - `python build.py --no-browser` passes cleanly.
+
+## Answer
+
+Merged into `main` as `196192a6` (−393 net lines across 5 files). `scripts/extract_http_routes.py` owns HTTP route parsing and matching, and `validate_docs.py` runs one unified `check_links` pass backed by 24 new link-rule tests.

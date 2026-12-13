@@ -19,3 +19,7 @@ A reader of `guardrails.md` gets the wrong contract in both directions. The rule
 - `assert_violations` either filters on `Severity::Warning` or the message text and `guardrails.md` say "fails".
 - `require-doc-comments` either fails something or is deleted.
 - A test proves the chosen behaviour: one warning-only violation passes, one error violation fails.
+
+## Answer
+
+Closed by [simplify ticket 09](../../wayfinder-maps/simplify/issues/09-task-speed-up-and-shrink-guardrails.md) (merge `99d126c3`) and [issue 45](45-task-apply-the-guardrail-value-audit.md). Every guardrail violation fails the build through `Violation::new`, `guardrails.md` states that contract, and `assert_violations_fails_on_a_violation` covers it.
