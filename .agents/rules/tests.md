@@ -1,8 +1,9 @@
 ---
-trigger: model_decision
-description: "Use before placing, writing, editing, or debugging any test or spec scenario under tests/ (not scripts/tests/). Covers test strategy, failure discipline, and seam recipes."
+trigger: glob
+globs: "**/tests/**, **/src/**/*_tests.rs"
+description: "Testing rules for files under tests/ (not scripts/tests/) and unit test files under src/."
 ---
 
-Read `tests/AGENTS.md` and follow all of its rules for files under `tests/`:
+Read `tests/AGENTS.md` and follow all of its rules for files under `tests/` (not `scripts/tests/`) and unit test files under `src/`:
 
 @[Testing Rules](../../tests/AGENTS.md)
