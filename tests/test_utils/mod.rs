@@ -33,6 +33,8 @@ pub use chronicler_engine::test_support::{make_test_recorder, make_test_recorder
 
 pub const TEST_WORLD: &str = "test";
 pub const TEST_PERSONA: &str = "test_player";
+/// The test World and the test Persona live here, out of `data/`, so a normal run never seeds them.
+pub const TEST_SEED_DIR: &str = "tests/data";
 pub const CONFIG_PATH: &str = "tests/test_config.json";
 
 /// The sentence the client shows before a Reset. It is pinned here, apart from the constant of

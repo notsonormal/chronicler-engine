@@ -394,8 +394,6 @@ impl LlmConnection {
         }
     }
 
-    /// A blank value on either side counts as absent, so a stray empty string cannot shadow the
-    /// provider's environment fallback.
     pub fn resolve_api_key(&self) -> Option<String> {
         let non_blank = |key: String| (!key.trim().is_empty()).then_some(key);
         self.api_key.clone().and_then(non_blank).or_else(|| {
@@ -405,8 +403,8 @@ impl LlmConnection {
         })
     }
 
-    /// The Connection form sets the address, so the environment key goes only to the
-    /// provider's own server.
+    // The environment key goes only to the provider's own host, so a custom Base URL cannot
+    // receive it.
     fn api_key_env_var_at_default_address(&self) -> Option<&'static str> {
         self.provider
             .api_key_env_var()
@@ -433,7 +431,7 @@ impl LlmConnection {
         let missing = format!(
             "{provider} connection '{label}' has no API key: set one on the connection in Settings"
         );
-        Err(EngineError::Config(
+        Err(EngineError::MissingApiKey(
             if self.api_key_env_var_at_default_address().is_some() {
                 format!("{missing}, or export {env_var}")
             } else {
@@ -508,7 +506,6 @@ struct ConnectionSlot {
     kind: SlotKind,
 }
 
-/// The System row of the table and the fallback of an empty optional slot both name it.
 const NARRATION_SLOT_FIELD: &str = "narration_connection_id";
 
 /// The Python scripts read the same four fields
@@ -638,6 +635,22 @@ impl AppSettings {
             self.connection_for(slot.preset_type)?;
         }
         Ok(())
+    }
+
+    pub fn slot_connections_missing_api_key(&self) -> Vec<(LlmConnection, EngineError)> {
+        let mut missing: Vec<(LlmConnection, EngineError)> = Vec::new();
+        for slot in &CONNECTION_SLOTS {
+            let Ok(connection) = self.connection_for(slot.preset_type) else {
+                continue;
+            };
+            if missing.iter().any(|(seen, _)| seen.id == connection.id) {
+                continue;
+            }
+            if let Err(failure) = connection.check_api_key_available() {
+                missing.push((connection, failure));
+            }
+        }
+        missing
     }
 
     /// Every refusal comes before the first change, so a refused removal leaves the

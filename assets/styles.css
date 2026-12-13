@@ -51,8 +51,6 @@
     --font-size-small: 12px;
     --font-size-xs: 11px;
 
-    /* Text that the player reads takes this measure, so the eye finds the next line
-       without a wide viewport stretching a line of prose across the screen. */
     --measure-reading: 72ch;
 
     --spacing-xs: 4px;
@@ -386,8 +384,8 @@ body {
     color: var(--color-accent-yellow);
 }
 
-/* An image of the World's author fills the text column, as on the card's own page,
-   and a tall one keeps the paragraphs around it on screen. */
+/* Matches the World card's own page; the max-height keeps a tall image from pushing
+   the paragraphs off screen. */
 .log-entry .text img,
 .world-description-text img {
     display: block;
@@ -674,8 +672,7 @@ body {
     padding: 8px var(--spacing-md);
     cursor: pointer;
     height: var(--input-height);
-    /* The button fills the slot of its part, which has the size (see below). The
-       label must not wrap when it grows to "Generating…". */
+    /* The label must not wrap when it grows to "Generating…". */
     width: 100%;
     white-space: nowrap;
     font-family: inherit;
@@ -763,7 +760,6 @@ body {
     background: var(--color-tint-red);
 }
 
-/* The Autoplay part renders Stop only while a run holds the Game. */
 .action-area:has(#stop-btn) #command-form,
 .action-area:has(#stop-btn) #autoplay-form,
 .action-area:has(#stop-btn) #send-control,
@@ -841,9 +837,8 @@ body {
     overflow: hidden;
 }
 
-/* While Stop shows, the action input is hidden, so no width has to stay fixed:
-   the status takes the free space and "Autoplay: cycle 28/100 Generating
-   narration…" stays on one line. */
+/* The input is gone while Stop shows, so the status can take the free space and
+   hold "Autoplay: cycle 28/100 Generating narration…" on one line. */
 .action-area:has(#stop-btn) #status-display,
 .action-area:has(#stop-btn) #action-status {
     flex: 1 1 auto;
@@ -1232,6 +1227,20 @@ body {
     background: var(--color-tint-orange);
     color: var(--color-accent-orange);
     border-color: var(--color-tint-orange-edge);
+}
+
+.connection-row .badge.key-missing {
+    background: transparent;
+    color: var(--color-accent-red);
+    border-color: var(--color-accent-red);
+}
+
+.settings-key-warning {
+    color: var(--color-accent-red);
+    border: 1px solid var(--color-accent-red);
+    border-radius: 8px;
+    padding: var(--spacing-sm) var(--spacing-md);
+    margin: 0 0 var(--spacing-md);
 }
 
 .connection-add {
@@ -1980,8 +1989,6 @@ input[type="checkbox"]:focus {
     }
 }
 
-/* Below 900px the action area does not fit on one row, so the input takes the
-   first row and the controls and status share the second. */
 @media (min-width: 481px) and (max-width: 900px) {
     .action-area {
         flex-wrap: wrap;

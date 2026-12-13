@@ -16,10 +16,13 @@ use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, configured_runner, empty_sqlite_storage, make_test_job_deps,
     test_connection, make_test_recorder_with_storage, seed_game_row, test_new_game, ScriptedModel,
-    TestAppBuilder, TestData, TestDataBuilder, TestMap, TestCharacter, TestPersona,
+    seed_default_preset, TestAppBuilder, TestData, TestDataBuilder, TestMap, TestCharacter,
+    TestPersona, TestWorld,
 };
 
-use crate::support::http_fixtures::{append_narrations, seeded_storage_with_initial_game, story_of};
+use crate::support::http_fixtures::{
+    append_narrations, post_create_game, seeded_storage_with_initial_game, story_of,
+};
 use crate::support::http_requests::{post_action, wait_settled};
 
 pub fn app_with_model(model: Arc<ScriptedModel>) -> (axum::Router, AppState) {
@@ -68,7 +71,6 @@ pub fn app_with_model_and_storage(
     )
 }
 
-/// The Game of `data`, with every Agent wired to `model`.
 pub fn app_with_data_and_script(
     data: TestData,
     model: Arc<ScriptedModel>,
@@ -100,7 +102,6 @@ fn app_over_data(
     (app, state, storage)
 }
 
-/// A Game whose story holds 53 Messages: its opening and 52 padded Narrations.
 pub fn story_of_53_messages_app() -> (axum::Router, AppState) {
     let storage = Arc::new(empty_sqlite_storage());
     let (app, state) = TestAppBuilder::default_test()
@@ -117,8 +118,8 @@ pub fn app_with_production_graph(settings: AppSettings) -> (axum::Router, AppSta
     app_with_production_graph_over(Arc::new(empty_sqlite_storage()), settings)
 }
 
-/// The production graph over `storage`: the World, the Persona and the presets
-/// come from it too, so a test can create a Game through the route.
+/// Every dependency comes from `storage` too, so a test can create a Game through the
+/// route.
 pub fn app_with_production_graph_over(
     storage: Arc<Storage>,
     settings: AppSettings,
@@ -127,15 +128,32 @@ pub fn app_with_production_graph_over(
         settings
             .connections
             .iter()
-            .all(|c| c.provider == LlmBackendType::Mock),
-        "app_with_production_graph_over requires Mock connections: the production graph \
-         builds the provider the settings name"
+            .all(|c| c.provider == LlmBackendType::Mock || c.check_api_key_available().is_err()),
+        "app_with_production_graph_over requires Mock or keyless connections: the production \
+         graph builds the provider the settings name, and only a keyless one fails before its call"
     );
 
     storage.save_settings(&settings).expect("seed settings");
     let wired = build_app_graph(Arc::clone(&storage), None).expect("production graph should build");
     let state = AppState::from_wired(wired);
     (build_router(state.clone()), state, storage)
+}
+
+pub async fn production_graph_with_a_game(settings: AppSettings) -> (axum::Router, AppState) {
+    let storage = Arc::new(empty_sqlite_storage());
+    storage
+        .seed_world(&TestWorld::minimal(), &TestMap::single_room("start"))
+        .expect("the World seeds");
+    let persona = TestPersona::standard();
+    storage
+        .seed_persona(&persona.key, &persona)
+        .expect("the Persona seeds");
+    seed_default_preset(&storage);
+    let (app, state, _storage) = app_with_production_graph_over(storage, settings);
+    let created = post_create_game(&app, &state, "test", "hero").await;
+    assert!(created.status().is_success(), "the Game should be created");
+    assert!(wait_settled(&state, 2000).await, "the create should settle");
+    (app, state)
 }
 
 pub fn app_with_a_triggered_character(
