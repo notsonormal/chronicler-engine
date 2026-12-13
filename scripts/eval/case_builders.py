@@ -18,6 +18,10 @@ pack code::
 
 ``--points`` picks that many calls of each kind, spread evenly over the story.
 ``case_sets.py`` stores what the builders give.
+
+``points=None`` takes every completed, owned call of the chosen kinds, in story order and
+the first five included, and the evidence of a pack reads the answer each of those calls
+already holds: ``loop.py score-pack`` scores a whole reading pack from the two.
 """
 
 from __future__ import annotations
@@ -25,8 +29,10 @@ from __future__ import annotations
 import json
 import sqlite3
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
+import replay
 from case_sets import CaseSetError
 from files import read_jsonl
 from quantifier import map_of_request
@@ -40,6 +46,7 @@ PERSONAS = EVAL_DIR.parents[1] / "data/personas"
 PACK_CASE_KINDS = ("narration", "impersonate")
 CALL_CASE_KINDS = tuple(trial.CALL_KINDS)
 DEFAULT_SKIP = 5
+PACK_VERSION = "pack"
 
 
 def quantifier_case(stored):
@@ -186,13 +193,15 @@ def build_from_calls(sources, kinds=CALL_CASE_KINDS):
 
 
 def build_from_pack(pack_folder, kinds=PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
+    return pack_cases(trial.load_pack(Path(pack_folder)), kinds, points, call_ids, personas)
+
+
+def pack_cases(pack, kinds=PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
     unknown = set(kinds) - set(PACK_CASE_KINDS)
     if unknown:
         raise CaseSetError(f"a pack gives only {PACK_CASE_KINDS} cases, not {sorted(unknown)}")
-    pack_folder = Path(pack_folder)
-    pack = trial.load_pack(pack_folder)
     persona = persona_name(pack.setup["persona"], personas)
-    story_name = "/".join(pack_folder.resolve().parts[-3:])
+    story_name = "/".join(Path(pack.folder).resolve().parts[-3:])
     usable = [
         call
         for call in pack.calls
@@ -202,8 +211,10 @@ def build_from_pack(pack_folder, kinds=PACK_CASE_KINDS, points=20, call_ids=None
         by_id = {call["id"]: call for call in usable}
         missing = [call_id for call_id in call_ids if call_id not in by_id]
         if missing:
-            raise CaseSetError(f"{pack_folder}: no usable call of kind {kinds} with id {missing}")
+            raise CaseSetError(f"{pack.folder}: no usable call of kind {kinds} with id {missing}")
         chosen = [by_id[call_id] for call_id in call_ids]
+    elif points is None:
+        chosen = usable
     else:
         chosen = [
             call
@@ -211,3 +222,73 @@ def build_from_pack(pack_folder, kinds=PACK_CASE_KINDS, points=20, call_ids=None
             for call in spread_evenly([c for c in usable if c["kind"] == kind], points)
         ]
     return [story_case(pack, call, persona, story_name) for call in chosen]
+
+
+@dataclass(frozen=True)
+class PackEvidence:
+    """The answers a pack already holds, and the setup that made them.
+
+    ``outputs`` holds one row per case in the shape ``replay.py`` writes, so the scorer
+    reads a pack as it reads a replayed trial. A pack records when a call was made but not
+    how long it took, so its rows carry no ``seconds``.
+    """
+
+    folder: Path
+    version: str
+    kinds: tuple
+    setup: dict
+    run: dict
+    outputs: list
+    failed_calls: int
+
+
+def pack_output_row(job, call):
+    usage = call["usage"]
+    return replay.output_row(
+        job,
+        {
+            "text": call["parsed_response"],
+            "finish_reason": usage.get("finish"),
+            "cost": usage.get("cost") or 0.0,
+            "reasoning_tokens": usage.get("reasoning") or 0,
+            "response": call["raw_response_json"],
+        },
+        seconds=None,
+    )
+
+
+def pack_evidence(pack, cases, kinds=PACK_CASE_KINDS, version=PACK_VERSION):
+    folder = Path(pack.folder).resolve()
+    calls = {call["id"]: call for call in pack.calls}
+    missing = sorted({case["source_call_id"] for case in cases} - set(calls))
+    if missing:
+        raise CaseSetError(f"{folder}: no call with id {missing} for these cases")
+    jobs = [
+        {
+            "id": replay.job_id(case["case_id"], version, 1),
+            "case_id": case["case_id"],
+            "version": version,
+            "repeat": 1,
+        }
+        for case in cases
+    ]
+    failed_calls = sum(
+        1
+        for call in pack.calls
+        if call["kind"] in kinds and (call["error_message"] or call["owner"] is None)
+    )
+    return PackEvidence(
+        folder=folder,
+        version=version,
+        kinds=tuple(kinds),
+        setup=pack.setup,
+        run=pack.run,
+        outputs=[pack_output_row(job, calls[case["source_call_id"]]) for job, case in zip(jobs, cases)],
+        failed_calls=failed_calls,
+    )
+
+
+def build_pack_scoring_inputs(pack_folder, kinds=PACK_CASE_KINDS):
+    pack = trial.load_pack(Path(pack_folder))
+    cases = pack_cases(pack, kinds, points=None)
+    return cases, pack_evidence(pack, cases, kinds)
