@@ -47,10 +47,11 @@ The shell owns only client state:
 
 The page has a header, a failure banner, a tab bar, and the body of the active tab. The header shows the Display name of the active Game.
 
-The Game tab has six parts of the screen. They are the story log, the visual sidebar, the options dock, the send control, the autoplay controls, and the status display. The action area holds the last three and the controls that are no part: the Action input and the cycle budget.
+The screen table below lists the parts of the Game tab. The action area holds the send control, the autoplay controls, and the status display. It also holds two controls that are no part: the Action input and the cycle budget.
 
 - **Story log**: the story window of the Game, its newest Messages in order.
 - **Visual sidebar**: the image of the current room and the portraits of the Characters in it.
+- **Rewrite panel**: the Rewrite chat of an open Message.
 - **Options dock**: the Options that the player can pick from, or the Options failure of the Game.
 - **Action area**: the Action input, the send control, the cycle budget, the autoplay controls, the text-check preview, and the status display.
 

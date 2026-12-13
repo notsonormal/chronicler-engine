@@ -1,6 +1,10 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::state::generation_status::GenerationFailureKind;
+use chronicler_engine::domain::model::settings::AppSettings;
+use chronicler_engine::domain::model::state::generation_status::{
+    GenerationFailure, GenerationFailureKind,
+};
+use chronicler_engine::error::EngineError;
 use playwright_rs::Viewport;
 
 use super::*;
@@ -949,9 +953,54 @@ async fn read_viewport_width(page: &playwright_rs::Page) -> f64 {
         .unwrap_or_default()
 }
 
+fn shipped_missing_api_key_payloads() -> Vec<String> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/data/settings.json");
+    let settings: AppSettings =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut payloads = Vec::new();
+    for conn in &settings.connections {
+        let Some(env_var) = conn.provider.api_key_env_var() else {
+            continue;
+        };
+        let label = if conn.name.trim().is_empty() {
+            &conn.id
+        } else {
+            &conn.name
+        };
+        let env_var_at_default =
+            (conn.resolve_base_url() == conn.provider.default_base_url()).then_some(env_var);
+        let failure = GenerationFailure::from_engine_error(&EngineError::MissingApiKey {
+            connection: label.to_string(),
+            env_var: env_var_at_default.map(str::to_string),
+            detail: String::new(),
+        });
+        if !payloads.contains(&failure.named) {
+            payloads.push(failure.named);
+        }
+    }
+    assert!(
+        !payloads.is_empty(),
+        "data/settings.json should ship at least one key-requiring connection"
+    );
+    payloads
+}
+
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.43
 async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, stub: StubServer) {
     let status = stub.status_handle();
+    let missing_api_key_payloads = shipped_missing_api_key_payloads();
+    let cases: Vec<(GenerationFailureKind, String)> = GenerationFailureKind::ALL
+        .iter()
+        .flat_map(|&kind| match kind {
+            GenerationFailureKind::MissingData => vec![(kind, "the story".to_string())],
+            GenerationFailureKind::MissingApiKey => missing_api_key_payloads
+                .iter()
+                .cloned()
+                .map(|raw| (kind, raw))
+                .collect(),
+            _ => vec![(kind, format!("stub raw failure for {kind:?}"))],
+        })
+        .collect();
     for (width, height) in [(1280u32, 800u32), (1024, 700)] {
         page.set_viewport_size(Viewport { width, height })
             .await
@@ -959,16 +1008,9 @@ async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, s
         wait_for_viewport_width(&page, width).await;
 
         let (baseline_input, baseline_area) = measure_action_area(&page).await;
-        for &kind in GenerationFailureKind::ALL {
-            let raw = match kind {
-                GenerationFailureKind::MissingData => "the story".to_string(),
-                GenerationFailureKind::MissingApiKey => {
-                    "opencode-go-deepseek-v4.1-flash (export OPENCODE_GO_API_KEY)".to_string()
-                }
-                _ => format!("stub raw failure for {kind:?}"),
-            };
-            let sentence = kind.line(&raw);
-            status.set(StubStatus::Error(kind, raw));
+        for (kind, raw) in &cases {
+            let sentence = kind.line(raw);
+            status.set(StubStatus::Error(*kind, raw.clone()));
             load_screen_now(&page).await;
             assert!(
                 wait_for_condition_async(
