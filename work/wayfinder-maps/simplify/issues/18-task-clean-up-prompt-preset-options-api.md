@@ -1,7 +1,7 @@
 # Clean up Prompt Preset Options API and server-drive JS mode-tagged slots
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -26,3 +26,7 @@ Apply the Prompt Preset API cleanups (A2, A3, A4, and the `data-mode-tagged` att
 - No caller passes a dummy `NarratorMode::Novel` for Options.
 - `MODE_PRESET_FIELDS` is gone from `assets/dashboard-game-settings.js`.
 - `python build.py --no-browser` and the `prompt_presets` / `game_settings` browser tests pass cleanly.
+
+## Answer
+
+Merged into `main` as `89fbb9f7` (16 files, +165 / −113). Added `ModeTaggedPresetType`, split Options out of `active_preset_id` and `set_active_preset`, unified default-preset fallback through `bundle_for`, inlined `allows_novel` and `allows_interactive_fiction`, and replaced `MODE_PRESET_FIELDS` with `data-mode-tagged`.

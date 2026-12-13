@@ -1,7 +1,7 @@
 # Trim duplicated unit tests, fix broken assertions, and share top fixtures
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -31,3 +31,7 @@ Apply the unit-test wins (A1, A5, and the top two slices of B1) from [unit-tests
 
 - All 31 duplicated tests, unfailing tests, and the two copied fixture blocks are cleaned up.
 - `python build.py --no-browser` passes cleanly.
+
+## Answer
+
+Merged into `main` as `f594ddd0` (−780 net lines across 27 files). Unit tests dropped from 418 to 379 by removing 31 duplicated tests and 8 unfailing or wrong-format tests, fixing 2 assertions, and sharing `TestPromptScene` plus `ScriptedModel` fakes.
