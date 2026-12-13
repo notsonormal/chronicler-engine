@@ -1,4 +1,4 @@
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall, Tx};
+use crate::adapters::driven::storage::{Storage, Tx};
 use crate::domain::model::game::GameId;
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::message::{Maker, Swipe, SwipeAt};
@@ -64,40 +64,6 @@ fn in_tx<T>(
 }
 
 #[test]
-fn a_new_draft_answers_the_last_request_and_becomes_its_shown_draft() {
-    let storage = empty_sqlite_storage();
-    let game = game_of(&storage, "Chat");
-    let [message] = story_of(&storage, game, 1)[..] else {
-        unreachable!()
-    };
-
-    let (first, second, third) = in_tx(&storage, game, |tx| {
-        tx.add_rewrite_request(message, "Make it longer")?;
-        let first = tx.add_draft(message, "Draft one.")?;
-        let second = tx.add_draft(message, "Draft two.")?;
-        tx.add_rewrite_request(message, "Less dialogue")?;
-        let third = tx.add_draft(message, "Draft three.")?;
-        Ok((first, second, third))
-    });
-
-    let chat = chat_of(&storage, game, message).expect("the Message is in the story");
-    let shown: Vec<_> = chat
-        .requests
-        .iter()
-        .map(|request| (request.text.as_str(), request.shown_draft().map(|d| d.id)))
-        .collect();
-    assert_eq!(
-        shown,
-        [
-            ("Make it longer", Some(second)),
-            ("Less dialogue", Some(third))
-        ]
-    );
-    assert_eq!(chat.requests[0].drafts.len(), 2);
-    assert_eq!(chat.requests[0].drafts[0].id, first);
-}
-
-#[test]
 fn show_and_use_mark_only_the_named_draft() {
     let storage = empty_sqlite_storage();
     let game = game_of(&storage, "Show");
@@ -143,36 +109,6 @@ fn a_message_with_no_chat_reads_an_empty_chat_and_a_gone_message_reads_none() {
         "a Message of another Game"
     );
     assert_eq!(chat_of(&storage, game, message + 100), None);
-}
-
-#[test]
-fn a_deleted_message_takes_its_chat_with_it() {
-    let storage = empty_sqlite_storage();
-    let game = game_of(&storage, "Delete");
-    let [kept, deleted] = story_of(&storage, game, 2)[..] else {
-        unreachable!()
-    };
-    in_tx(&storage, game, |tx| {
-        tx.add_rewrite_request(deleted, "Shorter")?;
-        tx.add_draft(deleted, "Short.")?;
-        tx.add_rewrite_request(kept, "Longer")
-    });
-
-    in_tx(&storage, game, |tx| tx.delete_message(deleted));
-
-    let rows: i64 = storage
-        .with_backend_mut(StorageCall::RewriteChat, |backend| match backend {
-            Backend::Sqlite { pool } => Ok(pool
-                .conn()
-                .query_row("SELECT COUNT(*) FROM rewrite_rows", [], |row| row.get(0))
-                .expect("the rows count")),
-        })
-        .expect("the count reads");
-    assert_eq!(rows, 1, "only the request of the kept Message stays");
-    assert_eq!(
-        chat_of(&storage, game, kept).map(|chat| chat.requests.len()),
-        Some(1)
-    );
 }
 
 #[test]

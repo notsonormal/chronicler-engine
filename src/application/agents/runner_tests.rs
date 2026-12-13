@@ -1,9 +1,12 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::adapters::driven::llm::providers::MockBackend;
 use crate::application::agents::runner::AgentRunner;
-use crate::domain::model::agent::AgentConfig;
-use crate::test_support::make_test_recorder;
+use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput, WorldView};
+use crate::domain::model::state::message_types::{MessageType, StoryRow};
+use crate::test_support::fixtures::{default_story_row, TestCharacter, TestMap, TestPersona};
+use crate::test_support::{analysis_report, make_test_recorder, ScriptedModel};
 
 fn mock_recorder() -> Arc<crate::application::llm_recorder::LlmCallRecorder> {
     make_test_recorder(Arc::new(MockBackend::new()))
@@ -28,7 +31,42 @@ fn test_runner_from_configs_disabled_skipped() {
 #[test]
 fn test_runner_from_configs_keeps_one_agent_per_hook() {
     let configs = vec![config("quantifier", true), config("quantifier", true)];
-    let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder())
-        .expect("a second config of one hook replaces the first");
-    assert!(!runner.is_empty());
+    let model = Arc::new(
+        ScriptedModel::new().after_narration(analysis_report(&["character_1"], Some("kitchen"))),
+    );
+    let runner =
+        AgentRunner::from_configs(&configs, make_test_recorder(model.clone()), mock_recorder())
+            .expect("a second config of one hook replaces the first");
+
+    let map = TestMap::single_room("room1");
+    let persona = TestPersona::standard();
+    let present = vec![TestCharacter::named("character_1", "Test Character")];
+    let characters: HashMap<String, _> = present
+        .iter()
+        .map(|character| (character.id.clone(), character.clone()))
+        .collect();
+    let story = vec![StoryRow {
+        text: "You look around.".to_string(),
+        ..default_story_row(MessageType::Narration)
+    }];
+    let world = WorldView {
+        room: map.get_room_by_id("room1"),
+        map: &map,
+        persona: &persona,
+        characters: &characters,
+        present: &present,
+    };
+    let input = HookInput {
+        text: Some("You look around."),
+        story: &story,
+        world: &world,
+    };
+
+    let reading = runner.after_narration(&input, &AgentSettings::default());
+
+    assert_eq!(
+        reading.destination,
+        Some("kitchen".to_string()),
+        "the hook ran its one Agent once, which answered the scripted movement"
+    );
 }
