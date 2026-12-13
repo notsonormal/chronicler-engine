@@ -49,7 +49,7 @@ def _held(lock: Path) -> bool:
 class StepLockTests(unittest.TestCase):
     def setUp(self):
         self.ctx = make_ctx(self)
-        cargo_target_dir, _ = build._target_paths(self.ctx.args)
+        cargo_target_dir, _ = build._target_paths()
         self.checkout_lock = build.checkout_lock.lock_path(cargo_target_dir)
         self.calls: list[tuple[str, bool, bool]] = []
         self.browser_calls: list[tuple[str, bool]] = []
@@ -58,8 +58,6 @@ class StepLockTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def run_step(self, step, build_answer=None, rc=0, listing=None):
-        """``listing`` is the (rc, stdout) of the listing of the run's tests."""
-
         def run(cmd, **kwargs):
             if not isinstance(cmd, str) and cmd[:3] == ["cargo", "nextest", "list"]:
                 self.browser_calls.append(("list tests", _held(build.machine_slot.BROWSER.lock_path())))

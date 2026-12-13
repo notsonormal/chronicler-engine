@@ -25,7 +25,6 @@ from healthcheck import BranchChanges, Clone, CloneSide, NoBase  # noqa: E402
 def _clone(
     first: str, second: str, lines: int = 6, start: int = 1, second_start: int | None = None
 ) -> Clone:
-    """One clone of ``lines`` lines; its second side starts at ``second_start`` or ``start``."""
     other = start if second_start is None else second_start
     return Clone(
         CloneSide(first, start, start + lines - 1),
@@ -54,8 +53,6 @@ def _review(clones, changes, **kwargs):
 
 
 class IsTestPathTests(unittest.TestCase):
-    """Test code is `tests/`, `src/test_support/`, `*_tests.rs` and the storage test support."""
-
     def test_test_paths(self):
         for path in (
             "tests/browser/main.rs",
@@ -250,8 +247,6 @@ class ParseAddedLinesTests(unittest.TestCase):
 
 
 class BranchChangesInGitTests(unittest.TestCase):
-    """The changes come from the merge-base with main, the working tree and untracked files."""
-
     def git(self, root: Path, *args: str) -> None:
         subprocess.run(
             ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
@@ -354,47 +349,45 @@ class CheckDuplicatesTests(unittest.TestCase):
             with mock.patch.object(
                 healthcheck, "read_branch_changes", return_value=base
             ), contextlib.redirect_stdout(stdout):
-                result = healthcheck.check_duplicates(args)
-        return result, stdout.getvalue()
+                failure = healthcheck.check_duplicates(args)
+        return failure, stdout.getvalue()
 
     def test_new_production_clone_fails_the_check(self):
-        result, text = self.run_check(_changes({"src/a.rs": [4]}))
-        self.assertFalse(result.ok)
-        self.assertIn("1 new production clone(s) of 8+ lines against main", result.message)
+        failure, text = self.run_check(_changes({"src/a.rs": [4]}))
+        self.assertIn("1 new production clone(s) of 8+ lines against main", failure)
         self.assertIn("src/a.rs:1-8  <->  src/b.rs:1-8", text)
 
     def test_untouched_clone_passes(self):
-        result, text = self.run_check(_changes({"src/a.rs": [40]}))
-        self.assertTrue(result.ok)
+        failure, text = self.run_check(_changes({"src/a.rs": [40]}))
+        self.assertIsNone(failure)
         self.assertIn("- Gate: PASS", text)
         self.assertIn("- Scope: changed files only (1 in scope)", text)
 
     def test_all_flag_widens_the_listing_only(self):
-        result, text = self.run_check(_changes({"src/other.rs": [1]}), "--all")
-        self.assertTrue(result.ok)
+        failure, text = self.run_check(_changes({"src/other.rs": [1]}), "--all")
+        self.assertIsNone(failure)
         self.assertIn("- Scope: whole repository", text)
         self.assertIn("src/a.rs:1-8", text)
 
     def test_no_base_passes_with_the_gate_skipped(self):
-        result, text = self.run_check(NoBase("git is unavailable"))
-        self.assertTrue(result.ok)
+        failure, text = self.run_check(NoBase("git is unavailable"))
+        self.assertIsNone(failure)
         self.assertIn("- Gate: SKIPPED (git is unavailable", text)
 
 
 class JscpdFailureTests(unittest.TestCase):
-    def run_check(self) -> healthcheck.CheckResult:
+    def run_check(self) -> str | None:
         args = healthcheck.build_parser().parse_args(["duplicates"])
         with mock.patch.object(healthcheck, "read_branch_changes") as changes:
-            result = healthcheck.check_duplicates(args)
+            failure = healthcheck.check_duplicates(args)
         changes.assert_not_called()
-        return result
+        return failure
 
     def test_missing_npx(self):
         with mock.patch.object(healthcheck.shutil, "which", return_value=None):
-            result = self.run_check()
-        self.assertFalse(result.ok)
-        self.assertIn("npx is not on PATH", result.message)
-        self.assertIn("Install Node.js", result.message)
+            failure = self.run_check()
+        self.assertIn("npx is not on PATH", failure)
+        self.assertIn("Install Node.js", failure)
 
     def test_timeout(self):
         with mock.patch.object(
@@ -402,20 +395,18 @@ class JscpdFailureTests(unittest.TestCase):
         ), mock.patch.object(
             healthcheck.subprocess, "run", side_effect=subprocess.TimeoutExpired("npx", 120)
         ):
-            result = self.run_check()
-        self.assertFalse(result.ok)
-        self.assertIn("timed out after 120s", result.message)
-        self.assertIn("run the step again", result.message)
+            failure = self.run_check()
+        self.assertIn("timed out after 120s", failure)
+        self.assertIn("run the step again", failure)
 
     def test_jscpd_error(self):
         failed = subprocess.CompletedProcess([], 2, stdout="", stderr="bad option")
         with mock.patch.object(
             healthcheck.shutil, "which", return_value="/usr/bin/npx"
         ), mock.patch.object(healthcheck.subprocess, "run", return_value=failed):
-            result = self.run_check()
-        self.assertFalse(result.ok)
-        self.assertIn("exited with code 2: bad option", result.message)
-        self.assertIn("--version", result.message)
+            failure = self.run_check()
+        self.assertIn("exited with code 2: bad option", failure)
+        self.assertIn("--version", failure)
 
 
 class JscpdScopeTests(unittest.TestCase):

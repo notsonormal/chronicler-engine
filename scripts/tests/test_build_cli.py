@@ -65,7 +65,7 @@ class RegistryTests(unittest.TestCase):
             self.assertTrue(spec.cmd, spec.name)
 
     def test_gate_plan_order_is_stable(self):
-        labels = [step.label for step in build._plan_gate_steps(gate_args())]
+        labels = [step.label for step in build._plan(gate_args())]
         self.assertEqual(labels[2], build.REGISTRY["fmt"].label)
         self.assertLess(
             labels.index(build.REGISTRY["validate-docs"].label),
@@ -83,7 +83,7 @@ class RegistryTests(unittest.TestCase):
         self.assertFalse(build.REGISTRY["clippy"].pattern_arg)
 
     def test_run_is_not_a_gate_step(self):
-        labels = [step.label for step in build._plan_gate_steps(gate_args())]
+        labels = [step.label for step in build._plan(gate_args())]
         self.assertNotIn(build.REGISTRY["run"].label, labels)
 
 
@@ -146,9 +146,16 @@ class ParseArgsTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             build.parse_args(["clippy", "--coverage"])
 
-    def test_gate_flag_before_step_rejected(self):
-        with self.assertRaises(SystemExit):
-            build.parse_args(["--coverage", "clippy"])
+    def test_every_gate_flag_is_rejected_next_to_a_step_and_named(self):
+        for flag in (
+            "--coverage", "--include-llm", "--llm-only", "--no-fmt",
+            "--no-browser", "--cleanup", "--test-timings",
+        ):
+            with self.subTest(flag=flag), self.assertRaises(SystemExit) as ctx:
+                with mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                    build.parse_args([flag, "run"])
+            self.assertEqual(ctx.exception.code, 2)
+            self.assertIn(f"{flag} only apply to the full gate", stderr.getvalue())
 
     def test_strict_flag_rejected(self):
         with self.assertRaises(SystemExit) as ctx:
@@ -196,11 +203,6 @@ class RunPassthroughTests(unittest.TestCase):
 
     def test_no_passthrough_is_empty(self):
         self.assertEqual(build.parse_args(["run"]).server_flags, [])
-
-    def test_release_before_run_rejected(self):
-        with self.assertRaises(SystemExit) as ctx:
-            build.parse_args(["--release", "run"])
-        self.assertEqual(ctx.exception.code, 2)
 
     def test_run_without_separator_rejects_server_flag(self):
         with self.assertRaises(SystemExit):
@@ -293,7 +295,7 @@ class RunServerTests(unittest.TestCase):
 
     @staticmethod
     def _args(flags):
-        return SimpleNamespace(command="run", server_flags=flags, release=False)
+        return SimpleNamespace(command="run", server_flags=flags)
 
     def _serve(self, args, port_check=None):
         with mock.patch.object(build, "_prelude"), mock.patch.object(
@@ -374,7 +376,7 @@ class LinkMainEnvTests(unittest.TestCase):
             build, "_link_main_env"
         ) as link, mock.patch.dict(os.environ, {"CHRONICLER_NO_LLD": "1"}):
             build.run_server(
-                SimpleNamespace(command="run", server_flags=[], release=False), []
+                SimpleNamespace(command="run", server_flags=[]), []
             )
         link.assert_called_once_with(Path.cwd())
 
@@ -428,7 +430,7 @@ class StepCommandTests(unittest.TestCase):
     # Every registry command pinned verbatim: a typo in any spec's cmd fails
     # the suite instead of silently changing what a subcommand runs.
     EXPECTED_COMMANDS = {
-        "install-hooks": "python scripts/install_git_hooks.py",
+        "worktrees-link": "python scripts/worktrees.py",
         "remove-worktrees": "python scripts/remove_worktrees.py --apply --prune-targets",
         "fmt": "cargo fmt",
         "validate-data": "python scripts/validate_data.py",
@@ -486,7 +488,7 @@ class StepCommandTests(unittest.TestCase):
 class PyTestsSelectionTests(unittest.TestCase):
     @staticmethod
     def command(argv):
-        (step,) = build._step_plan(build.parse_args(argv))
+        (step,) = build._plan(build.parse_args(argv))
         return step.cmd
 
     def test_no_name_discovers_every_test(self):
@@ -514,7 +516,7 @@ class PyTestsSelectionTests(unittest.TestCase):
 class FailModeTests(unittest.TestCase):
     @staticmethod
     def step_plan(argv):
-        return build._step_plan(build.parse_args(argv))
+        return build._plan(build.parse_args(argv))
 
     def test_step_run_stops_at_the_first_failure(self):
         (step,) = self.step_plan(["test-pattern", "x", "--test-target", "browser"])
@@ -529,7 +531,7 @@ class FailModeTests(unittest.TestCase):
         self.assertEqual(step.cmd, "cargo nextest run -E 'binary(browser)' --no-fail-fast")
 
     def test_gate_reports_every_failure(self):
-        by_label = {step.label: step for step in build._plan_gate_steps(gate_args())}
+        by_label = {step.label: step for step in build._plan(gate_args())}
         for label in (
             "Running browser tests...",
             "Running integration tests...",
@@ -540,7 +542,7 @@ class FailModeTests(unittest.TestCase):
 
     def test_explicit_fail_fast_wins_in_the_gate(self):
         by_label = {
-            step.label: step for step in build._plan_gate_steps(gate_args(fail_fast=True))
+            step.label: step for step in build._plan(gate_args(fail_fast=True))
         }
         self.assertTrue(by_label["Running browser tests..."].cmd.endswith("--fail-fast"))
 
@@ -578,7 +580,6 @@ class FailModeTests(unittest.TestCase):
         self.assertIn("--coverage", stderr.getvalue())
 
     def test_llm_only_keeps_the_gate_fail_mode(self):
-        """`--llm-only` is a gate mode, so its nextest command reports every failure."""
         args = build.parse_args(["--llm-only"])
         with mock.patch.object(build, "_prelude"), mock.patch.object(
             build, "_run_plan"
@@ -595,7 +596,7 @@ class FailModeTests(unittest.TestCase):
 
 class NarrowClippyStepTests(unittest.TestCase):
     def test_clippy_runs_the_fmt_check_first_then_the_test_file_rules_and_the_guardrails(self):
-        steps = build._step_plan(build.parse_args(["clippy"]))
+        steps = build._plan(build.parse_args(["clippy"]))
         self.assertEqual(
             [step.cmd for step in steps[:2]],
             [
@@ -618,10 +619,10 @@ class NarrowClippyStepTests(unittest.TestCase):
         self.assertFalse(prelude.call_args.kwargs["nextest"])
 
     def test_other_steps_do_not_run_the_fmt_check(self):
-        self.assertEqual(len(build._step_plan(build.parse_args(["check"]))), 1)
+        self.assertEqual(len(build._plan(build.parse_args(["check"]))), 1)
 
     def test_the_full_gate_has_no_fmt_check(self):
-        labels = [step.label for step in build._plan_gate_steps(gate_args())]
+        labels = [step.label for step in build._plan(gate_args())]
         self.assertNotIn("Checking formatting...", labels)
         self.assertIn("Formatting...", labels)
 
@@ -645,11 +646,11 @@ class CargoEnvTests(unittest.TestCase):
         self.assertEqual(env["NEXTEST_STATUS_LEVEL"], "leak")
 
     def test_nextest_writes_its_report_where_build_py_reads_it(self):
-        # nextest puts its store under the workspace root, not under CARGO_TARGET_DIR.
         import tomllib
 
         config = tomllib.loads((REPO_ROOT / ".config" / "nextest.toml").read_text())
         self.assertEqual(Path(config["store"]["dir"]), build._NEXTEST_DIR)
+        # nextest puts its store under the workspace root, not under CARGO_TARGET_DIR.
         self.assertNotIn("target", build._NEXTEST_DIR.parts)
 
 

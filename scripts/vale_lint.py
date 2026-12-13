@@ -5,7 +5,7 @@ Thin wrapper around `vale` (https://vale.sh) that:
   - Restricts scope to STANDARD docs (mirrors scripts/validate_docs.py) and the root docs
     in ROOT_DOCS
   - Skips TRANSIENT (old-docs/, external_applications/) and EXCLUDED paths
-  - Supports single-file, multi-file, --all, --json, and --fix modes
+  - Supports single-file, multi-file, --json, and --fix modes
 
 Vale itself is responsible for rule evaluation. This wrapper owns:
   - Scope (which files Vale sees)
@@ -17,7 +17,6 @@ Prerequisites:
 
 Usage:
     python scripts/vale_lint.py                          # all STANDARD docs + ROOT_DOCS
-    python scripts/vale_lint.py --all                    # explicit --all
     python scripts/vale_lint.py docs/system/action_pipeline.md
     python scripts/vale_lint.py docs/system/action_pipeline.md docs/system/llm_processing.md
     python scripts/vale_lint.py docs/system/            # whole directory
@@ -62,7 +61,6 @@ EXCLUDED_FILE_NAMES: set[str] = {
 # prose rules do not apply (validate_docs.py GENERATED_DOC_DIRS).
 GENERATED_DIRS: tuple[tuple[str, ...], ...] = (("diataxis", "reference", "diagrams"),)
 
-# Docs outside docs/ that the default run also lints.
 ROOT_DOCS: tuple[Path, ...] = tuple(
     ENGINE_ROOT / name
     for name in (
@@ -80,11 +78,7 @@ ROOT_DOCS: tuple[Path, ...] = tuple(
 
 
 def is_in_scope(md_file: Path) -> bool:
-    """Return True if md_file is a STANDARD doc (in scope for Vale).
-
-    Mirrors validate_docs.py classify_file() — drops TRANSIENT (old-docs/,
-    external_applications/) and EXCLUDED (templates, AGENTS.md).
-    """
+    """In scope means a STANDARD doc, as validate_docs.py classify_file() judges it."""
     try:
         rel = md_file.resolve().relative_to(DOCS_ROOT.resolve())
     except ValueError:
@@ -108,12 +102,6 @@ def is_in_scope(md_file: Path) -> bool:
 
 
 def collect_targets(paths: list[Path]) -> list[Path]:
-    """Expand user-supplied paths to in-scope .md files.
-
-    - File path  → kept if in scope
-    - Directory  → rglob('*.md'), filtered by is_in_scope
-    - --all path → DOCS_ROOT rglob, filtered
-    """
     files: set[Path] = set()
     for target in paths:
         if target.is_file():
@@ -140,7 +128,6 @@ def run_vale(
     auto_fix: bool,
     quiet: bool,
 ) -> tuple[int, str, str]:
-    """Invoke vale with the engine config. Returns (rc, stdout, stderr)."""
     if not files:
         if quiet:
             return 0, "", ""
@@ -173,7 +160,6 @@ def print_text_report(stdout: str, stderr: str) -> None:
 
 
 def print_summary(total_files: int, json_out: str | None) -> None:
-    """Parse Vale JSON to print a human summary."""
     if not json_out:
         return
     try:
@@ -205,11 +191,6 @@ def main() -> int:
             "If omitted, lints all in-scope STANDARD docs (mirror of "
             "validate_docs.py) and the root docs in ROOT_DOCS."
         ),
-    )
-    parser.add_argument(
-        "--all",
-        action="store_true",
-        help="Lint all in-scope STANDARD docs (default when no paths given).",
     )
     parser.add_argument(
         "--json",
