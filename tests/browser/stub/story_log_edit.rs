@@ -353,7 +353,7 @@ async fn check_escape_cancels_edit(page: playwright_rs::Page, stub: StubServer) 
         .fill("Modified text that Escape abandons", None)
         .await
         .unwrap();
-    // A number moved during the edit is what the log loads once the edit ends.
+    // The revision moved during the edit is what the log loads once the edit ends.
     stub.changes_handle().bump();
     textarea.press("Escape", None).await.unwrap();
 

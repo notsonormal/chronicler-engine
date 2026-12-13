@@ -113,12 +113,6 @@ mutation = "replace list_available_worlds -> crate::error::Result<()> with Ok(()
 reason = "Low value: the function only prints the `--list-worlds` lines to stdout. The scan that feeds it is tested through `scan_worlds`, including its errors. A test of the printing would have to capture stdout, or the function would have to return the lines for the test alone."
 
 [[accepted]]
-file = "src/domain/model/change.rs"
-function = "<impl std::fmt::Display for ChangeKind>::fmt"
-mutation = "replace <impl std::fmt::Display for ChangeKind>::fmt -> std::fmt::Result with Ok(Default::default())"
-reason = "Low value: `Display` of a ChangeKind only fills assertion messages in the tests. The wire token of a kind comes from `token()`, which the change-counter tests check. A test of the Display text would pin a message nobody reads."
-
-[[accepted]]
 file = "src/domain/model/memory_entry.rs"
 function = "MemoryEntries::none"
 mutation = "replace MemoryEntries::none -> &'static Self with Box::leak(Box::new(Default::default()))"

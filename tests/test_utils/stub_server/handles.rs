@@ -482,7 +482,6 @@ pub struct StubStatusHandle {
 }
 
 impl StubStatusHandle {
-    /// Moves the busy number, so the status display loads on the next ask.
     pub fn set(&self, status: StubStatus) {
         *self.state.status.lock().expect("stub status lock poisoned") = status;
         self.state.bump();
