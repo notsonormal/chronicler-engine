@@ -1,7 +1,7 @@
 # Squash storage migrations into one base schema
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -30,3 +30,7 @@ Consolidate the 25 historical migration steps (versions 9 through 38) in `src/ad
 - Existing v38 databases open without error and stay at `user_version = 38`.
 - Opening a database with `0 < user_version < 38` returns a clear error.
 - `python build.py --no-browser` passes cleanly (including `scripts/tests/test_trial.py`).
+
+## Answer
+
+Resolved 2026-12-13 in `2cd5dc79`. Squashed steps v9 through v38 into `schema.sql` at `BASE_VERSION = 38`, kept `MIGRATION_STEPS`, and refused pre-base databases with a clear error. Full `python build.py` passed.

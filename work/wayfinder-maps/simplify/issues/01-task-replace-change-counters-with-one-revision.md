@@ -1,7 +1,7 @@
 # Replace ChangeCounters with one server id and revision
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -29,3 +29,7 @@ Replace the 8 unused per-kind change counters in `ChangeCounters` with one `serv
 - `assets/dashboard-screen.js` polling works unchanged with `GET /changes` and `X-Revision`.
 - All 8 unused per-kind counters and their types/match tables are gone.
 - `python build.py --no-browser` and `python build.py browser` pass cleanly.
+
+## Answer
+
+Resolved 2026-12-13 in `d2944f20`. Replaced the 8 per-kind counters with `ChangeRevision` (`server` plus one `Mutex<u64>` revision), simplified `GET /changes`, and trimmed obsolete types, specs, and tests. Full `python build.py` passed.

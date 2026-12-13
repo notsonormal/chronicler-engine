@@ -1,7 +1,7 @@
 # Simplify TextCheck wrapper and auto-ignore World names
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -29,3 +29,7 @@ Keep `harper-core` for the active pre-send spell and grammar popup (needed for d
 - `TextChecker` trait, `TextCheckService`, and `enable_auto_check` are gone.
 - Typing a Character, Room, or Persona name from the active Game does not trigger a false spelling popup.
 - `python build.py --no-browser` and `python build.py browser` pass cleanly.
+
+## Answer
+
+Resolved 2026-12-13 in `1da60a6f`. Removed `TextChecker`, `TextCheckService`, and `enable_auto_check`, and added `GameViewQuery::game_names` so active Game names and possessives are ignored without mutating `ignored_words`. Full `python build.py` passed.

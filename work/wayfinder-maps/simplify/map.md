@@ -15,6 +15,10 @@ Cut dead weight, unused layers, and piled-on scaffolding out of Chronicler Engin
 
 ## Decisions so far
 
+- [01 Replace ChangeCounters with one server id and revision](issues/01-task-replace-change-counters-with-one-revision.md) (2026-12-13, `d2944f20`): replaced the 8 per-kind counters with `ChangeRevision` (`server` + one revision) and simplified `GET /changes` (net -1,012 lines).
+- [02 Squash storage migrations into one base schema](issues/02-task-squash-storage-migrations-into-base-schema.md) (2026-12-13, `2cd5dc79`): squashed v9..v38 into `schema.sql` at `BASE_VERSION = 38`, kept `MIGRATION_STEPS`, and refused pre-base databases (net -1,859 lines).
+- [03 Simplify TextCheck wrapper and auto-ignore World names](issues/03-task-simplify-text-check-and-ignore-world-names.md) (2026-12-13, `1da60a6f`): dropped `TextChecker`, `TextCheckService`, and `enable_auto_check`, and auto-ignored active Game names (net -87 lines).
+- [07 Fix keyless first-run UX, README defaults, and Test Realm seed](issues/07-task-fix-keyless-first-run-ux-and-seed-defaults.md) (2026-12-13, `f81d8980`): added `MissingApiKey` banner, Settings key warnings and badges, accurate `README.md` and `PRODUCT.md`, and `--seed-dir` for `tests/data/`.
 - [08 Fix POST /games validation and remove dead deps and duplicate images](issues/08-task-fix-games-form-validation-and-trim-dead-deps-and-images.md) (2026-12-12, `f6c83234`): added `#[serde(default)]` to `CreateGameForm` (`SCENARIO: 17.10`), deleted 5 unused duplicate `*_crop.png` files, removed `axum/ws`, and replaced `once_cell` with `std::sync::LazyLock`.
 - Research reports written for owner review: [guardrails-audit.md](assets/guardrails-audit.md) ([04](issues/04-research-audit-guardrails-by-value-and-runtime.md)) and [scripts-audit.md](assets/scripts-audit.md) ([05](issues/05-research-audit-build-and-validator-sediment.md)).
 

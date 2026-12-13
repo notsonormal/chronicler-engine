@@ -1,7 +1,7 @@
 # Fix keyless first-run UX, README defaults, and Test Realm seed
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -31,3 +31,7 @@ Observed in a clean keyless run outside the repo (December 2026, see [2026-12-au
 - `README.md` accurately lists the API-key environment variables and matches `data/settings.json`.
 - A fresh normal run does not show `Test Realm` on the Worlds tab.
 - `python build.py --no-browser` and `python build.py browser` pass cleanly.
+
+## Answer
+
+Resolved 2026-12-13 in `f81d8980`. Added `EngineError::MissingApiKey` for actionable Send banners, Settings warnings and badges for keyless active slots, updated `README.md` and `PRODUCT.md`, and moved Test Realm to `tests/data/` behind `--seed-dir`. Full `python build.py` passed.
