@@ -1037,7 +1037,7 @@ async fn load_a_log_that_grows_under_its_follow(
     }
 }
 
-/// Waits past the frames that the resulting `scroll` event needs.
+/// Waits past the frames that the resulting `scroll` event needs before a picture's `load` event runs.
 async fn scroll_story_log_to_position(page: &playwright_rs::Page, position: f64) {
     page.evaluate::<f64, bool>(
         r#"(position) => new Promise((resolve) => {

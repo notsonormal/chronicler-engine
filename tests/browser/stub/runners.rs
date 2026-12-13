@@ -2,7 +2,7 @@ use super::support::StubRunner;
 use super::*;
 
 #[tokio::test]
-async fn run_screen_suite() {
+async fn run_stub_batch_1() {
     let mut runner = StubRunner::launch().await;
     screen::run_checks(&mut runner).await;
     screen_morph::run_checks(&mut runner).await;
@@ -11,7 +11,7 @@ async fn run_screen_suite() {
 }
 
 #[tokio::test]
-async fn run_layout_and_contracts() {
+async fn run_stub_batch_2() {
     let mut runner = StubRunner::launch().await;
     layout::run_checks(&mut runner).await;
     slot_sweep::run_checks(&mut runner).await;
@@ -20,7 +20,7 @@ async fn run_layout_and_contracts() {
 }
 
 #[tokio::test]
-async fn run_story_log_edit_and_keeps() {
+async fn run_stub_batch_3() {
     let mut runner = StubRunner::launch().await;
     story_log_edit::run_checks(&mut runner).await;
     screen_keeps::run_checks(&mut runner).await;
@@ -30,7 +30,7 @@ async fn run_story_log_edit_and_keeps() {
 }
 
 #[tokio::test]
-async fn run_failures_and_forms() {
+async fn run_stub_batch_4() {
     let mut runner = StubRunner::launch().await;
     failure_display::run_checks(&mut runner).await;
     form_failures::run_checks(&mut runner).await;
@@ -40,7 +40,7 @@ async fn run_failures_and_forms() {
 }
 
 #[tokio::test]
-async fn run_story_log_and_panels() {
+async fn run_stub_batch_5() {
     let mut runner = StubRunner::launch().await;
     story_log::run_checks(&mut runner).await;
     reports::run_checks(&mut runner).await;
@@ -49,7 +49,7 @@ async fn run_story_log_and_panels() {
 }
 
 #[tokio::test]
-async fn run_controls_and_dialogs() {
+async fn run_stub_batch_6() {
     let mut runner = StubRunner::launch().await;
     dialog::run_checks(&mut runner).await;
     action_controls::run_checks(&mut runner).await;
@@ -59,7 +59,7 @@ async fn run_controls_and_dialogs() {
 }
 
 #[tokio::test]
-async fn run_games_and_settings() {
+async fn run_stub_batch_7() {
     let mut runner = StubRunner::launch().await;
     games::run_checks(&mut runner).await;
     game_header::run_checks(&mut runner).await;
@@ -68,7 +68,7 @@ async fn run_games_and_settings() {
 }
 
 #[tokio::test]
-async fn run_dashboard_and_inputs() {
+async fn run_stub_batch_8() {
     let mut runner = StubRunner::launch().await;
     dashboard::run_checks(&mut runner).await;
     autoplay::run_checks(&mut runner).await;
