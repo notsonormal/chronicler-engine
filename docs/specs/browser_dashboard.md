@@ -983,3 +983,14 @@ When the screen shows Game 1 again
 Then the Action input holds "look at the door"
 ```
 
+#### Scenario 16.94: A screen load before the Stop answers keeps the Action
+
+A screen load can show the stopped Game idle before the answer of its Stop comes back. The page gives the Action back once the Stop answers.
+
+```gherkin
+Given the player sent "look at the door" and its Job runs
+When the player presses Stop, and its answer is held
+And a screen load shows the Game idle with no failure line and no #pending-row
+And the answer of the Stop comes back
+Then the Action input holds "look at the door"
+```

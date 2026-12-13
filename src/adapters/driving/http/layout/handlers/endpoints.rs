@@ -64,7 +64,7 @@ fn status_element(state: &str, class: &str, label: &str) -> String {
     )
 }
 
-pub fn step_label(step: &Step) -> &'static str {
+fn step_label(step: &Step) -> &'static str {
     match step {
         Step::Narrating => "Generating narration…",
         Step::WritingStoryMemory | Step::WritingAhead => "Writing the story memory…",
@@ -76,12 +76,12 @@ pub fn step_label(step: &Step) -> &'static str {
 
 pub fn busy_answer(busy: &Busy) -> String {
     match busy {
-        Busy::Job(row) => status_element("thinking", "thinking", step_label(&row.step)),
-        Busy::Autoplay { progress, row } => {
+        Busy::Job(job) => status_element("thinking", "thinking", step_label(&job.step)),
+        Busy::Autoplay { progress, job } => {
             let mut label = format!("Autoplay: cycle {}/{}", progress.cycle(), progress.budget);
-            if let Some(row) = row {
+            if let Some(job) = job {
                 label.push(' ');
-                label.push_str(step_label(&row.step));
+                label.push_str(step_label(&job.step));
             }
             status_element("autoplay", "thinking autoplay", &label)
         }

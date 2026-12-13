@@ -859,4 +859,8 @@ async fn test_the_narrator_prompt_of_an_action_is_the_prompt_of_the_same_action_
         pending.parts, saved.parts,
         "every prompt part is the one a saved Action gives"
     );
+    assert_eq!(
+        pending.settings, saved.settings,
+        "the call settings, max_tokens among them, are the ones a saved Action gives"
+    );
 }

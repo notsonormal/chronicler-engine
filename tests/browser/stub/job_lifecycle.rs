@@ -2,7 +2,10 @@ use std::time::Duration;
 
 use chronicler_engine::domain::model::state::generation_status::GenerationFailureKind;
 
-use super::support::{eval_string, read_command_input, StubRunner};
+use super::support::{
+    eval_string, hold_requests_ending_with, read_command_input,
+    release_held_requests_and_wait_for_answers, StubRunner,
+};
 use super::*;
 
 async fn send_action(page: &playwright_rs::Page, command: &str) {
@@ -246,6 +249,44 @@ async fn check_a_single_job_stop_leaves_ready_and_gives_the_action_back(
     );
 }
 
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.94
+async fn check_a_screen_load_before_the_stop_answers_keeps_the_action(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    send_action(&page, "look at the door").await;
+    wait_for_pending_row(&page, "the Job of the Action runs").await;
+    wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;
+    hold_requests_ending_with(&page, "/status/reset-busy").await;
+
+    page.locator("#stop-btn").await.click(None).await.unwrap();
+    let held = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
+    )
+    .await;
+    assert!(held, "the page holds the Stop request");
+    // The engine has ended the Job, and the answer of the Stop has not come back yet.
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
+    wait_for_status_ready(&page).await;
+    assert_eq!(
+        read_pending_row(&page).await,
+        None,
+        "the screen load shows the Game idle"
+    );
+
+    release_held_requests_and_wait_for_answers(&page).await;
+    wait_for_command_input(
+        &page,
+        "look at the door",
+        "the Stop answered after the screen showed the Game idle, so the Action goes back",
+    )
+    .await;
+}
+
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.91
 async fn check_a_failed_impersonate_gives_its_action_back(
     page: playwright_rs::Page,
@@ -365,6 +406,12 @@ async fn run_job_lifecycle_checks() {
         .run(
             StubActionOutcome::Pending,
             check_a_single_job_stop_leaves_ready_and_gives_the_action_back,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_screen_load_before_the_stop_answers_keeps_the_action,
         )
         .await;
     runner

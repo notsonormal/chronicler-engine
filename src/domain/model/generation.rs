@@ -126,8 +126,8 @@ impl GenerationOrder {
     }
 }
 
-/// A typed Action that its Job holds in memory until the text save stores it with its
-/// Narration, so a failed or stopped Job stores nothing of the Action.
+/// A typed Input that its Job holds in memory until the text save stores it with its
+/// Narration, so a failed or stopped Job stores nothing of it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PendingInput {
     swipe: Swipe,
@@ -140,14 +140,6 @@ impl PendingInput {
         }
     }
 
-    pub fn text(&self) -> &str {
-        &self.swipe.text
-    }
-
-    pub fn swipe(&self) -> &Swipe {
-        &self.swipe
-    }
-
     pub fn message(&self) -> Message {
         Message::new(
             MessageType::Input,
@@ -156,20 +148,9 @@ impl PendingInput {
         )
     }
 
-    /// The prompt reads a history row by its place, its text and its type only, so an id
-    /// after the last Message stands for the id that the save gives.
+    /// An id after the last Message stands for the id that the save gives.
     pub fn story_row(&self, id: u64) -> StoryRow {
-        StoryRow {
-            id,
-            kind: MessageKind::TypedInput,
-            message_type: MessageType::Input,
-            timestamp: chrono::Utc::now(),
-            text: self.swipe.text.clone(),
-            maker: Maker::Player,
-            event_header: None,
-            swipe_count: 1,
-            active_swipe_index: 0,
-        }
+        StoryRow::typed_input(id, self.swipe.text.clone())
     }
 }
 

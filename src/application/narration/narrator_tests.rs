@@ -7,7 +7,7 @@ use crate::application::prompting::token_budget::{
 use crate::application::prompting::{CharacterContext, PromptAssembler};
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::game::GameId;
-use crate::domain::model::generation::Generation;
+use crate::domain::model::generation::{Generation, PendingInput};
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
 use crate::domain::model::map::MapDef;
 use crate::domain::model::prompt_part::PromptPart;
@@ -18,7 +18,7 @@ use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
 use crate::domain::model::world::WorldCard;
 use crate::test_support::fixtures::{
-    default_story_row, prompt_block, TestMap, TestCharacter, TestPersona, TestWorld,
+    default_story_row, prompt_block, TestMap, TestCharacter, TestPersona, TestSwipeState, TestWorld,
 };
 use crate::test_support::{make_test_recorder, ModelCall, ScriptedModel};
 use crate::domain::model::state::generation_status::GenerationFailure;
@@ -243,6 +243,45 @@ fn test_each_generation_makes_its_user_message_and_flags() {
             None => assert!(!user.contains("<Guide>"), "{label}: no guide: {user}"),
         }
     }
+}
+
+/// dashboard.md 39.22 at the narrator: the Job of an Action narrates with the typed
+/// Input in memory as the last history row. The prompt must be the bytes of the same
+/// Action read back from the story, with the same `input`.
+#[test]
+fn test_a_pending_typed_input_gives_the_prompt_of_the_same_input_saved() {
+    let fixture = Fixture::new();
+    let mut saved = fixture.history.clone();
+    saved.push(StoryRow {
+        id: 2,
+        text: TYPED_INPUT.to_string(),
+        timestamp: chrono::Utc::now() - chrono::Duration::hours(1),
+        ..default_story_row(MessageType::Input)
+    });
+    let pending_input = PendingInput::new(TYPED_INPUT, &TestSwipeState::in_room("room_1"));
+    let mut pending = fixture.history.clone();
+    pending.push(pending_input.story_row(2));
+
+    let saved_case = fixture.narration(&saved, TYPED_INPUT);
+    let pending_case = fixture.narration(&pending, TYPED_INPUT);
+    assert_eq!(saved_case.values.input, Some(TYPED_INPUT));
+    assert_eq!(pending_case.values.input, Some(TYPED_INPUT));
+
+    let saved_call = sent_prompt(&saved_case, &preset());
+    let pending_call = sent_prompt(&pending_case, &preset());
+    assert_eq!(
+        pending_call.system_prompt(),
+        saved_call.system_prompt(),
+        "the system prompt does not depend on the save of the Input"
+    );
+    assert_eq!(
+        pending_call.parts, saved_call.parts,
+        "every message is the one that the saved Input gives"
+    );
+    assert_eq!(
+        pending_call.settings, saved_call.settings,
+        "the call settings, max_tokens among them, are the ones that the saved Input gives"
+    );
 }
 
 #[test]

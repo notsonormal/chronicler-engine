@@ -18,8 +18,7 @@ use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
-use crate::domain::model::message::Maker;
-use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
+use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::tail::Tail;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
@@ -112,17 +111,7 @@ impl NarrationLoad {
 
     /// The cut reads an Input only through its size, so the stand-in text is filler.
     pub fn stand_in_input(id: u64) -> StoryRow {
-        StoryRow {
-            id,
-            kind: MessageKind::TypedInput,
-            message_type: MessageType::Input,
-            timestamp: chrono::Utc::now(),
-            text: "x".repeat(STAND_IN_INPUT_TOKENS * CHARS_PER_TOKEN),
-            maker: Maker::Player,
-            event_header: None,
-            swipe_count: 1,
-            active_swipe_index: 0,
-        }
+        StoryRow::typed_input(id, "x".repeat(STAND_IN_INPUT_TOKENS * CHARS_PER_TOKEN))
     }
 }
 

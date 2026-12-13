@@ -272,7 +272,7 @@ Then the story log holds no .story-memory-line
 
 #### Scenario 39.20: While a Job has not saved the text of its generation, the story log ends with its pending row
 
-The pending row is no entry of the story log: it names no Message. The server renders it from the busy state of the Game, which holds it in memory only. The saved Messages replace it whole. Its words are placeholders.
+The pending row is no entry of the story log: it names no Message. The server renders it from the busy state of the Game, which holds it in memory only. The saved Messages replace it whole. `/options` writes no story Message, so its Job renders no pending row.
 
 ```gherkin
 Given a Game whose Job of the Action "look" is at its narrator call

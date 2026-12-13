@@ -139,7 +139,8 @@ pub struct StoryRowView {
     pub prev_swipe_index: Option<usize>,
     pub next_swipe_index: Option<usize>,
     pub show_retrigger: bool,
-    /// The last entry shows its Swipe controls and its Retry only when the model wrote it.
+    /// Only a Message that the model wrote has a Retry. An older typed Input with more
+    /// than one Swipe still shows its Swipe controls, with no Retry.
     pub has_retry: bool,
 }
 
@@ -181,27 +182,28 @@ impl From<&StoryWindowEntry> for StoryRowView {
 }
 
 /// The last row of the story log while a running Job has not saved the text of its
-/// generation. The saved Messages replace it whole. Its words are placeholders.
+/// generation. The saved Messages replace it whole.
 #[derive(Debug, Clone)]
 pub struct PendingRowView {
     pub kind: &'static str,
-    /// The typed Action of the Job, which the player sent and the story does not hold yet.
+    /// The typed Input of the Job, which the player sent and the story does not hold yet.
     pub text: Option<String>,
-    pub placeholder: &'static str,
+    /// Says what the narrator writes, since the text is not known yet.
+    pub status: &'static str,
 }
 
 impl PendingRowView {
-    pub fn of(row: &PendingRow) -> Option<Self> {
-        let (kind, placeholder) = match row.kind? {
+    pub fn of(row: &PendingRow) -> Self {
+        let (kind, status) = match row.kind {
             Kind::Narration => ("narration", "The narrator is writing…"),
             Kind::Impersonate => ("impersonate", "The narrator is writing your next Action…"),
             Kind::Event => ("event", "The narrator is writing the event…"),
         };
-        Some(Self {
+        Self {
             kind,
             text: row.text.clone(),
-            placeholder,
-        })
+            status,
+        }
     }
 }
 

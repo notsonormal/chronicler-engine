@@ -11,11 +11,10 @@ const SEND_LABEL: &str = r##"<svg class="icon" aria-hidden="true"><use href="#i-
 const GENERATING_LABEL: &str = r##"<svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"></use></svg> Generating…"##;
 const AUTOPLAY_LABEL: &str =
     r##"<svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg> Autoplay"##;
-const STOP_BUTTON: &str = r##"<button type="button" id="stop-btn" hx-post="/status/reset-busy" hx-swap="none" hx-on::after-request="onStopAfterRequest(event)"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg> Stop</button>"##;
+const STOP_BUTTON: &str = r##"<button type="button" id="stop-btn" hx-post="/status/reset-busy" hx-swap="none" hx-on::before-request="onStopBeforeRequest(event)" hx-on::after-request="onStopAfterRequest(event)"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg> Stop</button>"##;
 
 /// `#command-form` lives in the shell, so the button names it through `form`. During the
-/// write ahead the Narration is on screen, so Send keeps its own label. A single Job shows
-/// Stop beside Send; an Autoplay run shows it in the autoplay part.
+/// write ahead the Narration is on screen, so Send keeps its own label.
 pub fn send_control_answer(busy: Option<&Busy>) -> String {
     let (disabled, label) = match busy {
         Some(busy) if busy.writes_ahead() => (" disabled", SEND_LABEL),

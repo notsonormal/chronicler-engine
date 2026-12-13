@@ -97,7 +97,7 @@ impl SavedText {
 
 struct JobEntry {
     id: u64,
-    row: PendingRow,
+    progress: JobProgress,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,10 +149,10 @@ impl Holder {
 
     fn busy(&self) -> Busy {
         match self {
-            Self::Job(entry) => Busy::Job(entry.row.clone()),
+            Self::Job(entry) => Busy::Job(entry.progress.clone()),
             Self::Autoplay { progress, job, .. } => Busy::Autoplay {
                 progress: *progress,
-                row: job.as_ref().map(|entry| entry.row.clone()),
+                job: job.as_ref().map(|entry| entry.progress.clone()),
             },
         }
     }
@@ -224,24 +224,31 @@ impl TxOpener {
     }
 }
 
-/// The pending row of a running Job and its step, held in memory only: the registry drops
-/// it with the Job entry, so a stop or the end of the Job clears it.
+/// The in-flight generation of a running Job before its text is saved.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PendingRow {
-    pub step: Step,
-    /// The generation whose text the Job has not saved yet. `None` once the text save
-    /// landed, and during the Options run.
-    pub kind: Option<Kind>,
-    /// The typed Action of that generation: the one text known before the model answers.
+    pub kind: Kind,
+    /// The typed Input of the generation: the one text known before the model answers.
     pub text: Option<String>,
 }
 
-impl PendingRow {
+/// What a running Job is doing, held in memory only: the registry drops it with the Job
+/// entry, so a stop or the end of the Job clears it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct JobProgress {
+    pub step: Step,
+    /// `None` once the text save landed, and during the Options run.
+    pub pending: Option<PendingRow>,
+}
+
+impl JobProgress {
     fn of_plan(plan: &JobPlan) -> Self {
         Self {
             step: plan.first_step(),
-            kind: plan.first.as_ref().map(GenerationOrder::kind),
-            text: plan.input.clone(),
+            pending: plan.first.as_ref().map(|order| PendingRow {
+                kind: order.kind(),
+                text: plan.input.clone(),
+            }),
         }
     }
 }
@@ -249,31 +256,30 @@ impl PendingRow {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Busy {
     /// One Job holds the Game; it ends when the Job does.
-    Job(PendingRow),
-    /// An Autoplay run holds the Game. `row` is the pending row of the run's Job, and `None`
+    Job(JobProgress),
+    /// An Autoplay run holds the Game. `job` is the progress of the run's Job, and `None`
     /// between two Jobs of the run.
     Autoplay {
         progress: AutoplayProgress,
-        row: Option<PendingRow>,
+        job: Option<JobProgress>,
     },
 }
 
 impl Busy {
-    pub fn row(&self) -> Option<&PendingRow> {
+    fn job(&self) -> Option<&JobProgress> {
         match self {
-            Self::Job(row) => Some(row),
-            Self::Autoplay { row, .. } => row.as_ref(),
+            Self::Job(job) => Some(job),
+            Self::Autoplay { job, .. } => job.as_ref(),
         }
     }
 
     pub fn step(&self) -> Option<&Step> {
-        self.row().map(|row| &row.step)
+        self.job().map(|job| &job.step)
     }
 
-    /// The row of a generation that has not saved its text yet: the story log shows it
-    /// as its last row until the text lands.
+    /// The story log shows the pending row as its last row until the text lands.
     pub fn pending_row(&self) -> Option<&PendingRow> {
-        self.row().filter(|row| row.kind.is_some())
+        self.job().and_then(|job| job.pending.as_ref())
     }
 
     pub fn is_autoplay(&self) -> bool {
@@ -375,8 +381,14 @@ impl GameWriter {
             Self::require_idle(holders, game)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let (plan, row) = self.plan_and_start(opener, game, story, &request)?;
-            holders.insert(game, Holder::Job(JobEntry { id: job_id, row }));
+            let (plan, progress) = self.plan_and_start(opener, game, story, &request)?;
+            holders.insert(
+                game,
+                Holder::Job(JobEntry {
+                    id: job_id,
+                    progress,
+                }),
+            );
             Ok(self.accepted(game, job_id, plan))
         })
     }
@@ -428,7 +440,7 @@ impl GameWriter {
             }
             Decision::Next(progress, request) => (progress, request),
         };
-        let (plan, row) = match self.plan_and_start(opener, game, story, &request) {
+        let (plan, job_progress) = match self.plan_and_start(opener, game, story, &request) {
             Ok(started) => started,
             Err(not_accepted) => return AutoplayAccept::NotAccepted(not_accepted),
         };
@@ -437,7 +449,10 @@ impl GameWriter {
             Holder::Autoplay {
                 run,
                 progress,
-                job: Some(JobEntry { id: job_id, row }),
+                job: Some(JobEntry {
+                    id: job_id,
+                    progress: job_progress,
+                }),
             },
         );
         AutoplayAccept::Accepted(self.accepted(game, job_id, plan), progress)
@@ -451,16 +466,16 @@ impl GameWriter {
         game: GameId,
         story: StoryEnd,
         request: &JobRequest,
-    ) -> Result<(JobPlan, PendingRow), NotAccepted> {
+    ) -> Result<(JobPlan, JobProgress), NotAccepted> {
         let plan = JobPlan::for_request(request, story).map_err(|plan_error| match plan_error {
             PlanError::BadRequest(line) => NotAccepted::BadRequest(line),
             PlanError::Missing(record) => self.missing(game, record, opener),
             PlanError::LastMessageChanged => NotAccepted::LastMessageChanged,
         })?;
         self.require_records(game, &plan, opener)?;
-        let row = PendingRow::of_plan(&plan);
+        let progress = JobProgress::of_plan(&plan);
         self.accept_in_tx(game, opener)?;
-        Ok((plan, row))
+        Ok((plan, progress))
     }
 
     fn accepted(&self, game: GameId, job_id: u64, plan: JobPlan) -> AcceptedJob {
@@ -799,17 +814,15 @@ impl JobWriter {
             .map_err(|error| GenerationFailure::save_failed(&error).into())
     }
 
-    /// The typed Action of the generation lands in the transaction of its text, so the
-    /// story never holds an Action without its Narration. The hold ends the pending row
-    /// with the save, so the story log shows the saved Messages in its place.
+    /// The typed Input of the generation lands in the transaction of its text, so the
+    /// story never holds a typed Input without its Narration. The hold ends the pending
+    /// row with the save, so the story log shows the saved Messages in its place.
     pub fn save_text(
         &self,
         order: &GenerationOrder,
-        text: String,
+        narrated: NarratedText,
         start: &SwipeState,
         tail: &Tail,
-        input: Option<&PendingInput>,
-        memory_entries: &[MemoryEntry],
     ) -> Result<SavedText, JobFailure> {
         self.hold(|entry, opener| {
             let empties_the_dock = order.kind().saves_a_narration();
@@ -817,21 +830,20 @@ impl JobWriter {
                 message_type,
                 kind,
                 swipe,
-            } = order.write(text, start);
+            } = order.write(narrated.text, start);
             let new = NewText {
                 swipe: &swipe,
-                memory_entries,
+                memory_entries: &narrated.memory_entries,
                 empties_the_dock,
             };
             let at = match order.place {
                 Place::NewMessage => {
                     let message = Message::new(message_type, kind, swipe.clone());
-                    self.write_new_message(input, &message, &new, opener)?
+                    self.write_new_message(narrated.input.as_ref(), &message, &new, opener)?
                 }
                 Place::NewSwipeOnLast => self.write_new_swipe(tail, &new, opener)?,
             };
-            entry.row.kind = None;
-            entry.row.text = None;
+            entry.progress.pending = None;
             Ok(SavedText { at })
         })
     }
@@ -882,19 +894,19 @@ impl JobWriter {
 
     pub fn step(&self, step: Step) -> Result<(), JobFailure> {
         self.hold(|entry, _opener| {
-            entry.row.step = step;
+            entry.progress.step = step;
             Ok(())
         })
     }
 
-    /// A generation of a Job starts: the story log shows it as pending until its text
-    /// save.
     pub fn start_generation(&self, kind: Kind, input: Option<&str>) -> Result<(), JobFailure> {
         self.hold(|entry, _opener| {
-            entry.row = PendingRow {
+            entry.progress = JobProgress {
                 step: kind.step(),
-                kind: Some(kind),
-                text: input.map(str::to_string),
+                pending: Some(PendingRow {
+                    kind,
+                    text: input.map(str::to_string),
+                }),
             };
             Ok(())
         })
@@ -909,16 +921,10 @@ impl JobWriter {
     ) -> Result<SwipeAt, JobFailure> {
         Self::in_tx(opener, self.game, |tx| {
             if let Some(input) = input {
-                let input_id = tx.insert_message(&input.message())?;
-                let input_at = SwipeAt {
-                    message: input_id,
-                    swipe: 0,
-                };
-                tx.insert_swipe(input_at, input.swipe())?;
+                tx.insert_message_with_swipes(&input.message())?;
             }
-            let message_id = tx.insert_message(message)?;
             let at = SwipeAt {
-                message: message_id,
+                message: tx.insert_message(message)?,
                 swipe: 0,
             };
             Self::write_swipe(tx, at, new)?;
@@ -955,6 +961,15 @@ impl JobWriter {
         }
         Ok(())
     }
+}
+
+/// The answer of a narrator call, with what lands in the transaction of its text.
+pub struct NarratedText {
+    pub text: String,
+    /// The typed Input of the generation, saved as the Message before the new text.
+    pub input: Option<PendingInput>,
+    /// The entries of the story memory writer before the narrator call.
+    pub memory_entries: Vec<MemoryEntry>,
 }
 
 struct NewText<'a> {

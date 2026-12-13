@@ -52,13 +52,27 @@ function gameOfRequest(event) {
 function rememberUnsavedAction(event, text) {
   const game = gameOfRequest(event);
   if (game !== (screenRoot.dataset.game || "")) return;
-  unsavedActions.set(game, { text: text, lastEntryId: lastStoryEntryId(), stopped: false });
+  unsavedActions.set(game, {
+    text: text,
+    lastEntryId: lastStoryEntryId(),
+    stopInFlight: false,
+    stopped: false,
+  });
+}
+
+// A screen load can show the stopped Game idle before the Stop answers, so the Action
+// waits for the answer of its Stop.
+function onStopBeforeRequest(event) {
+  const action = unsavedActions.get(gameOfRequest(event));
+  if (action) action.stopInFlight = true;
 }
 
 function onStopAfterRequest(event) {
-  if (requestAnswer(event).outcome !== "done") return;
   const action = unsavedActions.get(gameOfRequest(event));
-  if (action) action.stopped = true;
+  if (!action) return;
+  action.stopInFlight = false;
+  if (requestAnswer(event).outcome === "done") action.stopped = true;
+  giveBackAnUnsavedAction();
 }
 
 // The Job is over once the screen of its Game shows no Job and no pending row. Only a
@@ -68,7 +82,8 @@ function onStopAfterRequest(event) {
 function giveBackAnUnsavedAction() {
   const game = screenRoot.dataset.game || "";
   const action = unsavedActions.get(game);
-  if (!action || sendPending || statusIsGenerating() || statusIsAutoplay()) return;
+  if (!action || action.stopInFlight) return;
+  if (sendPending || statusIsGenerating() || statusIsAutoplay()) return;
   if (!document.getElementById("story-log") || document.getElementById("pending-row")) {
     return;
   }

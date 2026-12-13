@@ -12,7 +12,8 @@ use crate::application::prompt_preset_service::PromptPresetService;
 use crate::application::agents::runner::AgentRunner;
 use crate::application::agents::trait_def::BeforeNarrationAgent;
 use crate::application::generation::gate::{
-    AcceptedJob, GameWriter, JobFailure, JobWriter, OptionsResult, NotAccepted, SavedText,
+    AcceptedJob, GameWriter, JobFailure, JobWriter, NarratedText, OptionsResult, NotAccepted,
+    SavedText,
 };
 use crate::application::autoplay::pause::AutoplayPause;
 use crate::application::generation::job_tasks::JobTasks;
@@ -85,12 +86,6 @@ impl EntriesLand {
             Self::InSavedSwipe(_) => Step::WritingAhead,
         }
     }
-}
-
-struct NarratedAnswer {
-    text: String,
-    memory_entries: Vec<MemoryEntry>,
-    input: Option<PendingInput>,
 }
 
 #[derive(Default)]
@@ -212,8 +207,8 @@ impl Job {
         self.end(failure)
     }
 
-    /// The typed Action of the request stays in memory until the text save stores it with
-    /// its Narration, so a failure or a stop before that save stores nothing of the Action.
+    /// The typed Input of the request stays in memory until the text save stores it with
+    /// its Narration, so a failure or a stop before that save stores nothing of it.
     fn generate(
         &self,
         order: &GenerationOrder,
@@ -267,12 +262,12 @@ impl Job {
     }
 
     /// Rule 7 keeps the story memory writer inside this step, and one reserved cut serves
-    /// the writer and the narrator. The typed Action is the last history row, as if saved.
+    /// the writer and the narrator. The typed Input is the last history row, as if saved.
     fn narrate(
         &self,
         order: &GenerationOrder,
         input: Option<&str>,
-    ) -> Result<NarratedAnswer, JobFailure> {
+    ) -> Result<NarratedText, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let preset_type = order.generation.preset_type();
@@ -316,7 +311,7 @@ impl Job {
             call.budget,
             &reserved,
         )?;
-        Ok(NarratedAnswer {
+        Ok(NarratedText {
             text: narrated.text,
             memory_entries: written,
             input: pending,
@@ -523,18 +518,11 @@ impl Job {
     fn save_text(
         &self,
         order: &GenerationOrder,
-        narrated: NarratedAnswer,
+        narrated: NarratedText,
     ) -> Result<SavedText, JobFailure> {
         let start = self.start_state(order)?;
         let tail = self.tail()?;
-        self.writer.save_text(
-            order,
-            narrated.text,
-            &start,
-            &tail,
-            narrated.input.as_ref(),
-            &narrated.memory_entries,
-        )
+        self.writer.save_text(order, narrated, &start, &tail)
     }
 
     /// The Quantifier must not see the new text, so its window ends at the Message

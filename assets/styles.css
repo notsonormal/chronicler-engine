@@ -452,7 +452,7 @@ body {
     color: var(--color-text-primary);
 }
 
-.pending-row-placeholder {
+.pending-row-status {
     font-size: var(--font-size-small);
     font-style: italic;
     color: var(--color-text-muted);
@@ -779,7 +779,6 @@ body {
     background: var(--color-tint-red);
 }
 
-/* An Autoplay run hides the Action input; a single Job keeps it usable beside Stop. */
 .action-area[data-state="autoplay"] #command-form,
 .action-area[data-state="autoplay"] #autoplay-form,
 .action-area[data-state="autoplay"] #send-control,
