@@ -13,7 +13,7 @@ pub(crate) fn parse_datetime(
         .map(|dt| dt.with_timezone(&chrono::Utc))
 }
 
-const BASE_VERSION: i32 = 38;
+pub(crate) const BASE_VERSION: i32 = 38;
 
 const BASE_SCHEMA: &str = include_str!("schema.sql");
 

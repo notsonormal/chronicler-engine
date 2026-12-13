@@ -1046,7 +1046,6 @@ class PlayTrialTests(unittest.TestCase):
 
 
 class RebuildTests(unittest.TestCase):
-
     def db(self):
         conn = make_db()
         self.addCleanup(conn.close)

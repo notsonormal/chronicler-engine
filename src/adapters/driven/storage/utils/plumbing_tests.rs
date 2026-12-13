@@ -1,6 +1,6 @@
 use rusqlite::Connection;
 
-use super::plumbing::{migrate_up_to, run_migrations, MigrationStep};
+use super::plumbing::{BASE_VERSION, MigrationStep, migrate_up_to, run_migrations};
 use crate::error::{DatabaseContext, EngineError};
 
 fn user_version(conn: &Connection) -> i32 {
@@ -31,12 +31,12 @@ fn count_games(conn: &Connection) -> i64 {
 }
 
 #[test]
-fn test_a_fresh_database_gets_the_base_schema_at_version_38() {
+fn test_a_fresh_database_gets_the_base_schema_at_the_base_version() {
     let conn = Connection::open_in_memory().unwrap();
 
     run_migrations(&conn).unwrap();
 
-    assert_eq!(user_version(&conn), 38);
+    assert_eq!(user_version(&conn), BASE_VERSION);
     assert_eq!(
         table_names(&conn),
         [
@@ -58,50 +58,56 @@ fn test_a_fresh_database_gets_the_base_schema_at_version_38() {
 }
 
 #[test]
-fn test_a_database_at_version_38_opens_again_and_keeps_its_rows() {
+fn test_a_database_at_the_base_version_opens_again_and_keeps_its_rows() {
     let conn = Connection::open_in_memory().unwrap();
     run_migrations(&conn).unwrap();
     insert_game(&conn);
 
     run_migrations(&conn).unwrap();
 
-    assert_eq!(user_version(&conn), 38);
+    assert_eq!(user_version(&conn), BASE_VERSION);
     assert_eq!(count_games(&conn), 1);
 }
 
 #[test]
 fn test_a_database_older_than_the_base_version_is_refused_and_left_as_it_was() {
     let conn = Connection::open_in_memory().unwrap();
-    conn.pragma_update(None, "user_version", 37).unwrap();
+    let older = BASE_VERSION - 1;
+    conn.pragma_update(None, "user_version", older).unwrap();
 
     let refusal = run_migrations(&conn).unwrap_err().to_string();
 
     assert!(
-        refusal.contains("version 37") && refusal.contains("base version 38"),
+        refusal.contains(&format!("version {older}"))
+            && refusal.contains(&format!("base version {BASE_VERSION}")),
         "the refusal names both versions: {refusal}"
     );
-    assert_eq!(user_version(&conn), 37);
+    assert_eq!(user_version(&conn), older);
     assert!(table_names(&conn).is_empty(), "no table is created");
 }
 
-fn add_game_column_39(conn: &Connection) -> Result<(), EngineError> {
-    conn.execute_batch("ALTER TABLE games ADD COLUMN step_39 TEXT")
-        .db_context("step 39")
+fn add_first_column(conn: &Connection) -> Result<(), EngineError> {
+    conn.execute_batch("ALTER TABLE games ADD COLUMN step_one TEXT")
+        .db_context("step one")
 }
 
-fn add_game_column_40(conn: &Connection) -> Result<(), EngineError> {
-    conn.execute_batch("ALTER TABLE games ADD COLUMN step_40 TEXT")
-        .db_context("step 40")
+fn add_second_column(conn: &Connection) -> Result<(), EngineError> {
+    conn.execute_batch("ALTER TABLE games ADD COLUMN step_two TEXT")
+        .db_context("step two")
+}
+
+fn fail_step(_conn: &Connection) -> Result<(), EngineError> {
+    Err(EngineError::Config("injected step failure".to_string()))
 }
 
 const STEPS_AFTER_THE_BASE: &[MigrationStep] = &[
     MigrationStep {
-        version: 39,
-        apply: add_game_column_39,
+        version: BASE_VERSION + 1,
+        apply: add_first_column,
     },
     MigrationStep {
-        version: 40,
-        apply: add_game_column_40,
+        version: BASE_VERSION + 2,
+        apply: add_second_column,
     },
 ];
 
@@ -121,17 +127,17 @@ fn test_a_database_at_the_base_version_runs_each_later_step_once_in_order() {
     run_migrations(&conn).unwrap();
     insert_game(&conn);
 
-    migrate_up_to(&conn, STEPS_AFTER_THE_BASE, 39).unwrap();
+    migrate_up_to(&conn, STEPS_AFTER_THE_BASE, BASE_VERSION + 1).unwrap();
 
-    assert_eq!(user_version(&conn), 39);
-    assert!(has_game_column(&conn, "step_39"));
-    assert!(!has_game_column(&conn, "step_40"));
+    assert_eq!(user_version(&conn), BASE_VERSION + 1);
+    assert!(has_game_column(&conn, "step_one"));
+    assert!(!has_game_column(&conn, "step_two"));
 
-    migrate_up_to(&conn, STEPS_AFTER_THE_BASE, 40).unwrap();
-    migrate_up_to(&conn, STEPS_AFTER_THE_BASE, 40).unwrap();
+    migrate_up_to(&conn, STEPS_AFTER_THE_BASE, BASE_VERSION + 2).unwrap();
+    migrate_up_to(&conn, STEPS_AFTER_THE_BASE, BASE_VERSION + 2).unwrap();
 
-    assert_eq!(user_version(&conn), 40);
-    assert!(has_game_column(&conn, "step_40"));
+    assert_eq!(user_version(&conn), BASE_VERSION + 2);
+    assert!(has_game_column(&conn, "step_two"));
     assert_eq!(count_games(&conn), 1, "a step keeps the stored rows");
 }
 
@@ -139,8 +145,25 @@ fn test_a_database_at_the_base_version_runs_each_later_step_once_in_order() {
 fn test_a_fresh_database_gets_the_base_schema_and_then_the_later_steps() {
     let conn = Connection::open_in_memory().unwrap();
 
-    migrate_up_to(&conn, STEPS_AFTER_THE_BASE, 40).unwrap();
+    migrate_up_to(&conn, STEPS_AFTER_THE_BASE, BASE_VERSION + 2).unwrap();
 
-    assert_eq!(user_version(&conn), 40);
-    assert!(has_game_column(&conn, "step_39") && has_game_column(&conn, "step_40"));
+    assert_eq!(user_version(&conn), BASE_VERSION + 2);
+    assert!(has_game_column(&conn, "step_one") && has_game_column(&conn, "step_two"));
+}
+
+#[test]
+fn test_a_failing_step_rolls_back_the_whole_upgrade() {
+    let conn = Connection::open_in_memory().unwrap();
+    let failing = [MigrationStep {
+        version: BASE_VERSION + 1,
+        apply: fail_step,
+    }];
+
+    assert!(migrate_up_to(&conn, &failing, BASE_VERSION + 1).is_err());
+
+    assert_eq!(user_version(&conn), 0);
+    assert!(
+        table_names(&conn).is_empty(),
+        "the base schema rolls back with the failed step"
+    );
 }
