@@ -15,7 +15,7 @@ Six statements hold for every part and every request:
 
 1. **Data flows one way.** A `POST` saves data and answers only its outcome: a status code and the revision after its commit. Three `POST` routes also answer a result that no stored data holds, into a place outside every part: `/action/check` (the preview), `/connections/:id/test` and `/connections/test` (the Test result). The data reaches the screen only through a screen load.
 2. **The page shows one screen, loaded in one request.** Any change moves the revision, and the visible screen loads. No request targets a part element, and no answer writes out of band.
-3. **A screen load keeps what it does not change.** The page morphs each part into place. A kept node keeps its focus, selection, scroll position and view state. A load skips an element that holds unsaved input.
+3. **A screen load keeps what it does not change.** The page morphs each part into place. A kept node keeps its focus, selection, scroll position and view state. A load skips two kinds of element: the story-log entry in edit and a control whose request is in flight.
 4. **A load never writes into a draft.** A form that waits for a Save is in the edit dialog, outside every part. The one draft in a part is the story-log message in edit, which a load skips.
 5. **The server renders data and control states. The browser owns view state.** No script writes `disabled`, with one exception. The Save of the open Game settings form follows its Game's run state, because the edit dialog sits outside every part. The Rewrite request form sits outside its part too. A script sets `aria-disabled` and `readOnly` on its controls while the panel reports busy.
 6. **A list sends short rows.** The full item loads when the player opens it. A list with no natural limit has pages.
@@ -36,11 +36,14 @@ The shell owns only client state:
 
 - the active tab, the active Settings sub-tab and the page of the saved Games, which `sessionStorage` keeps for a reload
 - the open state of an error popover, a Details disclosure or a Draft's Show changes toggle, which a load keeps
-- the stamp and the Game of the screen that the page shows
+- the stamp and the Game of the screen that the page shows, the screen waiters waiting for a stamp, and the queued screen ask
+- the controls whose requests are in flight
 - the report that the notice place shows, and its source
-- the control that opened the edit dialog
-- the action-area state, and the action area's own status element `#action-status`
+- the edit dialog's opener control, session, saving state, repeated notice summary, and repeated Unreachable text
+- the action-area state, the action area's own status element `#action-status`, and the text of an in-flight preview send
 - the unsaved Action of each Game
+- the live-region announcement memories (the last status label, the known story-log entry ids, and the offered Options)
+- the story-log entry in edit, its edit lock, and the scroll-follow state of the story log
 - the Unreachable health state
 - the slash palette
 - the Message of the open Rewrite panel
@@ -57,7 +60,7 @@ The screen table below lists the parts of the Game tab. The action area holds th
 - **Options dock**: the Options that the player can pick from, or the Options failure of the Game.
 - **Action area**: the Action input, the send control, the cycle budget, the autoplay controls, the text-check preview, and the status display.
 
-The action area is in one of five states: **Idle**, **Checking**, **Generating**, **Autoplay**, and **Preview**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and writes nothing into it.
+The action area is in one of five states, chosen in this order: **Checking**, **Autoplay**, **Generating**, **Preview**, and **Idle**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and writes nothing into it.
 
 The send control holds Send, and Stop while a single Job runs (including a Draft Job). During a single Job the Action input stays usable.
 
@@ -86,6 +89,14 @@ The screen is the header, the failure banner and the parts of the visible tab. E
 | LLM Messages | `llm-messages` |
 
 The page asks `GET /changes` for the revision. When the revision moves, one load fetches the screen of the visible tab. One load is in flight at a time. A tab's parts exist only while the tab is open.
+
+The page records the stamp (`data-revision`) of each load. Five events clear that stamp until the next load:
+
+- a non-read request ends
+- a tab closes
+- the Games pager moves
+- a story-log edit ends
+- the Rewrite panel opens on a Message
 
 The edit dialog is one modal dialog of the shell, outside every part. It holds every form that waits for a Save.
 

@@ -216,6 +216,131 @@ async fn check_new_narration_and_options_are_announced_once(
     );
 }
 
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.97
+async fn check_game_switch_resets_announcement_memories_and_cleared_failure_announces_ready(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    wait_for_element_children(&page, "#options-dock .option-item", 3).await;
+
+    stub.story_log_handle().set_extra_oldest(true);
+    stub.options_handle().serve_alternate_set(true);
+    stub.changes_handle().set_game(Some(2));
+    load_screen_now(&page).await;
+
+    let switched = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async {
+            page.evaluate::<(), bool>(
+                "() => document.documentElement.dataset.game === '2' && document.getElementById('story-log').textContent.includes('An older turn')",
+                None,
+            )
+            .await
+            .unwrap_or(false)
+        },
+    )
+    .await;
+    assert!(switched, "the screen shows Game 2");
+    assert_eq!(
+        read_live_region(&page, "narration-announcer").await.1,
+        "",
+        "switching Games must not announce the other Game's story"
+    );
+    assert_eq!(
+        read_live_region(&page, "options-announcer").await.1,
+        "",
+        "switching Games must not announce the other Game's options"
+    );
+
+    stub.story_log_handle()
+        .append_narration("A ship bell rings across the quay.");
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_condition_async(
+            Duration::from_secs(5),
+            Duration::from_millis(25),
+            || async {
+                read_live_region(&page, "narration-announcer")
+                    .await
+                    .1
+                    .contains("A ship bell rings across the quay.")
+            }
+        )
+        .await,
+        "a later narration in Game 2 is announced"
+    );
+    assert!(
+        !read_live_region(&page, "narration-announcer")
+            .await
+            .1
+            .contains("An older turn"),
+        "only the new narration in Game 2 is announced"
+    );
+
+    stub.status_handle().set(StubStatus::Step(Step::Narrating));
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_condition_async(
+            Duration::from_secs(5),
+            Duration::from_millis(25),
+            || async {
+                read_live_region(&page, "status-announcer")
+                    .await
+                    .1
+                    .contains("Generating narration")
+            }
+        )
+        .await
+    );
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_condition_async(
+            Duration::from_secs(5),
+            Duration::from_millis(25),
+            || async { read_live_region(&page, "status-announcer").await.1 == "Ready" }
+        )
+        .await
+    );
+
+    stub.status_handle().set(StubStatus::Error(
+        GenerationFailureKind::Other,
+        "narration failed".to_string(),
+    ));
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_condition_async(
+            Duration::from_secs(5),
+            Duration::from_millis(25),
+            || async {
+                !read_live_region(&page, "status-error-announcer")
+                    .await
+                    .1
+                    .is_empty()
+            }
+        )
+        .await
+    );
+    watch_live_region(&page, "status-announcer").await;
+
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_condition_async(
+            Duration::from_secs(5),
+            Duration::from_millis(25),
+            || async {
+                read_live_region(&page, "status-announcer").await.1 == "Ready"
+                    && live_region_changes(&page, "status-announcer").await >= 1
+            }
+        )
+        .await,
+        "clearing a failure line announces Ready even when Ready had been shown before"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -227,6 +352,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_new_narration_and_options_are_announced_once,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_game_switch_resets_announcement_memories_and_cleared_failure_announces_ready,
         )
         .await;
 }

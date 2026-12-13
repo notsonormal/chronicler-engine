@@ -2,7 +2,10 @@ use std::time::Duration;
 
 use chronicler_engine::domain::model::state::generation_status::Step;
 
-use super::support::{assert_busy_refusal, eval_string, start_current, StubRunner, NOTICE};
+use super::support::{
+    assert_busy_refusal, eval_string, hold_requests_ending_with,
+    release_held_requests_and_wait_for_answers, start_current, StubRunner, NOTICE,
+};
 use super::*;
 
 async fn show_status(page: &playwright_rs::Page, stub: &StubServer, status: StubStatus) {
@@ -381,6 +384,92 @@ async fn check_an_open_game_settings_dialog_disables_save_when_a_run_starts(
     assert_eq!(eval_string(&page, THE_TYPED_NAME_IS_KEPT).await, "");
 }
 
+async fn action_area_state(page: &playwright_rs::Page) -> String {
+    eval_string(
+        page,
+        "() => document.getElementById('action-area').dataset.state || ''",
+    )
+    .await
+}
+
+// [docs/specs/browser_autoplay.md] SCENARIO: 42.11
+async fn check_autoplay_takes_clicks_while_checking(page: playwright_rs::Page, _stub: StubServer) {
+    wait_for_screen_current(&page).await;
+    hold_requests_ending_with(&page, "/action/check").await;
+
+    fill_command_input(&page, "look around").await;
+    page.locator("#submit-btn").await.click(None).await.unwrap();
+    let checking = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async { action_area_state(&page).await == "checking" },
+    )
+    .await;
+    assert!(checking, "the action area enters Checking");
+    assert!(
+        is_enabled(&page, "#autoplay-btn").await,
+        "#autoplay-btn stays enabled while Checking"
+    );
+    let autoplay_clickable = page
+        .evaluate::<(), bool>(
+            "() => getComputedStyle(document.getElementById('autoplay-btn')).pointerEvents !== 'none'",
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        autoplay_clickable,
+        "#autoplay-btn takes clicks while the action area is Checking"
+    );
+    page.locator("#autoplay-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(
+        &page,
+        "#autoplay-controls #stop-btn",
+        Duration::from_secs(5),
+    )
+    .await;
+    release_held_requests_and_wait_for_answers(&page).await;
+}
+
+// [docs/specs/browser_autoplay.md] SCENARIO: 42.11
+async fn check_autoplay_takes_clicks_while_preview(page: playwright_rs::Page, _stub: StubServer) {
+    wait_for_screen_current(&page).await;
+
+    fill_command_input(&page, "look at the casle").await;
+    page.locator("#submit-btn").await.click(None).await.unwrap();
+    wait_until_visible(&page, ".text-check-preview", Duration::from_secs(5)).await;
+    assert_eq!(
+        action_area_state(&page).await,
+        "preview",
+        "the action area is in Preview"
+    );
+
+    page.locator("#autoplay-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(
+        &page,
+        "#autoplay-controls #stop-btn",
+        Duration::from_secs(5),
+    )
+    .await;
+    assert_eq!(
+        action_area_state(&page).await,
+        "autoplay",
+        "Autoplay starts while Preview was open"
+    );
+    assert!(
+        is_visible(&page, ".text-check-preview").await,
+        "the preview stays in the page when Autoplay starts"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -428,6 +517,18 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_an_open_game_settings_dialog_disables_save_when_a_run_starts,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_autoplay_takes_clicks_while_checking,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_autoplay_takes_clicks_while_preview,
         )
         .await;
 }

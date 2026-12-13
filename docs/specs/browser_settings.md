@@ -66,3 +66,14 @@ When the client presses Escape
 Then the edit dialog is closed
 And the Test control has keyboard focus
 ```
+
+#### Scenario 40.6: The Saved line clears as soon as the next save on that control starts
+
+```gherkin
+Given the dashboard is loaded on the Text Check sub-tab
+And #text-check-status shows the text "Saved" from a previous save
+When the client changes the Check Mode select while the next save request is held
+Then #text-check-status clears its "Saved" line while the request is in flight
+When the engine answers 200 and the screen shows the answer
+Then #text-check-status shows the text "Saved" again
+```

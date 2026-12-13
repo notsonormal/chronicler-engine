@@ -6,6 +6,8 @@ use chronicler_engine::domain::model::game::{
 use chronicler_engine::domain::model::message::SwipeAt;
 use chronicler_engine::domain::model::memory_entry::MemoryEntry;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense};
+use chronicler_engine::domain::model::state::generation_status::{GenerationFailure, Record};
+use chronicler_engine::error::EngineError;
 use chronicler_engine::test_support::{
     test_new_game, dummy_message, dummy_swipe, empty_sqlite_storage, seed_game_row, tx_token,
 };
@@ -203,4 +205,48 @@ fn a_unit_that_writes_nothing_or_rolls_back_leaves_the_revision() {
         })
         .expect_err("the unit fails at its later write");
     assert_eq!(revision_of(&storage), before, "a rolled-back unit");
+}
+
+#[test]
+fn a_write_of_the_failure_line_or_settings_on_a_removed_game_fails_and_leaves_the_revision() {
+    let storage = empty_sqlite_storage();
+    let game = seed_game_row(&storage, &new_game("Removed"));
+    storage
+        .transaction(game, tx_token(), |tx| tx.delete_game())
+        .expect("the delete unit commits");
+    let before = revision_of(&storage);
+
+    let failure = GenerationFailure::missing(Record::Story);
+    let failure_err = storage
+        .transaction(game, tx_token(), |tx| tx.set_game_failure(Some(&failure)))
+        .expect_err("setting the failure line on a removed Game must fail");
+    assert!(
+        matches!(failure_err, EngineError::GameNotFound(id) if id == game.0),
+        "expected GameNotFound({}), got {failure_err:?}",
+        game.0
+    );
+    assert_eq!(
+        revision_of(&storage),
+        before,
+        "a failed failure-line write on a removed Game leaves the revision"
+    );
+
+    let settings_err = storage
+        .transaction(game, tx_token(), |tx| {
+            tx.set_game_settings(&GameSettingsSave {
+                display_name: DisplayName::parse("Ghost").expect("a Display name"),
+                settings: new_game("Ghost").settings,
+            })
+        })
+        .expect_err("updating settings on a removed Game must fail");
+    assert!(
+        matches!(settings_err, EngineError::GameNotFound(id) if id == game.0),
+        "expected GameNotFound({}), got {settings_err:?}",
+        game.0
+    );
+    assert_eq!(
+        revision_of(&storage),
+        before,
+        "a failed settings write on a removed Game leaves the revision"
+    );
 }

@@ -1,8 +1,9 @@
 use std::time::Duration;
 
 use super::support::{
-    dialog_is_open, open_settings, wait_for_count, wait_until_dialog_closed, wait_until_focused,
-    StubRunner,
+    dialog_is_open, eval_string, hold_requests_ending_with, open_settings,
+    release_held_requests_and_wait_for_answers, wait_for_count, wait_until_dialog_closed,
+    wait_until_focused, StubRunner,
 };
 use super::*;
 
@@ -264,6 +265,62 @@ async fn check_a_saved_text_check_change_shows_the_saved_line(
     select_option_and_await_saved(&page, "#check_mode", "spell", "text-check-status").await;
 }
 
+async fn text_check_saved_content(page: &playwright_rs::Page) -> String {
+    eval_string(
+        page,
+        "() => getComputedStyle(document.getElementById('text-check-status'), '::before').content",
+    )
+    .await
+}
+
+// [docs/specs/browser_settings.md] SCENARIO: 40.6
+async fn check_the_saved_line_clears_when_the_next_save_starts(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    open_settings(&page).await;
+    page.locator("#subtab-text-check")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#check_mode", Duration::from_secs(5)).await;
+
+    select_option_and_await_saved(&page, "#check_mode", "spell", "text-check-status").await;
+    assert_eq!(text_check_saved_content(&page).await, "\"Saved\"");
+
+    hold_requests_ending_with(&page, "/settings/text-check").await;
+    page.locator("#check_mode")
+        .await
+        .select_option("grammar", None)
+        .await
+        .unwrap();
+    let held = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
+    )
+    .await;
+    assert!(held, "the next save is held in flight");
+    assert_eq!(
+        text_check_saved_content(&page).await,
+        "none",
+        "the Saved indicator clears as soon as the next save starts"
+    );
+
+    release_held_requests_and_wait_for_answers(&page).await;
+    let resaved = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async { text_check_saved_content(&page).await == "\"Saved\"" },
+    )
+    .await;
+    assert!(
+        resaved,
+        "the Saved indicator returns once the screen shows the next save"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -293,6 +350,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_the_test_result_of_a_saved_connection_opens_in_the_dialog_and_survives_a_load,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_saved_line_clears_when_the_next_save_starts,
         )
         .await;
 }
