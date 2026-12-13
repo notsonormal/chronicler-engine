@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
-use crate::application::ports::text_checker::IssueKind;
+use crate::adapters::driven::text_check::IssueKind;
 
 pub(crate) fn lint_kind_to_issue_kind(kind: harper_core::linting::LintKind) -> IssueKind {
     use harper_core::linting::LintKind as HK;
@@ -64,4 +64,30 @@ pub(crate) fn apply_suggestions(text: &str, lints: &[harper_core::linting::Lint]
     }
 
     chars.into_iter().collect()
+}
+
+/// An ignored entry can be a name of several words, such as "The Rusty Anchor". The
+/// dictionary holds single words, so each entry is split into its words. Harper reads a
+/// possessive as a word of its own, so each word also gets its possessive form. The sorted,
+/// deduplicated list is the cache key, so the same names in another order hit the cache.
+pub(crate) fn dictionary_words(ignored_words: &[String]) -> Vec<String> {
+    let mut words: Vec<String> = ignored_words
+        .iter()
+        .flat_map(|entry| entry.split(|c: char| !(c.is_alphanumeric() || is_apostrophe(c))))
+        .map(|word| word.trim_matches(is_apostrophe))
+        .map(|word| {
+            word.strip_suffix("'s")
+                .or_else(|| word.strip_suffix("\u{2019}s"))
+                .unwrap_or(word)
+        })
+        .filter(|word| !word.is_empty())
+        .flat_map(|word| [word.to_string(), format!("{word}'s")])
+        .collect();
+    words.sort();
+    words.dedup();
+    words
+}
+
+fn is_apostrophe(c: char) -> bool {
+    c == '\'' || c == '\u{2019}'
 }

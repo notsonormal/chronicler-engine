@@ -323,41 +323,11 @@ impl FromStr for NarrativeTense {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TextCheckSettings {
     pub mode: TextCheckMode,
-    #[serde(default = "settings_defaults::default_enable_auto_check")]
-    pub enable_auto_check: bool,
     #[serde(default)]
     pub ignored_words: Vec<String>,
-}
-
-impl Default for TextCheckSettings {
-    fn default() -> Self {
-        Self {
-            mode: TextCheckMode::default(),
-            enable_auto_check: settings_defaults::default_enable_auto_check(),
-            ignored_words: Vec::new(),
-        }
-    }
-}
-
-impl TextCheckSettings {
-    /// Disabled mode can never carry auto-check, so a legacy row storing the inconsistent
-    /// pair (`mode: Disabled` with `enable_auto_check: true`) still reads false, and the
-    /// write path normalises through the same rule.
-    pub fn effective_enable_auto_check(&self) -> bool {
-        self.normalised_auto_check(self.enable_auto_check)
-    }
-
-    pub fn set_mode_and_auto_check(&mut self, mode: TextCheckMode, requested_auto_check: bool) {
-        self.mode = mode;
-        self.enable_auto_check = self.normalised_auto_check(requested_auto_check);
-    }
-
-    fn normalised_auto_check(&self, requested_auto_check: bool) -> bool {
-        requested_auto_check && !matches!(self.mode, TextCheckMode::Disabled)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

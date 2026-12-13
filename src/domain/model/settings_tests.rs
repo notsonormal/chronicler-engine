@@ -6,7 +6,7 @@ use crate::test_support::test_connection;
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::settings::{
     AppSettings, LlmConnection, NarrativePerspective, NarrativeTense, NarratorMode,
-    ReasoningEffort, TextCheckSettings,
+    ReasoningEffort, TextCheckMode, TextCheckSettings,
 };
 
 #[test]
@@ -107,7 +107,7 @@ fn app_settings_deserializes_old_json_without_registry() {
         "connections": [],
         "narration_connection_id": "",
         "quantifier_connection_id": "",
-        "text_check": {"mode": "Disabled", "enable_auto_check": true, "ignored_words": []},
+        "text_check": {"mode": "Disabled", "ignored_words": []},
         "agents": []
     }"#;
 
@@ -353,20 +353,16 @@ fn settings_stored_with_every_connection_key_still_load() {
     assert_eq!(rewritten["connections"][0]["api_key"], "a-key");
 }
 
+/// Settings rows saved before the check-before-sending box was removed still carry its flag.
 #[test]
-fn a_stored_text_check_without_the_auto_check_flag_reads_it_as_on() {
-    let stored: TextCheckSettings = serde_json::from_str(r#"{"mode":"Spell"}"#)
-        .expect("a text check row without the flag must parse");
+fn a_stored_text_check_with_the_removed_auto_check_flag_still_parses() {
+    let stored: TextCheckSettings = serde_json::from_str(
+        r#"{"mode":"Spell","enable_auto_check":false,"ignored_words":["casle"]}"#,
+    )
+    .expect("a stored text check row with the old flag must parse");
 
-    assert!(stored.enable_auto_check);
-    assert!(stored.effective_enable_auto_check());
-}
-
-#[test]
-fn a_new_install_text_check_has_auto_check_on() {
-    let fresh = TextCheckSettings::default();
-
-    assert!(fresh.enable_auto_check);
+    assert_eq!(stored.mode, TextCheckMode::Spell);
+    assert_eq!(stored.ignored_words, vec!["casle".to_string()]);
 }
 
 #[test]

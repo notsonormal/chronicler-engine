@@ -93,7 +93,7 @@ async fn test_confirm_preview_leaves_form_ready_and_usable() {
             let client = reqwest::Client::new();
             let resp = client
                 .post(format!("http://127.0.0.1:{port}/settings/text-check"))
-                .form(&[("check_mode", "spell"), ("enable_auto_check", "true")])
+                .form(&[("check_mode", "spell")])
                 .send()
                 .await
                 .expect("enable text check request");

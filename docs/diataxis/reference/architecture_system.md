@@ -21,7 +21,6 @@ flowchart LR
 
     subgraph ports["application::ports (traits)"]
         llm["LlmProvider"]
-        tc["TextChecker"]
     end
 
     subgraph driven["adapters/driven"]
@@ -33,13 +32,12 @@ flowchart LR
     bootstrap["bootstrap<br/>composition root"]
 
     http --> app
+    http --> harper
 
     app -. uses .-> llm
-    app -. uses .-> tc
     app --> storage
 
     chat -.-> llm
-    harper -.-> tc
 
     bootstrap -. wires .-> driving
     bootstrap -. wires .-> driven
@@ -51,8 +49,9 @@ flowchart LR
 ## Dependency Invariant
 
 - `domain/` imports no adapter.
-- `application/` imports the port traits `LlmProvider` and `TextChecker`. It imports the concrete `Storage` only in the files of `APPLICATION_STORAGE_IMPORTERS`, and a guardrail fails any other application file.
+- `application/` imports the port trait `LlmProvider`. It imports the concrete `Storage` only in the files of `APPLICATION_STORAGE_IMPORTERS`, and a guardrail fails any other application file.
 - Adapters implement the port traits. `application/ports/` owns them.
+- The HTTP adapter calls the text-check adapter `HarperTextChecker` directly, with no port trait.
 - Only `bootstrap/` wires the adapter impls into the application.
 
 `[[deny-scope-dep]]` rows in `arch-lint.toml` stop `domain/model` and `application` from importing the LLM and text-check adapters.

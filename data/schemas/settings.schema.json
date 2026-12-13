@@ -101,11 +101,6 @@
           "enum": ["Disabled", "Spell", "Grammar", "SpellGrammar"],
           "description": "Text check mode."
         },
-        "enable_auto_check": {
-          "type": "boolean",
-          "default": true,
-          "description": "Whether to automatically check text before sending."
-        },
         "ignored_words": {
           "type": "array",
           "items": { "type": "string" },

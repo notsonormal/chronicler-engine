@@ -169,8 +169,6 @@ impl ConnectionForm {
 #[derive(Debug, serde::Deserialize)]
 pub struct TextCheckForm {
     pub check_mode: String,
-    #[serde(default)]
-    pub enable_auto_check: bool,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -190,9 +188,7 @@ pub async fn save_text_check_handler(
     };
 
     let outcome = app_state.settings_service.update_settings(|settings| {
-        settings
-            .text_check
-            .set_mode_and_auto_check(mode, form.enable_auto_check);
+        settings.text_check.mode = mode;
         Ok(settings.clone())
     });
 

@@ -82,7 +82,7 @@ TAG_EXEMPT_FILES = {
 
 # Pins the requires_migration quarantine: the count may only go down, and a
 # migration cleanup lowers it deliberately.
-REQUIRES_MIGRATION_TEST_COUNT = 67
+REQUIRES_MIGRATION_TEST_COUNT = 66
 
 
 def quarantine_pin_problem(count: int, pin: int) -> str | None:

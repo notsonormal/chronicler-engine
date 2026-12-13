@@ -1,7 +1,9 @@
 use harper_core::linting::{Lint, Suggestion};
 use harper_core::Span;
 
-use crate::adapters::driven::utils::harper::{apply_suggestions, char_span_to_byte_span};
+use crate::adapters::driven::utils::harper::{
+    apply_suggestions, char_span_to_byte_span, dictionary_words,
+};
 
 #[test]
 fn char_span_to_byte_span_multibyte_boundary() {
@@ -40,4 +42,30 @@ fn apply_suggestions_applies_an_empty_span_lint_as_an_insertion() {
         Suggestion::ReplaceWith(vec!['X']),
     )];
     assert_eq!(apply_suggestions("hello", &lints), "helXlo");
+}
+
+#[test]
+fn dictionary_words_split_names_into_sorted_unique_words() {
+    let entries = [
+        "Qorvath's Keep".to_string(),
+        "  the Rusty-Anchor ".to_string(),
+        "Qorvath\u{2019}s".to_string(),
+        "'Keep'".to_string(),
+    ];
+
+    assert_eq!(
+        dictionary_words(&entries),
+        [
+            "Anchor",
+            "Anchor's",
+            "Keep",
+            "Keep's",
+            "Qorvath",
+            "Qorvath's",
+            "Rusty",
+            "Rusty's",
+            "the",
+            "the's"
+        ]
+    );
 }

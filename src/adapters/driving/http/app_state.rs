@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use askama::Template;
 
+use crate::adapters::driven::text_check::HarperTextChecker;
 use crate::adapters::driving::http::builders::headers::failure_banner_html;
 use crate::adapters::driving::http::templates::{
     LlmMessageRecordTemplate, LlmMessagesTemplate, NarrationLogTemplate, OptionsDockTemplate,
@@ -21,7 +22,6 @@ use crate::application::persona_catalogue::PersonaCatalogue;
 use crate::application::pipeline::job::JobDeps;
 use crate::application::prompt_preset_service::PromptPresetService;
 use crate::application::settings_service::SettingsService;
-use crate::application::text_check_service::TextCheckService;
 use crate::application::world_catalogue::WorldCatalogue;
 use crate::bootstrap::wiring::WiredApp;
 use crate::domain::model::game::GameId;
@@ -37,7 +37,7 @@ pub struct AppState {
     pub prompt_preset_service: PromptPresetService,
     pub world_catalogue: WorldCatalogue,
     pub persona_catalogue: PersonaCatalogue,
-    pub text_check_service: Arc<TextCheckService>,
+    pub text_checker: Arc<HarperTextChecker>,
     pub connection_test_service: ConnectionTestService,
     pub game_writer: GameWriter,
     pub job_deps: JobDeps,
@@ -52,7 +52,7 @@ impl AppState {
             prompt_preset_service: wired.prompt_preset_service,
             world_catalogue: wired.world_catalogue,
             persona_catalogue: wired.persona_catalogue,
-            text_check_service: wired.text_check_service,
+            text_checker: wired.text_checker,
             connection_test_service: wired.connection_test_service,
             game_writer: wired.game_writer,
             job_deps: wired.job_deps,
@@ -74,10 +74,6 @@ impl AppState {
             .connection_test_service
             .with_provider_factory(provider_factory);
         self
-    }
-
-    pub fn text_check_service(&self) -> &TextCheckService {
-        &self.text_check_service
     }
 
     fn template_failure_context(name: &str, e: impl std::fmt::Display) -> String {

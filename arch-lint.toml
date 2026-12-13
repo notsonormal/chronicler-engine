@@ -118,11 +118,12 @@ from = "application"
 to = ["server"]
 message = "Application layer must not depend on server layer."
 
-# The application reaches the LLM and the text check through the port traits only.
+# The application reaches the LLM through its port trait only. The text check is an HTTP
+# concern: the HTTP adapter calls `HarperTextChecker` directly.
 [[deny-scope-dep]]
 from = "application"
 to = ["driven-llm", "driven-text-check"]
-message = "Application layer must not import an LLM or text-check adapter. Take the `LlmProvider` or `TextChecker` port trait from `application/ports/` and let `bootstrap/` pass in the adapter."
+message = "Application layer must not import an LLM or text-check adapter. Take the `LlmProvider` port trait from `application/ports/` and let `bootstrap/` pass in the adapter. The HTTP adapter calls the text check."
 
 [[deny-scope-dep]]
 from = "agent-edge"

@@ -47,7 +47,7 @@ And the connection rows and the role rows carry stable ids
 And the Connections panel holds a role row for Narrator and a role row for Quantifier, each with a connection select
 And the Connections panel holds one connection row per connection with its name, provider and model, role tags, Edit, Test and Delete
 And the Connections panel offers an Add Connection control
-And the Text Check panel holds the check_mode select and the enable_auto_check checkbox
+And the Text Check panel holds the check_mode select
 And the body contains no "Set as Narrator" or "Set as Quantifier" control
 And the body contains no always-open Add Connection form
 ```
@@ -98,27 +98,16 @@ And the body carries no Settings panel
 
 ### POST /settings/text-check — auto-save
 
-Text Check is instant: the mode and the check-before-sending box apply on
-change, with no Save button. Disabled mode clears and disables the check box,
-so the two controls cannot contradict each other.
+Text Check is instant: the mode applies on change, with no Save button. A
+mode other than Disabled checks each command before the engine runs it.
 
-#### Scenario 20.12: The text-check auto-save stores the mode and the check-before-sending box
+#### Scenario 20.12: The text-check auto-save stores the mode
 
 ```gherkin
 Given a fresh app state
-When the client POST /settings/text-check with check_mode="spell" and the check-before-sending box checked
+When the client POST /settings/text-check with check_mode="spell"
 Then the response is a 200 with an empty body
-And a following GET /screen?parts=settings renders "spell" selected and the check box checked
-```
-
-#### Scenario 20.13: Disabling the text-check mode clears and disables the check-before-sending box
-
-```gherkin
-Given a fresh app state with text check mode "spell" and check-before-sending enabled
-When the client POST /settings/text-check with check_mode="disabled" and the check-before-sending box checked
-Then the response is a 200
-And the stored check-before-sending is disabled
-And a following GET /screen?parts=settings renders "disabled" selected and the check box cleared and disabled
+And a following GET /screen?parts=settings renders "spell" selected
 ```
 
 #### Scenario 20.22: A failed text-check save keeps the card

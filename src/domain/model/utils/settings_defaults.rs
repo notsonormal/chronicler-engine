@@ -1,9 +1,5 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
 
-pub fn default_enable_auto_check() -> bool {
-    true
-}
-
 pub const DEFAULT_SYSTEM_PROMPT_PRESET_ID: &str = "system_default";
 pub const DEFAULT_IF_SYSTEM_PROMPT_PRESET_ID: &str = "system_if_default";
 pub const DEFAULT_QUANTIFIER_PROMPT_PRESET_ID: &str = "quantifier_default";

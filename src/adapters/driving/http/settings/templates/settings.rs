@@ -324,12 +324,6 @@ pub struct ConnectionTestResultTemplate {
                 <option value="spell_grammar" {% if text_check_mode == "spell_grammar" %}selected{% endif %}>Spell + Grammar</option>
             </select>
         </div>
-        <div class="form-group">
-            <label class="checkbox-label" for="enable_auto_check">
-                <input type="checkbox" id="enable_auto_check" name="enable_auto_check" value="true" {% if enable_auto_check %}checked{% endif %} {% if text_check_disabled %}disabled{% endif %} />
-                Check before sending to LLM
-            </label>
-        </div>
     </form>
 </div>
 "##,
@@ -337,13 +331,10 @@ pub struct ConnectionTestResultTemplate {
 )]
 pub struct TextCheckCardTemplate {
     pub text_check_mode: String,
-    pub enable_auto_check: bool,
-    pub text_check_disabled: bool,
 }
 
 impl TextCheckCardTemplate {
     pub(crate) fn from_settings(settings: &AppSettings) -> Self {
-        let text_check_disabled = matches!(settings.text_check.mode, TextCheckMode::Disabled);
         Self {
             text_check_mode: match settings.text_check.mode {
                 TextCheckMode::Disabled => "disabled",
@@ -352,8 +343,6 @@ impl TextCheckCardTemplate {
                 TextCheckMode::SpellGrammar => "spell_grammar",
             }
             .to_string(),
-            enable_auto_check: settings.text_check.effective_enable_auto_check(),
-            text_check_disabled,
         }
     }
 }

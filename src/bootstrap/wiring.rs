@@ -23,7 +23,6 @@ use crate::application::prompting::PromptAssembler;
 use crate::application::ports::llm_provider::LlmProvider;
 use crate::application::prompt_preset_service::PromptPresetService;
 use crate::application::settings_service::SettingsService;
-use crate::application::text_check_service::TextCheckService;
 use crate::application::world_catalogue::WorldCatalogue;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_backend::LlmBackendType;
@@ -79,7 +78,7 @@ pub struct WiredApp {
     pub world_catalogue: WorldCatalogue,
     pub persona_catalogue: PersonaCatalogue,
     pub job_deps: JobDeps,
-    pub text_check_service: Arc<TextCheckService>,
+    pub text_checker: Arc<HarperTextChecker>,
     pub connection_test_service: ConnectionTestService,
 }
 
@@ -88,7 +87,6 @@ fn build_wired_app(
     recorder: Arc<LlmCallRecorder>,
     impersonate_recorder: Arc<LlmCallRecorder>,
     agent_runner: AgentRunner,
-    text_check_service: Arc<TextCheckService>,
     initial_game: Option<GameId>,
 ) -> Result<WiredApp> {
     let active_game = Arc::new(ActiveGame::new(Arc::clone(&storage)));
@@ -130,7 +128,7 @@ fn build_wired_app(
         world_catalogue,
         persona_catalogue,
         job_deps,
-        text_check_service,
+        text_checker: Arc::new(HarperTextChecker::new()),
         connection_test_service,
     })
 }
@@ -151,15 +149,11 @@ pub fn build_app_graph(storage: Arc<Storage>, initial_game: Option<GameId>) -> R
         options_recorder,
     )
     .unwrap_or_default();
-    let checker = Arc::new(HarperTextChecker::new());
-    let text_check_service = Arc::new(TextCheckService::new(checker));
-
     build_wired_app(
         storage,
         narration_recorder,
         impersonate_recorder,
         agent_runner,
-        text_check_service,
         initial_game,
     )
 }
@@ -171,9 +165,6 @@ pub fn build_app_graph_for_tests(
     initial_game: Option<GameId>,
 ) -> Result<WiredApp> {
     let settings = storage.get_settings()?;
-    let checker = Arc::new(HarperTextChecker::new());
-    let text_check_service = Arc::new(TextCheckService::new(checker));
-
     let mock_provider: Arc<dyn LlmProvider> = Arc::new(MockBackend::new());
     let recorder = crate::test_support::make_test_recorder_with_storage(
         Arc::clone(&mock_provider),
@@ -193,7 +184,6 @@ pub fn build_app_graph_for_tests(
         Arc::clone(&recorder),
         recorder,
         agent_runner,
-        text_check_service,
         initial_game,
     )?;
 

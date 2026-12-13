@@ -104,7 +104,6 @@ async fn test_settings_panel_renders_the_sub_tabs_and_role_rows() {
     );
     assert!(body.contains(r#"id="text-check-card""#));
     assert!(body.contains(r#"id="check_mode""#));
-    assert!(body.contains(r#"name="enable_auto_check""#));
     assert!(
         body.contains(
             r#"class="text-check-status saved-flag" id="text-check-status" data-keep="data-saved""#
@@ -208,16 +207,11 @@ async fn test_connection_forms_answer_dialog_fragments() {
 
 // [docs/specs/settings.md] SCENARIO: 20.12
 #[tokio::test]
-async fn test_text_check_autosave_stores_mode_and_check_before_sending() {
+async fn test_text_check_autosave_stores_the_mode() {
     let _guard = SettingsTestGuard::new();
     let app = TestAppBuilder::default_app();
 
-    let response = post_form(
-        &app,
-        "/settings/text-check",
-        "check_mode=spell&enable_auto_check=true",
-    )
-    .await;
+    let response = post_form(&app, "/settings/text-check", "check_mode=spell").await;
 
     assert_answers_nothing(response).await;
 
@@ -225,49 +219,6 @@ async fn test_text_check_autosave_stores_mode_and_check_before_sending() {
     assert!(
         panel.contains(r#"<option value="spell" selected>"#),
         "the stored mode must render selected: {panel}"
-    );
-    assert!(
-        panel.contains(r#"name="enable_auto_check" value="true" checked"#),
-        "the stored check-before-sending must render checked: {panel}"
-    );
-}
-
-// [docs/specs/settings.md] SCENARIO: 20.13
-#[tokio::test]
-async fn test_text_check_disabled_clears_check_before_sending() {
-    let _guard = SettingsTestGuard::new();
-    let app = TestAppBuilder::default_app();
-
-    let response = post_form(
-        &app,
-        "/settings/text-check",
-        "check_mode=disabled&enable_auto_check=true",
-    )
-    .await;
-    assert_eq!(response.status(), StatusCode::OK);
-
-    let panel = fetch_part(&app, "settings").await;
-    assert!(
-        panel.contains(r#"<option value="disabled" selected>"#),
-        "the stored mode must render Disabled selected: {panel}"
-    );
-    assert!(
-        !panel.contains(r#"name="enable_auto_check" value="true" checked"#),
-        "a Disabled mode must clear check-before-sending: {panel}"
-    );
-
-    let start = panel
-        .find(r#"name="enable_auto_check""#)
-        .expect("the check box must render");
-    let end = start + panel[start..].find('>').unwrap_or(0);
-    let tag = &panel[start..end];
-    assert!(
-        tag.contains("disabled"),
-        "the check box must be disabled: {tag}"
-    );
-    assert!(
-        !tag.contains("checked"),
-        "the check box must be cleared: {tag}"
     );
 }
 
@@ -281,12 +232,7 @@ async fn test_failed_text_check_save_answers_non_2xx_and_swaps_no_card() {
     ));
     let app = TestAppBuilder::default_test().storage(storage).build();
 
-    let response = post_form(
-        &app,
-        "/settings/text-check",
-        "check_mode=spell&enable_auto_check=true",
-    )
-    .await;
+    let response = post_form(&app, "/settings/text-check", "check_mode=spell").await;
 
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let body = body_text(response).await;

@@ -2,9 +2,6 @@
 
 use std::ops::Range;
 
-use crate::domain::model::settings::TextCheckMode;
-use crate::error::EngineError;
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckResult {
     pub original: String,
@@ -47,13 +44,4 @@ impl std::fmt::Display for IssueKind {
             Self::Other => write!(f, "other"),
         }
     }
-}
-
-pub trait TextChecker: Send + Sync {
-    fn check(
-        &self,
-        text: &str,
-        mode: TextCheckMode,
-        ignored_words: &[String],
-    ) -> Result<Option<CheckResult>, EngineError>;
 }

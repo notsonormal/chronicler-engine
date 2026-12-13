@@ -382,7 +382,7 @@ async fn test_a_save_of_the_settings_moves_the_settings_only() {
             ),
             _ => (
                 "/settings/text-check".to_string(),
-                "check_mode=spell&enable_auto_check=true".to_string(),
+                "check_mode=spell".to_string(),
             ),
         };
         assert_save_moves(&app, &uri, &body, &["settings"], row).await;
@@ -518,7 +518,7 @@ async fn test_a_save_that_fails_moves_no_number() {
             "text check" => (
                 FailingWrite::Call(StorageCall::UpdateSettings),
                 "/settings/text-check".to_string(),
-                "check_mode=spell&enable_auto_check=true".to_string(),
+                "check_mode=spell".to_string(),
             ),
             "preset create" => (
                 FailingWrite::Call(StorageCall::SavePreset),

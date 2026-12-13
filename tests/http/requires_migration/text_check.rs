@@ -34,7 +34,6 @@ fn text_check_settings(mode: TextCheckMode) -> AppSettings {
     AppSettings {
         text_check: TextCheckSettings {
             mode,
-            enable_auto_check: true,
             ignored_words: vec![],
         },
         ..Default::default()
@@ -132,40 +131,6 @@ async fn test_async_action_saves_input_to_story_log_with_sqlite() {
     assert!(
         found_input,
         "Async action should add input entry to story log within 10s"
-    );
-}
-
-#[tokio::test]
-async fn test_action_check_auto_check_disabled() {
-    let app = TestAppBuilder::default_test()
-        .settings(AppSettings {
-            text_check: TextCheckSettings {
-                mode: TextCheckMode::Spell,
-                enable_auto_check: false,
-                ignored_words: vec![],
-            },
-            ..Default::default()
-        })
-        .build();
-
-    let req = Request::builder()
-        .uri("/action/check")
-        .method(http::Method::POST)
-        .header(
-            http::header::CONTENT_TYPE,
-            "application/x-www-form-urlencoded",
-        )
-        .body(Body::from("command=look"))
-        .unwrap();
-    let response = app.oneshot(req).await.unwrap();
-
-    assert!(response.status().is_success());
-    let body = axum::body::to_bytes(response.into_body(), 4096)
-        .await
-        .unwrap();
-    assert!(
-        body.is_empty(),
-        "Expected the command to dispatch with an empty answer when auto-check is disabled"
     );
 }
 

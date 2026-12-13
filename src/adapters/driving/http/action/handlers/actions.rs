@@ -12,6 +12,7 @@ use crate::domain::model::generation::JobRequest;
 use crate::application::pipeline::job::Job;
 use crate::domain::model::action::Action;
 use crate::domain::model::game::GameId;
+use crate::domain::model::settings::TextCheckMode;
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::templates::TextCheckPreviewTemplate;
 
@@ -65,21 +66,22 @@ pub async fn action_check_handler(
         }
     };
 
-    if !settings.text_check.effective_enable_auto_check() {
+    let text_check = settings.text_check;
+    if text_check.mode == TextCheckMode::Disabled {
         return dispatch_action(&state, game_id, command);
     }
 
-    let result = match state.text_check_service().check_player_input(
-        &command,
-        settings.text_check.mode,
-        &settings.text_check.ignored_words,
-    ) {
-        Ok(result) => result,
+    let proper_nouns = match state.game_view_query.proper_nouns(game_id) {
+        Ok(names) => names,
         Err(e) => {
-            tracing::error!("Text check failed: {e}");
+            tracing::error!("Failed to read the Game names for text check: {e}");
             return dispatch_action(&state, game_id, command);
         }
     };
+    let ignored_words = [text_check.ignored_words, proper_nouns].concat();
+    let result = state
+        .text_checker
+        .check(&command, text_check.mode, &ignored_words);
 
     match result {
         Some(check_result) => {
