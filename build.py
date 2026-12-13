@@ -8,8 +8,9 @@ Invocation modes:
 
 - Full gate (default): ``python build.py`` removes the linked worktrees that are safe to lose,
   then runs fmt, validation, clippy, guardrails and the test tiers (cargo-nextest).
-  ``--no-browser`` skips the browser tier, ``--coverage`` adds the coverage report, and the
-  other top-level flags are gate-only too.
+  The gate skips ``py-tests`` unless ``build.py`` or ``scripts/`` changed, and skips ``pi-tests``
+  unless ``.pi/`` changed (both run if ``git`` fails). ``--no-browser`` skips the browser tier,
+  ``--coverage`` adds the coverage report, and the other top-level flags are gate-only too.
 - Step mode: ``python build.py <step>`` runs one registry step (e.g. ``clippy``, ``fmt``,
   ``test-pattern <pattern>``) with a minimal prelude. A gate-only flag next to a step is rejected.
 - ``python build.py run [-- <server flags>]`` builds the dev-profile binary under the build slot,
@@ -162,7 +163,6 @@ def require_nextest():
         sys.exit(1)
 
 
-# Each browser test spawns a real engine server plus Chromium, so the tier runs apart with its own verdict.
 _BROWSER_TEST_BINARY = "browser"
 _BROWSER_FILTER = f"binary({_BROWSER_TEST_BINARY})"
 _NON_BROWSER_FILTER = f"not binary({_BROWSER_TEST_BINARY})"
@@ -179,7 +179,6 @@ def _test_flags(targets: tuple[str, ...]) -> str:
     return " ".join(f"--test {name}" for name in targets)
 
 
-# `_with_fail_flag` appends the fail flag so the gate and a step run share one registry command.
 _NEXTEST_RUN = "cargo nextest run"
 _FAIL_FAST = "--fail-fast"
 _NO_FAIL_FAST = "--no-fail-fast"
@@ -193,7 +192,6 @@ def _coverage_cmd(filter_expr: str) -> str:
     return f"cargo llvm-cov nextest --no-report --no-fail-fast -E '{filter_expr}'"
 
 
-# Cargo steps emit JSON diagnostics; rustfmt emits only text, so its errors need a text parser.
 OUTPUT_PLAIN = "plain"
 OUTPUT_RUSTFMT = "rustfmt"
 OUTPUT_RUSTFMT_CHECK = "rustfmt-check"
@@ -219,7 +217,6 @@ _PY_TESTS_NAMED_CMD = "python -m unittest -v"
 
 
 def _fail_flag(args) -> str:
-    """A step run asks whether the code is still red, so it stops at the first failure."""
     explicit = getattr(args, "fail_fast", None)
     if explicit is not None:
         return _FAIL_FAST if explicit else _NO_FAIL_FAST
@@ -312,6 +309,7 @@ REGISTRY: dict[str, StepSpec] = {
                 " select tests, each a dotted unittest name from the repo root, for example"
                 " `scripts.tests.test_machine_slot` or"
                 " `scripts.tests.test_machine_slot.SomeTests.test_one`. With no name, every test runs."
+                " In the gate, skipped unless build.py or scripts/ changed (always runs directly)."
             ),
         ),
         StepSpec(
@@ -320,7 +318,8 @@ REGISTRY: dict[str, StepSpec] = {
             "node --test '.pi/extensions/**/*.test.ts'",
             help=(
                 "Run every test file under .pi/extensions with Node's test runner. Needs Node 22"
-                " or later, for the TypeScript type stripping."
+                " or later, for the TypeScript type stripping. In the gate, skipped unless .pi/"
+                " changed (always runs directly)."
             ),
         ),
         StepSpec(
@@ -538,7 +537,7 @@ def parse_args(argv=None):
                 ),
             )
         if spec.name == "run":
-            # REMAINDER keeps the leading `--`; _strip_passthrough drops it.
+            # REMAINDER keeps the leading `--`.
             step_parser.add_argument(
                 "server_flags",
                 nargs=argparse.REMAINDER,
@@ -765,8 +764,6 @@ class Step(NamedTuple):
 
 
 class _CarriedLocks:
-    """Holds the checkout lock and build slot across clippy and guardrails compilation."""
-
     def __init__(self) -> None:
         self._lock_stack = contextlib.ExitStack()
         self._build_slot_stack: contextlib.ExitStack | None = None
@@ -980,13 +977,10 @@ def _run_nextest(step: Step, ctx: Ctx) -> _Run:
     return run._replace(text=f"{build.text}\n{run.text}", errors=build.errors, elapsed=build.elapsed + run.elapsed)
 
 
-# A metadata record or a test listing whose shape this module does not read.
 _BAD_JSON = (ValueError, KeyError, TypeError, AttributeError)
 
 
 def _runs_browser_binary(metadata: str, metadata_path: Path, run_args: list[str], ctx: Ctx) -> bool:
-    """A run whose build made no browser binary needs no listing. A listing that fails counts as a
-    browser run, so a doubt costs a wait, not an overlap of two browser runs."""
     try:
         if _BROWSER_TEST_BINARY not in nextest_reuse.built_binary_names(metadata):
             return False
@@ -1189,7 +1183,6 @@ _GATE_CHECKS = (
     "vale",
 )
 
-# A run with fmt rewrites these docs: fmt rewrites tracked files too, and a stale doc must not stop the run that would refresh it.
 _GATE_DOC_REWRITERS = {
     "http-routes-check": "http-routes",
 }
@@ -1199,6 +1192,93 @@ def _gate_step_name(name: str, args) -> str:
     if args.no_fmt:
         return name
     return _GATE_DOC_REWRITERS.get(name, name)
+
+
+_PY_TEST_EXACT_PATHS = ("build.py",)
+_PY_TEST_DIRS = ("scripts",)
+_PI_TEST_DIRS = (".pi",)
+
+
+def _git_output(repo_root: Path, *args: str) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-c", "core.quotePath=false", *args],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _parse_porcelain_z(output: str) -> set[str] | None:
+    paths: set[str] = set()
+    tokens = output.split("\0")
+    index = 0
+    while index < len(tokens):
+        entry = tokens[index]
+        index += 1
+        if not entry:
+            continue
+        if len(entry) < 4 or entry[2] != " ":
+            return None
+        status_xy = entry[:2]
+        paths.add(entry[3:])
+        if "R" in status_xy or "C" in status_xy:
+            if index >= len(tokens) or not tokens[index]:
+                return None
+            paths.add(tokens[index])
+            index += 1
+    return paths
+
+
+def _changed_files(repo_root: Path | None = None) -> set[str] | None:
+    root = repo_root or Path.cwd()
+    status_out = _git_output(root, "status", "--porcelain", "-z")
+    if status_out is None:
+        return None
+    paths = _parse_porcelain_z(status_out)
+    if paths is None:
+        return None
+    branch = _git_output(root, "rev-parse", "--abbrev-ref", "HEAD")
+    if branch is None:
+        return None
+    if branch.strip() != "main":
+        diff_out = _git_output(root, "diff", "--name-only", "--no-renames", "-z", "main...HEAD")
+        if diff_out is None:
+            return None
+        paths.update(path for path in diff_out.split("\0") if path)
+    return paths
+
+
+def _any_path_matches(
+    changed: set[str] | None, *, exact: tuple[str, ...] = (), dirs: tuple[str, ...] = ()
+) -> bool:
+    if changed is None:
+        return True
+    for raw in changed:
+        path = raw.replace("\\", "/").rstrip("/")
+        if path in exact or any(path == d or path.startswith(f"{d}/") for d in dirs):
+            return True
+    return False
+
+
+def _gate_check_step(name: str, args, changed: set[str] | None) -> Step:
+    step_name = _gate_step_name(name, args)
+    if step_name == "py-tests" and not _any_path_matches(
+        changed, exact=_PY_TEST_EXACT_PATHS, dirs=_PY_TEST_DIRS
+    ):
+        return Step(
+            "Skipping Python tests (no build.py or scripts/ changes; run 'python build.py py-tests')"
+        )
+    if step_name == "pi-tests" and not _any_path_matches(changed, dirs=_PI_TEST_DIRS):
+        return Step(
+            "Skipping pi extension tests (no .pi/ changes; run 'python build.py pi-tests')"
+        )
+    return _spec_step(step_name, args)
 
 
 _LLM_SKIPPED_NOTE = (
@@ -1256,7 +1336,8 @@ def _plan(args) -> list[Step]:
     ]
     if not args.no_fmt:
         plan.append(_spec_step("fmt", args))
-    plan += [_spec_step(_gate_step_name(name, args), args) for name in _GATE_CHECKS]
+    changed = _changed_files()
+    plan += [_gate_check_step(name, args, changed) for name in _GATE_CHECKS]
     plan += [_spec_step("duplicates", args), _spec_step("guardrails", args)]
     plan += [
         _test_tier_step(name, args)
@@ -1342,7 +1423,7 @@ def _strip_passthrough(flags: list[str]) -> list[str]:
 
 
 def _parse_bind_target(flags: list[str]) -> tuple[int, str] | None:
-    """None skips the check: a non-serving mode, or a value this parser cannot read (the server's clap parser gives the authoritative error)."""
+    """Non-serving modes and unparsed values return ``None`` so the server's clap parser gives the authoritative error."""
     if any(
         flag in ("--list-worlds", "--help", "-h", "--version", "-V")
         for flag in flags
@@ -1439,7 +1520,7 @@ def run_server(args, results):
 
 
 def _exec_pending(exit_code: int, argv: list[str] | None) -> None:
-    """Re-checks the port, because the build took time and another process may have taken it."""
+    """Guards against another process binding the port while the build ran."""
     if exit_code != 0 or not argv:
         return
     _require_free_port(_parse_bind_target(argv[1:]))
@@ -1642,7 +1723,6 @@ def main(argv=None) -> tuple[int, list[str] | None]:
         exit_code = int(e.code) if e.code is not None else 1
         raise
     finally:
-        # The epilogue goes before the log closes, so it reaches the log file.
         _print_epilogue(results, log_path, browser_skipped)
 
         both_print("=" * 60)

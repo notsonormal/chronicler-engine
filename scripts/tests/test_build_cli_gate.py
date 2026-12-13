@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -25,6 +28,11 @@ def labels(plan):
 
 
 class GatePlanTests(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(build, "_changed_files", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def plan(self, **overrides):
         return build._plan(gate_args(**overrides))
 
@@ -199,12 +207,68 @@ class GatePlanTests(unittest.TestCase):
                     self.assertIn("LLM tests were skipped", notes[0].after)
                     self.assertTrue(notes[0].label.startswith("Running integration"))
 
+    def test_gate_skips_py_and_pi_tests_when_unrelated_or_no_files_changed(self):
+        for changed in (set(), {"src/main.rs", "docs/index.md", "scripts_other/foo.py", ".pi_bak/x"}):
+            with self.subTest(changed=changed), mock.patch.object(
+                build, "_changed_files", return_value=changed
+            ):
+                for overrides in ({}, {"no_browser": True}, {"coverage": True}):
+                    plan = self.plan(**overrides)
+                    py_step = next(s for s in plan if "Python tests" in s.label)
+                    pi_step = next(s for s in plan if "pi extension tests" in s.label)
+                    self.assertEqual(py_step.cmd, "")
+                    self.assertIsNone(py_step.action)
+                    self.assertIn("no build.py or scripts/ changes", py_step.label)
+                    self.assertEqual(pi_step.cmd, "")
+                    self.assertIsNone(pi_step.action)
+                    self.assertIn("no .pi/ changes", pi_step.label)
+
+    def test_gate_runs_py_tests_when_build_py_or_scripts_changed(self):
+        for path in ("build.py", "scripts/check_docs.py", "scripts/", "scripts"):
+            with self.subTest(path=path), mock.patch.object(
+                build, "_changed_files", return_value={path}
+            ):
+                by_label = self.by_label()
+                self.assertIn("Running Python tests...", by_label)
+                self.assertEqual(by_label["Running Python tests..."].cmd, build.REGISTRY["py-tests"].cmd)
+                self.assertNotIn("Running pi extension tests...", by_label)
+
+    def test_gate_runs_pi_tests_when_dot_pi_changed(self):
+        for path in (".pi/extensions/mrn/index.test.ts", ".pi/", ".pi"):
+            with self.subTest(path=path), mock.patch.object(
+                build, "_changed_files", return_value={path}
+            ):
+                by_label = self.by_label()
+                self.assertIn("Running pi extension tests...", by_label)
+                self.assertEqual(
+                    by_label["Running pi extension tests..."].cmd, build.REGISTRY["pi-tests"].cmd
+                )
+                self.assertNotIn("Running Python tests...", by_label)
+
+    def test_gate_runs_both_tooling_suites_when_changed_files_is_unknown(self):
+        with mock.patch.object(build, "_changed_files", return_value=None):
+            by_label = self.by_label()
+        self.assertIn("Running Python tests...", by_label)
+        self.assertIn("Running pi extension tests...", by_label)
+
+    def test_direct_py_tests_and_pi_tests_run_unconditionally(self):
+        with mock.patch.object(build, "_changed_files", side_effect=AssertionError("must not check git")):
+            (py_step,) = build._plan(build.parse_args(["py-tests"]))
+            (pi_step,) = build._plan(build.parse_args(["pi-tests"]))
+        self.assertEqual(py_step.cmd, build.REGISTRY["py-tests"].cmd)
+        self.assertEqual(pi_step.cmd, build.REGISTRY["pi-tests"].cmd)
+
 
 def fake_result(step, rc=0):
     return build.StepResult(step.label, rc=rc, report_only=step.report_only)
 
 
 class RunPlanTests(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(build, "_changed_files", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def run_plan(self, plan, failing=None):
         ctx = make_ctx(self)
         printed = []
@@ -258,6 +322,87 @@ class RunPlanTests(unittest.TestCase):
         plan = [build.Step("Tests", "cargo nextest run", before="BEFORE", after="AFTER", check=False)]
         _, _, printed = self.run_plan(plan)
         self.assertEqual(printed, ["[1/1] Tests", "BEFORE", "AFTER"])
+
+    def test_skipped_tooling_tests_log_why_without_recording_step_results(self):
+        with mock.patch.object(build, "_changed_files", return_value={"src/main.rs"}):
+            plan = build._plan(gate_args(no_browser=True))
+        completed, results, printed = self.run_plan(plan)
+        self.assertTrue(completed)
+        self.assertEqual(len(results), len(plan) - 3)
+        self.assertTrue(
+            any("Skipping Python tests (no build.py or scripts/ changes" in line for line in printed)
+        )
+        self.assertTrue(
+            any("Skipping pi extension tests (no .pi/ changes" in line for line in printed)
+        )
+
+
+class ChangedFilesTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self._git("init", "-q", "-b", "main")
+        for key, value in (("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")):
+            self._git("config", key, value)
+        (self.repo / "build.py").write_text("# build\n", encoding="utf-8")
+        (self.repo / "scripts").mkdir()
+        (self.repo / "scripts" / "tool.py").write_text("# tool\n", encoding="utf-8")
+        (self.repo / "src").mkdir()
+        (self.repo / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+        self._git("add", ".")
+        self._git("commit", "-qm", "init")
+
+    def _git(self, *args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=self.repo, check=True, capture_output=True, text=True
+        ).stdout
+
+    def test_clean_main_reports_no_changes(self):
+        self.assertEqual(build._changed_files(self.repo), set())
+
+    def test_uncommitted_modification_keeps_leading_status_space(self):
+        (self.repo / "build.py").write_text("# modified\n", encoding="utf-8")
+        self.assertEqual(build._changed_files(self.repo), {"build.py"})
+
+    def test_untracked_dir_matches_prefix_rule(self):
+        (self.repo / ".pi" / "extensions").mkdir(parents=True)
+        (self.repo / ".pi" / "extensions" / "a.test.ts").write_text("// test\n", encoding="utf-8")
+        changed = build._changed_files(self.repo)
+        self.assertTrue(build._any_path_matches(changed, dirs=(".pi",)))
+        self.assertFalse(build._any_path_matches(changed, exact=("build.py",), dirs=("scripts",)))
+
+    def test_staged_rename_records_both_old_and_new_paths(self):
+        self._git("mv", "scripts/tool.py", "moved.py")
+        self.assertEqual(build._changed_files(self.repo), {"moved.py", "scripts/tool.py"})
+
+    def test_porcelain_copy_records_both_paths(self):
+        parsed = build._parse_porcelain_z("C  copy.py\0scripts/tool.py\0 M src/main.rs\0")
+        self.assertEqual(parsed, {"copy.py", "scripts/tool.py", "src/main.rs"})
+
+    def test_branch_commit_vs_main_is_included_even_with_clean_worktree(self):
+        self._git("checkout", "-qb", "feat")
+        (self.repo / "scripts" / "tool.py").write_text("# branch edit\n", encoding="utf-8")
+        self._git("commit", "-qam", "edit script")
+        self.assertEqual(build._changed_files(self.repo), {"scripts/tool.py"})
+
+    def test_branch_rename_out_of_scripts_still_reports_old_path(self):
+        self._git("checkout", "-qb", "rename-feat")
+        self._git("mv", "scripts/tool.py", "moved.py")
+        self._git("commit", "-qm", "move script out")
+        self.assertEqual(build._changed_files(self.repo), {"moved.py", "scripts/tool.py"})
+
+    def test_git_failure_or_missing_main_returns_none(self):
+        with mock.patch.object(build.subprocess, "run", side_effect=OSError("no git")):
+            self.assertIsNone(build._changed_files(self.repo))
+        self._git("checkout", "-qb", "orphan")
+        self._git("branch", "-D", "main")
+        self.assertIsNone(build._changed_files(self.repo))
+        not_a_repo = self.repo.parent / "plain"
+        not_a_repo.mkdir()
+        self.assertIsNone(build._changed_files(not_a_repo))
 
 
 class RunStepTests(unittest.TestCase):

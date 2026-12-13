@@ -532,6 +532,27 @@ class RemoveTests(unittest.TestCase):
             self.remove("--prune-targets", "--keep-targets", "-1")
         self.assertEqual(ctx.exception.code, 2)
 
+    def test_live_use_read_is_called_once_across_worktrees_and_targets(self):
+        safe_tree = self.add_tree("safe-tree")
+        dirty_one = self.add_tree("dirty-one")
+        target_one = self.add_target(dirty_one)
+        self.dirty_tree(dirty_one)
+        dirty_two = self.add_tree("dirty-two")
+        target_two = self.add_target(dirty_two)
+        self.dirty_tree(dirty_two)
+        orphan_target = self.add_target(self.root / "gone-checkout")
+
+        with mock.patch.object(
+            remove_worktrees.LiveUse, "read", wraps=remove_worktrees.LiveUse.read
+        ) as read_spy:
+            out = self.remove("--apply", "--prune-targets")
+
+        read_spy.assert_called_once_with()
+        self.assertIn(f"removed {safe_tree}", out)
+        self.assertIn(f"pruned  {target_one}", out)
+        self.assertIn(f"pruned  {target_two}", out)
+        self.assertIn(f"pruned  {orphan_target}", out)
+
 
 if __name__ == "__main__":
     unittest.main()

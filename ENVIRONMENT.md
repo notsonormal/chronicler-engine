@@ -97,6 +97,10 @@ Each script's docstring has its details. These are the reasons and measurements 
   so a rebuilt container drops it. Reinstall with `rustup component add llvm-tools-preview` and
   `cargo install cargo-llvm-cov --locked` (v0.9.1, installed 2026-10-03). On rustup 1.29 the
   component is reported as `llvm-tools`. The `-preview` name still resolves.
+- **Tooling tests in the gate** (`py-tests`, `pi-tests`): both suites test developer tooling
+  rather than Chronicler Engine, and `py-tests` took 30.6 s uncontended (94–102 s under host
+  load, 1,107 tests across 40 files, measured 2026-12-13). The gate therefore skips either suite
+  when its files did not change. See `build.py` for the path rules.
 
 ## Typical gate cost
 
