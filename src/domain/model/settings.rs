@@ -335,6 +335,8 @@ pub struct LlmConnection {
     pub pin_provider_order: bool,
 }
 
+const DEFAULT_RESPONSE_WINDOW_PART: u32 = 4;
+
 /// The response length of a Narration, an Impersonate Input or an event Narration whose preset sets
 /// none. Reasoning counts against it, and `2,048` tokens could be spent on reasoning alone at
 /// reasoning effort low, so this matches `DEFAULT_AGENT_MAX_TOKENS` to leave room for both
@@ -353,6 +355,16 @@ impl LlmConnection {
     pub fn max_tokens_for(&self, requested: u32) -> u32 {
         self.max_tokens_ceiling
             .map_or(requested, |ceiling| requested.min(ceiling))
+    }
+
+    /// Caps history-sharing defaults so small context windows keep room for the story.
+    pub fn default_max_tokens_for(&self, preset_type: PresetType) -> u32 {
+        let default = preset_type.default_max_tokens();
+        match preset_type {
+            PresetType::System | PresetType::Impersonate => default
+                .min((self.resolve_max_context_tokens() / DEFAULT_RESPONSE_WINDOW_PART).max(1)),
+            PresetType::Quantifier | PresetType::Options => default,
+        }
     }
 
     pub fn new(id: impl Into<String>, name: impl Into<String>, provider: LlmBackendType) -> Self {

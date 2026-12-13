@@ -891,7 +891,7 @@ impl Job {
             preset
                 .parameters
                 .max_tokens
-                .unwrap_or(preset_type.default_max_tokens()),
+                .unwrap_or_else(|| connection.default_max_tokens_for(preset_type)),
         );
         Ok(CallPlan {
             settings: CallSettings::of(&preset.parameters, max_tokens, self.writer.game()),
