@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::Violation;
+use crate::{line_of, Violation};
 
 static POST_ROUTE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bpost\(").expect("post route pattern"));
@@ -20,10 +20,6 @@ static POST_HANDLER: LazyLock<Regex> =
 static FN_DEFINITION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bfn\s+(\w+)\s*\(").expect("fn definition pattern"));
 
-fn line_of(content: &str, offset: usize) -> usize {
-    content[..offset].matches('\n').count() + 1
-}
-
 /// A route without a row would answer a failure with no sentence of what was not done.
 pub fn check_post_routes_have_words(path: &str, source: &str, rows: &[&str]) -> Vec<Violation> {
     let mut offset = 0;
@@ -38,7 +34,7 @@ pub fn check_post_routes_have_words(path: &str, source: &str, rows: &[&str]) -> 
             continue;
         };
         if !rows.contains(&route) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_of(source, start),
                 format!(
@@ -65,7 +61,7 @@ pub fn check_words_rows_are_router_routes(
         .captures_iter(words_source)
         .filter(|found| !routes.contains(&&found[1]))
         .map(|found| {
-            Violation::error(
+            Violation::new(
                 words_path,
                 line_of(words_source, found.get(0).expect("whole match").start()),
                 format!(
@@ -108,7 +104,7 @@ pub fn check_request_paths_have_words(path: &str, content: &str, rows: &[&str]) 
                 .iter()
                 .any(|row| path_matches_row(&value, row));
             (named && unmatched).then(|| {
-                Violation::error(
+                Violation::new(
                     path,
                     line_of(content, found.get(0).expect("whole match").start()),
                     format!(
@@ -172,7 +168,7 @@ pub fn check_post_handlers_can_answer_an_error(
                 })
         });
         let Some(signature) = signature else {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 router_path,
                 line,
                 format!("the `post` handler `{handler}` has no definition under the HTTP adapter, so its return type is unread."),
@@ -184,7 +180,7 @@ pub fn check_post_handlers_can_answer_an_error(
             .map(|(_, returned)| returned.split_whitespace().collect::<String>())
             .unwrap_or_default();
         if returned == "Html<String>" {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 router_path,
                 line,
                 format!(

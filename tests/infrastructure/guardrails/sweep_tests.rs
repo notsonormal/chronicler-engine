@@ -8,11 +8,11 @@ fn file(path: &str, content: &str) -> SourceFile {
 }
 
 fn flag_every_text(path: &str, _content: &str) -> Vec<Violation> {
-    vec![Violation::error(path, 1, "text rule")]
+    vec![Violation::new(path, 1, "text rule")]
 }
 
 fn flag_every_tree(file: &crate::ParsedFile) -> Vec<Violation> {
-    vec![Violation::error(&file.path, 1, "tree rule")]
+    vec![Violation::new(&file.path, 1, "tree rule")]
 }
 
 fn rules() -> [SweepRule; 2] {
@@ -134,4 +134,34 @@ fn a_rule_reads_only_the_files_its_scope_selects() {
     assert_eq!(read_by(under_a(Files::Production)), vec!["a/one.rs"]);
     assert_eq!(read_by(under_a(Files::Tests)), vec!["a/one_tests.rs"]);
     assert_eq!(read_by(Scope::TREE).len(), 4);
+}
+
+#[test]
+fn an_except_prefix_that_matches_no_file_fails_its_rule() {
+    let rules = [SweepRule {
+        name: "scoped",
+        scope: Scope {
+            under: &["a/"],
+            except: &["a/gone/"],
+            files: Files::All,
+        },
+        check: SweepCheck::Trees(|_| Vec::new()),
+    }];
+    let found = sweep(vec![file("a/ok.rs", "fn ok() {}\n")], &rules);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0, "scoped");
+    let message = &found[0].1[0].message;
+    assert!(
+        message.contains("scoped guards nothing") && message.contains("`a/gone/`"),
+        "{message}"
+    );
+}
+
+#[test]
+#[should_panic(expected = "1 violation(s) found for probe")]
+fn assert_violations_fails_on_a_violation() {
+    crate::assert_violations(
+        &[Violation::new("src/probe.rs", 1, "one violation")],
+        "probe",
+    );
 }

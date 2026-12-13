@@ -74,7 +74,7 @@ pub fn check_synchronous_core_with(
             continue;
         }
         for (line, what) in finder.hits {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 &file.path,
                 line,
                 format!(
@@ -199,7 +199,7 @@ pub fn check_application_storage_importers_with(
         };
         found_importers.push(file.path.as_str());
         if !importers.iter().any(|entry| entry.path == file.path) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 &file.path,
                 line,
                 format!(

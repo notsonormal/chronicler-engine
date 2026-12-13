@@ -112,7 +112,7 @@ pub struct Violation {
 }
 
 impl Violation {
-    pub fn error(file: &str, line: usize, message: impl Into<String>) -> Self {
+    pub fn new(file: &str, line: usize, message: impl Into<String>) -> Self {
         Self {
             file: file.to_string(),
             line,
@@ -121,10 +121,14 @@ impl Violation {
     }
 }
 
+pub(crate) fn line_of(content: &str, offset: usize) -> usize {
+    content[..offset].matches('\n').count() + 1
+}
+
 /// A guardrail that guards nothing would otherwise pass by checking nothing, or hide
 /// the next file that breaks the rule.
 pub(crate) fn guards_nothing(file: &str, guardrail: &str, because: impl Into<String>) -> Violation {
-    Violation::error(
+    Violation::new(
         file,
         0,
         format!(
@@ -290,7 +294,10 @@ fn guardrails_sweep_src() {
         },
         SweepRule {
             name: "inherent impl locality",
-            scope: Scope::TREE,
+            scope: Scope {
+                files: Files::Production,
+                ..Scope::TREE
+            },
             check: SweepCheck::Trees(check_inherent_impl_locality),
         },
         SweepRule {

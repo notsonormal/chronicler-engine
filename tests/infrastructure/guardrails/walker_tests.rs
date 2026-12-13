@@ -33,8 +33,7 @@ fn run_cases<Row>(
 ) {
     for case in cases {
         let files = files_of(case.files);
-        let files: Vec<&ParsedFile> = files.iter().collect();
-        let violations = walker(&files, std::slice::from_ref(&case.row));
+        let violations = walker(&crate::refs(&files), std::slice::from_ref(&case.row));
         assert_eq!(
             violations.len(),
             case.names.len(),
@@ -472,11 +471,13 @@ fn check_writer_holds_the_guard_once_catches_a_second_hold() {
             &format!("fn save(&self) {{\n{body}}}\n\nfn other() {{}}\n"),
         );
         let violations = check_writer_holds_the_guard_once(&gate);
-        if calls == 1 {
-            assert!(violations.is_empty(), "{violations:?}");
-        } else {
-            assert_eq!(violations.len(), 1, "{violations:?}");
-            assert!(violations[0].message.contains("calls `hold` 2 times"));
+        assert_eq!(violations.len(), usize::from(calls > 1), "{violations:?}");
+        if calls > 1 {
+            assert!(
+                violations[0]
+                    .message
+                    .contains(&format!("calls `hold` {calls} times"))
+            );
         }
     }
 }
@@ -490,7 +491,7 @@ fn a_dead_path_names_the_rule_and_the_scope() {
         banned: &[BannedName::StaticItem],
     };
     let files = files_of(&[("application/x.rs", "")]);
-    let violations = check_banned_name_rows(&files.iter().collect::<Vec<_>>(), &[row]);
+    let violations = check_banned_name_rows(&crate::refs(&files), &[row]);
     assert_eq!(violations.len(), 1);
     assert!(
         violations[0].message.contains("rule 99")
@@ -513,7 +514,7 @@ fn a_violation_names_the_rule_its_item_and_the_reason_of_its_row() {
         "adapters/driven/storage/core.rs",
         "static GAME_ID: u64 = 0;\n",
     )]);
-    let violations = check_banned_name_rows(&files.iter().collect::<Vec<_>>(), &[row]);
+    let violations = check_banned_name_rows(&crate::refs(&files), &[row]);
     assert_eq!(violations.len(), 1);
     let message = &violations[0].message;
     assert!(message.contains("design rule 99"), "{message}");

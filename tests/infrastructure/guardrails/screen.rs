@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::{guards_nothing, Violation};
+use crate::{guards_nothing, line_of, Violation};
 
 static START_TAG: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"<[A-Za-z][A-Za-z0-9-]*\b([^>]*)>").expect("start tag pattern"));
@@ -56,7 +56,7 @@ pub fn check_parts_in_shell(path: &str, content: &str) -> Vec<Violation> {
     for (line, attributes) in shell_tags(content) {
         for gone in ["data-live", "data-live-state"] {
             if value_in(&attributes, gone).is_some() {
-                violations.push(Violation::error(
+                violations.push(Violation::new(
                     path,
                     line,
                     format!("an element has `{gone}`. The browser has no table of kinds: the screen loads as one."),
@@ -69,7 +69,7 @@ pub fn check_parts_in_shell(path: &str, content: &str) -> Vec<Violation> {
         parts += 1;
         for forbidden in ["hx-get", "hx-trigger", "hx-swap"] {
             if value_in(&attributes, forbidden).is_some() {
-                violations.push(Violation::error(
+                violations.push(Violation::new(
                     path,
                     line,
                     format!(
@@ -96,7 +96,7 @@ pub fn check_parts_in_shell(path: &str, content: &str) -> Vec<Violation> {
     for (index, start) in starts.iter().enumerate() {
         let end = starts.get(index + 1).copied().unwrap_or(content.len());
         if !content[*start..end].contains("data-part=") {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 content[..*start].matches('\n').count() + 1,
                 "a `.tab-content` section holds no part, so its tab would show nothing.",
@@ -157,7 +157,7 @@ pub fn check_shell_parts_match_the_server(
     let mut violations = Vec::new();
     for part in &shell {
         if !server_parts.contains(&part.name.as_str()) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 1,
                 format!(
@@ -167,7 +167,7 @@ pub fn check_shell_parts_match_the_server(
             ));
         }
         if shell.iter().filter(|other| other.name == part.name).count() > 1 {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 1,
                 format!("the shell names the part `{}` more than once.", part.name),
@@ -176,7 +176,7 @@ pub fn check_shell_parts_match_the_server(
     }
     for name in server_parts {
         if !shell.iter().any(|part| part.name == *name) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 1,
                 format!(
@@ -215,7 +215,7 @@ pub fn check_stub_answers_the_parts_of_the_server(
     let mut violations = Vec::new();
     for name in &answered {
         if !server_parts.contains(name) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_of(stub_source, start),
                 format!("the stub answers the part `{name}` and the server renders no such part."),
@@ -224,7 +224,7 @@ pub fn check_stub_answers_the_parts_of_the_server(
     }
     for name in server_parts {
         if !answered.contains(name) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_of(stub_source, start),
                 format!("the server renders the part `{name}` and the stub does not answer it."),
@@ -251,7 +251,7 @@ pub fn check_part_table_matches_shell(
     let mut violations = Vec::new();
     for part in &shell {
         match table.iter().find(|row| row.selector == part.selector) {
-            None => violations.push(Violation::error(
+            None => violations.push(Violation::new(
                 path,
                 1,
                 format!(
@@ -259,7 +259,7 @@ pub fn check_part_table_matches_shell(
                     part.selector
                 ),
             )),
-            Some(row) if row.name != part.name => violations.push(Violation::error(
+            Some(row) if row.name != part.name => violations.push(Violation::new(
                 path,
                 1,
                 format!(
@@ -272,7 +272,7 @@ pub fn check_part_table_matches_shell(
     }
     for row in table {
         if !shell.iter().any(|part| part.selector == row.selector) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 1,
                 format!(
@@ -376,10 +376,6 @@ impl<'a> ScriptDeclarations<'a> {
     }
 }
 
-fn line_of(content: &str, offset: usize) -> usize {
-    content[..offset].matches('\n').count() + 1
-}
-
 /// Checks one `assets/dashboard-*.js` script other than `dashboard-screen.js`, the
 /// one script that writes a part (the morph, and the clear on leave): a part shows
 /// what the screen load renders, so the only change a script makes to it is to ask
@@ -409,7 +405,7 @@ pub fn check_scripts_write_no_part(path: &str, script: &str, names: &PartNames) 
             declarations.resolves_to_part(root, names, 3)
         };
         if names_part {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_of(script, whole.start()),
                 format!("`{chain}` is a part element, and a script writes its content. The screen load writes a part: ask for the load instead."),
@@ -419,7 +415,7 @@ pub fn check_scripts_write_no_part(path: &str, script: &str, names: &PartNames) 
     for capture in AJAX.captures_iter(script) {
         let whole = capture.get(0).expect("whole match");
         if names.named_in(&capture[1]) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_of(script, whole.start()),
                 "a script swaps into a part with `htmx.ajax`. A part is written by the screen load only.",
@@ -446,7 +442,7 @@ pub fn check_scripts_fetch_only_the_screen_reads(path: &str, script: &str) -> Ve
             RAW_FETCH.is_match(line) && !is_screen_read
         })
         .map(|(index, _)| {
-            Violation::error(
+            Violation::new(
                 path,
                 index + 1,
                 "a script calls `fetch(`. Send the request through htmx, so the one reader hears its answer and the page asks for the changes when it ends.",
@@ -486,7 +482,7 @@ pub fn check_no_abort_or_timeout_source(path: &str, content: &str) -> Vec<Violat
             pattern
                 .find_iter(content)
                 .map(|found| {
-                    Violation::error(
+                    Violation::new(
                         path,
                         line_of(content, found.start()),
                         format!("`{name}` aborts a request or gives it a timeout, and the answer reader would show the engine as unreachable."),
@@ -510,7 +506,7 @@ pub fn check_handler_headers(path: &str, source: &str, names: &PartNames) -> Vec
         .captures_iter(source)
         .filter(|capture| names.named_in(&capture[1]))
         .map(|capture| {
-            Violation::error(
+            Violation::new(
                 path,
                 line_of(source, capture.get(0).expect("whole match").start()),
                 "a handler answers `HX-Retarget` into a part element. The screen load writes a part.",
@@ -518,7 +514,7 @@ pub fn check_handler_headers(path: &str, source: &str, names: &PartNames) -> Vec
         })
         .collect();
     violations.extend(REFRESH.find_iter(source).map(|found| {
-        Violation::error(
+        Violation::new(
             path,
             line_of(source, found.start()),
             "a handler answers `HX-Refresh`. The revision loads the screen: a page reload is never needed.",
@@ -564,7 +560,7 @@ pub fn check_template_targets(path: &str, content: &str, names: &PartNames) -> V
         let target = value_of("hx-target");
         let target_is_part = target.is_some_and(|value| names.named_in(&format!("\"{value}\"")));
         if target_is_part {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line,
                 format!(
@@ -579,7 +575,7 @@ pub fn check_template_targets(path: &str, content: &str, names: &PartNames) -> V
                 value_of("class").and_then(|classes| classes.split_whitespace().next())
             });
             if own_name.is_some_and(|name| names.is_part(name)) {
-                violations.push(Violation::error(
+                violations.push(Violation::new(
                     path,
                     line,
                     "a part element swaps `outerHTML` of itself. A part is never replaced: the screen load morphs it.",
@@ -600,7 +596,7 @@ pub fn check_no_out_of_band_swaps(path: &str, content: &str) -> Vec<Violation> {
         .filter(|(_, line)| !line.trim_start().starts_with("//"))
         .filter(|(_, line)| line.contains("hx-swap-oob"))
         .map(|(index, _)| {
-            Violation::error(
+            Violation::new(
                 path,
                 index + 1,
                 "a template has `hx-swap-oob`. No answer writes a second element out of band: each element that shows data belongs to one part and loads with it.",
@@ -721,7 +717,7 @@ pub fn check_draft_controls_only_in_dialog_forms(path: &str, source: &str) -> Ve
             if saves_on_change || holds_no_draft {
                 continue;
             }
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_of(source, offset + found.start()),
                 "a draft control is in a literal without `data-dialog-form` or `data-shell-form`. A load of a part would erase the draft: the form belongs in the edit dialog.",
@@ -739,7 +735,7 @@ pub fn check_dialog_fragments_carry_the_title(path: &str, source: &str) -> Vec<V
         .filter(|(_, literal)| literal.contains("data-dialog-form"))
         .filter(|(_, literal)| !literal.contains(r#"id="edit-dialog-title""#))
         .map(|(offset, _)| {
-            Violation::error(
+            Violation::new(
                 path,
                 line_of(source, offset),
                 "a literal with `data-dialog-form` has no element with `id=\"edit-dialog-title\"`: the dialog would have no name",
@@ -777,7 +773,7 @@ pub fn check_draft_control_exceptions_are_used(
                 .any(|(_, literal)| literal.contains("<form"))
         });
         if holds_form {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 row.path,
                 1,
                 "an exception names a file whose literals hold a `<form`: only a field builder may stay without a form marker",
@@ -806,7 +802,7 @@ pub fn check_scripts_listen_no_part_swaps(
         let rest = &script[found.start()..];
         let end = rest.find("\n});").map(|at| at + 4).unwrap_or(rest.len());
         if names.named_in(&rest[..end]) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_of(script, found.start()),
                 "a script listens for the htmx swap of a part. A direct morph fires no such event: listen for `screen:beforemorph` or `screen:loaded`.",
@@ -854,23 +850,26 @@ pub fn check_scripts_write_no_disabled(path: &str, script: &str) -> Vec<Violatio
         .captures_iter(&code)
         .map(|found| found.get(1).expect("constant name").as_str())
         .collect();
-    let line_at = |offset: usize| code[..offset].matches('\n').count() + 1;
     let mut lines: Vec<usize> = LITERAL_WRITES
         .iter()
-        .flat_map(|pattern| pattern.find_iter(&code).map(|found| line_at(found.start())))
+        .flat_map(|pattern| {
+            pattern
+                .find_iter(&code)
+                .map(|found| line_of(&code, found.start()))
+        })
         .collect();
     lines.extend(NAMED_WRITES.iter().flat_map(|pattern| {
         pattern
             .captures_iter(&code)
             .filter(|found| names.contains(&&found[1]))
-            .map(|found| line_at(found.get(0).expect("whole match").start()))
+            .map(|found| line_of(&code, found.get(0).expect("whole match").start()))
     }));
     lines.sort_unstable();
     lines.dedup();
     lines
         .into_iter()
         .map(|line| {
-            Violation::error(
+            Violation::new(
                 path,
                 line,
                 "a script writes `disabled`. The server renders every control state.",

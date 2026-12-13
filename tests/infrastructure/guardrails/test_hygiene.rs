@@ -2,14 +2,14 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::Violation;
+use crate::{line_of, Violation};
 
 /// Rejects a `sleep(..)` call in a test that has no `//` comment on the line above it.
 /// The sweep picks the test files and exempts the wait helpers in `tests/test_utils/`.
 ///
 /// It reads the text, not the syntax tree, so it also finds a call inside a macro body. A
-/// `sleep(` in a string literal, in a comment, as a method or as a function name is no
-/// call.
+/// `sleep(` in a comment, a normal/`r"…"`/`r#"…"#` string literal, a method call or a
+/// function name is no call.
 pub fn check_sleep_has_reason(path: &str, content: &str) -> Vec<Violation> {
     static SLEEP_CALL: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?m)(?:^|[^\w.])sleep\(").expect("sleep call pattern"));
@@ -21,14 +21,14 @@ pub fn check_sleep_has_reason(path: &str, content: &str) -> Vec<Violation> {
             let before = &code[..found.end() - "sleep(".len()];
             !before.trim_end().ends_with("fn")
         })
-        .map(|found| code[..found.end()].matches('\n').count() + 1)
+        .map(|found| line_of(&code, found.end()))
         .filter(|&line| !has_comment_above(&lines, line))
         .collect();
     calls.dedup();
     calls
         .into_iter()
         .map(|line| {
-            Violation::error(
+            Violation::new(
                 path,
                 line,
                 "Bare sleep in a test. Wait on the condition with a helper in \

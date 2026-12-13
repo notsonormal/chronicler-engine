@@ -30,7 +30,7 @@ pub fn check_wiredapp_scope(file_path: &str, content: &str) -> Vec<Violation> {
         if (trimmed.starts_with("use ") || trimmed.starts_with("pub use "))
             && trimmed.contains("WiredApp")
         {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 file_path,
                 line_num,
                 "Composition-root `WiredApp` is consumed only by `bootstrap/`, \
@@ -65,7 +65,7 @@ pub fn check_form_fields_urlencoded_safe(file: &ParsedFile) -> Vec<Violation> {
     visitor
         .fields
         .into_iter()
-        .map(|(line, unsafe_field)| Violation::error(file_path, line, unsafe_field.message()))
+        .map(|(line, unsafe_field)| Violation::new(file_path, line, unsafe_field.message()))
         .collect()
 }
 
@@ -183,7 +183,7 @@ pub fn check_server_layer_boundaries(file_path: &str, content: &str) -> Vec<Viol
 
         for state_type in WHOLE_STATE_TYPES {
             if trimmed.contains(state_type) {
-                violations.push(Violation::error(
+                violations.push(Violation::new(
                     file_path,
                     line_num,
                     format!(
@@ -214,7 +214,7 @@ pub fn check_http_storage_leak(file_path: &str, content: &str) -> Vec<Violation>
             || trimmed.contains("driven::storage::Storage")
             || trimmed.contains("storage::Storage")
         {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 file_path,
                 line_num,
                 "HTTP layer file references driven `Storage` directly — use an application-layer service instead",

@@ -1,7 +1,7 @@
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
-use crate::walker_rows::JOB_RECORD_TYPES;
+use crate::walker_rows::{JOB_RECORD_RULE, JOB_RECORD_TYPES, WRITER_HOLD_RULE};
 use crate::{guards_nothing, ParsedFile, Violation};
 
 pub enum BannedName {
@@ -52,7 +52,7 @@ fn row_violation(
     reason: &str,
     item: &str,
 ) -> Violation {
-    Violation::error(
+    Violation::new(
         file,
         line,
         format!("{kind} violation of design rule {rule}: {item}, in `{file}`. {reason}"),
@@ -370,12 +370,13 @@ impl RecordTypes<'_> {
         };
         finder.visit_type(ty);
         for (line, name) in finder.hits {
-            self.violations.push(Violation::error(
+            self.violations.push(Violation::new(
                 self.path,
                 line,
                 format!(
-                    "{position} type `{name}` breaks design rule 7: a Job step passes ids, \
-                     not records. Pass the id and let the step that needs the record load it"
+                    "{position} type `{name}` breaks design rule {JOB_RECORD_RULE}: a Job step \
+                     passes ids, not records. Pass the id and let the step that needs the record \
+                     load it"
                 ),
             ));
         }
@@ -422,12 +423,13 @@ pub fn check_writer_holds_the_guard_once(file: &ParsedFile) -> Vec<Violation> {
         .into_iter()
         .filter(|(_, _, calls)| *calls > 1)
         .map(|(name, line, calls)| {
-            Violation::error(
+            Violation::new(
                 &file.path,
                 line,
                 format!(
-                    "function `{name}` calls `hold` {calls} times, and design rule 18 allows \
-                     one: take the guard once and do the check and its writes under it"
+                    "function `{name}` calls `hold` {calls} times, and design rule \
+                     {WRITER_HOLD_RULE} allows one: take the guard once and do the check and its \
+                     writes under it"
                 ),
             )
         })

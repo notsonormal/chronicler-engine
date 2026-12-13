@@ -79,7 +79,7 @@ pub fn check_long_comment_runs(path: &str, content: &str) -> Vec<Violation> {
 
     for (line_num, line) in content.lines().enumerate() {
         if is_separator_comment(line.trim()) {
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line_num + 1,
                 "Separator comment // === ... === has no semantic value. Organize code with named functions and types instead.",
@@ -97,7 +97,7 @@ pub fn check_long_comment_runs(path: &str, content: &str) -> Vec<Violation> {
             }
             run_count += 1;
             if run_count == 5 {
-                violations.push(Violation::error(
+                violations.push(Violation::new(
                     path,
                     run_start.unwrap(),
                     "Long comment run: 5+ consecutive comment lines starting here. \
@@ -150,7 +150,7 @@ pub fn check_task_references(path: &str, content: &str) -> Vec<Violation> {
         .enumerate()
         .filter_map(|(index, line)| {
             let found = TASK_REFERENCE.find(comment_part(line)?)?;
-            Some(Violation::error(
+            Some(Violation::new(
                 path,
                 index + 1,
                 format!(

@@ -55,6 +55,12 @@ pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
     },
 ];
 
+/// The design-rule number of `check_job_passes_ids_not_records`.
+pub const JOB_RECORD_RULE: u8 = 7;
+
+/// The design-rule number of `check_writer_holds_the_guard_once`.
+pub const WRITER_HOLD_RULE: u8 = 18;
+
 /// The scope of design rule 7, relative to `src/`.
 pub const JOB_FILE: &str = "application/pipeline/job.rs";
 

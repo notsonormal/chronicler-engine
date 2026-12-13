@@ -69,7 +69,7 @@ pub fn sweep(files: Vec<SourceFile>, rules: &[SweepRule]) -> Vec<(&'static str, 
     for file in &files {
         match ParsedFile::parse(&file.path, &file.content) {
             Ok(one) => parsed.push(one),
-            Err(error) => parse_failures.push(Violation::error(
+            Err(error) => parse_failures.push(Violation::new(
                 &file.path,
                 error.span().start().line,
                 format!("the guardrail sweep could not parse this file: {error}"),
@@ -102,6 +102,15 @@ pub fn sweep(files: Vec<SourceFile>, rules: &[SweepRule]) -> Vec<(&'static str, 
                     under,
                     rule.name,
                     format!("its scope `{under}` selects no file"),
+                ));
+            }
+        }
+        for except in rule.scope.except {
+            if !files.iter().any(|file| file.path.starts_with(except)) {
+                violations.push(guards_nothing(
+                    except,
+                    rule.name,
+                    format!("its exception `{except}` matches no file"),
                 ));
             }
         }

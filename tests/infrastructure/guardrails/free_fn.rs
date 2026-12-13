@@ -54,7 +54,7 @@ pub fn check_free_fn_location(file: &ParsedFile) -> Vec<Violation> {
     for item in &file.ast.items {
         if let syn::Item::Fn(f) = item {
             let line = f.sig.fn_token.span.start().line;
-            violations.push(Violation::error(
+            violations.push(Violation::new(
                 path,
                 line,
                 format!(

@@ -349,7 +349,7 @@ fn every_walker_row_has_a_detection_case() {
 
 #[test]
 fn every_walker_rule_number_is_used_once() {
-    let mut rules: Vec<u8> = Vec::new();
+    let mut rules: Vec<u8> = vec![crate::JOB_RECORD_RULE, crate::WRITER_HOLD_RULE];
     rules.extend(crate::BANNED_NAME_ROWS.iter().map(|row| row.rule));
     rules.extend(crate::CALL_SITE_ROWS.iter().map(|row| row.rule));
 
