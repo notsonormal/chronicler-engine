@@ -139,7 +139,6 @@ impl<'ast> Visit<'ast> for DeserializedUnsafeFields {
     }
 }
 
-/// `#[serde(default)]` or `#[serde(default = "...")]`, alone or among other serde keys.
 fn is_serde_default(attr: &syn::Attribute) -> bool {
     let syn::Meta::List(list) = &attr.meta else {
         return false;
@@ -358,7 +357,6 @@ mod tests {
         assert_eq!(violations.len(), 0);
     }
 
-    /// One struct that derives `Deserialize`, with the given field lines.
     fn form(fields: &str) -> String {
         format!("#[derive(Debug, serde::Deserialize)]\npub struct ProbeForm {{\n{fields}}}\n")
     }

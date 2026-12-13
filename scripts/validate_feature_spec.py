@@ -55,8 +55,6 @@ CHECK_FN_RE = re.compile(r"^\s*async\s+fn\s+(check_\w+)")
 
 COMMENT_LOOKAHEAD = 5
 
-# Mandatory SCENARIO-tag rule; contract: tests/STRATEGY.md "SCENARIO tags".
-
 STUB_DIR = Path("tests/browser/stub")
 
 # A runner test drives a module's checks; it observes no scenario of its own.
@@ -86,7 +84,6 @@ REQUIRES_MIGRATION_TEST_COUNT = 66
 
 
 def quarantine_pin_problem(count: int, pin: int) -> str | None:
-    """The message of a quarantine count that differs from its pin, or None when they agree."""
     if count > pin:
         return (
             f"Quarantine count exceeded: {count} untagged tests in "
@@ -124,9 +121,7 @@ class TestFileScan(NamedTuple):
     # (comment line, anchor line, spec path, scenario id), 1-based lines. The
     # anchor is a test attribute, or a `check_*` function in the stub tier.
     annotations: list[tuple[int, int, str, str]]
-    # (1-based attribute line, fn name) for every test attribute.
     attributes: list[tuple[int, str]]
-    # (1-based fn line, fn name) for every `async fn check_*` in the file.
     checks: list[tuple[int, str]]
     # Check names that appear in the file on a line other than their own
     # definition, i.e. that a runner passes to `StubRunner::run`.
@@ -229,8 +224,8 @@ def find_unwired_checks(
 def find_surface_violations(
     scans: list[tuple[Path, Path, TestFileScan]],
 ) -> list[tuple[Path, int, str, str]]:
-    """The tag of a test whose observation surface does not match its directory
-    (contract: tests/STRATEGY.md "SCENARIO tags", per-surface rule)."""
+    """The per-surface rule: `browser_*.md` specs are tagged only from `tests/browser/`,
+    and no other spec is (contract: tests/STRATEGY.md "SCENARIO tags")."""
     violations: list[tuple[Path, int, str, str]] = []
     browser_dir = Path("tests/browser")
     for path, rel, scan in scans:

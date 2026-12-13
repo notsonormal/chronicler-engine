@@ -128,7 +128,6 @@ impl AppState {
             .game_view_query
             .dock(game_id)
             .map_err(ApplicationError::into_engine_error)?;
-        // The single in-memory registry answers "is something generating?".
         let is_busy = self.game_view_query.is_busy(game_id);
 
         let vm = OptionsDockViewModel::new(dock.offered, is_busy, dock.failure);

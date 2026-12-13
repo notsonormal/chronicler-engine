@@ -56,7 +56,6 @@ fn remove_refusal_message(refusal: &RemoveConnectionError) -> String {
     }
 }
 
-/// A blank field is no value. Anything but a positive whole number is refused with `refusal`.
 fn optional_token_count(typed: &str, refusal: &str) -> Result<Option<u32>, String> {
     let typed = typed.trim();
     if typed.is_empty() {
@@ -83,7 +82,6 @@ pub struct ConnectionForm {
     pub conn_reasoning_effort: String,
     #[serde(default)]
     pub single_user_message: bool,
-    /// Comma-separated host names.
     #[serde(default)]
     pub conn_provider_order: String,
     /// An unchecked box sends nothing, so an absent value keeps the fallbacks.
@@ -92,8 +90,7 @@ pub struct ConnectionForm {
 }
 
 impl ConnectionForm {
-    /// A blank field follows the provider default: `resolve_max_context_tokens`
-    /// decides it.
+    /// `None` lets `LlmConnection::resolve_max_context_tokens` apply the provider default.
     fn resolved_max_context_tokens(&self) -> Result<Option<u32>, String> {
         optional_token_count(
             &self.conn_max_context_tokens,
@@ -101,7 +98,7 @@ impl ConnectionForm {
         )
     }
 
-    /// A blank field follows the default: `resolve_max_history_tokens` decides it.
+    /// `None` lets `LlmConnection::resolve_max_history_tokens` apply the default.
     fn resolved_max_history_tokens(&self) -> Result<Option<u32>, String> {
         optional_token_count(
             &self.conn_max_history_tokens,
@@ -109,8 +106,7 @@ impl ConnectionForm {
         )
     }
 
-    /// A blank field sends no reasoning field, so the model default applies.
-    /// Anything but a listed effort is invalid.
+    /// A blank field omits `reasoning_effort`, so the provider's model default applies.
     fn resolved_reasoning_effort(&self) -> Result<Option<ReasoningEffort>, String> {
         let typed = self.conn_reasoning_effort.trim();
         if typed.is_empty() {
@@ -139,9 +135,9 @@ impl ConnectionForm {
             .map_err(|e| e.to_string())
     }
 
-    /// The one mapping from the form to a connection, shared by add, edit and the
-    /// form test. `id` is the stored connection id, or empty for testing unsaved
-    /// form values. The form does not own `max_tokens_ceiling`, so it comes back `None`.
+    /// Shared by add, edit and the form test. `id` is the stored connection id, or empty
+    /// for the form test, which tests unsaved values. No form field owns `max_tokens_ceiling`,
+    /// so it comes back `None`.
     fn into_config(self, id: String) -> Result<LlmConnection, String> {
         let provider = self.resolved_provider()?;
         let max_context_tokens = self.resolved_max_context_tokens()?;
@@ -202,7 +198,7 @@ pub async fn new_connection_form(State(_app_state): State<AppState>) -> Html<Str
     Html(render_or_error_fragment(&ConnectionFormTemplate::new(None)))
 }
 
-/// A non-2xx opens no dialog: the connection list stays on screen, and the
+/// htmx swaps no target on a non-2xx, so the connection list stays on screen and the
 /// notice reports the failure.
 pub async fn edit_connection_form(
     State(app_state): State<AppState>,
@@ -298,8 +294,6 @@ fn connection_test_error(message: &str, surface: ConnectionTestSurface<'_>) -> H
     Html(connection_test_failure_html(&surface.popover_id(), message))
 }
 
-/// The disclosure of a failed connection test: the sentence, and the engine's text
-/// behind Details.
 pub fn connection_test_failure_html(popover_id: &str, message: &str) -> String {
     error_disclosure(
         popover_id,

@@ -34,7 +34,7 @@ pub enum NarratorMode {
 }
 
 impl NarratorMode {
-    /// Every Narrator Mode, in the order the dashboard lists them.
+    /// The dashboard lists these in this order.
     pub const ALL: [Self; 2] = [Self::Novel, Self::InteractiveFiction];
 
     pub fn as_str(&self) -> &'static str {
@@ -53,9 +53,8 @@ impl NarratorMode {
         }
     }
 
-    /// What the narrator does in this Mode, in the words of the Mode's system preset. The
-    /// Game settings dialog shows it under the mode select, so the glossary and the dialog
-    /// agree on the difference between the two Modes.
+    /// The Game settings dialog shows it under the mode select, so these words must match
+    /// the glossary.
     pub fn description(&self) -> &'static str {
         match self {
             Self::Novel => {
@@ -98,7 +97,7 @@ impl FromStr for NarratorMode {
     }
 }
 
-/// How much a model may reason before it answers, in the OpenRouter effort values.
+/// OpenRouter's `reasoning_effort` values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReasoningEffort {
@@ -120,7 +119,7 @@ pub enum ReasoningEffort {
 }
 
 impl ReasoningEffort {
-    /// Every effort, in the order the connection form offers them.
+    /// The connection form offers these in this order.
     pub const ALL: [Self; 7] = [
         Self::Off,
         Self::Minimal,

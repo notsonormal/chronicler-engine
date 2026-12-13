@@ -66,10 +66,7 @@ pub(crate) fn apply_suggestions(text: &str, lints: &[harper_core::linting::Lint]
     chars.into_iter().collect()
 }
 
-/// An ignored entry can be a name of several words, such as "The Rusty Anchor". The
-/// dictionary holds single words, so each entry is split into its words. Harper reads a
-/// possessive as a word of its own, so each word also gets its possessive form. The sorted,
-/// deduplicated list is the cache key, so the same names in another order hit the cache.
+/// Harper reads a possessive as a word of its own, so each word also enters in that form.
 pub(crate) fn dictionary_words(ignored_words: &[String]) -> Vec<String> {
     let mut words: Vec<String> = ignored_words
         .iter()

@@ -170,7 +170,6 @@ pub fn build_app_graph_for_tests(
         Arc::clone(&mock_provider),
         Arc::clone(&storage),
     );
-    // Build placeholder collaborators; a Job-deps override replaces them below.
     let agent_runner = if job_deps_override.is_some() {
         AgentRunner::default()
     } else {
@@ -187,7 +186,6 @@ pub fn build_app_graph_for_tests(
         initial_game,
     )?;
 
-    // The override's Job writes through this graph's storage.
     if let Some(job_deps) = job_deps_override {
         wired.job_deps = JobDeps {
             storage: Arc::clone(&wired.storage),

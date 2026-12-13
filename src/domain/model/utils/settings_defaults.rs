@@ -22,9 +22,8 @@ pub fn default_active_options_prompt_preset_id() -> String {
     DEFAULT_OPTIONS_PROMPT_PRESET_ID.to_string()
 }
 
-/// The preset id a slot reads as when the mode registry holds no bundle for
-/// `mode`. Mirrors [`default_bundle_for_mode`], plus the mode-agnostic Options
-/// slot that has no bundle of its own.
+/// Must stay in step with [`default_bundle_for_mode`]; the Options slot has no bundle
+/// of its own.
 pub fn default_preset_id(
     preset_type: crate::domain::model::prompt_preset::PresetType,
     mode: crate::domain::model::settings::NarratorMode,
@@ -55,8 +54,6 @@ pub fn default_bundle_for_mode(
 ) -> crate::domain::model::settings::ModePresetBundle {
     use crate::domain::model::prompt_preset::PresetType;
     use crate::domain::model::settings::ModePresetBundle;
-    // IF mode reuses the novel quantifier/impersonate defaults;
-    // only the system preset diverges (system_if_default).
     ModePresetBundle {
         mode,
         system_prompt_preset_id: default_preset_id(PresetType::System, mode).to_string(),

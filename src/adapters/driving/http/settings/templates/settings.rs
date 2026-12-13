@@ -262,8 +262,8 @@ impl ConnectionFormTemplate {
     }
 }
 
-/// The dialog that shows the answer of the Test of a saved connection: the
-/// result is the answer of a request, so it opens outside the Settings screen.
+/// The test result is the answer of a request, so the dialog opens outside the Settings
+/// screen.
 #[derive(Template)]
 #[template(
     source = r##"
@@ -283,7 +283,6 @@ pub struct ConnectionTestDialogTemplate {
 }
 
 impl ConnectionTestDialogTemplate {
-    /// `result_html` is the rendered result of the test, or its error disclosure.
     pub fn new(connection_name: String, result_html: String) -> Self {
         Self {
             connection_name,

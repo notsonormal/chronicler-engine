@@ -12,7 +12,7 @@ outside the tier model.
 
 | Directory | Tier | Faked | Real | Holds |
 |---|---|---|---|---|
-| `src/**/*_tests.rs` | **Unit** | the ports: the LLM (`ScriptedModel`, or `MockBackend` in older files) and the text checker | every module inside the program, SQLite `:memory:` `Storage` | the tests of what no spec test checks in the module beside it, and of the [exception functions](#unit-test-exceptions) ([where a test goes](#where-a-test-goes)) |
+| `src/**/*_tests.rs` | **Unit** | the LLM port (`ScriptedModel`, or `MockBackend` in older files) | every module inside the program, SQLite `:memory:` `Storage` | the tests of what no spec test checks in the module beside it, and of the [exception functions](#unit-test-exceptions) ([where a test goes](#where-a-test-goes)) |
 | `tests/http/` | **HTTP E2E (tier 1)** | LLM (`ScriptedModel`, one script entry per call) | axum router, SQLite `:memory:` storage | spec scenarios, asserted on [what tier 1 reads](#what-tier-1-reads) |
 | `tests/http/autoplay/` | tier 1 | as `tests/http/` | as `tests/http/` | the Autoplay scenarios (`autoplay.md`), split into the run and the view-only Game fragments |
 | `tests/http/requires_migration/` | tier 1, quarantine | as `tests/http/` | as `tests/http/` | legacy tests that wait for a spec, untagged, with size pinned |
@@ -57,9 +57,8 @@ The directory sets the tier, not the test attribute. A `#[tokio::test]` in
    **Check:** review-only.
 3. **A unit test lives beside its module.** It goes in the
    `<module>_tests.rs` file beside its module, in any folder. It calls the
-   module's public interface. It replaces only the ports: the LLM through
-   `ScriptedModel`, and the text checker. Every module inside the program is
-   real. **Check:** `test-structure` checks the file beside the module and
+   module's public interface. It replaces only the LLM port, through
+   `ScriptedModel`. Every module inside the program is real. **Check:** `test-structure` checks the file beside the module and
    its registration. The interface and the fakes are review-only.
 4. **The mutation run shows where a test is missing.** Run it with
    `python build.py mutants start`. Each surviving mutant gets a test at the

@@ -34,8 +34,8 @@ pub struct SelectOptionView {
     pub value: String,
     pub label: String,
     pub selected: bool,
-    /// The explanation of the option, which the Game settings form shows under the select
-    /// that holds it. Every other select offers none.
+    /// Shown under the select that holds the option; only the Game settings mode select
+    /// has one.
     pub description: Option<String>,
 }
 

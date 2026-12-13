@@ -98,8 +98,7 @@ And the body carries no Settings panel
 
 ### POST /settings/text-check — auto-save
 
-Text Check is instant: the mode applies on change, with no Save button. A
-mode other than Disabled checks each command before the engine runs it.
+Text Check is instant: the mode applies on change, with no Save button.
 
 #### Scenario 20.12: The text-check auto-save stores the mode
 

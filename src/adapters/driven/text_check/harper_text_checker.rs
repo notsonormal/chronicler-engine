@@ -12,8 +12,6 @@ use crate::adapters::driven::utils::harper::{
 };
 use crate::domain::model::settings::TextCheckMode;
 
-/// The merged dictionary is cached against the words it was built from, so an edit to
-/// the ignored words or a switch to another Game takes effect on the next check.
 #[derive(Default)]
 pub struct HarperTextChecker {
     dictionary: Mutex<Option<(Vec<String>, Arc<MergedDictionary>)>>,
@@ -46,7 +44,6 @@ impl HarperTextChecker {
         dictionary
     }
 
-    /// Each entry of `ignored_words` can hold several words, and the check ignores each one.
     pub fn check(
         &self,
         text: &str,
@@ -71,7 +68,7 @@ impl HarperTextChecker {
                 linter.config.set_rule_enabled("SpellCheck", false);
             }
             TextCheckMode::SpellGrammar => {
-                // Default curated config is already what we want.
+                // `LintGroup::new_curated` already turns both checks on.
             }
             TextCheckMode::Disabled => unreachable!(),
         }

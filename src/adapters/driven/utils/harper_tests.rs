@@ -21,7 +21,6 @@ fn lint_with(span: Span, suggestion: Suggestion) -> Lint {
 
 #[test]
 fn apply_suggestions_skips_out_of_bounds_spans() {
-    // A stale lint can carry a span past the end of the text.
     let lints = [
         lint_with(
             Span::new(0, 5),

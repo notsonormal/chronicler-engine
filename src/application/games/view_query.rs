@@ -116,8 +116,7 @@ impl GameViewQuery {
         Ok(character_data)
     }
 
-    /// The World name, the Persona name, the World Character names and the Room names,
-    /// with the Rooms the story added. The text check ignores them.
+    /// The text check ignores every name this returns.
     pub fn proper_nouns(&self, game_id: GameId) -> Result<Vec<String>, ApplicationError> {
         let game = self.storage.require_game(game_id.0)?;
         let world_with_map = self.storage.require_world(&game.world_key)?;
@@ -235,7 +234,6 @@ impl GameViewQuery {
         )
     }
 
-    /// Reads memory only.
     pub fn change_versions(&self, game: Option<GameId>) -> ChangeVersions {
         self.storage.changes().versions(game)
     }

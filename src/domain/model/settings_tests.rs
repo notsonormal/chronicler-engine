@@ -353,7 +353,6 @@ fn settings_stored_with_every_connection_key_still_load() {
     assert_eq!(rewritten["connections"][0]["api_key"], "a-key");
 }
 
-/// Settings rows saved before the check-before-sending box was removed still carry its flag.
 #[test]
 fn a_stored_text_check_with_the_removed_auto_check_flag_still_parses() {
     let stored: TextCheckSettings = serde_json::from_str(

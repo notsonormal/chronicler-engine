@@ -103,8 +103,6 @@ async fn test_confirm_preview_leaves_form_ready_and_usable() {
                 resp.status()
             );
 
-            // Submit a misspelled command; the settle waits for the preview's
-            // swap into #action-preview.
             fill_command_input(&page, "i recieve a letter").await;
             click_and_settle(&page, "#submit-btn", "#action-preview")
                 .await
