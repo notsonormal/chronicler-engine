@@ -14,17 +14,23 @@ there names ``CRITERION``, ``KINDS``, ``SCOPE``, ``JUDGE`` and ``check(item, ctx
 (checker contract of prompt-evals ticket 08). The ``item`` holds
 ``case_id``, ``kind``, ``narrator_mode`` (``"novel"`` or ``"interactive_fiction"``),
 ``perspective`` (``"second"`` or ``"third"``), ``tense``, ``persona``, ``input``,
-``previous`` and ``answer``. A checker with ``SCOPE == "story"`` gets the answers of one
-story, one version and one repeat together, as ``answers``. A cut-off or failed answer
-gets no checker verdict; the table counts it as invalid. The table marks a criterion
-whose judge has not passed the check of ``JUDGES_REPORT`` as not passed.
+``previous``, ``answer`` and ``request`` (the messages the job sent, after the version's
+edits, so a checker can read what the prompt asked for). A checker with ``SCOPE ==
+"story"`` gets the answers of one story, one version and one repeat together, as
+``answers``, and no ``request``. A cut-off or failed answer gets no checker verdict; the
+table counts it as invalid. A checker returns ``invalid: "not_applicable"`` for an answer
+its criterion does not apply to (for example a length range the request did not ask for):
+that verdict is neither a value nor a missing verdict, and a version whose verdicts are
+all not applicable gets no line for the criterion. The table marks a criterion whose judge
+has not passed the check of ``JUDGES_REPORT`` as not passed.
 
 The verdicts go to ``verdicts.jsonl`` as they come, so a stopped scoring pass continues
 where it stopped. A checker call that failed at the provider leaves a row that the next
 scoring pass sends again, as the replay does. The table is written to ``results.md`` only
 when every verdict is there. For each criterion and version it gives the value of each
 repeat, their mean, and the spread (the highest repeat value minus the lowest); the
-keep-or-drop rule of ``criteria.md`` reads the spread.
+keep-or-drop rule of ``criteria.md`` reads the spread. With more than one version, a last
+table gives each version's change against ``base`` and the larger of the two spreads.
 """
 
 from __future__ import annotations
@@ -45,12 +51,15 @@ from quantifier import CRITERIA as QUANTIFIER_CRITERIA
 from quantifier import outcome_of, read_answer
 from replay import CUT_OFF, DEFAULT_WORKERS, PROVIDER_ERROR, drop_failed_provider_rows, failed_at_provider
 from trial_context import CutOff
+from versions import BASE
 from workers import run_workers
 
 EVAL_DIR = Path(__file__).resolve().parent
 VERDICTS_FILE = "verdicts.jsonl"
 RESULTS_FILE = "results.md"
 REFUSED = "refused"
+NOT_APPLICABLE = "not_applicable"
+BASE_VERSION = BASE.name
 CHECKER_KINDS = frozenset({"narration", "impersonate"})
 SCOPES = frozenset({"answer", "story"})
 VERDICT_KEYS = ("fault", "score", "probability", "detail", "invalid")
@@ -208,7 +217,7 @@ def invalid_reason(case, row):
     return row.get("invalid") or scoring_of(case).answer_problem(case, row["text"])
 
 
-def item_of(case, answers, case_id=None, story=False):
+def item_of(case, answers, case_id=None, story=False, request=None):
     item = {
         "case_id": case_id or case["case_id"],
         "kind": case["kind"],
@@ -219,6 +228,7 @@ def item_of(case, answers, case_id=None, story=False):
         item["answers"] = answers
     else:
         item["answer"] = answers
+        item["request"] = [dict(message) for message in request or []]
     return item
 
 
@@ -232,7 +242,9 @@ class PendingVerdict:
     checker: Checker
 
 
-def pending_verdicts(checkers, cases, outputs):
+def pending_verdicts(checkers, cases, outputs, requests=None):
+    """``requests`` maps a job id to the messages that job sent."""
+    requests = requests or {}
     pending = []
     valid = [row for row in outputs if invalid_reason(cases[row["case_id"]], row) is None]
     position = {case_id: index for index, case_id in enumerate(cases)}
@@ -240,7 +252,7 @@ def pending_verdicts(checkers, cases, outputs):
         rows = [row for row in valid if cases[row["case_id"]]["kind"] in checker.kinds]
         if checker.scope == "answer":
             for row in rows:
-                item = item_of(cases[row["case_id"]], row["text"])
+                item = item_of(cases[row["case_id"]], row["text"], request=requests.get(row["id"]))
                 pending.append(PendingVerdict(f"{checker.criterion}|{row['id']}", checker.criterion, row["version"], row["repeat"], item, checker))
             continue
         groups = {}
@@ -344,11 +356,19 @@ class CriterionLine:
         return max(self.per_repeat) - min(self.per_repeat) if self.per_repeat else None
 
 
+def not_applicable(row):
+    return (row.get("verdict") or {}).get("invalid") == NOT_APPLICABLE
+
+
 def criterion_lines(verdict_rows, version, repeats, judges):
     lines = []
     names = list(dict.fromkeys(row["criterion"] for row in verdict_rows))
     for name in names:
-        rows = [row for row in verdict_rows if row["criterion"] == name and row["version"] == version]
+        rows = [
+            row
+            for row in verdict_rows
+            if row["criterion"] == name and row["version"] == version and not not_applicable(row)
+        ]
         if not rows:
             continue
         share = rows[0].get("share", CHECKER_SHARE)
@@ -406,6 +426,35 @@ def passed_cell(judge):
     return "yes" if judge.passed_check else "**not passed**"
 
 
+def change_against_base_lines(table, versions, judges):
+    """The change is the version's mean minus the base's; the spread is the larger of their two spreads."""
+    lines = [
+        "",
+        f"## Change against `{BASE_VERSION}`",
+        "",
+        "Version mean minus base mean. Spread: the larger of the version's and the base's spread. "
+        "Beyond: the change is larger than that spread.",
+        "",
+        "| Criterion | Judge passed | Version | Change | Spread | Beyond the spread |",
+        "|---|---|---|---|---|---|",
+    ]
+    for criterion, by_version in table.items():
+        base = by_version.get(BASE_VERSION)
+        if base is None or base.mean is None:
+            continue
+        for version in versions:
+            line = by_version.get(version)
+            if version == BASE_VERSION or line is None or line.mean is None:
+                continue
+            change = line.mean - base.mean
+            spread = max(line.spread, base.spread)
+            lines.append(
+                f"| {criterion} | {passed_cell(judges[criterion])} | `{version}` | {change:+.1f} | "
+                f"{spread:.1f} | {'yes' if abs(change) > spread else 'no'} |"
+            )
+    return lines
+
+
 def results_markdown(trial, outputs, verdict_rows, cases, judges):
     versions = [version["name"] for version in trial["versions"]]
     repeats = list(range(1, trial["repeats"] + 1))
@@ -458,6 +507,8 @@ def results_markdown(trial, outputs, verdict_rows, cases, judges):
                 )
             judge = judges[criterion]
             lines.append(f"| {criterion} | {passed_cell(judge)} | " + " | ".join(cells) + " |")
+        if BASE_VERSION in versions:
+            lines += change_against_base_lines(table, versions, judges)
     return "\n".join(lines) + "\n"
 
 
@@ -466,7 +517,7 @@ def score_trial(folder, trial, jobs, outputs, case_set, ctx, checkers, workers=D
     refuse_incomplete(jobs, outputs)
     cases = {case["case_id"]: case for case in case_set.cases}
     label_rows = label_verdict_rows(cases, case_set.labels, outputs)
-    pending = pending_verdicts(checkers, cases, outputs)
+    pending = pending_verdicts(checkers, cases, outputs, {job["id"]: job["messages"] for job in jobs})
     report = run_checks(folder, pending, ctx, workers)
     if report.stop or report.failed_at_provider or report.done < report.total:
         return report

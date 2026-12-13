@@ -1,9 +1,10 @@
-"""Not a short Action (Interactive Fiction): the Impersonate Input is a full prose turn instead of a short
-Action as a player types one.
+"""Not a short Action (Interactive Fiction): the Impersonate Input is full prose instead of a short Action
+as a player types one.
 
 A script: more than SHORT_ACTION_MAX_WORDS words, more than one paragraph, or asterisks around actions
-(ticket 01, I10). The word limit is a guess: no Impersonate Input of ticket 01 is a short Action, so no real
-case fits it. In a Novel Game the criterion does not apply, and the Input passes.
+(ticket 01, I10). The 60-word limit was calibrated from Trial F's Interactive Fiction Actions (median 47
+words, p75 54, against 128 median words for base prose, owner 2026-12-13). In a Novel Game the criterion
+does not apply, and the Input passes.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ KINDS = {"impersonate"}
 SCOPE = "answer"
 JUDGE = Judge(SCRIPT, passed_check=True)
 
-SHORT_ACTION_MAX_WORDS = 30
+SHORT_ACTION_MAX_WORDS = 60
 
 
 def check(item: dict, ctx) -> dict:
