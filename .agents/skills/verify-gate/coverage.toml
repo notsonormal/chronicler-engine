@@ -11,8 +11,8 @@
 # last confirmed. The pass reads `git diff <sync_commit>` to see the old code. The warning never
 # reads it. Move it forward only to a commit that holds the change.
 
-sync_commit = "1d07aa29faf1c7b6cdc252754701986f0eb8c940"
-sync_date = "2026-12-05"
+sync_commit = "ceecb69d9cf24d73dbdcb847297b3c79ec97f389"
+sync_date = "2026-12-13"
 
 [[files]]
 path = "src/application/generation/gate.rs"
