@@ -142,7 +142,12 @@ async fn test_a_world_update_keeps_the_stored_default_scenario_while_the_form_ho
         .seed_world(&world, &map)
         .expect("seed the World with its default Scenario");
 
-    let kept = post_form(&app, "/worlds/scenario_world", &world_form_body(&world, &map)).await;
+    let kept = post_form(
+        &app,
+        "/worlds/scenario_world",
+        &world_form_body(&world, &map),
+    )
+    .await;
     assert_answers_nothing(kept).await;
     assert_eq!(
         world_read(&state, "scenario_world")
