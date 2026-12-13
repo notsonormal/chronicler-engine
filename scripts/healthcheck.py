@@ -43,7 +43,6 @@ MAX_SNIPPET = 200
 
 
 def find_jscpd() -> tuple[str, list[str]] | None:
-    """The npx command that runs the pinned jscpd, or None when npx is missing."""
     npx = shutil.which("npx")
     if npx:
         return (npx, ["--yes", f"jscpd@{JSCPD_VERSION}"])
@@ -150,8 +149,6 @@ class CloneSide:
 
 @dataclass(frozen=True)
 class Clone:
-    """One jscpd clone: two spans of equal tokens, in one file or in two."""
-
     first: CloneSide
     second: CloneSide
     lines: int
@@ -197,11 +194,8 @@ def largest_without_overlap(clones: list[Clone]) -> list[Clone]:
 
 @dataclass(frozen=True)
 class BranchChanges:
-    """What the working tree adds on top of the merge-base with the base ref.
-
-    ``added_lines`` maps each changed file to the line numbers (in the working tree) that the
-    diff adds. An untracked file adds every line. A renamed file adds only its edited lines.
-    """
+    """``added_lines`` holds each changed file's line numbers in the working tree, the lines the
+    diff adds."""
 
     base: str
     merge_base: str
@@ -258,11 +252,6 @@ def is_git_available() -> bool:
 
 
 def resolve_base_ref(ref: str | None) -> str | None:
-    """Return the first resolvable base ref, or None when none resolves.
-
-    With no explicit ``ref`` the default candidates are ``main`` then
-    ``origin/main``.
-    """
     candidates = (ref,) if ref else ("main", "origin/main")
     for candidate in candidates:
         result = _git_run("rev-parse", "--verify", "--quiet", f"{candidate}^{{commit}}")
@@ -279,11 +268,8 @@ def read_workspace_text(path: str) -> str | None:
 
 
 def list_branch_changes(base: str) -> BranchChanges | None:
-    """The ``.rs`` lines the working tree adds since the merge-base of ``base`` and HEAD.
-
-    The merge-base, not ``base`` itself, so commits that land on ``base`` later do not show as
-    changes of this branch. None when the two have no common ancestor.
-    """
+    """Lines measured from the merge-base, not from ``base``, so commits that land on ``base``
+    later do not show as changes of this branch."""
     merge_base = _git_run("merge-base", base, "HEAD")
     if merge_base.returncode != 0:
         return None
@@ -451,9 +437,7 @@ def review_duplicates(
     min_lines: int = LISTING_MIN_LINES,
     read_text: Callable[[str], str | None] = read_workspace_text,
 ) -> DuplicateReview:
-    """The listing covers the changed files, or the whole repository with ``all_files`` or when
-    there is no base. The gate judges only the branch's changes, whatever the listing covers.
-    """
+    """The gate judges only the branch's changes, whatever the listing covers."""
     if isinstance(base, NoBase):
         verdict: GateJudged | GateSkipped = GateSkipped(base.reason)
         scope_files = None
@@ -510,7 +494,6 @@ def render_review(review: DuplicateReview) -> str:
 
 
 def check_duplicates(args: argparse.Namespace) -> str | None:
-    """Print the summary; return the failure message, or None when the check passes."""
     report_path = Path(args.report) if args.report else DEFAULT_REPORT
 
     if not args.skip_run:

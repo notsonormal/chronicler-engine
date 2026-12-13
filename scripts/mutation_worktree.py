@@ -64,7 +64,7 @@ def run_lock_path(worktree: Path) -> Path:
 
 
 def take_run_lock(worktree: Path) -> int | None:
-    """The lock of ``worktree``, beside it: the run lock, or the lock of a listing worktree. The runner inherits the returned fd."""
+    """The detached runner inherits the returned fd, so the lock lives as long as the run."""
     path = run_lock_path(worktree)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)

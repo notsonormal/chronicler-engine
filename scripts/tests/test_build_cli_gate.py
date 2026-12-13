@@ -178,7 +178,6 @@ def fake_result(step, rc=0):
 
 class RunPlanTests(unittest.TestCase):
     def run_plan(self, plan, failing=None):
-        """``failing`` maps a step label to the exit code its stubbed run returns."""
         ctx = make_ctx(self)
         printed = []
 

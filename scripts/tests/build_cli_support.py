@@ -43,9 +43,8 @@ def gate_args(**overrides) -> SimpleNamespace:
 
 
 def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
-    """nextest writes its JUnit report under the repo root whatever the cargo target dir is, so the
-    report directory is a temp dir and ``target_dir`` only goes into the environment. The shared
-    root of the target dirs is a temp dir too, so no test seeds or stamps a real target dir."""
+    """Nextest writes its JUnit report under the repo root whatever the cargo target dir is, so
+    every path here is a temp dir and no test seeds or stamps a real target dir."""
     tmp = tempfile.TemporaryDirectory()
     testcase.addCleanup(tmp.cleanup)
     patcher = mock.patch.object(build, "_NEXTEST_DIR", Path(tmp.name) / "nextest")

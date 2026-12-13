@@ -58,8 +58,6 @@ class StepLockTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def run_step(self, step, build_answer=None, rc=0, listing=None):
-        """``listing`` is the (rc, stdout) of the listing of the run's tests."""
-
         def run(cmd, **kwargs):
             if not isinstance(cmd, str) and cmd[:3] == ["cargo", "nextest", "list"]:
                 self.browser_calls.append(("list tests", _held(build.machine_slot.BROWSER.lock_path())))

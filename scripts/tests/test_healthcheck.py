@@ -25,7 +25,6 @@ from healthcheck import BranchChanges, Clone, CloneSide, NoBase  # noqa: E402
 def _clone(
     first: str, second: str, lines: int = 6, start: int = 1, second_start: int | None = None
 ) -> Clone:
-    """One clone of ``lines`` lines; its second side starts at ``second_start`` or ``start``."""
     other = start if second_start is None else second_start
     return Clone(
         CloneSide(first, start, start + lines - 1),
@@ -54,8 +53,6 @@ def _review(clones, changes, **kwargs):
 
 
 class IsTestPathTests(unittest.TestCase):
-    """Test code is `tests/`, `src/test_support/`, `*_tests.rs` and the storage test support."""
-
     def test_test_paths(self):
         for path in (
             "tests/browser/main.rs",
@@ -250,8 +247,6 @@ class ParseAddedLinesTests(unittest.TestCase):
 
 
 class BranchChangesInGitTests(unittest.TestCase):
-    """The changes come from the merge-base with main, the working tree and untracked files."""
-
     def git(self, root: Path, *args: str) -> None:
         subprocess.run(
             ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],

@@ -584,7 +584,6 @@ class FailModeTests(unittest.TestCase):
         self.assertIn("--coverage", stderr.getvalue())
 
     def test_llm_only_keeps_the_gate_fail_mode(self):
-        """`--llm-only` is a gate mode, so its nextest command reports every failure."""
         args = build.parse_args(["--llm-only"])
         with mock.patch.object(build, "_prelude"), mock.patch.object(
             build, "_run_plan"
@@ -651,7 +650,6 @@ class CargoEnvTests(unittest.TestCase):
         self.assertEqual(env["NEXTEST_STATUS_LEVEL"], "leak")
 
     def test_nextest_writes_its_report_where_build_py_reads_it(self):
-        # nextest puts its store under the workspace root, not under CARGO_TARGET_DIR.
         import tomllib
 
         config = tomllib.loads((REPO_ROOT / ".config" / "nextest.toml").read_text())

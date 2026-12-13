@@ -26,13 +26,13 @@ def main_checkout(repo_root: Path) -> Path:
 
 
 def worktrees_home(repo_root: Path) -> Path:
-    """The folder of the linked worktrees: beside the main checkout, shared by every worktree."""
+    """Keyed on the main checkout, so a linked worktree resolves the shared folder, not its own
+    parent."""
     main = main_checkout(repo_root)
     return main.parent / "worktrees" / main.name
 
 
 def ensure_worktrees_link(repo_root: Path, home: Path) -> str:
-    """Make ``<repo_root>/worktrees`` a link to ``home``; never replace anything else in its place."""
     link = repo_root / "worktrees"
     if link.exists() and not link.is_symlink():
         return f"Warning: {link} is not a link, so it was left as it is. Move its content to {home}."
@@ -46,8 +46,6 @@ def ensure_worktrees_link(repo_root: Path, home: Path) -> str:
 
 
 def link_worktrees_in_main_checkout(repo_root: Path) -> str | None:
-    """Link only the main checkout. A linked worktree is inside the folder, so its own link would
-    point at its own parent."""
     if repo_root.resolve() != main_checkout(repo_root):
         return None
     return ensure_worktrees_link(repo_root, worktrees_home(repo_root))

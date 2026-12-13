@@ -2,34 +2,12 @@
 
 ``AGENTS.md`` says which step to run when; ``ENVIRONMENT.md`` explains the machine-wide slots,
 the checkout lock, target seeding and the test runs outside the build slot. Each script under
-``scripts/`` documents its own ``CHRONICLER_*`` switches.
+``scripts/`` documents its own ``CHRONICLER_*`` switches, and ``--help`` lists the steps and the
+gate flags.
 
-Invocation modes:
-
-- Full gate (default): ``python build.py`` removes the linked worktrees that are safe to lose,
-  then runs fmt, validation, clippy, guardrails and the test tiers (cargo-nextest).
-  ``--no-browser`` skips the browser tier, ``--coverage`` adds the coverage report, and the
-  other top-level flags are gate-only too.
-- Step mode: ``python build.py <step>`` runs one registry step (e.g. ``clippy``, ``fmt``,
-  ``test-pattern <pattern>``) with a minimal prelude. A gate-only flag next to a step is rejected.
-- ``python build.py run [-- <server flags>]`` builds the dev-profile binary under the build slot,
-  then replaces this process with it, so the server links in the ``build.py`` environment and a
-  switch between a step and the server costs no recompile. The port is checked before the build
-  and again just before the exec.
-- ``python build.py mutants start|status|stop`` runs mutation testing detached, in its own
-  worktree (``scripts/mutation.py``). It is never a gate step, and it writes no build log.
-- ``--cleanup`` deletes this checkout's cargo target dir and the machine-wide port-lock dir
-  ``<tmp>/chronicler_test_ports``. Do not run it while another checkout is testing.
-
-Test failure mode: a step run stops at the first failing test, and the full gate runs every
-test, so one red gate names every failure. ``--fail-fast`` and ``--no-fail-fast`` override either
-default, on either side of the step name; the last one wins. ``--coverage`` refuses
-``--fail-fast``, because the coverage report needs every test.
-
-Exit-code contract: a step run stops at its first failing step, and so does the full gate, except
-for the test tiers, which record their failure and let the gate go on. The exit code is that of
-the step that stopped the run, else 1 when a test tier failed, else 0. A report-only step warns
-and never fails the run.
+Exit-code contract: the code is that of the step that stopped the run, else 1 when a test tier
+failed, else 0. A report-only step warns and never fails the run. ``run`` replaces this process
+with the dev-profile server binary, so the server links in the ``build.py`` environment.
 
 Output: stdout carries the step labels, ``$ cmd`` echoes, failure signals, the Step Timing
 Summary and a ``Full build log:`` line naming ``logs/build_*.log``. Each completed run appends one
@@ -211,7 +189,7 @@ _PY_TESTS_NAMED_CMD = "python -m unittest -v"
 
 
 def _fail_flag(args) -> str:
-    """A step run asks whether the code is still red, so it stops at the first failure; the gate runs every test."""
+    """A step run asks whether the code is still red, so it stops at the first failure."""
     explicit = getattr(args, "fail_fast", None)
     if explicit is not None:
         return _FAIL_FAST if explicit else _NO_FAIL_FAST
@@ -595,7 +573,6 @@ def _stamp_session_id():
 
 
 def _target_paths() -> tuple[Path, Path]:
-    """Every build of ``build.py`` uses the dev profile."""
     cargo_target_dir = target_dir.checkout_target_dir(Path.cwd())
     return cargo_target_dir, cargo_target_dir / "debug"
 
@@ -720,8 +697,6 @@ def is_target_locked(cargo_target_dir: Path) -> bool:
 
 @dataclass
 class StepResult:
-    """``tail`` holds the cause of a failed step that is not a nextest run and has no compile error: its last output lines."""
-
     label: str
     rc: int = 0
     elapsed: float = 0.0
@@ -740,13 +715,9 @@ class StepResult:
 
 
 class Step(NamedTuple):
-    """A step with neither ``cmd`` nor ``action`` is a counted marker. ``check=False`` lets the run
-    go on after a failure, which still fails the exit code. ``tier`` names the journal column of a
-    step that runs a whole test tier. ``profile`` is the nextest profile whose JUnit report the run
-    leaves (empty for any other step). ``browser_run_declared`` marks a whole run that declares
-    itself a browser run (coverage): it cannot list its tests before its build, so its tier declares
-    it. A nextest step lists its tests instead, so its tier leaves the flag False even when it runs
-    the browser binary.
+    """``browser_run_declared`` marks a whole run that declares itself a browser run (coverage): it
+    cannot list its tests before its build, so its tier declares it. A nextest step lists its tests
+    instead, so its tier leaves the flag False even when it runs the browser binary.
     """
 
     label: str
@@ -828,8 +799,6 @@ def _with_json_output(cmd: str) -> str | None:
 
 
 class _Run(NamedTuple):
-    """``binaries_metadata`` is the binaries list that a ``cargo nextest list`` build printed."""
-
     rc: int
     text: str
     errors: list[str]
@@ -879,7 +848,8 @@ def _binaries_metadata_path(profile: str) -> Path:
 
 
 def _reuses_build(step: Step) -> bool:
-    """A coverage step stays whole under the slot: ``cargo llvm-cov`` sets up the instrumented build and run together."""
+    """``cargo llvm-cov`` sets up the instrumented build and its run together, so the step is
+    never split."""
     return bool(step.profile) and step.cmd.startswith(_NEXTEST_RUN)
 
 
@@ -1089,7 +1059,6 @@ def _print_timing_report(report: build_report.JunitReport | None) -> None:
 def _spec_step(
     name: str, args, *, report_only: bool = False, cmd: str | None = None, **fields
 ) -> Step:
-    """``fields`` override the other ``Step`` fields that the registry spec sets."""
     spec = REGISTRY[name]
     step = Step(
         spec.label,
@@ -1235,7 +1204,6 @@ def run_gate(args, results):
 
 
 def run_step(args, results):
-    """Runs the steps of ``args`` with only the prelude, and none of the gate's cleanup."""
     plan = _plan(args)
     ctx = _prelude(args, results, nextest=any(step.profile for step in plan))
     _run_plan(plan, ctx)

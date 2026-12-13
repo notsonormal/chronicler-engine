@@ -61,7 +61,6 @@ EXCLUDED_FILE_NAMES: set[str] = {
 # prose rules do not apply (validate_docs.py GENERATED_DOC_DIRS).
 GENERATED_DIRS: tuple[tuple[str, ...], ...] = (("diataxis", "reference", "diagrams"),)
 
-# Docs outside docs/ that the default run also lints.
 ROOT_DOCS: tuple[Path, ...] = tuple(
     ENGINE_ROOT / name
     for name in (
@@ -79,11 +78,7 @@ ROOT_DOCS: tuple[Path, ...] = tuple(
 
 
 def is_in_scope(md_file: Path) -> bool:
-    """Return True if md_file is a STANDARD doc (in scope for Vale).
-
-    Mirrors validate_docs.py classify_file() — drops TRANSIENT (old-docs/,
-    external_applications/) and EXCLUDED (templates, AGENTS.md).
-    """
+    """In scope means a STANDARD doc, as validate_docs.py classify_file() judges it."""
     try:
         rel = md_file.resolve().relative_to(DOCS_ROOT.resolve())
     except ValueError:
@@ -107,11 +102,6 @@ def is_in_scope(md_file: Path) -> bool:
 
 
 def collect_targets(paths: list[Path]) -> list[Path]:
-    """Expand user-supplied paths to in-scope .md files.
-
-    - File path  → kept if in scope
-    - Directory  → rglob('*.md'), filtered by is_in_scope
-    """
     files: set[Path] = set()
     for target in paths:
         if target.is_file():
@@ -138,7 +128,6 @@ def run_vale(
     auto_fix: bool,
     quiet: bool,
 ) -> tuple[int, str, str]:
-    """Invoke vale with the engine config. Returns (rc, stdout, stderr)."""
     if not files:
         if quiet:
             return 0, "", ""
@@ -171,7 +160,6 @@ def print_text_report(stdout: str, stderr: str) -> None:
 
 
 def print_summary(total_files: int, json_out: str | None) -> None:
-    """Parse Vale JSON to print a human summary."""
     if not json_out:
         return
     try:
@@ -268,7 +256,6 @@ def main() -> int:
     if args.json_output:
         print_summary(len(targets), stdout)
 
-    # Vale rc: 0 = clean, 1 = violations, 2+ = error
     if rc >= 2:
         return 2
     return 1 if rc == 1 else 0
