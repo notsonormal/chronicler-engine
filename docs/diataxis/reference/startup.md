@@ -23,7 +23,7 @@ Seeding completes before the HTTP server starts. A malformed World, map, Charact
 
 ## Game-State Initialization
 
-Bootstrap picks the newest Game of the selected World through `GameCatalogue`.
+Bootstrap picks the most recently updated Game of the selected World through `GameCatalogue`. The selection uses the same order as the Games list.
 A World with no Game gets one through
 `GameCatalogue::create_game`, the path the Games page uses.
 

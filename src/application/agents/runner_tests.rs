@@ -20,15 +20,32 @@ fn config(agent_type: &str, enabled: bool) -> AgentConfig {
 #[test]
 fn test_runner_from_configs_disabled_skipped() {
     let configs = vec![config("quantifier", false)];
-    let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder())
-        .expect("a disabled Agent still builds a runner");
+    let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder());
     assert!(runner.is_empty());
 }
 
 #[test]
 fn test_runner_from_configs_keeps_one_agent_per_hook() {
     let configs = vec![config("quantifier", true), config("quantifier", true)];
-    let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder())
-        .expect("a second config of one hook replaces the first");
+    let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder());
     assert!(!runner.is_empty());
+}
+
+#[test]
+fn test_runner_from_configs_unknown_type_skipped() {
+    let configs = vec![config("unknown_agent", true)];
+    let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder());
+    assert!(runner.is_empty());
+}
+
+#[test]
+fn test_runner_from_configs_skips_unknown_type_and_keeps_valid_agent() {
+    for valid_type in ["quantifier", "options"] {
+        let configs = vec![config("unknown_agent", true), config(valid_type, true)];
+        let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder());
+        assert!(
+            !runner.is_empty(),
+            "an unknown agent_type must not drop valid Agent '{valid_type}'"
+        );
+    }
 }

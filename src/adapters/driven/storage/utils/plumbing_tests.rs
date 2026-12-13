@@ -1,9 +1,7 @@
 use rusqlite::Connection;
 
-use super::plumbing::{BASE_VERSION, MIGRATION_STEPS, MigrationStep, migrate_up_to, run_migrations};
+use super::plumbing::{BASE_VERSION, LATEST_VERSION, MigrationStep, migrate_up_to, run_migrations};
 use crate::error::{DatabaseContext, EngineError};
-
-const LATEST: i32 = BASE_VERSION + MIGRATION_STEPS.len() as i32;
 
 fn user_version(conn: &Connection) -> i32 {
     conn.query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -38,7 +36,7 @@ fn test_a_fresh_database_gets_the_base_schema_and_migrations() {
 
     run_migrations(&conn).unwrap();
 
-    assert_eq!(user_version(&conn), LATEST);
+    assert_eq!(user_version(&conn), LATEST_VERSION);
     assert_eq!(
         table_names(&conn),
         [
@@ -68,9 +66,27 @@ fn test_a_database_at_the_base_version_opens_again_and_keeps_its_rows() {
 
     run_migrations(&conn).unwrap();
 
-    assert_eq!(user_version(&conn), LATEST);
+    assert_eq!(user_version(&conn), LATEST_VERSION);
     assert_eq!(count_games(&conn), 1);
     assert!(table_names(&conn).iter().any(|name| name == "rewrite_rows"));
+}
+
+#[test]
+fn test_a_database_newer_than_the_supported_version_is_refused_and_left_as_it_was() {
+    let conn = Connection::open_in_memory().unwrap();
+    run_migrations(&conn).unwrap();
+    insert_game(&conn);
+    let newer = LATEST_VERSION + 1;
+    conn.pragma_update(None, "user_version", newer).unwrap();
+
+    let refusal = run_migrations(&conn).unwrap_err().to_string();
+
+    assert!(
+        refusal.contains(&newer.to_string()) && refusal.contains(&LATEST_VERSION.to_string()),
+        "the refusal names both versions: {refusal}"
+    );
+    assert_eq!(user_version(&conn), newer);
+    assert_eq!(count_games(&conn), 1);
 }
 
 #[test]
