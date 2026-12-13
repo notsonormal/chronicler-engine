@@ -8,6 +8,9 @@ from pathlib import Path
 import jsonschema
 from jsonschema import ValidationError
 
+# `tests/data/` holds the test fixtures, which only a test run seeds.
+SEED_DIRS = ("data", "tests/data")
+
 # `AppSettings::connection_for` is the engine's one rule that maps a
 # slot to the Connection a call uses.
 CONNECTION_SLOTS = (
@@ -105,10 +108,14 @@ def validate_all():
     else:
         print(f"WARN: {settings_file} not found, skipping settings validation")
 
-    errors += validate_group(data_dir.glob("worlds/*/world.json"), world_schema, "worlds")
-    errors += validate_group(data_dir.glob("worlds/*/map.json"), map_schema, "maps")
-    errors += validate_group(data_dir.glob("personas/*.json"), persona_schema(char_schema), "personas")
-    errors += validate_group(data_dir.glob("characters/**/*.json"), char_schema, "characters")
+    seed_dirs = [base_dir / name for name in SEED_DIRS]
+    for seed_dir in seed_dirs:
+        errors += validate_group(seed_dir.glob("worlds/*/world.json"), world_schema, "worlds")
+        errors += validate_group(seed_dir.glob("worlds/*/map.json"), map_schema, "maps")
+        errors += validate_group(
+            seed_dir.glob("personas/*.json"), persona_schema(char_schema), "personas"
+        )
+        errors += validate_group(seed_dir.glob("characters/**/*.json"), char_schema, "characters")
 
     if errors > 0:
         print(f"Data validation failed with {errors} errors.")
@@ -126,84 +133,85 @@ def validate_all():
                 )
                 errors += 1
     print("Running relational validation...")
-    for world_file in data_dir.glob("worlds/*/world.json"):
-        world_data = load_json(world_file)
-        world_dir = world_file.parent
-        world_id = world_data.get("id")
+    for seed_dir in seed_dirs:
+        for world_file in seed_dir.glob("worlds/*/world.json"):
+            world_data = load_json(world_file)
+            world_dir = world_file.parent
+            world_id = world_data.get("id")
 
-        map_file_name = world_data.get("map_file", "map.json")
-        map_file = world_dir / map_file_name
-        valid_room_ids = set()
+            map_file_name = world_data.get("map_file", "map.json")
+            map_file = world_dir / map_file_name
+            valid_room_ids = set()
 
-        if map_file.exists():
-            map_data = load_json(map_file)
-            for region in map_data.get("overworld", {}).get("regions", []):
-                for room in region.get("rooms", []):
-                    valid_room_ids.add(room.get("id"))
-        else:
-            print(f"FAIL: Map file missing for world {world_id}: {map_file}")
-            errors += 1
-            continue
+            if map_file.exists():
+                map_data = load_json(map_file)
+                for region in map_data.get("overworld", {}).get("regions", []):
+                    for room in region.get("rooms", []):
+                        valid_room_ids.add(room.get("id"))
+            else:
+                print(f"FAIL: Map file missing for world {world_id}: {map_file}")
+                errors += 1
+                continue
 
-        scenarios = world_data.get("scenarios", [])
-        default_id = world_data.get("default_scenario_id")
-        starting_room_id = (
-            next((s["starting_room_id"] for s in scenarios if s["id"] == default_id), None)
-            or (scenarios[0]["starting_room_id"] if scenarios else None)
-            or "start"
-        )
-        if starting_room_id not in valid_room_ids:
-            print(f"FAIL: {world_file}\n  starting_room_id '{starting_room_id}' not found in map")
-            errors += 1
+            scenarios = world_data.get("scenarios", [])
+            default_id = world_data.get("default_scenario_id")
+            starting_room_id = (
+                next((s["starting_room_id"] for s in scenarios if s["id"] == default_id), None)
+                or (scenarios[0]["starting_room_id"] if scenarios else None)
+                or "start"
+            )
+            if starting_room_id not in valid_room_ids:
+                print(f"FAIL: {world_file}\n  starting_room_id '{starting_room_id}' not found in map")
+                errors += 1
 
-        errors += check_asset(base_dir, world_data.get("default_room_image"), f"{world_file}")
-        errors += check_image_lines(
-            base_dir, world_data.get("description"), f"{world_file} description"
-        )
-        for scenario in scenarios:
+            errors += check_asset(base_dir, world_data.get("default_room_image"), f"{world_file}")
             errors += check_image_lines(
-                base_dir, scenario.get("text"), f"{world_file} Scenario {scenario.get('id')} text"
+                base_dir, world_data.get("description"), f"{world_file} description"
             )
+            for scenario in scenarios:
+                errors += check_image_lines(
+                    base_dir, scenario.get("text"), f"{world_file} Scenario {scenario.get('id')} text"
+                )
 
-        chars_dir_name = world_data.get("characters_dir", world_id)
-        chars_dir = data_dir / "characters" / chars_dir_name
+            chars_dir_name = world_data.get("characters_dir", world_id)
+            chars_dir = seed_dir / "characters" / chars_dir_name
 
-        if map_file.exists():
-            for region in map_data.get("overworld", {}).get("regions", []):
-                for room in region.get("rooms", []):
-                    errors += check_asset(
-                        base_dir,
-                        room.get("image_path"),
-                        f"Map {map_file.name} Room {room.get('id')}"
-                    )
+            if map_file.exists():
+                for region in map_data.get("overworld", {}).get("regions", []):
+                    for room in region.get("rooms", []):
+                        errors += check_asset(
+                            base_dir,
+                            room.get("image_path"),
+                            f"Map {map_file.name} Room {room.get('id')}"
+                        )
 
-        for scenario_id, character_id, character_file in missing_scenario_characters(
-            scenarios, chars_dir
-        ):
-            print(
-                f"FAIL: {world_file} Scenario {scenario_id}\n"
-                f"  References missing Character '{character_id}' ({character_file})"
-            )
-            errors += 1
+            for scenario_id, character_id, character_file in missing_scenario_characters(
+                scenarios, chars_dir
+            ):
+                print(
+                    f"FAIL: {world_file} Scenario {scenario_id}\n"
+                    f"  References missing Character '{character_id}' ({character_file})"
+                )
+                errors += 1
 
-        if chars_dir.exists():
-            for char_file in chars_dir.glob("*.json"):
-                char_data = load_json(char_file)
-                errors += check_asset(base_dir, char_data.get("profile_image"), f"{char_file}")
-                errors += check_asset(base_dir, char_data.get("headshot_image"), f"{char_file}")
+            if chars_dir.exists():
+                for char_file in chars_dir.glob("*.json"):
+                    char_data = load_json(char_file)
+                    errors += check_asset(base_dir, char_data.get("profile_image"), f"{char_file}")
+                    errors += check_asset(base_dir, char_data.get("headshot_image"), f"{char_file}")
 
-                triggers = char_data.get("triggers", [])
-                for idx, trigger in enumerate(triggers):
-                    room_id = trigger.get("room_id")
-                    if room_id and room_id not in valid_room_ids:
-                        print(f"FAIL: {char_file}")
-                        print(f"  Trigger[{idx}] references non-existent room_id: '{room_id}'")
-                        errors += 1
+                    triggers = char_data.get("triggers", [])
+                    for idx, trigger in enumerate(triggers):
+                        room_id = trigger.get("room_id")
+                        if room_id and room_id not in valid_room_ids:
+                            print(f"FAIL: {char_file}")
+                            print(f"  Trigger[{idx}] references non-existent room_id: '{room_id}'")
+                            errors += 1
 
-    for char_file in data_dir.glob("personas/*.json"):
-        char_data = load_json(char_file)
-        errors += check_asset(base_dir, char_data.get("profile_image"), f"{char_file}")
-        errors += check_asset(base_dir, char_data.get("headshot_image"), f"{char_file}")
+        for char_file in seed_dir.glob("personas/*.json"):
+            char_data = load_json(char_file)
+            errors += check_asset(base_dir, char_data.get("profile_image"), f"{char_file}")
+            errors += check_asset(base_dir, char_data.get("headshot_image"), f"{char_file}")
 
     if errors > 0:
         print(f"Relational validation failed with {errors} errors.")

@@ -30,6 +30,17 @@ pub fn mock_connection(id: &str, model: &str) -> LlmConnection {
     }
 }
 
+/// An OpenCode Go Connection with no API key at an address of its own, so no environment
+/// variable gives it a key and it fails before any call.
+pub fn keyless_connection(id: &str, name: &str) -> LlmConnection {
+    LlmConnection {
+        name: name.into(),
+        model: "keyless-model".into(),
+        base_url: Some("http://127.0.0.1:9/v1".into()),
+        ..test_connection(id, LlmBackendType::OpenCodeGo)
+    }
+}
+
 pub fn active_game(state: &AppState) -> Game {
     state
         .game_catalogue

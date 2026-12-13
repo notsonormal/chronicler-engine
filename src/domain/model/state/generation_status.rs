@@ -39,6 +39,9 @@ impl GenerationFailureKind {
                 "The text was saved, but the game state could not be updated.".to_string()
             }
             Self::EventNarrationFailed => "The event narration failed.".to_string(),
+            Self::MissingApiKey => {
+                "The connection has no API key. Set one in Settings.".to_string()
+            }
             Self::Other => "The engine failed with an internal error.".to_string(),
         }
     }
@@ -82,6 +85,8 @@ failure_kinds! {
     /// The event Narration of a Trigger failed; the raw text holds the failure
     /// under it.
     EventNarrationFailed,
+    /// The Connection of the call needs an API key and has none.
+    MissingApiKey,
     /// Anything the other kinds do not name.
     Other,
 }
@@ -216,6 +221,7 @@ impl GenerationFailure {
             EngineError::Llm(LlmFailure::TokenBudgetSpent { .. }) => {
                 GenerationFailureKind::TokenBudgetSpent
             }
+            EngineError::MissingApiKey(_) => GenerationFailureKind::MissingApiKey,
             _ => GenerationFailureKind::Other,
         };
         Self::new(kind, error.to_string())

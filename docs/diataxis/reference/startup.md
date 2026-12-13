@@ -17,6 +17,8 @@ The dependency invariant for seed rows is:
 - **Worlds and maps precede characters.** Character rows depend on the world being present.
 - **Settings are independent.** Their seed pass inserts the singleton row when it is absent. A malformed `data/settings.json` halts bootstrap — the one fail-loud exception to skip-and-continue.
 
+Seeding reads the Worlds, Characters and Personas of `data/`, and of each folder that a `--seed-dir` flag names. The test World and the test Persona live in `tests/data/`, so only a run with `--seed-dir tests/data` shows them.
+
 Seeding completes before the HTTP server starts. A malformed World, map, Character, Persona or preset file is skipped with a warning, and seeding goes on. A malformed map file skips its World.
 
 ## Game-State Initialization

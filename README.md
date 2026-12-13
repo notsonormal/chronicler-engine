@@ -6,7 +6,21 @@ An interactive fiction / text-adventure engine in Rust. An LLM-driven narrative 
 
 - **Rust 1.88.0** — pinned in `rust-toolchain.toml` (edition 2024, requires 1.85+).
 - **Python 3.12** — for the build/validate gate (`build.py`, `scripts/`).
-- **An LLM provider** — to generate narration at runtime. `data/settings.json` seeds the Settings, with OpenRouter and Ollama example Connections. After the first boot, the Connections live in the DB. Not needed to build or run the test suite. Live-LLM tests are `#[ignore]`d by default.
+- **An LLM provider** — to generate narration at runtime. Not needed to build or run the test suite. Live-LLM tests are `#[ignore]`d by default.
+
+## API keys
+
+`data/settings.json` seeds the Settings on the first boot. After that, the Connections live in the database. The seeded Narrator and Quantifier both use the Connection `opencode-go-deepseek-v4.1-flash` (OpenCode Go). The file also seeds example OpenRouter and Ollama Connections.
+
+A Connection reads its API key from the Settings tab. When that field is empty, it reads the environment variable of its provider:
+
+| Provider | Environment variable |
+| --- | --- |
+| OpenCode Go | `OPENCODE_GO_API_KEY` |
+| OpenRouter | `OPENROUTER_API_KEY` |
+| Ollama | None. It needs no key. |
+
+The environment variable goes only to the default address of the provider. A Connection with another Base URL needs its key in Settings. When a role has a Connection with no key, the Settings tab shows a warning. An Action then fails with a line that points to Settings.
 
 ## Quick start
 

@@ -191,6 +191,11 @@ pub enum EngineError {
     #[error("Configuration error: {0}")]
     Config(String),
 
+    /// A Connection whose provider needs an API key has none, stored or in the environment;
+    /// the message names the Connection and where to set the key.
+    #[error("{0}")]
+    MissingApiKey(String),
+
     /// Use-case guard rejected the request (e.g. no story to act on); message is user-facing.
     #[error("Validation error: {0}")]
     Validation(String),

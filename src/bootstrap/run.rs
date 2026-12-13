@@ -65,8 +65,10 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
         tracing::warn!("Failed to seed prompt presets: {e}");
     }
 
-    if let Err(e) = seed_game_data(&storage, &data_dir) {
-        tracing::warn!("Failed to seed game data: {e}");
+    for seed_dir in std::iter::once(&data_dir).chain(&args.seed_dirs) {
+        if let Err(e) = seed_game_data(&storage, seed_dir) {
+            tracing::warn!("Failed to seed game data from {}: {e}", seed_dir.display());
+        }
     }
 
     // Runs before any reader of the settings row, so the boot reads the seeded values.

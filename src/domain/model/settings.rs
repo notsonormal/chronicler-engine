@@ -464,7 +464,7 @@ impl LlmConnection {
         let missing = format!(
             "{provider} connection '{label}' has no API key: set one on the connection in Settings"
         );
-        Err(EngineError::Config(
+        Err(EngineError::MissingApiKey(
             if self.api_key_env_var_at_default_address().is_some() {
                 format!("{missing}, or export {env_var}")
             } else {
@@ -669,6 +669,24 @@ impl AppSettings {
             self.connection_for(slot.preset_type)?;
         }
         Ok(())
+    }
+
+    /// Each Connection that a Connection slot names and that has no API key, once, with its
+    /// missing-key failure.
+    pub fn slot_connections_missing_api_key(&self) -> Vec<(LlmConnection, EngineError)> {
+        let mut missing: Vec<(LlmConnection, EngineError)> = Vec::new();
+        for slot in &CONNECTION_SLOTS {
+            let Ok(connection) = self.connection_for(slot.preset_type) else {
+                continue;
+            };
+            if missing.iter().any(|(seen, _)| seen.id == connection.id) {
+                continue;
+            }
+            if let Err(failure) = connection.check_api_key_available() {
+                missing.push((connection, failure));
+            }
+        }
+        missing
     }
 
     /// Every refusal comes before the first change, so a refused removal leaves the

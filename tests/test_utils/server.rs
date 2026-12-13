@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use serde::{Deserialize, Serialize};
 
 use super::html::part_of_screen;
+use super::TEST_SEED_DIR;
 
 static SERVER_MANAGED: AtomicBool = AtomicBool::new(false);
 
@@ -196,6 +197,8 @@ pub fn start_server_with_env(
         .arg(port.to_string())
         .arg("--db")
         .arg(db)
+        .arg("--seed-dir")
+        .arg(TEST_SEED_DIR)
         .current_dir(".")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());

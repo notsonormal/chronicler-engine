@@ -41,6 +41,12 @@ pub struct Args {
     // and the edited presets.
     #[arg(long, default_value = "db")]
     pub db: PathBuf,
+
+    /// A folder laid out as `data/` whose Worlds, Characters and Personas are seeded too. The
+    /// flag can repeat.
+    // The test fixtures live in `tests/data/`, so a normal run never shows them.
+    #[arg(long = "seed-dir")]
+    pub seed_dirs: Vec<PathBuf>,
 }
 
 impl Args {
