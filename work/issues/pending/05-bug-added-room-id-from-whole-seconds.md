@@ -1,6 +1,6 @@
 # Two added Rooms in one second get the same id
 
-Source: the sweep of implicit state machines, 2026-11-08 ([catalogue](../../wayfinder-maps/state-machines-next/assets/catalogue.md), row B9)
+Source: the sweep of implicit state machines, 2026-11-08 ([catalogue](../../_closed/state-machines-next/assets/catalogue.md), row B9)
 
 ## The defect
 

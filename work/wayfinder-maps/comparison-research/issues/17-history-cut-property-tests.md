@@ -15,5 +15,5 @@ Source: the decision of [ticket 07 of the comparison-research map](07-decide-eac
 These records cover nearby ground. They do not decide this ticket.
 
 - [Research: the model and property checks](06-vibestack-model-checks.md): found the two stated properties.
-- The [state machines dispositions](../../state-machines-next/assets/03-dispositions.md): generated sequences through `GameWriter`.
+- The [state machines dispositions](../../../_closed/state-machines-next/assets/03-dispositions.md): generated sequences through `GameWriter`.
 - [Save each failing generated case](16-saved-failing-cases-and-seeds.md).

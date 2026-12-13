@@ -14,25 +14,25 @@ Counts: DECIDED 3, KNOWN 24, PARTLY 21, NEW 11.
 
 | Id | Class | Record | Quote (<=30 words) / what is missing |
 |---|---|---|---|
-| P1 | KNOWN | `work/wayfinder-maps/state-machines-next/assets/03-dispositions.md:82` | "A restart during a Job leaves the Game idle with no failure line … The story can end on an Input with no answer." |
-| P2 | KNOWN | `work/wayfinder-maps/state-machines-next/assets/scout-3-driven-and-bootstrap.md:91` | "a crash between `save_text` and `save_state_update` leaves a Game that reads `Idle` with a Swipe state that the game rules never updated" |
-| P3 | KNOWN | `work/wayfinder-maps/state-machines-next/assets/scan2-application.md:116` | "(known) Role health … reflects only transport failures. A Quantifier that always answers unparseable text shows as healthy." |
-| P4 | KNOWN | `work/wayfinder-maps/state-machines-next/assets/scan2-application.md:116` | same line as P3. The swallow itself is DECIDED at `docs/specs/actions.md:199`: "A failed or unparseable quantifier answer still completes the action". |
-| P5 | KNOWN | `work/wayfinder-maps/state-machines-next/assets/scout-2-application.md:60` | "an unrecognised movement word still teleports the Persona, and only the log line ever showed the type" |
+| P1 | KNOWN | `work/_closed/state-machines-next/assets/03-dispositions.md:82` | "A restart during a Job leaves the Game idle with no failure line … The story can end on an Input with no answer." |
+| P2 | KNOWN | `work/_closed/state-machines-next/assets/scout-3-driven-and-bootstrap.md:91` | "a crash between `save_text` and `save_state_update` leaves a Game that reads `Idle` with a Swipe state that the game rules never updated" |
+| P3 | KNOWN | `work/_closed/state-machines-next/assets/scan2-application.md:116` | "(known) Role health … reflects only transport failures. A Quantifier that always answers unparseable text shows as healthy." |
+| P4 | KNOWN | `work/_closed/state-machines-next/assets/scan2-application.md:116` | same line as P3. The swallow itself is DECIDED at `docs/specs/actions.md:199`: "A failed or unparseable quantifier answer still completes the action". |
+| P5 | KNOWN | `work/_closed/state-machines-next/assets/scout-2-application.md:60` | "an unrecognised movement word still teleports the Persona, and only the log line ever showed the type" |
 | P6 | KNOWN | `work/wayfinder-maps/invariant-audit/assets/REPORT.md:18` | "A model that answers names (`"Carla"`) instead of ids … empties the scene: every Character gets a `Left` transition." |
-| P7 | KNOWN | `work/wayfinder-maps/state-machines-next/assets/scan2-driving.md:157` | "Health is lost by retention, not by a success … The banner then clears with no success." |
-| P8 | KNOWN | `work/wayfinder-maps/state-machines-next/assets/scan2-driven.md:25` | "the Options failure is not part of this status at all. It lives in the dock … a Game can be *Idle* while the dock shows a failure line." |
+| P7 | KNOWN | `work/_closed/state-machines-next/assets/scan2-driving.md:157` | "Health is lost by retention, not by a success … The banner then clears with no success." |
+| P8 | KNOWN | `work/_closed/state-machines-next/assets/scan2-driven.md:25` | "the Options failure is not part of this status at all. It lives in the dock … a Game can be *Idle* while the dock shows a failure line." |
 | P9 | PARTLY | `docs/diataxis/reference/narrative/prompt_system.md:101` | "Each Game references one active preset per type … every call reads the referenced preset fresh from storage." Missing: that the badge wording reads as a Game change. |
 | P10 | PARTLY | `work/wayfinder-maps/invariant-audit/assets/REPORT.md:23` | "A World with `scenarios_json: []` … passes the create form … The new Game is unplayable." Missing: the 500 for every `/screen` part and the blank dashboard. |
 | P11 | PARTLY | `work/wayfinder-maps/invariant-audit/assets/http.md:169` | "A World keyed `a/b` … can never be edited or deleted from the dashboard again." Missing: the exit to a missing Room and the duplicate Room id. |
 | P12 | KNOWN | `work/_closed/code-concepts/assets/research-10-synthesis.md:262` | "an unknown `check_mode` turns text check off (`http/settings/handlers/settings.rs:132-137`)" |
 | P13 | PARTLY | `docs/diataxis/reference/narrative/prompt_system.md:89` | "the filter does not touch that Input" (only `<PlayerInput>`, only `{{…}}`). Missing: the XML breakout in `<LastMessage>`. |
-| P14 | KNOWN | `work/wayfinder-maps/state-machines-next/assets/03-dispositions.md:32` | "`check_condition` (`trigger.rs:94-101`) reads `times_met` only (known)" |
+| P14 | KNOWN | `work/_closed/state-machines-next/assets/03-dispositions.md:32` | "`check_condition` (`trigger.rs:94-101`) reads `times_met` only (known)" |
 | P15 | KNOWN | `work/wayfinder-maps/invariant-audit/assets/REPORT.md:19` | "`evaluate_triggers` iterates `HashMap::values()` … The order is random per map instance." The no-cooldown half: `scan2-domain.md:16` "(nothing for a repeat Trigger)". |
 | P16 | KNOWN | `work/wayfinder-maps/invariant-audit/assets/REPORT.md:22` | "Retrigger trusts the event record and skips the fired mark. Delete the event Narration, then Retrigger: the same event is written again." |
 | P17 | KNOWN | `work/wayfinder-maps/invariant-audit/assets/REPORT.md:28` | "BUILD-TIME only. The Trigger never fires, and a DEBUG line is the only sign." |
 | P18 | PARTLY | `work/wayfinder-maps/invariant-audit/assets/llm.md:30` | "the visual sidebar loses the real Room image (`image_path` is `None`)". Missing: the missing name and the raw id in the story-log header. |
-| P19 | KNOWN | `work/wayfinder-maps/state-machines-next/assets/scout-2-application.md:24` | "An edited text leaves the old failure line and the old offered set." |
+| P19 | KNOWN | `work/_closed/state-machines-next/assets/scout-2-application.md:24` | "An edited text leaves the old failure line and the old offered set." |
 | P20 | KNOWN | `work/wayfinder-maps/invariant-audit/assets/REPORT.md:25` | "`save_config` refuses only an Autoplay holder … A mode, posture or preset change during a plain Job is accepted." |
 | P21 | PARTLY | `work/_closed/turn-state-model/assets/clean-design-glm.md:362` | "the Opening Narration holds the World's opening text and no LLM call produces it … cannot be retried". Missing: the observed replacement and the Trigger fire. |
 | P22 | KNOWN | `work/wayfinder-maps/weekly-retro-2026-11-04/assets/README.md:40` | "**An event Narration sends the Narration before it twice**: once as the last history entry, once as "Previous narration"" |
@@ -50,11 +50,11 @@ Counts: DECIDED 3, KNOWN 24, PARTLY 21, NEW 11.
 | L3 | KNOWN | `work/_closed/prompt-flexibility/map.md:46` | "The agent calls still fix the posture placeholders to third and past" |
 | L4 | KNOWN | `work/wayfinder-maps/invariant-audit/issues/02-grilling-runtime-world-validation.md:13` | "**Scenario Characters that do not exist (world-03).** Only `validate_data.py` checks them, at build time." |
 | L5 | PARTLY | `work/_closed/code-concepts/assets/research-09-docs.md:175` | "Which one wins when schema, type and database row differ". Missing: the named defects (character `id`, exit keys, posture fields). |
-| L6 | KNOWN | `work/wayfinder-maps/invariant-audit/assets/REPORT.md:22` | story-06. The three homes: `work/wayfinder-maps/state-machines-next/assets/scan2-domain.md:11` names `event_record`, `trigger_fired` and `MessageKind::EventNarration` as state variables. |
+| L6 | KNOWN | `work/wayfinder-maps/invariant-audit/assets/REPORT.md:22` | story-06. The three homes: `work/_closed/state-machines-next/assets/scan2-domain.md:11` names `event_record`, `trigger_fired` and `MessageKind::EventNarration` as state variables. |
 | L7 | NEW | — | Three choices: "maker", "Maker::", "the maker". The doc line is `docs/diataxis/reference/game_flow.md:28`; no record says it has no reader. |
 | L8 | PARTLY | `work/_closed/code-concepts/assets/research-09-docs.md:148` | "The room name of a Message is derived from the Swipe state when it is read … Which derived values does the system store?" Missing: the rename of past entries. |
 | L9 | NEW | — | Three choices: "data-status", "shared constant", "statusShows". `scout-4-driving.md:3` lists the values; no record names the missing shared constant. |
-| L10 | PARTLY | `work/wayfinder-maps/state-machines-next/assets/04-dispositions.md:91` | "`seed_settings` checks Connection slots only (`load.rs:69`), not preset ids". Missing: the four places that hold a default id. |
+| L10 | PARTLY | `work/_closed/state-machines-next/assets/04-dispositions.md:91` | "`seed_settings` checks Connection slots only (`load.rs:69`), not preset ids". Missing: the four places that hold a default id. |
 | L11 | PARTLY | `work/_closed/code-concepts/assets/research-02-domain.md:57` | "`NarratorMode` … give a strict `FromStr` … and also a `parse_or_default` that logs and falls back". Missing: a new variant that compiles and is refused at run time. |
 | L12 | PARTLY | `work/_closed/code-concepts/assets/research-05-driving-adapters.md:46` | "`http/action/handlers/actions.rs:87-93,104-108` (text-check fault → send the command)". Missing: that only one route runs the check. |
 | L13 | NEW | — | Three choices: "busy refusal", "action/check", "before every other check". `game_flow.md:52` lists only edit, delete and swipe switch. |

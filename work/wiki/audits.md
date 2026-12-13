@@ -150,7 +150,7 @@ On 2026-12-06, 19 grilling tickets in audit maps waited for the owner, and none 
 | Comment audit | [07 comment-fixer detection](../wayfinder-maps/comment-audit/issues/07-grill-comment-fixer-detection.md) | yes |
 | Comment audit | [04 each compatibility path](../wayfinder-maps/comment-audit/issues/04-grill-decide-each-compatibility-path.md) | no, after research ticket 03 |
 | Comment audit | [05 enum variant doc guardrail](../wayfinder-maps/comment-audit/issues/05-grill-enum-variant-doc-guardrail.md), [06 module summary](../wayfinder-maps/comment-audit/issues/06-grill-what-a-module-summary-says.md) | no, after 02 |
-| State-machine sweep | [06 behaviour and costly dispositions](../wayfinder-maps/state-machines-next/issues/06-grilling-decide-the-behaviour-and-review-the-dispositions.md), with about 10 open questions | yes |
+| State-machine sweep | [06 behaviour and costly dispositions](../_closed/state-machines-next/issues/06-grilling-decide-the-behaviour-and-review-the-dispositions.md), with about 10 open questions | yes |
 | Metacognitive audit | [07 confirm the rule](../_closed/metacognitive-audit/issues/07-confirm-vulnerability-and-derive-rule.md) | yes |
 | Character and Persona editor | [01 stored shape of the Swipe state](../wayfinder-maps/character-and-persona-editor/issues/01-grilling-stored-shape-of-the-swipe-state.md), with uncomplect U20 | yes |
 | Weekly retro 2026-11-04 | [05 product fault routes](../wayfinder-maps/weekly-retro-2026-11-04/issues/05-grilling-product-fault-routes.md), with uncomplect U4, U8, and U10 | yes |
@@ -195,8 +195,8 @@ Each entry has the same fields: When, Question, Method, Found, Outcome, On 2026-
 
 - **When.** The owner asked for both scans. Scan 1 and the charting were on 2026-11-08, at `8b23151c`. The second scan was on 2026-11-09, at `8eb0b057`. No record names a session.
 - **Question.** Which implicit state machines does the code have, and which disposition does each one get?
-- **Method.** Five read-only scouts, one per area, worked from one brief ([`scan-brief.md`](../wayfinder-maps/state-machines-next/assets/scan-brief.md)). The lead session read the code behind the main claims. Then five scouts from another model family scanned again, with the same brief and no access to the first results ([`02-second-scan.md`](../wayfinder-maps/state-machines-next/assets/02-second-scan.md)).
-- **Found.** The catalogue had 54 rows at charting, with ids A1 to G15, and 42 rows were in scope ([`catalogue.md`](../wayfinder-maps/state-machines-next/assets/catalogue.md)). The second scan added row B12, so the file has 55 rows. Defects among the rows:
+- **Method.** Five read-only scouts, one per area, worked from one brief ([`scan-brief.md`](../_closed/state-machines-next/assets/scan-brief.md)). The lead session read the code behind the main claims. Then five scouts from another model family scanned again, with the same brief and no access to the first results ([`02-second-scan.md`](../_closed/state-machines-next/assets/02-second-scan.md)).
+- **Found.** The catalogue had 54 rows at charting, with ids A1 to G15, and 42 rows were in scope ([`catalogue.md`](../_closed/state-machines-next/assets/catalogue.md)). The second scan added row B12, so the file has 55 rows. Defects among the rows:
   - B9. Two added Rooms in one second share an id.
   - C4. A prompt that still overflows asks for a 1-token answer.
   - B3. The Trigger that fires follows `HashMap` order.
@@ -204,7 +204,7 @@ Each entry has the same fields: When, Question, Method, Found, Outcome, On 2026-
   - G1. One `sendPending` flag serves every sender.
   - B1 and B12. Two reads in two steps race with a write.
 - **Outcome.** On 2026-11-09 the owner decided a rule with five dispositions. They are leave it, make it explicit in the code, a model-based test, a TLA+ model with a verify skill, and a diagram. A disposition other than "leave it" needs a code path that someone read, not an inferred one. The sweep filed 14 one-off issues. Commit `5202a557` (2026-11-29) closed issues 07, 12, 13, and 14.
-- **On 2026-12-06.** The [map](../wayfinder-maps/state-machines-next/map.md) was open. Tickets 01 to 05 were resolved. Ticket 06, the owner's behaviour questions, was open, and every disposition that costs work waits on it. 10 of the 14 issues were pending.
+- **On 2026-12-06.** The [map](../_closed/state-machines-next/map.md) was open. Tickets 01 to 05 were resolved. Ticket 06, the owner's behaviour questions, was open, and every disposition that costs work waits on it. 10 of the 14 issues were pending.
 - **Links.** [Effort: state charts and state machines](efforts/state-charts.md) tells the wider story. Sections 2.1, 2.2, 2.3, 2.8, and 2.14.
 
 #### Invariant audit

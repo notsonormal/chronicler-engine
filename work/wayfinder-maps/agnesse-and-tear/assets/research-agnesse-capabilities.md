@@ -194,7 +194,7 @@ No row recommends adopting AgNesse itself. Five small takes (R4's mechanism, R14
 3. Is a clock port in `src/application/ports/` worth 17 call-site edits, for deterministic time in tests? (R14)
 4. Should `LlmConnection` mask its key in `Debug`? That is a test-output leak today. (R17)
 5. Do you want a "run only the failures" and a "run the tests that cite this spec" step in `build.py`? (R22, R27)
-6. Should the discovery result of R15/R16 (a sequence with threads found a seat race in 172 ms) go to [the next state machines](../../state-machines-next/map.md) as evidence for D1, rather than to this map?
+6. Should the discovery result of R15/R16 (a sequence with threads found a seat race in 172 ms) go to [the next state machines](../../../_closed/state-machines-next/map.md) as evidence for D1, rather than to this map?
 7. Of the five small takes, which, if any, become tickets on this map?
 
 ## Answer

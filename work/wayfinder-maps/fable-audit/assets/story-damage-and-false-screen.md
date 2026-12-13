@@ -72,7 +72,7 @@ What held (section 5): the busy gate on every story route, the escape of story t
 - Cheap: at boot, look at the last Message of each Game. A story that ends on an Input with no Narration gets a failure line ("The server stopped before the Narration was written. Send again to continue.").
 - Complete: a Job writes a "running" mark in the Game row when it starts and clears it when it ends. A mark found at boot becomes the failure line, and a Narration whose analysis did not run is marked so that the next Job runs it first.
 
-**Known or new.** Known as a code reading. `work/wayfinder-maps/state-machines-next/assets/03-dispositions.md:82` (N2) asks: "A restart during a Job leaves the Game idle with no failure line … Must the Game show a line that says the Job stopped?" `scout-3-driven-and-bootstrap.md:91` names the stale Swipe state. This report adds the run: both cases happen as the scans predict, and the next analysis does start from the stale state.
+**Known or new.** Known as a code reading. `work/_closed/state-machines-next/assets/03-dispositions.md:82` (N2) asks: "A restart during a Job leaves the Game idle with no failure line … Must the Game show a line that says the Job stopped?" `scout-3-driven-and-bootstrap.md:91` names the stale Swipe state. This report adds the run: both cases happen as the scans predict, and the next analysis does start from the stale state.
 
 ### 3. A Quantifier answer that the parser cannot read freezes the scene in silence
 
@@ -104,7 +104,7 @@ What held (section 5): the busy gate on every story route, the escape of story t
 
 - `docs/specs/actions.md`, scenario 2.5, specifies that an unparseable Quantifier answer still completes the Action with the Characters as they were.
 - `work/_closed/prompt-flexibility/issues/10-quantifier-options-layout.md:43` records your decision that the answer format stays preset text, and says of a changed format: "The state then stays as it was, and the banner shows". The banner does not show for this case. That is the gap between the decision and the code.
-- `work/wayfinder-maps/state-machines-next/assets/scan2-application.md:116` names it: "A Quantifier that always answers unparseable text shows as healthy."
+- `work/_closed/state-machines-next/assets/scan2-application.md:116` names it: "A Quantifier that always answers unparseable text shows as healthy."
 - The movement type and the name-for-id case are in `scout-2-application.md:60` and in `llm-01` of the invariant audit.
 
 ### 4. Three places report the health of a Game, and they disagree
@@ -122,7 +122,7 @@ What held (section 5): the busy gate on every story route, the escape of story t
 - Clear a role failure on the next success of that role, or drop the age rule and show the time of the failure in the banner.
 - Rename the badge ("Default for new Games"), and show in the Presets tab which preset the current Game uses.
 
-**Known or new.** The first two points are known as code readings: `work/wayfinder-maps/state-machines-next/assets/scout-2-application.md:25` ("the Options failure is not part of this status at all") and `scan2-driving.md:157` ("Health is lost by retention, not by a success"). This report adds the measured numbers. The wording of the "Active" badge is new.
+**Known or new.** The first two points are known as code readings: `work/_closed/state-machines-next/assets/scout-2-application.md:25` ("the Options failure is not part of this status at all") and `scan2-driving.md:157` ("Health is lost by retention, not by a success"). This report adds the measured numbers. The wording of the "Active" badge is new.
 
 ### 5. A repeating Trigger shuts out every other Trigger, and a one-shot Trigger fires again after a delete
 
@@ -271,7 +271,7 @@ Each question has my recommendation. None of them blocks the others.
 
 A scout searched `.scratch/`, `docs/specs/`, `docs/diataxis/`, `PRODUCT.md`, `README.md`, `ENVIRONMENT.md`, `CONTEXT.md` and `tests/STRATEGY.md` for each of my 26 candidates. I checked 14 of its quotes against the cited lines. 12 held. One was in a neighbouring file (`scout-2-application.md:25`, not `scan2-driven.md:25`). One named the mechanism and not the fault (the Trigger condition), and I changed that row to "partly". The full table is `leads/pass3-known-or-new.md`.
 
-**The result changes how to read this report.** 16 of the 26 causes are already in your records. Most of them are in the state-machine scans of 2026-11-09 (`work/wayfinder-maps/state-machines-next/assets/`) and in the invariant audit. Those records read the code. This report ran the same cases on a server, so it adds what the player sees and it confirms that the readings are right.
+**The result changes how to read this report.** 16 of the 26 causes are already in your records. Most of them are in the state-machine scans of 2026-11-09 (`work/_closed/state-machines-next/assets/`) and in the invariant audit. Those records read the code. This report ran the same cases on a server, so it adds what the player sees and it confirms that the readings are right.
 
 | Finding | Cause in your records | What this report adds |
 |---|---|---|

@@ -27,7 +27,7 @@
 
 Ideas: W-1, W-2, W-6, W-9, W-75.
 
-- [Scan the code again with another model family, and compare with the catalogue](../../state-machines-next/issues/02-research-scan-again-with-another-model-family.md) — resolved — **Same idea** (W-75): a second model family scans the same code, and the two catalogues are compared.
+- [Scan the code again with another model family, and compare with the catalogue](../../../_closed/state-machines-next/issues/02-research-scan-again-with-another-model-family.md) — resolved — **Same idea** (W-75): a second model family scans the same code, and the two catalogues are compared.
 - [Outside check: run the six-theme audit again](../../invariant-audit/issues/16-research-outside-check.md) — open — **Same idea** (W-1): a fresh run of the audit is the confirmation of the first run's findings.
 - [Run the audit again with fresh agents](../../uncomplect-audit/issues/14-research-outside-check.md) — open — **Same idea** (W-1).
 - [Research: outside check, a second reader](../../conceptual-integrity/issues/08-research-second-reader.md) — open — **Same idea** (W-1): a second reader checks an asset that a first reader wrote.
@@ -137,7 +137,7 @@ Ideas: V-20, V-32, V-36, V-43.
 
 - [Fable audit decisions, D1 to D31](../../fable-audit/decisions.md:13) — decided — **Part of it** (V-20): a ledger of 31 owner answers, each with the alternative that was not taken and the tickets it produced. Nothing in it makes the owner clear a rule before a check passes.
 - [Dispositions of the weekly retro](../../weekly-retro-2026-11-04/assets/dispositions.md:3) — open — **Part of it** (V-20): "Each grilling ticket fills the `Decision` column of its rows."
-- [Decide the rule that chooses a disposition, and a limit on TLA+ models](../../state-machines-next/issues/01-grilling-decide-the-disposition-rule.md) — resolved — **Related problem** (V-32): a rule the owner approved is then applied by ticket, and the record keeps the reading the owner approved.
+- [Decide the rule that chooses a disposition, and a limit on TLA+ models](../../../_closed/state-machines-next/issues/01-grilling-decide-the-disposition-rule.md) — resolved — **Related problem** (V-32): a rule the owner approved is then applied by ticket, and the record keeps the reading the owner approved.
 - [Statechart models map](../../../_closed/statechart-models/map.md) — closed — **Related problem** (V-43): the map records what a green `verify-gate` check does and does not cover (coverage by function, a hash over the covered functions), which is the material of a "what a green check means" table.
 
 ## 14. Gate model checks
@@ -145,7 +145,7 @@ Ideas: V-20, V-32, V-36, V-43.
 Ideas: V-21, V-22, V-23, V-24, V-34, V-46.
 
 - [Statechart models map](../../../_closed/statechart-models/map.md) — closed — **Same idea** (V-21, V-22, V-23): `VerifyGate.tla` with 15 spec-quoted rules, 24 mutants, coverage by function, and a warning in the gate when a covered function changes.
-- [State machines next map](../../state-machines-next/map.md) — open — **Same idea** (V-46): the map lists 53 machines and asks which one earns a model, a model test, a diagram or nothing (`map.md:12`).
+- [State machines next map](../../../_closed/state-machines-next/map.md) — open — **Same idea** (V-46): the map lists 53 machines and asks which one earns a model, a model test, a diagram or nothing (`map.md:12`).
 - [The first TLC run of `/statechart` has no bound](../../retro-issue-bucket/issues/107-statechart-first-run-has-no-bound.md) — open — **Related problem** (V-34): the search has no bound, which is the state-explosion question.
 - [The gate-model hash changes when only a comment changes](../../retro-issue-bucket/issues/127-gate-hash-changes-on-a-comment.md) — open — **Related problem** (V-24): keeping the model and the code in step is the record's subject.
 
@@ -284,7 +284,7 @@ Ideas: W-70 to W-74, W-76, W-77, W-89, W-90, W-91.
 - [Every writing and reviewing role runs on the Anthropic plan and stalls at its 5-hour limit](../../retro-issue-bucket/issues/122-anthropic-only-roles-stall-at-usage-limit.md) — open — **Same idea** (W-70): which model or plan each role runs on is the record's subject.
 - [R2 of the weekly retro, the cost of a review](../../weekly-retro-2026-11-04/assets/dispositions.md:44) — open — **Same idea** (W-72): "A reviewer session costs $1.68 on average... The most expensive efforts of the week cost $20 to $104."
 - [Long-term memory map run: a subagent cannot start subagents](../../../wiki/long-term-memory-map-run.md:15) — decided — **Related problem** (W-76): the depth of delegation, and who runs the reviews.
-- [Scan the code again with another model family](../../state-machines-next/issues/02-research-scan-again-with-another-model-family.md) — resolved — **Part of it** (W-75).
+- [Scan the code again with another model family](../../../_closed/state-machines-next/issues/02-research-scan-again-with-another-model-family.md) — resolved — **Part of it** (W-75).
 - [Parallel ticket runs without commits](../../../issues/pending/22-parallel-ticket-runs-without-commits.md) — open — **Part of it** (W-89, W-90): parallel agents in worktrees, and the queue on the build slot.
 - [The delegate tool is missing, so the subagent steps of the after-plan skills cannot run](../../retro-issue-bucket/issues/93-delegate-tool-missing-from-the-session.md) — open — **Related problem** (W-73): a delegated run that silently does not happen.
 
@@ -295,7 +295,7 @@ Ideas: W-28, W-29, W-78 to W-81, W-83, W-84, V-50, V-89.
 - [Write the build plan for the engine changes](../../../_closed/prompt-flexibility/issues/09-build-plan.md) — resolved — **Same idea** (W-28): the design is written before the engine tickets are cut.
 - [Write the build plan of the response](../../../_closed/rust-rebuild-build/issues/27-write-the-build-plan-of-the-response.md) — closed — **Same idea** (W-78, W-80): the plan is checked by a reviewer subagent before the work starts (`:37`).
 - [Build the scene entries](../../../_closed/long-term-memory-and-state/issues/17-build-scene-entries.md) — resolved — **Same idea** (W-79): "Write a short plan under `~/.local/share/chronicler-evidence/long-term-memory-and-state/ltm17/plan.md`... If a decision above does not fit the code, stop and report it before you build" (`:31`).
-- [State machines next map](../../state-machines-next/map.md) — open — **Same idea** (W-84): "Plan, don't do. The tickets make decisions. The work goes to `work/issues/pending/`" (`map.md:14`).
+- [State machines next map](../../../_closed/state-machines-next/map.md) — open — **Same idea** (W-84): "Plan, don't do. The tickets make decisions. The work goes to `work/issues/pending/`" (`map.md:14`).
 - [Decide the direction of the Game tab](../../dashboard-design/issues/03-choose-the-direction.md) — open — **Same idea** (W-81): options are scored before one is chosen and built.
 - **No match found** for V-50 ("ask who it is for"). Search terms: "who it is for", "the reader", "audience".
 

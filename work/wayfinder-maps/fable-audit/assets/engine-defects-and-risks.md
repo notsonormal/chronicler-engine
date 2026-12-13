@@ -128,7 +128,7 @@ And the dashboard cannot change most of them:
 
 So after the first start, an edit to a Character file, a Persona file, a World file or a shipped prompt preset changes nothing. The only way to load it is to delete the database. That also deletes every Game, every edited prompt preset and every stored key.
 
-Your records hold the fact, but not as a gap: "after the first boot the database wins for every kind, and an edit of a file in `data/` never reaches a stored World, Character or Persona" (`work/wayfinder-maps/state-machines-next/assets/catalogue.md`, E3).
+Your records hold the fact, but not as a gap: "after the first boot the database wins for every kind, and an edit of a file in `data/` never reaches a stored World, Character or Persona" (`work/_closed/state-machines-next/assets/catalogue.md`, E3).
 
 The owner decided on 2026-11-03 that "authors edit the data files, as today" and that a card form in the dashboard is out of scope (`work/_closed/long-term-memory-and-state/map.md`, *Out of scope*). That decision needs this path to work, and it does not. `ENVIRONMENT.md` line 95 says that a World edit in `data/` "does not reach a target dir with a gate copy until the next full gate". It does not reach an existing database after the gate either.
 

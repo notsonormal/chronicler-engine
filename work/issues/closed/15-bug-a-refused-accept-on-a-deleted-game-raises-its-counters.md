@@ -1,6 +1,6 @@
 # A refused accept on a removed Game makes its change counters again
 
-Source: ticket 03 of the state-machine map, the apply ticket of the server Game state ([dispositions](../../wayfinder-maps/state-machines-next/assets/03-dispositions.md), row B11; scan 2 "to check" item of B11)
+Source: ticket 03 of the state-machine map, the apply ticket of the server Game state ([dispositions](../../_closed/state-machines-next/assets/03-dispositions.md), row B11; scan 2 "to check" item of B11)
 
 ## The defect
 

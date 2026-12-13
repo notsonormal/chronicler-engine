@@ -1,6 +1,6 @@
 # A preview send names the Game of the screen when the Action input was emptied
 
-Source: ticket 02 of the state-machine map, the second scan (scan 2, 2026-11-09): `scan2-frontend.md`, *Action area*, fourth risk ([catalogue](../../wayfinder-maps/state-machines-next/assets/catalogue.md), row G5)
+Source: ticket 02 of the state-machine map, the second scan (scan 2, 2026-11-09): `scan2-frontend.md`, *Action area*, fourth risk ([catalogue](../../_closed/state-machines-next/assets/catalogue.md), row G5)
 
 ## The defect
 

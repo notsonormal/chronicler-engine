@@ -1,6 +1,6 @@
 # A prompt that still overflows asks for a 1-token answer
 
-Source: the sweep of implicit state machines, 2026-11-08 ([catalogue](../../wayfinder-maps/state-machines-next/assets/catalogue.md), row C4)
+Source: the sweep of implicit state machines, 2026-11-08 ([catalogue](../../_closed/state-machines-next/assets/catalogue.md), row C4)
 
 ## The defect
 

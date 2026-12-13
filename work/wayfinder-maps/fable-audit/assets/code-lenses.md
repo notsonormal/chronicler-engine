@@ -108,5 +108,5 @@ This supports a rule that your retro audit already has: spend compute on verific
 
 - **The row marked "scout only".** One row in section 3.
 - **The scout rows that this report does not use.** The four lens files in `leads/` hold 77 rows. This report uses about 30 of them.
-- **The page scripts.** The lenses read the Rust source. `work/wayfinder-maps/state-machines-next/assets/05-dispositions.md` covers the page as state machines.
+- **The page scripts.** The lenses read the Rust source. `work/_closed/state-machines-next/assets/05-dispositions.md` covers the page as state machines.
 - **Storage under two writers.** The first audit covers transactions.

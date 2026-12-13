@@ -1,6 +1,6 @@
 # The World detail save and the World posture save can overwrite each other
 
-Source: ticket 04 of the state-machine map, D5 ([catalogue](../../wayfinder-maps/state-machines-next/assets/catalogue.md), row D5; [dispositions](../../wayfinder-maps/state-machines-next/assets/04-dispositions.md))
+Source: ticket 04 of the state-machine map, D5 ([catalogue](../../_closed/state-machines-next/assets/catalogue.md), row D5; [dispositions](../../_closed/state-machines-next/assets/04-dispositions.md))
 
 ## The defect
 

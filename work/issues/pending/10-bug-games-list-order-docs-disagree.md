@@ -1,6 +1,6 @@
 # Two texts say the Games list is ordered by the newest Message, but it is ordered by `updated_at`
 
-Source: ticket 02 of the state-machine map, the second scan (scan 2, 2026-11-09): `scan2-driven.md`, *"Newest Game" ordering: two definitions* ([catalogue](../../wayfinder-maps/state-machines-next/assets/catalogue.md), row E4)
+Source: ticket 02 of the state-machine map, the second scan (scan 2, 2026-11-09): `scan2-driven.md`, *"Newest Game" ordering: two definitions* ([catalogue](../../_closed/state-machines-next/assets/catalogue.md), row E4)
 
 ## The defect
 

@@ -121,7 +121,7 @@ Four candidate uses, cheapest first.
 
 ### C. The client-visible races B1 and B12 (or the HTTP surface in general)
 
-**Sketch.** B1 (the two-step status read, `work/wayfinder-maps/state-machines-next/map.md`) and B12 (the preset check outside the hold) are races a client can see. A Tear test would need a host over the **server**: boot the app, then `round` two requests with `parallel_round`. Tear would supply generation, shrinking and a replay token for the pair.
+**Sketch.** B1 (the two-step status read, `work/_closed/state-machines-next/map.md`) and B12 (the preset check outside the hold) are races a client can see. A Tear test would need a host over the **server**: boot the app, then `round` two requests with `parallel_round`. Tear would supply generation, shrinking and a replay token for the pair.
 
 **Cost (guessed).** A host binary that boots the axum app in process, plus one action per request shape. The LLM stays the in-process `ScriptedModel` (the port is already there), or Tear's `llm` stand-in if the test drives the binary over HTTP.
 
@@ -144,7 +144,7 @@ Overlap is information, not a decision. Each row names the work that already sta
 | Tear capability | Also in | Where |
 |---|---|---|
 | Model-based test of the gate's rules | the `verify-gate` skill: the TLA+ model, its configs, its mutants, its generated diagrams | `.agents/skills/verify-gate/` (`SKILL.md`, `model/VerifyGate.tla`, `coverage.toml`) |
-| "Model-based test" as a disposition for a machine | the disposition rule and the 13 + 15 + 15 machines it applied to | `work/wayfinder-maps/state-machines-next/map.md`, tickets 03, 04, 05 |
+| "Model-based test" as a disposition for a machine | the disposition rule and the 13 + 15 + 15 machines it applied to | `work/_closed/state-machines-next/map.md`, tickets 03, 04, 05 |
 | Generated action sequences, shrinking | `proptest` (dev-dependency) in 7 test files: `src/domain/model/trigger_tests.rs`, `src/domain/model/utils/game_rules_tests.rs`, `src/domain/model/history_cut_tests.rs`, `src/adapters/driven/storage/characters_tests.rs`, `src/adapters/driven/llm/transport/utils/response_tests.rs`, `src/application/prompting/builders/sections_tests.rs`, `src/application/prompting/assembler_tests.rs` | `rg -l proptest src tests` at `8d8edccd` |
 | A stand-in for the LLM at a boundary | the holdable fake LLM: `ScriptedModel` (an in-process port, one script entry per call) and the older `MockBackend` | `src/test_support/scripted_model.rs:96`, `src/adapters/driven/llm/providers/mock.rs:13`; used by `tests/http/races.rs` |
 | Races a client can see, on a held model answer | the tier-1 race tests with `ModelHold` and `tokio::sync::Barrier` | `tests/http/races.rs` |

@@ -1,6 +1,6 @@
 # A World seed file with a missing or bad map stops the seeding of the other Worlds and of all Personas
 
-Source: ticket 02 of the state-machine map, the second scan (scan 2, 2026-11-09): `scan2-driven.md`, *Seed files vs database* ([catalogue](../../wayfinder-maps/state-machines-next/assets/catalogue.md), row E3)
+Source: ticket 02 of the state-machine map, the second scan (scan 2, 2026-11-09): `scan2-driven.md`, *Seed files vs database* ([catalogue](../../_closed/state-machines-next/assets/catalogue.md), row E3)
 
 ## The defect
 

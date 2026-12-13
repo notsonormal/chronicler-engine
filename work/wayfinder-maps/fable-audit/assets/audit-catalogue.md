@@ -100,7 +100,7 @@ These audits ask the same question as the finished audit, in places that it did 
 
 ## 4. Group B: one lens over the whole code
 
-Each of these audits takes one question and applies it to the whole code. The questions come from the prompt collection `Drix10/awesome-prompts`. Two of its lenses are already used here and are not in this group: the implicit state machines (`work/wayfinder-maps/state-machines-next/`) and the invariants that are not enforced (`work/wayfinder-maps/invariant-audit/`).
+Each of these audits takes one question and applies it to the whole code. The questions come from the prompt collection `Drix10/awesome-prompts`. Two of its lenses are already used here and are not in this group: the implicit state machines (`work/_closed/state-machines-next/`) and the invariants that are not enforced (`work/wayfinder-maps/invariant-audit/`).
 
 ### B1. The screen shows something false
 

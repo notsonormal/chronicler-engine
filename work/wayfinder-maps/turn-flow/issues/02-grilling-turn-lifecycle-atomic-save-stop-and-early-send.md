@@ -20,7 +20,7 @@ What is the one lifecycle of a player turn, from Send to the saved Narration, an
 ## Context
 
 - Read [Research the generation facts and the cost of an early Send](01-research-generation-facts-and-early-send-cost.md) first: it gives the options and their cost.
-- Coordinate with [Decide the product behaviour, and review the dispositions that cost work](../../state-machines-next/issues/06-grilling-decide-the-behaviour-and-review-the-dispositions.md): B1 (the two-step status read), B2/N1 (the dock record), B12 (the config check outside the hold), G1 (the `sendPending` flag) and G5 (the action area). Its answers on those machines are inputs here; the work they graduate comes to this map.
+- Coordinate with [Decide the product behaviour, and review the dispositions that cost work](../../../_closed/state-machines-next/issues/06-grilling-decide-the-behaviour-and-review-the-dispositions.md): B1 (the two-step status read), B2/N1 (the dock record), B12 (the config check outside the hold), G1 (the `sendPending` flag) and G5 (the action area). Its answers on those machines are inputs here; the work they graduate comes to this map.
 - [Decide how a generation shows on the Game tab](../../dashboard-design/issues/06-show-a-generation.md) prototypes the look. This ticket decides the behaviour: the pending row, single-Job Stop and empty Send.
 - Every answer that changes the gate runs `/verify-gate`. Every answer that changes what a player sees needs a scenario in `docs/specs/` (`failure_display.md`, `swipe_new.md`, `dashboard.md`, `autoplay.md`) and goes into the build ticket.
 - Keep the pending-row rule of the map Notes: streaming must plug in later without a change of the turn flow.

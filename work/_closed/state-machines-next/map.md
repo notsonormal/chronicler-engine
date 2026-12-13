@@ -1,7 +1,7 @@
 # Map: the next state machines
 
 Labels: wayfinder:map
-Status: open
+Status: closed
 
 ## Destination
 
@@ -27,6 +27,7 @@ Each implicit state machine in scope has a decided disposition. The five disposi
 - **The rest of the server** ([04](issues/04-research-apply-the-rule-to-the-rest-of-the-server.md)). 13 machines: 9 "leave it", 4 "explicit in the code" (D2 text check, D3 mode preset registry, D4 Allowed Modes, E1 migration ladder). The four explicit forms are value constraints with no transition table, so they get no model-based test and no diagram. D3 and E1 depend on behaviour questions 9 and 5. Ten questions and four draft work tickets wait for ticket 06; bug 20 filed.
 - **The server Game state** ([03](issues/03-research-apply-the-rule-to-the-server-game-state.md)). 15 machines: 9 "leave it". TLA+ extension of `verify-gate` for two races a client can see (B1 the two-step status read, B12 the preset check outside the hold). Model-based tests for B2 (the dock record) and B4 (the encounters and fire marks). Explicit in the code for B10 (Role health retention) and B11 (change counters, through bug 11). Ten questions and four draft work tickets wait for ticket 06; bugs 10 and 11 filed.
 - **The dashboard** ([05](issues/05-research-apply-the-rule-to-the-dashboard.md)). 15 machines (G1 to G15), none "leave it". Explicit in the code for G1 (the `sendPending` flag) and G4 (a hold never released after its node is detached). Fourteen model-based tests; eight TLA+ models, seven in a new `verify-screen` skill and G5 as a `verify-gate` extension; eight diagrams. Four questions wait for ticket 06, with the threshold for "place" and the home of the refresh TLA+ model; bugs 17 and 18 filed. Resolved 2026-11-09, status set 2026-12-05.
+- **[Decide the product behaviour, and review the dispositions that cost work](issues/06-grilling-decide-the-behaviour-and-review-the-dispositions.md)** (owner, 2026-12-12). Verification strategy rebuilt: gate races (B1, B12, G5) extend `verify-gate`; B2 and B4 get `proptest` sequence tests; browser state gets a pure G1 reducer, an XHR fix for G4 and targeted stub-tier Playwright scenarios, with no `verify-screen` and no diagrams from test tables. Most behaviour answers keep today; the changes are in one-off issues 83 to 86 and in [the turn-flow map](../../wayfinder-maps/turn-flow/map.md) (tickets 04 and 05).
 
 ## Not yet specified
 
