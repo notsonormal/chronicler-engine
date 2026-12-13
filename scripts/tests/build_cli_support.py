@@ -36,7 +36,6 @@ def gate_args(**overrides) -> SimpleNamespace:
         coverage=False,
         include_llm=False,
         test_timings=False,
-        release=False,
         fail_fast=None,
     )
     defaults.update(overrides)

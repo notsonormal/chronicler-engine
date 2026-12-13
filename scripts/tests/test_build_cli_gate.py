@@ -29,7 +29,7 @@ def labels(plan):
 
 class GatePlanTests(unittest.TestCase):
     def plan(self, **overrides):
-        return build._plan_gate_steps(gate_args(**overrides))
+        return build._plan(gate_args(**overrides))
 
     def by_label(self, **overrides):
         return {step.label: step for step in self.plan(**overrides)}
@@ -40,7 +40,7 @@ class GatePlanTests(unittest.TestCase):
         self.assertEqual(
             labels(plan)[:3],
             [
-                "Installing git hooks...",
+                "Linking the worktrees folder...",
                 "Removing safe worktrees and pruning stale target dirs...",
                 "Formatting...",
             ],
@@ -51,7 +51,7 @@ class GatePlanTests(unittest.TestCase):
         self.assertEqual(
             report_only,
             [
-                "Installing git hooks...",
+                "Linking the worktrees folder...",
                 "Removing safe worktrees and pruning stale target dirs...",
             ],
         )
@@ -79,7 +79,7 @@ class GatePlanTests(unittest.TestCase):
     def test_no_fmt_prunes_fmt_only(self):
         plan = self.plan(no_fmt=True)
         self.assertNotIn("Formatting...", labels(plan))
-        self.assertIn("Installing git hooks...", labels(plan))
+        self.assertIn("Linking the worktrees folder...", labels(plan))
         self.assertEqual(len(plan), 18)
 
     def test_fmt_regenerates_the_generated_doc(self):
@@ -159,7 +159,7 @@ class GatePlanTests(unittest.TestCase):
         self.assertEqual(
             [s.output for s in self.plan() if s.label == "Formatting..."], [build.OUTPUT_RUSTFMT]
         )
-        check = build._step_plan(build.parse_args(["clippy"]))[0]
+        check = build._plan(build.parse_args(["clippy"]))[0]
         self.assertEqual(check.output, build.OUTPUT_RUSTFMT_CHECK)
 
     def test_llm_note_follows_the_first_tier_only_without_include_llm(self):
@@ -195,7 +195,7 @@ class RunPlanTests(unittest.TestCase):
         return completed, ctx.results, printed
 
     def test_every_step_advances_the_counter_once_with_the_plan_length_as_total(self):
-        plan = build._plan_gate_steps(gate_args())
+        plan = build._plan(gate_args())
         completed, results, printed = self.run_plan(plan)
         progress = [msg for msg in printed if re.match(r"^\[\d+/\d+\]", msg)]
         self.assertTrue(completed)
@@ -205,14 +205,14 @@ class RunPlanTests(unittest.TestCase):
         self.assertEqual(len(results), len(plan) - 1)
 
     def test_a_fatal_failure_stops_the_run(self):
-        plan = build._plan_gate_steps(gate_args())
+        plan = build._plan(gate_args())
         completed, results, _ = self.run_plan(plan, failing={"Running clippy...": 101})
         self.assertFalse(completed)
         self.assertEqual(results[-1].label, "Running clippy...")
         self.assertTrue(results[-1].fatal)
 
     def test_a_failing_test_tier_lets_the_gate_go_on(self):
-        plan = build._plan_gate_steps(gate_args())
+        plan = build._plan(gate_args())
         completed, results, _ = self.run_plan(
             plan, failing={"Running integration tests...": 100}
         )
@@ -221,7 +221,7 @@ class RunPlanTests(unittest.TestCase):
         self.assertEqual(build._exit_code(results), 1)
 
     def test_a_failing_guardrails_step_fails_the_gate_before_the_suite(self):
-        plan = build._plan_gate_steps(gate_args())
+        plan = build._plan(gate_args())
         completed, results, _ = self.run_plan(plan, failing={"Running guardrail tests...": 100})
         self.assertFalse(completed)
         self.assertNotIn("Running integration tests...", [r.label for r in results])

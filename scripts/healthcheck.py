@@ -1,23 +1,18 @@
-"""Chronicler Engine healthcheck dispatcher.
+"""Chronicler Engine duplicate-code check: runs jscpd and prints an LLM-consumable summary.
 
-Runs code-quality checks (duplicates detection, and future checks)
-and prints LLM-consumable summaries.
-
-The duplicates check prints production clones first, then the test clones.
+The check prints production clones first, then the test clones.
 It fails on a new production clone, or on a broken accept mark. The rule, the
 accept mark and the summary are described in
 docs/diataxis/reference/coding_standards/guardrails.md, section
 "Duplicate-Code Gate (Build-Time)". A jscpd run that cannot finish fails too.
 
 Usage:
-    python scripts/healthcheck.py                 # list available checks
-    python scripts/healthcheck.py duplicates      # changed files, gate against main
+    python scripts/healthcheck.py duplicates        # changed files, gate against main
     python scripts/healthcheck.py duplicates --all  # whole-repo listing, same gate
-    python scripts/healthcheck.py all            # run all checks
 
 Exit codes:
-    0  all checks ran and passed
-    1  a check failed (a new production clone, a broken accept mark, npx
+    0  the check ran and passed
+    1  the check failed (a new production clone, a broken accept mark, npx
        missing, parse error, etc.)
 
 Dependencies:
@@ -42,25 +37,9 @@ DEFAULT_REPORT = WORKSPACE_ROOT / "report" / "jscpd-report.json"
 # Pinned, so every machine runs the same jscpd version.
 JSCPD_VERSION = "5.4.2"
 JSCPD_TIMEOUT_SECONDS = 120
-
-
-@dataclass
-class CheckResult:
-    name: str
-    ok: bool
-    message: str
-    output_path: Path | None = None
-
-
-CHECKS: dict[str, Callable[[argparse.Namespace], CheckResult]] = {}
-
-
-def register(name: str):
-    def deco(fn):
-        CHECKS[name] = fn
-        return fn
-
-    return deco
+JSCPD_MIN_LINES = 3
+JSCPD_MIN_TOKENS = 30
+MAX_SNIPPET = 200
 
 
 def find_jscpd() -> tuple[str, list[str]] | None:
@@ -71,7 +50,7 @@ def find_jscpd() -> tuple[str, list[str]] | None:
     return None
 
 
-def run_jscpd(report_path: Path, min_lines: int = 3, min_tokens: int = 30) -> tuple[bool, str]:
+def run_jscpd(report_path: Path) -> tuple[bool, str]:
     """Returns (ok, message); the message names a failure's cause."""
     result = find_jscpd()
     if not result:
@@ -86,9 +65,9 @@ def run_jscpd(report_path: Path, min_lines: int = 3, min_tokens: int = 30) -> tu
         binary,
         *extra_args,
         "--min-lines",
-        str(min_lines),
+        str(JSCPD_MIN_LINES),
         "--min-tokens",
-        str(min_tokens),
+        str(JSCPD_MIN_TOKENS),
         "--format",
         "rust",
         "--ignore",
@@ -356,10 +335,10 @@ def accept_mark_problems(path: str, text: str) -> list[str]:
     return problems
 
 
-def _render_clone(clone: Clone, max_snippet: int) -> list[str]:
+def _render_clone(clone: Clone) -> list[str]:
     snippet = clone.fragment.strip()
-    if len(snippet) > max_snippet:
-        snippet = snippet[:max_snippet] + "  ... [truncated]"
+    if len(snippet) > MAX_SNIPPET:
+        snippet = snippet[:MAX_SNIPPET] + "  ... [truncated]"
     return [
         f"### {clone.lines}L  {clone.first}  <->  {clone.second}",
         "",
@@ -378,7 +357,7 @@ class GateSkipped:
     def header_lines(self) -> list[str]:
         return [f"- Gate: SKIPPED ({self.reason}, so no line counts as new)"]
 
-    def detail_lines(self, max_snippet: int) -> list[str]:
+    def detail_lines(self) -> list[str]:
         return []
 
     def failure_message(self) -> str:
@@ -414,12 +393,12 @@ class GateJudged:
             gate = f"- Gate: PASS (no new production clone of {NEW_CLONE_MIN_LINES}+ lines)"
         return [f"- Base: {self.base} (merge-base {self.merge_base[:10]})", gate]
 
-    def detail_lines(self, max_snippet: int) -> list[str]:
+    def detail_lines(self) -> list[str]:
         out: list[str] = []
         if self.new_production_clones:
             out += [f"## New production clones of {NEW_CLONE_MIN_LINES}+ lines (fail the gate)", ""]
             for clone in self.new_production_clones:
-                out += _render_clone(clone, max_snippet)
+                out += _render_clone(clone)
             out += [
                 "Remove the duplicate, or mark an intended one as accepted:",
                 f"`// {ACCEPT_MARK_START} <reason>` on the line before it,",
@@ -497,7 +476,7 @@ def review_duplicates(
     )
 
 
-def render_review(review: DuplicateReview, *, max_snippet: int = 200) -> str:
+def render_review(review: DuplicateReview) -> str:
     out = ["# Duplicate Summary", ""]
     if review.scope_files is None:
         out.append("- Scope: whole repository")
@@ -513,164 +492,87 @@ def render_review(review: DuplicateReview, *, max_snippet: int = 200) -> str:
         f"(showing at most {TEST_CLONE_LIMIT})"
     )
     out.append("")
-    out += review.verdict.detail_lines(max_snippet)
+    out += review.verdict.detail_lines()
 
     out += ["## Production clones", ""]
     if not review.production_clones:
         out += ["None.", ""]
     for clone in review.production_clones:
-        out += _render_clone(clone, max_snippet)
+        out += _render_clone(clone)
 
     shown = len(review.test_clones)
     out += [f"## Test clones ({shown} of {review.test_clones_in_scope})", ""]
     if not review.test_clones:
         out += ["None.", ""]
     for clone in review.test_clones:
-        out += _render_clone(clone, max_snippet)
+        out += _render_clone(clone)
     return "\n".join(out)
 
 
-@register("duplicates")
-def check_duplicates(args: argparse.Namespace) -> CheckResult:
+def check_duplicates(args: argparse.Namespace) -> str | None:
+    """Print the summary; return the failure message, or None when the check passes."""
     report_path = Path(args.report) if args.report else DEFAULT_REPORT
 
     if not args.skip_run:
-        ok, msg = run_jscpd(report_path, min_lines=args.jscpd_min_lines)
+        ok, msg = run_jscpd(report_path)
         if not ok:
-            return CheckResult("duplicates", False, msg)
-        if args.verbose:
-            print(msg, file=sys.stderr)
+            return msg
 
     if not report_path.exists():
-        return CheckResult(
-            "duplicates",
-            False,
-            f"Report not found at {report_path}. Run without --skip-run.",
-        )
+        return f"Report not found at {report_path}. Run without --skip-run."
 
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        return CheckResult(
-            "duplicates",
-            False,
-            f"Failed to parse jscpd JSON report: {e}",
-        )
+        return f"Failed to parse jscpd JSON report: {e}"
     review = review_duplicates(
         parse_clones(report),
         read_branch_changes(args.ref),
         all_files=args.all,
         min_lines=args.min_lines,
     )
-    text = render_review(review, max_snippet=args.max_snippet)
-
-    out_path = None
-    if args.out:
-        out_path = Path(args.out)
-        out_path.write_text(text, encoding="utf-8")
-        print(f"Wrote {len(text)} bytes to {out_path}", file=sys.stderr)
-    else:
-        print(text)
-
-    if review.verdict.failed:
-        return CheckResult(
-            "duplicates",
-            False,
-            review.verdict.failure_message(),
-            output_path=out_path,
-        )
-    return CheckResult(
-        "duplicates",
-        True,
-        f"{len(report.get('duplicates', []))} raw clones analyzed",
-        output_path=out_path,
-    )
+    print(render_review(review))
+    return review.verdict.failure_message() if review.verdict.failed else None
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
-    sub = p.add_subparsers(dest="check", metavar="CHECK")
-
-    dup = sub.add_parser(
-        "duplicates",
+    p.add_argument(
+        "check",
+        choices=["duplicates"],
         help="Run duplicate-code detection via jscpd and gate on new production clones",
     )
-    dup.add_argument("--report", type=str, default=None, help="Reuse existing jscpd JSON report")
-    dup.add_argument(
+    p.add_argument("--report", type=str, default=None, help="Reuse existing jscpd JSON report")
+    p.add_argument(
         "--skip-run",
         action="store_true",
         help="Skip running jscpd, use existing report",
     )
-    dup.add_argument(
+    p.add_argument(
         "--min-lines",
         type=int,
         default=LISTING_MIN_LINES,
         help="Min clone lines of the listing",
     )
-    dup.add_argument("--jscpd-min-lines", type=int, default=3, help="Min lines passed to jscpd")
-    dup.add_argument("--max-snippet", type=int, default=200)
-    dup.add_argument(
+    p.add_argument(
         "--all",
         action="store_true",
         help="List the whole repo instead of only changed files (the gate is unchanged)",
     )
-    dup.add_argument(
+    p.add_argument(
         "--ref",
         type=str,
         default=None,
         help="Base ref the changes are measured against (default: main, then origin/main)",
     )
-    dup.add_argument(
-        "--out",
-        type=str,
-        default=None,
-        help="Write summary to file instead of stdout",
-    )
-    dup.add_argument("--verbose", action="store_true")
-
-    all_p = sub.add_parser("all", help="Run all available checks")
-    all_p.add_argument("--verbose", action="store_true")
     return p
 
 
 def main() -> int:
-    parser = build_parser()
-    args = parser.parse_args()
-
-    if args.check is None:
-        print("Available checks:")
-        for name in CHECKS:
-            print(f"  {name}")
-        print("\nUsage: python scripts/healthcheck.py <check> [options]")
-        return 0
-
-    if args.check == "all":
-        results: list[CheckResult] = []
-        for name, fn in CHECKS.items():
-            print(f"== Running: {name} ==", file=sys.stderr)
-            sub_args = argparse.Namespace(verbose=args.verbose)
-            if name == "duplicates":
-                for k, v in vars(build_parser().parse_args(["duplicates"])).items():
-                    setattr(sub_args, k, v)
-            results.append(fn(sub_args))
-        print("\n== Summary ==", file=sys.stderr)
-        for r in results:
-            status = "OK" if r.ok else "FAIL"
-            print(f"  [{status}] {r.name}: {r.message}", file=sys.stderr)
-        return 0 if all(r.ok for r in results) else 1
-
-    fn = CHECKS.get(args.check)
-    if not fn:
-        print(f"Unknown check: {args.check}", file=sys.stderr)
-        print(f"Available: {', '.join(CHECKS.keys())}", file=sys.stderr)
+    failure = check_duplicates(build_parser().parse_args())
+    if failure:
+        print(f"[FAIL] duplicates: {failure}", file=sys.stderr)
         return 1
-
-    result = fn(args)
-    if not result.ok:
-        print(f"[FAIL] {result.name}: {result.message}", file=sys.stderr)
-        return 1
-    if args.verbose:
-        print(f"[OK] {result.name}: {result.message}", file=sys.stderr)
     return 0
 
 

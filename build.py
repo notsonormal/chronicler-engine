@@ -1,95 +1,45 @@
 """Full build, validate, and test for Chronicler Engine.
 
-Uses cargo-nextest for parallel test execution.
+``AGENTS.md`` says which step to run when; ``ENVIRONMENT.md`` explains the machine-wide slots,
+the checkout lock, target seeding and the test runs outside the build slot. Each script under
+``scripts/`` documents its own ``CHRONICLER_*`` switches.
 
-Two invocation modes:
+Invocation modes:
 
-- Full gate (default): ``python build.py`` runs fmt, validation, clippy,
-  guardrails, the full test suite, and packaging.
-- Gate without the browser tier: ``python build.py --no-browser``.
-- Step mode: ``python build.py <step>`` runs one registry step (e.g.
-  ``clippy``, ``fmt``, ``test-pattern <pattern>``) with a minimal prelude.
-  ``--fail-fast`` is accepted on either side of the step; all other top-level
-  flags are gate-only and rejected next to a step.
+- Full gate (default): ``python build.py`` removes the linked worktrees that are safe to lose,
+  then runs fmt, validation, clippy, guardrails and the test tiers (cargo-nextest).
+  ``--no-browser`` skips the browser tier, ``--coverage`` adds the coverage report, and the
+  other top-level flags are gate-only too.
+- Step mode: ``python build.py <step>`` runs one registry step (e.g. ``clippy``, ``fmt``,
+  ``test-pattern <pattern>``) with a minimal prelude. A gate-only flag next to a step is rejected.
+- ``python build.py run [-- <server flags>]`` builds the dev-profile binary under the build slot,
+  then replaces this process with it, so the server links in the ``build.py`` environment and a
+  switch between a step and the server costs no recompile. The port is checked before the build
+  and again just before the exec.
+- ``python build.py mutants start|status|stop`` runs mutation testing detached, in its own
+  worktree (``scripts/mutation.py``). It is never a gate step, and it writes no build log.
+- ``--cleanup`` deletes this checkout's cargo target dir and the machine-wide port-lock dir
+  ``<tmp>/chronicler_test_ports``. Do not run it while another checkout is testing.
 
-Test failure mode:
+Test failure mode: a step run stops at the first failing test, and the full gate runs every
+test, so one red gate names every failure. ``--fail-fast`` and ``--no-fail-fast`` override either
+default, on either side of the step name; the last one wins. ``--coverage`` refuses
+``--fail-fast``, because the coverage report needs every test.
 
-- A step run stops at the first failing test.
-- The full gate runs every test, so one red gate names every failure.
-- ``--fail-fast`` and ``--no-fail-fast`` override either default, before or
-  after the step name. The last one on the command line wins. ``--coverage``
-  refuses ``--fail-fast``, because the coverage report needs every test.
+Exit-code contract: a step run stops at its first failing step, and so does the full gate, except
+for the test tiers, which record their failure and let the gate go on. The exit code is that of
+the step that stopped the run, else 1 when a test tier failed, else 0. A report-only step warns
+and never fails the run.
 
-``python build.py mutants start|status|stop`` runs mutation testing detached, in its own
-worktree (``scripts/mutation.py``). It is never a gate step, and it writes no build log.
+Output: stdout carries the step labels, ``$ cmd`` echoes, failure signals, the Step Timing
+Summary and a ``Full build log:`` line naming ``logs/build_*.log``. Each completed run appends one
+line to ``logs/build_history.txt`` (``scripts/build_history.py``); each test tier's epilogue line
+compares its test count with that tier's newest record. A ``WARNING verify-<skill>: ...`` line
+flags a verify skill whose TLA+ model may be stale (``scripts/verify_coverage.py``); it never
+fails the build.
 
-``python build.py run [-- <server flags>]`` builds the binary and then replaces
-this process with it, so the dev server links in the ``build.py`` environment
-(lld linker, chosen target dir) and switching between a build step and the
-server costs no recompile. The build runs under the machine-wide build slot; the
-server runs without any lock. The port is checked before the build and again
-just before the exec. ``run`` is dev-profile only.
-
-Every step is a ``Step`` that returns a ``StepResult``. A step run stops at the
-first failing step. The full gate stops there too, except for the test tiers,
-which record their failure and let the gate go on. cargo runs with
-``--message-format json`` (nextest with ``--cargo-message-format json``), and
-nextest writes a JUnit report (``[profile.default.junit]`` in
-``.config/nextest.toml``). ``scripts/build_report.py`` reads both. Only
-nextest's ``Summary`` line and its ``LEAK``/``FLAKY`` lines are read as text,
-because the JUnit report has no count of ignored tests and does not mark a
-leaking test.
-
-Stdout carries the banner, step labels, ``$ cmd`` echoes, failure signals, the
-Step Timing Summary and the closing banner with the log path. Full output goes
-to ``logs/build_*.log``; each log's first line is a session stamp (see
-``_stamp_session_id``). Every completed run also appends one pipe-delimited
-line (timestamp, duration, exit code, args, tree, per-tier test counts) to the
-append-only journal ``logs/build_history.txt`` (``scripts/build_history.py``).
-Each test tier's epilogue line compares its test count with that tier's newest
-journal record. The last lines before the banner may carry a
-``WARNING verify-<skill>: ...`` line for each stale verify skill: a Rust
-function that the skill lists in its ``coverage.toml`` differs from its
-recorded hash, so its TLA+ model may be stale (``scripts/verify_coverage.py``).
-A second line warns when a page that the skill generated into
-``docs/diataxis/reference/diagrams/`` is older than its inputs.
-It never fails the build.
-
-Concurrent builds:
-
-Cargo compile steps queue on the machine-wide build slot (``scripts/machine_slot.py``), so builds
-from different checkouts run one at a time. A nextest step holds it for its build only, and runs the
-built test binaries after it lets the slot go (``scripts/nextest_reuse.py``). A test run that
-executes the browser binary then takes the machine-wide browser slot, so browser runs from
-different checkouts queue apart from the compiles. The step lists the run's tests to decide it. The
-coverage step (``cargo llvm-cov nextest``) holds the build slot for its whole run, and its browser
-half also takes the browser slot. A lock per checkout keeps the cargo steps of one checkout apart
-until each test run ends (``scripts/checkout_lock.py``). A cold target dir is seeded from a warm
-sibling (``scripts/target_seed.py``); cargo links with the toolchain's lld
-(``scripts/lld-linker.sh``). No lock covers ``cargo fmt``, the Python checks or
-``cargo llvm-cov report``. A step waits up to 30 minutes for each machine-wide slot, then runs
-anyway. It waits for the checkout lock as long as it takes.
-Each script's docstring lists its ``CHRONICLER_*`` switches. Each checkout builds into its own
-target dir in a shared root outside every checkout (``scripts/target_dir.py``); a second build that
-must not share a checkout's files runs in its own worktree. A probe server that needs its own
-database passes ``--db`` to the server: ``python build.py run -- --port 3001`` opens
-``db/chronicler_3001.db``.
-
-The full gate also removes linked worktrees that are safe to lose: clean, pushed, and with no
-live process inside (``scripts/remove_worktrees.py``). It also prunes the stale target dirs of
-the linked worktrees it keeps and of the checkouts that are gone. It warns and continues if
-either fails.
-
-``--cleanup`` deletes this checkout's whole cargo target dir (the next build is cold) and the
-machine-wide port-lock dir ``<tmp>/chronicler_test_ports`` that every checkout's tests share.
-Do not run it while another checkout is testing.
-
-A full gate takes about 6 minutes on a warm target dir (about 2-3 with ``--no-browser``), about
-15 on a cold unseeded one, plus any wait for the build lock. Use a tool timeout of at least 1200
-seconds. ``--coverage`` takes longer.
-
-The ``vale`` step needs Vale (the prose linter) on ``PATH``. It installs outside the repo, so a
-rebuilt container drops it. Install it with::
+Prerequisites: Rust 1.85 or later and ``cargo-nextest``. The ``vale`` step needs Vale on
+``PATH``. It installs outside the repo, so a rebuilt container drops it. Install it with::
 
     curl -sSL https://github.com/vale-cli/vale/releases/download/v3.25.1/vale_3.25.1_Linux_64-bit.tar.gz \
         | tar -xz -C ~/.local/bin vale
@@ -278,10 +228,13 @@ REGISTRY: dict[str, StepSpec] = {
     spec.name: spec
     for spec in [
         StepSpec(
-            "install-hooks",
-            "Installing git hooks...",
-            "python scripts/install_git_hooks.py",
-            help="Install or update git hooks; differing hooks are backed up first.",
+            "worktrees-link",
+            "Linking the worktrees folder...",
+            "python scripts/worktrees.py",
+            help=(
+                "Make the main checkout's `worktrees` link point at the folder of the linked"
+                " worktrees beside it; a linked worktree gets no link."
+            ),
         ),
         StepSpec(
             "remove-worktrees",
@@ -461,18 +414,6 @@ REGISTRY: dict[str, StepSpec] = {
     ]
 }
 
-_GATE_ONLY_FLAGS = (
-    "coverage",
-    "release",
-    "include_llm",
-    "llm_only",
-    "no_fmt",
-    "no_browser",
-    "cleanup",
-    "test_timings",
-)
-
-
 def _add_fail_mode_flags(parser, default=None):
     parser.add_argument(
         "--fail-fast",
@@ -500,64 +441,62 @@ def _add_fail_mode_flags(parser, default=None):
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Chronicler Engine build script")
-    parser.add_argument(
-        "--coverage",
-        action="store_true",
-        help="Run tests with coverage instrumentation (slower, useful for CI)",
-    )
-    parser.add_argument(
-        "--release",
-        action="store_true",
-        help="Build and package in release mode",
-    )
-    parser.add_argument(
-        "--include-llm",
-        action="store_true",
-        dest="include_llm",
-        help="Include slow LLM tests in the test suite",
-    )
-    parser.add_argument(
-        "--llm-only",
-        action="store_true",
-        dest="llm_only",
-        help=(
-            "Run only the slow LLM tests (skips formatting, clippy, guardrails, and other tests)"
+    gate = parser.add_argument_group("full-gate flags", "Rejected next to a step.")
+    gate_only = [
+        gate.add_argument(
+            "--coverage",
+            action="store_true",
+            help="Run tests with coverage instrumentation (slower, useful for CI)",
         ),
-    )
-    parser.add_argument(
-        "--no-fmt",
-        action="store_true",
-        dest="no_fmt",
-        help=(
-            "Skip cargo fmt, and check the generated doc"
-            " (http_routes.md) instead of regenerating it"
+        gate.add_argument(
+            "--include-llm",
+            action="store_true",
+            dest="include_llm",
+            help="Include slow LLM tests in the test suite",
         ),
-    )
-    parser.add_argument(
-        "--no-browser",
-        action="store_true",
-        dest="no_browser",
-        help=(
-            "Run the full gate without the browser (Playwright) tier"
+        gate.add_argument(
+            "--llm-only",
+            action="store_true",
+            dest="llm_only",
+            help=(
+                "Run only the slow LLM tests (skips formatting, clippy, guardrails, and other tests)"
+            ),
         ),
-    )
-    parser.add_argument(
-        "--cleanup",
-        action="store_true",
-        dest="cleanup",
-        help="Delete this checkout's target dir and the machine-wide test port-lock dir. "
-        "Do not run while another checkout is testing.",
-    )
-    parser.add_argument(
-        "--test-timings",
-        action="store_true",
-        dest="test_timings",
-        help=(
-            "Print a per-test timing report after the test step: the slowest tests"
-            " sorted by wall-clock duration, plus per-binary totals."
-            " Surfaces nextest's per-test durations without a separate command."
+        gate.add_argument(
+            "--no-fmt",
+            action="store_true",
+            dest="no_fmt",
+            help=(
+                "Skip cargo fmt, and check the generated doc"
+                " (http_routes.md) instead of regenerating it"
+            ),
         ),
-    )
+        gate.add_argument(
+            "--no-browser",
+            action="store_true",
+            dest="no_browser",
+            help=(
+                "Run the full gate without the browser (Playwright) tier"
+            ),
+        ),
+        gate.add_argument(
+            "--cleanup",
+            action="store_true",
+            dest="cleanup",
+            help="Delete this checkout's target dir and the machine-wide test port-lock dir. "
+            "Do not run while another checkout is testing.",
+        ),
+        gate.add_argument(
+            "--test-timings",
+            action="store_true",
+            dest="test_timings",
+            help=(
+                "Print a per-test timing report after the test step: the slowest tests"
+                " sorted by wall-clock duration, plus per-binary totals."
+                " Surfaces nextest's per-test durations without a separate command."
+            ),
+        ),
+    ]
     _add_fail_mode_flags(parser)
 
     sub = parser.add_subparsers(dest="command", metavar="<step>")
@@ -624,7 +563,7 @@ def parse_args(argv=None):
     mutants_parser.add_argument("mutants_args", nargs=argparse.REMAINDER)
 
     args = parser.parse_args(argv)
-    _reject_gate_flags_with_step(parser, args)
+    _reject_gate_flags_with_step(parser, args, gate_only)
     if args.coverage and args.no_browser:
         parser.error(
             "--no-browser cannot be combined with --coverage: coverage needs the browser tier"
@@ -637,14 +576,10 @@ def parse_args(argv=None):
     return args
 
 
-def _reject_gate_flags_with_step(parser, args):
+def _reject_gate_flags_with_step(parser, args, gate_only: list[argparse.Action]):
     if args.command is None:
         return
-    offenders = [
-        f"--{name.replace('_', '-')}"
-        for name in _GATE_ONLY_FLAGS
-        if getattr(args, name, False)
-    ]
+    offenders = [action.option_strings[0] for action in gate_only if getattr(args, action.dest)]
     if offenders:
         parser.error(
             f"{', '.join(offenders)} only apply to the full gate and cannot be"
@@ -659,10 +594,10 @@ def _stamp_session_id():
         log_status(f"Session-Id: {session_id}")
 
 
-def _target_paths(args) -> tuple[Path, Path]:
+def _target_paths() -> tuple[Path, Path]:
+    """Every build of ``build.py`` uses the dev profile."""
     cargo_target_dir = target_dir.checkout_target_dir(Path.cwd())
-    build_profile = "release" if args.release else "debug"
-    return cargo_target_dir, cargo_target_dir / build_profile
+    return cargo_target_dir, cargo_target_dir / "debug"
 
 
 def _lld_linker_env(host=None, cache_dir=None) -> dict:
@@ -840,7 +775,7 @@ def _prelude(args, results, nextest: bool = True) -> Ctx:
     check_rust_version()
     if nextest:
         require_nextest()
-    cargo_target_dir, _ = _target_paths(args)
+    cargo_target_dir, _ = _target_paths()
     log_status(f"Target directory: {cargo_target_dir}")
     _warn_if_target_locked(cargo_target_dir)
     return Ctx(args, _cargo_env_for(), results)
@@ -851,7 +786,7 @@ def _seed_cold_target(ctx: Ctx) -> None:
     if ctx.seeded:
         return
     ctx.seeded = True
-    cargo_target_dir, profile_dir = _target_paths(ctx.args)
+    cargo_target_dir, profile_dir = _target_paths()
     try:
         target_seed.seed_if_cold(Path.cwd(), cargo_target_dir.resolve(), profile_dir.name, both_print)
     except Exception as err:  # seeding is an optimisation and must never fail the build
@@ -859,7 +794,7 @@ def _seed_cold_target(ctx: Ctx) -> None:
 
 
 def _stamp_target(ctx: Ctx) -> None:
-    _, profile_dir = _target_paths(ctx.args)
+    _, profile_dir = _target_paths()
     try:
         target_seed.stamp(profile_dir.resolve(), target_seed.build_signature(Path.cwd()))
     except (OSError, subprocess.SubprocessError):
@@ -1043,7 +978,7 @@ def _checkout_lock(step: Step, ctx: Ctx):
     if not machine_slot.is_heavy(step.cmd):
         yield
         return
-    cargo_target_dir, _ = _target_paths(ctx.args)
+    cargo_target_dir, _ = _target_paths()
     with checkout_lock.hold(checkout_lock.lock_path(cargo_target_dir), step.label, both_print):
         yield
 
@@ -1151,9 +1086,12 @@ def _print_timing_report(report: build_report.JunitReport | None) -> None:
     both_print("---")
 
 
-def _spec_step(name: str, args, *, report_only: bool = False, cmd: str | None = None) -> Step:
+def _spec_step(
+    name: str, args, *, report_only: bool = False, cmd: str | None = None, **fields
+) -> Step:
+    """``fields`` override the other ``Step`` fields that the registry spec sets."""
     spec = REGISTRY[name]
-    return Step(
+    step = Step(
         spec.label,
         _with_fail_flag(cmd or spec.cmd, args),
         tier=spec.tier,
@@ -1162,6 +1100,7 @@ def _spec_step(name: str, args, *, report_only: bool = False, cmd: str | None = 
         check=not report_only,
         report_only=report_only,
     )
+    return step._replace(**fields)
 
 
 # The doc rewrites come first: the Python tests read the generated docs.
@@ -1196,62 +1135,62 @@ _LLM_SKIPPED_NOTE = (
 )
 
 
-class _Tier(NamedTuple):
-    name: str
-    cmd: str
-    tier: str | None
-    profile: str
-    browser_run_declared: bool = False
-
-
-def _test_steps(args) -> list[Step]:
+def _test_tier_step(name: str, args) -> Step:
     """A tier with coverage or the LLM tests runs a different test set than the fixed tier, so it records no size."""
+    suffix = " with coverage" if args.coverage else ""
+    timings = " and timings" if args.test_timings else ""
+    fields = dict(
+        label=f"Running {name} tests{suffix}{timings}...", check=False, timings=args.test_timings
+    )
     if args.coverage:
-        tiers = [
-            _Tier("integration", _coverage_cmd(_NON_BROWSER_FILTER), None, "default"),
-            _Tier("browser", _coverage_cmd(_BROWSER_FILTER), None, "default", browser_run_declared=True),
-        ]
-        suffix = " with coverage"
+        browser = name == "browser"
+        fields.update(tier=None, browser_run_declared=browser)
+        cmd = _coverage_cmd(_BROWSER_FILTER if browser else _NON_BROWSER_FILTER)
+    elif name == "integration" and args.include_llm:
+        fields.update(tier=None, profile="llm")
+        cmd = _INTEGRATION_CMD + _LLM_ARGS
     else:
-        integration = (
-            _Tier("integration", _INTEGRATION_CMD + _LLM_ARGS, None, "llm")
-            if args.include_llm
-            else _Tier("integration", _INTEGRATION_CMD, "integration", "default")
-        )
-        tiers = [integration, _Tier("browser", _BROWSER_CMD, "browser", "default")]
-        suffix = ""
-    tail = " and timings..." if args.test_timings else "..."
-    steps = [
-        Step(
-            f"Running {declared.name} tests{suffix}{tail}",
-            _with_fail_flag(declared.cmd, args),
-            tier=declared.tier,
-            profile=declared.profile,
-            check=False,
-            timings=args.test_timings,
-            browser_run_declared=declared.browser_run_declared,
-        )
-        for declared in tiers
-        if not (declared.name == "browser" and args.no_browser)
-    ]
-    if not args.coverage and not args.include_llm:
-        steps[0] = steps[0]._replace(after=_LLM_SKIPPED_NOTE)
-    return steps
+        cmd = None
+    if name == "integration" and not args.coverage and not args.include_llm:
+        fields["after"] = _LLM_SKIPPED_NOTE
+    return _spec_step(name, args, cmd=cmd, **fields)
 
 
-def _plan_gate_steps(args) -> list[Step]:
-    """The guardrails step runs before the full suite, so a guardrail failure fails the build at once."""
+def _plan(args) -> list[Step]:
+    """The steps of a run. A step run plans its one registry step; the gate's ``fmt`` step rewrites
+    files and the gate runs the guardrails itself, so only the narrow ``clippy`` step adds the
+    format check, the test file rules and the guardrails. The full gate runs its guardrails step
+    before the test tiers, so a guardrail failure fails the build at once."""
+    if args.command:
+        spec = REGISTRY[args.command]
+        command = _step_command(
+            spec,
+            getattr(args, "pattern", None),
+            _step_extra_args(spec, args),
+            getattr(args, "test_target", None),
+            getattr(args, "test_names", None),
+        )
+        step = _spec_step(spec.name, args, cmd=command)
+        if spec.name != "clippy":
+            return [step]
+        return [
+            Step(_FORMAT_CHECK_LABEL, _FORMAT_CHECK_CMD, output=OUTPUT_RUSTFMT_CHECK),
+            step,
+            _spec_step("test-structure", args),
+            _spec_step("guardrails", args),
+        ]
     plan = [
-        _spec_step("install-hooks", args, report_only=True),
+        _spec_step("worktrees-link", args, report_only=True),
         _spec_step("remove-worktrees", args, report_only=True),
     ]
     if not args.no_fmt:
         plan.append(_spec_step("fmt", args))
     plan += [_spec_step(_gate_step_name(name, args), args) for name in _GATE_CHECKS]
+    plan += [_spec_step("duplicates", args), _spec_step("guardrails", args)]
     plan += [
-        _spec_step("duplicates", args),
-        _spec_step("guardrails", args),
-        *_test_steps(args),
+        _test_tier_step(name, args)
+        for name in ("integration", "browser")
+        if not (name == "browser" and args.no_browser)
     ]
     if args.coverage:
         plan.append(
@@ -1291,34 +1230,13 @@ def run_gate(args, results):
         both_print("Skipping formatting; checking the generated doc (--no-fmt set).")
     if args.no_browser:
         both_print("Skipping the browser tier (--no-browser set).")
-    if _run_plan(_plan_gate_steps(args), ctx):
+    if _run_plan(_plan(args), ctx):
         _gate_tail()
-
-
-def _step_plan(args) -> list[Step]:
-    """The gate's ``fmt`` step rewrites files and the gate runs the guardrails itself, so only the narrow ``clippy`` step adds the format check, the test file rules and the guardrails."""
-    spec = REGISTRY[args.command]
-    command = _step_command(
-        spec,
-        getattr(args, "pattern", None),
-        _step_extra_args(spec, args),
-        getattr(args, "test_target", None),
-        getattr(args, "test_names", None),
-    )
-    step = _spec_step(spec.name, args, cmd=command)
-    if spec.name == "clippy":
-        return [
-            Step(_FORMAT_CHECK_LABEL, _FORMAT_CHECK_CMD, output=OUTPUT_RUSTFMT_CHECK),
-            step,
-            _spec_step("test-structure", args),
-            _spec_step("guardrails", args),
-        ]
-    return [step]
 
 
 def run_step(args, results):
     """Runs the steps of ``args`` with only the prelude, and none of the gate's cleanup."""
-    plan = _step_plan(args)
+    plan = _plan(args)
     ctx = _prelude(args, results, nextest=any(step.profile for step in plan))
     _run_plan(plan, ctx)
 
@@ -1446,7 +1364,7 @@ def run_server(args, results):
     _link_main_env(Path.cwd())
     spec = REGISTRY["run"]
     _run_plan([Step(spec.label, spec.cmd)], ctx)
-    _, profile_dir = _target_paths(args)
+    _, profile_dir = _target_paths()
     return [str(profile_dir / "chronicler_engine"), *server_flags]
 
 
@@ -1468,7 +1386,7 @@ def run_cleanup(args):
         log_status(f"Cleaning stale port locks from {lock_dir}...")
         shutil.rmtree(lock_dir)
 
-    cargo_target_dir, _ = _target_paths(args)
+    cargo_target_dir, _ = _target_paths()
     if cargo_target_dir.exists():
         log_status(f"Removing build directory: {cargo_target_dir}")
         shutil.rmtree(cargo_target_dir)
@@ -1491,11 +1409,10 @@ _LLM_BANNER = "\n".join(
 
 def run_llm_only(args, results):
     ctx = _prelude(args, results)
-    build_cmd = f"cargo build {'--release' if args.release else ''}".strip()
     llm_cmd = _with_fail_flag(f"{_NEXTEST_RUN}{_LLM_ARGS}", args) + " --test llm"
     _run_plan(
         [
-            Step("Building...", build_cmd),
+            Step("Building...", "cargo build"),
             Step("Running LLM tests only...", llm_cmd, profile="llm", before=_LLM_BANNER),
             Step("Done"),
         ],

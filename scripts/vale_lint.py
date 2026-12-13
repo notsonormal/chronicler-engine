@@ -5,7 +5,7 @@ Thin wrapper around `vale` (https://vale.sh) that:
   - Restricts scope to STANDARD docs (mirrors scripts/validate_docs.py) and the root docs
     in ROOT_DOCS
   - Skips TRANSIENT (old-docs/, external_applications/) and EXCLUDED paths
-  - Supports single-file, multi-file, --all, --json, and --fix modes
+  - Supports single-file, multi-file, --json, and --fix modes
 
 Vale itself is responsible for rule evaluation. This wrapper owns:
   - Scope (which files Vale sees)
@@ -17,7 +17,6 @@ Prerequisites:
 
 Usage:
     python scripts/vale_lint.py                          # all STANDARD docs + ROOT_DOCS
-    python scripts/vale_lint.py --all                    # explicit --all
     python scripts/vale_lint.py docs/system/action_pipeline.md
     python scripts/vale_lint.py docs/system/action_pipeline.md docs/system/llm_processing.md
     python scripts/vale_lint.py docs/system/            # whole directory
@@ -112,7 +111,6 @@ def collect_targets(paths: list[Path]) -> list[Path]:
 
     - File path  → kept if in scope
     - Directory  → rglob('*.md'), filtered by is_in_scope
-    - --all path → DOCS_ROOT rglob, filtered
     """
     files: set[Path] = set()
     for target in paths:
@@ -205,11 +203,6 @@ def main() -> int:
             "If omitted, lints all in-scope STANDARD docs (mirror of "
             "validate_docs.py) and the root docs in ROOT_DOCS."
         ),
-    )
-    parser.add_argument(
-        "--all",
-        action="store_true",
-        help="Lint all in-scope STANDARD docs (default when no paths given).",
     )
     parser.add_argument(
         "--json",

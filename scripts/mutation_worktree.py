@@ -25,7 +25,7 @@ import subprocess
 import time
 from pathlib import Path
 
-import install_git_hooks
+import worktrees
 import live_use
 import target_dir
 
@@ -52,11 +52,11 @@ def checkout_root(path: Path) -> Path:
 
 
 def worktree_path(caller: Path) -> Path:
-    return install_git_hooks.worktrees_home(caller) / WORKTREE_NAME
+    return worktrees.worktrees_home(caller) / WORKTREE_NAME
 
 
 def listing_worktree_path(caller: Path) -> Path:
-    return install_git_hooks.worktrees_home(caller) / LISTING_WORKTREE_NAME
+    return worktrees.worktrees_home(caller) / LISTING_WORKTREE_NAME
 
 
 def run_lock_path(worktree: Path) -> Path:
@@ -156,7 +156,7 @@ def reset_worktree(worktree: Path, commit: str) -> None:
 
 
 def prepare_worktree(caller: Path, worktree: Path, commit: str, lock_reason: str, echo=print) -> None:
-    main = install_git_hooks.main_checkout(caller)
+    main = worktrees.main_checkout(caller)
     if worktree.resolve() == main:
         raise MutationError(f"{worktree} is the main checkout")
     _kill_worktree_leftovers(worktree, echo)

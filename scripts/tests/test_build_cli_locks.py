@@ -49,7 +49,7 @@ def _held(lock: Path) -> bool:
 class StepLockTests(unittest.TestCase):
     def setUp(self):
         self.ctx = make_ctx(self)
-        cargo_target_dir, _ = build._target_paths(self.ctx.args)
+        cargo_target_dir, _ = build._target_paths()
         self.checkout_lock = build.checkout_lock.lock_path(cargo_target_dir)
         self.calls: list[tuple[str, bool, bool]] = []
         self.browser_calls: list[tuple[str, bool]] = []
