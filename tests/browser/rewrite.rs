@@ -1209,7 +1209,13 @@ async fn the_panel_says_the_message_is_gone(page: &playwright_rs::Page) {
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 48.32
 #[tokio::test]
-async fn test_after_a_delete_of_the_message_the_panel_says_the_message_is_gone() {
+async fn test_after_a_delete_a_reset_or_a_game_switch_the_panel_says_the_message_is_gone() {
+    assert_a_delete_of_the_message_says_it_is_gone().await;
+    assert_a_reset_says_the_message_is_gone().await;
+    assert_a_game_switch_says_the_message_is_gone().await;
+}
+
+async fn assert_a_delete_of_the_message_says_it_is_gone() {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,
@@ -1241,9 +1247,7 @@ async fn click_games_control_and_return(page: &playwright_rs::Page, selector: &s
     .await;
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.32
-#[tokio::test]
-async fn test_after_a_reset_the_panel_says_the_message_is_gone() {
+async fn assert_a_reset_says_the_message_is_gone() {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,
@@ -1261,9 +1265,7 @@ async fn test_after_a_reset_the_panel_says_the_message_is_gone() {
     .await;
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.32
-#[tokio::test]
-async fn test_after_a_game_switch_the_panel_says_the_message_is_gone() {
+async fn assert_a_game_switch_says_the_message_is_gone() {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,

@@ -199,7 +199,7 @@ async fn check_a_dialog_form_that_the_engine_refuses_reports_in_the_notice_and_s
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.73
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.99
 async fn check_an_invalid_answer_of_a_form_with_typed_input_reports_in_that_form(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -360,7 +360,7 @@ async fn check_a_notice_stays_until_the_next_request_a_failing_load_works_again_
     wait_until_hidden(&page, NOTICE, WAIT).await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.74
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.100
 async fn check_a_form_report_clears_when_its_form_sends_again(
     page: playwright_rs::Page,
     _stub: StubServer,

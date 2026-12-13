@@ -578,7 +578,7 @@ async fn check_a_confirm_with_no_answer_raises_the_banner_and_keeps_the_preview(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.40
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.98
 async fn check_a_failed_confirm_reports_in_the_notice_and_keeps_the_preview(
     page: playwright_rs::Page,
     _stub: StubServer,

@@ -73,7 +73,7 @@ When the client presses #stop-btn and opens the Games tab again
 Then no item carries a `.run-badge`
 ```
 
-#### Scenario 42.5: A story write that the busy Game refuses keeps the client's work and shows the busy message
+#### Scenario 42.5: A save that the busy Game refuses keeps the editor open with the client's text and shows the busy message
 
 ```gherkin
 Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
@@ -83,10 +83,22 @@ Then #notice shows a line that names the busy Game
 And the editor is still open and holds the typed text
 And the entry stays in edit (`data-editing`) and #story-log keeps `data-editing-entry` while the editor is open
 And the slot of the entry in edit holds no report
+```
+
+#### Scenario 42.12: A Previous swipe that the busy Game refuses shows the busy message and keeps the Swipe
+
+```gherkin
+Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
 
 When the client presses the Previous swipe control
 Then #notice shows a line that names the busy Game
 And the story log still shows the Swipe it showed
+```
+
+#### Scenario 42.13: A Delete that the busy Game refuses shows the busy message and keeps every entry
+
+```gherkin
+Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
 
 When the client presses the Delete control and confirms
 Then #notice shows a line that names the busy Game

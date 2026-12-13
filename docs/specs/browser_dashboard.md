@@ -355,7 +355,7 @@ And the page reloads
 Then the Worlds tab is the active tab and its panel is the visible one
 ```
 
-#### Scenario 16.40: A confirm that the engine fails or does not answer keeps the preview open
+#### Scenario 16.40: A confirm that the engine does not answer keeps the preview open
 
 ```gherkin
 Given the dashboard is loaded with text check enabled and the preview is open
@@ -364,7 +364,11 @@ When the client confirms the preview
 Then the banner reports the engine as unreachable
 And the preview stays open with the corrected text
 And the command input still holds the typed command
+```
 
+#### Scenario 16.98: A confirm that the server fails reports in the notice and keeps the preview open
+
+```gherkin
 Given the dashboard is loaded with text check enabled and the preview is open
 When the client confirms the preview and the server fails the Action
 Then #notice shows "The Action was not sent." with the server's text behind Details
@@ -734,7 +738,7 @@ The scenarios of each kind of control pin where it reports a refusal or a failur
 
 A failure with no lead and a refusal with both lines are pinned there too.
 
-#### Scenario 16.73: A refused dialog form reports in the notice, and an invalid answer of a form with typed input reports in that form
+#### Scenario 16.73: A refused dialog form reports in the notice and stays open with its draft
 
 ```gherkin
 Given the Game settings dialog of a Game is open with a typed name
@@ -742,7 +746,13 @@ When the client saves the form and the engine refuses it with 409
 Then #notice shows "The Game is busy, so the Game settings were not saved." with only the second line in Details
 And that is the only report on the page, and the banner is not raised
 And the dialog stays open with its draft, and its status line repeats the sentence
+```
 
+The Save of the Game settings answers 409 while an Autoplay run holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md`), so this scenario is the fallback for a run that starts while the dialog is open.
+
+#### Scenario 16.99: An invalid answer of a form with typed input reports in that form
+
+```gherkin
 Given the dashboard is loaded
 When the engine answers the Action input with 400
 Then #command-form's slot shows "The Action was not sent: <the engine's message>."
@@ -751,8 +761,6 @@ When the engine answers the Autoplay cycles with 400
 Then #autoplay-form's slot shows "The Autoplay run did not start: <the engine's message>."
 And #notice stays empty, and the typed cycles stay
 ```
-
-The Save of the Game settings answers 409 while an Autoplay run holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md`), so the first block is the fallback for a run that starts while the dialog is open.
 
 #### Scenario 16.74: A notice stays until the next request, until a failing screen load works again, or until Close
 
@@ -770,7 +778,11 @@ Then the notice clears
 Given a screen load fails and #notice shows its report
 When a later screen load works
 Then #notice is hidden
+```
 
+#### Scenario 16.100: A report in the slot of a form clears when that form sends again
+
+```gherkin
 Given an invalid answer shows in the slot of a form
 When the client sends that form again
 Then the slot is empty when the request starts
@@ -905,7 +917,7 @@ Then the request carries the header X-Chronicler-Game with the id of Game 2
 
 #### Scenario 16.87: A failed Job gives the Action back to the Action input
 
-The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 39.21).
+The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 39.21 of `docs/specs/dashboard.md`).
 
 ```gherkin
 Given an idle Game

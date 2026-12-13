@@ -162,7 +162,7 @@ async fn check_a_save_refused_for_a_held_game_keeps_the_editor_open(
     );
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.5
+// [docs/specs/browser_autoplay.md] SCENARIO: 42.12
 async fn check_a_swipe_switch_refused_for_a_held_game_shows_the_busy_message(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -204,7 +204,7 @@ async fn check_a_swipe_switch_refused_for_a_held_game_shows_the_busy_message(
     );
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.5
+// [docs/specs/browser_autoplay.md] SCENARIO: 42.13
 async fn check_a_delete_refused_for_a_held_game_shows_the_busy_message(
     page: playwright_rs::Page,
     stub: StubServer,
