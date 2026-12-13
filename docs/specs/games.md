@@ -408,6 +408,15 @@ And the Delete control of the second game asks "Delete this Game? This cannot be
 And the fragment holds no form that waits for a Save, no disclosure and no Narrator Mode, Perspective, Tense or preset select
 ```
 
+#### Scenario 20.78: A Game Display name with HTML-significant characters renders as escaped text
+
+```gherkin
+Given a seeded World and a saved Game whose Display name holds "<script>alert('xss')</script>"
+When the client GET /screen?parts=games
+Then the response body holds the Display name as escaped text, not markup
+And the response body contains no raw "<script>" tag
+```
+
 #### Scenario 20.37: The Game settings form of a Game shows its Display name, its World and Persona as text, and its Game settings
 
 ```gherkin

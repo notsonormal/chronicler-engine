@@ -4,6 +4,7 @@ use axum::http;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
+use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{TestAppBuilder, TestMap, empty_sqlite_storage};
@@ -111,6 +112,61 @@ async fn test_world_update_unknown_posture_value_falls_back_to_default_http() {
         stored.narrator_mode,
         NarratorMode::Novel,
         "an unknown value must fall back to the domain default"
+    );
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.25
+#[tokio::test]
+async fn test_a_world_update_keeps_the_stored_default_scenario_while_the_form_holds_it_http() {
+    let intro = StartingScenario {
+        id: "test_intro".to_string(),
+        name: "Intro".to_string(),
+        description: "The opening of the World.".to_string(),
+        starting_room_id: "start".to_string(),
+        text: "You arrive.".to_string(),
+        characters_present: vec![],
+    };
+    let world = WorldCard {
+        key: "scenario_world".to_string(),
+        name: "Scenario World".to_string(),
+        scenarios: vec![intro],
+        default_scenario_id: Some("test_intro".to_string()),
+        ..Default::default()
+    };
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    let map = TestMap::single_room("start");
+    storage
+        .seed_world(&world, &map)
+        .expect("seed the World with its default Scenario");
+
+    let kept = post_form(&app, "/worlds/scenario_world", &world_form_body(&world, &map)).await;
+    assert_answers_nothing(kept).await;
+    assert_eq!(
+        world_read(&state, "scenario_world")
+            .default_scenario_id
+            .as_deref(),
+        Some("test_intro"),
+        "the default Scenario pointer survives a form edit that still holds it"
+    );
+
+    let without_it = WorldCard {
+        scenarios: vec![],
+        ..world.clone()
+    };
+    let removed = post_form(
+        &app,
+        "/worlds/scenario_world",
+        &world_form_body(&without_it, &map),
+    )
+    .await;
+    assert_answers_nothing(removed).await;
+    assert_eq!(
+        world_read(&state, "scenario_world").default_scenario_id,
+        None,
+        "a default Scenario that the form no longer holds is cleared"
     );
 }
 
@@ -329,6 +385,35 @@ async fn test_world_edit_form_renders_posture_selects_http() {
     assert!(
         !html.contains("hx-target"),
         "the editor targets no element: its saves swap nothing: {html}"
+    );
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.24
+#[tokio::test]
+async fn test_the_new_world_form_answers_the_dialog_form_a_create_needs_http() {
+    let (app, _state) = TestAppBuilder::default_test().build_with_state();
+
+    let html = fetch_body(&app, "/fragment/worlds/new").await;
+
+    assert!(
+        html.contains("data-dialog-form") && html.contains(r#"<h2 id="edit-dialog-title">"#),
+        "the New World form is a dialog form with the title that names the dialog: {html}"
+    );
+    for field in [r#"name="key""#, r#"name="name""#] {
+        assert!(
+            html.contains(field),
+            "the New World form holds the {field} field: {html}"
+        );
+    }
+    for name in ["narrator_mode", "narrative_perspective", "narrative_tense"] {
+        assert!(
+            html.contains(&format!(r#"<select name="{name}""#)),
+            "the New World form renders the {name} select: {html}"
+        );
+    }
+    assert!(
+        !html.contains("player_key") && !html.contains("persona"),
+        "the New World form holds no Persona field: {html}"
     );
 }
 

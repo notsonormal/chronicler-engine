@@ -151,6 +151,39 @@ async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
     );
 }
 
+// [docs/specs/games.md] SCENARIO: 20.78
+#[tokio::test]
+async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_http() {
+    let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
+    let active = state
+        .game_catalogue
+        .active_game()
+        .expect("the active game must load")
+        .expect("the fixture seeds an active game");
+    chronicler_engine::test_support::seed_game_row(
+        &storage,
+        &chronicler_engine::test_support::test_new_game(
+            &active.world_name,
+            &active.world_key,
+            &active.persona_key,
+            &active.persona_name,
+            "<script>alert('xss')</script>",
+        ),
+    );
+
+    let app = build_router(state);
+    let html = fetch_part(&app, "games").await;
+
+    assert!(
+        !html.contains("<script>"),
+        "the Display name of a Game must not render as markup: {html}"
+    );
+    assert!(
+        html.contains("&#60;script&#62;") || html.contains("&lt;script&gt;"),
+        "the Display name of a Game renders as escaped text: {html}"
+    );
+}
+
 fn picker_preset(
     preset_type: PresetType,
     id: &str,
