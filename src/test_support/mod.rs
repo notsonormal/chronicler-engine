@@ -7,6 +7,7 @@ pub mod context;
 pub mod env_guard;
 pub mod fixtures;
 pub mod http;
+pub mod prompt_scene;
 pub mod quantifier;
 pub mod scripted_model;
 pub mod test_app_builder;
@@ -18,6 +19,7 @@ pub use context::{
 };
 pub use fixtures::*;
 pub use http::{assert_answers_nothing, body_text};
+pub use prompt_scene::{prompt_preset, TestPromptScene};
 pub use scripted_model::{analysis_report, ModelCall, ModelHold, ScriptedModel, STRAY_CALL_MARKER};
 pub use test_app_builder::TestAppBuilder;
 pub use test_data_builder::{TestData, TestDataBuilder};

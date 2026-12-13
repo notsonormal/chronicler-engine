@@ -30,7 +30,6 @@ impl Storage {
         })
     }
 
-    /// The `id` tie-break keeps the pages stable.
     pub fn list_saved_games_page(
         &self,
         active: Option<GameId>,
@@ -115,22 +114,16 @@ impl Storage {
             .ok_or_else(|| EngineError::GameNotFound(id))
     }
 
-    /// A Game without Messages falls back to `updated_at`, which `PointerHold::set` touches.
     pub fn newest_game_of_world(&self, world_key: &str) -> Result<Option<GameId>, EngineError> {
         self.with_backend_mut(StorageCall::NewestGameOfWorld, |backend| match backend {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let mut stmt = conn
                     .prepare(
-                        "SELECT g.id
-                         FROM games g
-                         LEFT JOIN (
-                             SELECT game_id, MAX(timestamp) AS last_message
-                             FROM messages
-                             GROUP BY game_id
-                         ) m ON g.id = m.game_id
-                         WHERE g.world_key = ?1
-                         ORDER BY COALESCE(m.last_message, g.updated_at) DESC, g.id DESC
+                        "SELECT id
+                         FROM games
+                         WHERE world_key = ?1
+                         ORDER BY updated_at DESC, id DESC
                          LIMIT 1",
                     )
                     .db_context("Failed to prepare newest game")?;

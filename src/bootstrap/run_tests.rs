@@ -12,21 +12,35 @@ fn boot_map() -> crate::domain::model::map::MapDef {
     }
 }
 
-#[test]
-fn resolve_game_id_auto_creates_with_persona() {
-    let db_pool = crate::adapters::driven::storage::db::DbPool::new(":memory:").unwrap();
-    let storage = std::sync::Arc::new(Storage::new_sqlite(db_pool.clone()));
-
-    let world = crate::domain::model::world::WorldCard {
+fn estate_world() -> crate::domain::model::world::WorldCard {
+    crate::domain::model::world::WorldCard {
         key: "redmist_estate".to_string(),
         name: "Redmist Estate".to_string(),
         description: String::new(),
         scenarios: vec![],
         ..Default::default()
-    };
+    }
+}
+
+fn seed_world_and_persona(
+    world: crate::domain::model::world::WorldCard,
+) -> (
+    crate::adapters::driven::storage::db::DbPool,
+    std::sync::Arc<Storage>,
+    crate::domain::model::world::WorldCard,
+    crate::domain::model::character::PersonaCard,
+) {
+    let db_pool = crate::adapters::driven::storage::db::DbPool::new(":memory:").unwrap();
+    let storage = std::sync::Arc::new(Storage::new_sqlite(db_pool.clone()));
     storage.seed_world(&world, &boot_map()).unwrap();
     let persona = crate::test_support::TestPersona::named("Julian");
     storage.seed_persona(&persona.key, &persona).unwrap();
+    (db_pool, storage, world, persona)
+}
+
+#[test]
+fn resolve_game_id_auto_creates_with_persona() {
+    let (db_pool, storage, world, persona) = seed_world_and_persona(estate_world());
 
     let game_id = resolve_boot_game(&storage, &world.key, &persona.key).unwrap();
     assert!(game_id.0 > 0);
@@ -57,22 +71,17 @@ fn resolve_game_id_auto_creates_with_persona() {
 fn resolve_game_id_inherits_world_posture_and_mode_matched_bundle() {
     use crate::domain::model::settings::{NarratorMode, NarrativePerspective, NarrativeTense};
 
-    let db_pool = crate::adapters::driven::storage::db::DbPool::new(":memory:").unwrap();
-    let storage = std::sync::Arc::new(Storage::new_sqlite(db_pool.clone()));
-
-    let world = crate::domain::model::world::WorldCard {
-        key: "redmist_if".to_string(),
-        name: "Redmist IF".to_string(),
-        description: String::new(),
-        scenarios: vec![],
-        narrator_mode: NarratorMode::InteractiveFiction,
-        narrative_perspective: NarrativePerspective::Second,
-        narrative_tense: NarrativeTense::Present,
-        ..Default::default()
-    };
-    storage.seed_world(&world, &boot_map()).unwrap();
-    let persona = crate::test_support::TestPersona::named("Julian");
-    storage.seed_persona(&persona.key, &persona).unwrap();
+    let (db_pool, storage, world, persona) =
+        seed_world_and_persona(crate::domain::model::world::WorldCard {
+            key: "redmist_if".to_string(),
+            name: "Redmist IF".to_string(),
+            description: String::new(),
+            scenarios: vec![],
+            narrator_mode: NarratorMode::InteractiveFiction,
+            narrative_perspective: NarrativePerspective::Second,
+            narrative_tense: NarrativeTense::Present,
+            ..Default::default()
+        });
 
     let game_id = resolve_boot_game(&storage, &world.key, &persona.key).unwrap();
     assert!(game_id.0 > 0);
@@ -381,5 +390,73 @@ fn test_ensure_presets_refresh_preserves_existing_flags() {
         found.allowed_modes,
         vec![NarratorMode::Novel],
         "refresh must keep user-owned flags"
+    );
+}
+
+#[test]
+fn resolve_game_id_resumes_newest_updated_at_over_newest_message() {
+    use crate::domain::model::message::SwipeAt;
+    use crate::test_support::{dummy_message, test_new_game, tx_token};
+
+    let (db_pool, storage, world, persona) = seed_world_and_persona(estate_world());
+
+    let create_game_with_message = |name: &str| {
+        storage
+            .transaction_new_game(
+                &test_new_game(
+                    &world.name,
+                    &world.key,
+                    &persona.key,
+                    &persona.sheet.name,
+                    name,
+                ),
+                tx_token(),
+                |game_id, tx| {
+                    let message = dummy_message("A story beat.");
+                    let message_id = tx.insert_message(&message)?;
+                    tx.insert_swipe(
+                        SwipeAt {
+                            message: message_id,
+                            swipe: 0,
+                        },
+                        &message.swipes[0],
+                    )?;
+                    Ok(game_id)
+                },
+            )
+            .unwrap()
+    };
+
+    let first_game = create_game_with_message("First");
+    let second_game = create_game_with_message("Second");
+
+    let set_times = |game: crate::domain::model::game::GameId, msg_ts: &str, updated_at: &str| {
+        let conn = db_pool.conn();
+        conn.execute(
+            "UPDATE messages SET timestamp = ?1 WHERE game_id = ?2",
+            rusqlite::params![msg_ts, game.0 as i64],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE games SET updated_at = ?1 WHERE id = ?2",
+            rusqlite::params![updated_at, game.0 as i64],
+        )
+        .unwrap();
+    };
+
+    set_times(first_game, "2026-06-01T00:00:00Z", "2026-01-01T00:00:00Z");
+    set_times(second_game, "2026-01-01T00:00:00Z", "2026-06-02T00:00:00Z");
+    assert_eq!(
+        resolve_boot_game(&storage, &world.key, &persona.key).unwrap(),
+        second_game,
+        "boot resumes the Game with the newest updated_at, even when another Game has a newer Message"
+    );
+
+    set_times(first_game, "2026-01-01T00:00:00Z", "2026-08-01T00:00:00Z");
+    set_times(second_game, "2026-07-01T00:00:00Z", "2026-06-02T00:00:00Z");
+    assert_eq!(
+        resolve_boot_game(&storage, &world.key, &persona.key).unwrap(),
+        first_game,
+        "boot still resumes the Game with the newest updated_at when the older-id Game is touched"
     );
 }

@@ -30,6 +30,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
     },
     MigrationStep {
         version: 40,
+        apply: drop_llm_message_prompt_columns,
+    },
+    MigrationStep {
+        version: 41,
         apply: rewrite_default_presets_and_add_interactive_fiction_impersonate,
     },
 ];
@@ -45,7 +49,7 @@ const _: () = {
     }
 };
 
-const LATEST_VERSION: i32 = BASE_VERSION + MIGRATION_STEPS.len() as i32;
+pub(crate) const LATEST_VERSION: i32 = BASE_VERSION + MIGRATION_STEPS.len() as i32;
 
 pub(crate) fn run_migrations(conn: &Connection) -> Result<(), EngineError> {
     migrate_up_to(conn, MIGRATION_STEPS, LATEST_VERSION)
@@ -64,6 +68,13 @@ pub(crate) fn migrate_up_to(
         return Err(EngineError::Config(format!(
             "the database schema version {version} is older than the base version \
              {BASE_VERSION} and cannot be migrated: delete the database file to start a new one"
+        )));
+    }
+
+    if version > up_to {
+        return Err(EngineError::Config(format!(
+            "the database schema version {version} is newer than this binary supports \
+             (version {up_to}): upgrade the binary to open this database"
         )));
     }
 
@@ -107,5 +118,23 @@ fn create_rewrite_chats(conn: &Connection) -> Result<(), EngineError> {
         CREATE INDEX IF NOT EXISTS idx_rewrite_rows_message ON rewrite_rows(message_id);",
     )
     .db_context("Migration 39 (create_rewrite_chats) failed")?;
+    Ok(())
+}
+
+fn drop_llm_message_prompt_columns(conn: &Connection) -> Result<(), EngineError> {
+    for column in ["system_prompt", "user_prompt"] {
+        let has_column: bool = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('llm_messages') WHERE name = ?",
+                [column],
+                |row| row.get::<_, i64>(0),
+            )
+            .db_context("Migration 40 (drop_llm_message_prompt_columns) failed")?
+            > 0;
+        if has_column {
+            conn.execute_batch(&format!("ALTER TABLE llm_messages DROP COLUMN {column};"))
+                .db_context("Migration 40 (drop_llm_message_prompt_columns) failed")?;
+        }
+    }
     Ok(())
 }

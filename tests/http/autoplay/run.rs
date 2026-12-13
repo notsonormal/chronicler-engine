@@ -12,7 +12,7 @@ use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
-use chronicler_engine::domain::model::prompt_preset::PresetType;
+use chronicler_engine::domain::model::prompt_preset::ModeTaggedPresetType;
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, configured_runner, empty_sqlite_storage, ScriptedModel,
@@ -134,7 +134,6 @@ async fn test_a_run_whose_last_message_is_an_unanswered_input_starts_with_a_cont
 #[tokio::test]
 async fn test_a_trigger_in_a_continue_job_adds_its_event_narration_to_the_cycle() {
     const EVENT_NARRATION: &str = "The Character greets you warmly.";
-    // Scoped to the second room, which only the Continue Job's analysis enters.
     let character = TestCharacter::with_room_scoped_trigger(
         "character_1",
         "Test Character",
@@ -383,7 +382,10 @@ async fn test_a_stop_between_two_jobs_of_a_run_ends_the_run() {
 
     stop(&app).await;
     assert_status(&app, "Ready", "a stopped run leaves the Game idle").await;
-    assert!(!state.game_view_query.is_busy(game), "the Game is not busy");
+    assert!(
+        state.game_view_query.busy(game).is_none(),
+        "the Game is not busy"
+    );
 
     pause.release();
     wait_for_run(&state, game).await;
@@ -435,7 +437,7 @@ async fn test_a_start_on_a_busy_game_answers_still_thinking() {
         "only the held Job made a call"
     );
     assert!(
-        !state.game_view_query.is_busy(game),
+        state.game_view_query.busy(game).is_none(),
         "no run holds the Game"
     );
 }
@@ -484,7 +486,7 @@ async fn test_a_budget_that_is_zero_above_the_maximum_or_not_a_whole_number_answ
         let refused = start_autoplay(&app, body).await;
         assert_eq!(refused.status(), StatusCode::BAD_REQUEST, "{body}");
         assert_status(&app, "Ready", body).await;
-        assert!(!state.game_view_query.is_busy(game), "{body}");
+        assert!(state.game_view_query.busy(game).is_none(), "{body}");
     }
     assert!(model.calls().is_empty(), "a refused start makes no call");
 }
@@ -686,11 +688,15 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
                 narrative_perspective: other_perspective,
                 narrative_tense: other_tense,
                 presets: PresetSelection {
-                    system_id: default_preset_id(PresetType::System, other_mode).to_string(),
-                    quantifier_id: default_preset_id(PresetType::Quantifier, other_mode)
+                    system_id: default_preset_id(ModeTaggedPresetType::System, other_mode)
                         .to_string(),
-                    impersonate_id: default_preset_id(PresetType::Impersonate, other_mode)
+                    quantifier_id: default_preset_id(ModeTaggedPresetType::Quantifier, other_mode)
                         .to_string(),
+                    impersonate_id: default_preset_id(
+                        ModeTaggedPresetType::Impersonate,
+                        other_mode,
+                    )
+                    .to_string(),
                     ..before.settings.presets.clone()
                 },
                 ..before.settings.clone()
@@ -957,8 +963,7 @@ async fn test_the_end_of_a_stopped_run_does_not_release_the_run_that_started_aft
     );
     stop(&app).await;
 
-    // A hold fires once and then clears, so run B's hold goes in while run A's call
-    // still blocks.
+    // `hold_a` was consumed on `wait_started`, so `hold_b` queues for run B while `hold_a` still blocks.
     let hold_b = model.hold(Role::Narrator);
     assert!(
         start_autoplay(&app, "cycles=1").await.status().is_success(),
@@ -1190,7 +1195,10 @@ async fn test_an_action_after_a_stop_between_two_jobs_keeps_the_game_when_the_st
         Some(&(MessageType::Narration, FIRST_NARRATION.to_string())),
         "the Job of the Action saves its Narration"
     );
-    assert!(!state.game_view_query.is_busy(game), "the Game is idle");
+    assert!(
+        state.game_view_query.busy(game).is_none(),
+        "the Game is idle"
+    );
 }
 
 // [docs/specs/autoplay.md] SCENARIO: 41.28

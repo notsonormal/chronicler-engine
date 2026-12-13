@@ -8,7 +8,7 @@ use chronicler_engine::bootstrap::wiring::{WiredApp, build_app_graph_for_tests};
 use chronicler_engine::test_support::empty_sqlite_storage;
 
 fn build_test_wired_app() -> WiredApp {
-    build_app_graph_for_tests(Arc::new(empty_sqlite_storage()), None, None)
+    build_app_graph_for_tests(Arc::new(empty_sqlite_storage()), None, None, Vec::new())
         .expect("build_app_graph_for_tests should succeed")
 }
 

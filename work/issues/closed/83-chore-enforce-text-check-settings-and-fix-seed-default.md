@@ -27,4 +27,4 @@ Read each call site again first: the line numbers in the evidence date from 2026
 
 ## Answer
 
-Closed 2026-12-13 as superseded by [simplify ticket 03](../../wayfinder-maps/simplify/issues/03-task-simplify-text-check-and-ignore-world-names.md) (merged to `main` in `1da60a6f`). `TextCheckSettings` and `data/settings.json` now hold only `mode` and `ignored_words` (no `enable_auto_check`), so the invalid `(Disabled, enable_auto_check = true)` state is unrepresentable. `src/domain/model/settings_tests.rs` verifies that older stored JSON carrying `enable_auto_check` still parses cleanly.
+Closed 2026-12-13 as superseded by [simplify ticket 03](../../_closed/simplify/issues/03-task-simplify-text-check-and-ignore-world-names.md) (merged to `main` in `1da60a6f`). `TextCheckSettings` and `data/settings.json` now hold only `mode` and `ignored_words` (no `enable_auto_check`), so the invalid `(Disabled, enable_auto_check = true)` state is unrepresentable. `src/domain/model/settings_tests.rs` verifies that older stored JSON carrying `enable_auto_check` still parses cleanly.

@@ -7,14 +7,14 @@ use super::plumbing::{BASE_VERSION, MIGRATION_STEPS, migrate_up_to, run_migratio
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::settings::NarratorMode;
 
-const VERSION_BEFORE_THE_PRESET_REWRITE: i32 = 39;
+const VERSION_BEFORE_THE_PRESET_REWRITE: i32 = 40;
 
 fn user_version(conn: &Connection) -> i32 {
     conn.query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap()
 }
 
-fn migrated_from_version_39(conn: &Connection) {
+fn migrated_from_version_40(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, VERSION_BEFORE_THE_PRESET_REWRITE).unwrap();
     assert_eq!(user_version(conn), VERSION_BEFORE_THE_PRESET_REWRITE);
 }
@@ -173,9 +173,9 @@ fn bundle_impersonate_preset(bundles: &serde_json::Value, mode: &str) -> String 
 }
 
 #[test]
-fn test_migration_40_gives_the_built_in_defaults_the_rewritten_seed_text() {
+fn test_migration_41_gives_the_built_in_defaults_the_rewritten_seed_text() {
     let conn = Connection::open_in_memory().unwrap();
-    migrated_from_version_39(&conn);
+    migrated_from_version_40(&conn);
     seed_old_built_in_defaults(&conn);
 
     run_migrations(&conn).unwrap();
@@ -197,9 +197,9 @@ fn test_migration_40_gives_the_built_in_defaults_the_rewritten_seed_text() {
 }
 
 #[test]
-fn test_migration_40_leaves_a_row_with_is_default_0_alone() {
+fn test_migration_41_leaves_a_row_with_is_default_0_alone() {
     let conn = Connection::open_in_memory().unwrap();
-    migrated_from_version_39(&conn);
+    migrated_from_version_40(&conn);
     seed_old_built_in_defaults(&conn);
     conn.execute(
         "UPDATE prompt_presets SET is_default = 0, name = 'Player Name', role = 'Player role', \
@@ -219,9 +219,9 @@ fn test_migration_40_leaves_a_row_with_is_default_0_alone() {
 }
 
 #[test]
-fn test_migration_40_inserts_the_interactive_fiction_impersonate_default() {
+fn test_migration_41_inserts_the_interactive_fiction_impersonate_default() {
     let conn = Connection::open_in_memory().unwrap();
-    migrated_from_version_39(&conn);
+    migrated_from_version_40(&conn);
     seed_old_built_in_defaults(&conn);
     assert!(stored_preset(&conn, "impersonate_if_default").is_none());
 
@@ -236,10 +236,10 @@ fn test_migration_40_inserts_the_interactive_fiction_impersonate_default() {
 }
 
 #[test]
-fn test_migration_40_keeps_the_impersonate_names_unique() {
+fn test_migration_41_keeps_the_impersonate_names_unique() {
     for taken in ["Interactive Fiction", "interactive fiction"] {
         let conn = Connection::open_in_memory().unwrap();
-        migrated_from_version_39(&conn);
+        migrated_from_version_40(&conn);
         seed_old_built_in_defaults(&conn);
         insert_preset(&conn, "impersonate_house", taken, "impersonate", false);
 
@@ -269,9 +269,9 @@ fn test_migration_40_keeps_the_impersonate_names_unique() {
 }
 
 #[test]
-fn test_migration_40_moves_the_interactive_fiction_games_to_the_new_default() {
+fn test_migration_41_moves_the_interactive_fiction_games_to_the_new_default() {
     let conn = Connection::open_in_memory().unwrap();
-    migrated_from_version_39(&conn);
+    migrated_from_version_40(&conn);
     seed_old_built_in_defaults(&conn);
     insert_preset(
         &conn,
@@ -318,9 +318,9 @@ fn test_migration_40_moves_the_interactive_fiction_games_to_the_new_default() {
 }
 
 #[test]
-fn test_migration_40_moves_the_interactive_fiction_bundle_of_the_settings() {
+fn test_migration_41_moves_the_interactive_fiction_bundle_of_the_settings() {
     let conn = Connection::open_in_memory().unwrap();
-    migrated_from_version_39(&conn);
+    migrated_from_version_40(&conn);
     seed_old_built_in_defaults(&conn);
     insert_settings_with_bundles(
         &conn,
@@ -356,9 +356,9 @@ fn test_migration_40_moves_the_interactive_fiction_bundle_of_the_settings() {
 }
 
 #[test]
-fn test_migration_40_keeps_written_interactive_fiction_bundles() {
+fn test_migration_41_keeps_written_interactive_fiction_bundles() {
     let conn = Connection::open_in_memory().unwrap();
-    migrated_from_version_39(&conn);
+    migrated_from_version_40(&conn);
     seed_old_built_in_defaults(&conn);
     insert_settings_with_bundles(
         &conn,

@@ -480,7 +480,6 @@ pub fn test_new_game(
     }
 }
 
-/// Written off any unit, as `seed_default_game_row` does, so a seeded Game holds no opening Narration.
 pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::NewGame) -> GameId {
     storage
         .with_backend_mut(StorageCall::SeedGameRow, |backend| match backend {
@@ -511,8 +510,6 @@ pub fn empty_sqlite_storage() -> Storage {
     Storage::new_sqlite(pool)
 }
 
-/// The token a storage test's unit needs: `TxToken`'s constructor is crate-only,
-/// and the storage tests are a test crate.
 pub fn tx_token() -> TxToken {
     TxToken::new()
 }
@@ -564,8 +561,6 @@ pub fn llm_message(
         agent_name: agent.to_string(),
         backend_name: "Mock".to_string(),
         model_name: model.to_string(),
-        system_prompt: String::new(),
-        user_prompt: String::new(),
         raw_request_json: String::new(),
         raw_response_json: String::new(),
         parsed_response: String::new(),

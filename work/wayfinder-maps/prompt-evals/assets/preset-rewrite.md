@@ -4,7 +4,7 @@
 
 - **Stage 1 (this file, done):** the four presets are rewritten in `data/prompt_presets/`. Each rewrite is measured as one version against today's preset on the six clean `-low` case sets, on the passing checkers only.
 - **Stage 2 (done):** one blind `judge-opus` reading of the saved Stage 1 outputs, for the criteria with no passing checker. Its brief got a document review first: 10 issues, all fixed before the run.
-- **Stage 3 (done):** the Rust side. `impersonate_if_default` is the default Impersonate preset of Interactive Fiction, migration 40 writes the four seed texts and moves the Interactive Fiction Games and settings bundle to it, and the gate runs.
+- **Stage 3 (done):** the Rust side. `impersonate_if_default` is the default Impersonate preset of Interactive Fiction, migration 41 writes the four seed texts and moves the Interactive Fiction Games and settings bundle to it, and the gate runs.
 
 ## The four presets and their Modes
 
@@ -256,7 +256,7 @@ Every passing checker either improves beyond spread or stays flat within spread,
 - `N015` (`narration-second-low/narration-183`, `logic_or_continuity_error`): Jezebel contradicts herself inside her own monologue ("Bernard paid him" against "the house knew before he did") — an isolated dialogue reasoning slip, unrelated to any prompt edit.
 - `N025` (`narration-third-low/narration-307`, `logic_or_continuity_error`): Niles contradicts his own hat-touch deduction inside one Narration — an isolated dialogue reasoning slip, unrelated to any prompt edit.
 
-So the rewrite carries both stages, and the engine side is in place: `impersonate_if_default` is the Interactive Fiction Impersonate default, migration 40 rewrites the four seed texts and moves the Interactive Fiction Games and the settings bundle to it, and the gate passes. The whole-Game check is [ticket 11](11-whole-game-check.md).
+So the rewrite carries both stages, and the engine side is in place: `impersonate_if_default` is the Interactive Fiction Impersonate default, migration 41 rewrites the four seed texts and moves the Interactive Fiction Games and the settings bundle to it, and the gate passes. The whole-Game check is [ticket 11](11-whole-game-check.md).
 
 ## What ticket 10 did not do
 

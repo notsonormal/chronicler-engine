@@ -21,7 +21,7 @@ fn wired_app(connection: LlmConnection, storage: Arc<Storage>) -> WiredApp {
     storage
         .save_settings(&settings_with(connection))
         .expect("save_settings should succeed");
-    build_app_graph(storage, None).expect("build_app_graph should succeed")
+    build_app_graph(storage, None, Vec::new()).expect("build_app_graph should succeed")
 }
 
 #[test]

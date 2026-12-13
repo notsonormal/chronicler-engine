@@ -44,3 +44,7 @@ Source: `/retro` 2026-11-28, chief-of-staff session of the unclebob-quality-tool
 ## Further evidence (2026-11-29, one-off issues 07, 12, 13 and 14)
 
 - **known** The bundle `~/.local/share/chronicler-evidence/retro-issue-bucket/review/i07-14` held the files of two other sessions: `build.py`, `scripts/build_history.py` and its test, `fable-audit/issues/08-…`, and `comparison-research/issues/14-browser-tests-wait-on-events.md`. Both reviewer briefs named the first four paths to ignore. The fifth was missed, and the Spec reviewer (`ae0efcf2`) reported it as scope creep. Option A would have kept it out.
+
+## Recurrence (2026-12-13, session `01a26f72`, Standards `01a26fa8-db2d`, Spec `01a26fa8-db36`)
+
+- **known** `prepare_review_bundle.py --uncommitted` bundled unrelated uncommitted edits from other sessions (`AGENTS.md`, `.agents/skills/*/SKILL.md`, `work/wayfinder-maps/**`) into `tooling.patch` alongside the 3 files in scope (`ENVIRONMENT.md`, `scripts/remove_worktrees.py`, `scripts/tests/test_remove_worktrees.py`). Both reviewer briefs had to list the 3 paths and instruct reviewers to ignore the rest; the Standards reviewer fell back to `git diff HEAD -- <3 paths>`.

@@ -29,7 +29,7 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Re
 
 The **writer rule** makes `GameWriter` the only code that opens a transaction. A running Job writes through its own `JobWriter`. The **id check** of each `JobWriter` save compares the Job's id with the job entry of the holder. A stop, a reset and a delete remove the holder, so the id check refuses the later saves of that Job. Each hold of the registry covers one check and its transactions, and it ends before an LLM call starts.
 
-`GameViewQuery` holds the status rule of a Game. It reads the holder from the registry and the failure line from storage.
+`GameViewQuery` exposes the busy state of the registry and the failure line from storage, and holds the status rule for debug reads.
 
 ## The Active Game
 

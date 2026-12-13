@@ -17,3 +17,7 @@ Eight files under `tests/http/` still take the guard, at about 120 places. `prom
 - `tests/test_utils/settings_guard.rs`, its module line and every use of `SettingsTestGuard` are gone.
 - `python build.py integration` passes.
 - If a test fails without the guard, the test names the shared state that it needs to protect, and gets a guard for that state only.
+
+## Comments
+
+- 2026-12-13, closed: consolidated into [Lean and fast integration and browser tests](../../wayfinder-maps/test-suite-lean/map.md), ticket [Remove unused `SettingsTestGuard` locks](../../wayfinder-maps/test-suite-lean/issues/05-task-remove-unused-settings-test-guard.md). The defect and "Done when" above carry over there.

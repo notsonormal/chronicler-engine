@@ -33,7 +33,7 @@ fn writer(model: Arc<ScriptedModel>) -> StoryMemoryWriter {
     StoryMemoryWriter::new(make_test_recorder(model))
 }
 
-/// Message ids have a gap, as after a delete: 14 is no Message of the call.
+/// Intentional id gap (12, 13, 15) to simulate a deleted Message.
 fn leaving() -> Vec<StoryRow> {
     vec![
         StoryRow {
@@ -75,7 +75,6 @@ fn settings() -> CallSettings {
     }
 }
 
-/// A window far larger than any prompt here, so the call keeps the `max_tokens` it gets.
 fn budget() -> TokenBudget {
     TokenBudget {
         max_context_tokens: MAX_CONTEXT_TOKENS,
@@ -516,7 +515,7 @@ fn test_a_refused_try_is_recorded_with_its_failure_text() {
         .map(|call| (call.agent_name.as_str(), call.error_message.as_deref()))
         .collect();
     let refused = Some(
-        "LLM Error: unexpected response format (expected scene starts that are Messages of the call, in story order): \
+        "LLM Error: Failed to parse LLM response as scene starts that are Messages of the call, in story order: \
          scene start #14 is no Message of the call",
     );
     assert_eq!(failures, vec![("memory", refused), ("memory", refused)]);
@@ -542,10 +541,8 @@ fn test_a_good_second_try_is_recorded_after_the_refused_one() {
     assert_eq!(recorded[1].parsed_response, good);
 }
 
-// The file holds only answers that ended normally. A cut-off answer has its own test.
 const MEASURED_ANSWERS: &str = include_str!("measured_answers.json");
 
-/// One writer answer from a measuring run, with the scenes the Python reader kept from it.
 #[derive(serde::Deserialize)]
 struct MeasuredAnswer {
     first: u64,

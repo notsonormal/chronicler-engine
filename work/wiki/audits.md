@@ -112,7 +112,7 @@ The audits rarely cite each other. Each problem below was found by two or more a
 ### 2.12. `SettingsTestGuard` guards nothing
 
 - Found by: the nuance audit and the agent-text audit. The nuance audit counted 104 uses of the guard and wrote "I don't know" about whether the tests need it (`nuance-audit/assets/candidates/forms-tests.md`, §10d). The agent-text audit deleted the doc rule that asked for the guard.
-- Went to: [issue 49](../issues/pending/49-chore-settings-test-guard-guards-nothing.md).
+- Went to: [issue 49](../issues/closed/49-chore-settings-test-guard-guards-nothing.md).
 - On 2026-12-06: issue 49 was pending. Neither record links the other.
 
 ### 2.13. Typed text enters the prompt unescaped
@@ -170,7 +170,7 @@ This work had a decision, or needed none, and nobody had started it on 2026-12-0
   - From the state-machine sweep: [05](../issues/pending/05-bug-added-room-id-from-whole-seconds.md), [06](../issues/pending/06-bug-overflow-guard-asks-for-a-one-token-answer.md), [08](../issues/pending/08-bug-world-update-writes-the-map-outside-the-transaction.md), [09](../issues/pending/09-bug-a-world-without-its-map-stops-the-seeding.md), [10](../issues/pending/10-bug-games-list-order-docs-disagree.md), [11](../issues/closed/11-bug-preview-send-loses-its-draft-game.md), [15](../issues/closed/15-bug-a-refused-accept-on-a-deleted-game-raises-its-counters.md), [16](../issues/pending/16-bug-world-posture-and-detail-saves-can-overwrite-each-other.md), [17](../issues/closed/17-bug-dashboard-doc-omits-forget-points-priority-and-client-state.md), and [18](../issues/closed/18-bug-a-refused-request-ends-the-pending-state-of-an-accepted-send.md).
   - From the guardrail correctness audit: [24](../issues/closed/24-bug-guardrail-severity-is-not-wired-to-behaviour.md), [26](../issues/pending/26-chore-dead-entries-in-the-guardrail-registers.md), and [27](../issues/pending/27-note-guardrail-audit-claims-that-did-not-hold.md).
   - From the ambition audit: [30](../issues/pending/30-feature-stream-the-narration-to-the-screen.md), [33](../issues/pending/33-chore-land-the-ambition-audit-deletions.md), [34](../issues/pending/34-bug-the-lib-tests-need-dev-dependencies-that-windows-does-not-get.md), [37](../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md), [39](../issues/closed/39-question-release-send-when-the-narration-is-saved.md), [40](../issues/pending/40-chore-keep-the-audit-properties-and-proofs-as-regular-checks.md), and [42](../issues/pending/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md).
-  - From the agent-text audit: [49](../issues/pending/49-chore-settings-test-guard-guards-nothing.md), [50](../issues/closed/50-chore-no-test-that-autoplay-takes-clicks-while-checking-or-preview.md), [51](../issues/pending/51-chore-the-posture-tests-do-not-check-the-request-the-browser-sends.md), and [52](../issues/pending/52-chore-the-domain-code-reads-the-clock.md).
+  - From the agent-text audit: [49](../issues/closed/49-chore-settings-test-guard-guards-nothing.md), [50](../issues/closed/50-chore-no-test-that-autoplay-takes-clicks-while-checking-or-preview.md), [51](../issues/pending/51-chore-the-posture-tests-do-not-check-the-request-the-browser-sends.md), and [52](../issues/pending/52-chore-the-domain-code-reads-the-clock.md).
 
 ### 3.3. Records that were wrong or missing on 2026-12-06
 

@@ -56,7 +56,7 @@ And each attempt's card has the id "llm-msg-{id}"
 And each card's Open control loads `/fragment/llm-messages/{id}` into `#edit-dialog-body`
 And each header names the Agent and the backend/model
 And the failed attempt's header carries the error mark
-And the body holds no system prompt, no user prompt, no response, no Raw JSON and no `details` element
+And the body holds no sent messages, no response, no Raw JSON and no `details` element
 ```
 
 #### Scenario 33.4: The record route answers the full record as a read-only dialog
@@ -87,7 +87,7 @@ And the body is an error fragment that says "LLM message not found"
 #### Scenario 33.6: The record route shows the messages of the request payload, each with its role
 
 ```gherkin
-Given an active Game with a recorded LLM attempt whose request payload holds a system message, a user message, an assistant message and a user message, and whose prompt columns are empty
+Given an active Game with a recorded LLM attempt whose request payload holds a system message, a user message, an assistant message and a user message
 When the client GET /fragment/llm-messages/{id}
 Then the body shows the four messages in order, each under its role label
 And the body carries the Raw Request JSON

@@ -7,14 +7,13 @@ use axum::response::Response;
 
 use super::answer_words::RefusalKind;
 use super::current_game::ActiveGameOfRequest;
-use super::response::{forbidden, refused};
+use super::error::forbidden_answer;
+use super::response::refused;
 use crate::adapters::driving::http::AppState;
 
 pub const REVISION_HEADER: &str = "x-revision";
 const REQUEST_GAME_HEADER: &str = "x-chronicler-game";
 
-/// The stamp is read after the handler has ended, so it holds at least the revision of the
-/// handler's own commit.
 pub async fn stamp_request_answers(
     State(state): State<AppState>,
     request: Request,
@@ -31,18 +30,15 @@ pub async fn stamp_request_answers(
     response
 }
 
-/// The server has no login, so a page of another site that the player opens could send a
-/// form to any route. A request with no site header passes: the browser sends one, and a
-/// command-line client is the player's own.
+/// Requests without `Sec-Fetch-Site` or `Origin` pass so CLI clients work; browsers always send them.
 pub async fn refuse_cross_site_request(request: Request, next: Next) -> Response {
     if !request.method().is_safe() && comes_from_another_site(request.headers()) {
-        return forbidden("A request from another site was refused.");
+        return forbidden_answer("A request from another site was refused.");
     }
     next.run(request).await
 }
 
-/// `same-site` counts as another site: a page on another port of the same host is
-/// same-site, but it is not the dashboard.
+/// Rejects `same-site` because another local port is `same-site` to the browser, not the dashboard.
 fn comes_from_another_site(headers: &HeaderMap) -> bool {
     let fetch_site_is_other = headers
         .get("sec-fetch-site")
@@ -69,8 +65,7 @@ fn origin_names_host(origin: &HeaderValue, host: Option<&str>) -> bool {
         .is_some_and(|(origin_host, host)| origin_host.eq_ignore_ascii_case(host))
 }
 
-/// Axum turns a rejected `Option<CurrentGame>` into `None`, so the check has to sit in
-/// middleware: inside `CurrentGame` it would let a handler act on no Game and still answer `2xx`.
+/// Runs as middleware rather than in `CurrentGame` because `Option<CurrentGame>` swallows extractor rejections into `None`.
 pub async fn refuse_stale_game(
     active: ActiveGameOfRequest,
     request: Request,

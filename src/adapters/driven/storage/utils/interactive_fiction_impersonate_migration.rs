@@ -53,7 +53,7 @@ pub(crate) fn rewrite_default_presets_and_add_interactive_fiction_impersonate(
 pub(super) fn parse_seed(name: &str, json: &str) -> Result<PromptPreset, EngineError> {
     serde_json::from_str(json).map_err(|e| {
         EngineError::Parse(format!(
-            "Migration 40 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+            "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
              reads data/prompt_presets/{name}: {e}"
         ))
     })
@@ -62,7 +62,7 @@ pub(super) fn parse_seed(name: &str, json: &str) -> Result<PromptPreset, EngineE
 fn allowed_modes_json(id: &str, modes: &[NarratorMode]) -> Result<String, EngineError> {
     serde_json::to_string(modes).map_err(|e| {
         EngineError::Parse(format!(
-            "Migration 40 serializes the allowed_modes of {id}: {e}"
+            "Migration 41 serializes the allowed_modes of {id}: {e}"
         ))
     })
 }
@@ -84,7 +84,7 @@ fn update_built_in_default(conn: &Connection, seed: &PromptPreset) -> Result<(),
         ],
     )
     .db_context(
-        "Migration 40 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
          updates a default",
     )?;
     Ok(())
@@ -97,7 +97,7 @@ fn a_built_in_default_is_stored(conn: &Connection) -> Result<bool, EngineError> 
         |row| row.get(0),
     )
     .db_context(
-        "Migration 40 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
          reads the defaults",
     )
 }
@@ -107,7 +107,7 @@ fn insert_if_impersonate_default(conn: &Connection) -> Result<(), EngineError> {
     let seed = parse_seed(name, json)?;
     if seed.id != IF_IMPERSONATE_DEFAULT_ID {
         return Err(EngineError::Parse(format!(
-            "Migration 40 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+            "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
              expects data/prompt_presets/{name} to hold the preset {IF_IMPERSONATE_DEFAULT_ID}, \
              but it holds {}",
             seed.id
@@ -117,7 +117,7 @@ fn insert_if_impersonate_default(conn: &Connection) -> Result<(), EngineError> {
     let seed_name = a_free_impersonate_name(conn, &seed.name)?;
     let parameters = serde_json::to_string(&seed.parameters).map_err(|e| {
         EngineError::Parse(format!(
-            "Migration 40 serializes the parameters of {IF_IMPERSONATE_DEFAULT_ID}: {e}"
+            "Migration 41 serializes the parameters of {IF_IMPERSONATE_DEFAULT_ID}: {e}"
         ))
     })?;
     let now = chrono::Utc::now().to_rfc3339();
@@ -142,7 +142,7 @@ fn insert_if_impersonate_default(conn: &Connection) -> Result<(), EngineError> {
         ],
     )
     .db_context(
-        "Migration 40 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
          inserts the IF default",
     )?;
     Ok(())
@@ -175,7 +175,7 @@ fn an_impersonate_preset_holds(conn: &Connection, name: &str) -> Result<bool, En
         |row| row.get(0),
     )
     .db_context(
-        "Migration 40 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
          reads the Impersonate names",
     )
 }
@@ -193,7 +193,7 @@ fn move_interactive_fiction_games_to_the_if_impersonate_default(
         ],
     )
     .db_context(
-        "Migration 40 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
          moves the IF Games",
     )?;
     Ok(())
@@ -208,7 +208,7 @@ fn move_the_interactive_fiction_bundle(conn: &Connection) -> Result<(), EngineEr
         )
         .optional()
         .db_context(
-            "Migration 40 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+            "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
              reads the settings",
         )?;
     let Some(stored) = stored else {
@@ -216,7 +216,7 @@ fn move_the_interactive_fiction_bundle(conn: &Connection) -> Result<(), EngineEr
     };
 
     let mut registry: serde_json::Value = serde_json::from_str(&stored).map_err(|e| {
-        EngineError::Parse(format!("Migration 40 reads the mode_preset_registry: {e}"))
+        EngineError::Parse(format!("Migration 41 reads the mode_preset_registry: {e}"))
     })?;
     let Some(bundles) = registry.as_array_mut() else {
         return Ok(());
@@ -250,7 +250,7 @@ fn move_the_interactive_fiction_bundle(conn: &Connection) -> Result<(), EngineEr
         rusqlite::params![registry.to_string()],
     )
     .db_context(
-        "Migration 40 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
          writes the settings",
     )?;
     Ok(())

@@ -26,7 +26,6 @@ pub const GENERATION_CALLEES: &[&str] = &[
     "StoryMemoryWriter::run",
 ];
 
-// `narrator_tests.rs` tests the `Narrator` through its own entry point.
 pub const GENERATION_CALLERS: &[&str] = &[
     "application/pipeline/job.rs",
     "application/narration/narrator_tests.rs",
@@ -53,21 +52,44 @@ pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
         callees: GENERATION_CALLEES,
         allowed: GENERATION_CALLERS,
     },
+    CallSiteRow {
+        rule: 19,
+        reason: "HTTP handlers read busy state and the active `Game` once per screen load \
+                 at `screen.rs`, never `GameViewQuery::status`.",
+        scope: "adapters/driving/http/",
+        callees: &["GameViewQuery::status"],
+        allowed: &[],
+    },
+    CallSiteRow {
+        rule: 20,
+        reason: "One screen load snapshots busy holders once at `screen.rs` and passes \
+                 the `BusySnapshot` down to every screen part.",
+        scope: "adapters/driving/http/",
+        callees: &["GameViewQuery::busy_snapshot"],
+        allowed: &["adapters/driving/http/screen/handlers/screen.rs"],
+    },
+    CallSiteRow {
+        rule: 21,
+        reason: "Screen parts read busy state from the request's `BusySnapshot`, not \
+                 from per-part `GameViewQuery::busy` calls; only direct endpoints \
+                 outside screen loading may read a single Game's busy entry.",
+        scope: "adapters/driving/http/",
+        callees: &["GameViewQuery::busy"],
+        allowed: &[
+            "adapters/driving/http/debug/handlers/debug.rs",
+            "adapters/driving/http/games/handlers/games.rs",
+        ],
+    },
 ];
 
-/// The design-rule number of `check_job_passes_ids_not_records`.
 pub const JOB_RECORD_RULE: u8 = 7;
 
-/// The design-rule number of `check_writer_holds_the_guard_once`.
 pub const WRITER_HOLD_RULE: u8 = 18;
 
-/// The scope of design rule 7, relative to `src/`.
 pub const JOB_FILE: &str = "application/pipeline/job.rs";
 
-/// The scope of design rule 18, relative to `src/`.
 pub const WRITER_FILE: &str = "application/generation/gate.rs";
 
-/// A Job step loads these by id, so `job.rs` holds none of them.
 pub const JOB_RECORD_TYPES: &[&str] = &[
     "Game",
     "Message",

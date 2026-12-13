@@ -1,8 +1,12 @@
-const MODE_PRESET_FIELDS = ["system_preset_id", "quantifier_preset_id", "impersonate_preset_id"];
-
 function gameSettingsForm(element) {
   const form = element.closest("form[data-mode-defaults]");
   return form && form.closest("#edit-dialog") ? form : null;
+}
+
+// The server marks every Mode-tagged preset slot, so a new Mode-tagged preset type
+// needs no change here.
+function modeTaggedSelects(form) {
+  return Array.from(form.querySelectorAll("select[data-mode-tagged]"));
 }
 
 // A value that no option has gets its own first option, as the server renders a
@@ -18,10 +22,8 @@ function chooseValue(select, value) {
 }
 
 function showPresetsOf(form, mode) {
-  for (const name of MODE_PRESET_FIELDS) {
-    const select = form.elements[name];
-    if (!select) continue;
-    for (const option of select.options) {
+  for (const field of modeTaggedSelects(form)) {
+    for (const option of field.options) {
       const modes = (option.dataset.modes || "").split(" ");
       option.hidden = !option.selected && !modes.includes(mode);
     }
@@ -31,7 +33,7 @@ function showPresetsOf(form, mode) {
 function switchMode(form, select) {
   const defaults = JSON.parse(form.dataset.modeDefaults);
   const to = defaults[select.value] || {};
-  for (const name of MODE_PRESET_FIELDS) chooseValue(form.elements[name], to[name]);
+  for (const field of modeTaggedSelects(form)) chooseValue(field, to[field.name]);
   chooseValue(form.elements.narrative_perspective, to.narrative_perspective);
   showPresetsOf(form, select.value);
 }

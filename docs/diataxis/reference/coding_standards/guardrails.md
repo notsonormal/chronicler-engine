@@ -25,7 +25,7 @@ Clippy lints are denied at the crate root in `src/lib.rs` via `#![deny(...)]`. T
 
 A rule scope, exception prefix, or design-rule row that selects no file fails its guardrail.
 
-The design rules of the game-state lifecycle have their guardrails in `walker_rows.rs` and `walkers.rs`. Table rows in `walker_rows.rs` carry a rule number and a reason as typed fields, and each violation prints the reason of its row. Design rules 7 and 18 are bespoke checks in `walkers.rs` whose rule numbers stay in the uniqueness check.
+The numbered design rules of the game-state lifecycle and HTTP screen-load reads have their guardrails in `walker_rows.rs` and `walkers.rs`. Table rows in `walker_rows.rs` carry a rule number and a reason as typed fields, and each violation prints the reason of its row. Design rules 7 and 18 are bespoke checks in `walkers.rs` whose rule numbers stay in the uniqueness check.
 
 ## 4. Coverage Exclusion Policy
 
