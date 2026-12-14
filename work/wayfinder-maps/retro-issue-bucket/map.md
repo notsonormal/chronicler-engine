@@ -199,3 +199,7 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [173 — Tickets that exist only uncommitted in the main checkout cannot be updated from a worktree](./issues/173-worktree-agents-cannot-update-uncommitted-tickets.md)
 - [174 — A timed-out browser batch names the batch, not the check that hung](./issues/174-a-timed-out-browser-batch-names-no-check.md)
 - [175 — `test-pattern` with no matching test fails without saying why](./issues/175-test-pattern-hides-why-no-test-ran.md)
+- [178 — `verify_coverage.py check` ignores new unlisted functions in covered files](./issues/178-verify-coverage-ignores-new-unlisted-functions.md)
+- [179 — Missing `?v=` cache-bust bumps in `assets/index.html` rely on review](./issues/179-asset-cache-bust-versions-unchecked.md)
+- [180 — Unused `pub fn` items and un-gated test-only wrappers in `src/` pass `clippy` silently](./issues/180-unused-pub-fn-in-src-passes-clippy.md)
+- [181 — `verify_coverage.py record --function` self-stamps without a `VerifyGate.tla` diff go unaudited](./issues/181-unaudited-verify-coverage-record-self-stamps.md)
