@@ -285,11 +285,12 @@ And the Narration still has 2 Swipes
 ```gherkin
 Given a Game whose story holds only its opening Narration
 And a Rewrite chat on the opening Narration with a Draft that replaces the scene
-When the client POST /rewrite/use with that Draft and the Game settles
+When the client POST /rewrite/use with that Draft
+And the Game is no longer busy
 Then the opening Narration has 2 Swipes and its active Swipe holds the Draft text
-When the client sends Continue (POST /action with empty command)
+When the client sends Continue via POST /action with an empty command
 Then the narrator call's prompt holds the Draft text inside <LastMessage> and not the original opening text
-When the client sends Impersonate (POST /action with command="/impersonate")
+When the client sends Impersonate via POST /action with command="/impersonate"
 Then the Impersonate call's prompt holds the Draft text in the story history and not the original opening text
 ```
 

@@ -28,9 +28,6 @@ pub const GAME_BOUND_ROUTES: [&str; 15] = [
     "/status/reset-busy",
 ];
 
-/// A path matches a route when each segment is equal or the route's segment is a
-/// parameter. A literal route wins over a parameter route in the router, so
-/// `/history/delete` is checked as a literal first by being in the list too.
 fn is_game_bound(path: &str) -> bool {
     let segments: Vec<&str> = path.split('/').collect();
     GAME_BOUND_ROUTES.iter().any(|route| {

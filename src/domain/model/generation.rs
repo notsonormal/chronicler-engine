@@ -89,7 +89,6 @@ impl GenerationOrder {
         }
     }
 
-    /// The one home of the Message kind, type, maker, stored inputs and event header.
     pub fn write(&self, text: String, start: &SwipeState) -> NewSwipe {
         match &self.generation {
             Generation::Narration { guide } => NewSwipe {
@@ -271,7 +270,6 @@ impl OptionsRun {
     }
 }
 
-/// The plan of a Job that writes the story: its Messages, Swipes and Options.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryPlan {
     pub input: Option<String>,
@@ -282,10 +280,8 @@ pub struct StoryPlan {
     pub options: OptionsRun,
 }
 
-/// The plan of a Draft Job: a Retry of the last Message with no save of the story.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DraftOrder {
-    /// The Message the Draft rewrites: the last one.
     pub message: u64,
     /// The view, the preset and the start state of a Retry of the Message.
     pub order: GenerationOrder,
@@ -447,7 +443,6 @@ impl JobPlan {
         }
     }
 
-    /// The kind of the first generation; `None` for an Options run alone.
     pub fn first_kind(&self) -> Option<Kind> {
         match self {
             Self::Draft(_) => Some(Kind::Draft),

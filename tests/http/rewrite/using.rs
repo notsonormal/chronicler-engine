@@ -433,7 +433,6 @@ async fn test_using_a_draft_on_the_opening_saves_and_feeds_continue_and_imperson
     assert_eq!(after_use.swipes.len(), 2);
     assert_eq!(after_use.text(), NEW_OPENING);
 
-    // Continue (empty command) sends the rewritten opening inside <LastMessage>.
     rewrite.act("").await;
     let continue_call = rewrite
         .model
@@ -451,7 +450,6 @@ async fn test_using_a_draft_on_the_opening_saves_and_feeds_continue_and_imperson
         "Continue does not send the original opening: {continue_prompt}"
     );
 
-    // Impersonate also reads the rewritten opening in history and not the original opening.
     rewrite.act("/impersonate").await;
     let impersonate_call = rewrite
         .model

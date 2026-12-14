@@ -155,12 +155,7 @@ impl GameViewQuery {
         let characters = self.storage.list_characters(world_with_map.world_id)?;
         let state = self.current_state(game_id)?;
 
-        let map_rooms = world_with_map
-            .map
-            .overworld
-            .regions
-            .iter()
-            .flat_map(|region| &region.rooms);
+        let map_rooms = world_with_map.map.rooms();
         let added_rooms = state.movement.dynamic_rooms.values();
         Ok([game.world_name, game.persona_name]
             .into_iter()
@@ -265,14 +260,7 @@ impl GameViewQuery {
         })?;
         let game = self.storage.require_game(game_id.0)?;
         let world = self.storage.require_world(&game.world_key)?;
-        let map_rooms = world
-            .map
-            .overworld
-            .regions
-            .iter()
-            .flat_map(|region| &region.rooms)
-            .map(RoomPickerItem::of_room)
-            .collect();
+        let map_rooms = world.map.rooms().map(RoomPickerItem::of_room).collect();
         let mut added_rooms: Vec<RoomPickerItem> = state
             .movement
             .dynamic_rooms

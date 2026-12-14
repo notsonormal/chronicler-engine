@@ -41,7 +41,6 @@ impl MovementState {
     }
 }
 
-/// What the player submits to change the Room on the last Message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RoomChoice {
     /// Switch to an existing World map Room or an added Room already in this Swipe state.

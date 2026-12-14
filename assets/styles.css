@@ -2348,8 +2348,15 @@ input[type="checkbox"]:focus {
     white-space: nowrap;
 }
 
+.room-dialog-form .room-description {
+    margin: var(--spacing-xs) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+    line-height: 1.45;
+}
+
 .room-dialog-form .room-new-fields[hidden],
-.room-dialog-form .game-settings-description[hidden] {
+.room-dialog-form .room-description[hidden] {
     display: none;
 }
 

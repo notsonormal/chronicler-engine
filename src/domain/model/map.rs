@@ -17,12 +17,15 @@ pub struct Overworld {
 }
 
 impl MapDef {
-    pub fn get_room_by_id(&self, room_id: &str) -> Option<&Room> {
+    pub fn rooms(&self) -> impl Iterator<Item = &Room> {
         self.overworld
             .regions
             .iter()
             .flat_map(|region| &region.rooms)
-            .find(|room| room.id == room_id)
+    }
+
+    pub fn get_room_by_id(&self, room_id: &str) -> Option<&Room> {
+        self.rooms().find(|room| room.id == room_id)
     }
 }
 

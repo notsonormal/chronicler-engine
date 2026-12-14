@@ -1,10 +1,10 @@
 # Feature Spec: Room selection in the browser
 
-Endpoints:
-- `GET /fragment/message/:id/room`
-- `POST /message/:id/room`
+Endpoint: browser DOM.
 
-The last Message's control row shows a Room button (`.room-btn`) labelled with the active Swipe's Room name, beside the Swipe controls and the Rewrite button. Clicking it opens the Room dialog inside `#edit-dialog`.
+The HTTP side of Room selection is in [room.md](room.md).
+
+The last Message's control row shows a Room button (`.room-btn`) labelled with the active Swipe's Room name, beside the swipe controls and the Rewrite button. Clicking it opens the Room dialog inside `#edit-dialog`.
 
 ## Scenarios
 
@@ -28,7 +28,7 @@ Then #room-new-fields is hidden and #room-select-description shows the first Roo
 Given a running dashboard on a Game whose opening Narration starts in "Room room_1"
 When the player opens the Rewrite panel on the opening Narration
 Then the Room button on the opening Narration stays visible and shows "Room room_1"
-When the player clicks the Room button, chooses "Create a new Room…", enters name "Downtown Café" and description "Warm espresso.", and saves
+When the player clicks the Room button, chooses "Create a new Room…", enters the name "Downtown Café" and the description "Warm espresso.", and saves
 Then #edit-dialog closes
 And the opening Narration's Room heading and Room button both read "Downtown Café"
 When the player reloads the page

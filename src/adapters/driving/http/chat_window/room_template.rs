@@ -32,7 +32,7 @@ impl RoomOptionView {
 #[template(
     source = r##"<div class="room-dialog-form" data-dialog-form>
     <h2 id="edit-dialog-title">Change Room</h2>
-    <form hx-post="/message/{{ message_id }}/room" hx-swap="none" data-room-form>
+    <form hx-post="/message/{{ message_id }}/room" hx-swap="none" data-room-form data-new-room-value="{{ new_room_value }}" data-empty-description="{{ empty_description }}">
         <div class="form-group">
             <label for="room-select">Room</label>
             <select id="room-select" name="room_id" aria-describedby="room-select-description">
@@ -52,7 +52,7 @@ impl RoomOptionView {
                 {% endif %}
                 <option value="{{ new_room_value }}">Create a new Room…</option>
             </select>
-            <p class="game-settings-description" id="room-select-description">{{ selected_description }}</p>
+            <p class="room-description" id="room-select-description">{{ selected_description }}</p>
         </div>
         <div class="room-new-fields" id="room-new-fields" hidden>
             <div class="form-group">
@@ -80,6 +80,7 @@ pub struct RoomDialogTemplate {
     pub added_rooms: Vec<RoomOptionView>,
     pub selected_description: String,
     pub new_room_value: &'static str,
+    pub empty_description: &'static str,
     pub name_max_chars: usize,
     pub description_max_chars: usize,
 }
@@ -110,6 +111,7 @@ impl RoomDialogTemplate {
             added_rooms,
             selected_description,
             new_room_value: NEW_ROOM_OPTION_VALUE,
+            empty_description: EMPTY_DESCRIPTION_PREVIEW,
             name_max_chars: ROOM_NAME_MAX_CHARS,
             description_max_chars: ROOM_DESCRIPTION_MAX_CHARS,
         }

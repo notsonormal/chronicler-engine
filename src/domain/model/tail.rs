@@ -68,7 +68,6 @@ impl Tail {
         })
     }
 
-    /// The event record a Retrigger repeats (R-65).
     pub fn retrigger_record(&self) -> Option<&EventRecord> {
         let kind_allows = matches!(
             self.last.kind,
@@ -88,7 +87,6 @@ impl Tail {
         self.last.message_type == MessageType::Input
     }
 
-    /// The story keeps its last Message.
     pub fn can_delete(&self) -> bool {
         self.count > 1
     }

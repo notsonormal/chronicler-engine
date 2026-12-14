@@ -1,6 +1,3 @@
-const NEW_ROOM_VALUE = "__new__";
-const EMPTY_ROOM_DESCRIPTION = "No description.";
-
 function roomFormOf(element) {
   const form = element.closest("form[data-room-form]");
   return form && form.closest("#edit-dialog") ? form : null;
@@ -12,7 +9,7 @@ function syncRoomForm(form, focusName) {
   const newFields = form.querySelector("#room-new-fields");
   const nameInput = form.elements.name;
   if (!select || !newFields) return;
-  const creating = select.value === NEW_ROOM_VALUE;
+  const creating = select.value === form.dataset.newRoomValue;
   newFields.hidden = !creating;
   if (nameInput) nameInput.required = creating;
   if (description) {
@@ -20,7 +17,7 @@ function syncRoomForm(form, focusName) {
     if (!creating) {
       const option = select.selectedOptions[0];
       const text = option ? (option.dataset.description || "").trim() : "";
-      description.textContent = text || EMPTY_ROOM_DESCRIPTION;
+      description.textContent = text || form.dataset.emptyDescription || "";
     }
   }
   if (creating && focusName && nameInput) nameInput.focus();

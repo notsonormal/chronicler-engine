@@ -18,9 +18,7 @@ use crate::domain::model::message::{Message, Swipe, SwipeAt};
 use crate::domain::model::rewrite::{RewriteChat, UsedDraft};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
-use crate::domain::model::state::movement::{
-    RoomChoice, ROOM_DESCRIPTION_MAX_CHARS, ROOM_NAME_MAX_CHARS,
-};
+use crate::domain::model::state::movement::RoomChoice;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
 use crate::error::EngineError;
@@ -703,36 +701,9 @@ impl GameWriter {
                 .current_state()
                 .cloned()
                 .ok_or_else(|| self.missing(game, Record::CurrentState, opener))?;
-            match choice {
-                RoomChoice::Existing { room_id } => {
-                    let room_id = room_id.trim();
-                    if room_id.is_empty() || state.room_by_id(&world.map, room_id).is_none() {
-                        return Err(NotAccepted::BadRequest("Room not found".to_string()));
-                    }
-                    state.movement.current_room_id = room_id.to_string();
-                }
-                RoomChoice::New { name, description } => {
-                    let name = name.trim();
-                    if name.is_empty() {
-                        return Err(NotAccepted::BadRequest(
-                            "Room name cannot be empty".to_string(),
-                        ));
-                    }
-                    if name.chars().count() > ROOM_NAME_MAX_CHARS {
-                        return Err(NotAccepted::BadRequest(format!(
-                            "Room name must be {ROOM_NAME_MAX_CHARS} characters or fewer"
-                        )));
-                    }
-                    let description = description.trim();
-                    if description.chars().count() > ROOM_DESCRIPTION_MAX_CHARS {
-                        return Err(NotAccepted::BadRequest(format!(
-                            "Room description must be {ROOM_DESCRIPTION_MAX_CHARS} characters or fewer"
-                        )));
-                    }
-                    state.add_room(&world.map, name, description);
-                }
-            }
-            state.movement.player_chosen_room = true;
+            state
+                .apply_room_choice(&world.map, choice)
+                .map_err(NotAccepted::BadRequest)?;
             let at = last.current_at();
             opener
                 .open(game, |tx| tx.set_swipe_state(at, &state))

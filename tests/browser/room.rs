@@ -17,7 +17,6 @@ async fn check_creating_an_added_room_works_with_rewrite_open_and_persists(
     page: playwright_rs::Page,
     _port: u16,
 ) {
-    // Open the Rewrite panel on the opening Narration first; the Room button stays visible.
     page.locator("#story-log .rewrite-btn")
         .await
         .click(None) // settle-guard-exempt: onclick opens the Rewrite panel via JS askNow, not htmx
@@ -40,6 +39,17 @@ async fn check_creating_an_added_room_works_with_rewrite_open_and_persists(
     assert!(
         room_btn.is_visible().await.unwrap(),
         "Room button stays visible while Rewrite panel is open"
+    );
+    let initial_label = page
+        .evaluate::<(), String>(
+            r#"() => document.querySelector('#story-log .room-btn .room-btn-label')?.textContent.trim() || ''"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        initial_label, "Test Tavern",
+        "Room button shows the opening Room name"
     );
     click_and_settle(&page, "#story-log .room-btn", "#edit-dialog-body").await;
 

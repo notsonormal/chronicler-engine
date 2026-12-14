@@ -73,7 +73,6 @@ struct CallPlan {
     budget: TokenBudget,
 }
 
-/// What one narrator call of a step writes, with what the call reads besides the story.
 #[derive(Clone, Copy)]
 struct NarratorCall<'a> {
     writing: Writing<'a>,
@@ -111,7 +110,6 @@ impl EntriesLand {
     }
 }
 
-/// Where the text of a generation comes from.
 enum TextSource {
     /// The narrator writes it. The request's Input, if any, saves with its Narration.
     Narrator { input: Option<String> },

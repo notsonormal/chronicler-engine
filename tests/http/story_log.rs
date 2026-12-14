@@ -388,8 +388,6 @@ async fn test_story_log_icon_buttons_have_accessible_names() {
 // [docs/specs/story_log.md] SCENARIO: 8.8
 #[tokio::test]
 async fn test_story_log_shows_the_text_while_the_analysis_holds_the_job() {
-    // The text save runs before the analysis, so the story log shows the text
-    // while the analysis call is still held.
     let model = Arc::new(
         ScriptedModel::new()
             .narration("The room waits.")

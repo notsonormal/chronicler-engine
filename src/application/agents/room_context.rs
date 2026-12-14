@@ -60,8 +60,6 @@ impl AgentRoomContext<'_> {
         block
     }
 
-    /// An Input entry is sent by the Persona, and a Persona with an empty name
-    /// leaves the entry without a sender.
     fn render_recent_history(&self) -> String {
         if self.recent_history.is_empty() {
             return String::new();
