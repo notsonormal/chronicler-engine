@@ -35,8 +35,8 @@ The directory sets the tier, not the test attribute. A `#[tokio::test]` in
 ## Where a test goes
 
 1. **A behaviour that a player can see gets a scenario test**, with its
-   `SCENARIO` tag. The scenario lives in `docs/specs/`, and at least one test
-   covers it at the tier that sees it. **Check:** `spec-coverage` checks that each
+   `SCENARIO` tag. The scenario lives in `docs/specs/`, and one test covers it
+   at the tier that sees it. **Check:** `spec-coverage` checks that each
    declared scenario has a test. That a behaviour has a scenario is
    review-only.
 2. **Spec tests are the main layer.** Write or keep a unit, driven-adapter
@@ -96,8 +96,8 @@ from `ScriptedModel::calls()`, and it may seed or wait through `Storage`.
 ## Spec scenarios
 
 Specs (`docs/specs/`) state what the engine does. An HTTP-observed scenario
-maps to at least one tier-1 test. A DOM-observed scenario (`browser_*.md`)
-maps to at least one tier-2 or tier-3 test. `docs/AGENTS.md` "Where a fact
+maps to one tier-1 test. A DOM-observed scenario (`browser_*.md`) maps to one
+tier-2 or tier-3 test. `docs/AGENTS.md` "Where a fact
 lives" sets what a spec holds and what a Diátaxis doc holds.
 
 A scenario can be a single call ("POST /action with empty input → one
@@ -115,12 +115,33 @@ the frontend or a browser test selects on. A change to that `id` or `class`
 breaks the client.
 **Check:** review-only.
 
-**Complete specs.** A spec covers each distinct response its route can
-return: each success shape, each refusal, each error status. The rule is per
-route. Fine-grained UI behaviour inside one response stays in the code and its
-tests. Behaviour that a spec omits gets no end-to-end coverage. A spec
-describes the system as it is. **Check:** review-only. `spec-coverage` checks
-the other direction: every tagged test cites a declared scenario.
+**Shared rules.** A route's spec covers the responses that are specific to its
+route. These are each success shape, and each refusal or error status that only
+this route gives. A response that a shared mechanism gives to many routes is
+stated once, not once per route. Such responses are the busy `409`, the stale
+Game `409`, a bad message `400` or `422`, `415`, `403` and a failed part `500`.
+A shared mechanism is a Property of the spec that owns it, `screen.md`. One
+sweep scenario checks the Property. The route table of that scenario is
+checked against the router, so a route that the table omits fails the test.
+The exemplar is Scenario 45.4 of `docs/specs/screen.md`, in
+`tests/http/screen.rs`. Fine-grained UI behaviour inside one response stays in
+the code and its tests. Behaviour that a spec omits gets no end-to-end
+coverage. A spec describes the system as it is. **Check:** `integration` fails
+when the route table of a sweep differs from the router. That a route's spec
+leaves out the shared responses is review-only.
+
+**Granularity.** A scenario states one "when X, then Y" rule that the client
+observes. A new scenario needs a different response, a different state change
+or a different client effect. Another input that follows the same rule extends
+the existing test (another pass of its loop) or gets no end-to-end test. A
+mutant that only one input catches is no reason for a new scenario.
+**Check:** review-only.
+
+**Removing a scenario.** Remove a scenario when a sweep covers it, when
+another scenario states the same rule, or when it asserts markup or content
+instead of behaviour. Delete its test in the same commit. Never reuse its
+number. **Check:** `spec-coverage` fails on a test that cites a removed
+scenario. That a number is never reused is review-only.
 
 ## The UI placement rule
 
@@ -148,7 +169,11 @@ and page. The SCENARIO tag goes above the `check_*` function, and
 `scripts/validate_feature_spec.py` exempts `run_*`. Rebalance or split a runner
 when it becomes the longest browser test by a wide margin.
 
-**Check:** review-only.
+**Check:** `spec-coverage` fails on a `check_*` function that its module's
+`run_checks` does not pass to `StubRunner::run`. `clippy` fails on a module
+whose `run_checks` no runner in `tests/browser/stub/runners.rs` calls, because
+the dead-code lint reports the unused function. The balance of the runners is
+review-only.
 
 `docs/diataxis/reference/coding_standards/integration_test_standards.md`
 holds worked examples of these questions and the rules of the browser tiers.
@@ -162,10 +187,32 @@ in its function name.
 **Per-surface specs.** DOM-observed scenarios live in
 `docs/specs/browser_<feature>.md`, and HTTP-observed scenarios stay in
 `<feature>.md`. Each scenario has one observation surface and one spec file.
-Several tests may carry the tag of one scenario. Test files mirror the specs: `tests/browser/<feature>.rs` covers
+Test files mirror the specs: `tests/browser/<feature>.rs` covers
 `docs/specs/browser_<feature>.md`, and `tests/browser/stub/<feature>.rs` covers
 that spec's stub-tier scenarios. Dashboard-chrome scenarios that no feature
 panel owns live in `docs/specs/browser_dashboard.md`.
+
+**One scenario, one test.** A scenario has exactly one tagged test, and a test
+carries exactly one tag. When two tests cover one scenario, count the rules
+they check. For one rule, merge the two tests into one test, as a loop of
+passes or as steps in a row. For two rules, split the scenario into two
+scenarios, and give each test the tag of its own scenario. **Check:**
+`spec-coverage` fails when a scenario has more than one tagged test, or when a
+test has more than one tag.
+
+**Numbering.** A scenario number is `N.M`, and it is unique inside its spec
+file, not across the specs. A new scenario takes the next free `M` under the
+highest `N` of its file. Never change a number to make room for a new
+scenario. **Check:** `spec-coverage` fails when a spec file declares one
+number twice.
+
+**References.** A mention of a scenario in `tests/` or `docs/specs/` names the
+spec file of that scenario on the same line, as in
+"Scenario 45.4 of `docs/specs/screen.md`". A spec heading is the declaration,
+so it names no file. **Check:** `spec-coverage` fails on a line that holds the
+word `Scenario` or `Scenarios`, in any letter case, before an `N.M` number, and
+holds the name of no spec file. A bare number and a line that names the wrong
+spec file are review-only.
 
 **Check:** `spec-coverage` (`scripts/validate_feature_spec.py`) fails when:
 
@@ -175,6 +222,10 @@ panel owns live in `docs/specs/browser_dashboard.md`.
   spec is tagged from `tests/browser/`.
 - a test under `tests/http/` or `tests/browser/` has no tag and no declared
   exemption. The script lists each exemption with its reason.
+- a scenario has more than one tagged test, or one test has more than one tag.
+- a spec file declares one scenario number twice.
+- a `Scenario N.N` mention in `tests/` or `docs/specs/` has no spec file name
+  on its line.
 - the untagged test count in `tests/http/requires_migration/` differs from
   its pin. When a test moves out of the quarantine, lower the pin in the same
   change.

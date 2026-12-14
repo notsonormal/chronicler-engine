@@ -8,7 +8,7 @@ const ACTION_NARRATION: &str = "The door creaks open.";
 /// The test World fires the Trigger of its ranger after each Action, so the story of
 /// each test ends with this event Narration.
 const EVENT_NARRATION: &str = "The ranger nods at you.";
-/// The bartender stays present, so the picture sidebar shows a Character portrait.
+/// The picture sidebar shows a portrait only for a Character that is present.
 const BARTENDER_PRESENT: &str = r#"{"characters_present": ["bartender"], "movement": null}"#;
 
 const NOT_STARTED: &str = "The last Message changed, so the Draft was not started.";
@@ -175,8 +175,6 @@ async fn wait_for_status(page: &playwright_rs::Page, status: &str) {
     .await;
 }
 
-/// Wires the fake model and plays one Action, so the story ends with the Trigger's event
-/// Narration.
 async fn play_an_action(page: &playwright_rs::Page, port: u16) -> FakeModel {
     let fake = FakeModel::wire(port).await;
     fake.answer_by_default(FakeCall::Quantifier, BARTENDER_PRESENT);
@@ -268,8 +266,8 @@ async fn show_tab(page: &playwright_rs::Page, tab: &str) {
     .unwrap();
 }
 
-/// Makes a second saved Game through `POST /games`. It becomes the active Game, so
-/// the Game played before it is the other saved Game.
+/// `POST /games` makes the new Game the active one, so the Game played before it
+/// becomes the other saved Game.
 async fn start_a_second_game(page: &playwright_rs::Page) {
     let id = page
         .evaluate::<(), u64>(
@@ -481,7 +479,6 @@ async fn test_a_request_shows_at_once_with_a_pending_line_until_its_draft_arrive
         |page, port| async move {
             let fake = play_an_action(&page, port).await;
             open_the_panel(&page).await;
-            // An earlier Draft gives the panel a Use control to disable.
             ask_for_a_draft(&page, "Shorter").await;
             fake.hold(FakeCall::Draft, "A longer Draft.");
 
@@ -1209,7 +1206,13 @@ async fn the_panel_says_the_message_is_gone(page: &playwright_rs::Page) {
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 48.32
 #[tokio::test]
-async fn test_after_a_delete_of_the_message_the_panel_says_the_message_is_gone() {
+async fn test_after_a_delete_a_reset_or_a_game_switch_the_panel_says_the_message_is_gone() {
+    assert_a_delete_of_the_message_says_it_is_gone().await;
+    assert_a_reset_says_the_message_is_gone().await;
+    assert_a_game_switch_says_the_message_is_gone().await;
+}
+
+async fn assert_a_delete_of_the_message_says_it_is_gone() {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,
@@ -1241,9 +1244,7 @@ async fn click_games_control_and_return(page: &playwright_rs::Page, selector: &s
     .await;
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.32
-#[tokio::test]
-async fn test_after_a_reset_the_panel_says_the_message_is_gone() {
+async fn assert_a_reset_says_the_message_is_gone() {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,
@@ -1261,9 +1262,7 @@ async fn test_after_a_reset_the_panel_says_the_message_is_gone() {
     .await;
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.32
-#[tokio::test]
-async fn test_after_a_game_switch_the_panel_says_the_message_is_gone() {
+async fn assert_a_game_switch_says_the_message_is_gone() {
     with_test_page(
         CONFIG_PATH,
         TEST_WORLD,

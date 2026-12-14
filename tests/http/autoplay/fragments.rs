@@ -17,7 +17,8 @@ use crate::support::http_requests::{
     fetch_body, fetch_part, post_action, post_empty, wait_settled, post_on_last_message,
 };
 
-/// Excluded because between Jobs the trailing Impersonate Input has only one Swipe, so Previous swipe is always disabled.
+/// The trailing Impersonate Input has one Swipe between Jobs, so Previous swipe
+/// is always disabled there.
 fn between_jobs_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let mut controls = story_changing_controls(story_log);
     controls.retain(|(kind, _)| *kind != "Previous swipe");
@@ -37,7 +38,14 @@ fn assert_dock_controls(dock: &str, disabled: bool, label: &str) {
 
 // [docs/specs/autoplay.md] SCENARIO: 41.18
 #[tokio::test]
-async fn test_while_a_run_holds_the_game_the_story_log_renders_its_controls_disabled() {
+async fn test_while_a_run_holds_the_game_the_story_log_and_the_dock_render_their_controls_disabled()
+{
+    assert_controls_disabled_while_a_run_holds_the_game_before_its_first_job().await;
+    assert_controls_enabled_while_a_plain_job_runs().await;
+    assert_controls_disabled_between_two_jobs_of_a_run().await;
+}
+
+async fn assert_controls_disabled_while_a_run_holds_the_game_before_its_first_job() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn(FIRST_NARRATION)
@@ -88,9 +96,7 @@ async fn test_while_a_run_holds_the_game_the_story_log_renders_its_controls_disa
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.18
-#[tokio::test]
-async fn test_while_a_plain_job_runs_the_story_log_renders_its_controls_enabled() {
+async fn assert_controls_enabled_while_a_plain_job_runs() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn(FIRST_NARRATION)
@@ -112,9 +118,7 @@ async fn test_while_a_plain_job_runs_the_story_log_renders_its_controls_enabled(
     assert!(wait_settled(&state, 2000).await, "the released Job settles");
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.18
-#[tokio::test]
-async fn test_between_two_jobs_of_a_run_the_story_log_and_the_dock_render_disabled() {
+async fn assert_controls_disabled_between_two_jobs_of_a_run() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn(FIRST_NARRATION)
@@ -175,7 +179,12 @@ fn swipe_button(story_log: &str, label: &str) -> String {
 
 // [docs/specs/autoplay.md] SCENARIO: 41.22
 #[tokio::test]
-async fn test_while_a_run_holds_the_game_retrigger_renders_disabled() {
+async fn test_while_a_run_holds_the_game_retrigger_and_next_swipe_render_disabled() {
+    assert_retrigger_disabled_while_a_run_holds_the_game().await;
+    assert_next_swipe_disabled_while_a_run_holds_the_game().await;
+}
+
+async fn assert_retrigger_disabled_while_a_run_holds_the_game() {
     let (app, state) = app_after_an_impersonate_with_a_failed_event().await;
     let game = active_game_of(&state);
     let pause = pause_before_first_job(&app, &state, game).await;
@@ -198,9 +207,7 @@ async fn test_while_a_run_holds_the_game_retrigger_renders_disabled() {
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.22
-#[tokio::test]
-async fn test_while_a_run_holds_the_game_next_swipe_renders_disabled() {
+async fn assert_next_swipe_disabled_while_a_run_holds_the_game() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn(FIRST_NARRATION)

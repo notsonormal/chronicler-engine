@@ -534,7 +534,7 @@ When the client GET /fragment/games/new
 Then the Persona select lists the Personas by name, ignoring letter case: "alpha Persona", "Mid Persona", "Zulu Persona"
 ```
 
-#### Scenario 20.74: A World option of the New Game form shows the World's name alone
+#### Scenario 20.78: A World option of the New Game form shows the World's name alone
 
 ```gherkin
 Given a seeded World "Long World" whose description is several sentences long

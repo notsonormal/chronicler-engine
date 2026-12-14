@@ -179,6 +179,170 @@ async fn test_a_stop_at_each_model_call_keeps_the_records_of_that_step() {
         self.assertEqual(untagged(text, HTTP_REL), [])
 
 
+def annotated_scans(*files: tuple[Path, str]) -> list[tuple[Path, Path, vfs.TestFileScan]]:
+    scans = []
+    for rel, text in files:
+        path, scan = scan_text(text, rel.name)
+        scans.append((path, rel, scan))
+    return scans
+
+
+TAGGED_TEST = """// [docs/specs/story_log.md] SCENARIO: 8.1
+#[tokio::test]
+async fn test_one() {
+    let _ = 1;
+}
+"""
+
+
+class OneTestPerScenarioTests(unittest.TestCase):
+    def test_a_scenario_with_two_tagged_tests_is_reported(self) -> None:
+        text = TAGGED_TEST + TAGGED_TEST.replace("test_one", "test_two")
+        violations = vfs.find_scenarios_with_several_tests(annotated_scans((HTTP_REL, text)))
+        self.assertEqual(
+            [(spec, sid, len(tests)) for spec, sid, tests in violations],
+            [("docs/specs/story_log.md", "8.1", 2)],
+        )
+
+    def test_a_scenario_with_two_tagged_tests_in_two_files_is_reported(self) -> None:
+        other = Path("tests/http/story_log_more.rs")
+        violations = vfs.find_scenarios_with_several_tests(
+            annotated_scans((HTTP_REL, TAGGED_TEST), (other, TAGGED_TEST))
+        )
+        self.assertEqual(len(violations), 1)
+
+    def test_a_scenario_with_one_tagged_test_passes(self) -> None:
+        self.assertEqual(
+            vfs.find_scenarios_with_several_tests(annotated_scans((HTTP_REL, TAGGED_TEST))), []
+        )
+
+    def test_the_same_number_in_two_specs_is_two_scenarios(self) -> None:
+        text = TAGGED_TEST + TAGGED_TEST.replace("story_log.md", "worlds.md").replace(
+            "test_one", "test_two"
+        )
+        self.assertEqual(
+            vfs.find_scenarios_with_several_tests(annotated_scans((HTTP_REL, text))), []
+        )
+
+
+class OneTagPerTestTests(unittest.TestCase):
+    def test_a_test_with_two_tags_is_reported(self) -> None:
+        text = """// [docs/specs/story_log.md] SCENARIO: 8.1
+// [docs/specs/story_log.md] SCENARIO: 8.2
+#[tokio::test]
+async fn test_two_rules() {
+    let _ = 1;
+}
+"""
+        violations = vfs.find_multi_tag_tests(annotated_scans((HTTP_REL, text)))
+        self.assertEqual(
+            [(anchor, tags) for _path, anchor, tags in violations],
+            [
+                (
+                    3,
+                    [
+                        ("docs/specs/story_log.md", "8.1"),
+                        ("docs/specs/story_log.md", "8.2"),
+                    ],
+                )
+            ],
+        )
+
+    def test_a_check_with_two_tags_is_reported(self) -> None:
+        text = CHECK_TEXT.replace(
+            "// [docs/specs/browser_story_log.md] SCENARIO: 30.11\n",
+            "// [docs/specs/browser_story_log.md] SCENARIO: 30.11\n"
+            "// [docs/specs/browser_story_log.md] SCENARIO: 30.12\n",
+        )
+        violations = vfs.find_multi_tag_tests(annotated_scans((STUB_REL, text)))
+        self.assertEqual(len(violations), 1)
+
+    def test_tests_with_one_tag_each_pass(self) -> None:
+        text = TAGGED_TEST + TAGGED_TEST.replace("8.1", "8.2").replace(
+            "test_one", "test_two"
+        )
+        self.assertEqual(
+            vfs.find_multi_tag_tests(annotated_scans((HTTP_REL, text))), []
+        )
+
+
+def declarations_of(text: str) -> list[tuple[int, str]]:
+    directory = Path(tempfile.mkdtemp(prefix="feature_spec_decl_"))
+    spec = directory / "games.md"
+    spec.write_text(text, encoding="utf-8")
+    return vfs.parse_spec_scenarios(spec)
+
+
+class DuplicateDeclarationTests(unittest.TestCase):
+    def test_a_number_declared_twice_in_one_file_is_reported(self) -> None:
+        declarations = declarations_of(
+            "#### Scenario 20.74: First\n\ntext\n\n#### Scenario 20.74: Second\n"
+        )
+        self.assertEqual(
+            vfs.find_duplicate_declarations(declarations), [("20.74", [1, 5])]
+        )
+
+    def test_distinct_numbers_pass(self) -> None:
+        declarations = declarations_of(
+            "#### Scenario 20.74: First\n\n#### Scenario 20.78: Second\n"
+        )
+        self.assertEqual(vfs.find_duplicate_declarations(declarations), [])
+
+
+SPEC_NAMES = frozenset({"prompt_presets.md", "story_log.md"})
+
+
+def bare_references(text: str) -> list[tuple[Path, int, str]]:
+    return vfs.find_bare_scenario_references(
+        [(Path("tests/http/x.rs"), text)], SPEC_NAMES
+    )
+
+
+class BareScenarioReferenceTests(unittest.TestCase):
+    def test_a_mention_with_no_spec_file_name_is_reported(self) -> None:
+        for mention in ("covered by SCENARIO 21.27", "see Scenario 21.27", "scenario 21.27"):
+            with self.subTest(mention=mention):
+                self.assertEqual(
+                    [(line, text) for _path, line, text in bare_references(mention)],
+                    [(1, mention)],
+                )
+
+    def test_a_mention_that_names_its_spec_file_passes(self) -> None:
+        self.assertEqual(
+            bare_references("see Scenario 21.27 of `docs/specs/prompt_presets.md`"), []
+        )
+        self.assertEqual(
+            bare_references("`prompt_presets.md` SCENARIO 21.27 covers it"), []
+        )
+
+    def test_a_plural_mention_with_no_spec_file_name_is_reported(self) -> None:
+        self.assertEqual(
+            len(bare_references("covers Scenarios 41.18 to 41.22")), 1
+        )
+
+    def test_a_file_name_that_is_no_spec_does_not_pass(self) -> None:
+        self.assertEqual(
+            len(bare_references("see Scenario 21.27 in `STRATEGY.md`")), 1
+        )
+
+    def test_a_spec_heading_is_exempt(self) -> None:
+        self.assertEqual(bare_references("#### Scenario 21.27: A heading"), [])
+
+    def test_a_scenario_tag_is_not_a_mention(self) -> None:
+        self.assertEqual(
+            bare_references("// [docs/specs/story_log.md] SCENARIO: 8.1"), []
+        )
+
+    def test_a_bare_number_without_the_word_is_not_checked(self) -> None:
+        self.assertEqual(bare_references("the rule of 21.27 holds"), [])
+
+    def test_only_the_line_with_the_mention_must_name_the_file(self) -> None:
+        text = "`prompt_presets.md` is the spec\nSCENARIO 21.27 covers it"
+        self.assertEqual(
+            [line for _path, line, _text in bare_references(text)], [2]
+        )
+
+
 class QuarantinePinTests(unittest.TestCase):
     def test_a_count_above_the_pin_fails(self) -> None:
         problem = vfs.quarantine_pin_problem(68, 67)
