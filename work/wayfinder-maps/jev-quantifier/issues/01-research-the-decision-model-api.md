@@ -1,7 +1,7 @@
 # Research the decision-model API
 
 Type: research (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
