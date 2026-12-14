@@ -12,7 +12,6 @@ pub(super) struct StubRunner {
 
 #[derive(Clone, Copy, PartialEq)]
 enum PageUse {
-    /// The page that the checks of the runner take turns on.
     Shared,
     /// For a check that adds a page-level listener or route: a navigation does not
     /// remove those.
@@ -28,8 +27,6 @@ impl StubRunner {
         }
     }
 
-    /// After the check, the page must converge: each visible part equals a fresh
-    /// `GET /screen` of that part.
     pub(super) async fn run<Fut>(
         &mut self,
         outcome: StubActionOutcome,
@@ -62,8 +59,6 @@ impl StubRunner {
         self.run_checked(PageUse::Own, false, outcome, check).await;
     }
 
-    /// For a check that deliberately leaves the page in a state no fresh render can
-    /// match, such as an unreachable engine.
     pub(super) async fn run_without_convergence<Fut>(
         &mut self,
         outcome: StubActionOutcome,
@@ -328,7 +323,6 @@ pub(super) async fn release_held_requests_and_wait_for_answers(page: &playwright
     );
 }
 
-/// Focus lands only at the end of a swap.
 pub(super) async fn wait_until_focused(
     page: &playwright_rs::Page,
     selector: &str,
@@ -340,7 +334,6 @@ pub(super) async fn wait_until_focused(
     .await
 }
 
-/// A load that removes the focused node and every row near it leaves focus on the part.
 pub(super) async fn wait_until_focus_within(
     page: &playwright_rs::Page,
     selector: &str,
@@ -372,8 +365,6 @@ pub(super) async fn active_element_is(page: &playwright_rs::Page, selector: &str
     .unwrap()
 }
 
-/// A delete removes its row when the next load lands, after the click resolves, so
-/// the count shows that the load landed.
 pub(super) async fn wait_for_count(
     page: &playwright_rs::Page,
     selector: &str,

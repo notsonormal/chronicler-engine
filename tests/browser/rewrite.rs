@@ -8,7 +8,6 @@ const ACTION_NARRATION: &str = "The door creaks open.";
 /// The test World fires the Trigger of its ranger after each Action, so the story of
 /// each test ends with this event Narration.
 const EVENT_NARRATION: &str = "The ranger nods at you.";
-/// The picture sidebar shows a portrait only for a Character that is present.
 const BARTENDER_PRESENT: &str = r#"{"characters_present": ["bartender"], "movement": null}"#;
 
 const NOT_STARTED: &str = "The last Message changed, so the Draft was not started.";
@@ -270,8 +269,6 @@ async fn show_tab(page: &playwright_rs::Page, tab: &str) {
     .unwrap();
 }
 
-/// `POST /games` makes the new Game the active one, so the Game played before it
-/// becomes the other saved Game.
 async fn start_a_second_game(page: &playwright_rs::Page) {
     let id = page
         .evaluate::<(), u64>(
@@ -418,7 +415,6 @@ async fn check_a_request_shows_at_once_with_a_pending_line_until_its_draft_arriv
 ) {
     let fake = play_an_action(&page, port).await;
     open_the_panel(&page).await;
-    // An earlier Draft gives the panel a Use control to disable.
     ask_for_a_draft(&page, "Shorter").await;
     fake.hold(FakeCall::Draft, "A longer Draft.");
 
@@ -444,8 +440,6 @@ async fn check_a_request_shows_at_once_with_a_pending_line_until_its_draft_arriv
                 .await
                 .unwrap();
     assert!(uses_disabled, "every Use control of the panel is disabled");
-    // A Draft Job keeps the layout of the action area: only an Autoplay run puts
-    // Stop in the place of the Action input.
     wait_for("the Stop control shows enabled beside Send", || async {
         page.evaluate::<(), bool>(
             r#"() => {

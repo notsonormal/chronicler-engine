@@ -30,8 +30,6 @@ fn story_log_holds_event_narration(state: &AppState) -> bool {
 // [docs/specs/retrigger.md] SCENARIO: 13.1
 #[tokio::test]
 async fn test_retrigger_creates_new_event_narration_no_rollback_http() {
-    // The Action's Trigger fires but its continuation fails, so the main Narration
-    // keeps the event record that makes Retrigger available.
     let character = TestCharacter::with_times_met_trigger(
         "character_1",
         "Test Character",
@@ -83,8 +81,7 @@ async fn test_retrigger_creates_new_event_narration_no_rollback_http() {
 // [docs/specs/retrigger.md] SCENARIO: 13.2
 #[tokio::test]
 async fn test_retrigger_does_not_move_the_player_http() {
-    // The Action moves into "room2"; the event's reconciliation then names
-    // "room_1" as a tripwire, because a retrigger applies no movement.
+    // The event's analysis names "room_1" as a tripwire because a retrigger applies no movement.
     let character = TestCharacter::with_times_met_trigger(
         "character_1",
         "Test Character",
@@ -251,8 +248,7 @@ async fn test_retrigger_no_event_record_returns_400_http() {
 // [docs/specs/retrigger.md] SCENARIO: 14.3
 #[tokio::test]
 async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
-    // A typed Input copies the state of the Narration before it, so deleting the
-    // second Narration leaves an Input whose state holds the event record.
+    // A typed Input copies the state of the Narration before it.
     let character = TestCharacter::with_times_met_trigger(
         "character_1",
         "Test Character",

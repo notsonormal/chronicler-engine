@@ -260,8 +260,6 @@ fn save_presets(
 #[tokio::test]
 async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_game_settings_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-    // Each of the Game's settings differs from its World's, and its Perspective
-    // also from its Narrator Mode's default, so the form must read the Game's.
     let stored_world = active_game(&state).world_key;
     storage
         .seed_world(
@@ -419,7 +417,6 @@ fn world_with_its_own_settings() -> WorldCard {
     }
 }
 
-/// Novel presets that differ from the active Game's and from Interactive Fiction's.
 fn settings_with_novel_mode_presets() -> AppSettings {
     let mut settings = AppSettings::default();
     settings.mode_preset_registry.set_bundle(ModePresetBundle {
@@ -702,8 +699,6 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
     let (state, storage) = TestAppBuilder::default_test()
         .settings(settings.clone())
         .build_service_with_storage();
-    // Each World has a Perspective that is not the default of its Narrator Mode, and
-    // Tense and "Generate options after each narration" values that the other World lacks.
     storage
         .seed_world(
             &WorldCard {
@@ -842,8 +837,6 @@ fn labels_of(html: &str, select_id: &str) -> Vec<String> {
 // [docs/specs/games.md] SCENARIO: 20.71
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_active_games_world_first_then_the_others_by_name_http() {
-    // The active Game's World is seeded last, so neither the seeding order nor the name order
-    // puts it first. The keys sort differently from the names.
     let storage = std::sync::Arc::new(empty_sqlite_storage());
     for (key, name) in [("a_zulu", "Zulu World"), ("z_alpha", "alpha World")] {
         storage
@@ -883,7 +876,6 @@ async fn test_the_new_game_form_lists_the_active_games_world_first_then_the_othe
 // [docs/specs/games.md] SCENARIO: 20.72
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_worlds_by_name_when_no_game_is_active_http() {
-    // The keys sort differently from the names.
     let (state, storage) = TestAppBuilder::default_test()
         .skip_seeding(true)
         .build_service_with_storage();
@@ -909,7 +901,6 @@ async fn test_the_new_game_form_lists_the_worlds_by_name_when_no_game_is_active_
 // [docs/specs/games.md] SCENARIO: 20.73
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_personas_by_name_http() {
-    // The keys sort differently from the names.
     let (state, storage) = TestAppBuilder::with_data(
         TestDataBuilder::default_test()
             .persona(persona_with_key("mid", "Mid Persona"))

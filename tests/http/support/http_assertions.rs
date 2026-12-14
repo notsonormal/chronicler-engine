@@ -6,7 +6,6 @@ use super::http_requests::response_body;
 
 pub const STILL_THINKING: &str = "Still thinking...";
 
-/// A refusal: the refused status, and the answer names the reason.
 pub async fn assert_refused(response: axum::response::Response<axum::body::Body>, reason: &str) {
     let status = response.status();
     let body = response_body(response).await;
@@ -24,8 +23,6 @@ pub fn assert_still_thinking(body: &str) {
     );
 }
 
-/// Read through the forensics seam, so a test pins what the Game recorded, not the
-/// fake's own call log.
 pub fn llm_call_count(state: &AppState, agent_name: &str) -> usize {
     state
         .game_view_query
@@ -36,9 +33,6 @@ pub fn llm_call_count(state: &AppState, agent_name: &str) -> usize {
         .count()
 }
 
-/// The selected option is the only server-observable proof that a stored
-/// posture (or mode) reached the rendered form; an unselected select renders
-/// the same shell whatever the stored value is.
 pub fn assert_option_selected(html: &str, value: &str, msg: &str) {
     assert!(
         html.contains(&format!(r#"<option value="{value}" selected"#)),
@@ -106,9 +100,7 @@ pub fn pending_row_of(story_log: &str) -> Option<PendingInputHtml> {
     None
 }
 
-/// The words of the story memory line when it is the last element of the story log,
-/// after its last entry, and `None` otherwise. Inside an entry, the line would be
-/// followed by the closing tag of that entry.
+/// Requires a single trailing `</div>` so a line nested inside a `.log-entry` does not match.
 pub fn story_memory_line_of(story_log: &str) -> Option<String> {
     let after_last_entry = story_log
         .rfind(r#"class="log-entry"#)
@@ -177,7 +169,6 @@ fn visible_text(markup: &str) -> String {
     text
 }
 
-/// Only a button with no visible text depends on its `aria-label` for a name.
 pub fn icon_buttons_without_matching_name(html: &str) -> Vec<String> {
     const CLOSE: &str = "</button>";
     let mut offenders = Vec::new();
@@ -247,8 +238,6 @@ pub fn opening_tag_of_id(html: &str, id: &str) -> Option<String> {
     Some(html[start..=end].to_string())
 }
 
-/// The two parts of the action controls, as the client fetches them: the body of
-/// `GET /screen?parts=send-control` and the content of `GET /screen?parts=autoplay-controls`.
 pub struct ActionControls {
     pub send: String,
     pub autoplay: String,
@@ -336,7 +325,6 @@ pub fn button_tags_with_class(html: &str, class: &str) -> Vec<String> {
         .collect()
 }
 
-/// The Edit, Delete, Previous swipe, Retry and Rewrite buttons of a story log, by kind.
 pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let swipe_buttons = |label: &str| -> Vec<String> {
         button_tags_with_class(story_log, "swipe-btn")

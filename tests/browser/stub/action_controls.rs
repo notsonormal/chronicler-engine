@@ -443,17 +443,11 @@ async fn check_a_swap_that_throws_leaves_the_command_form_dead_and_the_screen_lo
 /// Retry and Retrigger share one path in the client, and each has its own control.
 #[derive(Clone, Copy, Debug)]
 enum PendingStarter {
-    /// The Send button of the command form.
     Send,
-    /// Send Original in the text-check preview.
     PreviewSend,
-    /// The Autoplay button.
     AutoplayStart,
-    /// The Retry control of the last narration.
     Retry,
-    /// The Retrigger control of the last narration.
     Retrigger,
-    /// The New options button of the options dock.
     NewOptions,
 }
 

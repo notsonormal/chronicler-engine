@@ -629,7 +629,6 @@ async fn test_a_busy_refusal_answers_409_with_the_wait_line_and_writes_nothing()
     .await;
 }
 
-/// The Game-bound `GET` routes: a read of the active Game that the Game layer also checks.
 pub(crate) const GAME_BOUND_READS: [&str; 1] = ["/debug/is_busy"];
 
 pub(crate) fn game_bound_rows(message: u64) -> Vec<(&'static str, String, String)> {

@@ -310,8 +310,6 @@ async fn test_retry_reevaluates_triggers_http() {
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![shopkeeper])
         .build();
-    // room_characters defaults to ["character_1"]; the shopkeeper's trigger is
-    // room-gated, so none fires on action 1.
 
     let model = ScriptedModel::new()
         .turn("You walk around.")
@@ -570,8 +568,6 @@ async fn test_event_retry_after_retrigger_adds_a_swipe_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
     use chronicler_engine::test_support::TestCharacter;
 
-    // The Action's Trigger fires, but its continuation fails: the main Narration
-    // keeps its event record, which is what makes Retrigger available.
     let character = TestCharacter::with_times_met_trigger(
         "character_1",
         "Test Character",
@@ -759,8 +755,6 @@ async fn test_event_retry_after_a_deleted_action_keeps_its_own_trigger_http() {
         "the later turn fires Gabriella's Trigger"
     );
 
-    // The delete loop below leaves the first event last again; its own record is
-    // the Trigger the retry must reuse.
     while story_of(&state).len() > seeded_count {
         let resp = post_on_last_message(&app, "/history/delete").await;
         assert_eq!(resp.status(), StatusCode::OK);
@@ -820,8 +814,6 @@ async fn test_event_retry_matches_with_a_prior_swipe_switch_http() {
 async fn test_event_retry_keeps_the_room_name_off_the_event_swipe_http() {
     let (app, state, event_id) = app_with_an_event_that_meets_gabriella().await;
 
-    // The room name belongs to the Narration the Action's movement arrived on, so
-    // the event continuation that follows it in the same generation carries none.
     let messages = story_of(&state);
     let event_narration = messages
         .iter()
@@ -1064,7 +1056,6 @@ async fn test_event_retry_trigger_narration_failure_sets_failed_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 11.9
 #[tokio::test]
 async fn test_failed_retry_does_not_roll_the_movement_back_http() {
-    // The redo starts from the state before the settled Action moved the player.
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .build();
@@ -1370,7 +1361,6 @@ async fn test_retry_re_impersonate_preserves_record_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 22.4
 #[tokio::test]
 async fn test_retry_re_impersonate_uses_current_preset_content_http() {
-    // The preset update below must reach the storage the app reads, so the test keeps it.
     let app_storage = Arc::new(empty_sqlite_storage());
     let (app, state, app_storage) = app_with_model_and_storage(
         Arc::clone(&app_storage),

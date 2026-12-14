@@ -107,8 +107,6 @@ async fn test_busy_status_answers_from_live_registry() {
     );
 }
 
-// A `<use>` that names a missing symbol draws nothing and raises no error, so
-// the reference is the only place a misspelt icon shows up.
 // [docs/specs/dashboard.md] SCENARIO: 39.2
 #[tokio::test]
 async fn test_every_referenced_icon_is_defined_once_by_the_shell() {

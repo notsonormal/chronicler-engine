@@ -355,8 +355,6 @@ async fn test_world_edit_form_renders_posture_selects_http() {
         html.contains("data-dialog-form") && html.contains(r#"<h2 id="edit-dialog-title">"#),
         "the editor is a dialog form with the title that names the dialog: {html}"
     );
-    // The client reports a failed save into this slot, so the panel the failure
-    // describes stays.
     assert!(
         html.contains(r#"data-error-slot="world-form""#),
         "the world form must carry its own error slot: {html}"
@@ -408,8 +406,7 @@ async fn test_the_new_world_form_holds_the_inputs_that_a_world_create_posts_http
 // [docs/specs/worlds.md] SCENARIO: 25.23
 #[tokio::test]
 async fn test_the_world_list_shows_the_worlds_by_name_http() {
-    // `default_test` seeds "Test World" (key "test") first. The keys sort differently from
-    // the names, and "apple Orchard" sorts last in a case-sensitive order.
+    // Lowercase "apple Orchard" catches case-sensitive sorting, where it would sort last.
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
     for (key, name) in [("z_mist", "Mist Harbour"), ("a_apple", "apple Orchard")] {
         storage

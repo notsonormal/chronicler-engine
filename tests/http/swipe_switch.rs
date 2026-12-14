@@ -88,7 +88,6 @@ async fn test_switch_swipe_drops_the_offered_option_set_http() {
             .options(OFFERED_SET),
     );
 
-    // The `/options` runs leave the dock a live set, which a switch must clear.
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 1000).await);
     assert!(post_action(&app, "/options").await.status().is_success());
@@ -156,8 +155,6 @@ async fn test_switch_swipe_past_the_last_swipe_is_refused_http() {
 // [docs/specs/swipe_switch.md] SCENARIO: 36.4
 #[tokio::test]
 async fn test_switch_swipe_gives_back_the_state_of_that_swipe_http() {
-    // The Action moves the player into "room2"; the Retry starts before it, so
-    // the two Swipes hold the two rooms.
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .build();

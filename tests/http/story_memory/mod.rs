@@ -123,7 +123,6 @@ impl StoryApp {
         }
     }
 
-    /// The new Messages number on from the story, so each Message keeps a text of its own.
     fn pad(&self) {
         let from = story_of(&self.state).len();
         pad_story(&self.storage, self.game, from, NEXT_CUT_PADDING);
@@ -170,7 +169,6 @@ impl StoryApp {
     }
 }
 
-/// Reading a long story from storage repeatedly adds overhead, so a test reads it once.
 struct StoryRead {
     messages: Vec<Message>,
 }
@@ -195,7 +193,6 @@ impl StoryRead {
             .collect()
     }
 
-    /// The engine's own count, as `HistoryCut` takes it from the text of the Message.
     fn cut_tokens(&self, id: u64) -> usize {
         estimate_tokens(self.message(id).text()) + MESSAGE_OVERHEAD_TOKENS
     }

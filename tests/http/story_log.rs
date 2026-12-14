@@ -303,8 +303,6 @@ async fn test_delete_last_in_a_long_story_removes_the_entry_the_player_sees() {
     );
 }
 
-// The shell swaps this fragment into its own `#story-log`, so a second
-// container here would nest on every swap.
 // [docs/specs/story_log.md] SCENARIO: 8.5
 #[tokio::test]
 async fn test_story_log_fragment_declares_no_log_container() {
@@ -329,8 +327,6 @@ async fn test_story_log_fragment_declares_no_log_container() {
 // [docs/specs/story_log.md] SCENARIO: 8.6
 #[tokio::test]
 async fn test_story_log_icon_buttons_have_accessible_names() {
-    // The Action's Trigger fires but its continuation fails, so the main Narration
-    // keeps the event record that offers Retrigger on the last entry.
     let data = TestDataBuilder::default_test()
         .characters(vec![TestCharacter::with_times_met_trigger(
             "character_1",

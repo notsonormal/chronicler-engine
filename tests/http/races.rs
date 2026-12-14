@@ -147,7 +147,6 @@ async fn test_a_stopped_job_writes_nothing_and_the_next_job_saves_its_own_text()
         "the second Job should reach its narrator call"
     );
 
-    // The call released first takes the first scripted answer.
     stopped_hold.release();
     assert!(
         stopped_hold.wait_taken(1000),
@@ -255,7 +254,6 @@ async fn test_a_job_goes_on_for_its_own_game_while_another_game_is_active() {
         "Game B's Job should reach its narrator call"
     );
 
-    // The call released first takes the first scripted answer.
     hold_a.release();
     assert!(
         hold_a.wait_taken(1000),
@@ -1284,8 +1282,6 @@ async fn assert_story_log_after_stop(row: &StopRow, label: &str, start: &StopJob
     }
 }
 
-/// A memory entry of the held call would cover its Messages, so the writer of the next cut
-/// would start after them, with that entry as its previous entry.
 async fn assert_the_held_writer_call_left_no_memory_entry(start: &StopJob, label: &str) {
     assert!(
         post_action(&start.app, INPUT_SHORTER_THAN_THE_STAND_IN)
