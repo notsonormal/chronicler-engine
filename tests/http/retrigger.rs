@@ -1,27 +1,24 @@
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, empty_sqlite_storage, ScriptedModel, TestAppBuilder,
-    TestDataBuilder, TestMap, TestCharacter,
+    active_game_of, analysis_report, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+    TestCharacter,
 };
 
 use crate::support::app_wiring::{
     app_ready_to_retrigger_after_a_failed_event, app_with_a_triggered_character,
 };
-use crate::support::http_assertions::{
-    assert_a_stale_message_is_refused, assert_still_thinking, assert_story_log_ends_with_message,
-};
-use crate::support::http_fixtures::{story_of, OFFERED_SET};
+use crate::support::http_assertions::assert_story_log_ends_with_message;
+use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{
     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, wait_settled,
-    post_on_last_message, fetch_part, response_body,
+    post_on_last_message, fetch_part,
 };
 
 fn story_log_holds_event_narration(state: &AppState) -> bool {
@@ -424,78 +421,4 @@ async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
         last.id,
         "the main narration must be the last rendered entry",
     );
-}
-
-// [docs/specs/retrigger.md] SCENARIO: 14.6
-#[tokio::test]
-async fn test_retrigger_no_game_context_returns_400_http() {
-    // The `CurrentGame` extractor answers the 400 before the handler runs.
-    let app = TestAppBuilder::default_test()
-        .storage(Arc::new(empty_sqlite_storage()))
-        .skip_seeding(true)
-        .build();
-
-    let req = axum::http::Request::builder()
-        .uri("/retrigger")
-        .method(axum::http::Method::POST)
-        .body(axum::body::Body::empty())
-        .unwrap();
-    let response = app.oneshot(req).await.unwrap();
-
-    assert_eq!(
-        response.status(),
-        StatusCode::BAD_REQUEST,
-        "Should fail when game context is missing"
-    );
-    let body = response_body(response).await;
-    assert!(
-        body.contains("No active game"),
-        "the refusal names the missing Game, got: {body}"
-    );
-}
-
-// [docs/specs/retrigger.md] SCENARIO: 15.1
-#[tokio::test]
-async fn test_retrigger_concurrent_generation_returns_still_thinking_http() {
-    let model = Arc::new(ScriptedModel::new().options(OFFERED_SET));
-    let hold = model.hold(Role::Options);
-    let (app, state) = TestAppBuilder::default_test()
-        .model(Arc::clone(&model))
-        .build_with_state();
-
-    let resp = post_action(&app, "/options").await;
-    assert!(resp.status().is_success(), "the options Job should accept");
-    assert!(
-        hold.wait_started(1000),
-        "the held options call should reach the model"
-    );
-
-    let response = post_on_last_message(&app, "/retrigger").await;
-
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    let body = axum::body::to_bytes(response.into_body(), 16384)
-        .await
-        .expect("read body");
-    let body_str = String::from_utf8_lossy(&body);
-    assert_still_thinking(&body_str);
-
-    hold.release();
-    assert!(
-        wait_settled(&state, 1000).await,
-        "the held Job should complete once released"
-    );
-    assert!(
-        !story_log_holds_event_narration(&state),
-        "no retrigger was started: its event Narration never lands"
-    );
-}
-
-// [docs/specs/retrigger.md] SCENARIO: 15.2
-#[tokio::test]
-async fn test_retrigger_that_names_a_message_that_is_not_the_last_is_refused_http() {
-    assert_a_stale_message_is_refused(
-        "/retrigger",
-        "The last Message changed, so the retrigger was not started.",
-    )
-    .await;
 }

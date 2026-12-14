@@ -67,39 +67,6 @@ Then the cell reports the role as Healthy
 And the marker is empty
 ```
 
-### Failed requests
-
-#### Scenario 38.2: A failed load answers non-2xx and asks the client to change nothing
-
-```gherkin
-Given an active Game whose visual sidebar cannot render
-When the client GET /screen?parts=visual-sidebar
-Then the response is non-2xx
-And the response does not ask the client to swap nothing
-```
-
-#### Scenario 38.18: A panel load that cannot read its data answers non-2xx with an error fragment
-
-```gherkin
-Given the settings, the Games or the Worlds cannot be read from storage
-When the client GETs /screen?parts=settings, /screen?parts=prompt-presets, /screen?parts=worlds or /screen?parts=games
-Then each response is non-2xx
-And the body of each response is an error fragment
-And no response carries HX-Reswap
-```
-
-`GET /screen` fails the same way when a part cannot be read: Scenario 45.11 (`docs/specs/screen.md`).
-
-#### Scenario 38.4: A failed request is not a failed load
-
-```gherkin
-Given an active Game whose Game settings cannot be stored
-When the client posts a Save of the Game settings
-Then the response is non-2xx
-And the failure text reaches the client for it to render on the surface of the request
-And the response does not ask the client to swap nothing
-```
-
 ### Generation errors
 
 #### Scenario 38.3: A generation error clamps to one line with the raw text in the disclosure

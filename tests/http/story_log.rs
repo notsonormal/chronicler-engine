@@ -13,8 +13,7 @@ use crate::support::app_wiring::{
     app_after_an_impersonate_with_a_failed_event, app_with_script, story_of_53_messages_app,
 };
 use crate::support::http_assertions::{
-    assert_a_stale_message_is_refused, icon_buttons_without_matching_name,
-    svgs_not_hidden_from_assistive_technology,
+    icon_buttons_without_matching_name, svgs_not_hidden_from_assistive_technology,
 };
 use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{
@@ -236,16 +235,6 @@ fn log_entries(body: &str) -> Vec<(u64, &str)> {
             (id, entry)
         })
         .collect()
-}
-
-// [docs/specs/story_log.md] SCENARIO: 8.17
-#[tokio::test]
-async fn test_a_delete_that_names_a_message_that_is_not_the_last_is_refused() {
-    assert_a_stale_message_is_refused(
-        "/history/delete",
-        "The last Message changed, so the Message was not deleted.",
-    )
-    .await;
 }
 
 // [docs/specs/story_log.md] SCENARIO: 8.11

@@ -5,10 +5,11 @@ use axum::http::{Request, StatusCode};
 use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
+use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::test_support::{active_game_of, empty_sqlite_storage, TestAppBuilder};
 
 use crate::support::app_wiring::two_game_app;
-use crate::support::http_fixtures::rename_body;
+use crate::support::http_fixtures::{break_start_room, rename_body};
 use crate::support::http_requests::{post_form, response_body, templates_of};
 
 async fn get(app: &axum::Router, uri: &str) -> axum::response::Response<Body> {
@@ -116,6 +117,10 @@ async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
     let response = get(&app, "/screen?parts=header,settings").await;
 
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(
+        response.headers().get("HX-Reswap").is_none(),
+        "a failed screen load steers no swap"
+    );
     let body = response_body(response).await;
     assert!(
         body.contains("settings read failure"),
@@ -125,6 +130,62 @@ async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
 
     let header_only = get(&app, "/screen?parts=header").await;
     assert_eq!(header_only.status(), StatusCode::OK);
+
+    let sidebar_storage = Arc::new(empty_sqlite_storage());
+    let sidebar_state = TestAppBuilder::default_test()
+        .storage(Arc::clone(&sidebar_storage))
+        .build_service();
+    break_start_room(
+        &sidebar_storage,
+        active_game_of(&sidebar_state),
+        "non_existent_room",
+    );
+    let sidebar_app = build_router(sidebar_state);
+    let sidebar_resp = get(&sidebar_app, "/screen?parts=visual-sidebar").await;
+    assert_eq!(sidebar_resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(sidebar_resp.headers().get("HX-Reswap").is_none());
+    let sidebar = response_body(sidebar_resp).await;
+    assert!(
+        sidebar.contains(r#"class="error-message""#) && sidebar.contains("non_existent_room"),
+        "visual-sidebar failure renders an error fragment naming the failure: {sidebar}"
+    );
+    assert!(
+        !sidebar.contains(r#"id="visual-sidebar""#) && !sidebar.contains("<template"),
+        "failed visual-sidebar renders no panel markup: {sidebar}"
+    );
+
+    let (fail_storage, failures) = empty_sqlite_storage().with_test_failures();
+    let (fail_app, _fail_state) = TestAppBuilder::default_test()
+        .storage(Arc::new(fail_storage))
+        .build_with_state();
+    for (part, call) in [
+        ("settings", StorageCall::GetSettings),
+        ("prompt-presets", StorageCall::GetSettings),
+        ("worlds", StorageCall::ListWorlds),
+        ("games", StorageCall::ListSavedGames),
+    ] {
+        failures.clear_all();
+        failures.set(call, TestOverride::internal("the data is unreadable"));
+        let resp = get(&fail_app, &format!("/screen?parts={part}")).await;
+        assert_eq!(
+            resp.status(),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "{part}: failed panel load answers 500"
+        );
+        assert!(
+            resp.headers().get("HX-Reswap").is_none(),
+            "{part}: failed panel load steers no swap"
+        );
+        let panel = response_body(resp).await;
+        assert!(
+            panel.contains(r#"class="error-message""#) && panel.contains("the data is unreadable"),
+            "{part}: body is an error fragment naming the failure: {panel}"
+        );
+        assert!(
+            !panel.contains("<template") && !panel.contains(r#"id="subtab-connections""#),
+            "{part}: failed panel renders no panel markup: {panel}"
+        );
+    }
 }
 
 // [docs/specs/screen.md] SCENARIO: 45.16

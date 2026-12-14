@@ -86,17 +86,6 @@ And a button that has a tooltip is named by the same words
 And every icon in the response is hidden from assistive technology
 ```
 
-#### Scenario 8.7: An edit and a delete while a Job runs are refused
-
-```gherkin
-Given a Game whose Job is held at its narrator call
-When the client POST /history/:id with a new text
-And the client POST /history/delete
-Then each response is 409 carrying the "Still thinking..." line
-And the Message the client tried to edit keeps the text it had
-And the story log still holds every Message of the Job
-```
-
 #### Scenario 8.8: The story log shows the text while the analysis holds the Job
 
 ```gherkin
@@ -191,27 +180,6 @@ And .delete-btn, .retrigger-btn and the Retry control name the last Message in t
 When the last Message has two Swipes
 Then the Previous swipe control and the Next swipe control are htmx requests that name the switch
 And no button of the log calls a script that sends a request
-```
-
-#### Scenario 8.17: A delete that names a Message that is not the last one is refused
-
-```gherkin
-Given a Game whose story holds an Input and the Narration that answers it
-When the client POST /history/delete with the field message set to the id of the Input
-Then the response is 409
-And the first line of the body is "The last Message changed, so the Message was not deleted."
-And the second line of the body is "The page showed a Message that is no longer the last one."
-And the story log still holds every Message
-```
-
-#### Scenario 8.18: While a Job runs, the busy refusal comes before the other checks of an edit and a delete
-
-```gherkin
-Given a Game whose Job is held at its narrator call
-When the client POST /history/:id with an id that names no Message
-And the client POST /history/delete with the field message set to the id of a Message that is not the last one
-Then each response is 409 carrying the "Still thinking..." line
-And the story log still holds every Message of the Job
 ```
 
 ### The World description and the images

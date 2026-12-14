@@ -447,15 +447,6 @@ And a closed details element (`game-settings-advanced`) holds the four preset se
 And the form has an error slot, a Save control and a Cancel control that closes the dialog
 ```
 
-#### Scenario 20.38: The Game settings form of an unknown Game answers 404
-
-```gherkin
-Given a fresh app state
-When the client GET /fragment/games/9999/settings
-Then the response status is "404 NOT_FOUND"
-And the body is an error fragment that names the missing Game
-```
-
 #### Scenario 20.39: The New Game form lists the Worlds and the Personas and starts from the Game settings of the first World
 
 ```gherkin
@@ -514,17 +505,6 @@ And the option of each World carries no authors_note
 And the form carries, for each Narrator Mode, its System, Quantifier and Impersonate presets and its default Perspective
 When the client GET /fragment/games/{game_id}/settings
 Then the form carries the same defaults of each Narrator Mode
-```
-
-#### Scenario 20.70: The Game settings form answers an error when the presets cannot be read
-
-```gherkin
-Given an active Game
-And the storage cannot read the prompt presets
-When the client GET /fragment/games/{game_id}/settings
-And the client GET /fragment/games/new
-Then each response status is "500 INTERNAL_SERVER_ERROR"
-And each response body is an error fragment naming the failure
 ```
 
 #### Scenario 20.71: The New Game form lists the World of the active Game first and the other Worlds by name

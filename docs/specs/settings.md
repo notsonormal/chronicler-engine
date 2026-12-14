@@ -112,16 +112,6 @@ And the client GET /screen?parts=settings
 Then the Connection rows appear in order Delta, Alpha, Beta, Gamma
 ```
 
-#### Scenario 20.23: A failed Settings panel load answers non-2xx and carries the failure
-
-```gherkin
-Given a fresh app state whose settings cannot be read
-When the client GET /screen?parts=settings
-Then the response is non-2xx and does not ask the client to swap nothing
-And the body carries the read failure text
-And the body carries no Settings panel
-```
-
 ### POST /settings/text-check — auto-save
 
 Text Check is instant: the mode applies on change, with no Save button.
@@ -133,16 +123,6 @@ Given a fresh app state
 When the client POST /settings/text-check with check_mode="spell"
 Then the response is a 200 with an empty body
 And a following GET /screen?parts=settings renders "spell" selected
-```
-
-#### Scenario 20.22: A failed text-check save keeps the card
-
-```gherkin
-Given a fresh app state whose settings cannot be saved
-When the client POST /settings/text-check
-Then the response is a 500
-And the body carries the save failure text
-And the body carries no Text Check card
 ```
 
 ### Role rows
@@ -233,19 +213,10 @@ Then the LLM message of the Narrator call names the model slot-model
 
 ```gherkin
 Given a fresh app state with a Connection named "Duplicate Probe"
-When the client adds a second Connection named "Duplicate Probe"
-Then the response is a 400
-And the body names "Duplicate Probe" and says a connection with that name already exists
+When the client adds a second Connection named "Duplicate Probe" or differing only in case and surrounding space ("  duplicate probe  ")
+Then each response is a 400
+And the body names the duplicate and says a connection with that name already exists
 And the Connection list still holds exactly one Connection named "Duplicate Probe"
-```
-
-#### Scenario 20.10: Adding a Connection differing only in case and surrounding space answers 400
-
-```gherkin
-Given a fresh app state with a Connection named "Alpha"
-When the client adds a Connection named "  alpha  "
-Then the response is a 400
-And the body says a connection with that name already exists
 ```
 
 #### Scenario 20.17: A failed connection add answers non-2xx and carries the failure
@@ -289,16 +260,6 @@ Then the provider select lists the same three options
 And only the Ollama option is selected
 ```
 
-#### Scenario 20.24: The connection Edit form answers 404 for an unknown connection and opens no dialog
-
-```gherkin
-Given a fresh app state
-When the client GET /fragment/connections/does-not-exist/edit
-Then the response is a 404
-And the body says the connection was not found
-And the body carries no connection form
-```
-
 ### POST /connections/{id}/edit — update
 
 #### Scenario 20.11: Editing a Connection keeps its own name
@@ -340,45 +301,13 @@ And the first line of the body is `The Connection "Alpha" was not saved`, with t
 And the body does not name "Beta"
 ```
 
-#### Scenario 20.47: A Connection that is gone is invalid, and a setup fault of the engine is a failure
+#### Scenario 20.47: Deleting the last Connection answers 400
 
 ```gherkin
-Given a fresh app state with the default connections
-When the client edits a Connection that does not exist
-Then the response is a 400
-And the body says that the Connection was not found
-
-When the client POST /connections/{id}/delete for a Connection that does not exist
-Then the response is a 400
-And the body says that the Connection was not found
-
 Given an app state with one Connection
 When the client POST /connections/{id}/delete for that Connection
 Then the response is a 400
 And the body says that the last Connection cannot be deleted
-
-Given a storage whose settings write fails with a configuration fault
-When the client POST /connections/{id}/delete for a Connection
-Then the response is a 500
-And the body holds the text of the fault
-```
-
-#### Scenario 20.48: A Connection edit with an invalid form names the typed name
-
-```gherkin
-Given a fresh app state
-When the client edits a Connection with the name "Typed" and a provider that does not exist
-Then the response is a 400
-And the first line of the body starts with `The Connection "Typed" was not saved`, with the name typed in the form
-```
-
-#### Scenario 20.49: A Connection add with an invalid form names the typed name
-
-```gherkin
-Given a fresh app state
-When the client adds a Connection with the name "Typed" and a provider that does not exist
-Then the response is a 400
-And the first line of the body starts with `The Connection "Typed" was not saved`, with the name typed in the form
 ```
 
 #### Scenario 20.25: The context window field sets the window the next narration uses

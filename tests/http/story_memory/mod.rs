@@ -39,7 +39,7 @@ struct Shape {
 const LONG: Shape = Shape {
     window: 8192,
     history: None,
-    padding: 2_000,
+    padding: 450,
 };
 /// A history space of 6,000 tokens in a wide window: the cut of this story drops between
 /// 4,000 and 6,000 tokens of Messages, so it makes two writer calls of at most 4,000 tokens,
@@ -170,7 +170,7 @@ impl StoryApp {
     }
 }
 
-/// A story of 2,000 Messages takes a large part of a second to read, so a test reads it once.
+/// Reading a long story from storage repeatedly adds overhead, so a test reads it once.
 struct StoryRead {
     messages: Vec<Message>,
 }

@@ -46,13 +46,25 @@ And the X-Revision of the answer equals the `server:revision` that GET /changes 
 #### Scenario 45.3: A busy refusal answers 409 with the wait line and writes nothing
 
 ```gherkin
+Given a Game whose opening holds no scene text
+When the client sends each write route (other than /autoplay and /games/:id/settings) while idle with a body that fails a later check (/options on /action and /action/check, an unknown Message on /swipe/new, /history/:id and /history/delete, an out-of-range index on /message/:id/swipe/:index, empty/missing request or Draft on /rewrite routes, opening Message on /retrigger)
+Then each request fails with no wait line
+
 Given a Game whose Job is running, held inside its narrator call
-When the client POST /action with command="listen"
-Then the response status is 409
-And the first line of the response body is "The Game is busy, so the Action was not sent."
-And the second line of the response body is "Still thinking..."
-And the response body holds no status markup
-And the `server:revision` of GET /changes is the same before and after the request
+When the client sends each Job-refused write route (/action, /action/check, /autoplay with cycles=1, /swipe/new, /retrigger, /history/:id, /history/delete, /message/:id/swipe/:index, /rewrite, /rewrite/new-draft, /rewrite/show and /rewrite/use) with those same bodies
+Then each response status is 409
+And the first line of each body is "The Game is busy, so <the words of the route>."
+And the second line of each body is "Still thinking..."
+And no response holds status markup
+And each answer carries X-Revision equal to GET /changes, and the `server:revision` of GET /changes is the same before and after
+And the story log keeps only the opening and the held Job's own record
+
+Given an Autoplay run holds the Game
+When the client POST /autoplay with cycles=1 and POST /games/:id/settings for that Game
+Then each response status is 409
+And the first line of each body is "The Game is busy, so <the words of the route>."
+And the second line of each body is "Still thinking..."
+And each writes nothing and holds no status markup
 ```
 
 #### Scenario 45.4: A stale Game header is refused on each Game-bound route
@@ -132,13 +144,16 @@ And the `server:revision` of GET /changes is the same before and after each requ
 
 ```gherkin
 Given an engine with an active Game
-And the settings read fails
-When the client GET /screen?parts=header,settings
+When the client GET /screen?parts=header,settings while the settings read fails
 Then the response status is 500
-And the body names the failure
-And the body holds no template
+And the response carries no HX-Reswap
+And the body names the failure and holds no template
 When the client GET /screen?parts=header
 Then the response status is 200
+When the client requests each failing panel load (visual-sidebar, settings, prompt-presets, worlds and games) with the record it needs broken or failing
+Then each response status is 500
+And each response carries no HX-Reswap
+And each body is an error fragment naming the failure and rendering no panel markup
 ```
 
 #### Scenario 45.12: A screen carries the revision of the changes route, and a write moves it
@@ -187,7 +202,7 @@ These properties hold across every `POST` route and are observable through HTTP.
 Drift indicates a regression even if all scenarios pass.
 
 - **I.1** The answer carries `X-Revision: <server>:<revision>`. `<server>` and `<revision>` are the `server` and the `revision` of `GET /changes` (`docs/specs/changes.md`), read after the handler has ended. A success, a refusal and a failure all carry it. A request that wrote nothing carries the current stamp.
-- **I.2** A Game that a Job or a run holds refuses a write with `409`. The first line of the body is "The Game is busy, so <the words of the route>." and the second line is "Still thinking...". The refusal writes nothing.
+- **I.2** When a Job holds a Game, every story-write `POST` route (`/action`, `/action/check`, `/autoplay`, `/swipe/new`, `/retrigger`, `/history/:id`, `/history/delete`, `/message/:id/swipe/:index`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`) answers `409`. When an Autoplay run holds a Game, those routes and `POST /games/:id/settings` answer `409`. All other `POST` routes do not check busy. Once the form parses, the busy refusal runs before the handler's own checks, with three exceptions. `POST /action/check` runs Text Check first on non-slash input and returns a `200` preview when Text Check finds an issue. `POST /autoplay` validates the cycle count before checking busy (Scenario 41.9, `docs/specs/autoplay.md`). `POST /games/:id/settings` parses settings, validates the Display name, checks that the Game exists, and validates presets before the Autoplay busy check. Line 1 of the body is "The Game is busy, so <the words of the route>." and line 2 is "Still thinking...". The refusal writes nothing and holds no status markup.
 - **I.7** A `POST` is refused with `403` before any other check when its `Origin` header is not `http://` or `https://` followed by its `Host` header. It is also refused when `Sec-Fetch-Site` is not `same-origin` or `none`. A request with neither header passes. The refusal reads and writes nothing.
 
 These properties hold across every Game-bound route (the endpoints above) and are observable through HTTP.
@@ -196,6 +211,11 @@ These properties hold across every Game-bound route (the endpoints above) and ar
 - **I.4** A request whose `X-Chronicler-Game` header does not name the active Game is refused with `409`. The first line of the body is "The active Game changed, so <the words of the route>." and the second line is "The request named a Game that is no longer active.". The refusal writes nothing, and it comes before the handler runs.
 - **I.5** A `GET` route does not read the `X-Chronicler-Game` header, except `GET /debug/is_busy`, which is Game-bound.
 - **I.6** A request acts on the Game that was active when it arrived. This also holds when a switch or a create on another request changes the active Game before its handler runs. So a request that passes the check of I.4 acts on the Game that its header names.
+- **I.8** Every Game-bound route answers `400` naming `No active game` before its handler runs when no Game is active.
+
+These properties hold across every route that acts on the last Message (`/history/delete`, `/swipe/new`, `/retrigger`, `/message/:id/swipe/:index`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`) and are observable through HTTP.
+
+- **I.9** A request whose Message is an older or deleted Message is refused with `409` before writing anything. The first line of the body is "The last Message changed, so <the words of the route>." and the second line is "The page showed a Message that is no longer the last one.".
 
 ## Scenarios of the properties
 
@@ -227,11 +247,12 @@ Given an engine with an active Game and a second saved Game
 When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 
-When the client POST /history/:id for a Message that does not exist
-Then the response is a 400
+When the client sends a missing-target POST to /history/:id, /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate and /prompt-presets/:id/activate
+Then each response is a 400
 
-When the client GET /fragment/games/:id/settings, GET /fragment/prompt-presets/:id/edit and GET /fragment/prompt-presets/:id/view for a record that does not exist
+When the client GET /fragment/games/:id/settings, GET /fragment/prompt-presets/:id/edit, GET /fragment/prompt-presets/:id/view, GET /worlds/:key/edit, GET /fragment/connections/:id/edit and GET /fragment/llm-messages/:id for a record that does not exist
 Then each response is a 404
+And no body holds a form
 
 When the client POST /reset with the header X-Chronicler-Game set to the id of the second Game
 Then the response is a 409
@@ -242,6 +263,7 @@ Then the response is a 400 that holds the text "Cannot delete world with 1 game"
 When the client POST /prompt-presets and the storage fails on save
 Then the response is a 500 that holds the text of the failure
 
+And each response carries no HX-Reswap
 And each body is one `error-message` element
 And no body starts with "Error: "
 ```
@@ -262,10 +284,10 @@ And the first line of each body is "The Game is busy, so <the words of the route
 And the second line of each body is "Still thinking..."
 
 Given an Autoplay run holds the Game
-When the client POST /games/:id/settings for that Game
-Then the response status is 409
-And the first line of the body is "The Game is busy, so the Game settings were not saved."
-And the second line of the body is "Still thinking..."
+When the client POST /autoplay and POST /games/:id/settings for that Game
+Then each response status is 409
+And the first line of each body is "The Game is busy, so <the words of the route>."
+And the second line of each body is "Still thinking..."
 ```
 
 #### Scenario 45.19: The first line of a failed answer says what was not done
@@ -284,14 +306,15 @@ When the client POST /history/:id for a Message that does not exist
 Then the first line of the body is "The edit was not saved: Message not found."
 And the sentence names no item
 
-When the client GET /fragment/games/:id/settings for a Game that does not exist
-Then the response is a 404
-And the first line of the body is "The form was not opened: Game not found."
+When the client sends a missing-target POST to /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate and /prompt-presets/:id/activate
+Then the first line of each body says what was not done and names the missing record
 
-When the client POST /prompt-presets with the name "Fail <b>" and the storage fails on save
-Then the response is a 500
-And the first line of the body is `The preset "Fail <b>" was not saved.`, with the name as escaped text
-And the second line of the body holds the text of the failure
+When the client sends GET for a missing record to /fragment/games/:id/settings, /fragment/prompt-presets/:id/edit, /fragment/prompt-presets/:id/view, /worlds/:key/edit, /fragment/connections/:id/edit and /fragment/llm-messages/:id
+Then each response is a 404
+And the first line of each body starts with "The form was not opened:" and names the missing record
+
+When a create or edit fails across POST /prompt-presets, POST /prompt-presets/:id, POST /worlds, POST /worlds/:key, POST /connections/add and POST /connections/:id/edit with a typed name holding "<b>"
+Then each failed create or edit puts the escaped typed name in line 1, and never the old stored name
 
 When the client POST /games/abc/settings
 Then the response is a 400
@@ -303,9 +326,9 @@ And the second line of the body holds the text of the rejection
 
 ```gherkin
 Given an engine with an active Game whose story holds an Input and its Narration
-When the client POST /history/delete, /swipe/new and /retrigger with no field message
+When the client POST /history/delete, /swipe/new, /retrigger, /rewrite, /rewrite/new-draft, /rewrite/show and /rewrite/use with no field message
 Then each response is a 400
-And the body is one line: "The Message was not deleted: The request names no Message.", "The Retry was not started: The request names no Message." and "The retrigger was not started: The request names no Message."
+And each body is one line ending in ": The request names no Message." with the words of its route
 And the story log still holds every Message
 ```
 
@@ -322,16 +345,18 @@ And the body is one line, the sentence of that route: for example "The Game sett
 
 ```gherkin
 Given an engine whose storage fails one call at a time
-When the client sends the text-check save, the LLM record opener, the preset View opener, the preset Duplicate, the preset Activate, the reset, the Game settings opener, the New Game opener, the World Edit opener, the World update and the World posture save, each with the call that it needs failing
+When the client sends the text-check save, the LLM record opener, the Preset View opener, the Preset edit, the Preset Delete, the Preset Duplicate, the Preset Activate, the reset, the Game settings opener (GetGame and ListPresets), the New Game opener (ListWorlds and ListPresets), the World create, the World Edit opener, the World update, the World delete, the World posture save and the Connection delete, each with the call that it needs failing
 Then each response is a 500
+And each response carries no HX-Reswap
 And the second line of each body is the text of the engine error and nothing more
+And a failed preset edit, preset delete or text-check save keeps the stored record and renders no swapped card
 ```
 
 #### Scenario 45.23: A message that is not a number answers 422 with the words of its route
 
 ```gherkin
 Given an engine with an active Game
-When the client POST /history/delete, /swipe/new and /retrigger with the field message set to "latest"
+When the client POST /history/delete, /swipe/new, /retrigger, /rewrite, /rewrite/new-draft, /rewrite/show and /rewrite/use with the field message set to "latest"
 Then each response is a 422
 And the first line of each body is the sentence of its route
 And the second line holds the text of the form rejection
@@ -372,4 +397,24 @@ And no provider runs a test
 When the client tests the Add/Edit form with an Origin that names its Host, with a Sec-Fetch-Site of "none", or with neither header
 Then the response is 200
 And a provider runs each of the three tests
+```
+
+#### Scenario 45.29: With no active Game, every Game-bound route answers 400 naming No active game
+
+```gherkin
+Given an engine whose storage holds no active Game
+When the client sends each Game-bound POST route and GET /debug/is_busy
+Then each response status is 400
+And each body holds "No active game"
+```
+
+#### Scenario 45.28: A request that names an older or deleted Message is refused on each last-Message route
+
+```gherkin
+Given a Game whose story has an earlier Narration with a Draft, a later Action and Narration, and a deleted newest Message
+When the client sends each last-Message route (/history/delete, /swipe/new, /retrigger, /message/:id/swipe/:index, /rewrite, /rewrite/new-draft, /rewrite/show and /rewrite/use) with the earlier Message id and with the deleted Message id
+Then each response status is 409
+And the first line of each body is "The last Message changed, so <the words of the route>."
+And the second line of each body is "The page showed a Message that is no longer the last one."
+And no story Message, Swipe or Rewrite request changes
 ```

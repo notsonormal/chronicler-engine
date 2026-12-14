@@ -112,22 +112,6 @@ And no further Job of the run starts
 And the client can start a Job on the Game
 ```
 
-#### Scenario 41.8: A start on a busy Game, or on a Game that a run holds, answers 409 "Still thinking..."
-
-```gherkin
-Given a Game whose Job is held at its narrator call
-When the client POST /autoplay with cycles=1
-Then the response status is 409
-And the response body carries "Still thinking..."
-And no run holds the Game after that Job ends
-
-Given a Game that a run holds
-When the client POST /autoplay with cycles=1
-Then the response status is 409
-And the response body carries "Still thinking..."
-And the first run goes on with its own budget
-```
-
 #### Scenario 41.9: A budget that is 0, above 100, or no whole number answers 400
 
 ```gherkin
@@ -144,13 +128,18 @@ When the client POST /autoplay with cycles=many
 Then the response status is 400
 And the Game is idle
 
-When the client POST /autoplay with cycles=100
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/100 Generating narration…" while the first Job is at its narrator call
-
 Given a Game whose Job is held at its narrator call
 When the client POST /autoplay with cycles=0
 Then the response status is 400
 And that Job goes on
+```
+
+#### Scenario 41.31: A budget of 100 starts a run
+
+```gherkin
+Given a Game with no Job
+When the client POST /autoplay with cycles=100
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/100 Generating narration…" while the first Job is at its narrator call
 ```
 
 #### Scenario 41.10: A start with no `cycles` field runs with a budget of 10

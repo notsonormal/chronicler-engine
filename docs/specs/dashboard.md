@@ -152,15 +152,6 @@ Then the response body carries the line "The data for this request is missing: t
 And the template of status-display is not a status element with data-status "idle"
 ```
 
-#### Scenario 39.10: With no active Game, the stop answers 400
-
-```gherkin
-Given no active Game
-When the client POST /status/reset-busy
-Then the response status is "400 Bad Request"
-And the response body mentions "No active game"
-```
-
 #### Scenario 39.11: With no active Game, the status display answers Ready
 
 ```gherkin

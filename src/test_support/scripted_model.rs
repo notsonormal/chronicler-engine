@@ -204,6 +204,21 @@ impl ScriptedModel {
         inner.calls.clone()
     }
 
+    pub fn reset_script(&self, next: Self) {
+        assert!(
+            self.hold
+                .lock()
+                .expect("scripted model hold lock")
+                .is_none(),
+            "ScriptedModel: release any hold before resetting the script"
+        );
+        self.assert_no_unscripted_calls();
+        self.assert_no_unused_replies();
+        let next_inner =
+            std::mem::take(&mut *next.inner.lock().expect("scripted model script lock"));
+        *self.inner.lock().expect("scripted model script lock") = next_inner;
+    }
+
     pub fn assert_no_unscripted_calls(&self) {
         assert_no_strays(&self.inner);
     }

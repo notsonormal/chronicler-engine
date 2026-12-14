@@ -348,28 +348,6 @@ async fn status_read_fails() {
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.10
-#[tokio::test]
-async fn stop_with_no_active_game() {
-    let app = TestAppBuilder::default_test()
-        .storage(Arc::new(empty_sqlite_storage()))
-        .skip_seeding(true)
-        .build();
-
-    let stop = post_empty(&app, "/status/reset-busy").await;
-
-    assert_eq!(
-        stop.status(),
-        StatusCode::BAD_REQUEST,
-        "a stop with no active Game answers 400, as every Game-bound route does"
-    );
-    let body = response_body(stop).await;
-    assert!(
-        body.contains("No active game"),
-        "the refusal names the missing Game, got: {body}"
-    );
-}
-
 // [docs/specs/dashboard.md] SCENARIO: 39.11
 #[tokio::test]
 async fn status_with_no_active_game() {

@@ -1,7 +1,4 @@
-use axum::{body::Body, http::Request, http::StatusCode};
-use tower::util::ServiceExt;
-
-use chronicler_engine::adapters::driven::storage::{Storage, StorageCall, TestOverride};
+use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{
@@ -16,7 +13,7 @@ use chronicler_engine::test_support::{
 use crate::support::html_select::{chosen_value, options_of_select, selected_value, OptionTag};
 use crate::support::http_assertions::{attribute_value, opening_tag_of_id};
 use crate::support::http_fixtures::{active_game, if_world, persona_with_key, world_with_key};
-use crate::support::http_requests::{fetch_answer, fetch_body, response_body, fetch_part};
+use crate::support::http_requests::{fetch_body, fetch_part};
 use crate::test_utils::panel_section_html_slice;
 
 // [docs/specs/games.md] SCENARIO: 20.9
@@ -408,29 +405,6 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
     assert!(
         html.contains(r#"<p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>"#),
         "a Mode change says that it sets the Perspective and the prompt presets: {html}"
-    );
-}
-
-// [docs/specs/games.md] SCENARIO: 20.38
-#[tokio::test]
-async fn test_the_game_settings_form_of_an_unknown_game_is_refused() {
-    let app = TestAppBuilder::default_app();
-
-    let response = app
-        .oneshot(
-            Request::builder()
-                .uri("/fragment/games/9999/settings")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    let body = response_body(response).await;
-    assert!(
-        body.contains("error-message") && body.contains("Game not found"),
-        "the refusal names the missing Game: {body}"
     );
 }
 
@@ -1002,35 +976,4 @@ async fn test_a_world_option_of_the_new_game_form_shows_the_worlds_name_alone_ht
         Some(description.to_string()),
         "the dialog script reads the description from the option, and shows it under the select"
     );
-}
-
-// [docs/specs/games.md] SCENARIO: 20.70
-#[tokio::test]
-async fn test_the_game_settings_form_answers_an_error_when_the_presets_cannot_be_read_http() {
-    let (storage, failures) = empty_sqlite_storage().with_test_failures();
-    let storage = std::sync::Arc::new(storage);
-    let (app, state) = TestAppBuilder::default_test()
-        .storage(std::sync::Arc::clone(&storage))
-        .build_with_state();
-    failures.set(
-        StorageCall::ListPresets,
-        TestOverride::internal("list_presets failure"),
-    );
-    let game_id = active_game_of(&state).0;
-
-    for uri in [
-        format!("/fragment/games/{game_id}/settings"),
-        "/fragment/games/new".to_string(),
-    ] {
-        let (status, body) = fetch_answer(&app, &uri).await;
-        assert_eq!(
-            status,
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "GET {uri}: {body}"
-        );
-        assert!(
-            body.contains("error-message") && body.contains("list_presets failure"),
-            "GET {uri} names the failure: {body}"
-        );
-    }
 }

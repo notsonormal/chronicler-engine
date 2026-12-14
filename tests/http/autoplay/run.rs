@@ -435,76 +435,16 @@ async fn test_a_stop_between_two_jobs_of_a_run_ends_the_run() {
     assert!(wait_settled(&state, 2000).await, "that Job settles");
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.8
-#[tokio::test]
-async fn test_a_start_on_a_busy_game_or_a_game_that_a_run_holds_answers_still_thinking() {
-    assert_a_start_on_a_busy_game_is_refused().await;
-    assert_a_start_on_a_game_that_a_run_holds_is_refused().await;
-}
-
-async fn assert_a_start_on_a_busy_game_is_refused() {
-    let model = Arc::new(ScriptedModel::new().turn(FIRST_NARRATION));
-    let hold = model.hold(Role::Narrator);
-    let (app, state, _storage) = app_with_script(Arc::clone(&model));
-    let game = active_game_of(&state);
-
-    assert!(post_action(&app, "look").await.status().is_success());
-    assert!(
-        hold.wait_started(1000),
-        "the Job should reach its narrator call"
-    );
-
-    let refused = start_autoplay(&app, "cycles=1").await;
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    assert_still_thinking(&response_body(refused).await);
-
-    hold.release();
-    assert!(wait_settled(&state, 2000).await, "the held Job settles");
-    assert!(
-        wait_for_jobs(&state, 2000).await,
-        "every task of the Game should have ended"
-    );
-    assert_eq!(
-        narrator_calls(&model).len(),
-        1,
-        "only the held Job made a call"
-    );
-    assert!(
-        state.game_view_query.busy(game).is_none(),
-        "no run holds the Game"
-    );
-}
-
-async fn assert_a_start_on_a_game_that_a_run_holds_is_refused() {
-    let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT).turn(FIRST_NARRATION));
-    let hold = model.hold(Role::Narrator);
-    let (app, state, _storage) = app_with_script(Arc::clone(&model));
-    let game = active_game_of(&state);
-
-    assert!(start_autoplay(&app, "cycles=1").await.status().is_success());
-    assert!(
-        hold.wait_started(1000),
-        "the run's Job should reach its narrator call"
-    );
-
-    let refused = start_autoplay(&app, "cycles=5").await;
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    assert_still_thinking(&response_body(refused).await);
-
-    hold.release();
-    wait_for_run(&state, game).await;
-    assert_eq!(
-        story_after_opening(&state, game).len(),
-        2,
-        "the first run played its own budget of 1 cycle, and the refused start added none"
-    );
-}
-
 // [docs/specs/autoplay.md] SCENARIO: 41.9
 #[tokio::test]
-async fn test_a_bad_budget_answers_400_and_the_maximum_budget_starts_a_run() {
+async fn test_a_bad_budget_answers_400() {
     assert_a_bad_budget_answers_400().await;
     assert_a_bad_budget_answers_400_before_the_busy_check().await;
+}
+
+// [docs/specs/autoplay.md] SCENARIO: 41.31
+#[tokio::test]
+async fn test_a_budget_of_the_maximum_starts_a_run() {
     assert_a_budget_of_the_maximum_starts_a_run().await;
 }
 

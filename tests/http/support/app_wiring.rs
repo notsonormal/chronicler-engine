@@ -237,8 +237,8 @@ pub fn long_story_app(window: Option<u32>) -> (axum::Router, AppState, Arc<Stora
 
 /// A story this long passes the history space of this window, so its next Action
 /// cuts the history and calls the story memory writer before the narrator call.
-const CUTTING_WINDOW: u32 = 8192;
-const CUTTING_PADDING: usize = 300;
+pub const CUTTING_WINDOW: u32 = 8192;
+pub const CUTTING_PADDING: usize = 300;
 
 pub fn story_at_a_cut_app(
     model: Arc<ScriptedModel>,
