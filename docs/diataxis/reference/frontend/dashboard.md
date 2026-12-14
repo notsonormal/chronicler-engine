@@ -17,7 +17,7 @@ Six statements hold for every part and every request:
 2. **The page shows one screen, loaded in one request.** Any change moves the revision, and the visible screen loads. No request targets a part element, and no answer writes out of band.
 3. **A screen load keeps what it does not change.** The page morphs each part into place. A kept node keeps its focus, selection, scroll position and view state. A load skips an element that holds unsaved input.
 4. **A load never writes into a draft.** A form that waits for a Save is in the edit dialog, outside every part. The one draft in a part is the story-log message in edit, which a load skips.
-5. **The server renders data and control states. The browser owns view state.** No script writes `disabled`, with one exception. The Save of the open Game settings form follows its Game's run state, because the edit dialog sits outside every part. The Rewrite request form sits outside its part too. A script sets `aria-disabled` and `readOnly` on its controls while the panel reports busy.
+5. **The server renders data and control states. The browser owns view state.** No script writes `disabled`, with one exception. The Save of the open Game settings form follows its Game's hold markers (`data-settings-held` and `data-run-held`), because the edit dialog sits outside every part. The Rewrite request form sits outside its part too. A script sets `aria-disabled` and `readOnly` on its controls while the panel reports busy.
 6. **A list sends short rows.** The full item loads when the player opens it. A list with no natural limit has pages.
 
 Every request ends in one of five outcomes. The status chooses the outcome:
@@ -57,13 +57,13 @@ The screen table below lists the parts of the Game tab. The action area holds th
 - **Options dock**: the Options that the player can pick from, or the Options failure of the Game.
 - **Action area**: the Action input, the send control, the cycle budget, the autoplay controls, the text-check preview, and the status display.
 
-The action area is in one of five states: **Idle**, **Checking**, **Generating**, **Autoplay**, and **Preview**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and writes nothing into it.
+The action area is in one of five states: **Idle**, **Checking**, **Generating**, **Autoplay**, and **Preview**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and the server-rendered Send `disabled` state and writes nothing into the status display.
 
-The send control holds Send, and Stop while a single Job runs (including a Draft Job). During a single Job the Action input stays usable.
+The send control renders Send, and Stop beside it while any single Job holds the Game. Once the Quantifier and any fired event finish cleanly, Send and the Options dock open while tail work finishes.
 
 The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state, and Stop shows in place of the Action input, Send and the Autoplay form.
 
-While an Autoplay run holds the Game, the Game is view-only. The controls that change the story and the Game's settings are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
+While an Autoplay run holds the Game, the Game is view-only and the Games list marks it. Game settings Save stays disabled during Autoplay runs, Draft Jobs, and active-phase Jobs. Reading, scrolling and the Game switch stay open.
 
 While a running Job has not saved its text, the pending row `#pending-row` shows after the newest story-log entry. The server renders it from the busy state, and the saved Messages replace it whole.
 

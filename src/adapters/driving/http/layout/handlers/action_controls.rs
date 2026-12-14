@@ -11,7 +11,7 @@ const STOP_BUTTON: &str = r##"<button type="button" id="stop-btn" hx-post="/stat
 /// `#command-form` lives in the shell, so the button binds to it via `form`.
 pub fn send_control_answer(busy: Option<&Busy>) -> String {
     let (disabled, label) = match busy {
-        Some(busy) if busy.writes_ahead() => (" disabled", SEND_LABEL),
+        Some(busy) if busy.is_send_free() => ("", SEND_LABEL),
         Some(_) => (" disabled", GENERATING_LABEL),
         None => ("", SEND_LABEL),
     };

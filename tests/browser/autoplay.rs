@@ -153,7 +153,7 @@ async fn test_while_a_run_holds_the_game_the_story_changing_controls_and_the_set
                 open_settings_and_read_save_state(&page).await,
                 (
                     true,
-                    "An Autoplay run is playing this Game. Stop it to save.".to_string()
+                    "A generation or an Autoplay run holds this Game. Stop it to save.".to_string()
                 ),
                 "the Save of the Game settings is disabled, and the dialog says why"
             );

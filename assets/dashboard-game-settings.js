@@ -74,17 +74,16 @@ document.addEventListener("change", function (evt) {
 });
 
 // The dialog sits outside every part, so a load cannot re-render it. It follows the row of its
-// Game instead: the Games panel marks a Game that a run holds, and it loads when the set of
-// held Games changes, so a run that starts or ends while the dialog is open moves Save and the
-// reason line with it. Only a load of that part carries the marker, so no other load follows.
-// The server stays the authority: a Save that it refuses keeps the values and shows the reason
-// again.
+// Game instead: the Games panel marks a Game whose settings are locked, and it loads when the set
+// of locked Games changes, so a lock that starts or ends while the dialog is open updates Save and
+// the reason line. Only a load of that part carries the marker, so no other load follows. A Save
+// that the server refuses keeps its form values and renders the server reason again.
 function followTheRunOfTheDialog(evt) {
   if (!evt.detail.parts.includes("games")) return;
   const form = document.querySelector("#edit-dialog .game-settings-form form[data-game-id]");
   const row = form && document.getElementById(`game-row-${form.dataset.gameId}`);
   if (!row) return;
-  const held = row.hasAttribute("data-run-held");
+  const held = row.hasAttribute("data-settings-held");
   const save = form.querySelector("button[type=submit]");
   if (save) {
     save.disabled = held;

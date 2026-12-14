@@ -10,7 +10,7 @@ async fn show_status(page: &playwright_rs::Page, stub: &StubServer, status: Stub
     load_screen_now(page).await;
 }
 
-const HELD_REASON: &str = "An Autoplay run is playing this Game. Stop it to save.";
+const HELD_REASON: &str = "A generation or an Autoplay run holds this Game. Stop it to save.";
 
 async fn rows_carrying_the_run_marker(page: &playwright_rs::Page) -> Vec<String> {
     page.evaluate::<(), Vec<String>>(

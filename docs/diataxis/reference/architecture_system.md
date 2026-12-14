@@ -67,7 +67,7 @@ Each part owns one thing and writes only what its row names.
 | Part | Owns | May write |
 |---|---|---|
 | `GameWriter` (`generation/gate.rs`) | The busy-state registry (one holder for each busy Game, raising the revision through `Storage` when a busy state changes), the guard, and the transactions of record writes | Every record of a Game's story, and the Display name and the Game settings columns of the Game record. Each write goes through a transaction. |
-| `JobWriter` (`generation/gate.rs`) | One Job's right to write | For its own Job only, while the job entry of its Game's holder holds its id |
+| `JobWriter` (`generation/gate.rs`) | One Job's right to write | For its own Job only, while the active or tail holder of its Game holds its id |
 | `Job` (`pipeline/job.rs`) | The plan of one request, its generations and their steps | Nothing directly. It writes through its `JobWriter` and passes ids between steps. |
 | `Narrator` (`narration/narrator.rs`) | The assembly and the model call of one Narration | Nothing. It returns text. |
 | `AgentRunner` and the Agents | The hooks and the value each hook returns | Nothing. An Agent returns values. |

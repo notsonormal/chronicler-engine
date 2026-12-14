@@ -182,7 +182,7 @@ pub enum GameSettingsFormKind {
         display_name: String,
         world_name: String,
         persona_name: String,
-        /// An Autoplay run holds the Game, so the Save is disabled.
+        /// True when an active-phase Job, a Draft Job, or an Autoplay run holds the Game.
         held: bool,
     },
 }
@@ -305,7 +305,7 @@ pub enum GameSettingsFormKind {
         {% when GameSettingsFormKind::Edit with { held, .. } %}
         {# The dialog is outside every part, so a load cannot re-render it: the line stays in the
            markup for the script that shows it again when a run starts while the dialog is open. #}
-        <p class="game-settings-held" id="game-settings-held"{% if !held %} hidden{% endif %}>An Autoplay run is playing this Game. Stop it to save.</p>
+        <p class="game-settings-held" id="game-settings-held"{% if !held %} hidden{% endif %}>A generation or an Autoplay run holds this Game. Stop it to save.</p>
         <div class="form-actions">
             <button type="submit" class="btn-primary"{% if held %} disabled aria-describedby="game-settings-held"{% endif %}>Save</button>
             <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>

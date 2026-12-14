@@ -176,7 +176,7 @@ And each response body carries "Still thinking..."
 And the story log is as it was when the pause began
 ```
 
-#### Scenario 41.12: While a run holds the Game, a Save of the Game settings is refused and the Game settings stay
+#### Scenario 41.12: An active-phase Job or a run refuses a Save of the Game settings
 
 ```gherkin
 Given a Game with a Display name, a Narrator Mode, a posture and four preset selections
@@ -189,6 +189,16 @@ When the client POST /status/reset-busy
 And the run comes to its next Job
 And the client POST /games/:id/settings with another Display name, another Perspective and Tense
 Then the Game's Display name, Perspective and Tense are the new ones
+
+Given a plain Job held in its active phase at its narrator call
+When the client POST /games/:id/settings with another Display name and another Perspective
+Then the response status is 409
+And the response body carries "Still thinking..."
+And the Game's Display name and Game settings are as they were
+When the active phase finishes and the Job is held in its post-Quantifier phase
+And the client POST /games/:id/settings with another Display name, another Perspective and another Tense
+Then the response status is 200
+And the Game's Display name, Perspective and Tense are the new ones
 ```
 
 #### Scenario 41.13: The status display answers with the progress while a run holds the Game
@@ -260,7 +270,7 @@ And the Game is idle
 
 #### Scenario 41.18: While a run holds the Game, the story log and the options dock render their story-changing controls disabled
 
-While a plain Job runs, the story log and the Game settings controls render enabled (the server still refuses a story write as busy), and the options dock renders disabled. The write ahead at the end of a plain Job is the exception: the story log renders disabled, as Scenario 46.18 states. While an Autoplay run holds the Game, the story log, the dock and the Game settings controls render disabled. The reason (owner, Q4): a plain Job is short and the player stays in control of it. An Autoplay run is long and writes the story by itself, so the Game is view-only. This rule covers Scenarios 41.18 to 41.22.
+During an active Job or Draft Job, story log controls render enabled, while the options dock and Game settings Save render disabled. Once Send frees, the options dock and Game settings Save render enabled, while write ahead disables the story log (Scenario 46.18). An Autoplay run writes the story by itself (owner, Q4), so the story log, the dock, and Game settings Save render disabled. Scenarios 41.18 to 41.22 test this rule.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active
@@ -304,7 +314,7 @@ Then the item of the active Game carries a `.run-badge` and a `data-run-held`
 Given a run between its first Job and its second Job on the active Game
 When the client GET /fragment/games/{game_id}/settings
 Then the Save control of the form carries the `disabled` attribute
-And the form shows "An Autoplay run is playing this Game. Stop it to save." (`game-settings-held`)
+And the form shows "A generation or an Autoplay run holds this Game. Stop it to save." (`game-settings-held`)
 And the Display name field and the Game settings fields are not disabled
 
 When the client POST /status/reset-busy
@@ -444,4 +454,12 @@ And the run ends
 Then the story log holds no Message of the run
 And the status display answers with the failure line of that Job
 And no further Job of the run starts
+```
+
+#### Scenario 41.30: While a run holds the Game, a Save of the Game settings is refused before preset checks
+
+```gherkin
+Given a Game held by a running Autoplay run in Novel Mode
+When the client POST /games/{id}/settings switching to Interactive Fiction with a Novel-only preset
+Then the response status is 409 ("Still thinking…"), not a 400 preset error
 ```

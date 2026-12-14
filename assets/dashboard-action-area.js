@@ -99,8 +99,13 @@ function statusShows(state) {
   );
 }
 
+function submitIsDisabled() {
+  const submit = document.getElementById("submit-btn");
+  return !!(submit && submit.disabled);
+}
+
 function statusIsGenerating() {
-  return statusShows("thinking");
+  return statusShows("thinking") && submitIsDisabled();
 }
 
 function statusIsAutoplay() {

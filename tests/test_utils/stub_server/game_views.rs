@@ -28,12 +28,16 @@ pub(super) fn header_html(games: &StubGames) -> String {
 }
 
 pub(super) fn games_html(games: &StubGames, requested_page: u64) -> String {
-    let row = |id: u64, display_name: &str| GameRowView {
-        id,
-        display_name: display_name.to_string(),
-        world_name: STUB_WORLD_NAME.to_string(),
-        persona_name: STUB_PERSONA_NAME.to_string(),
-        run_held: games.run_held == Some(id),
+    let row = |id: u64, display_name: &str| {
+        let run_held = games.run_held == Some(id);
+        GameRowView {
+            id,
+            display_name: display_name.to_string(),
+            world_name: STUB_WORLD_NAME.to_string(),
+            persona_name: STUB_PERSONA_NAME.to_string(),
+            run_held,
+            settings_held: run_held,
+        }
     };
     let total = games.saved.len() as u64;
     let page = SavedGamesPage::clamp_page(requested_page, total);
