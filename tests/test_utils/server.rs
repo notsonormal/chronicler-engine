@@ -87,7 +87,7 @@ fn tee_log_path(port: u16, stream: &str) -> Option<std::path::PathBuf> {
     Some(dir.join(format!("{port}_{stream}.log")))
 }
 
-/// The tee file is best effort, so hung or timed-out tests still leave artifacts.
+/// Written as chunks arrive, so a hung or timed-out test still leaves a log file.
 fn drain_to_buffer_and_tee(
     stream: &mut impl Read,
     buffer: Arc<Mutex<Vec<u8>>>,
@@ -233,10 +233,9 @@ pub fn start_server_with_env(
     (child, stdout_buf, stderr_buf)
 }
 
-/// Seeds a new database before its engine starts. The engine writes Settings only
-/// when no row exists, so the row written here wins. Never write the file of a
-/// running engine: it holds the file for its lifetime, and `DbPool::new` replays
-/// migrations on open, so a second writer collides with it.
+/// Runs before the engine starts: the engine writes Settings only when no row
+/// exists, so the seeded row wins. A running engine holds the file for its lifetime
+/// and `DbPool::new` replays migrations on open, so a second writer collides with it.
 fn seed_mock_connections(database: &std::path::Path) {
     let seed_text = fs::read_to_string("data/settings.json")
         .unwrap_or_else(|e| panic!("read data/settings.json to seed the mock Connection: {e}"));
@@ -255,9 +254,8 @@ fn seed_mock_connections(database: &std::path::Path) {
         .expect("seed the mock Connection");
 }
 
-/// A model that takes a request and never answers, so a Job sits at its model call
-/// until a stop ends it. The mock model answers at once, so a test that needs a run
-/// to hold its Game for a while narrates through this instead.
+/// Never answers, so a Job sits at its model call until a stop ends it; the mock
+/// model answers at once, so a test that must hold a Game narrates here.
 pub struct SilentModel {
     listener_task: tokio::task::JoinHandle<()>,
 }
@@ -268,7 +266,6 @@ impl Drop for SilentModel {
     }
 }
 
-/// Run after the engine started with the mock Connection.
 pub async fn inject_silent_narrator(port: u16) -> SilentModel {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
         .await
@@ -450,7 +447,7 @@ pub fn get_available_port(min: u16, max: u16) -> Result<u16, String> {
 
         if attempts > 1 {
             attempts -= 1;
-            // Backs off between lock-file retries in sync test setup, outside any runtime.
+            // Sync test setup, outside any runtime.
             #[allow(clippy::disallowed_methods)]
             std::thread::sleep(std::time::Duration::from_millis(delay_ms));
             delay_ms = (delay_ms * 2).min(500);
@@ -498,7 +495,6 @@ pub fn get_config_port(config_path: &str) -> Result<u16, String> {
 pub struct TestServer {
     child: Child,
     port: u16,
-    // Deleted with the server, so no database outlives its test.
     _db_dir: tempfile::TempDir,
     log_buffers: ServerLogBuffers,
 }
@@ -526,7 +522,6 @@ impl TestServer {
             kill_existing_server(port);
         }
         let db_dir = tempfile::tempdir().expect("temp folder for the test server database");
-        // The engine takes a `.db` path as the database file itself.
         let db_file = db_dir.path().join("chronicler_test.db");
         if use_mock {
             seed_mock_connections(&db_file);
@@ -584,8 +579,7 @@ impl Drop for TestServer {
         unregister_server_logs(self.port);
         let _ = self.child.kill();
         let _ = self.child.wait();
-        // Clear PID registry so kill_existing_server on a future test does not
-        // try to SIGTERM a process we just terminated.
+        // A later `kill_existing_server` must not SIGTERM the pid this drop just terminated.
         let _ = take_port_pid(self.port);
         SERVER_MANAGED.store(false, Ordering::SeqCst);
         release_port_lock(self.port);

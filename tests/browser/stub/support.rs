@@ -2,12 +2,8 @@ use std::time::Duration;
 
 use super::*;
 
-/// One Chromium and one page for the whole runner, so a check pays for neither. Each
-/// check gets a fresh `StubServer` carrying the action outcome it asked for. The page
-/// is reset between checks, because the next stub may reuse the port of the last.
-///
-/// A runner that is dropped without `finish` panics, because the failures of its
-/// checks would then go unreported.
+/// The page is reset between checks, because the next stub may reuse the port of the last.
+/// A runner dropped without `finish` panics: the failures of its checks would go unreported.
 pub(super) struct StubRunner {
     browser: SharedBrowser,
     shared_page: Option<playwright_rs::Page>,
@@ -45,8 +41,7 @@ impl StubRunner {
             .await;
     }
 
-    /// For a check that accepts a delete confirmation: its dialog listener is
-    /// page-level, and a navigation does not remove it.
+    /// The check's dialog listener is page-level, and a navigation does not remove it.
     pub(super) async fn run_accepting_delete_confirmation<Fut>(
         &mut self,
         outcome: StubActionOutcome,
@@ -67,8 +62,8 @@ impl StubRunner {
         self.run_checked(PageUse::Own, false, outcome, check).await;
     }
 
-    /// For a check that leaves the page in a state that no fresh render can match
-    /// on purpose, such as an engine that is unreachable.
+    /// For a check that deliberately leaves the page in a state no fresh render can
+    /// match, such as an unreachable engine.
     pub(super) async fn run_without_convergence<Fut>(
         &mut self,
         outcome: StubActionOutcome,
@@ -126,8 +121,7 @@ impl StubRunner {
         let _ = page.close().await;
     }
 
-    /// The browser is closed before the panic so no driver process outlives the
-    /// test.
+    /// Closes the browser before the panic, so no driver process outlives the test.
     pub(super) async fn finish(self) {
         self.reports.finish(self.browser.close()).await;
     }
@@ -214,14 +208,10 @@ pub(super) async fn ask_once_without_waiting(page: &playwright_rs::Page) {
     .unwrap();
 }
 
-/// The page asks only when a check makes it ask, and its first load has ended.
 pub(super) async fn start_current(page: &playwright_rs::Page) {
     stop_page_timer(page).await;
 }
 
-/// Keeps each `GET /screen` of the page until `window.__releaseScreen()`, so a
-/// load stays in flight while a check works. `window.__screenHeld.length` counts
-/// the loads that wait.
 pub(super) async fn hold_screen_loads(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         r#"() => {
@@ -247,8 +237,6 @@ pub(super) async fn hold_screen_loads(page: &playwright_rs::Page) {
     .unwrap();
 }
 
-/// Records the `VERB url` of each request that the page sends from now on through
-/// `XMLHttpRequest` to a URL that starts with `prefix`.
 pub(super) async fn record_requests_to(page: &playwright_rs::Page, prefix: &str) {
     page.evaluate::<String, ()>(
         r#"(prefix) => {
@@ -289,11 +277,6 @@ pub(super) async fn release_screen_loads(page: &playwright_rs::Page) {
         .unwrap();
 }
 
-/// Keeps each request whose URL ends with `suffix` in the page until
-/// `window.releaseHeldRequests()`, so it stays in flight while a check works.
-/// `window.heldRequestsSeen` counts the requests that the page tried to send and the
-/// hold kept; `window.heldRequestsAnswered` counts the held requests whose answer
-/// came back.
 pub(super) async fn hold_requests_ending_with(page: &playwright_rs::Page, suffix: &str) {
     page.evaluate::<String, ()>(
         r#"(suffix) => {
@@ -357,8 +340,7 @@ pub(super) async fn wait_until_focused(
     .await
 }
 
-/// Focus lands inside `selector` or on the element itself: a load that removes
-/// the focused node and every row near it leaves focus on the part.
+/// A load that removes the focused node and every row near it leaves focus on the part.
 pub(super) async fn wait_until_focus_within(
     page: &playwright_rs::Page,
     selector: &str,
@@ -391,9 +373,7 @@ pub(super) async fn active_element_is(page: &playwright_rs::Page, selector: &str
 }
 
 /// A delete removes its row when the next load lands, after the click resolves, so
-/// the count the load changes — not the click — says the load has landed.
-/// A query that errors panics rather than counting as zero, so a wait for "none
-/// left" cannot pass on a failed query.
+/// the count shows that the load landed.
 pub(super) async fn wait_for_count(
     page: &playwright_rs::Page,
     selector: &str,
@@ -479,7 +459,6 @@ pub(super) const CANCEL_DIALOG: &str = r#"async () => {
         ? '' : 'the dialog body still holds the form';
 }"#;
 
-/// `shows` is the failure message of the wait.
 pub(super) async fn assert_busy_refusal(page: &playwright_rs::Page, slot: &str, shows: &str) {
     wait_for_error_disclosure(page, slot, shows).await;
     let (_, line, detail) = read_error_disclosure(page, slot).await;
@@ -514,9 +493,8 @@ pub(super) async fn submit_intercepted_command(page: &playwright_rs::Page) {
     wait_until_visible(page, ".text-check-preview", Duration::from_secs(5)).await;
 }
 
-/// Runs `action`, and returns once the htmx swap that it started has settled.
-/// htmx settles a swap 20 ms after it lands, and the page moves focus into a new
-/// editor then, so a check that engages the editor waits for that settle first.
+/// htmx settles a swap 20 ms after it lands and moves focus into a new editor then,
+/// so an editor check waits for that settle.
 macro_rules! after_settle {
     () => {
         r#"const afterSettle = (action) => new Promise((resolve) => {

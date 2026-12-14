@@ -10,8 +10,6 @@ struct CheckReport {
     passed: bool,
 }
 
-/// Deferred failures, so a later check still runs and each failed check is reported
-/// by its own name.
 pub struct CheckReports {
     tier: &'static str,
     reports: Vec<CheckReport>,
@@ -27,8 +25,7 @@ impl CheckReports {
         }
     }
 
-    /// Runs `check`, keeps its panic as a failed report and returns whether it
-    /// passed. The caller releases what the check used (its page) afterwards.
+    /// Returns rather than unwinds, so the caller still releases what the check used (its page).
     pub async fn record(&mut self, name: String, check: impl Future<Output = ()>) -> bool {
         let start = Instant::now();
         let passed = AssertUnwindSafe(check).catch_unwind().await.is_ok();
@@ -40,8 +37,7 @@ impl CheckReports {
         passed
     }
 
-    /// Prints the reports, runs `shutdown`, and only then panics on a failed check,
-    /// so nothing that `shutdown` closes outlives the test.
+    /// Panics only after `shutdown` has run, so nothing `shutdown` closes outlives the test.
     pub async fn finish(mut self, shutdown: impl Future<Output = ()>) {
         let failure = self.summarize();
         shutdown.await;
@@ -83,7 +79,6 @@ impl CheckReports {
     }
 }
 
-/// A runner that is dropped before `finish` would hide the failures of its checks.
 impl Drop for CheckReports {
     fn drop(&mut self) {
         if !self.summarized && !std::thread::panicking() {

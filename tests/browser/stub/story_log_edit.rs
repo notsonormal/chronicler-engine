@@ -235,8 +235,8 @@ async fn check_failed_retry_reports_in_the_notice_and_re_enables_send(
         .await
         .unwrap();
 
-    // Reading the disclosure first also guarantees the synchronous recovery
-    // ran before the Send/status assertion below.
+    // Reading the disclosure first guarantees the synchronous recovery ran before
+    // the Send/status assertion below.
     wait_for_error_disclosure(&page, NOTICE, "a failed retry should report in the notice").await;
     let (_, message, raw) = read_error_disclosure(&page, NOTICE).await;
     assert_eq!(
@@ -661,8 +661,7 @@ async fn check_failed_retrigger_posts_to_retrigger_and_recovers(
     .await
     .unwrap();
 
-    // Reading the disclosure first also guarantees the recovery ran before
-    // the assertions below.
+    // Reading the disclosure first guarantees the recovery ran before the assertions below.
     wait_for_error_disclosure(
         &page,
         NOTICE,

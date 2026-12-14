@@ -624,7 +624,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        // the check stops the engine
         .run_accepting_delete_confirmation_without_convergence(
             pending,
             check_no_answer_raises_the_banner_and_no_slot_or_notice_holds_a_report,

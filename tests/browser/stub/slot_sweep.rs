@@ -5,9 +5,6 @@ use super::*;
 
 const WAIT: Duration = Duration::from_secs(5);
 
-/// Each place holds one slot as a direct child, and a slot is a direct child of one of
-/// them, or the report container of the notice. A panel that names its slot in
-/// `data-report-slot` is a place too.
 const SWEEP: &str = r#"() => {
     const places = '#edit-dialog form, #command-form, #autoplay-form, .edit-actions, [data-report-slot]';
     const problems = [];

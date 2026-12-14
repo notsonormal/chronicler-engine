@@ -639,8 +639,8 @@ async fn read_slow_image(page: &playwright_rs::Page) -> SlowImage {
         .unwrap()
 }
 
-/// Every check starts on a Game whose log the page already loaded, so it leaves the Game
-/// tab and comes back: the cleared screen makes the next load the first view of the Game.
+/// Every check starts with the log already loaded: the tab round trip clears the
+/// screen, so the next load is the first view of the Game.
 async fn load_the_first_screen_of_the_game(page: &playwright_rs::Page) {
     open_section(page, "games", ".games-panel").await;
     open_section(page, "game", "#story-log").await;
@@ -888,8 +888,8 @@ async fn check_the_first_load_picture_keeps_the_position_of_an_open_edit(
     load_the_first_screen_of_the_game(&page).await;
     wait_for_pending_slow_image(&page).await;
 
-    // The stub shows the opening as the newest Message, so the entry above it is the one
-    // the player can put in edit, and an edit that opened before the load could not exist.
+    // The stub shows the opening as the newest Message, so the entry above it is
+    // the one the player can edit.
     page.locator("#entry-2 .edit-btn")
         .await
         .click(None)

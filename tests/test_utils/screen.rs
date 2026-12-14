@@ -7,8 +7,7 @@ use super::wait::{POLL_INTERVAL, wait_for_condition_async};
 
 const SCREEN_CURRENT_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// A poll interval that no check reaches: the page keeps its timer, and it asks
-/// only when a check or a request makes it ask.
+/// Beyond any check: the page keeps its timer, and asks only when a check or request makes it.
 const PAUSED_POLL_MS: &str = "3600000";
 
 const SCREEN_IS_CURRENT: &str = r#"async () => {
@@ -20,9 +19,8 @@ const SCREEN_IS_CURRENT: &str = r#"async () => {
     return root.dataset.revision === answer.server + ':' + answer.revision;
 }"#;
 
-/// Installed in every stub page, so a script that a check runs in the page can wait
-/// for the screen without going through the test: it returns when the page shows the
-/// screen of the server.
+/// Installed in every stub page so a check script running in the page can await
+/// `window.__waitForScreen` without going through the test.
 pub const WAIT_FOR_SCREEN_INIT_SCRIPT: &str = r#"(() => {
   window.__waitForScreen = async () => {
     const root = document.documentElement;
@@ -37,8 +35,8 @@ pub const WAIT_FOR_SCREEN_INIT_SCRIPT: &str = r#"(() => {
   };
 })();"#;
 
-/// Waits until the page shows the screen of the server. A page whose engine is
-/// unreachable never does, so a check that stops the engine does not call this.
+/// A page whose engine is unreachable never becomes current, so a check that
+/// stops the engine must not call this.
 pub async fn wait_for_screen_current(page: &Page) {
     let current = wait_for_condition_async(SCREEN_CURRENT_TIMEOUT, POLL_INTERVAL, || async {
         page.evaluate::<(), bool>(SCREEN_IS_CURRENT, None)
@@ -52,8 +50,7 @@ pub async fn wait_for_screen_current(page: &Page) {
     }
 }
 
-/// Makes the page ask now, as it does when the tab becomes visible, and waits until
-/// the screen is current.
+/// The page asks on a visibilitychange event, as it does when the tab becomes visible.
 pub async fn ask_once(page: &Page) {
     page.evaluate::<(), ()>(
         "() => { document.dispatchEvent(new Event('visibilitychange')); }",
@@ -71,10 +68,8 @@ pub async fn load_screen_now(page: &Page) {
     ask_once(page).await;
 }
 
-/// The page asks only when a check makes it ask, and waits until the asks and
-/// loads that are in flight have ended. The tick that the old interval scheduled still
-/// runs once; a page timer of the old interval fires after it, because timers fire in
-/// the order of their due time.
+/// A tick the old interval already scheduled still runs once, and a timer of the
+/// old interval fires after it because timers fire in due-time order.
 pub async fn stop_page_timer(page: &Page) {
     page.evaluate::<String, ()>(
         "async (ms) => { const root = document.documentElement; const old = Number(root.dataset.pollMs) || 1000; root.dataset.pollMs = ms; if (old < Number(ms)) await new Promise((resolve) => setTimeout(resolve, old)); }",

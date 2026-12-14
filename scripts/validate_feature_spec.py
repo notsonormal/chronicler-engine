@@ -79,7 +79,6 @@ TAG_EXEMPT_FILES = {
 }
 
 def parse_spec_scenarios(spec_path: Path) -> list[tuple[int, str]]:
-    """Each scenario heading as (1-based line, number), in file order."""
     try:
         text = spec_path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -112,8 +111,6 @@ class TestFileScan(NamedTuple):
     annotations: list[tuple[int, int, str, str]]
     attributes: list[tuple[int, str]]
     checks: list[tuple[int, str]]
-    # Check names that appear in the file on a line other than their own
-    # definition, i.e. that a runner passes to `StubRunner::run` or `FullStackRunner::run`.
     check_refs: frozenset[str]
 
 
@@ -211,8 +208,7 @@ def find_unwired_checks(
 def find_surface_violations(
     scans: list[tuple[Path, Path, TestFileScan]],
 ) -> list[tuple[Path, int, str, str]]:
-    """The per-surface rule: `browser_*.md` specs are tagged only from `tests/browser/`,
-    and no other spec is (contract: tests/STRATEGY.md "SCENARIO tags")."""
+    """Contract: tests/STRATEGY.md "SCENARIO tags"."""
     violations: list[tuple[Path, int, str, str]] = []
     browser_dir = Path("tests/browser")
     for path, rel, scan in scans:
@@ -272,10 +268,8 @@ def find_bare_scenario_references(
     texts: list[tuple[Path, str]],
     spec_names: frozenset[str],
 ) -> list[tuple[Path, int, str]]:
-    """Bare `Scenario N.N` references: a spec heading is the declaration, not a
-    reference, so it is exempt.
-
-    `spec_names` are the file names of the specs, such as `games.md`.
+    """`spec_names` holds the file names of the specs, such as `games.md`; a spec heading is the
+    declaration, not a reference, so it is exempt.
     """
     violations: list[tuple[Path, int, str]] = []
     for path, text in texts:

@@ -868,7 +868,7 @@ _COMPILE_CMD_PATTERNS = (
 
 
 def _compile_nice_value() -> int:
-    """Negative values fall back to the default so non-root nice never fails."""
+    """Non-root `nice` rejects a negative value."""
     raw = os.environ.get(COMPILE_NICE_ENV, "").strip()
     if not raw:
         return DEFAULT_COMPILE_NICE

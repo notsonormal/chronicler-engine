@@ -54,12 +54,10 @@ class Counts(NamedTuple):
 
     @property
     def size(self) -> int:
-        """The size of the test set: the selected tests plus the ignored ones."""
         return self.selected + self.skipped
 
     @property
     def line(self) -> str:
-        """The epilogue one-liner. ``failed`` always shows; other zero counts are left out."""
         text = f"nextest: {self.passed} passed, {self.failed} failed"
         for count, word in (
             (self.skipped, "skipped"),
@@ -74,7 +72,6 @@ class Counts(NamedTuple):
 
 
 def parse_summary(text: str) -> Counts | None:
-    """The counts of the last nextest Summary line in ``text``, or None when it has none."""
     found = None
     for raw in text.splitlines():
         match = _SUMMARY_RE.match(raw)
@@ -101,10 +98,7 @@ def parse_summary(text: str) -> Counts | None:
 
 
 def find_leaks(text: str) -> list[tuple[str, str]]:
-    """The ``(status, test name)`` of each LEAK or FLAKY result line, once each.
-
-    nextest prints such a line live and may print it again in its final list.
-    """
+    """nextest prints a LEAK or FLAKY line live and may print it again in its final list."""
     leaks: list[tuple[str, str]] = []
     for raw in text.splitlines():
         match = _LEAK_RE.match(raw)
@@ -120,10 +114,8 @@ class JunitReport(NamedTuple):
 
 
 def _failure_message(failure: ET.Element) -> str:
-    """The first message line of a failed test.
-
-    A panic body reads ``thread 'x' panicked at file:L:C:`` and then the message, so the message
-    is the second line. A failure without a body, such as a timeout, gives its ``message`` or
+    """nextest puts a panic body's ``thread 'x' panicked at file:L:C:`` first and the message on
+    the second line; a failure without a body, such as a timeout, gives its ``message`` or
     ``type`` attribute.
     """
     lines = [line.strip() for line in (failure.text or "").splitlines() if line.strip()]
@@ -135,10 +127,7 @@ def _failure_message(failure: ET.Element) -> str:
 
 
 def read_junit(path: Path) -> JunitReport | None:
-    """Read one nextest JUnit file, or None when it is missing or cut short.
-
-    A test is named like nextest names it: ``<binary> <test>``.
-    """
+    """A test is named ``<binary> <test>``, as nextest names it."""
     try:
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError):
@@ -168,7 +157,6 @@ class CargoOutput(NamedTuple):
 
 
 def _error_line(message: dict) -> str:
-    """One epilogue line for a compile error, e.g. ``error[E0308]: mismatched types  (src/lib.rs:6:5)``."""
     rendered = message.get("rendered") or message.get("message") or ""
     line = (rendered.splitlines() or [""])[0].strip()
     for span in message.get("spans", []):
@@ -178,12 +166,8 @@ def _error_line(message: dict) -> str:
 
 
 def read_cargo_stream(stdout: str) -> CargoOutput:
-    """Split the stdout of a cargo command run with a JSON message format.
-
-    A ``compiler-message`` gives its rendered text to the log, and an error one also gives a
-    line to ``errors``. A line of another JSON reason is dropped. A line that is not JSON
-    stays in the log as it is. cargo reports one error once for each target that has it
-    (``--all-targets``), so a repeated error line is kept once.
+    """cargo reports one error once for each target that has it (``--all-targets``), so a
+    repeated error line is kept once.
     """
     text: list[str] = []
     errors: list[str] = []
@@ -207,7 +191,6 @@ def read_cargo_stream(stdout: str) -> CargoOutput:
 
 
 def unformatted_files(output: str) -> list[str]:
-    """The paths in ``cargo fmt --check -- -l`` output, relative to the working directory."""
     files: list[str] = []
     for raw in output.splitlines():
         path = raw.strip()
@@ -223,11 +206,8 @@ def unformatted_files(output: str) -> list[str]:
 
 
 def text_errors(output: str) -> list[str]:
-    """The ``error:`` headers of plain rustfmt output, each with its ``-->`` location.
-
-    rustfmt has no JSON mode, so a syntax error reads like a compiler error in text:
-    ``error: <message>`` and, below it, `` --> path:line:col``. The path is made relative to
-    the working directory, as cargo's own spans are.
+    """rustfmt has no JSON mode, so a syntax error reads like a compiler error in text, and its
+    path is made relative to the working directory, as cargo's own spans are.
     """
     errors: list[str] = []
     lines = output.splitlines()
@@ -259,12 +239,9 @@ VALE_ERROR_LIMIT = 10
 
 
 def vale_failure_lines(text: str) -> list[str]:
-    """The ``error`` alerts of a Vale text report, each with its file, then the summary line.
-
-    Vale prints a file header, then one line per alert, then the summary. The step fails on an
-    ``error`` alert, and a ``warning`` can come after it, so the last lines of the report may
-    hold only the warning. An empty list means the text has no ``error`` alert (Vale missing
-    or crashed), so the caller shows the tail of the text instead.
+    """Vale can print a ``warning`` after the ``error`` alert that failed the step, so the last
+    lines may hold only the warning; an empty list means the text has no ``error`` alert at all
+    (Vale missing or crashed), so the caller shows the tail of the text instead.
     """
     errors: list[str] = []
     summary = ""
@@ -297,6 +274,5 @@ def _relative_path(path: str) -> str:
 
 
 def tail(text: str, count: int = 3) -> list[str]:
-    """The last ``count`` non-empty lines of ``text``."""
     lines = [line.strip()[:MESSAGE_LIMIT] for line in text.splitlines() if line.strip()]
     return lines[-count:]

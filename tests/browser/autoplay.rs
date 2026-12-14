@@ -21,7 +21,6 @@ where
     );
 }
 
-/// An empty log fails, so the check cannot pass vacuously.
 async fn story_controls_all(page: &playwright_rs::Page, disabled: bool) -> bool {
     page.evaluate::<bool, bool>(
         r#"(disabled) => ['.edit-btn', '.delete-btn', '.swipe-btn[aria-label="Retry"]'].every((selector) => {
@@ -36,7 +35,6 @@ async fn story_controls_all(page: &playwright_rs::Page, disabled: bool) -> bool 
 
 const ACTIVE_GAME_SETTINGS: &str = ".game-item.active [id^=\"game-settings-open-\"]";
 
-/// Opens the Game settings dialog, reads the Save state and closes it again.
 async fn open_settings_and_read_save_state(page: &playwright_rs::Page) -> (bool, String) {
     click_and_settle(page, ACTIVE_GAME_SETTINGS, "#edit-dialog-body").await;
     let state = game_settings_save_state(page).await;

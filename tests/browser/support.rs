@@ -1,10 +1,8 @@
 use super::*;
 
-/// Shares one Chromium, and nothing else: Settings, Connections, role health and
-/// Autoplay runs are engine-wide, so each check starts its own engine and page.
-///
-/// A runner that is dropped without `finish` panics, because the failures of its
-/// checks would then go unreported.
+/// Shares only the browser: Settings, Connections, role health and Autoplay runs are
+/// engine-wide, so each check starts its own engine and page.
+/// A runner dropped without `finish` panics: the failures of its checks would go unreported.
 pub(super) struct FullStackRunner {
     browser: SharedBrowser,
     reports: CheckReports,
@@ -41,8 +39,7 @@ impl FullStackRunner {
         }
     }
 
-    /// The browser is closed before the panic so no driver process outlives the
-    /// test.
+    /// Closes the browser before the panic, so no driver process outlives the test.
     pub(super) async fn finish(self) {
         self.reports.finish(self.browser.close()).await;
     }

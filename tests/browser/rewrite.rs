@@ -182,8 +182,6 @@ async fn play_an_action(page: &playwright_rs::Page, port: u16) -> FakeModel {
     fake
 }
 
-/// Plays one Action on a model that is already wired, for a check that plays several
-/// stories on one engine.
 async fn play_an_action_with(page: &playwright_rs::Page, fake: &FakeModel) {
     fake.answer(FakeCall::Narration, ACTION_NARRATION);
     fake.answer(FakeCall::Narration, EVENT_NARRATION);

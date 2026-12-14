@@ -445,8 +445,7 @@ fn world_with_its_own_settings() -> WorldCard {
     }
 }
 
-/// The presets are the Novel mode's own, not the presets of the active Game or of
-/// Interactive Fiction.
+/// Novel presets that differ from the active Game's and from Interactive Fiction's.
 fn settings_with_novel_mode_presets() -> AppSettings {
     let mut settings = AppSettings::default();
     settings.mode_preset_registry.set_bundle(ModePresetBundle {

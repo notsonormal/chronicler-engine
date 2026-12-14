@@ -55,9 +55,8 @@ struct FormValues<'a> {
     presets: [&'a str; 4],
 }
 
-/// Fills the form the way the player does: the Narrator Mode first, because its change
-/// sets the Perspective and the presets, then the other fields. It opens "Advanced"
-/// with its summary before it chooses the presets.
+/// The Narrator Mode goes first because its change sets the Perspective and
+/// presets; "Advanced" opens before the presets are chosen.
 const FILL_FORM: &str = r#"(values) => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     const choose = (name, value) => {
@@ -353,7 +352,7 @@ async fn check_start_new_game_makes_the_active_game_with_the_typed_name_and_the_
 
     open_dialog_with(&page, "#game-new-open").await;
     assert_eq!(dialog_title(&page).await, "New Game");
-    // Not the default choice, so a form that ignored the select cannot pass.
+    // The last option differs from the default, so the form must read the select.
     let (world, persona) = page
                 .evaluate::<(), (String, String)>(
                     r#"() => {
@@ -592,7 +591,6 @@ async fn check_a_reset_from_the_games_tab_keeps_the_name_and_shows_the_game_tab(
     );
 }
 
-/// A Reset makes a new Game in place of the active Game, so the page shows another id.
 async fn wait_for_a_new_game(page: &playwright_rs::Page, before: u64) -> u64 {
     let read = || async {
         page.evaluate::<(), String>("() => document.documentElement.dataset.game || ''", None)

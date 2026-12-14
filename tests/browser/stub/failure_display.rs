@@ -966,9 +966,6 @@ async fn check_the_longest_failure_sentence_of_each_kind_reads_in_full(
 ) {
     let status = stub.status_handle();
     let missing_api_key_payloads = shipped_missing_api_key_payloads();
-    // The longest sentence of a kind, counted in characters, is the likeliest to clip, so it
-    // stands for the kind.
-    // Kinds whose sentence names nothing have one sentence.
     let cases: Vec<(GenerationFailureKind, String)> = GenerationFailureKind::ALL
         .iter()
         .map(|&kind| {
@@ -1277,14 +1274,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        // the engine stays stopped
         .run_without_convergence(
             StubActionOutcome::Pending,
             check_dead_engine_shows_only_the_banner_for_a_pending_request,
         )
         .await;
     runner
-        // the engine stays stopped
         .run_without_convergence(
             StubActionOutcome::Pending,
             check_a_confirm_with_no_answer_raises_the_banner_and_keeps_the_preview,
@@ -1315,7 +1310,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        // the panel loads keep failing
         .run_without_convergence(
             StubActionOutcome::Pending,
             check_failed_panel_load_reports_in_the_screen_error,
@@ -1328,7 +1322,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        // the engine stays stopped
         .run_without_convergence(
             StubActionOutcome::Pending,
             check_dead_engine_keeps_the_typed_command,
