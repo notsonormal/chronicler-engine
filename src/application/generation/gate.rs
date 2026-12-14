@@ -200,6 +200,10 @@ impl NonEmptyTail {
         }
     }
 
+    fn contains(&self, id: u64) -> bool {
+        self.newest.id == id || self.older.iter().any(|entry| entry.id == id)
+    }
+
     fn retain_excluding(&mut self, id: u64) -> bool {
         if self.newest.id == id {
             let Some(previous) = self.older.pop() else {
@@ -305,6 +309,16 @@ impl Holder {
 
     fn is_autoplay_run(&self, id: AutoplayRunId) -> bool {
         matches!(self, Self::Autoplay { run, .. } if *run == id)
+    }
+
+    fn has_job(&self, id: u64) -> bool {
+        match self {
+            Self::Job(JobHolder::Active { entry, tail }) => {
+                entry.id == id || tail.iter().any(|entry| entry.id == id)
+            }
+            Self::Job(JobHolder::TailOnly(tail)) => tail.contains(id),
+            Self::Autoplay { job, .. } => job.as_ref().is_some_and(|entry| entry.id == id),
+        }
     }
 
     fn locks_game_settings(&self) -> bool {
@@ -604,6 +618,32 @@ impl GameWriter {
 
     fn hold<T>(&self, f: impl FnOnce(&mut Holders, &TxOpener) -> T) -> T {
         self.busy.hold(&self.storage, f)
+    }
+
+    pub fn is_job_live(&self, game: GameId, job_id: u64) -> bool {
+        self.hold(|holders, _| {
+            holders
+                .get(&game)
+                .is_some_and(|holder| holder.has_job(job_id))
+        })
+    }
+
+    pub fn record_if_job_live(
+        &self,
+        game: GameId,
+        job_id: u64,
+        save: impl FnOnce() -> Result<(), EngineError>,
+    ) -> Result<(), EngineError> {
+        self.hold(|holders, _| {
+            if holders
+                .get(&game)
+                .is_some_and(|holder| holder.has_job(job_id))
+            {
+                save()
+            } else {
+                Ok(())
+            }
+        })
     }
 
     fn next_autoplay_run_id(&self) -> AutoplayRunId {

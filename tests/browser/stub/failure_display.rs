@@ -1,5 +1,8 @@
 use std::time::Duration;
 
+use chrono::DateTime;
+use chronicler_engine::application::games::view_query::RoleHealth;
+use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::generation_status::{
     GenerationFailure, GenerationFailureKind,
@@ -9,8 +12,8 @@ use playwright_rs::Viewport;
 
 use super::*;
 use super::support::{
-    StubRunner, active_element_is, ask_once_without_waiting, eval_string, open_settings,
-    read_banner, read_command_input, start_current,
+    StubRunner, active_element_is, ask_once_without_waiting, eval_string, open_section,
+    open_settings, read_banner, read_command_input, start_current,
 };
 
 /// Keeps failure checks independent of the Send control.
@@ -1255,6 +1258,234 @@ async fn check_engine_recovery_clears_the_banner(page: playwright_rs::Page, stub
     );
 }
 
+fn role_health_row(role: Role, id: i64, error: &str) -> RoleHealth {
+    RoleHealth {
+        role,
+        id: Some(id),
+        created_at: DateTime::from_timestamp(1_765_000_000, 0),
+        backend_model: Some("Mock mock".to_string()),
+        last_error: Some(error.to_string()),
+    }
+}
+
+async fn wait_for_banner_visible(page: &playwright_rs::Page, expected: bool) -> bool {
+    wait_for_condition_async(
+        Duration::from_secs(10),
+        Duration::from_millis(50),
+        || async { read_banner(page).await.0 == expected },
+    )
+    .await
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.98
+async fn check_dismissing_role_failure_survives_reloads_tabs_and_deletes_until_newer_id(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    page.on_dialog(|dialog| async move { dialog.accept(None).await })
+        .await
+        .unwrap();
+
+    let failures = stub.failure_handle();
+    stub.games_handle().set_reset_succeeds(true);
+    failures.set_degraded_roles(vec![role_health_row(Role::Quantifier, 10, "first failure")]);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, true).await,
+        "banner rises for id 10"
+    );
+
+    page.locator("#failure-banner-role-quantifier .failure-banner-dismiss")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    assert!(
+        wait_for_banner_visible(&page, false).await,
+        "dismissing the only degraded Role hides the banner"
+    );
+
+    open_settings(&page).await;
+    open_section(&page, "games", ".games-panel").await;
+    page.locator(".games-list .game-item:first-child .btn-danger")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    assert!(
+        wait_for_condition_async(
+            Duration::from_secs(5),
+            Duration::from_millis(25),
+            || async {
+                page.query_selector_all(".games-list .game-item")
+                    .await
+                    .unwrap_or_default()
+                    .len()
+                    == 1
+            },
+        )
+        .await,
+        "deleted saved game row should disappear"
+    );
+    page.locator(".games-list .game-item .btn-primary")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_for_screen_current(&page).await;
+    assert!(
+        !read_banner(&page).await.0,
+        "dismissed watermark stays hidden across tab switches, Game deletes, and Game switches"
+    );
+
+    open_section(&page, "games", ".games-panel").await;
+    page.locator(".game-item.active .btn-reset-small")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_for_screen_current(&page).await;
+    assert!(
+        !read_banner(&page).await.0,
+        "dismissed watermark stays hidden after a Game reset"
+    );
+
+    page.reload(None).await.unwrap();
+    wait_for_screen_current(&page).await;
+    assert!(
+        !read_banner(&page).await.0,
+        "dismissed watermark survives page reload"
+    );
+
+    failures.set_degraded_roles(vec![role_health_row(Role::Quantifier, 11, "newer failure")]);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, true).await,
+        "a newer failed call id (11 > 10) must raise the banner again"
+    );
+
+    failures.set_degraded_roles(vec![
+        role_health_row(Role::Quantifier, 11, "quantifier failure"),
+        role_health_row(Role::Narrator, 12, "narrator failure"),
+    ]);
+    load_screen_now(&page).await;
+    page.locator("#failure-banner-role-quantifier .failure-banner-dismiss")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+
+    let (quantifier_hidden, narrator_visible, banner_visible) = page
+        .evaluate::<(), (bool, bool, bool)>(
+            r#"() => {
+                const q = document.getElementById('failure-banner-role-quantifier');
+                const n = document.getElementById('failure-banner-role-narrator');
+                const b = document.getElementById('failure-banner');
+                return [!!q && q.hidden, !!n && !n.hidden, !!b && !b.hidden];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        quantifier_hidden && narrator_visible && banner_visible,
+        "dismissing one Role leaves the second Role visible"
+    );
+
+    failures.set_degraded_roles(vec![role_health_row(
+        Role::Quantifier,
+        11,
+        "quantifier failure",
+    )]);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, false).await,
+        "recovering the second Role hides the banner while the dismissed Role remains hidden"
+    );
+
+    failures.set_degraded_roles(vec![
+        role_health_row(Role::Quantifier, 11, "quantifier failure"),
+        role_health_row(Role::Narrator, 13, "narrator failure again"),
+    ]);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, true).await,
+        "a new failure for the second Role raises the banner while the first stays dismissed"
+    );
+    page.locator("#failure-banner-role-narrator .failure-banner-dismiss")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    assert!(
+        wait_for_banner_visible(&page, false).await,
+        "dismissing the remaining Role hides the banner"
+    );
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.99
+async fn check_unreachable_banner_stays_visible_without_dismiss_when_role_failures_dismissed(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let failures = stub.failure_handle();
+    stub.games_handle().set_reset_succeeds(true);
+    failures.set_degraded_roles(vec![role_health_row(Role::Quantifier, 10, "first failure")]);
+    load_screen_now(&page).await;
+    assert!(wait_for_banner_visible(&page, true).await);
+
+    page.locator("#failure-banner-role-quantifier .failure-banner-dismiss")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    assert!(wait_for_banner_visible(&page, false).await);
+
+    let lifecycle = stub.lifecycle_handle();
+    lifecycle.stop();
+    wait_until_port_closed(lifecycle.addr()).await;
+    submit_command(&page, "look").await;
+    assert!(
+        wait_for_banner_visible(&page, true).await,
+        "unreachable banner must show even when Role failures are dismissed"
+    );
+
+    let (role, unreachable_has_text, unreachable_has_dismiss, degraded_hidden) = page
+        .evaluate::<(), (String, bool, bool, bool)>(
+            r#"() => {
+                const banner = document.getElementById('failure-banner');
+                const unreach = document.getElementById('failure-banner-unreachable');
+                const disc = document.querySelector('#failure-banner-degraded .error-disclosure');
+                return [
+                    banner ? banner.getAttribute('role') || '' : '',
+                    !!unreach && unreach.textContent.trim() !== '',
+                    !!unreach && !!unreach.querySelector('[data-dismiss-role], .failure-banner-dismiss'),
+                    !!disc && disc.hidden,
+                ];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(role, "alert");
+    assert!(unreachable_has_text, "unreachable block shows text");
+    assert!(
+        !unreachable_has_dismiss,
+        "#failure-banner-unreachable must carry no dismiss control"
+    );
+    assert!(
+        degraded_hidden,
+        "dismissed Role failure block stays hidden beneath unreachable"
+    );
+
+    lifecycle.restart().await;
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, false).await,
+        "recovery hides unreachable while dismissed Role stays hidden"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -1360,6 +1591,18 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_engine_recovery_clears_the_banner,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_dismissing_role_failure_survives_reloads_tabs_and_deletes_until_newer_id,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_unreachable_banner_stays_visible_without_dismiss_when_role_failures_dismissed,
         )
         .await;
 }

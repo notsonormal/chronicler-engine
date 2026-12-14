@@ -18,7 +18,9 @@ sync_date = "2026-12-13"
 path = "src/application/generation/gate.rs"
 functions = [
   { name = "BusyRegistry::hold", hash = "d1461a49b8545630" },
+  { name = "NonEmptyTail::contains", hash = "630ec32569e00287" },
   { name = "Holder::has_active_job", hash = "36144b0fe258cd17" },
+  { name = "Holder::has_job", hash = "75bc353dff7cde33" },
   { name = "Holder::busy", hash = "8472c8340aa99925" },
   { name = "JobHolder::remove_job", hash = "f3b52d5fa32e6fb7" },
   { name = "GameWriter::require_idle", hash = "327dacdbd8a63a68" },
@@ -46,6 +48,8 @@ functions = [
   { name = "GameWriter::clear_failure_and_put_dock", hash = "fa3ce380bb84ec9f" },
   { name = "GameWriter::replace", hash = "b48ed45d28648c7d" },
   { name = "GameWriter::delete", hash = "0f5b7e7add095264" },
+  { name = "GameWriter::is_job_live", hash = "d927fc35262c37e1" },
+  { name = "GameWriter::record_if_job_live", hash = "8a55d1c76c93a380" },
   { name = "JobEntry::of_plan", hash = "8405f885a2cfbaf9" },
   { name = "JobEntry::into_tail", hash = "af1b94d1d6032366" },
   { name = "JobWriter::hold_active", hash = "a6355e4f6a66cd1a" },

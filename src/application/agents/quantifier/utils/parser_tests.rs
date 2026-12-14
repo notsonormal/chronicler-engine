@@ -2,6 +2,10 @@ use crate::application::agents::quantifier::parser::read_answer;
 use crate::application::agents::quantifier::types::{
     MovementType, QuantifierConfidence, QuantifierParseResult, QuantifierReading,
 };
+use crate::application::ports::llm_provider::LlmCallResult;
+use crate::error::{EngineError, LlmFailure};
+
+use super::parser::read_room_report;
 
 fn reading_of(response: &str, known_character_ids: &[String]) -> QuantifierReading {
     read_answer(response, known_character_ids).0
@@ -292,4 +296,25 @@ fn the_engine_reads_each_fixture_answer_as_the_fixture_says() {
     assert_eq!(rows.len(), fixture.lines().count());
     assert!(rows.len() > 126, "the fixture holds {} rows", rows.len());
     assert_eq!(mismatches, Vec::<String>::new());
+}
+
+#[test]
+fn test_read_room_report_refuses_stopped_at_limit_before_parsing() {
+    let answer = LlmCallResult {
+        text: r#"{"characters_present": ["carla"]}"#.to_string(),
+        stopped_at_limit: true,
+        raw_request_json: "{}".to_string(),
+        raw_response_json: r#"{"finish_reason":"length"}"#.to_string(),
+        backend_name: "Mock".to_string(),
+        model_name: "mock".to_string(),
+        agent_name: "quantifier".to_string(),
+    };
+
+    let err = read_room_report(&answer, &["carla".to_string()])
+        .expect_err("a cut answer must be refused before parsing");
+
+    assert!(
+        matches!(err, EngineError::Llm(LlmFailure::AnswerTooLong { .. })),
+        "expected AnswerTooLong for a cut answer, got: {err:?}"
+    );
 }

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::adapters::driven::storage::Storage;
 use crate::application::narration::{NarrationValues, Narrated, Narrator, Writing};
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
@@ -8,6 +9,7 @@ use crate::application::prompting::{CharacterContext, PromptAssembler};
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation::{Generation, PendingInput};
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
+use crate::domain::model::llm_message::LlmMessagesFilter;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::memory_entry::MemoryEntries;
@@ -16,8 +18,10 @@ use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
 use crate::test_support::fixtures::{default_story_row, prompt_block, TestSwipeState};
 use crate::test_support::prompt_scene::{prompt_preset, TestPromptScene};
-use crate::test_support::{make_test_recorder, ModelCall, ScriptedModel};
-use crate::domain::model::state::generation_status::GenerationFailure;
+use crate::test_support::{
+    make_test_recorder, make_test_recorder_with_storage, ModelCall, ScriptedModel,
+};
+use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
 
 struct Fixture {
     scene: TestPromptScene,
@@ -329,4 +333,34 @@ fn test_the_preset_samplers_and_the_game_reach_the_model_call() {
             "the response length is the budget's: the Job resolved the preset value and the ceiling"
         );
     }
+}
+
+#[test]
+fn test_empty_narration_records_failed_call_and_returns_empty_text() {
+    let fixture = Fixture::new();
+    let case = fixture.narration(&fixture.scene.history, TYPED_INPUT);
+    let budget = TokenBudget {
+        max_context_tokens: MAX_CONTEXT_TOKENS,
+        max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
+        max_tokens: 700,
+    };
+
+    let scripted = ScriptedModel::new().narration("<thought>hidden only</thought>   ");
+    let storage = Arc::new(Storage::new_in_memory());
+    let recorder = make_test_recorder_with_storage(Arc::new(scripted), Arc::clone(&storage));
+    let narrator = Narrator::new(PromptAssembler, Arc::clone(&recorder), recorder);
+
+    let failure = narrate_on(&narrator, &case, &prompt_preset(), budget)
+        .expect_err("empty post-sanitized Narration must fail");
+    assert_eq!(failure.kind, GenerationFailureKind::EmptyText);
+
+    let saved = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 5)
+        .expect("list reads")
+        .pop()
+        .expect("empty Narration must still save an LLM call row");
+    assert!(
+        saved.error_message.is_some(),
+        "empty Narration must be recorded as failed so Narrator degrades: {saved:?}"
+    );
 }

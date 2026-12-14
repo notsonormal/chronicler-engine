@@ -1034,3 +1034,29 @@ Given the dashboard shows a Game whose status display shows a failure line while
 When the failure line clears and #status-display returns to Ready
 Then #status-announcer announces "Ready"
 ```
+
+#### Scenario 16.98: Dismissing a Role's failure line hides it across reloads, tab switches, and Game deletes until a newer failed call arrives
+
+```gherkin
+Given the dashboard is loaded with a Role degraded at failed call id N
+When the client activates that Role's dismiss control
+Then that Role's failure line is hidden and the banner hides when no other Role remains visible
+When the client switches tabs, reloads the page, or deletes and resets Games while the newest failure for that Role still has id N
+Then that Role's failure line stays hidden
+When a newer failed call for that Role arrives with id greater than N and the failure banner loads
+Then the banner and that Role's failure line become visible again
+When a second Role is also degraded and only the first Role is dismissed
+Then only the second Role's line remains visible until it is also dismissed or recovers
+```
+
+#### Scenario 16.99: The unreachable banner stays visible without a dismiss control when Role failures are dismissed
+
+```gherkin
+Given the dashboard is loaded with a degraded Role that the client dismissed
+When the engine becomes unreachable
+Then #failure-banner is visible as an alert showing #failure-banner-unreachable
+And #failure-banner-unreachable carries no dismiss control
+And the dismissed Role's failure block stays hidden
+When the engine becomes reachable again
+Then #failure-banner becomes hidden again while the dismissed Role stays hidden
+```

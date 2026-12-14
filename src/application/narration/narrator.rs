@@ -23,7 +23,7 @@ use crate::domain::model::state::generation_status::{GenerationFailure, Generati
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::tail::Tail;
 use crate::domain::model::world::WorldCard;
-use crate::error::EngineError;
+use crate::error::{EngineError, NarrationFailure};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Narrated {
@@ -244,9 +244,9 @@ impl Narrator {
             .map_err(|e| GenerationFailure::from_engine_error(&e))?;
 
         tracing::info!("Narration LLM call (agent={})", role.agent_name());
-        let narration_result = self
+        let (narration_result, ()) = self
             .recorder_for(writing.preset_type())
-            .complete(
+            .complete_judged(
                 role.agent_name(),
                 CallKind::from(writing.kind()),
                 &assembled.parts,
@@ -254,20 +254,30 @@ impl Narrator {
                     max_tokens: assembled.max_tokens,
                     ..call.clone()
                 },
+                |result| {
+                    if result.text.trim().is_empty() {
+                        Err(EngineError::Narration(NarrationFailure::Generation {
+                            stage: "narration",
+                            reason: "empty_text",
+                        }))
+                    } else {
+                        Ok(())
+                    }
+                },
             )
-            .map_err(|e| GenerationFailure::from_engine_error(&e))?;
+            .map_err(|e| match &e {
+                EngineError::Narration(NarrationFailure::Generation {
+                    reason: "empty_text",
+                    ..
+                }) => {
+                    GenerationFailure::new(GenerationFailureKind::EmptyText, "the answer was empty")
+                }
+                _ => GenerationFailure::from_engine_error(&e),
+            })?;
         tracing::info!("Narration complete");
 
-        let text = narration_result.text;
-        if text.trim().is_empty() {
-            return Err(GenerationFailure::new(
-                GenerationFailureKind::EmptyText,
-                "the answer was empty",
-            ));
-        }
-
         Ok(Narrated {
-            text,
+            text: narration_result.text,
             backend_name: narration_result.backend_name,
             model_name: narration_result.model_name,
         })

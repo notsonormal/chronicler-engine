@@ -40,18 +40,10 @@ pub fn role_failure_sentence(role: Role) -> String {
     )
 }
 
-fn banner_message(degraded: &[&RoleHealth]) -> String {
-    degraded
-        .iter()
-        .map(|r| role_failure_sentence(r.role))
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
 #[derive(Clone, Copy)]
 enum RoleHealthState<'a> {
-    /// The newest attempt failed, carrying its raw failure text.
-    Failed(&'a str),
+    /// The newest attempt failed, carrying its health row and raw failure text.
+    Failed(&'a RoleHealth, &'a str),
     /// The newest attempt succeeded.
     Succeeded,
     /// No attempt has been recorded, which is not a success — the role has
@@ -61,21 +53,24 @@ enum RoleHealthState<'a> {
 
 impl<'a> RoleHealthState<'a> {
     fn classify(health: Option<&'a RoleHealth>) -> Self {
-        match health.map(|health| (&health.last_error, &health.backend_model)) {
-            Some((Some(error), _)) => RoleHealthState::Failed(error),
-            Some((None, Some(_))) => RoleHealthState::Succeeded,
-            _ => RoleHealthState::NoCalls,
+        match health {
+            Some(health) => match (&health.last_error, &health.backend_model) {
+                (Some(error), _) => RoleHealthState::Failed(health, error),
+                (None, Some(_)) => RoleHealthState::Succeeded,
+                _ => RoleHealthState::NoCalls,
+            },
+            None => RoleHealthState::NoCalls,
         }
     }
 
     fn is_failed(self) -> bool {
-        matches!(self, RoleHealthState::Failed(_))
+        matches!(self, RoleHealthState::Failed(_, _))
     }
 }
 
 fn role_health_line(state: RoleHealthState<'_>) -> SafeHtml {
     match state {
-        RoleHealthState::Failed(error) => SafeHtml::new(raw_error_detail(error)),
+        RoleHealthState::Failed(_, error) => SafeHtml::new(raw_error_detail(error)),
         RoleHealthState::Succeeded => {
             SafeHtml::new(r#"<span class="error-role-ok">last call succeeded</span>"#.to_string())
         }
@@ -105,13 +100,26 @@ fn banner_detail(roles: &[RoleHealth]) -> String {
         .collect()
 }
 
+fn settings_role_failure_summary(health: &RoleHealth) -> String {
+    let time_part = health
+        .created_at
+        .map(|ts| format!(" at {}", ts.format("%Y-%m-%d %H:%M:%S UTC")))
+        .unwrap_or_default();
+    let backend_part = health
+        .backend_model
+        .as_deref()
+        .map(|bm| format!(" — {bm}"))
+        .unwrap_or_default();
+    format!("Last call failed{time_part}{backend_part}")
+}
+
 pub fn role_health_cell(role: Role, health: Option<&RoleHealth>) -> SafeHtml {
     match RoleHealthState::classify(health) {
-        RoleHealthState::Failed(error) => SafeHtml::new(format!(
+        RoleHealthState::Failed(health, error) => SafeHtml::new(format!(
             "<span class=\"role-health degraded\">Degraded</span>{}",
             error_disclosure(
                 &format!("role-health-{}-popover", role.agent_name()),
-                &role_failure_sentence(role),
+                &settings_role_failure_summary(health),
                 &raw_error_detail(error),
             )
         )),
@@ -144,11 +152,42 @@ pub fn connections_degraded_marker(degraded: bool) -> String {
         .to_string()
 }
 
+fn banner_role_line(role: &RoleHealth) -> String {
+    let agent = html_escape(role.role.agent_name());
+    let label = html_escape(role_label(role.role));
+    let sentence = html_escape(&role_failure_sentence(role.role));
+    let failure_id = role.id.map(|id| id.to_string()).unwrap_or_default();
+    format!(
+        "<span class=\"failure-banner-role\" id=\"failure-banner-role-{agent}\" \
+         data-role=\"{agent}\" data-failure-id=\"{failure_id}\" data-keep=\"hidden\">\
+         <span class=\"failure-banner-role-text\">{sentence}</span>\
+         <button type=\"button\" class=\"failure-banner-dismiss\" \
+         data-dismiss-role=\"{agent}\" data-dismiss-id=\"{failure_id}\" \
+         aria-label=\"Dismiss {label} failure\" title=\"Dismiss\">\
+         <svg class=\"icon\" aria-hidden=\"true\"><use href=\"#i-x\"/></svg>\
+         </button></span>"
+    )
+}
+
 pub fn failure_banner_html(roles: &[RoleHealth]) -> String {
     let degraded: Vec<&RoleHealth> = roles.iter().filter(|r| r.last_error.is_some()).collect();
     if degraded.is_empty() {
         return String::new();
     }
-    let summary = format!("{} (engine-wide role health)", banner_message(&degraded));
-    error_disclosure("failure-banner-popover", &summary, &banner_detail(roles))
+    let lines = degraded
+        .iter()
+        .map(|r| banner_role_line(r))
+        .collect::<Vec<_>>()
+        .join("");
+    format!(
+        "<div class=\"error-disclosure\" data-keep=\"hidden\">\
+         <span class=\"error-disclosure-message\">\
+         <span class=\"error-disclosure-text failure-banner-lines\">{lines}\
+         <span class=\"failure-banner-scope\">(engine-wide role health)</span></span></span>\
+         <button type=\"button\" class=\"error-details-toggle\" aria-expanded=\"false\" \
+         aria-controls=\"failure-banner-popover\" data-keep=\"aria-expanded\">Details</button>\
+         <div class=\"error-detail-popover\" id=\"failure-banner-popover\" hidden \
+         data-keep=\"hidden style\">{detail}</div></div>",
+        detail = banner_detail(roles),
+    )
 }
