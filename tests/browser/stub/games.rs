@@ -59,16 +59,12 @@ async fn check_deleting_a_saved_game_keeps_keyboard_focus_in_the_panel(
 
     // The clicked control is already inside the panel, so a focus wait is
     // satisfied before the load lands. Wait for the removal itself first.
-    let removed = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.query_selector_all(".games-list .game-item")
-                .await
-                .unwrap_or_default()
-                .is_empty()
-        },
-    )
+    let removed = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.query_selector_all(".games-list .game-item")
+            .await
+            .unwrap_or_default()
+            .is_empty()
+    })
     .await;
     assert!(removed, "the last delete must remove the final row");
     assert!(
@@ -88,11 +84,9 @@ async fn saved_game_rows(page: &playwright_rs::Page) -> usize {
 }
 
 async fn wait_for_saved_game_rows(page: &playwright_rs::Page, rows: usize) {
-    let shown = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { saved_game_rows(page).await == rows },
-    )
+    let shown = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        saved_game_rows(page).await == rows
+    })
     .await;
     assert!(
         shown,
@@ -578,8 +572,7 @@ async fn check_a_refused_switch_or_an_invalid_new_game_from_the_games_tab_keeps_
 
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
-        .run_on_own_page(
-            "a delete confirmation that the check accepts",
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_deleting_a_saved_game_keeps_keyboard_focus_in_the_panel,
         )

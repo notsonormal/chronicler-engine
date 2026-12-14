@@ -13,6 +13,8 @@ use std::time::Duration;
 
 use playwright_rs::Page;
 
+use super::wait::POLL_INTERVAL;
+
 /// Default wait for a settle after an interaction; the settle task runs 20 ms
 /// after the swap response, well inside this budget.
 pub const SETTLE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -183,7 +185,7 @@ async fn poll_settles(
         if matched || std::time::Instant::now() >= deadline {
             return PollResult { matched, targets };
         }
-        tokio::time::sleep(Duration::from_millis(25)).await;
+        tokio::time::sleep(POLL_INTERVAL).await;
     }
 }
 

@@ -3,7 +3,7 @@ use std::time::Duration;
 use playwright_rs::Page;
 
 use super::browser::capture_failure_state;
-use super::wait::wait_for_condition_async;
+use super::wait::{POLL_INTERVAL, wait_for_condition_async};
 
 const SCREEN_CURRENT_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -40,15 +40,11 @@ pub const WAIT_FOR_SCREEN_INIT_SCRIPT: &str = r#"(() => {
 /// Waits until the page shows the screen of the server. A page whose engine is
 /// unreachable never does, so a check that stops the engine does not call this.
 pub async fn wait_for_screen_current(page: &Page) {
-    let current = wait_for_condition_async(
-        SCREEN_CURRENT_TIMEOUT,
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>(SCREEN_IS_CURRENT, None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    let current = wait_for_condition_async(SCREEN_CURRENT_TIMEOUT, POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>(SCREEN_IS_CURRENT, None)
+            .await
+            .unwrap_or(false)
+    })
     .await;
     if !current {
         capture_failure_state(page, "wait_for_screen_current").await;

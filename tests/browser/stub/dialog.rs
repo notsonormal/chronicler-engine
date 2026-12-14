@@ -127,11 +127,9 @@ async fn check_closing_the_dialog_returns_focus_to_its_opener(
     )
     .await
     .unwrap();
-    let opened = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { dialog_is_open(&page).await },
-    )
+    let opened = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        dialog_is_open(&page).await
+    })
     .await;
     assert!(
         opened,
@@ -333,7 +331,7 @@ async fn check_closing_the_dialog_focuses_the_opener_by_its_id_after_a_load_rewr
     )
     .await
     .unwrap();
-    let rewritten = wait_for_condition_async(DIALOG_WAIT, Duration::from_millis(25), || async {
+    let rewritten = wait_for_condition_async(DIALOG_WAIT, POLL_INTERVAL, || async {
         changes.loads("prompt-presets") > loads
             && page
                 .evaluate::<(), usize>(activate_buttons, None)
@@ -374,11 +372,10 @@ async fn check_an_opener_keeps_its_id_through_a_load_that_removes_a_row_above_it
         async move {
             let loads = changes.loads("games");
             page.evaluate::<(), ()>(&script, None).await.unwrap();
-            let loaded =
-                wait_for_condition_async(DIALOG_WAIT, Duration::from_millis(25), || async {
-                    changes.loads("games") > loads
-                })
-                .await;
+            let loaded = wait_for_condition_async(DIALOG_WAIT, POLL_INTERVAL, || async {
+                changes.loads("games") > loads
+            })
+            .await;
             assert!(loaded, "the panel loads after the delete of Game {id}");
         }
     };

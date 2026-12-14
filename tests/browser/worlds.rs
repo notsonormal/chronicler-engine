@@ -46,10 +46,8 @@ async fn check_world_edit_cancel_keeps_focus_in_the_panel(page: playwright_rs::P
     click_and_close_dialog(&page, cancel).await;
     assert_eq!(requests_counted(&page).await, 0, "Cancel sends no request");
 
-    let kept = wait_for_condition_async(
-        std::time::Duration::from_secs(2),
-        std::time::Duration::from_millis(25),
-        || async {
+    let kept =
+        wait_for_condition_async(std::time::Duration::from_secs(2), POLL_INTERVAL, || async {
             page.evaluate::<(), bool>(
                 r#"() => {
                             const active = document.activeElement;
@@ -63,9 +61,8 @@ async fn check_world_edit_cancel_keeps_focus_in_the_panel(page: playwright_rs::P
             )
             .await
             .unwrap_or(false)
-        },
-    )
-    .await;
+        })
+        .await;
     assert!(
         kept,
         "cancelling the world edit must leave focus inside the worlds panel"

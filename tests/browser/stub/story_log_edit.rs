@@ -111,7 +111,7 @@ async fn check_an_entry_in_edit_survives_loads_of_the_story_log(
     changes.bump();
     let loaded = wait_for_condition_async(
         Duration::from_secs(5),
-        Duration::from_millis(25),
+        POLL_INTERVAL,
         || async {
             changes.loads("story-log") > loads
                 && page
@@ -361,48 +361,38 @@ async fn check_escape_cancels_edit(page: playwright_rs::Page, stub: StubServer) 
     );
 
     assert!(
-        wait_for_condition_async(
-            Duration::from_millis(500),
-            Duration::from_millis(20),
-            || async {
-                page.evaluate::<(), bool>(
-                    r#"() => {
+        wait_for_condition_async(Duration::from_millis(500), POLL_INTERVAL, || async {
+            page.evaluate::<(), bool>(
+                r#"() => {
                             const btn = document.querySelector('.log-entry.narration .edit-btn');
                             return !!btn && document.activeElement === btn;
                         }"#,
-                    None,
-                )
-                .await
-                .unwrap_or(false)
-            },
-        )
+                None,
+            )
+            .await
+            .unwrap_or(false)
+        },)
         .await,
         "Escape must put focus on the entry's edit button"
     );
 
-    let loaded = wait_for_condition_async(
-        Duration::from_millis(4000),
-        Duration::from_millis(20),
-        || async { story_load_count(&page).await >= 1.0 },
-    )
+    let loaded = wait_for_condition_async(Duration::from_millis(4000), POLL_INTERVAL, || async {
+        story_load_count(&page).await >= 1.0
+    })
     .await;
     assert!(loaded, "the held load never ran after Escape");
     assert!(
-        wait_for_condition_async(
-            Duration::from_millis(1000),
-            Duration::from_millis(20),
-            || async {
-                page.evaluate::<(), bool>(
-                    r#"() => {
+        wait_for_condition_async(Duration::from_millis(1000), POLL_INTERVAL, || async {
+            page.evaluate::<(), bool>(
+                r#"() => {
                             const btn = document.querySelector('.log-entry.narration .edit-btn');
                             return !!btn && document.activeElement === btn;
                         }"#,
-                    None,
-                )
-                .await
-                .unwrap_or(false)
-            },
-        )
+                None,
+            )
+            .await
+            .unwrap_or(false)
+        },)
         .await,
         "the load after the edit must keep focus on the entry's edit button"
     );
@@ -446,11 +436,9 @@ async fn check_keyboard_save_shortcuts_submit_edit(page: playwright_rs::Page, st
     let textarea = page.locator("#edit-textarea").await;
     textarea.fill("Saved text", None).await.unwrap();
     textarea.press("Control+Enter", None).await.unwrap();
-    let ended = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { !story_log_marks_an_edit(&page).await.0 },
-    )
+    let ended = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        !story_log_marks_an_edit(&page).await.0
+    })
     .await;
     assert!(
         ended,
@@ -599,7 +587,7 @@ async fn check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy(
         status.set(busy);
         let marked = wait_for_condition_async(
             Duration::from_secs(5),
-            Duration::from_millis(25),
+            POLL_INTERVAL,
             || async {
                 page.evaluate::<(), bool>(
                     "(() => !!document.querySelector('#status-display [data-status=\"thinking\"], #status-display [data-status=\"autoplay\"]'))()",
@@ -618,18 +606,14 @@ async fn check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy(
         );
         assert_eq!(hover, "Wait for the narration to finish");
         status.set(StubStatus::Idle);
-        let ready = wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async {
-                page.evaluate::<(), bool>(
-                    "(() => !!document.querySelector('#status-display [data-status=\"idle\"]'))()",
-                    None,
-                )
-                .await
-                .unwrap_or(false)
-            },
-        )
+        let ready = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            page.evaluate::<(), bool>(
+                "(() => !!document.querySelector('#status-display [data-status=\"idle\"]'))()",
+                None,
+            )
+            .await
+            .unwrap_or(false)
+        })
         .await;
         assert!(ready, "the status display shows Ready again");
         let (disabled, hover) = save_control_look(&page).await;
@@ -644,18 +628,14 @@ async fn check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy(
         chronicler_engine::domain::model::state::generation_status::GenerationFailureKind::Other,
         "narration failed".to_string(),
     ));
-    let failed = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>(
-                "(() => !!document.querySelector('#status-display [data-status=\"failed\"]'))()",
-                None,
-            )
-            .await
-            .unwrap_or(false)
-        },
-    )
+    let failed = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>(
+            "(() => !!document.querySelector('#status-display [data-status=\"failed\"]'))()",
+            None,
+        )
+        .await
+        .unwrap_or(false)
+    })
     .await;
     assert!(failed, "the status display shows the failure");
     let (disabled, hover) = save_control_look(&page).await;
@@ -748,15 +728,11 @@ async fn arm_save_completion(page: &playwright_rs::Page) {
 }
 
 async fn wait_for_save_completion(page: &playwright_rs::Page) -> bool {
-    wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(10),
-        || async {
-            page.evaluate::<(), bool>("(() => window.__saveDone === true)()", None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>("(() => window.__saveDone === true)()", None)
+            .await
+            .unwrap_or(false)
+    })
     .await
 }
 
@@ -904,7 +880,7 @@ async fn check_successful_save_holds_the_edit_lock_until_the_load(
 
     let rerendered = wait_for_condition_async(
         Duration::from_secs(6),
-        Duration::from_millis(50),
+        POLL_INTERVAL,
         || async {
             page.evaluate::<(), bool>(
                 r#"(() => {
@@ -1028,7 +1004,7 @@ async fn check_failed_swipe_switch_reports_in_the_notice(
     assert!(
                 wait_for_condition_async(
                     Duration::from_secs(10),
-                    Duration::from_millis(200),
+                    POLL_INTERVAL,
                     || async {
                         page.evaluate::<(), bool>(
                             r#"() => !!document.querySelector(".swipe-btn[title='Previous swipe']:not([disabled])")"#,
@@ -1098,12 +1074,9 @@ async fn check_successful_delete_keeps_focus_in_the_story_log(
     page.locator(delete).await.click(None).await.unwrap();
 
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async {
-                page.evaluate::<(), bool>(
-                    r#"(() => {
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            page.evaluate::<(), bool>(
+                r#"(() => {
                                 const entries = document.querySelectorAll('#story-log .log-entry');
                                 const last = entries[entries.length - 1];
                                 const active = document.activeElement;
@@ -1111,12 +1084,11 @@ async fn check_successful_delete_keeps_focus_in_the_story_log(
                                     && !!last && !!active && last.contains(active)
                                     && active.classList.contains('edit-btn');
                             })()"#,
-                    None,
-                )
-                .await
-                .unwrap_or(false)
-            },
-        )
+                None,
+            )
+            .await
+            .unwrap_or(false)
+        },)
         .await,
         "the entry that becomes last must take focus on its Edit control"
     );
@@ -1176,11 +1148,9 @@ async fn check_an_invalid_save_reports_in_the_edit_slot_and_keeps_the_draft(
         .unwrap();
     wait_until_hidden(&page, "#edit-textarea", Duration::from_millis(500)).await;
     let slot = ".log-entry.narration .edit-actions > [data-error-slot]";
-    let cleared = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { !read_error_disclosure(&page, slot).await.0 },
-    )
+    let cleared = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        !read_error_disclosure(&page, slot).await.0
+    })
     .await;
     assert!(
         cleared,
@@ -1278,15 +1248,13 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run_on_own_page(
-            "a delete confirmation that the check accepts",
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_failed_delete_reports_in_the_notice,
         )
         .await;
     runner
-        .run_on_own_page(
-            "a delete confirmation that the check accepts",
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_a_delete_of_a_message_that_is_no_longer_last_reports_in_the_notice,
         )
@@ -1298,8 +1266,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run_on_own_page(
-            "a delete confirmation that the check accepts",
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_successful_delete_keeps_focus_in_the_story_log,
         )

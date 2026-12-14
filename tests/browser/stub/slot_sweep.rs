@@ -81,12 +81,11 @@ async fn open_dialog_through(page: &playwright_rs::Page, index: usize) -> String
         ),
     )
     .await;
-    let opened = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
-        dialog_is_open(page).await
-    })
-    .await;
+    let opened =
+        wait_for_condition_async(WAIT, POLL_INTERVAL, || async { dialog_is_open(page).await })
+            .await;
     assert!(opened, "the opener `{described}` opens the dialog");
-    wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
+    wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         eval_string(
             page,
             "() => String(document.getElementById('edit-dialog-body').childElementCount > 0)",

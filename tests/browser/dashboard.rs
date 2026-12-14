@@ -42,10 +42,8 @@ async fn check_status_updates_during_generation(page: playwright_rs::Page, port:
     let _silent_model = inject_silent_narrator(port).await;
     send_action(&page, "wait").await;
 
-    let shows_the_step = wait_for_condition_async(
-        Duration::from_millis(500),
-        Duration::from_millis(25),
-        || async {
+    let shows_the_step =
+        wait_for_condition_async(Duration::from_millis(500), POLL_INTERVAL, || async {
             let status_text = page
                 .locator("#status-display")
                 .await
@@ -53,9 +51,8 @@ async fn check_status_updates_during_generation(page: playwright_rs::Page, port:
                 .await
                 .unwrap_or_default();
             status_text.contains("Generating narration")
-        },
-    )
-    .await;
+        })
+        .await;
     assert!(
         shows_the_step,
         "the status display should show the step of the generation within 500ms"

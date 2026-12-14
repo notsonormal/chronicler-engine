@@ -1,8 +1,3 @@
-use std::panic::AssertUnwindSafe;
-use std::time::Instant;
-
-use futures_util::future::FutureExt;
-
 use super::*;
 
 /// Shares one Chromium, and nothing else: Settings, Connections, role health and
@@ -28,33 +23,27 @@ impl FullStackRunner {
         Fut: std::future::Future<Output = ()>,
     {
         let name = check_name(&check);
-        let start = Instant::now();
         let browser = &self.browser;
         let mut used_page = None;
-        let result = AssertUnwindSafe(async {
-            let port = get_config_port(CONFIG_PATH).expect("Failed to get config port");
-            let _server = TestServer::new_with_mock(port, TEST_WORLD, TEST_PERSONA).await;
-            let page = used_page
-                .insert(browser.open_full_stack_page(port).await)
-                .clone();
-            check(page.clone(), port).await;
-            assert_screen_converged(&page).await;
-        })
-        .catch_unwind()
-        .await;
+        self.reports
+            .record(name, async {
+                let port = get_config_port(CONFIG_PATH).expect("Failed to get config port");
+                let _server = TestServer::new_with_mock(port, TEST_WORLD, TEST_PERSONA).await;
+                let page = used_page
+                    .insert(browser.open_full_stack_page(port).await)
+                    .clone();
+                check(page.clone(), port).await;
+                assert_screen_converged(&page).await;
+            })
+            .await;
         if let Some(page) = used_page {
             let _ = page.close().await;
         }
-        self.reports.push(name, start.elapsed(), result.is_ok());
     }
 
     /// The browser is closed before the panic so no driver process outlives the
     /// test.
-    pub(super) async fn finish(mut self) {
-        let failure = self.reports.summarize();
-        self.browser.close().await;
-        if let Some(failure) = failure {
-            panic!("{failure}");
-        }
+    pub(super) async fn finish(self) {
+        self.reports.finish(self.browser.close()).await;
     }
 }

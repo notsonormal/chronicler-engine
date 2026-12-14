@@ -401,8 +401,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run_on_own_page(
-            "a delete confirmation that the check accepts",
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_a_delete_refused_for_a_held_game_shows_the_busy_message,
         )

@@ -1,7 +1,4 @@
-use std::panic::AssertUnwindSafe;
-use std::time::{Duration, Instant};
-
-use futures_util::future::FutureExt;
+use std::time::Duration;
 
 use super::*;
 
@@ -48,10 +45,10 @@ impl StubRunner {
             .await;
     }
 
-    /// `reason` names the page-level listener or route the check adds.
-    pub(super) async fn run_on_own_page<Fut>(
+    /// For a check that accepts a delete confirmation: its dialog listener is
+    /// page-level, and a navigation does not remove it.
+    pub(super) async fn run_accepting_delete_confirmation<Fut>(
         &mut self,
-        _reason: &'static str,
         outcome: StubActionOutcome,
         check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
     ) where
@@ -60,10 +57,8 @@ impl StubRunner {
         self.run_checked(PageUse::Own, true, outcome, check).await;
     }
 
-    pub(super) async fn run_on_own_page_without_convergence<Fut>(
+    pub(super) async fn run_accepting_delete_confirmation_without_convergence<Fut>(
         &mut self,
-        _own_page_reason: &'static str,
-        _convergence_reason: &'static str,
         outcome: StubActionOutcome,
         check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
     ) where
@@ -73,10 +68,9 @@ impl StubRunner {
     }
 
     /// For a check that leaves the page in a state that no fresh render can match
-    /// on purpose, such as an engine that is unreachable. `reason` names that state.
+    /// on purpose, such as an engine that is unreachable.
     pub(super) async fn run_without_convergence<Fut>(
         &mut self,
-        _reason: &'static str,
         outcome: StubActionOutcome,
         check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
     ) where
@@ -96,39 +90,26 @@ impl StubRunner {
         Fut: std::future::Future<Output = ()>,
     {
         let name = check_name(&check);
-        let start = Instant::now();
         let mut stub = None;
         let mut used_page = None;
-        let result = AssertUnwindSafe(async {
-            let stub = stub.insert(StubServer::start(outcome).await);
-            let page = self.page_for(page_use, stub).await;
-            let page = used_page.insert(page).clone();
-            check(page.clone(), stub.lent()).await;
-            if converges {
-                assert_screen_converged(&page).await;
-            }
-        })
-        .catch_unwind()
-        .await;
-        let passed = result.is_ok();
+        let Self {
+            browser,
+            shared_page,
+            reports,
+        } = self;
+        let passed = reports
+            .record(name, async {
+                let stub = stub.insert(StubServer::start(outcome).await);
+                let page = page_for(browser, shared_page, page_use, stub).await;
+                let page = used_page.insert(page).clone();
+                check(page.clone(), stub.lent()).await;
+                if converges {
+                    assert_screen_converged(&page).await;
+                }
+            })
+            .await;
         if let Some(page) = used_page {
             self.keep_or_close(page, page_use, passed).await;
-        }
-
-        self.reports.push(name, start.elapsed(), passed);
-    }
-
-    async fn page_for(&mut self, page_use: PageUse, stub: &StubServer) -> playwright_rs::Page {
-        let reusable = match page_use {
-            PageUse::Shared => self.shared_page.take(),
-            PageUse::Own => None,
-        };
-        match reusable {
-            Some(page) => {
-                self.browser.show_stub(&page, stub).await;
-                page
-            }
-            None => self.browser.open_page(stub).await,
         }
     }
 
@@ -147,12 +128,27 @@ impl StubRunner {
 
     /// The browser is closed before the panic so no driver process outlives the
     /// test.
-    pub(super) async fn finish(mut self) {
-        let failure = self.reports.summarize();
-        self.browser.close().await;
-        if let Some(failure) = failure {
-            panic!("{failure}");
+    pub(super) async fn finish(self) {
+        self.reports.finish(self.browser.close()).await;
+    }
+}
+
+async fn page_for(
+    browser: &SharedBrowser,
+    shared_page: &mut Option<playwright_rs::Page>,
+    page_use: PageUse,
+    stub: &StubServer,
+) -> playwright_rs::Page {
+    let reusable = match page_use {
+        PageUse::Shared => shared_page.take(),
+        PageUse::Own => None,
+    };
+    match reusable {
+        Some(page) => {
+            browser.show_stub(&page, stub).await;
+            page
         }
+        None => browser.open_page(stub).await,
     }
 }
 
@@ -202,11 +198,9 @@ pub(super) async fn dialog_body_is_empty(page: &playwright_rs::Page) -> bool {
 /// The `close` event comes after the dialog stops being open, and it is the event
 /// that empties the body, so closed means both.
 pub(super) async fn wait_until_dialog_closed(page: &playwright_rs::Page, why: &str) {
-    let closed = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { !dialog_is_open(page).await && dialog_body_is_empty(page).await },
-    )
+    let closed = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        !dialog_is_open(page).await && dialog_body_is_empty(page).await
+    })
     .await;
     assert!(closed, "{why}");
 }
@@ -280,15 +274,11 @@ pub(super) async fn recorded_requests(page: &playwright_rs::Page) -> Vec<String>
 }
 
 pub(super) async fn wait_for_held_screen_load(page: &playwright_rs::Page) {
-    let held = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(10),
-        || async {
-            page.evaluate::<(), bool>("() => window.__screenHeld.length > 0", None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    let held = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>("() => window.__screenHeld.length > 0", None)
+            .await
+            .unwrap_or(false)
+    })
     .await;
     assert!(held, "a screen load must be held in the page");
 }
@@ -340,18 +330,14 @@ pub(super) async fn release_held_requests_and_wait_for_answers(page: &playwright
     )
     .await
     .unwrap();
-    let answered = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>(
-                "() => window.heldRequestsAnswered >= window.expectedHeldAnswers",
-                None,
-            )
-            .await
-            .unwrap_or(false)
-        },
-    )
+    let answered = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>(
+            "() => window.heldRequestsAnswered >= window.expectedHeldAnswers",
+            None,
+        )
+        .await
+        .unwrap_or(false)
+    })
     .await;
     assert!(
         answered,
@@ -365,7 +351,7 @@ pub(super) async fn wait_until_focused(
     selector: &str,
     timeout: Duration,
 ) -> bool {
-    wait_for_condition_async(timeout, Duration::from_millis(25), || async {
+    wait_for_condition_async(timeout, POLL_INTERVAL, || async {
         active_element_is(page, selector).await
     })
     .await
@@ -378,7 +364,7 @@ pub(super) async fn wait_until_focus_within(
     selector: &str,
     timeout: Duration,
 ) -> bool {
-    wait_for_condition_async(timeout, Duration::from_millis(25), || async {
+    wait_for_condition_async(timeout, POLL_INTERVAL, || async {
         page.evaluate::<String, bool>(
             r#"(selector) => {
                 const el = document.querySelector(selector);
@@ -413,17 +399,13 @@ pub(super) async fn wait_for_count(
     selector: &str,
     expected: usize,
 ) -> bool {
-    wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async move {
-            page.query_selector_all(selector)
-                .await
-                .expect("count the elements the selector names")
-                .len()
-                == expected
-        },
-    )
+    wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async move {
+        page.query_selector_all(selector)
+            .await
+            .expect("count the elements the selector names")
+            .len()
+            == expected
+    })
     .await
 }
 

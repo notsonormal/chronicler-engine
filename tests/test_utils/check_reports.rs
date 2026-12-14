@@ -1,4 +1,8 @@
-use std::time::Duration;
+use std::future::Future;
+use std::panic::AssertUnwindSafe;
+use std::time::{Duration, Instant};
+
+use futures_util::future::FutureExt;
 
 struct CheckReport {
     name: String,
@@ -23,15 +27,30 @@ impl CheckReports {
         }
     }
 
-    pub fn push(&mut self, name: String, duration: Duration, passed: bool) {
+    /// Runs `check`, keeps its panic as a failed report and returns whether it
+    /// passed. The caller releases what the check used (its page) afterwards.
+    pub async fn record(&mut self, name: String, check: impl Future<Output = ()>) -> bool {
+        let start = Instant::now();
+        let passed = AssertUnwindSafe(check).catch_unwind().await.is_ok();
         self.reports.push(CheckReport {
             name,
-            duration,
+            duration: start.elapsed(),
             passed,
         });
+        passed
     }
 
-    pub fn summarize(&mut self) -> Option<String> {
+    /// Prints the reports, runs `shutdown`, and only then panics on a failed check,
+    /// so nothing that `shutdown` closes outlives the test.
+    pub async fn finish(mut self, shutdown: impl Future<Output = ()>) {
+        let failure = self.summarize();
+        shutdown.await;
+        if let Some(failure) = failure {
+            panic!("{failure}");
+        }
+    }
+
+    fn summarize(&mut self) -> Option<String> {
         self.summarized = true;
         eprintln!("--- {} checks ({}) ---", self.tier, self.reports.len());
         for report in &self.reports {

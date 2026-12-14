@@ -61,6 +61,7 @@ use chronicler_engine::test_support::default_story_row;
 
 use super::server::{get_config_port, release_port_lock};
 use super::stub_request_layers::StubRequestLayers;
+use super::wait::POLL_INTERVAL;
 use super::CONFIG_PATH;
 
 mod game_views;
@@ -753,7 +754,7 @@ pub async fn wait_until_port_closed(addr: SocketAddr) {
         if tokio::net::TcpStream::connect(addr).await.is_err() {
             return;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        tokio::time::sleep(POLL_INTERVAL).await;
     }
     panic!("{addr} still accepts connections 5s after its stub stopped");
 }

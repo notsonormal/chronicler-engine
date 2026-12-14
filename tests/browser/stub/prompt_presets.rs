@@ -213,8 +213,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run_on_own_page(
-            "a delete confirmation that the check accepts",
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_deleting_a_preset_card_keeps_keyboard_focus_on_a_card,
         )

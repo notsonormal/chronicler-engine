@@ -10,7 +10,7 @@ use super::screen::{wait_for_screen_current, WAIT_FOR_SCREEN_INIT_SCRIPT};
 use super::stub_server::StubServer;
 #[allow(unused_imports)]
 pub use super::wait::wait_for_element_children;
-use super::wait::{wait_for_condition_async, wait_until_visible};
+use super::wait::{POLL_INTERVAL, wait_for_condition_async, wait_until_visible};
 #[allow(unused_imports)]
 pub use super::wait::wait_for_status_ready;
 use super::wait::wait_for_action_acknowledged;
@@ -276,15 +276,11 @@ pub async fn select_option_and_await_saved(
     let script = format!(
         "() => {{ const flag = document.getElementById('{flag_id}'); return getComputedStyle(flag, '::before').content === '\"Saved\"'; }}"
     );
-    let saved = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>(&script, None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    let saved = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>(&script, None)
+            .await
+            .unwrap_or(false)
+    })
     .await;
     assert!(
         saved,
@@ -299,15 +295,11 @@ pub async fn click_and_close_dialog(page: &playwright_rs::Page, selector: &str) 
         .click(None)
         .await
         .unwrap_or_else(|e| panic!("click('{selector}') failed: {e}"));
-    let closed = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    let closed = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
+            .await
+            .unwrap_or(false)
+    })
     .await;
     assert!(closed, "click('{selector}') never closed the edit dialog");
 }
@@ -409,15 +401,11 @@ pub async fn fill_command_input(page: &playwright_rs::Page, command: &str) {
 /// The action controls are a part of the screen, so the Send button exists once the
 /// first screen load has shown it.
 async fn wait_for_send_button(page: &playwright_rs::Page) {
-    let shown = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>("() => !!document.getElementById('submit-btn')", None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    let shown = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>("() => !!document.getElementById('submit-btn')", None)
+            .await
+            .unwrap_or(false)
+    })
     .await;
     assert!(shown, "the screen load shows the Send button within 5s");
 }
@@ -495,11 +483,9 @@ pub async fn read_error_disclosure(
 /// `shows` is the failure message of the wait.
 pub async fn wait_for_error_disclosure(page: &playwright_rs::Page, selector: &str, shows: &str) {
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(50),
-            || async { read_error_disclosure(page, selector).await.0 }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            read_error_disclosure(page, selector).await.0
+        })
         .await,
         "{shows}"
     );

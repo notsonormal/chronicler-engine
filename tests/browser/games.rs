@@ -123,7 +123,7 @@ async fn submit_and_wait_for_the_dialog_to_close(page: &playwright_rs::Page) {
         .click(None) // settle-guard-exempt: the Save swaps nothing; the check waits for the dialog to close.
         .await
         .unwrap();
-    let closed = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
+    let closed = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
             .await
             .unwrap()
@@ -142,7 +142,7 @@ async fn header_name(page: &playwright_rs::Page) -> String {
 }
 
 async fn wait_for_header_name(page: &playwright_rs::Page, name: &str) {
-    let shown = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
+    let shown = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         header_name(page).await == name
     })
     .await;
@@ -455,7 +455,7 @@ async fn check_start_new_game_with_an_empty_display_name_makes_the_active_game_w
     );
     submit_and_wait_for_the_dialog_to_close(&page).await;
 
-    let changed = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
+    let changed = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         header_name(&page).await != previous
     })
     .await;
@@ -599,7 +599,7 @@ async fn wait_for_a_new_game(page: &playwright_rs::Page, before: u64) -> u64 {
             .await
             .unwrap()
     };
-    let changed = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
+    let changed = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         read().await.parse::<u64>().is_ok_and(|id| id != before)
     })
     .await;

@@ -37,11 +37,9 @@ async fn submit_connection_form(page: &playwright_rs::Page) {
 }
 
 async fn wait_for_inline_slot(page: &playwright_rs::Page, slot: &str) -> bool {
-    wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(50),
-        || async { read_error_disclosure(page, slot).await.0 },
-    )
+    wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        read_error_disclosure(page, slot).await.0
+    })
     .await
 }
 
@@ -382,12 +380,11 @@ async fn check_a_long_sentence_without_details_reads_in_full(
             r#"#edit-dialog .connection-form [data-error-slot="connection-form"]"#,
             NOTICE,
         ] {
-            let outcome = wait_for_condition_async(
-                Duration::from_secs(2),
-                Duration::from_millis(50),
-                || async { sentence_reads_in_full(&page, place).await == "ok" },
-            )
-            .await;
+            let outcome =
+                wait_for_condition_async(Duration::from_secs(2), POLL_INTERVAL, || async {
+                    sentence_reads_in_full(&page, place).await == "ok"
+                })
+                .await;
             assert!(
                 outcome,
                 "at {width} px the sentence in {place} reads in full, got {}",

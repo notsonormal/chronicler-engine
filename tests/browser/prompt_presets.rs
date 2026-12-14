@@ -106,21 +106,17 @@ async fn check_preset_edit_moves_focus_into_the_form(page: playwright_rs::Page, 
 
     open_preset_editor(&page, &card).await;
 
-    let kept = wait_for_condition_async(
-        Duration::from_millis(2000),
-        Duration::from_millis(20),
-        || async {
-            page.evaluate::<(), bool>(
-                r#"() => {
+    let kept = wait_for_condition_async(Duration::from_millis(2000), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>(
+            r#"() => {
                             const active = document.activeElement;
                             return !!active && active !== document.body && active.name === 'name';
                         }"#,
-                None,
-            )
-            .await
-            .unwrap_or(false)
-        },
-    )
+            None,
+        )
+        .await
+        .unwrap_or(false)
+    })
     .await;
     assert!(
         kept,
