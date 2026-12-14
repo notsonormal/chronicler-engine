@@ -168,6 +168,12 @@ impl StubGamesHandle {
             .collect();
         self.state.bump();
     }
+
+    pub fn set_reset_succeeds(&self, succeeds: bool) {
+        self.state
+            .reset_succeeds
+            .store(succeeds, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 #[derive(Clone)]
@@ -429,9 +435,18 @@ pub struct StubFailureHandle {
 
 impl StubFailureHandle {
     pub fn set_header_degraded(&self, degraded: bool) {
-        self.state
-            .header_degraded
-            .store(degraded, std::sync::atomic::Ordering::SeqCst);
+        self.set_degraded_roles(super::stub_roles(degraded));
+    }
+
+    pub fn set_degraded_roles(
+        &self,
+        roles: Vec<chronicler_engine::application::games::view_query::RoleHealth>,
+    ) {
+        *self
+            .state
+            .degraded_roles
+            .lock()
+            .expect("stub degraded roles lock poisoned") = roles;
         self.state.bump();
     }
 

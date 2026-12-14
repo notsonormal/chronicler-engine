@@ -517,6 +517,19 @@ async fn test_quantifier_unparseable_answer_completes_action_and_keeps_character
     .await;
 }
 
+// [docs/specs/actions.md] SCENARIO: 2.5
+#[tokio::test]
+async fn test_quantifier_cut_answer_completes_action_and_keeps_characters_http() {
+    // A cut answer counts as failed, so both attempts run before keeping the scene.
+    assert_quantifier_failure_keeps_characters(Arc::new(
+        ScriptedModel::new()
+            .narration("The innkeeper glances your way.")
+            .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#)
+            .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#),
+    ))
+    .await;
+}
+
 async fn assert_quantifier_failure_keeps_characters(model: Arc<ScriptedModel>) {
     let (app, state) = app_with_model(Arc::clone(&model));
 

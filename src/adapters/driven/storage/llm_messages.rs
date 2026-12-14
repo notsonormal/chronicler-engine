@@ -44,7 +44,10 @@ impl Storage {
                 conn.execute(
                     "DELETE FROM llm_messages
                      WHERE id NOT IN (
-                         SELECT id FROM llm_messages ORDER BY created_at DESC LIMIT ?1
+                         SELECT id FROM llm_messages ORDER BY created_at DESC, id DESC LIMIT ?1
+                     )
+                     AND id NOT IN (
+                         SELECT MAX(id) FROM llm_messages GROUP BY agent_name
                      )",
                     [LLM_MESSAGE_RETENTION_LIMIT as i64],
                 )

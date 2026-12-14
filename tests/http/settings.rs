@@ -494,6 +494,18 @@ async fn test_role_rows_show_each_roles_health() {
         "the failed role must degrade: {body}"
     );
     assert!(
+        body.contains("Last call failed at ") && body.contains(" — Mock mock"),
+        "the degraded cell must report the failed call time, backend and model: {body}"
+    );
+    assert!(
+        !body.contains("no narration was written"),
+        "Settings role rows must not carry story-effect prose: {body}"
+    );
+    assert!(
+        !body.contains("Clear"),
+        "Settings role rows must carry no Clear control: {body}"
+    );
+    assert!(
         body.contains("subtab-degraded-marker"),
         "the Connections sub-tab must mark the degraded role: {body}"
     );

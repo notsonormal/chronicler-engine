@@ -28,6 +28,7 @@ use crate::application::llm_recorder::SaveLlmMessageFn;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::test_support::scripted_model::joined_text_of_parts;
 use crate::domain::model::prompt_part::PromptRole;
+use crate::application::generation::gate::GameWriter;
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::ports::llm_provider::LlmProvider;
 
@@ -590,6 +591,16 @@ pub fn make_test_recorder_with_storage(
     let save_fn: SaveLlmMessageFn =
         Arc::new(move |message: &LlmMessage| storage.save_llm_message(message));
     Arc::new(LlmCallRecorder::new(provider, save_fn))
+}
+
+pub fn make_test_recorder_with_writer(
+    provider: Arc<dyn LlmProvider>,
+    storage: Arc<Storage>,
+    game_writer: GameWriter,
+) -> Arc<LlmCallRecorder> {
+    let save_fn: SaveLlmMessageFn =
+        Arc::new(move |message: &LlmMessage| storage.save_llm_message(message));
+    Arc::new(LlmCallRecorder::new(provider, save_fn).with_game_writer(game_writer))
 }
 
 pub fn prompt_block(prompt: &str, open: &str, close: &str) -> String {

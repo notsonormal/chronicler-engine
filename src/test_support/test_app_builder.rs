@@ -6,11 +6,14 @@ use std::sync::Arc;
 
 use axum::Router;
 
+use crate::application::agents::AgentRunner;
+use crate::application::generation::gate::GameWriter;
+use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::pipeline::job::JobDeps;
 use crate::test_support::context::{configured_runner, make_test_job_deps};
-use crate::test_support::fixtures::make_test_recorder_with_storage;
+use crate::test_support::fixtures::make_test_recorder_with_writer;
 use crate::test_support::scripted_model::ScriptedModel;
-use crate::bootstrap::wiring::build_app_graph_for_tests;
+use crate::bootstrap::wiring::build_app_graph_with_writer;
 use crate::domain::model::game::GameId;
 use crate::domain::model::settings::AppSettings;
 use crate::domain::model::state::generation_status::GenerationFailure;
@@ -27,6 +30,7 @@ pub struct TestAppBuilder {
     storage: Option<Arc<Storage>>,
     job_deps: Option<JobDeps>,
     model: Option<Arc<ScriptedModel>>,
+    agents_factory: Option<Box<dyn FnOnce(Arc<LlmCallRecorder>) -> AgentRunner>>,
     skip_seeding: bool,
     active_game: Option<GameId>,
     seed_dirs: Vec<PathBuf>,
@@ -43,6 +47,7 @@ impl TestAppBuilder {
             storage: None,
             job_deps: None,
             model: None,
+            agents_factory: None,
             skip_seeding: false,
             active_game: None,
             seed_dirs: Vec::new(),
@@ -88,6 +93,14 @@ impl TestAppBuilder {
 
     pub fn model(mut self, model: Arc<ScriptedModel>) -> Self {
         self.model = Some(model);
+        self
+    }
+
+    pub fn agents(
+        mut self,
+        agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner + 'static,
+    ) -> Self {
+        self.agents_factory = Some(Box::new(agents));
         self
     }
 
@@ -186,19 +199,28 @@ impl TestAppBuilder {
         }
 
         let _ = storage.save_settings(&self.settings);
+        let game_writer = GameWriter::new(Arc::clone(&storage));
         let mut job_deps_override = self.job_deps.take();
         if job_deps_override.is_none() {
             if let Some(model) = self.model.take() {
-                let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-                let runner = configured_runner(Arc::clone(&recorder));
+                let recorder = make_test_recorder_with_writer(
+                    model,
+                    Arc::clone(&storage),
+                    game_writer.clone(),
+                );
+                let runner = match self.agents_factory.take() {
+                    Some(build) => build(Arc::clone(&recorder)),
+                    None => configured_runner(Arc::clone(&recorder)),
+                };
                 job_deps_override =
                     Some(make_test_job_deps(Arc::clone(&storage), recorder, runner));
             }
         }
 
         let game_id = self.active_game.or(seeded_game);
-        let wired = build_app_graph_for_tests(
+        let wired = build_app_graph_with_writer(
             Arc::clone(&storage),
+            game_writer,
             job_deps_override,
             game_id,
             self.seed_dirs,

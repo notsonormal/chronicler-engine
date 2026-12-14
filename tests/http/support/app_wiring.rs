@@ -14,10 +14,9 @@ use chronicler_engine::domain::model::map::MapDef;
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, configured_runner, empty_sqlite_storage, make_test_job_deps,
-    test_connection, make_test_recorder_with_storage, seed_game_row, test_new_game, ScriptedModel,
-    seed_default_preset, TestAppBuilder, TestData, TestDataBuilder, TestMap, TestCharacter,
-    TestPersona, TestWorld,
+    active_game_of, analysis_report, configured_runner, empty_sqlite_storage, seed_default_preset,
+    seed_game_row, test_connection, test_new_game, ScriptedModel, TestAppBuilder, TestCharacter,
+    TestData, TestDataBuilder, TestMap, TestPersona, TestWorld,
 };
 
 use crate::support::http_fixtures::{
@@ -46,7 +45,7 @@ pub fn app_with_script(
 pub fn app_with_script_and_agents(
     model: impl Into<Arc<ScriptedModel>>,
     settings: AppSettings,
-    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner,
+    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner + 'static,
 ) -> (axum::Router, AppState, Arc<Storage>) {
     app_with_model_and_storage(
         Arc::new(empty_sqlite_storage()),
@@ -60,7 +59,7 @@ pub fn app_with_model_and_storage(
     storage: Arc<Storage>,
     model: Arc<ScriptedModel>,
     settings: AppSettings,
-    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner,
+    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner + 'static,
 ) -> (axum::Router, AppState, Arc<Storage>) {
     app_over_data(
         TestDataBuilder::default_test().build(),
@@ -89,14 +88,12 @@ fn app_over_data(
     storage: Arc<Storage>,
     model: Arc<ScriptedModel>,
     settings: AppSettings,
-    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner,
+    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner + 'static,
 ) -> (axum::Router, AppState, Arc<Storage>) {
-    let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let runner = agents(Arc::clone(&recorder));
-    let job_deps = make_test_job_deps(Arc::clone(&storage), recorder, runner);
     let (app, state) = TestAppBuilder::with_data(data)
         .storage(Arc::clone(&storage))
-        .job_deps(job_deps)
+        .model(model)
+        .agents(agents)
         .settings(settings)
         .build_with_state();
     (app, state, storage)

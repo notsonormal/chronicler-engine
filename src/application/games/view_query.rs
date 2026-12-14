@@ -2,6 +2,8 @@
 
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
+
 use crate::adapters::driven::storage::Storage;
 use crate::application::debug::DebugStateView;
 use crate::application::errors::ApplicationError;
@@ -25,6 +27,8 @@ const STORY_WINDOW_SIZE: usize = 50;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoleHealth {
     pub role: Role,
+    pub id: Option<i64>,
+    pub created_at: Option<DateTime<Utc>>,
     pub backend_model: Option<String>,
     pub last_error: Option<String>,
 }
@@ -280,6 +284,8 @@ impl GameViewQuery {
                 let newest = self.storage.newest_llm_message_of_role(*role)?;
                 Ok(RoleHealth {
                     role: *role,
+                    id: newest.as_ref().map(|m| m.id),
+                    created_at: newest.as_ref().map(|m| m.created_at),
                     backend_model: newest
                         .as_ref()
                         .map(|m| format!("{} {}", m.backend_name, m.model_name)),

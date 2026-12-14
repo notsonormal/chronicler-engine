@@ -46,6 +46,7 @@ The shell owns only client state:
 - the live-region announcement memories (the last status label, the known story-log entry ids, and the offered Options)
 - the story-log entry in edit, its edit lock, and the scroll-follow state of the story log
 - the Unreachable health state
+- the dismissed Role failure watermarks, which `localStorage` keeps per Role as the highest dismissed LLM message id
 - the slash palette
 - the Message of the open Rewrite panel
 
@@ -114,7 +115,11 @@ Four health states describe the engine's roles and the engine itself:
 - **No calls yet**: the role has no recorded LLM call.
 - **Unreachable**: the client got no usable answer from the engine.
 
-The server owns the three role states. It reads them from the LLM Messages record. Role health is engine-wide: the newest call of a role covers all Games. Degraded and Unreachable raise the failure banner. Role health shows in three places: the failure banner, the Settings role rows, and the Connections sub-tab marker.
+The server owns the three role states. It reads them from the LLM Messages record. Role health is engine-wide: the newest call of a role covers all Games.
+
+Role health shows in three places: the failure banner, the Settings role rows, and the Connections sub-tab marker. The failure banner lists one dismissible line per degraded Role with its story effect, keeping each Role hidden through its dismissed call id. Unreachable keeps its live alert banner with no dismiss control.
+
+Each Settings role row reports Healthy, No calls yet, or Degraded. A degraded row shows the failed call time, backend and model, with the raw error behind Details.
 
 ## Story Log and Swipes
 

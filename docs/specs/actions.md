@@ -197,12 +197,12 @@ And the story log gained no entry for the failure and still ends in the main Nar
 And the story-log fragment still offers the `.retrigger-btn` control on that Narration
 ```
 
-#### Scenario 2.5: A failed or unparseable quantifier answer still completes the action with the prior Character set
+#### Scenario 2.5: A failed, cut, or unparseable quantifier answer still completes the action with the prior Character set
 
 ```gherkin
 Given a game state with a Character "character_1" in the current room
 And a narrator backend that returns a non-empty narration for any prompt
-And a quantifier backend that either fails every call or answers on both attempts with text that is not a room report and names no known Character
+And a quantifier backend that fails every call, hits the output token limit before finishing, or answers on both attempts with text that is not a room report and names no known Character
 When the client POST /action with command="look"
 And the Game is no longer busy
 Then the generation status is Idle

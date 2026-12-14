@@ -246,6 +246,7 @@ fn chat_completions_complete_sends_the_call_settings() {
             .unwrap()
             .clone(),
         game: None,
+        job: None,
     };
 
     backend

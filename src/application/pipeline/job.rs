@@ -657,6 +657,7 @@ impl Job {
             settings: CallSettings {
                 max_tokens,
                 game: Some(self.writer.game()),
+                job: Some(self.writer.job_id()),
                 ..CallSettings::default()
             },
             budget: TokenBudget {
@@ -902,8 +903,10 @@ impl Job {
                 .max_tokens
                 .unwrap_or_else(|| connection.default_max_tokens_for(preset_type)),
         );
+        let mut settings = CallSettings::of(&preset.parameters, max_tokens, self.writer.game());
+        settings.job = Some(self.writer.job_id());
         Ok(CallPlan {
-            settings: CallSettings::of(&preset.parameters, max_tokens, self.writer.game()),
+            settings,
             budget: TokenBudget {
                 max_context_tokens: connection.resolve_max_context_tokens(),
                 max_history_tokens: connection.resolve_max_history_tokens(),

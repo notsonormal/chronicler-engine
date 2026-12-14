@@ -8,7 +8,7 @@ use crate::application::agents::quantifier::types::{
 };
 use crate::application::ports::llm_provider::LlmCallResult;
 use crate::application::prompting::sanitize::json_object_in;
-use crate::error::EngineError;
+use crate::error::{EngineError, LlmFailure};
 
 const ROOM_REPORT_FORMAT: &str = "a room report";
 
@@ -83,11 +83,17 @@ pub(crate) fn try_parse_json_full(
     Err(last_error)
 }
 
-/// A low-confidence reading is refused, so the call record shows a failed call.
+/// A cut or low-confidence reading is refused, so the call record shows a failed call.
 pub(crate) fn read_room_report(
     answer: &LlmCallResult,
     known_character_ids: &[String],
 ) -> Result<QuantifierReading, EngineError> {
+    if answer.stopped_at_limit {
+        return Err(LlmFailure::AnswerTooLong {
+            raw_response: answer.raw_response_json.clone(),
+        }
+        .into());
+    }
     let (reading, json_error) = read_answer(&answer.text, known_character_ids);
     if !reading.characters.confidence.is_low() {
         return Ok(reading);

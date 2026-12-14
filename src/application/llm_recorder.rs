@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use crate::application::generation::gate::GameWriter;
 use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
 use crate::application::prompting::sanitize::{sanitize_llm_output, sanitize_prompt};
 use crate::domain::model::game::GameId;
@@ -21,6 +22,7 @@ const AGENT_CALL_TRIES: u32 = 2;
 pub struct LlmCallRecorder {
     resolve: ProviderResolver,
     save_fn: SaveLlmMessageFn,
+    game_writer: Option<GameWriter>,
 }
 
 impl std::fmt::Debug for LlmCallRecorder {
@@ -34,11 +36,21 @@ impl LlmCallRecorder {
         Self {
             resolve: Arc::new(move || Ok(Arc::clone(&provider))),
             save_fn,
+            game_writer: None,
         }
     }
 
     pub fn with_resolver(resolve: ProviderResolver, save_fn: SaveLlmMessageFn) -> Self {
-        Self { resolve, save_fn }
+        Self {
+            resolve,
+            save_fn,
+            game_writer: None,
+        }
+    }
+
+    pub fn with_game_writer(mut self, game_writer: GameWriter) -> Self {
+        self.game_writer = Some(game_writer);
+        self
     }
 
     pub fn provider(&self) -> Result<Arc<dyn LlmProvider>, EngineError> {
@@ -74,6 +86,9 @@ impl LlmCallRecorder {
         let mut outcome = self.complete_judged(agent_name, call_kind, prompt, settings, &read);
         for attempt in 2..=AGENT_CALL_TRIES {
             let Err(error) = &outcome else { break };
+            if !self.is_job_live(settings) {
+                break;
+            }
             tracing::warn!(
                 "[LLM] {agent_name} try {} of {AGENT_CALL_TRIES} failed: {error}",
                 attempt - 1
@@ -83,7 +98,7 @@ impl LlmCallRecorder {
         outcome.map(|(_, value)| value)
     }
 
-    fn complete_judged<T>(
+    pub fn complete_judged<T>(
         &self,
         agent_name: &str,
         call_kind: CallKind,
@@ -108,7 +123,8 @@ impl LlmCallRecorder {
                     settings.game,
                     call_kind,
                 );
-                if let Err(save_error) = (*self.save_fn)(&failure) {
+                if let Err(save_error) = self.record_message(settings, || (*self.save_fn)(&failure))
+                {
                     tracing::warn!(
                         "[LLM] failed to record the failed attempt for agent '{agent_name}': {save_error}"
                     );
@@ -122,9 +138,37 @@ impl LlmCallRecorder {
 
         let mut message = result.to_message(settings.game, call_kind);
         message.error_message = verdict.as_ref().err().map(Self::recorded_error_message);
-        (*self.save_fn)(&message)?;
+        if let Err(save_error) = self.record_message(settings, || (*self.save_fn)(&message)) {
+            if let Err(verdict_error) = verdict {
+                tracing::warn!(
+                    "[LLM] failed to record the failed attempt for agent '{agent_name}': {save_error}"
+                );
+                return Err(verdict_error);
+            }
+            return Err(save_error);
+        }
 
         verdict.map(|value| (result, value))
+    }
+
+    fn is_job_live(&self, settings: &CallSettings) -> bool {
+        match (&self.game_writer, settings.game, settings.job) {
+            (Some(writer), Some(game), Some(job_id)) => writer.is_job_live(game, job_id),
+            _ => true,
+        }
+    }
+
+    fn record_message(
+        &self,
+        settings: &CallSettings,
+        save: impl FnOnce() -> Result<(), EngineError>,
+    ) -> Result<(), EngineError> {
+        match (&self.game_writer, settings.game, settings.job) {
+            (Some(writer), Some(game), Some(job_id)) => {
+                writer.record_if_job_live(game, job_id, save)
+            }
+            _ => save(),
+        }
     }
 
     fn failed_message(

@@ -41,6 +41,7 @@ pub struct CallSettings {
     pub top_p: Option<f64>,
     pub custom: Map<String, Value>,
     pub game: Option<GameId>,
+    pub job: Option<u64>,
 }
 
 impl Default for CallSettings {
@@ -51,6 +52,7 @@ impl Default for CallSettings {
             top_p: None,
             custom: Map::new(),
             game: None,
+            job: None,
         }
     }
 }
@@ -63,6 +65,7 @@ impl CallSettings {
             top_p: parameters.top_p,
             custom: parameters.custom.clone(),
             game: Some(game),
+            job: None,
         }
     }
 }

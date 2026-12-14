@@ -1393,6 +1393,44 @@ body {
     min-height: 30px;
 }
 
+.failure-banner .error-disclosure[hidden],
+.failure-banner-role[hidden] {
+    display: none;
+}
+
+.failure-banner .error-disclosure-message {
+    white-space: normal;
+}
+
+.failure-banner-lines {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+}
+
+.failure-banner-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.failure-banner-dismiss {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
+    color: inherit;
+    cursor: pointer;
+}
+
+.failure-banner-dismiss:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
 .failure-banner.unreachable {
     background: var(--color-error-gradient-end);
     color: white;

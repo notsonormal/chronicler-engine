@@ -1,5 +1,9 @@
 use std::time::Duration;
 
+use chrono::DateTime;
+use chronicler_engine::application::games::view_query::RoleHealth;
+use chronicler_engine::domain::model::agent::Role;
+
 use super::support::{
     dialog_is_open, eval_string, hold_requests_ending_with, open_settings,
     release_held_requests_and_wait_for_answers, wait_for_count, wait_until_dialog_closed,
@@ -321,6 +325,73 @@ async fn check_the_saved_line_clears_when_the_next_save_starts(
     );
 }
 
+// [docs/specs/browser_settings.md] SCENARIO: 40.7
+async fn check_degraded_settings_role_row_shows_time_backend_model_without_story_words_or_clear_button(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let created_at = DateTime::from_timestamp(1_765_000_000, 0).expect("valid timestamp");
+    let expected_stamp = created_at.format("%Y-%m-%d %H:%M:%S UTC");
+    stub.failure_handle().set_degraded_roles(vec![RoleHealth {
+        role: Role::Quantifier,
+        id: Some(7),
+        created_at: Some(created_at),
+        backend_model: Some("Mock mock".to_string()),
+        last_error: Some("timed out connecting".to_string()),
+    }]);
+    open_settings(&page).await;
+
+    let (summary, has_clear_btn) = page
+        .evaluate::<(), (String, bool)>(
+            r#"() => {
+                const cell = document.getElementById('role-health-quantifier');
+                if (!cell) return ['', false];
+                const buttons = Array.from(cell.querySelectorAll('button')).map((b) => b.textContent.trim());
+                return [
+                    cell.textContent.trim(),
+                    buttons.some((label) => label.includes('Clear')),
+                ];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+
+    assert!(
+        summary.contains("Degraded")
+            && summary.contains(&format!("Last call failed at {expected_stamp} — Mock mock")),
+        "Settings row must display timestamp, backend and model: {summary:?}"
+    );
+    assert!(
+        !summary.contains("keeping the Room") && !summary.contains("pausing"),
+        "Settings role row must hold no story-effect wording: {summary:?}"
+    );
+    assert!(
+        !has_clear_btn,
+        "Settings role row must carry no Clear Degraded control"
+    );
+
+    page.locator("#role-health-quantifier .error-details-toggle")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    let popover_text = page
+        .evaluate::<(), String>(
+            r#"() => {
+                const pop = document.getElementById('role-health-quantifier-popover');
+                return pop && !pop.hidden ? pop.textContent.trim() : '';
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        popover_text.contains("timed out connecting"),
+        "Details disclosure must show the raw error: {popover_text:?}"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -356,6 +427,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_the_saved_line_clears_when_the_next_save_starts,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_degraded_settings_role_row_shows_time_backend_model_without_story_words_or_clear_button,
         )
         .await;
 }

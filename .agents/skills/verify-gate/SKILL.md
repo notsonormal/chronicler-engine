@@ -184,6 +184,7 @@ The model leaves out:
 - That a Draft Job writes no Message, no Swipe and no dock record (`rewrite.md` I.2).
 - The skipped Quantifier of a used Draft of a typed Input (`GenerationOrder::is_analysed`).
 - A restart of the server. The busy registry lives in memory only, so a restart loses every holder (`Status::Idle` when idle and no failure line).
+- Recording `llm_messages` for Role health. `LlmCallRecorder` checks `GameWriter::is_job_live` and saves via `GameWriter::record_if_job_live`, reusing `Holder::has_job` (`NonEmptyTail::contains`) to drop late `llm_messages` rows for stopped, reset, or deleted Jobs while live tail Jobs keep recording.
 
 The model keeps the branch of `accept_for_autoplay` that answers `NotAccepted::StillThinking`, where the run's own Job is in flight. TLC never reaches it because `AutoplayRun::run_jobs` waits for its Job to finish before calling `accept_for_autoplay`.
 

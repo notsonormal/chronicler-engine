@@ -2,13 +2,15 @@ use std::sync::Arc;
 
 use crate::adapters::driven::llm::providers::MockBackend;
 use crate::adapters::driven::storage::Storage;
+use crate::application::generation::gate::GameWriter;
 use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
-use crate::error::{EngineError, LlmFailure};
+use crate::domain::model::agent::Role;
+use crate::error::{EngineError, LlmFailure, NarrationFailure};
 use crate::test_support::fixtures::{seed_game_row, test_new_game};
-use crate::test_support::make_test_recorder_with_storage;
+use crate::test_support::{make_test_recorder_with_storage, ScriptedModel};
 use crate::domain::model::generation_parameters::CallSettings;
-use crate::domain::model::llm_message::{CallKind, LlmMessagesFilter};
+use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::prompt_part::PromptPart;
 
 struct BodyFailureProvider {
@@ -173,4 +175,55 @@ fn complete_records_the_game_of_a_failed_call() {
     let saved = newest_saved(&storage);
     assert_eq!(saved.game, Some(game));
     assert_eq!(saved.call_kind, Some(CallKind::Quantifier));
+}
+
+#[test]
+fn complete_and_read_skips_save_and_retry_when_job_is_not_live() {
+    let storage = Arc::new(Storage::new_in_memory());
+    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "Stopped"));
+    let game_writer = GameWriter::new(Arc::clone(&storage));
+    let model = Arc::new(
+        ScriptedModel::new()
+            .failed(Role::Quantifier)
+            .after_narration("{\"characters_present\": []}")
+            .optional(),
+    );
+    let save_storage = Arc::clone(&storage);
+    let save_fn = Arc::new(move |msg: &LlmMessage| save_storage.save_llm_message(msg));
+    let recorder = LlmCallRecorder::new(Arc::clone(&model) as Arc<dyn LlmProvider>, save_fn)
+        .with_game_writer(game_writer);
+
+    let err = recorder
+        .complete_and_read(
+            "quantifier",
+            CallKind::Quantifier,
+            &PromptPart::system_and_user("system", "user"),
+            &CallSettings {
+                game: Some(game),
+                job: Some(999),
+                ..CallSettings::default()
+            },
+            |_| -> Result<(), EngineError> { Ok(()) },
+        )
+        .expect_err("attempt 1 fails without retrying a stopped Job");
+
+    assert!(matches!(
+        err,
+        EngineError::Narration(NarrationFailure::Generation {
+            stage: "scripted",
+            reason: "configured_failure",
+        })
+    ));
+    assert_eq!(
+        model.calls().len(),
+        1,
+        "a non-live Job must not run a retry attempt"
+    );
+    assert!(
+        storage
+            .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+            .expect("list reads")
+            .is_empty(),
+        "a non-live Job must not record Role health or LLM messages"
+    );
 }
