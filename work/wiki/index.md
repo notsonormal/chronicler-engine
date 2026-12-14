@@ -9,6 +9,7 @@ The one wiki of this repo. An effort page under `efforts/` ties together the map
 - [Build and test speed](efforts/build-and-test-speed.md): the issues that keep `python build.py` quick, with the outcome of each.
 - [Future states](efforts/future-states.md): the standing map of ideas about where Chronicler Engine could go, issue 79 that made its sources, and its turning points from 2026-12-12.
 - [State charts and state machines](efforts/state-charts.md): the four maps of the gate's TLA+ model, the `verify-gate` skill and the other implicit state machines, and where each stood on 2026-12-05 (with the 2026-12-12 `turn-flow` handoff).
+- [Agent workflow review](efforts/agent-workflow.md): the 2026-12-13 and 2026-12-14 review of how agents plan and build here, against Infinitary and Pocock's software factory, the skill changes it made, and the questions it left open.
 - [Turn flow and failure feedback](efforts/turn-flow.md): the build-included `turn-flow` map charted on 2026-12-12, the ten one-off issues consolidated into it, and its boundaries with sibling maps.
 
 ## Overviews

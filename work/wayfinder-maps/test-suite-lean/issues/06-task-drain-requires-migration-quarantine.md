@@ -1,7 +1,7 @@
 # Drain and delete `tests/http/requires_migration/`
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
