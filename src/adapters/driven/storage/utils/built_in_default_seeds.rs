@@ -20,6 +20,11 @@ pub(super) const SYSTEM_DEFAULT_SEEDS: &[(&str, &str)] = &[
     ),
 ];
 
+pub(super) const QUANTIFIER_SEED: (&str, &str) = (
+    "quantifier/default.json",
+    include_str!("../../../../../data/prompt_presets/quantifier/default.json"),
+);
+
 pub(super) const IMPERSONATE_NOVEL_SEED: (&str, &str) = (
     "impersonate/default.json",
     include_str!("../../../../../data/prompt_presets/impersonate/default.json"),
