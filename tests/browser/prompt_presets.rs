@@ -2,14 +2,8 @@ use std::time::Duration;
 
 use super::*;
 
-/// The browser-only question: do the Duplicate click's panel load, the Edit
-/// button's load of the form into the dialog, and the Save form posting the ticked
-/// mode flags to the card's own route all work through real clicks. The request chain is
-/// covered at HTTP (`tests/http/prompt_presets.rs`, `docs/specs/prompt_presets.md` SCENARIO 21.27).
-///
-/// Seeding goes through the engine's own HTTP API (`seed_system_preset`): the
-/// layout seeds no non-default preset, and a default card renders View instead
-/// of Edit with no `Set Active` buttons at all.
+/// The layout seeds no non-default preset, and a default card renders View
+/// rather than Edit, so the test seeds its own preset.
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 28.1
 #[tokio::test]
 async fn test_preset_duplicate_edit_save_click_chain() {
@@ -21,28 +15,19 @@ async fn test_preset_duplicate_edit_save_click_chain() {
             let seed_name = "Wiring Guard Preset";
             seed_system_preset(port, seed_name, "Seed instructions for the preset guard.").await;
 
-            // Reload so the first load of the tab shows the new card;
-            // `open_prompt_presets_tab` awaits that load.
             page.reload(None).await.expect("reload after seeding a preset");
             open_prompt_presets_tab(&page).await;
 
             let seed_card = preset_card_selector(seed_name);
             wait_until_visible(&page, &seed_card, Duration::from_millis(5000)).await;
 
-            // Duplicate answers nothing: the presets number moves, and the
-            // panel loads the copy.
             let duplicate_selector = format!("{seed_card} button:has-text('Duplicate')");
             click_and_settle(&page, &duplicate_selector, ".prompt-presets-panel").await;
 
-            // The copy is named "<source> (Copy)" and is non-default, so it
-            // renders Edit.
             let copy_name = format!("{seed_name} (Copy)");
             let copy_card = preset_card_selector(&copy_name);
             wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
 
-            // Precondition for the post-save assertion: the copy inherits the
-            // seed's single mode, so a bug that rendered both buttons anyway
-            // would pass the check for the wrong reason.
             let copy_html_before: String = page
                 .locator(&copy_card)
                 .await
@@ -55,11 +40,10 @@ async fn test_preset_duplicate_edit_save_click_chain() {
                 "the duplicated copy must start with only the Novel mode enabled, got: {copy_html_before}"
             );
 
-            // The form opens in the dialog, which holds one form at a time.
             open_preset_editor(&page, &copy_card).await;
 
-            // Tick IF: the post-reload assertion proves the save *added* a mode
-            // rather than re-rendering one the copy already carried.
+            // Tick the mode the copy lacks, so the post-reload assertion proves
+            // the save added it.
             let edit_form = "#edit-dialog .edit-form";
             page.locator(&format!(r#"{edit_form} input[name="allowed_mode_if"]"#))
                 .await
@@ -68,18 +52,16 @@ async fn test_preset_duplicate_edit_save_click_chain() {
                 .expect("tick the IF mode flag");
 
             let save_selector = format!("{edit_form} button:has-text('Save')");
-            // Save answers nothing: the dialog closes, and the panel loads the card.
             click_and_settle(&page, &save_selector, ".prompt-presets-panel").await;
 
-            // Reload before asserting: a fragment edit that only re-rendered
-            // client-side would pass an assertion made in the same document.
+            // Reload before asserting: a client-side-only re-render would satisfy
+            // an assertion made in the same document.
             page.reload(None).await.expect("reload after saving the preset");
             open_prompt_presets_tab(&page).await;
 
             wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
-            // `inner_html()` runs against the resolved element, so the Playwright
-            // `:has()`/`:text-is()` selector is honoured (native `querySelector`
-            // cannot parse those pseudo-classes).
+            // `inner_html()` cannot parse `:has()` or `:text-is()`; the locator
+            // resolves the selector before handing the element over.
             let saved_card_html: String = page
                 .locator(&copy_card)
                 .await

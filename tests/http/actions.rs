@@ -886,8 +886,7 @@ async fn test_slash_command_bypasses_text_check_http() {
         "guide action should complete"
     );
 
-    // The /guide leg above already wrote story text, so this /options dispatch
-    // passes the check that needs a story with text to work from.
+    // `/options` needs story text, which the `/guide` leg above already wrote.
     let resp = post_action_check(&app, "/options").await;
     assert_answers_nothing(resp).await;
     assert!(

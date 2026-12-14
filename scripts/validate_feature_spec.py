@@ -48,8 +48,8 @@ TEST_DIRS = [
 
 SCENARIO_RE = re.compile(r"^#{1,6}\s+Scenario\s+(\d+\.\d+)\b")
 
-# A mention of a scenario in prose or in a comment. The tag
-# `// [spec] SCENARIO: N.N` has a colon after the word, so it does not match.
+# A mention of a scenario in prose: the tag has a colon after the word, so it
+# does not match.
 SCENARIO_MENTION_RE = re.compile(r"Scenarios?\s+\d+\.\d+", re.IGNORECASE)
 
 SCENARIO_COMMENT_RE = re.compile(
@@ -88,8 +88,6 @@ TAG_EXEMPT_FILES = {
     ),
 }
 
-# Pins the requires_migration quarantine: the count may only go down, and a
-# migration cleanup lowers it deliberately.
 REQUIRES_MIGRATION_TEST_COUNT = 66
 
 
@@ -128,7 +126,6 @@ def parse_spec_scenarios(spec_path: Path) -> list[tuple[int, str]]:
 def find_duplicate_declarations(
     declarations: list[tuple[int, str]],
 ) -> list[tuple[str, list[int]]]:
-    """Scenario numbers that one spec file declares more than once, with their lines."""
     lines_of: dict[str, list[int]] = {}
     for lineno, sid in declarations:
         lines_of.setdefault(sid, []).append(lineno)
@@ -277,7 +274,6 @@ def find_surface_violations(
 def find_multi_tag_tests(
     scans: list[tuple[Path, Path, TestFileScan]],
 ) -> list[tuple[Path, int, list[tuple[str, str]]]]:
-    """A test or check that carries more than one tag: (file, anchor line, its tags)."""
     violations: list[tuple[Path, int, list[tuple[str, str]]]] = []
     for path, _rel, scan in scans:
         tags_of: dict[int, list[tuple[str, str]]] = {}
@@ -292,7 +288,6 @@ def find_multi_tag_tests(
 def find_scenarios_with_several_tests(
     scans: list[tuple[Path, Path, TestFileScan]],
 ) -> list[tuple[str, str, list[tuple[Path, int]]]]:
-    """Scenarios that more than one test carries the tag of: (spec, number, tests)."""
     tests_of: dict[tuple[str, str], set[tuple[Path, int]]] = {}
     for path, _rel, scan in scans:
         for _cmt, anchor, spec_path, scenario_id in scan.annotations:
@@ -308,11 +303,10 @@ def find_bare_scenario_references(
     texts: list[tuple[Path, str]],
     spec_names: frozenset[str],
 ) -> list[tuple[Path, int, str]]:
-    """`Scenario N.N` mentions with no spec file name on the same line.
+    """Bare `Scenario N.N` references: a spec heading is the declaration, not a
+    reference, so it is exempt.
 
     `spec_names` are the file names of the specs, such as `games.md`.
-
-    A spec heading `#### Scenario N.N:` is the declaration, not a reference.
     """
     violations: list[tuple[Path, int, str]] = []
     for path, text in texts:
@@ -326,7 +320,6 @@ def find_bare_scenario_references(
 
 
 def read_reference_texts() -> list[tuple[Path, str]]:
-    """The files that the reference rule covers: all of `tests/` and `docs/specs/`."""
     texts: list[tuple[Path, str]] = []
     for root in (ENGINE_ROOT / "tests", SPECS_DIR):
         for path in sorted(p for p in root.rglob("*") if p.is_file()):
@@ -371,8 +364,8 @@ def main() -> int:
         print(f"No spec files found in {SPECS_DIR}", file=sys.stderr)
         return 2
 
-    # Keyed by (spec_path, scenario_id): the same ID in two specs is two keys
-    # that must each be covered.
+    # The spec path is part of the key: one ID declared in two specs must be
+    # covered in both.
     declared: set[tuple[str, str]] = set()
     duplicates: list[tuple[str, str, list[int]]] = []
     for spec in spec_files:

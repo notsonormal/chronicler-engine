@@ -421,8 +421,6 @@ async fn test_a_request_that_names_no_last_message_is_invalid_on_each_route_that
     assert_eq!(story_of(&state).len(), before, "the refusals wrote nothing");
 }
 
-/// One row for each row of the words table: the route as the router writes it, an address
-/// that matches it, and the start of the first line of its failed answer.
 const PINNED_WORDS: &[(&str, &str, &str)] = &[
     ("/action", "/action", "The Action was not sent."),
     ("/action/check", "/action/check", "The Action was not sent."),

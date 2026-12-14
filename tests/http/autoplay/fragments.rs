@@ -17,7 +17,8 @@ use crate::support::http_requests::{
     fetch_body, fetch_part, post_action, post_empty, wait_settled, post_on_last_message,
 };
 
-/// Excluded because between Jobs the trailing Impersonate Input has only one Swipe, so Previous swipe is always disabled.
+/// The trailing Impersonate Input has one Swipe between Jobs, so Previous swipe
+/// is always disabled there.
 fn between_jobs_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let mut controls = story_changing_controls(story_log);
     controls.retain(|(kind, _)| *kind != "Previous swipe");

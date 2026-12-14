@@ -317,8 +317,8 @@ async fn test_world_edit_form_renders_posture_selects_http() {
         html.contains("data-dialog-form") && html.contains(r#"<h2 id="edit-dialog-title">"#),
         "the editor is a dialog form with the title that names the dialog: {html}"
     );
-    // The slot a failed create or update reports into, so the client keeps the
-    // panel the failure describes.
+    // The client reports a failed save into this slot, so the panel the failure
+    // describes stays.
     assert!(
         html.contains(r#"data-error-slot="world-form""#),
         "the world form must carry its own error slot: {html}"
@@ -362,7 +362,6 @@ async fn test_the_world_list_shows_the_worlds_by_name_http() {
 // [docs/specs/worlds.md] SCENARIO: 25.8
 #[tokio::test]
 async fn test_worlds_fragment_pluralises_game_count_http() {
-    // `default_test` seeds one World with exactly one game in it.
     let (app, state) = TestAppBuilder::default_test().build_with_state();
 
     let html = fetch_part(&app, "worlds").await;
@@ -491,7 +490,6 @@ async fn test_world_create_storage_failure_renders_error_fragment_http() {
 // [docs/specs/worlds.md] SCENARIO: 25.10
 #[tokio::test]
 async fn test_world_delete_refusal_pluralises_the_game_count_http() {
-    // `default_test` seeds the World "test" with exactly one game in it.
     let (app, state) = TestAppBuilder::default_test().build_with_state();
 
     let resp = post_form(&app, "/worlds/test/delete", "").await;

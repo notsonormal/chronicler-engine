@@ -57,8 +57,6 @@ async fn test_games_fragment_lists_other_saved_games_http() {
         .active_game()
         .expect("the active game must load")
         .expect("the fixture seeds an active game");
-    // Seeding a row does not switch the active game, so the new game lands in
-    // the Saved Games list beside the active one.
     chronicler_engine::test_support::seed_game_row(
         &storage,
         &chronicler_engine::test_support::test_new_game(
@@ -217,9 +215,8 @@ fn save_presets(
 #[tokio::test]
 async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_game_settings_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-    // The Game's Perspective, Tense, Narrator Mode and "Generate options after each
-    // narration" each differ from its World's, and its Perspective from the default
-    // Perspective of its Narrator Mode too.
+    // Each of the Game's settings differs from its World's, and its Perspective
+    // also from its Narrator Mode's default, so the form must read the Game's.
     let stored_world = active_game(&state).world_key;
     storage
         .seed_world(

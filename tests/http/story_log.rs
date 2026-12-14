@@ -319,7 +319,6 @@ async fn test_delete_last_in_a_long_story_removes_the_entry_the_player_sees() {
 // [docs/specs/story_log.md] SCENARIO: 8.5
 #[tokio::test]
 async fn test_story_log_fragment_declares_no_log_container() {
-    // The seeded Game's opening Narration is the entry the fragment renders.
     let app = TestAppBuilder::default_app();
 
     let body = fetch_part(&app, "story-log").await;
@@ -587,7 +586,8 @@ fn assert_buttons_send_through_htmx(fragment: &str) {
         .collect();
     assert!(!buttons.is_empty(), "the fragment renders buttons");
     for tag in buttons {
-        // The Rewrite control opens the panel, and the screen load fetches its chat.
+        // `openRewrite` fetches the chat through the screen load, so its control
+        // posts nothing.
         let sends_nothing = tag.contains(r#"onclick="showEditForm("#)
             || tag.contains(r#"onclick="cancelEdit()""#)
             || tag.contains(r#"onclick="openRewrite("#)
