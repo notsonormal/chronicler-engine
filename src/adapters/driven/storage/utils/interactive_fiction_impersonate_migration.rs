@@ -2,44 +2,32 @@
 
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::domain::model::prompt_preset::PromptPreset;
-use crate::domain::model::settings::NarratorMode;
+use super::built_in_default_seeds::{
+    IF_IMPERSONATE_SEED, IMPERSONATE_NOVEL_SEED, SYSTEM_DEFAULT_SEEDS, SeedRefreshLabels,
+    allowed_modes_json, parse_seed, update_built_in_default_seeds,
+};
 use crate::error::{DatabaseContext, EngineError};
 
 // The ids as they stood when this migration shipped. A migration records a step already taken,
-// so it names its ids itself instead of following a later edit of the defaults module.
+// so it names its ids itself instead of following a later edit of the defaults module (seed texts
+// still follow data/prompt_presets/; see built_in_default_seeds).
 const NOVEL_IMPERSONATE_DEFAULT_ID: &str = "impersonate_default";
 const IF_IMPERSONATE_DEFAULT_ID: &str = "impersonate_if_default";
 const INTERACTIVE_FICTION_MODE: &str = "interactive_fiction";
 
-// Compiled in: a migration runs inside Storage::open, which has no data directory.
-pub(super) const REWRITTEN_DEFAULT_SEEDS: &[(&str, &str)] = &[
-    (
-        "system/default.json",
-        include_str!("../../../../../data/prompt_presets/system/default.json"),
-    ),
-    (
-        "system/if_default.json",
-        include_str!("../../../../../data/prompt_presets/system/if_default.json"),
-    ),
-    (
-        "impersonate/default.json",
-        include_str!("../../../../../data/prompt_presets/impersonate/default.json"),
-    ),
-];
-
-pub(super) const IF_IMPERSONATE_SEED: (&str, &str) = (
-    "impersonate/if_default.json",
-    include_str!("../../../../../data/prompt_presets/impersonate/if_default.json"),
-);
+const MIGRATION_41_LABEL: &str =
+    "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate)";
+const MIGRATION_41_REFRESH: SeedRefreshLabels = SeedRefreshLabels {
+    migration: MIGRATION_41_LABEL,
+    update_context: "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
+                     updates a default",
+};
 
 pub(crate) fn rewrite_default_presets_and_add_interactive_fiction_impersonate(
     conn: &Connection,
 ) -> Result<(), EngineError> {
-    for (name, json) in REWRITTEN_DEFAULT_SEEDS {
-        let seed = parse_seed(name, json)?;
-        update_built_in_default(conn, &seed)?;
-    }
+    update_built_in_default_seeds(conn, SYSTEM_DEFAULT_SEEDS, MIGRATION_41_REFRESH)?;
+    update_built_in_default_seeds(conn, &[IMPERSONATE_NOVEL_SEED], MIGRATION_41_REFRESH)?;
 
     if a_built_in_default_is_stored(conn)? {
         insert_if_impersonate_default(conn)?;
@@ -47,46 +35,6 @@ pub(crate) fn rewrite_default_presets_and_add_interactive_fiction_impersonate(
 
     move_interactive_fiction_games_to_the_if_impersonate_default(conn)?;
     move_the_interactive_fiction_bundle(conn)?;
-    Ok(())
-}
-
-pub(super) fn parse_seed(name: &str, json: &str) -> Result<PromptPreset, EngineError> {
-    serde_json::from_str(json).map_err(|e| {
-        EngineError::Parse(format!(
-            "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
-             reads data/prompt_presets/{name}: {e}"
-        ))
-    })
-}
-
-fn allowed_modes_json(id: &str, modes: &[NarratorMode]) -> Result<String, EngineError> {
-    serde_json::to_string(modes).map_err(|e| {
-        EngineError::Parse(format!(
-            "Migration 41 serializes the allowed_modes of {id}: {e}"
-        ))
-    })
-}
-
-fn update_built_in_default(conn: &Connection, seed: &PromptPreset) -> Result<(), EngineError> {
-    conn.execute(
-        "UPDATE prompt_presets
-         SET name = ?2, role = ?3, instructions = ?4, writing_style = ?5, output_format = ?6,
-             allowed_modes = ?7
-         WHERE id = ?1 AND is_default = 1",
-        rusqlite::params![
-            seed.id,
-            seed.name,
-            seed.role,
-            seed.instructions,
-            seed.writing_style,
-            seed.output_format,
-            allowed_modes_json(&seed.id, &seed.allowed_modes)?,
-        ],
-    )
-    .db_context(
-        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
-         updates a default",
-    )?;
     Ok(())
 }
 
@@ -104,12 +52,11 @@ fn a_built_in_default_is_stored(conn: &Connection) -> Result<bool, EngineError> 
 
 fn insert_if_impersonate_default(conn: &Connection) -> Result<(), EngineError> {
     let (name, json) = IF_IMPERSONATE_SEED;
-    let seed = parse_seed(name, json)?;
+    let seed = parse_seed(name, json, MIGRATION_41_LABEL)?;
     if seed.id != IF_IMPERSONATE_DEFAULT_ID {
         return Err(EngineError::Parse(format!(
-            "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
-             expects data/prompt_presets/{name} to hold the preset {IF_IMPERSONATE_DEFAULT_ID}, \
-             but it holds {}",
+            "{MIGRATION_41_LABEL} expects data/prompt_presets/{name} to hold the preset \
+             {IF_IMPERSONATE_DEFAULT_ID}, but it holds {}",
             seed.id
         )));
     }
@@ -136,7 +83,7 @@ fn insert_if_impersonate_default(conn: &Connection) -> Result<(), EngineError> {
             seed.writing_style,
             seed.output_format,
             now,
-            allowed_modes_json(&seed.id, &seed.allowed_modes)?,
+            allowed_modes_json(&seed.id, &seed.allowed_modes, MIGRATION_41_LABEL)?,
             parameters,
             seed.option_count,
         ],

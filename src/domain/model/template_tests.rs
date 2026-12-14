@@ -76,7 +76,7 @@ fn system_preset_writing_style_renders_coherently_for_all_voices() {
 
         let third_past = writing_style("third", "past");
         assert!(third_past.contains("third-person limited perspective"));
-        assert!(third_past.contains("focused on Julian"));
+        assert!(third_past.contains("focused on the protagonist"));
         assert!(third_past.contains("past tense narrative prose"));
 
         let second_past = writing_style("second", "past");
@@ -90,6 +90,28 @@ fn system_preset_writing_style_renders_coherently_for_all_voices() {
         let second_present = writing_style("second", "present");
         assert!(second_present.contains("second-person limited perspective"));
         assert!(second_present.contains("present tense narrative prose"));
+    }
+}
+
+#[test]
+fn system_seeds_name_the_protagonist_without_the_user_macro() {
+    for seed in [NOVEL_SYSTEM_SEED, IF_SYSTEM_SEED] {
+        let preset = seed_preset(seed);
+        for raw in [
+            preset.role.as_deref(),
+            preset.instructions.as_deref(),
+            preset.writing_style.as_deref(),
+            preset.output_format.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            assert!(
+                !raw.contains("{{user}}"),
+                "{} must refer to the protagonist without injecting {{{{user}}}}",
+                preset.id
+            );
+        }
     }
 }
 

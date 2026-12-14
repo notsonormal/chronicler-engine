@@ -1,11 +1,10 @@
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 
-use super::interactive_fiction_impersonate_migration::{
-    IF_IMPERSONATE_SEED, REWRITTEN_DEFAULT_SEEDS, parse_seed,
+use super::built_in_default_seeds::test_support::{
+    StoredPreset, insert_preset, parse_seed_for_test, stored_preset,
 };
+use super::built_in_default_seeds::{IF_IMPERSONATE_SEED, IMPERSONATE_NOVEL_SEED, SYSTEM_DEFAULT_SEEDS};
 use super::plumbing::{BASE_VERSION, MIGRATION_STEPS, migrate_up_to, run_migrations};
-use crate::domain::model::prompt_preset::PromptPreset;
-use crate::domain::model::settings::NarratorMode;
 
 const VERSION_BEFORE_THE_PRESET_REWRITE: i32 = 40;
 
@@ -17,83 +16,6 @@ fn user_version(conn: &Connection) -> i32 {
 fn migrated_from_version_40(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, VERSION_BEFORE_THE_PRESET_REWRITE).unwrap();
     assert_eq!(user_version(conn), VERSION_BEFORE_THE_PRESET_REWRITE);
-}
-
-#[derive(Debug, PartialEq, Eq)]
-struct StoredPreset {
-    name: String,
-    preset_type: String,
-    role: Option<String>,
-    instructions: Option<String>,
-    writing_style: Option<String>,
-    output_format: Option<String>,
-    is_default: bool,
-    allowed_modes: Vec<NarratorMode>,
-    parameters: String,
-    option_count: Option<i64>,
-}
-
-impl StoredPreset {
-    /// The row that `insert_if_impersonate_default` writes from a seed.
-    fn of_seed(seed: &PromptPreset) -> Self {
-        Self {
-            name: seed.name.clone(),
-            preset_type: seed.preset_type.as_str().to_string(),
-            role: seed.role.clone(),
-            instructions: seed.instructions.clone(),
-            writing_style: seed.writing_style.clone(),
-            output_format: seed.output_format.clone(),
-            is_default: true,
-            allowed_modes: seed.allowed_modes.clone(),
-            parameters: serde_json::to_string(&seed.parameters).unwrap(),
-            option_count: seed.option_count.map(i64::from),
-        }
-    }
-}
-
-fn insert_preset(conn: &Connection, id: &str, name: &str, preset_type: &str, is_default: bool) {
-    conn.execute(
-        "INSERT INTO prompt_presets
-             (id, name, preset_type, role, instructions, writing_style, output_format, is_default,
-              created_at, updated_at, allowed_modes)
-         VALUES (?1, ?2, ?3, ?4, 'Old instructions', 'Old style', 'Old format', ?5,
-                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', '[\"novel\",\"interactive_fiction\"]')",
-        rusqlite::params![
-            id,
-            name,
-            preset_type,
-            format!("Old {preset_type} role"),
-            if is_default { 1 } else { 0 },
-        ],
-    )
-    .unwrap();
-}
-
-fn stored_preset(conn: &Connection, id: &str) -> Option<StoredPreset> {
-    conn.query_row(
-        "SELECT name, preset_type, role, instructions, writing_style, output_format, is_default,
-                allowed_modes, parameters, option_count
-         FROM prompt_presets WHERE id = ?1",
-        [id],
-        |row| {
-            let allowed_modes: String = row.get(7)?;
-            let parameters: String = row.get(8)?;
-            Ok(StoredPreset {
-                name: row.get(0)?,
-                preset_type: row.get(1)?,
-                role: row.get(2)?,
-                instructions: row.get(3)?,
-                writing_style: row.get(4)?,
-                output_format: row.get(5)?,
-                is_default: row.get::<_, i64>(6)? != 0,
-                allowed_modes: serde_json::from_str(&allowed_modes).unwrap(),
-                parameters,
-                option_count: row.get(9)?,
-            })
-        },
-    )
-    .optional()
-    .unwrap()
 }
 
 fn names_of_type(conn: &Connection, preset_type: &str) -> Vec<String> {
@@ -180,8 +102,11 @@ fn test_migration_41_gives_the_built_in_defaults_the_rewritten_seed_text() {
 
     run_migrations(&conn).unwrap();
 
-    for (name, json) in REWRITTEN_DEFAULT_SEEDS {
-        let seed = parse_seed(name, json).unwrap();
+    for (name, json) in SYSTEM_DEFAULT_SEEDS
+        .iter()
+        .chain(std::iter::once(&IMPERSONATE_NOVEL_SEED))
+    {
+        let seed = parse_seed_for_test(name, json);
         let mut expected = StoredPreset::of_seed(&seed);
         // The update writes the text of the default and leaves the samplers of the stored row as
         // the player set them, so the parameters stay at the schema default.
@@ -227,7 +152,7 @@ fn test_migration_41_inserts_the_interactive_fiction_impersonate_default() {
 
     run_migrations(&conn).unwrap();
 
-    let seed = parse_seed(IF_IMPERSONATE_SEED.0, IF_IMPERSONATE_SEED.1).unwrap();
+    let seed = parse_seed_for_test(IF_IMPERSONATE_SEED.0, IF_IMPERSONATE_SEED.1);
     assert_eq!(
         stored_preset(&conn, "impersonate_if_default"),
         Some(StoredPreset::of_seed(&seed)),
