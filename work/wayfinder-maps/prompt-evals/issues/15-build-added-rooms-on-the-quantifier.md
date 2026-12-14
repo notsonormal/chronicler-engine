@@ -26,3 +26,7 @@ Build the decisions of [Decide what happens off the map](04-moves-off-the-map.md
 ## Done when
 
 The steps are done, the measurement is recorded in this map's assets, and the owner has approved the merge.
+
+## Result (2026-12-14)
+
+Built and measured: reasons and figures in [quantifier-added-rooms.md](../assets/quantifier-added-rooms.md). Off-map moves went from 29–38 % to 91.7 % on issue 73's 8 off-map cases, no name carried an underscore (0 of 25, against 6 of 9 today), and stays moved from 96.3 % (today) to 95.1 %, inside the repeat spread. Migration 44 (`refresh_quantifier_default`) ships the preset. The stored key of the added Rooms stays `dynamic_rooms` (a serde rename, not an alias), so what a Swipe writes keeps its keys. The owner has not yet approved the merge.
