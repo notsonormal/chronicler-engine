@@ -752,7 +752,7 @@ Then #autoplay-form's slot shows "The Autoplay run did not start: <the engine's 
 And #notice stays empty, and the typed cycles stay
 ```
 
-The Save of the Game settings answers 409 while an Autoplay run holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md`), so the first block is the fallback for a run that starts while the dialog is open.
+The Save of the Game settings answers 409 while an Autoplay run, a Draft Job, or an active-phase Job holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md` and Scenario 6.4 of `docs/specs/actions.md`), so the first block is the fallback for a lock that starts while the dialog is open.
 
 #### Scenario 16.74: A notice stays until the next request, until a failing screen load works again, or until Close
 

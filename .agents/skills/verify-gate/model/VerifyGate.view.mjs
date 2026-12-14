@@ -1,13 +1,13 @@
-// The view of the gate model for `/statechart`: the words on each state and arrow.
-// A state is what the dashboard of the first Game shows, and whether a Job that a
-// stop, a reset or a delete cut off still runs.
-
 export const title = "The gate of one Game";
 
 const live = (j) => j.pc !== "idle" && j.pc !== "done";
 
 const holderWords = (h) => {
-  if (h.kind === "job") return "a Job runs";
+  if (h.kind === "job") {
+    const tail = h.tail && h.tail.length > 0 ? ` (+ ${h.tail.length} tail)` : "";
+    if (h.job === 0) return `tail Jobs finish${tail}`;
+    return h.sendFree ? `Job ${h.job} (Send free${tail})` : `a Job runs${tail}`;
+  }
   if (h.kind === "run") return h.job === 0 ? "a run holds it, between two Jobs" : "a Job of a run runs";
   return "idle";
 };
@@ -32,10 +32,15 @@ export const group = (v) => {
 export const colors = { Idle: "teal", Busy: "blue" };
 
 const labels = {
+  ClientLoadsScreen: "the screen loads the active Game",
+  ClientTypesDraft: "the player starts typing an Action",
+  ClientClearsDraft: "the typed draft clears",
   YouStartAJob: "you send an Action, ask for Options or a Draft, or use a Draft",
   TheAcceptCannotRead: "the accept cannot read the story",
   YouStartAutoplay: "you start Autoplay",
   YouPressStop: "you press Stop",
+  YouReadStatus: "status read checks the Game",
+  TheStatusReadsFailLine: "status read finishes its second step",
   YouResetTheGame: "you reset the Game",
   TheResetMovesThePointer: "the new Game becomes active",
   YouCreateAGame: "you create a Game",
@@ -48,6 +53,7 @@ const labels = {
   YouShowADraft: "you show another Draft",
   YouSwitchOrDeleteASwipe: "you switch a Swipe or delete the last Message",
   YouSaveTheGameSettings: "you save the Game settings",
+  TheConfigSaveLands: "a deferred settings write commits",
   AJobStartsAGeneration: "the Job starts its narrator call or its story memory writer call",
   TheMemoryWriterAnswers: "the story memory writer answers",
   TheDraftMemoryWriterAnswers: "the story memory writer answers",
@@ -69,7 +75,7 @@ const labels = {
   TheJobSkipsTheOptionsRun: "the Job has no Options run",
   TheOptionsRunStarts: "the Options call starts",
   TheOptionsCallEnds: "the Options call ends",
-  TheOptionsAreSaved: "the Options are saved",
+  TheOptionsAreSaved: "the Options are saved or fenced out",
   TheWriteAheadPlans: "the Job plans the next history cut, and writes ahead or ends",
   TheWriteAheadCallAnswers: "the story memory writer answers",
   TheWriteAheadCallFails: "the story memory writer call fails",

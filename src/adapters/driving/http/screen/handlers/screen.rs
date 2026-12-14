@@ -104,14 +104,14 @@ pub async fn screen_handler(
         Err(message) => return invalid_answer(message),
     };
     let stamp = state.game_view_query.revision_snapshot().stamp();
-    // Read `stamp` before `active_game_id()`, `busy_snapshot()`, active `Game`, and rendering so `x-revision` is never newer than the Game or parts (S.1 of screen.md).
+    // Read `stamp` before `active_game_id()` and `screen_snapshot()` so `x-revision` is never newer than the Game or parts (S.1 of screen.md).
     let game = state.game_catalogue.active_game_id();
-    let busy = state.game_view_query.busy_snapshot();
-    let active_game = game.map(|game_id| state.game_catalogue.game(game_id));
+    let snapshot = state.game_view_query.screen_snapshot(game);
     let view = ScreenView {
         game,
-        active_game,
-        busy,
+        active_game: snapshot.active_game,
+        busy: snapshot.busy,
+        status: snapshot.status,
         games_page,
         rewrite_message,
         llm_messages_filter,

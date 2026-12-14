@@ -64,7 +64,7 @@ impl GameCatalogue {
             .of_world(&world_with_map.world_card);
         let settings = match settings {
             Some(chosen) => {
-                self.check_presets(&world_settings, &chosen)?;
+                self.game_writer.check_presets(&world_settings, &chosen)?;
                 chosen
             }
             None => world_settings,
@@ -181,10 +181,8 @@ impl GameCatalogue {
         settings: GameSettings,
     ) -> Result<(), ApplicationError> {
         let display_name = Self::required_display_name(display_name)?;
-        let game = self.require_game(id)?;
-        self.check_presets(&game.settings, &settings)?;
         self.game_writer.save_game_settings(
-            GameId(game.id),
+            GameId(id),
             &GameSettingsSave {
                 display_name,
                 settings,
@@ -195,44 +193,6 @@ impl GameCatalogue {
     fn required_display_name(text: &str) -> Result<DisplayName, ApplicationError> {
         DisplayName::parse(text)
             .ok_or_else(|| ApplicationError::invalid("The Display name cannot be empty"))
-    }
-
-    /// `base` is what the form started from: the Game settings of the World for a create,
-    /// the Game's own for a Save. An id equal to the base's under an unchanged Mode skips
-    /// the check, so a form goes through even when that preset is stale or deleted. A Mode
-    /// change checks each Mode-tagged preset, because the new Mode may not allow it.
-    fn check_presets(
-        &self,
-        base: &GameSettings,
-        chosen: &GameSettings,
-    ) -> Result<(), ApplicationError> {
-        let mode = chosen.narrator_mode;
-        let mode_changed = mode != base.narrator_mode;
-        for ((preset_type, new_id), (_, base_id)) in
-            chosen.presets.slots().into_iter().zip(base.presets.slots())
-        {
-            let mode_tagged = preset_type.is_mode_tagged();
-            if new_id == base_id && !(mode_changed && mode_tagged) {
-                continue;
-            }
-            let preset = self.storage.get_preset(new_id)?.ok_or_else(|| {
-                ApplicationError::not_found(MissingRecord::Preset(Some(new_id.to_string())))
-            })?;
-            if mode_tagged && !preset.allows(mode) {
-                return Err(ApplicationError::invalid(format!(
-                    "Preset not allowed for {} mode: {}",
-                    mode.as_str(),
-                    preset.name
-                )));
-            }
-        }
-        Ok(())
-    }
-
-    fn require_game(&self, id: u64) -> Result<Game, ApplicationError> {
-        self.storage
-            .get_game(id)?
-            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Game))
     }
 
     pub fn reset(&self, current_id: GameId) -> Result<(), ApplicationError> {

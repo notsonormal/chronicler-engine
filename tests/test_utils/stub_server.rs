@@ -1615,18 +1615,21 @@ fn action_failure(command: &str) -> Response<Body> {
 fn busy_of(status: &StubStatus) -> Option<Busy> {
     match status.clone() {
         StubStatus::Step(step) => Some(Busy::Job(JobProgress {
-            step,
+            step: step.clone(),
             pending: None,
+            send_free: matches!(step, Step::Options | Step::WritingAhead),
         })),
         StubStatus::Pending(row) => Some(Busy::Job(JobProgress {
             step: Step::Narrating,
             pending: Some(row),
+            send_free: false,
         })),
         StubStatus::Autoplay { done, budget, step } => Some(Busy::Autoplay {
             progress: AutoplayProgress { done, budget },
             job: step.map(|step| JobProgress {
                 step,
                 pending: None,
+                send_free: false,
             }),
         }),
         StubStatus::Idle | StubStatus::Error(..) => None,

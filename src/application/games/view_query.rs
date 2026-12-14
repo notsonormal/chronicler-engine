@@ -5,7 +5,8 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::application::debug::DebugStateView;
 use crate::application::errors::ApplicationError;
-use crate::application::generation::gate::{Busy, BusySnapshot, GameWriter};
+pub use crate::application::generation::gate::{ScreenSnapshot, Status};
+use crate::application::generation::gate::{Busy, GameWriter};
 use crate::domain::model::agent::Role;
 use crate::domain::model::change::RevisionSnapshot;
 use crate::domain::model::dock::DockRecord;
@@ -13,7 +14,7 @@ use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 use crate::domain::model::message::Message;
 use crate::domain::model::rewrite::RewriteChat;
-use crate::domain::model::state::generation_status::{GenerationFailure, GenerationStatus};
+use crate::domain::model::state::generation_status::GenerationStatus;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::story_window::{StoryWindow, StoryWindowEntry};
 use crate::domain::model::utils::opening::shown_world_description;
@@ -35,15 +36,6 @@ pub struct RewritePanel {
     /// A Draft Job is running for this Message (only possible when it is the last Message).
     pub writing: bool,
     pub busy: bool,
-}
-
-pub enum Status {
-    /// A Job runs or an Autoplay run holds the Game.
-    Busy(Busy),
-    /// The Game holds a failure line.
-    Failed(GenerationFailure),
-    /// Nothing runs and no line stands.
-    Idle,
 }
 
 #[derive(Clone)]
@@ -252,17 +244,7 @@ impl GameViewQuery {
     }
 
     pub fn status(&self, game_id: GameId) -> Result<Status, EngineError> {
-        if let Some(busy) = self.writer.busy(game_id) {
-            return Ok(Status::Busy(busy));
-        }
-        let failure = self
-            .storage
-            .get_game(game_id.0)?
-            .and_then(|game| game.failure);
-        Ok(match failure {
-            Some(failure) => Status::Failed(failure),
-            None => Status::Idle,
-        })
+        self.writer.status(game_id)
     }
 
     pub fn revision_snapshot(&self) -> RevisionSnapshot {
@@ -273,8 +255,8 @@ impl GameViewQuery {
         self.writer.busy(game_id)
     }
 
-    pub fn busy_snapshot(&self) -> BusySnapshot {
-        self.writer.busy_snapshot()
+    pub fn screen_snapshot(&self, game: Option<GameId>) -> ScreenSnapshot {
+        self.writer.screen_snapshot(game)
     }
 
     pub fn list_latest_llm_messages(

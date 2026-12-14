@@ -238,6 +238,14 @@ impl Job {
             }
         }
         let entry_moved = matches!(failure, Some(JobFailure::EntryMoved));
+        let runs_options = options.follows(saved.narration, entry_moved);
+        let runs_write_ahead = failure.is_none() && saved.last.is_some();
+        if failure.is_none() && saved.narration && (runs_options || runs_write_ahead) {
+            if let Err(JobFailure::EntryMoved) = self.writer.release_send() {
+                failure = Some(JobFailure::EntryMoved);
+            }
+        }
+        let entry_moved = matches!(failure, Some(JobFailure::EntryMoved));
         if options.follows(saved.narration, entry_moved) {
             if let Err(error) = self.options_step(options) {
                 match failure {
@@ -584,6 +592,9 @@ impl Job {
 
     fn write_ahead_of_the_next_cut(&self, at: SwipeAt) -> Result<(), JobFailure> {
         let tail = self.tail()?;
+        if tail.current_at() != at {
+            return Ok(());
+        }
         let candidates = NextCall::candidates(&tail);
         let Some(first) = candidates.first() else {
             return Ok(());
@@ -724,6 +735,7 @@ impl Job {
             let settings = self.hook_settings(PresetType::Options)?;
             let bundle = self.world_bundle()?;
             let tail = self.tail()?;
+            let target_at = tail.current_at();
             let current = tail
                 .current_state()
                 .ok_or_else(|| GenerationFailure::missing(Record::CurrentState))?;
@@ -746,7 +758,7 @@ impl Job {
                     raw: error.to_string(),
                 },
             };
-            self.writer.save_options(outcome)
+            self.writer.save_options(target_at, outcome)
         })
     }
 

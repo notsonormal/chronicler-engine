@@ -27,10 +27,15 @@ const requestGame = (from, to) =>
   changed(from.holder, to.holder) ??
   changed(from.failLine, to.failLine) ??
   changed(from.optFail, to.optFail) ??
+  changed(from.gameMode, to.gameMode) ??
   String(from.active);
 
 const holderWords = (h) => {
-  if (h.kind === "job") return `Job ${h.job}`;
+  if (h.kind === "job") {
+    const tail = h.tail && h.tail.length > 0 ? ` (+tail ${h.tail.join(",")})` : "";
+    if (h.job === 0) return `tail Jobs ${h.tail.join(",")}`;
+    return h.sendFree ? `Job ${h.job} (Send free${tail})` : `Job ${h.job}${tail}`;
+  }
   if (h.kind === "run") return `Autoplay run ${h.run}`;
   return "nobody";
 };
@@ -58,7 +63,9 @@ const gone = (v, g) => {
 };
 
 export const message = (action, from, to) => {
-  const j = changed(from.job, to.job);
+  const j =
+    Object.keys(to.job).find((id) => from.job[id]?.pc !== to.job[id]?.pc) ??
+    changed(from.job, to.job);
   const r = changed(from.run, to.run);
   const J = `J${j}`;
   const R = `R${r}`;
@@ -68,7 +75,7 @@ export const message = (action, from, to) => {
     to.job[j].fail === "moved" &&
     from.job[j].pc !== "done";
   const refused = (what) => [
-    { refused: `${what}: refused, the holder is not Job ${j}`, from: J, to: "G" },
+    { refused: `${what}: refused, the holder moved`, from: J, to: "G" },
     { note: `Job ${j} ends and writes nothing more`, over: J },
   ];
   const step = (call, llm) =>
@@ -79,15 +86,25 @@ export const message = (action, from, to) => {
           { call: llm, from: J, to: "L" },
         ];
   switch (action) {
+    case "ClientLoadsScreen":
+      return [{ note: `screen loads active Game ${to.shownGame}`, over: "You" }];
+    case "ClientTypesDraft":
+      return [{ note: `player types a draft for Game ${to.draftGame}`, over: "You" }];
+    case "ClientClearsDraft":
+      return [{ note: "typed draft clears", over: "You" }];
     case "YouStartAJob": {
       const kind = to.job[from.nextJob].kind;
+      const g = to.job[from.nextJob].g;
+      const hadTail = from.holder[g].kind === "job" && from.holder[g].job !== 0;
       return [
         { call: requestWords[kind] ?? "send an Action", from: "You", to: "G" },
         {
           note:
             kind === "draft"
-              ? `in one hold: the request is saved, and Job ${from.nextJob} holds Game ${to.job[from.nextJob].g}`
-              : `Job ${from.nextJob} holds Game ${to.job[from.nextJob].g}`,
+              ? `in one hold: the request is saved, and Job ${from.nextJob} holds Game ${g}`
+              : hadTail
+                ? `Job ${from.holder[g].job} moves to tail; Job ${from.nextJob} holds Game ${g}`
+                : `Job ${from.nextJob} holds Game ${g}`,
           over: "G",
         },
       ];
@@ -112,6 +129,15 @@ export const message = (action, from, to) => {
         { note: `${what}. ${failures(to, g)}`, over: "G" },
       ];
     }
+    case "YouReadStatus": {
+      const g = changed(from.statusAns, to.statusAns) ?? String(from.active);
+      return [
+        { call: "read status", from: "You", to: "G" },
+        { answer: `status: ${to.statusAns[g]}`, from: "G", to: "You" },
+      ];
+    }
+    case "TheStatusReadsFailLine":
+      return [{ note: "deferred second status read", over: "G" }];
     case "YouResetTheGame": {
       const n = added(from.exists, to.exists);
       return [
@@ -186,16 +212,22 @@ export const message = (action, from, to) => {
           over: "G",
         },
       ];
-    case "YouSaveTheGameSettings":
+    case "YouSaveTheGameSettings": {
+      const g = requestGame(from, to);
+      const modeWord = to.gameMode[g] === "novel" ? "Novel" : "Interactive Fiction";
+      const locked = from.holder[g].kind === "run" || (from.holder[g].kind === "job" && !from.holder[g].sendFree);
       return [
-        { call: "save the Game settings", from: "You", to: "G" },
+        { call: `save Game settings (${modeWord})`, from: "You", to: "G" },
         {
-          note: to.settingsRun
-            ? "an Autoplay run holds the Game, and the Save of the Game settings lands"
-            : "no Autoplay run holds the Game, so the Save of the Game settings lands",
+          note: locked
+            ? "held during locked phase, and the Save lands"
+            : `mode and presets verified inside hold; saved (${modeWord})`,
           over: "G",
         },
       ];
+    }
+    case "TheConfigSaveLands":
+      return [{ note: "deferred Game settings write commits", over: "G" }];
     case "AJobStartsAGeneration": {
       const writes = to.job[j].pc === "memory";
       const call = from.job[j].kind === "draft" ? "Draft call" : "narrator call";
@@ -250,18 +282,35 @@ export const message = (action, from, to) => {
         ...(fires ? [{ note: "a Trigger fired: an event Narration follows", over: J }] : []),
       ];
     }
-    case "TheOptionsRunFollows":
-      return [{ note: "the Options run follows", over: J }];
-    case "TheJobSkipsTheOptionsRun":
-      return [{ note: "the Job has no Options run", over: J }];
+    case "TheOptionsRunFollows": {
+      const g = from.job[j].g;
+      const freed = to.holder[g].kind === "job" && to.holder[g].sendFree && !from.holder[g].sendFree;
+      return [
+        ...(moved ? refused("release Send") : freed ? [{ call: "release Send (send_free)", from: J, to: "G" }] : []),
+        { note: "the Options run follows", over: J },
+      ];
+    }
+    case "TheJobSkipsTheOptionsRun": {
+      const g = from.job[j].g;
+      const freed = to.holder[g].kind === "job" && to.holder[g].sendFree && !from.holder[g].sendFree;
+      return [
+        ...(moved ? refused("release Send") : freed ? [{ call: "release Send (send_free)", from: J, to: "G" }] : []),
+        { note: "the Job has no Options run", over: J },
+      ];
+    }
     case "TheOptionsRunStarts":
       return step("set the step", "Options call");
     case "TheOptionsCallEnds":
       return to.job[j].optRes === "offered"
         ? [{ answer: "the Options", from: "L", to: J }]
         : [{ failed: "the call fails", from: "L", to: J }];
-    case "TheOptionsAreSaved":
+    case "TheOptionsAreSaved": {
       if (moved) return refused("save the Options");
+      const g = from.job[j].g;
+      const fenced = !from.job[j].canOpt || from.job[j].optStale;
+      if (fenced) {
+        return [{ refused: "save the Options: dropped by tail fence", from: J, to: "G" }];
+      }
       return [
         {
           call: from.job[j].optRes === "unavailable" ? "save the Options failure" : "save the Options",
@@ -269,6 +318,7 @@ export const message = (action, from, to) => {
           to: "G",
         },
       ];
+    }
     case "TheWriteAheadPlans":
       return to.job[j].pc === "drop"
         ? [{ note: "the plan of the next history cut finds no Message to write", over: J }]
@@ -306,9 +356,7 @@ export const message = (action, from, to) => {
       const stays =
         h.kind === "none"
           ? "the holder goes"
-          : h.kind === "job"
-            ? `the holder is Job ${h.job}, so it stays`
-            : `the holder is Autoplay run ${h.run}, so it stays`;
+          : `the holder stays (${holderWords(h)})`;
       return [
         { call: "let go of the Game", from: J, to: "G" },
         { note: stays, over: "G" },

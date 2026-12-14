@@ -11,11 +11,13 @@ use crate::adapters::driven::storage::transaction::TxWrite;
 use crate::domain::model::game::GameId;
 use crate::error::{DatabaseContext, EngineError};
 #[cfg(feature = "testing")]
-use super::test_support::{TestFailureHandle, TestOverride};
+use super::test_support::{CallPause, CallPauseState, TestFailureHandle, TestOverride};
 
 pub struct Storage {
     backend: Mutex<BackendKind>,
     changes: ChangeRevision,
+    #[cfg(feature = "testing")]
+    pauses: Mutex<HashMap<StorageCall, Arc<CallPauseState>>>,
 }
 
 /// [TRIVIAL_ENUM]
@@ -165,6 +167,8 @@ impl Storage {
         Self {
             backend: Mutex::new(BackendKind::Direct(Backend::Sqlite { pool })),
             changes: ChangeRevision::new(),
+            #[cfg(feature = "testing")]
+            pauses: Mutex::new(HashMap::new()),
         }
     }
 
@@ -246,6 +250,29 @@ impl Storage {
                 writes,
             }),
             changes,
+            pauses: self.pauses,
+        }
+    }
+
+    #[cfg(feature = "testing")]
+    pub fn pause_next(&self, call: StorageCall) -> CallPause {
+        let (pause, state) = CallPause::pair();
+        self.pauses
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(call, state);
+        pause
+    }
+
+    #[cfg(feature = "testing")]
+    fn wait_if_paused(&self, call: StorageCall) {
+        let pause = self
+            .pauses
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&call);
+        if let Some(pause) = pause {
+            pause.block();
         }
     }
 
@@ -265,6 +292,9 @@ impl Storage {
     where
         F: FnOnce(&mut Backend, WriteOverrides) -> Result<T, EngineError>,
     {
+        #[cfg(feature = "testing")]
+        self.wait_if_paused(call);
+
         let mut backend = match self.backend.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),

@@ -13,12 +13,10 @@ use crate::adapters::driving::http::utils::error::{
 };
 use crate::adapters::driving::http::utils::response::{html_escape, ok};
 use crate::adapters::driving::http::AppState;
-use crate::application::errors::{ApplicationError, MissingRecord};
-use crate::application::generation::gate::Busy;
+use crate::application::errors::MissingRecord;
+use crate::application::generation::gate::{Busy, Status};
 use crate::domain::model::change::RevisionSnapshot;
-use crate::domain::model::game::Game;
-use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
-use crate::error::EngineError;
+use crate::domain::model::state::generation_status::{GenerationFailure, Step};
 
 pub async fn llm_message_record_fragment(
     State(state): State<AppState>,
@@ -35,34 +33,12 @@ pub async fn changes_handler(State(state): State<AppState>) -> Json<RevisionSnap
     Json(state.game_view_query.revision_snapshot())
 }
 
-pub fn render_status_display(
-    active_game: Option<&Result<Option<Game>, ApplicationError>>,
-    busy: Option<&Busy>,
-) -> String {
-    if let Some(busy) = busy {
-        return busy_answer(busy);
-    }
-    let Some(result) = active_game else {
-        return idle_answer();
-    };
-    match result {
-        Ok(Some(game)) => game
-            .failure
-            .as_ref()
-            .map_or_else(idle_answer, failure_answer),
-        Ok(None) => idle_answer(),
-        Err(error) => {
-            tracing::error!("render_status_display: {error}");
-            let failure = match error {
-                ApplicationError::Engine(engine) => {
-                    GenerationFailure::unreadable(Record::Game, engine)
-                }
-                other => {
-                    GenerationFailure::unreadable(Record::Game, &EngineError::Io(other.to_string()))
-                }
-            };
-            failure_answer(&failure)
-        }
+pub fn render_status_display(status: &Result<Status, GenerationFailure>) -> String {
+    match status {
+        Ok(Status::Busy(busy)) => busy_answer(busy),
+        Ok(Status::Failed(failure)) => failure_answer(failure),
+        Ok(Status::Idle) => idle_answer(),
+        Err(failure) => failure_answer(failure),
     }
 }
 

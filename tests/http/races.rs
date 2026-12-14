@@ -3,12 +3,15 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use tokio::sync::Barrier;
 
-use chronicler_engine::adapters::driven::storage::Storage;
+use chronicler_engine::adapters::driven::storage::{Storage, StorageCall};
+use chronicler_engine::application::games::view_query::Status;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::{GameId, GameSettings, PresetSelection};
 use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::message::Message;
+use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
+use chronicler_engine::domain::model::settings::NarratorMode;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, empty_sqlite_storage, sent_system_text, ModelHold,
@@ -24,8 +27,9 @@ use crate::support::http_fixtures::{
     create_game_from, game_settings_body, room_header_of, story_of, story_of_game, OFFERED_SET,
 };
 use crate::support::http_requests::{
-    fetch_status_label, post_action, post_empty, post_form, response_body, wait_for_jobs,
-    wait_idle, wait_settled, post_on_last_message, post_on_message, fetch_part,
+    fetch_body, fetch_busy_status, fetch_part, fetch_status_label, post_action, post_empty,
+    post_form, post_on_last_message, post_on_message, response_body, wait_for_jobs, wait_idle,
+    wait_settled,
 };
 
 fn held_action() -> (Arc<ScriptedModel>, ModelHold) {
@@ -591,12 +595,12 @@ const SECOND_PRESET_TEXT: &str = "SecondPresetMarker";
 
 // [docs/specs/actions.md] SCENARIO: 6.4
 #[tokio::test]
-async fn test_the_event_narration_call_uses_the_preset_active_when_it_runs() {
+async fn test_mid_job_settings_save_refused_in_active_phase_and_accepted_when_send_free() {
     use chronicler_engine::test_support::TestPromptPreset;
 
     let data = trigger_world();
-    let model = Arc::new(triggered_script(MAIN_NARRATION, EVENT_NARRATION));
-    let hold = model.hold(Role::Narrator);
+    let model = Arc::new(triggered_script(MAIN_NARRATION, EVENT_NARRATION).options(OFFERED_SET));
+    let hold_narrator = model.hold(Role::Narrator);
     let storage = Arc::new(empty_sqlite_storage());
     let (app, state) = TestAppBuilder::default_test()
         .data(data)
@@ -612,6 +616,25 @@ async fn test_the_event_narration_call_uses_the_preset_active_when_it_runs() {
         ))
         .expect("the second preset seeds");
 
+    let initial_row = state
+        .game_catalogue
+        .game(game)
+        .expect("the Game reads back")
+        .expect("the Game exists");
+    let enable_options = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            &initial_row.display_name,
+            &GameSettings {
+                options_always_on: true,
+                ..initial_row.settings.clone()
+            },
+        ),
+    )
+    .await;
+    assert_eq!(enable_options.status(), StatusCode::OK);
+
     assert!(
         post_action(&app, "enter the shop")
             .await
@@ -619,41 +642,83 @@ async fn test_the_event_narration_call_uses_the_preset_active_when_it_runs() {
             .is_success()
     );
     assert!(
-        hold.wait_started(1000),
+        hold_narrator.wait_started(1000),
         "the Job should reach its narrator call"
     );
 
-    let game_row = storage.require_game(game.0).expect("the Game reads back");
-    let changed = post_form(
+    let settings_uri = format!("/fragment/games/{}/settings", game.0);
+    let form_during_active = fetch_body(&app, &settings_uri).await;
+    assert!(
+        form_during_active.contains("disabled")
+            && form_during_active
+                .contains("A generation or an Autoplay run holds this Game. Stop it to save."),
+        "Game settings form disables Save with held notice during active phase: {form_during_active}"
+    );
+    let games_during_active = fetch_part(&app, "games").await;
+    assert!(
+        games_during_active.contains("data-settings-held")
+            && !games_during_active.contains("run-badge")
+            && !games_during_active.contains("data-run-held"),
+        "Games row marks data-settings-held without Autoplay markers during plain Job active phase: {games_during_active}"
+    );
+
+    let game_row = state
+        .game_catalogue
+        .game(game)
+        .expect("the Game reads back")
+        .expect("the Game exists");
+    let changed_settings = GameSettings {
+        presets: PresetSelection {
+            system_id: "system_second".to_string(),
+            ..game_row.settings.presets.clone()
+        },
+        ..game_row.settings.clone()
+    };
+    let refused = post_form(
         &app,
         &format!("/games/{}/settings", game.0),
-        &game_settings_body(
-            &game_row.display_name,
-            &GameSettings {
-                presets: PresetSelection {
-                    system_id: "system_second".to_string(),
-                    ..game_row.settings.presets.clone()
-                },
-                ..game_row.settings.clone()
-            },
-        ),
+        &game_settings_body(&game_row.display_name, &changed_settings),
     )
     .await;
     assert_eq!(
-        changed.status(),
-        StatusCode::OK,
-        "the preset change should save"
+        refused.status(),
+        StatusCode::CONFLICT,
+        "Game settings cannot save while a Job is in its active phase"
+    );
+    assert_still_thinking(&response_body(refused).await);
+
+    let hold_options = model.hold(Role::Options);
+    hold_narrator.release();
+    assert!(
+        hold_options.wait_started(1000),
+        "the Job should finish Narrator, Quantifier, and Trigger and hold at Options"
     );
 
-    hold.release();
-    assert!(wait_settled(&state, 2000).await, "the Job should settle");
+    let form_during_send_free = fetch_body(&app, &settings_uri).await;
+    assert!(
+        !form_during_send_free.contains("disabled"),
+        "Game settings Save renders enabled once Send is released: {form_during_send_free}"
+    );
+    let games_during_send_free = fetch_part(&app, "games").await;
+    assert!(
+        !games_during_send_free.contains("data-settings-held"),
+        "Games row clears data-settings-held once Send is released: {games_during_send_free}"
+    );
 
-    let narrations = texts_of(&state, game, MessageType::Narration);
+    let accepted = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(&game_row.display_name, &changed_settings),
+    )
+    .await;
     assert_eq!(
-        narrations.iter().skip(1).cloned().collect::<Vec<_>>(),
-        vec![MAIN_NARRATION.to_string(), EVENT_NARRATION.to_string()],
-        "the Job narrates its own text and the Trigger's, after the opening Narration"
+        accepted.status(),
+        StatusCode::OK,
+        "Game settings save cleanly once Send is released"
     );
+
+    hold_options.release();
+    assert!(wait_settled(&state, 2000).await, "the Job should settle");
 
     let calls = state
         .game_view_query
@@ -664,18 +729,18 @@ async fn test_the_event_narration_call_uses_the_preset_active_when_it_runs() {
         .find(|call| call.parsed_response.contains(EVENT_NARRATION))
         .unwrap_or_else(|| panic!("the event Narration's call must be recorded: {calls:?}"));
     assert!(
-        sent_system_text(event_call).contains(SECOND_PRESET_TEXT),
-        "the event Narration's call must show the system prompt of the preset the client set, got: {}",
+        !sent_system_text(event_call).contains(SECOND_PRESET_TEXT),
+        "the event Narration's call keeps the preset active before send_free, got: {}",
         sent_system_text(event_call)
     );
-    let main_call = calls
-        .iter()
-        .find(|call| call.parsed_response.contains(MAIN_NARRATION))
-        .unwrap_or_else(|| panic!("the Narration's call must be recorded: {calls:?}"));
-    assert!(
-        !sent_system_text(main_call).contains(SECOND_PRESET_TEXT),
-        "the Narration's call must show the preset that was active when the Job started, got: {}",
-        sent_system_text(main_call)
+    let saved_row = state
+        .game_catalogue
+        .game(game)
+        .expect("the Game reads back")
+        .expect("the Game exists");
+    assert_eq!(
+        saved_row.settings.presets.system_id, "system_second",
+        "the settings save made during send_free landed"
     );
 }
 
@@ -1511,4 +1576,521 @@ async fn active_game_on_an_always_on_world(
             .expect("the Character of the Trigger seeds");
     }
     create_game_from(app, state, storage, active_game_of(state), &world.key).await
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.25
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn test_b1_status_read_never_returns_idle_during_failed_to_busy_transition() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .failed(Role::Narrator)
+            .turn("You look around."),
+    );
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+
+    let failed = post_action(&app, "fail").await;
+    assert!(failed.status().is_success(), "the first Action accepts");
+    assert!(wait_settled(&state, 1000).await, "the failed Job settles");
+    let initial_status = fetch_part(&app, "status-display").await;
+    assert!(
+        initial_status.contains("data-status=\"failed\""),
+        "the status display begins failed: {initial_status}"
+    );
+
+    let hold = model.hold(Role::Narrator);
+    let pause = storage.pause_next(StorageCall::GetGame);
+
+    let status_app = app.clone();
+    let status_task = tokio::spawn(async move { fetch_part(&status_app, "status-display").await });
+    assert!(
+        pause.wait_entered(1000),
+        "GET /screen?parts=status-display should reach storage GetGame"
+    );
+
+    let action_app = app.clone();
+    let action_task = tokio::spawn(async move { post_action(&action_app, "look").await });
+    let _started_early = hold.wait_started(100);
+    pause.release();
+
+    let status_html = status_task.await.expect("status task joins");
+    let action_resp = action_task.await.expect("action task joins");
+    assert!(
+        action_resp.status().is_success(),
+        "the recovery Action should accept"
+    );
+    assert!(
+        hold.wait_started(1000),
+        "the recovery Action should reach the held narrator call"
+    );
+    hold.release();
+    assert!(wait_settled(&state, 2000).await, "the Job settles");
+
+    assert!(
+        !status_html.contains("data-status=\"idle\""),
+        "status-display across Failed -> Busy must never render Idle: {status_html}"
+    );
+    assert!(
+        status_html.contains("data-status=\"failed\"")
+            || status_html.contains("data-status=\"thinking\""),
+        "status-display must show failed or thinking: {status_html}"
+    );
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.26
+#[tokio::test]
+async fn test_failed_second_job_during_tail_surfaces_failure_line_and_keeps_send_beside_stop() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(GAME_A_NARRATION)
+            .options(FRESH_OPTIONS_B)
+            .failed(Role::Narrator),
+    );
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    let game = active_game_on_an_always_on_world(&app, &state, &storage, false).await;
+
+    let hold_first_options = model.hold(Role::Options);
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        hold_first_options.wait_started(1000),
+        "the first Job reaches post-Quantifier Options"
+    );
+
+    let hold_second_narrator = model.hold(Role::Narrator);
+    assert_eq!(
+        post_action(&app, "listen").await.status(),
+        StatusCode::OK,
+        "second Action accepts in send_free"
+    );
+    assert!(
+        hold_second_narrator.wait_started(1000),
+        "the second Job reaches Narrator"
+    );
+    hold_second_narrator.release();
+
+    let failed_shown = crate::test_utils::wait_for_condition_async(
+        std::time::Duration::from_secs(2),
+        std::time::Duration::from_millis(10),
+        || async { matches!(state.game_view_query.status(game), Ok(Status::Failed(_))) },
+    )
+    .await;
+    assert!(
+        failed_shown,
+        "status must surface the failed second Job while first Job's Options stay held"
+    );
+
+    let status_html = fetch_part(&app, "status-display").await;
+    assert!(
+        status_html.contains("data-status=\"failed\""),
+        "status-display shows second Job's failure instead of masking behind tail: {status_html}"
+    );
+    let send_html = fetch_part(&app, "send-control").await;
+    assert!(
+        !send_html.contains("disabled")
+            && send_html.contains(">Send<")
+            && send_html.contains("stop-btn"),
+        "Send stays enabled beside Stop while tail Job remains in flight: {send_html}"
+    );
+    let log_html = fetch_part(&app, "story-log").await;
+    assert!(
+        !log_html.contains("id=\"pending-row\""),
+        "story-log has no pending-row after second Job failed: {log_html}"
+    );
+
+    hold_first_options.release();
+    assert!(wait_for_jobs(&state, 2000).await, "first Job settles");
+    let final_status = fetch_part(&app, "status-display").await;
+    assert!(
+        final_status.contains("data-status=\"failed\""),
+        "failure line stays visible after tail Job finishes: {final_status}"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.80
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+async fn test_b12_save_game_settings_preset_check_does_not_race_with_mode_switch_and_delete() {
+    use chronicler_engine::test_support::TestPromptPreset;
+
+    let model = Arc::new(ScriptedModel::new());
+    let (app, state, storage) = app_with_script(model);
+    let game = active_game_of(&state);
+
+    let novel_sys = PromptPreset {
+        allowed_modes: vec![NarratorMode::Novel],
+        ..TestPromptPreset::system("novel_sys", "Novel System")
+    };
+    let if_sys = PromptPreset {
+        allowed_modes: vec![NarratorMode::InteractiveFiction],
+        ..TestPromptPreset::system("if_sys", "IF System")
+    };
+    let imp_both = PromptPreset {
+        preset_type: PresetType::Impersonate,
+        allowed_modes: vec![NarratorMode::Novel, NarratorMode::InteractiveFiction],
+        ..TestPromptPreset::system("imp_both", "Both Impersonate")
+    };
+    let quant_alt = PromptPreset {
+        preset_type: PresetType::Quantifier,
+        ..TestPromptPreset::system("quant_alt", "Alt Quantifier")
+    };
+    state
+        .prompt_preset_service
+        .save_preset(&novel_sys)
+        .expect("novel_sys saves");
+    state
+        .prompt_preset_service
+        .save_preset(&if_sys)
+        .expect("if_sys saves");
+    state
+        .prompt_preset_service
+        .save_preset(&imp_both)
+        .expect("imp_both saves");
+    state
+        .prompt_preset_service
+        .save_preset(&quant_alt)
+        .expect("quant_alt saves");
+
+    let initial = state
+        .game_catalogue
+        .game(game)
+        .expect("game reads")
+        .expect("game exists");
+    let novel_settings = GameSettings {
+        narrator_mode: NarratorMode::Novel,
+        presets: PresetSelection {
+            system_id: "novel_sys".to_string(),
+            impersonate_id: "imp_both".to_string(),
+            ..initial.settings.presets.clone()
+        },
+        ..initial.settings.clone()
+    };
+    let seed_resp = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(&initial.display_name, &novel_settings),
+    )
+    .await;
+    assert_eq!(seed_resp.status(), StatusCode::OK);
+
+    let pause = storage.pause_next(StorageCall::GetPreset);
+    let app_a = app.clone();
+    let name_a = initial.display_name.clone();
+    let settings_a = GameSettings {
+        presets: PresetSelection {
+            quantifier_id: "quant_alt".to_string(),
+            ..novel_settings.presets.clone()
+        },
+        ..novel_settings.clone()
+    };
+    let task_a = tokio::spawn(async move {
+        post_form(
+            &app_a,
+            &format!("/games/{}/settings", game.0),
+            &game_settings_body(&name_a, &settings_a),
+        )
+        .await
+    });
+    assert!(
+        pause.wait_entered(1000),
+        "first settings write should reach GetPreset"
+    );
+
+    let app_b = app.clone();
+    let state_b = state.clone();
+    let name_b = initial.display_name.clone();
+    let settings_b = GameSettings {
+        narrator_mode: NarratorMode::InteractiveFiction,
+        presets: PresetSelection {
+            system_id: "if_sys".to_string(),
+            impersonate_id: "imp_both".to_string(),
+            ..initial.settings.presets.clone()
+        },
+        ..initial.settings.clone()
+    };
+    let mut task_b = tokio::spawn(async move {
+        let resp = post_form(
+            &app_b,
+            &format!("/games/{}/settings", game.0),
+            &game_settings_body(&name_b, &settings_b),
+        )
+        .await;
+        assert_eq!(
+            resp.status(),
+            StatusCode::OK,
+            "switching to IF mode succeeds"
+        );
+        state_b
+            .prompt_preset_service
+            .delete_preset("novel_sys")
+            .expect("novel_sys is no longer used and deletes cleanly");
+        resp
+    });
+    let early_b = tokio::time::timeout(std::time::Duration::from_millis(200), &mut task_b).await;
+    pause.release();
+
+    let resp_a = task_a.await.expect("task A joins");
+    let early_ok = early_b.is_ok();
+    let resp_b = match early_b {
+        Ok(res) => res.expect("task B joins"),
+        Err(_) => task_b.await.expect("task B joins"),
+    };
+    assert_eq!(resp_b.status(), StatusCode::OK, "task B succeeded");
+    let status_a = resp_a.status();
+    let body_a = response_body(resp_a).await;
+
+    let saved = state
+        .game_catalogue
+        .game(game)
+        .expect("game lookup succeeds")
+        .expect("game exists");
+    let saved_preset = state
+        .prompt_preset_service
+        .get_preset(&saved.settings.presets.system_id)
+        .expect("preset lookup succeeds");
+    assert!(
+        saved_preset.is_some(),
+        "saved system preset {:?} must still exist after concurrent mode switch + delete (early_ok={early_ok}, task A: {status_a} {body_a})",
+        saved.settings.presets.system_id
+    );
+}
+
+// [docs/specs/autoplay.md] SCENARIO: 41.30
+#[tokio::test]
+async fn test_b12_save_game_settings_refuses_autoplay_before_checking_presets() {
+    use chronicler_engine::test_support::TestPromptPreset;
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("Autoplay player.")
+            .turn("Autoplay turn."),
+    );
+    let hold = model.hold(Role::Narrator);
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    let game = active_game_of(&state);
+
+    let novel_sys = PromptPreset {
+        allowed_modes: vec![NarratorMode::Novel],
+        ..TestPromptPreset::system("novel_sys", "Novel System")
+    };
+    state
+        .prompt_preset_service
+        .save_preset(&novel_sys)
+        .expect("novel_sys saves");
+
+    let started = post_form(&app, "/autoplay", "cycles=1").await;
+    assert!(started.status().is_success(), "Autoplay starts");
+    assert!(hold.wait_started(1000), "Autoplay holds at Narrator");
+
+    let row = storage.require_game(game.0).expect("game reads");
+    let resp = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            &row.display_name,
+            &GameSettings {
+                narrator_mode: NarratorMode::InteractiveFiction,
+                presets: PresetSelection {
+                    system_id: "novel_sys".to_string(),
+                    ..row.settings.presets.clone()
+                },
+                ..row.settings.clone()
+            },
+        ),
+    )
+    .await;
+    let status = resp.status();
+    let body = response_body(resp).await;
+    hold.release();
+    assert!(wait_settled(&state, 2000).await, "Autoplay settles");
+
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "held Autoplay must refuse settings save with 409 before preset validation: {body}"
+    );
+    assert_still_thinking(&body);
+}
+
+const LATE_OPTIONS_A: &str =
+    "<suggestion>Stale Option Alpha</suggestion><suggestion>Stale Option Beta</suggestion>";
+const FRESH_OPTIONS_B: &str =
+    "<suggestion>Fresh Option One</suggestion><suggestion>Fresh Option Two</suggestion>";
+
+async fn wait_for_dock_option(state: &AppState, game: GameId, expected: &str) {
+    let found = crate::test_utils::wait_for_condition_async(
+        std::time::Duration::from_secs(2),
+        std::time::Duration::from_millis(10),
+        || async {
+            state
+                .game_view_query
+                .dock(game)
+                .expect("dock reads")
+                .offered
+                .iter()
+                .any(|opt| opt == expected)
+        },
+    )
+    .await;
+    assert!(found, "timed out waiting for dock to show {expected:?}");
+}
+
+// [docs/specs/options.md] SCENARIO: 24.31
+#[tokio::test]
+async fn test_send_accepted_during_options_drops_late_options_behind_newer_narration() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(GAME_A_NARRATION)
+            .options(FRESH_OPTIONS_B)
+            .turn(GAME_B_NARRATION)
+            .options(LATE_OPTIONS_A),
+    );
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    let game = active_game_on_an_always_on_world(&app, &state, &storage, false).await;
+
+    let hold_first_options = model.hold(Role::Options);
+    assert!(
+        post_action(&app, "look").await.status().is_success(),
+        "the first Action accepts"
+    );
+    assert!(
+        hold_first_options.wait_started(1000),
+        "the first Job reaches end-of-Job Options"
+    );
+
+    let hold_second_options = model.hold(Role::Options);
+    let second = post_action(&app, "listen").await;
+    assert_eq!(
+        second.status(),
+        StatusCode::OK,
+        "the second Action is accepted while the first Job's Options run"
+    );
+    assert!(
+        hold_second_options.wait_started(1000),
+        "the second Job saves its Narration and reaches Options"
+    );
+
+    // FIFO script releases `FRESH_OPTIONS_B` to whichever call unlocks first.
+    hold_second_options.release();
+    assert!(
+        hold_second_options.wait_taken(1000),
+        "the second Job takes FRESH_OPTIONS_B"
+    );
+    wait_for_dock_option(&state, game, "Fresh Option One").await;
+
+    hold_first_options.release();
+    assert!(
+        hold_first_options.wait_taken(1000),
+        "the first Job takes LATE_OPTIONS_A"
+    );
+    assert!(wait_for_jobs(&state, 2000).await, "both Jobs settle");
+
+    let dock = state.game_view_query.dock(game).expect("dock reads");
+    assert_eq!(
+        dock.offered,
+        vec![
+            "Fresh Option One".to_string(),
+            "Fresh Option Two".to_string()
+        ],
+        "the tail fence keeps set B and drops late set A: {dock:?}"
+    );
+}
+
+// [docs/specs/options.md] SCENARIO: 24.32
+#[tokio::test]
+async fn test_late_options_failure_behind_newer_narration_leaves_newer_dock_untouched() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(GAME_A_NARRATION)
+            .options(FRESH_OPTIONS_B)
+            .turn(GAME_B_NARRATION)
+            .failed(Role::Options)
+            .failed(Role::Options),
+    );
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    let game = active_game_on_an_always_on_world(&app, &state, &storage, false).await;
+
+    let hold_first_options = model.hold(Role::Options);
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(hold_first_options.wait_started(1000));
+
+    let hold_second_options = model.hold(Role::Options);
+    let second = post_action(&app, "listen").await;
+    assert_eq!(second.status(), StatusCode::OK);
+    assert!(hold_second_options.wait_started(1000));
+
+    hold_second_options.release();
+    assert!(hold_second_options.wait_taken(1000));
+    wait_for_dock_option(&state, game, "Fresh Option One").await;
+
+    hold_first_options.release();
+    assert!(hold_first_options.wait_taken(1000));
+    assert!(wait_for_jobs(&state, 2000).await, "both Jobs settle");
+
+    let dock = state.game_view_query.dock(game).expect("dock reads");
+    assert!(
+        dock.failure.is_none(),
+        "late Options failure must not write over newer Swipe's dock: {dock:?}"
+    );
+    assert_eq!(
+        dock.offered,
+        vec![
+            "Fresh Option One".to_string(),
+            "Fresh Option Two".to_string()
+        ]
+    );
+}
+
+// [docs/specs/options.md] SCENARIO: 24.33
+#[tokio::test]
+async fn test_event_narration_failure_keeps_send_locked_during_options_and_keeps_failure_line() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration(MAIN_NARRATION)
+            .after_narration(analysis_report(&["character_1"], None))
+            .failed(Role::Trigger)
+            .options(FRESH_OPTIONS_B),
+    );
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    let game = active_game_on_an_always_on_world(&app, &state, &storage, true).await;
+
+    let hold_options = model.hold(Role::Options);
+    assert!(
+        post_action(&app, "examine the guard")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        hold_options.wait_started(1000),
+        "Options still runs after Trigger event narration failed"
+    );
+
+    let send_during_options = fetch_part(&app, "send-control").await;
+    assert!(
+        send_during_options.contains("disabled"),
+        "Send stays disabled while failed event Job runs Options: {send_during_options}"
+    );
+    let refused = post_action(&app, "second").await;
+    assert_eq!(
+        refused.status(),
+        StatusCode::CONFLICT,
+        "second Action must be refused while event failure Job runs Options"
+    );
+    assert_still_thinking(&response_body(refused).await);
+
+    hold_options.release();
+    assert!(wait_for_jobs(&state, 2000).await, "Job settles");
+
+    let dock = state.game_view_query.dock(game).expect("dock reads");
+    assert_eq!(
+        dock.offered,
+        vec![
+            "Fresh Option One".to_string(),
+            "Fresh Option Two".to_string()
+        ],
+        "Options still saved for primary Narration: {dock:?}"
+    );
+    let status = fetch_busy_status(&app).await;
+    assert!(
+        status.contains("The event narration failed."),
+        "event failure line must not be dropped: {status}"
+    );
 }
