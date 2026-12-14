@@ -1,29 +1,30 @@
-use std::panic::AssertUnwindSafe;
-use std::time::{Duration, Instant};
-
-use futures_util::future::FutureExt;
+use std::time::Duration;
 
 use super::*;
 
-struct CheckReport {
-    name: String,
-    duration: Duration,
-    passed: bool,
-}
-
-/// Each check gets a fresh `StubServer` carrying the action outcome it asked
-/// for and its own page, so one check's server state cannot reach the next. The
-/// browser launch is paid once per runner instead of once per check.
+/// The page is reset between checks, because the next stub may reuse the port of the last.
+/// A runner dropped without `finish` panics: the failures of its checks would go unreported.
 pub(super) struct StubRunner {
     browser: SharedBrowser,
-    reports: Vec<CheckReport>,
+    shared_page: Option<playwright_rs::Page>,
+    reports: CheckReports,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum PageUse {
+    /// The page that the checks of the runner take turns on.
+    Shared,
+    /// For a check that adds a page-level listener or route: a navigation does not
+    /// remove those.
+    Own,
 }
 
 impl StubRunner {
     pub(super) async fn launch() -> Self {
         Self {
             browser: SharedBrowser::launch().await,
-            reports: Vec::new(),
+            shared_page: None,
+            reports: CheckReports::new("Stub"),
         }
     }
 
@@ -36,24 +37,47 @@ impl StubRunner {
     ) where
         Fut: std::future::Future<Output = ()>,
     {
-        self.run_checked(true, outcome, check).await;
+        self.run_checked(PageUse::Shared, true, outcome, check)
+            .await;
     }
 
-    /// For a check that leaves the page in a state that no fresh render can match
-    /// on purpose, such as an engine that is unreachable. `reason` names that state.
-    pub(super) async fn run_without_convergence<Fut>(
+    /// The check's dialog listener is page-level, and a navigation does not remove it.
+    pub(super) async fn run_accepting_delete_confirmation<Fut>(
         &mut self,
-        _reason: &'static str,
         outcome: StubActionOutcome,
         check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
     ) where
         Fut: std::future::Future<Output = ()>,
     {
-        self.run_checked(false, outcome, check).await;
+        self.run_checked(PageUse::Own, true, outcome, check).await;
+    }
+
+    pub(super) async fn run_accepting_delete_confirmation_without_convergence<Fut>(
+        &mut self,
+        outcome: StubActionOutcome,
+        check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
+    ) where
+        Fut: std::future::Future<Output = ()>,
+    {
+        self.run_checked(PageUse::Own, false, outcome, check).await;
+    }
+
+    /// For a check that deliberately leaves the page in a state no fresh render can
+    /// match, such as an unreachable engine.
+    pub(super) async fn run_without_convergence<Fut>(
+        &mut self,
+        outcome: StubActionOutcome,
+        check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
+    ) where
+        Fut: std::future::Future<Output = ()>,
+    {
+        self.run_checked(PageUse::Shared, false, outcome, check)
+            .await;
     }
 
     async fn run_checked<Fut>(
         &mut self,
+        page_use: PageUse,
         converges: bool,
         outcome: StubActionOutcome,
         check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
@@ -61,67 +85,65 @@ impl StubRunner {
         Fut: std::future::Future<Output = ()>,
     {
         let name = check_name(&check);
-        let start = Instant::now();
-        let stub = StubServer::start(outcome).await;
-        let page = self.browser.open_page(&stub).await;
-
-        let result = AssertUnwindSafe(async {
-            check(page.clone(), stub.lent()).await;
-            if converges {
-                assert_screen_converged(&page).await;
-            }
-        })
-        .catch_unwind()
-        .await;
-        let _ = page.close().await;
-
-        self.reports.push(CheckReport {
-            name,
-            duration: start.elapsed(),
-            passed: result.is_ok(),
-        });
-    }
-
-    /// The browser is closed before the panic so no driver process outlives the
-    /// test.
-    pub(super) async fn finish(self) {
-        let failed: Vec<String> = self
-            .reports
-            .iter()
-            .filter(|report| !report.passed)
-            .map(|report| report.name.clone())
-            .collect();
-        print_summary(&self.reports);
-        self.browser.close().await;
-        if !failed.is_empty() {
-            panic!(
-                "{} stub check(s) failed: {}",
-                failed.len(),
-                failed.join(", ")
-            );
+        let mut stub = None;
+        let mut used_page = None;
+        let Self {
+            browser,
+            shared_page,
+            reports,
+        } = self;
+        let passed = reports
+            .record(name, async {
+                let stub = stub.insert(StubServer::start(outcome).await);
+                let page = page_for(browser, shared_page, page_use, stub).await;
+                let page = used_page.insert(page).clone();
+                check(page.clone(), stub.lent()).await;
+                if converges {
+                    assert_screen_converged(&page).await;
+                }
+            })
+            .await;
+        if let Some(page) = used_page {
+            self.keep_or_close(page, page_use, passed).await;
         }
     }
-}
 
-/// The summary and the failed-check list cannot drift from the `check_*` function
-/// they name.
-fn check_name<Check>(_check: &Check) -> String {
-    let full = std::any::type_name::<Check>();
-    full.rsplit("::").next().unwrap_or(full).to_string()
-}
-
-fn print_summary(reports: &[CheckReport]) {
-    eprintln!("--- Stub checks ({}) ---", reports.len());
-    for report in reports {
-        let status = if report.passed { "OK" } else { "FAIL" };
-        eprintln!(
-            "  {:>7.3}s  [{status}]  {}",
-            report.duration.as_secs_f64(),
-            report.name
-        );
+    async fn keep_or_close(&mut self, page: playwright_rs::Page, page_use: PageUse, passed: bool) {
+        if page_use == PageUse::Shared && passed {
+            match self.browser.reset_page(&page).await {
+                Ok(()) => {
+                    self.shared_page = Some(page);
+                    return;
+                }
+                Err(why) => eprintln!("the shared page is not reusable ({why}); opening a new one"),
+            }
+        }
+        let _ = page.close().await;
     }
-    let total: f64 = reports.iter().map(|r| r.duration.as_secs_f64()).sum();
-    eprintln!("  {total:>7.3}s  total (shared browser)");
+
+    /// Closes the browser before the panic, so no driver process outlives the test.
+    pub(super) async fn finish(self) {
+        self.reports.finish(self.browser.close()).await;
+    }
+}
+
+async fn page_for(
+    browser: &SharedBrowser,
+    shared_page: &mut Option<playwright_rs::Page>,
+    page_use: PageUse,
+    stub: &StubServer,
+) -> playwright_rs::Page {
+    let reusable = match page_use {
+        PageUse::Shared => shared_page.take(),
+        PageUse::Own => None,
+    };
+    match reusable {
+        Some(page) => {
+            browser.show_stub(&page, stub).await;
+            page
+        }
+        None => browser.open_page(stub).await,
+    }
 }
 
 pub(super) async fn eval_string(page: &playwright_rs::Page, script: &str) -> String {
@@ -170,11 +192,9 @@ pub(super) async fn dialog_body_is_empty(page: &playwright_rs::Page) -> bool {
 /// The `close` event comes after the dialog stops being open, and it is the event
 /// that empties the body, so closed means both.
 pub(super) async fn wait_until_dialog_closed(page: &playwright_rs::Page, why: &str) {
-    let closed = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { !dialog_is_open(page).await && dialog_body_is_empty(page).await },
-    )
+    let closed = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        !dialog_is_open(page).await && dialog_body_is_empty(page).await
+    })
     .await;
     assert!(closed, "{why}");
 }
@@ -188,14 +208,10 @@ pub(super) async fn ask_once_without_waiting(page: &playwright_rs::Page) {
     .unwrap();
 }
 
-/// The page asks only when a check makes it ask, and its first load has ended.
 pub(super) async fn start_current(page: &playwright_rs::Page) {
     stop_page_timer(page).await;
 }
 
-/// Keeps each `GET /screen` of the page until `window.__releaseScreen()`, so a
-/// load stays in flight while a check works. `window.__screenHeld.length` counts
-/// the loads that wait.
 pub(super) async fn hold_screen_loads(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         r#"() => {
@@ -221,8 +237,6 @@ pub(super) async fn hold_screen_loads(page: &playwright_rs::Page) {
     .unwrap();
 }
 
-/// Records the `VERB url` of each request that the page sends from now on through
-/// `XMLHttpRequest` to a URL that starts with `prefix`.
 pub(super) async fn record_requests_to(page: &playwright_rs::Page, prefix: &str) {
     page.evaluate::<String, ()>(
         r#"(prefix) => {
@@ -248,15 +262,11 @@ pub(super) async fn recorded_requests(page: &playwright_rs::Page) -> Vec<String>
 }
 
 pub(super) async fn wait_for_held_screen_load(page: &playwright_rs::Page) {
-    let held = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(10),
-        || async {
-            page.evaluate::<(), bool>("() => window.__screenHeld.length > 0", None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    let held = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>("() => window.__screenHeld.length > 0", None)
+            .await
+            .unwrap_or(false)
+    })
     .await;
     assert!(held, "a screen load must be held in the page");
 }
@@ -267,11 +277,6 @@ pub(super) async fn release_screen_loads(page: &playwright_rs::Page) {
         .unwrap();
 }
 
-/// Keeps each request whose URL ends with `suffix` in the page until
-/// `window.releaseHeldRequests()`, so it stays in flight while a check works.
-/// `window.heldRequestsSeen` counts the requests that the page tried to send and the
-/// hold kept; `window.heldRequestsAnswered` counts the held requests whose answer
-/// came back.
 pub(super) async fn hold_requests_ending_with(page: &playwright_rs::Page, suffix: &str) {
     page.evaluate::<String, ()>(
         r#"(suffix) => {
@@ -308,18 +313,14 @@ pub(super) async fn release_held_requests_and_wait_for_answers(page: &playwright
     )
     .await
     .unwrap();
-    let answered = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>(
-                "() => window.heldRequestsAnswered >= window.expectedHeldAnswers",
-                None,
-            )
-            .await
-            .unwrap_or(false)
-        },
-    )
+    let answered = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>(
+            "() => window.heldRequestsAnswered >= window.expectedHeldAnswers",
+            None,
+        )
+        .await
+        .unwrap_or(false)
+    })
     .await;
     assert!(
         answered,
@@ -333,20 +334,19 @@ pub(super) async fn wait_until_focused(
     selector: &str,
     timeout: Duration,
 ) -> bool {
-    wait_for_condition_async(timeout, Duration::from_millis(25), || async {
+    wait_for_condition_async(timeout, POLL_INTERVAL, || async {
         active_element_is(page, selector).await
     })
     .await
 }
 
-/// Focus lands inside `selector` or on the element itself: a load that removes
-/// the focused node and every row near it leaves focus on the part.
+/// A load that removes the focused node and every row near it leaves focus on the part.
 pub(super) async fn wait_until_focus_within(
     page: &playwright_rs::Page,
     selector: &str,
     timeout: Duration,
 ) -> bool {
-    wait_for_condition_async(timeout, Duration::from_millis(25), || async {
+    wait_for_condition_async(timeout, POLL_INTERVAL, || async {
         page.evaluate::<String, bool>(
             r#"(selector) => {
                 const el = document.querySelector(selector);
@@ -373,25 +373,19 @@ pub(super) async fn active_element_is(page: &playwright_rs::Page, selector: &str
 }
 
 /// A delete removes its row when the next load lands, after the click resolves, so
-/// the count the load changes — not the click — says the load has landed.
-/// A query that errors panics rather than counting as zero, so a wait for "none
-/// left" cannot pass on a failed query.
+/// the count shows that the load landed.
 pub(super) async fn wait_for_count(
     page: &playwright_rs::Page,
     selector: &str,
     expected: usize,
 ) -> bool {
-    wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async move {
-            page.query_selector_all(selector)
-                .await
-                .expect("count the elements the selector names")
-                .len()
-                == expected
-        },
-    )
+    wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async move {
+        page.query_selector_all(selector)
+            .await
+            .expect("count the elements the selector names")
+            .len()
+            == expected
+    })
     .await
 }
 
@@ -465,7 +459,6 @@ pub(super) const CANCEL_DIALOG: &str = r#"async () => {
         ? '' : 'the dialog body still holds the form';
 }"#;
 
-/// `shows` is the failure message of the wait.
 pub(super) async fn assert_busy_refusal(page: &playwright_rs::Page, slot: &str, shows: &str) {
     wait_for_error_disclosure(page, slot, shows).await;
     let (_, line, detail) = read_error_disclosure(page, slot).await;
@@ -500,9 +493,8 @@ pub(super) async fn submit_intercepted_command(page: &playwright_rs::Page) {
     wait_until_visible(page, ".text-check-preview", Duration::from_secs(5)).await;
 }
 
-/// Runs `action`, and returns once the htmx swap that it started has settled.
-/// htmx settles a swap 20 ms after it lands, and the page moves focus into a new
-/// editor then, so a check that engages the editor waits for that settle first.
+/// htmx settles a swap 20 ms after it lands and moves focus into a new editor then,
+/// so an editor check waits for that settle.
 macro_rules! after_settle {
     () => {
         r#"const afterSettle = (action) => new Promise((resolve) => {

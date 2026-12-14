@@ -71,11 +71,9 @@ async fn check_at_page_start_the_screen_of_the_game_tab_loads_exactly_once(
 
 async fn wait_for_asks(changes: &StubChangesHandle, expected: usize) {
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(20),
-            || async { changes.asks() >= expected }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            changes.asks() >= expected
+        })
         .await,
         "the page must ask at once, without the timer: {} asks, wanted {expected}",
         changes.asks()
@@ -246,11 +244,9 @@ async fn check_a_network_error_shows_unreachable_and_any_answer_clears_it(
     lifecycle.stop();
     wait_until_port_closed(lifecycle.addr()).await;
     ask_once_without_waiting(&page).await;
-    let shown = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { read_banner(&page).await.0 },
-    )
+    let shown = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        read_banner(&page).await.0
+    })
     .await;
     assert!(shown, "a network error must show the banner");
     let (_, role, text) = read_banner(&page).await;
@@ -282,15 +278,11 @@ async fn check_a_failed_ask_shows_in_the_screen_error_and_a_good_ask_clears_it(
 
     failure.set_asks_and_loads_failing(true);
     ask_once_without_waiting(&page).await;
-    let reported = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            eval_string(&page, SCREEN_ERROR_TEXT)
-                .await
-                .contains("GET /changes answered 500")
-        },
-    )
+    let reported = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        eval_string(&page, SCREEN_ERROR_TEXT)
+            .await
+            .contains("GET /changes answered 500")
+    })
     .await;
     assert!(
         reported,
@@ -315,11 +307,9 @@ const SHORTEN_ASK_TIMEOUT: &str =
     "() => { document.documentElement.dataset.askTimeoutMs = '300'; }";
 
 async fn wait_for_unreachable_banner(page: &playwright_rs::Page, why: &str) {
-    let shown = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { read_banner(page).await.0 },
-    )
+    let shown = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        read_banner(page).await.0
+    })
     .await;
     assert!(shown, "{why}");
 }
@@ -470,11 +460,9 @@ async fn check_a_hidden_page_does_not_ask(page: playwright_rs::Page, stub: StubS
     )
     .await
     .unwrap();
-    let asked = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(20),
-        || async { changes.asks() > asks },
-    )
+    let asked = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        changes.asks() > asks
+    })
     .await;
     assert!(asked, "a visible page asks on its tick");
 }
@@ -719,11 +707,9 @@ async fn check_the_action_input_clears_when_the_screen_shows_the_send_and_only_i
     release_screen_loads(&page).await;
     wait_for_screen_current(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { command_input_value(&page).await.is_empty() }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            command_input_value(&page).await.is_empty()
+        })
         .await,
         "an input that still holds the sent text clears once the screen shows the send"
     );
@@ -733,11 +719,9 @@ const TEST_CONNECTION: &str = "() => document.querySelector('#connection-openrou
 
 async fn wait_for_screen_loads(changes: &StubChangesHandle, expected: usize) {
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(20),
-            || async { changes.loads("/screen") >= expected }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            changes.loads("/screen") >= expected
+        })
         .await,
         "the page must load the screen: {} loads, wanted {expected}",
         changes.loads("/screen")
@@ -835,11 +819,9 @@ async fn check_a_wait_for_a_stamp_of_another_server_ends_only_at_a_load_that_sta
 
 async fn wait_for_screen_error(page: &playwright_rs::Page, naming: &str) {
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { eval_string(page, SCREEN_ERROR_TEXT).await.contains(naming) }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            eval_string(page, SCREEN_ERROR_TEXT).await.contains(naming)
+        })
         .await,
         "#notice must name {naming}, got {:?}",
         eval_string(page, SCREEN_ERROR_TEXT).await
@@ -939,7 +921,7 @@ async fn check_a_screen_failure_that_lasts_keeps_its_open_details_and_its_node(
         assert!(
             wait_for_condition_async(
                 Duration::from_secs(10),
-                Duration::from_millis(25),
+                POLL_INTERVAL,
                 || async {
                     changes.loads("/screen") > loads_before
                         && eval_string(
@@ -983,7 +965,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(outcome, check_a_request_asks_at_once_when_it_ends)
+        .run_accepting_delete_confirmation(outcome, check_a_request_asks_at_once_when_it_ends)
         .await;
     runner
         .run(

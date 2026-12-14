@@ -392,11 +392,9 @@ async fn check_a_load_keeps_the_engaged_state_of_each_part(
     ask_once(&page).await;
     // The load settles a moment after its request ends, and the banner shows then.
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { read_banner(&page).await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            read_banner(&page).await.0
+        },)
         .await,
         "the degraded banner must show before its disclosure is engaged"
     );

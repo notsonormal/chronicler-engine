@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::generation_status::{
-    GenerationFailure, GenerationFailureKind,
+    GenerationFailure, GenerationFailureKind, Record,
 };
 use chronicler_engine::error::EngineError;
 use playwright_rs::Viewport;
@@ -98,11 +98,9 @@ async fn check_degraded_role_raises_status_banner(page: playwright_rs::Page, stu
     failures.set_header_degraded(true);
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async { read_banner(&page).await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            read_banner(&page).await.0
+        },)
         .await,
         "the server-rendered degraded banner should become visible"
     );
@@ -162,11 +160,9 @@ async fn check_failed_screen_load_leaves_the_parts_unchanged_and_shows_the_scree
     ask_once_without_waiting(&page).await;
     let shown = || async { read_error_disclosure(&page, "#notice").await };
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(50),
-            || async { shown().await.0 }
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            shown().await.0
+        })
         .await,
         "a failed screen load should show the screen error"
     );
@@ -341,18 +337,14 @@ async fn check_status_details_popover_survives_a_load(page: playwright_rs::Page,
     ));
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async {
-                page.evaluate::<(), bool>(
-                    "() => !!document.querySelector('#status-display .error-disclosure')",
-                    None,
-                )
-                .await
-                .unwrap_or(false)
-            },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            page.evaluate::<(), bool>(
+                "() => !!document.querySelector('#status-display .error-disclosure')",
+                None,
+            )
+            .await
+            .unwrap_or(false)
+        },)
         .await,
         "the status load should swap in the clamped error disclosure"
     );
@@ -382,7 +374,7 @@ async fn check_status_details_popover_survives_a_load(page: playwright_rs::Page,
     assert!(
                 wait_for_condition_async(
                     Duration::from_secs(3),
-                    Duration::from_millis(50),
+                    POLL_INTERVAL,
                     || async {
                         page.evaluate::<(), bool>(
                             r#"() => {
@@ -409,11 +401,9 @@ async fn check_status_details_popover_survives_a_load(page: playwright_rs::Page,
 
     page.keyboard().press("Escape", None).await.unwrap();
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(3),
-            Duration::from_millis(50),
-            || async { !error_detail_popover_open(&page, "status-error-popover").await },
-        )
+        wait_for_condition_async(Duration::from_secs(3), POLL_INTERVAL, || async {
+            !error_detail_popover_open(&page, "status-error-popover").await
+        },)
         .await,
         "Escape should dismiss the disclosure"
     );
@@ -428,11 +418,9 @@ async fn check_banner_details_popover_survives_a_banner_load(
     failures.set_header_degraded(true);
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async { read_banner(&page).await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            read_banner(&page).await.0
+        },)
         .await,
         "the degraded-role banner should become visible"
     );
@@ -462,7 +450,7 @@ async fn check_banner_details_popover_survives_a_banner_load(
     assert!(
                 wait_for_condition_async(
                     Duration::from_secs(3),
-                    Duration::from_millis(50),
+                    POLL_INTERVAL,
                     || async {
                         page.evaluate::<(), bool>(
                             r#"() => {
@@ -499,11 +487,9 @@ async fn check_dead_engine_shows_only_the_banner_for_a_pending_request(
     submit_command(&page, "look").await;
 
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async { read_banner(&page).await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            read_banner(&page).await.0
+        },)
         .await,
         "a dead engine raises the banner"
     );
@@ -543,11 +529,9 @@ async fn check_a_confirm_with_no_answer_raises_the_banner_and_keeps_the_preview(
         .unwrap();
 
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async { read_banner(&page).await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            read_banner(&page).await.0
+        },)
         .await,
         "a confirm that cannot reach the engine raises the banner"
     );
@@ -578,7 +562,7 @@ async fn check_a_confirm_with_no_answer_raises_the_banner_and_keeps_the_preview(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.40
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.98
 async fn check_a_failed_confirm_reports_in_the_notice_and_keeps_the_preview(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -639,18 +623,14 @@ async fn check_generation_error_clamps_to_one_line_with_popover(
     ));
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async {
-                page.evaluate::<(), bool>(
-                    "() => !!document.querySelector('#status-display .error-disclosure')",
-                    None,
-                )
-                .await
-                .unwrap_or(false)
-            },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            page.evaluate::<(), bool>(
+                "() => !!document.querySelector('#status-display .error-disclosure')",
+                None,
+            )
+            .await
+            .unwrap_or(false)
+        },)
         .await,
         "the status load should swap in the clamped error disclosure"
     );
@@ -855,14 +835,10 @@ async fn check_generation_error_is_drawn_in_the_error_colour_and_reads_without_d
     ));
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async {
-                let state = read_status_state(&page).await;
-                state.text_colour == state.palette_error
-            },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            let state = read_status_state(&page).await;
+            state.text_colour == state.palette_error
+        },)
         .await,
         "a generation error must be drawn in the palette's error colour"
     );
@@ -937,11 +913,9 @@ async fn read_clamped_line(page: &playwright_rs::Page) -> ClampedLine {
 
 async fn wait_for_viewport_width(page: &playwright_rs::Page, width: u32) {
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(50),
-            || async { (read_viewport_width(page).await - f64::from(width)).abs() < 1.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            (read_viewport_width(page).await - f64::from(width)).abs() < 1.0
+        },)
         .await,
         "the viewport should reflow to {width}px before the check measures"
     );
@@ -986,19 +960,28 @@ fn shipped_missing_api_key_payloads() -> Vec<String> {
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.43
-async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, stub: StubServer) {
+async fn check_the_longest_failure_sentence_of_each_kind_reads_in_full(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
     let status = stub.status_handle();
     let missing_api_key_payloads = shipped_missing_api_key_payloads();
     let cases: Vec<(GenerationFailureKind, String)> = GenerationFailureKind::ALL
         .iter()
-        .flat_map(|&kind| match kind {
-            GenerationFailureKind::MissingData => vec![(kind, "the story".to_string())],
-            GenerationFailureKind::MissingApiKey => missing_api_key_payloads
-                .iter()
-                .cloned()
-                .map(|raw| (kind, raw))
-                .collect(),
-            _ => vec![(kind, format!("stub raw failure for {kind:?}"))],
+        .map(|&kind| {
+            let candidates = match kind {
+                GenerationFailureKind::MissingData => Record::ALL
+                    .iter()
+                    .map(|record| record.name().to_string())
+                    .collect(),
+                GenerationFailureKind::MissingApiKey => missing_api_key_payloads.clone(),
+                _ => vec![format!("stub raw failure for {kind:?}")],
+            };
+            let longest = candidates
+                .into_iter()
+                .max_by_key(|raw| kind.line(raw).chars().count())
+                .expect("each kind has at least one sentence");
+            (kind, longest)
         })
         .collect();
     for (width, height) in [(1280u32, 800u32), (1024, 700)] {
@@ -1013,11 +996,9 @@ async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, s
             status.set(StubStatus::Error(*kind, raw.clone()));
             load_screen_now(&page).await;
             assert!(
-                wait_for_condition_async(
-                    Duration::from_secs(10),
-                    Duration::from_millis(50),
-                    || async { read_clamped_line(&page).await.text == sentence },
-                )
+                wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+                    read_clamped_line(&page).await.text == sentence
+                },)
                 .await,
                 "the {kind:?} line should reach the status display at {width}px"
             );
@@ -1205,11 +1186,9 @@ async fn check_dead_engine_keeps_the_typed_command(page: playwright_rs::Page, st
     submit_command(&page, "look around").await;
 
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async { read_banner(&page).await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            read_banner(&page).await.0
+        },)
         .await,
         "a dead engine raises the banner"
     );
@@ -1228,11 +1207,9 @@ async fn check_engine_recovery_clears_the_banner(page: playwright_rs::Page, stub
     submit_command(&page, "look around").await;
 
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async { read_banner(&page).await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            read_banner(&page).await.0
+        },)
         .await,
         "a dead engine raises the banner before the recovery"
     );
@@ -1240,11 +1217,9 @@ async fn check_engine_recovery_clears_the_banner(page: playwright_rs::Page, stub
     lifecycle.restart().await;
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(10),
-            Duration::from_millis(100),
-            || async { !read_banner(&page).await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            !read_banner(&page).await.0
+        },)
         .await,
         "the engine's recovery must clear the banner"
     );
@@ -1300,14 +1275,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .await;
     runner
         .run_without_convergence(
-            "the engine stays stopped",
             StubActionOutcome::Pending,
             check_dead_engine_shows_only_the_banner_for_a_pending_request,
         )
         .await;
     runner
         .run_without_convergence(
-            "the engine stays stopped",
             StubActionOutcome::Pending,
             check_a_confirm_with_no_answer_raises_the_banner_and_keeps_the_preview,
         )
@@ -1333,25 +1306,23 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_every_failure_sentence_reads_in_full,
+            check_the_longest_failure_sentence_of_each_kind_reads_in_full,
         )
         .await;
     runner
         .run_without_convergence(
-            "the panel loads keep failing",
             StubActionOutcome::Pending,
             check_failed_panel_load_reports_in_the_screen_error,
         )
         .await;
     runner
-        .run(
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_failed_row_button_reports_in_the_notice,
         )
         .await;
     runner
         .run_without_convergence(
-            "the engine stays stopped",
             StubActionOutcome::Pending,
             check_dead_engine_keeps_the_typed_command,
         )

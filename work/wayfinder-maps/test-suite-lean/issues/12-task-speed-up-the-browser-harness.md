@@ -26,3 +26,25 @@ Phase timings of `main@deea8b63`: `tmp/scratch-02-measure/` in the main checkout
 
 - `python build.py browser` passes; the resolution comment gives before/after phase totals and the `browser` step wall time, with load averages.
 - `/simple-after-plan` ran before reporting done.
+
+## Answer
+
+Built on branch `test-suite-lean/12-browser-harness` (tip `96421b8d`, 2026-12-14) and merged into `test-suite-lean/integration`, which waits for its merge to `main`.
+
+**Measurement** (before: `main@deea8b63` from `tmp/scratch-02-measure/`, taken under two parallel builds, load not recorded; after: the branch):
+
+| | Before | After |
+|---|---|---|
+| `browser` step wall time | 305.3 s | 112.7 s and 115.7 s standalone (load 1.5 and 4.9); 127.5 s inside the full gate (load 0.3) |
+| Browser tests | 47 (38 tier 3, 9 stub) | 14 (5 full-stack batches, 8 stub batches, 1 job-lifecycle) |
+| Test-seconds | about 860 | 321–326 |
+| Stub tier test-seconds | 467.6 | about 180 |
+| Tier-3 test-seconds | 390.9 | about 143 |
+| Chromium launches | 47 | 14 |
+
+Other worktrees built on the same 3-CPU host during the runs (load rose to 6–9 at times), so the numbers are noisy. Per-phase totals were not measured after the change; the page-open, Chromium-launch and engine-start phases fall once per batch by design.
+
+- **Kept:** one page per stub runner (answer 2), one Chromium per tier-3 batch with an engine per check (answer 3), mock connection seeded before the start (answer 4), 25 ms polls (answer 6), the longest sentence per failure kind for Scenario 16.43 of `docs/specs/browser_dashboard.md` (answer 7), and a drop guard in `CheckReports` for both runners (answer 8). The kept changes were judged on the total time, not one by one.
+- **Changed from the decision:** answer 2 assumed that each stub server has its own port, and so a fresh origin. Ports are reused, so `SharedBrowser::reset_page` resets the viewport, emulated media and mouse, clears both storages and goes to `about:blank` after each passing check. A failed check, or one that adds page listeners or routes, gets its own page.
+- **Reverted:** one in-page wait after `goto` saved about 27 ms per check, but `check_each_request_carries_the_game_the_page_shows` then failed in 2 of 4 runs (cause not found). `stop_page_timer` keeps its wait of one poll interval, which it needs to be correct.
+- **Checks:** the full gate passed on the branch in 226 s (`logs/build_20261214_004820_599059.log` in its worktree: 260 guardrail, 1,023 integration, 14 browser tests). `/simple-after-plan` runs on the integration branch.

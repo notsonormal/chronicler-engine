@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod browser;
+pub mod check_reports;
 pub mod convergence;
 pub mod fake_model;
 pub mod html;
@@ -14,6 +15,8 @@ pub mod wait;
 
 #[allow(unused_imports)]
 pub use browser::*;
+#[allow(unused_imports)]
+pub use check_reports::*;
 #[allow(unused_imports)]
 pub use convergence::*;
 #[allow(unused_imports)]

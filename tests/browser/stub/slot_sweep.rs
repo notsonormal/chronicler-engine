@@ -5,9 +5,6 @@ use super::*;
 
 const WAIT: Duration = Duration::from_secs(5);
 
-/// Each place holds one slot as a direct child, and a slot is a direct child of one of
-/// them, or the report container of the notice. A panel that names its slot in
-/// `data-report-slot` is a place too.
 const SWEEP: &str = r#"() => {
     const places = '#edit-dialog form, #command-form, #autoplay-form, .edit-actions, [data-report-slot]';
     const problems = [];
@@ -81,12 +78,11 @@ async fn open_dialog_through(page: &playwright_rs::Page, index: usize) -> String
         ),
     )
     .await;
-    let opened = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
-        dialog_is_open(page).await
-    })
-    .await;
+    let opened =
+        wait_for_condition_async(WAIT, POLL_INTERVAL, || async { dialog_is_open(page).await })
+            .await;
     assert!(opened, "the opener `{described}` opens the dialog");
-    wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
+    wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         eval_string(
             page,
             "() => String(document.getElementById('edit-dialog-body').childElementCount > 0)",

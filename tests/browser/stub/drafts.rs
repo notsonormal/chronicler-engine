@@ -51,10 +51,9 @@ async fn choose_the_other_connection_and_hold_its_save(page: &playwright_rs::Pag
         .select_option(other, None)
         .await
         .unwrap();
-    let in_flight = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
-        select_state(page).await.1
-    })
-    .await;
+    let in_flight =
+        wait_for_condition_async(WAIT, POLL_INTERVAL, || async { select_state(page).await.1 })
+            .await;
     assert!(
         in_flight,
         "the save is in flight, so the select shows htmx-request"
@@ -67,7 +66,7 @@ async fn wait_for_a_settings_load_after(
     changes: &StubChangesHandle,
     loads_before: usize,
 ) {
-    let loaded = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
+    let loaded = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         changes.loads("settings") > loads_before
             && page
                 .evaluate::<(), bool>(
@@ -131,7 +130,7 @@ async fn check_after_the_save_the_next_load_sets_the_select_to_the_server_value(
 
     release_held_requests_and_wait_for_answers(&page).await;
 
-    let settled = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
+    let settled = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         changes.loads("settings") > loads_before && !select_state(&page).await.1
     })
     .await;
@@ -188,7 +187,7 @@ async fn check_a_load_that_skipped_a_select_in_flight_records_the_stamp_and_the_
 }
 
 async fn wait_for_select_value(page: &playwright_rs::Page, expected: &str) -> String {
-    wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
+    wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         select_state(page).await.0 == expected
     })
     .await;
@@ -216,7 +215,7 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
             .await
             .unwrap();
         wait_until_visible(&page, &format!("#{tab}-tab.active"), WAIT).await;
-        let loaded = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
+        let loaded = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
             page.evaluate::<String, bool>(
                 r#"(tab) => {
                     // A closed part (`hidden`) is not asked for, so it stays empty.

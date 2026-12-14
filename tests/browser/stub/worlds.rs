@@ -163,13 +163,13 @@ async fn check_a_world_posture_save_leaves_the_dialog_open_with_the_draft(
 
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
-        .run(
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_deleting_a_world_keeps_keyboard_focus_in_the_panel,
         )
         .await;
     runner
-        .run(
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_an_invalid_world_delete_reports_in_the_notice_and_keeps_focus,
         )

@@ -143,11 +143,9 @@ async fn check_status_error_shows_in_the_status_display_after_confirm(
     ));
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(8),
-            Duration::from_millis(100),
-            || async { read_error_disclosure(&page, "#status-display").await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+            read_error_disclosure(&page, "#status-display").await.0
+        },)
         .await,
         "the status error should render in the status display after confirming a preview"
     );
@@ -183,11 +181,9 @@ async fn check_status_error_shows_in_the_status_display_after_confirm(
     load_screen_now(&page).await;
     wait_for_status_ready(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(50),
-            || async { !read_error_disclosure(&page, "#status-display").await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            !read_error_disclosure(&page, "#status-display").await.0
+        },)
         .await,
         "returning to Ready must clear the status error"
     );
@@ -203,11 +199,9 @@ async fn check_preview_opens_beside_status_display(page: playwright_rs::Page, st
     submit_intercepted_command_direct(&page).await;
 
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(3),
-            Duration::from_millis(50),
-            || async { active_element_is(&page, "#corrected-textarea").await },
-        )
+        wait_for_condition_async(Duration::from_secs(3), POLL_INTERVAL, || async {
+            active_element_is(&page, "#corrected-textarea").await
+        },)
         .await,
         "focus should land in the correction textarea even mid-generation"
     );
@@ -246,11 +240,9 @@ async fn check_preview_focus_moves_to_correction_and_back(
     submit_intercepted_command(&page).await;
 
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(3),
-            Duration::from_millis(50),
-            || async { active_element_is(&page, "#corrected-textarea").await },
-        )
+        wait_for_condition_async(Duration::from_secs(3), POLL_INTERVAL, || async {
+            active_element_is(&page, "#corrected-textarea").await
+        },)
         .await,
         "focus should land in the correction textarea when the preview opens"
     );
@@ -263,11 +255,9 @@ async fn check_preview_focus_moves_to_correction_and_back(
     wait_until_hidden(&page, ".text-check-preview", Duration::from_secs(5)).await;
 
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(3),
-            Duration::from_millis(50),
-            || async { active_element_is(&page, "#command-form input[name=\"command\"]").await },
-        )
+        wait_for_condition_async(Duration::from_secs(3), POLL_INTERVAL, || async {
+            active_element_is(&page, "#command-form input[name=\"command\"]").await
+        },)
         .await,
         "cancelling the preview should return focus to the command input"
     );
@@ -412,11 +402,9 @@ async fn check_status_load_leaves_generating_and_enter_submits(
     status.set(StubStatus::Step(Step::Narrating));
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(8),
-            Duration::from_millis(100),
-            || async { read_submit_button(&page).await.0 },
-        )
+        wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+            read_submit_button(&page).await.0
+        },)
         .await,
         "the status load's phase should lock Send"
     );
@@ -448,11 +436,9 @@ async fn check_status_load_leaves_generating_and_enter_submits(
     input.focus().await.unwrap();
     input.press("Enter", None).await.unwrap();
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(50),
-            || async { action.count() > before },
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            action.count() > before
+        },)
         .await,
         "a real Enter should submit the command form"
     );
@@ -477,11 +463,9 @@ async fn check_confirmed_preview_consumes_the_command_text(
         .unwrap();
     wait_until_hidden(&page, ".text-check-preview", Duration::from_secs(5)).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { read_command_input(&page).await.is_empty() }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            read_command_input(&page).await.is_empty()
+        })
         .await,
         "Send with edits must consume the command text, once the screen shows the send"
     );
@@ -494,11 +478,9 @@ async fn check_confirmed_preview_consumes_the_command_text(
         .unwrap();
     wait_until_hidden(&page, ".text-check-preview", Duration::from_secs(5)).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { read_command_input(&page).await.is_empty() }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            read_command_input(&page).await.is_empty()
+        })
         .await,
         "Send Original must consume the command text, once the screen shows the send"
     );
@@ -612,11 +594,9 @@ async fn check_the_action_area_shows_its_own_state_until_the_status_display_show
         .unwrap()
     };
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { own_text().await == "Thinking..." },
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            own_text().await == "Thinking..."
+        },)
         .await,
         "an accepted send shows Thinking... in the action area's own element"
     );

@@ -23,7 +23,7 @@ A run ends for one of these reasons:
 
 A failed Options run and a fallback of the Quantifier do not stop it.
 
-The status display of a Game that a run holds answers the status `autoplay` with the label `Autoplay: cycle <cycle>/<budget> <step label>` while a Job runs, and `Autoplay: cycle <cycle>/<budget>` between two Jobs. The cycle is the number of the cycle that is in progress. The step labels are the ones of Scenario 39.1.
+The status display of a Game that a run holds answers the status `autoplay` with the label `Autoplay: cycle <cycle>/<budget> <step label>` while a Job runs, and `Autoplay: cycle <cycle>/<budget>` between two Jobs. The cycle is the number of the cycle that is in progress. The step labels are the ones of Scenario 39.1 of `docs/specs/dashboard.md`.
 
 ## Scenarios
 
@@ -260,7 +260,7 @@ And the Game is idle
 
 #### Scenario 41.18: While a run holds the Game, the story log and the options dock render their story-changing controls disabled
 
-While a plain Job runs, the story log and the Game settings controls render enabled (the server still refuses a story write as busy), and the options dock renders disabled. The write ahead at the end of a plain Job is the exception: the story log renders disabled, as Scenario 46.18 states. While an Autoplay run holds the Game, the story log, the dock and the Game settings controls render disabled. The reason (owner, Q4): a plain Job is short and the player stays in control of it. An Autoplay run is long and writes the story by itself, so the Game is view-only. This rule covers Scenarios 41.18 to 41.22.
+While a plain Job runs, the story log and the Game settings controls render enabled (the server still refuses a story write as busy), and the options dock renders disabled. The write ahead at the end of a plain Job is the exception: the story log renders disabled, as Scenario 46.18 of `docs/specs/story_memory.md` states. While an Autoplay run holds the Game, the story log, the dock and the Game settings controls render disabled. The reason (owner, Q4): a plain Job is short and the player stays in control of it. An Autoplay run is long and writes the story by itself, so the Game is view-only. This rule covers Scenarios 41.18 to 41.22 of `docs/specs/autoplay.md`.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active
@@ -435,7 +435,7 @@ And the status display answers with no failure line
 
 #### Scenario 41.29: A failed Impersonate Job ends the run and stores nothing of its cycle
 
-A failed Continue Job keeps the Impersonate Input of its cycle (Scenario 41.4), and the next run narrates it (Scenario 41.2).
+A failed Continue Job keeps the Impersonate Input of its cycle (Scenario 41.4 of `docs/specs/autoplay.md`), and the next run narrates it (Scenario 41.2 of `docs/specs/autoplay.md`).
 
 ```gherkin
 Given a Game whose narrator call of the Impersonate Job fails

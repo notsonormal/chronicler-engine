@@ -150,7 +150,15 @@ fn words_of(route: &str) -> String {
 
 // [docs/specs/screen.md] SCENARIO: 45.17
 #[tokio::test]
-async fn test_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_route() {
+async fn test_a_refusal_names_what_was_not_done() {
+    assert_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_route().await;
+    assert_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_refuses().await;
+    assert_a_busy_refusal_names_what_was_not_done_on_the_game_settings_save_during_an_autoplay_run(
+    )
+    .await;
+}
+
+async fn assert_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_route() {
     let (app, state, _storage, second) = two_game_app();
     let message = story_of(&state).last().expect("a story").id;
     let stale = second.to_string();
@@ -181,9 +189,7 @@ async fn test_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_ro
     }
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.17
-#[tokio::test]
-async fn test_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_refuses() {
+async fn assert_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_refuses() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
     let hold = model.hold(Role::Narrator);
     let (busy_app, busy_state) = app_with_model(Arc::clone(&model));
@@ -251,9 +257,7 @@ async fn test_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_re
     assert!(wait_settled(&busy_state, 2000).await, "the held Job ends");
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.17
-#[tokio::test]
-async fn test_a_busy_refusal_names_what_was_not_done_on_the_game_settings_save_during_an_autoplay_run()
+async fn assert_a_busy_refusal_names_what_was_not_done_on_the_game_settings_save_during_an_autoplay_run()
  {
     let (run_app, run_state, _storage, _second) = two_game_app();
     let game = active_game_of(&run_state);
@@ -417,8 +421,6 @@ async fn test_a_request_that_names_no_last_message_is_invalid_on_each_route_that
     assert_eq!(story_of(&state).len(), before, "the refusals wrote nothing");
 }
 
-/// One row for each row of the words table: the route as the router writes it, an address
-/// that matches it, and the start of the first line of its failed answer.
 const PINNED_WORDS: &[(&str, &str, &str)] = &[
     ("/action", "/action", "The Action was not sent."),
     ("/action/check", "/action/check", "The Action was not sent."),
@@ -705,6 +707,13 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             uri: "/prompt-presets/seed_ref/activate",
             form: "",
             call: StorageCall::UpdateSettings,
+        },
+        HoldCase {
+            label: "the reset, read",
+            method: Method::POST,
+            uri: "/reset",
+            form: "",
+            call: StorageCall::GetGame,
         },
         HoldCase {
             label: "the Game settings opener",

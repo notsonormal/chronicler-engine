@@ -9,16 +9,12 @@ use super::support::{
 use super::*;
 
 async fn wait_until_page_shows_game(page: &playwright_rs::Page, game: &str) {
-    let shown = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async move {
-            page.evaluate::<(), String>("() => document.documentElement.dataset.game || ''", None)
-                .await
-                .unwrap()
-                == game
-        },
-    )
+    let shown = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async move {
+        page.evaluate::<(), String>("() => document.documentElement.dataset.game || ''", None)
+            .await
+            .unwrap()
+            == game
+    })
     .await;
     assert!(shown, "the page records the Game it shows: {game}");
 }
@@ -36,16 +32,12 @@ async fn check_each_request_carries_the_game_the_page_shows(
     )
     .await
     .unwrap();
-    let sent = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            !stub
-                .changes_handle()
-                .game_headers("/action/check")
-                .is_empty()
-        },
-    )
+    let sent = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        !stub
+            .changes_handle()
+            .game_headers("/action/check")
+            .is_empty()
+    })
     .await;
     assert!(sent, "the command reaches the engine");
     assert_eq!(
@@ -58,16 +50,12 @@ async fn check_each_request_carries_the_game_the_page_shows(
     accept_delete_confirmation(&page).await;
     let delete = "#story-log .log-entry:last-child .delete-btn";
     page.locator(delete).await.click(None).await.unwrap();
-    let sent = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            !stub
-                .changes_handle()
-                .game_headers("/history/delete")
-                .is_empty()
-        },
-    )
+    let sent = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        !stub
+            .changes_handle()
+            .game_headers("/history/delete")
+            .is_empty()
+    })
     .await;
     assert!(sent, "the delete reaches the engine");
     assert_eq!(
@@ -370,11 +358,9 @@ async fn check_a_command_typed_for_a_game_names_that_game_after_a_switch(
         .press("Enter", None)
         .await
         .unwrap();
-    let sent = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { stub.changes_handle().game_headers("/action/check").len() == 2 },
-    )
+    let sent = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        stub.changes_handle().game_headers("/action/check").len() == 2
+    })
     .await;
     assert!(sent, "the second send reaches the stub");
     assert_eq!(
@@ -412,16 +398,12 @@ async fn check_an_option_click_after_a_game_change_names_the_new_game(
     .await
     .unwrap();
 
-    let sent = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            !stub
-                .changes_handle()
-                .game_headers("/action/check")
-                .is_empty()
-        },
-    )
+    let sent = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        !stub
+            .changes_handle()
+            .game_headers("/action/check")
+            .is_empty()
+    })
     .await;
     assert!(sent, "the Option reaches the stub");
     assert_eq!(
@@ -459,16 +441,12 @@ async fn check_an_option_edited_after_a_game_change_names_the_new_game(
         .await
         .unwrap();
 
-    let sent = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            !stub
-                .changes_handle()
-                .game_headers("/action/check")
-                .is_empty()
-        },
-    )
+    let sent = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        !stub
+            .changes_handle()
+            .game_headers("/action/check")
+            .is_empty()
+    })
     .await;
     assert!(sent, "the edited Option reaches the stub");
     assert_eq!(
@@ -549,7 +527,7 @@ async fn check_an_edit_opened_for_a_game_saves_to_that_game_after_a_switch(
 
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
-        .run(
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_each_request_carries_the_game_the_page_shows,
         )
@@ -591,7 +569,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(
+        .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_a_reset_for_a_game_that_is_no_longer_active_reports_in_the_notice,
         )
