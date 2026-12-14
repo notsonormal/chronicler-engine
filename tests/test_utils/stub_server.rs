@@ -47,7 +47,7 @@ use chronicler_engine::application::generation::gate::{
     AutoplayProgress, Busy, JobProgress, PendingRow,
 };
 use chronicler_engine::application::games::view_query::RoleHealth;
-use chronicler_engine::domain::model::agent::{Kind, Role};
+use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use chronicler_engine::domain::model::message::Maker;
@@ -1614,15 +1614,12 @@ fn dispatched(state: &StubState) -> Response<Body> {
 }
 
 fn dispatched_action(state: &StubState, command: &str) -> Response<Body> {
-    let (kind, text) = if command.starts_with("/impersonate") {
-        (Kind::Impersonate, None)
-    } else if command.trim().is_empty() || command.starts_with('/') {
-        (Kind::Narration, None)
+    let status = if command.trim().is_empty() || command.starts_with('/') {
+        StubStatus::Step(Step::Narrating)
     } else {
-        (Kind::Narration, Some(command.to_string()))
+        StubStatus::Pending(PendingRow::new(command))
     };
-    *state.status.lock().expect("stub status lock poisoned") =
-        StubStatus::Pending(PendingRow { kind, text });
+    *state.status.lock().expect("stub status lock poisoned") = status;
     state.bump();
     (StatusCode::OK, "").into_response()
 }

@@ -268,20 +268,20 @@ Then the story log holds the Messages of run B's budget
 And the Game is idle
 ```
 
-#### Scenario 41.18: While a run holds the Game, the story log and the options dock render their story-changing controls disabled
+#### Scenario 41.18: While a Job or a run holds the Game, the story log and the options dock render their story-changing controls disabled
 
-Before Send frees (including Draft, `/options`, and `/impersonate` write ahead), story-log controls render enabled while the options dock and Game settings Save render disabled. Once a Narration Job frees Send for post-Quantifier Options or write ahead, the dock and Game settings Save render enabled. Story-log controls then render disabled (Scenario 46.18 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself (owner, Q4), so the story log, the dock, and Game settings Save render disabled. Scenarios 41.18 to 41.22 of `docs/specs/autoplay.md` test this rule.
+While any Job or Autoplay run holds the Game, the story log renders its story-changing controls disabled, and the server refuses story writes while busy. Before Send frees (including Draft Jobs, `/options`, and `/impersonate`), the options dock and Game settings Save also render disabled. Once a Narration Job frees Send for post-Quantifier Options or write ahead, the options dock and Game settings Save render enabled. Story-log controls still stay disabled (Scenario 46.18 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself (owner, Q4), so the story log, the options dock, and Game settings Save render disabled. Scenarios 41.18 to 41.22 of `docs/specs/autoplay.md` test this rule.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active
 And an offered set of options in the dock
 When the client GET /screen?parts=story-log and GET /screen?parts=options-dock
-Then no Edit, Delete, Previous swipe or Retry control carries the `disabled` attribute
+Then no Edit, Delete, Previous swipe, Retry or Rewrite control carries the `disabled` attribute
 And no option button carries the `disabled` attribute
 
 Given a run that holds the Game before its first Job
 When the client GET /screen?parts=story-log and GET /screen?parts=options-dock
-Then every Edit, Delete, Previous swipe and Retry control carries the `disabled` attribute
+Then every Edit, Delete, Previous swipe, Retry and Rewrite control carries the `disabled` attribute
 And every option button carries the `disabled` attribute
 And the entries and their text are as before
 
@@ -291,7 +291,7 @@ Then none of those controls carries the `disabled` attribute
 
 Given a plain Job at its narrator call
 When the client GET /screen?parts=story-log
-Then no Edit or Delete control carries the `disabled` attribute
+Then every Edit, Delete, Previous swipe, Retry and Rewrite control carries the `disabled` attribute
 ```
 
 #### Scenario 41.19: The Games fragment marks a Game that a run holds

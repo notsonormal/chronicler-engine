@@ -64,17 +64,17 @@ The screen table below lists the parts of the Game tab. The action area holds th
 
 The action area is in one of five states, chosen in this order: **Checking**, **Autoplay**, **Generating**, **Preview**, and **Idle**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and the server-rendered Send `disabled` state and writes nothing into the status display.
 
-The send control renders `Generating…` disabled while an active single Job holds the Game, and `Send` when idle or Send has freed. Stop renders beside it while any single Job holds the Game. Once the Quantifier and any fired event finish cleanly, Send and the Options dock open while tail work finishes, and story-log controls stay disabled.
+The send control renders `Generating…` disabled while an active single Job holds the Game, and `Send` when idle or Send has freed. Stop renders beside it while any single Job holds the Game. During a single Job the Action input stays usable, and the story-changing controls of the story log stay disabled. Before Send frees (including Draft Jobs), the options dock controls render disabled. Once the Quantifier and any fired event finish cleanly, Send and the options dock open while tail work finishes.
 
 The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state, and Stop shows in place of the Action input, Send and the Autoplay form.
 
 While an Autoplay run holds the Game, the Game is view-only and the Games list marks it. Game settings Save stays disabled during Autoplay runs, Draft Jobs, and single Jobs before Send frees. Reading, scrolling and the Game switch stay open.
 
-While a running Job has not saved its text, the pending row `#pending-row` shows after the newest story-log entry. The server renders it from the busy state, and the saved Messages replace it whole.
+While a running Job has not saved its typed Action, that Input shows at the end of the story log as a pending Input row. The server renders it from the busy state, and the saved Messages replace it whole.
 
 The Rewrite panel `#rewrite-panel` takes the place of the visual sidebar. The shell holds the panel frame: the close control, the refusal slot `.rewrite-refusal` and the request form. The `rewrite-panel` part renders the current text and the Rewrite chat while the panel is open.
 
-During a story memory write, the status display names its step. The story memory line shows under the newest story-log entry, after the pending row.
+During a story memory write, the status display names its step. The story memory line shows under the newest story-log entry, after any pending Input row.
 
 ## The Screen
 

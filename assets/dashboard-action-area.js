@@ -43,7 +43,7 @@ const unsavedActions = new Map();
 function lastStoryEntryId() {
   const log = document.getElementById("story-log");
   if (!log) return null;
-  const entries = log.querySelectorAll(".log-entry");
+  const entries = log.querySelectorAll(".log-entry[data-id]");
   return entries.length === 0 ? null : entries[entries.length - 1].dataset.id;
 }
 
@@ -82,7 +82,10 @@ function giveBackAnUnsavedAction() {
   const action = unsavedActions.get(game);
   if (!action || action.stopInFlight) return;
   if (actionAreaState.pending > 0 || statusIsGenerating() || statusIsAutoplay()) return;
-  if (!document.getElementById("story-log") || document.getElementById("pending-row")) {
+  if (
+    !document.getElementById("story-log") ||
+    document.querySelector("#story-log .log-entry[data-pending]")
+  ) {
     return;
   }
   unsavedActions.delete(game);
@@ -224,7 +227,7 @@ let announcedEntryIds = null;
 function announceNewNarration() {
   const log = document.getElementById("story-log");
   if (!log) return;
-  const entries = Array.from(log.querySelectorAll(".log-entry"));
+  const entries = Array.from(log.querySelectorAll(".log-entry[data-id]"));
   const ids = entries.map((entry) => entry.dataset.id);
   if (announcedEntryIds === null) {
     announcedEntryIds = new Set(ids);

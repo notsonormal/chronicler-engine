@@ -1692,8 +1692,8 @@ async fn test_failed_second_job_during_tail_surfaces_failure_line_and_keeps_send
     );
     let log_html = fetch_part(&app, "story-log").await;
     assert!(
-        !log_html.contains("id=\"pending-row\""),
-        "story-log has no pending-row after second Job failed: {log_html}"
+        !log_html.contains("data-pending"),
+        "story-log has no pending row after second Job failed: {log_html}"
     );
 
     hold_first_options.release();

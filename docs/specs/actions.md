@@ -166,7 +166,7 @@ And the story log shows no room on the Action's Narration message
 Given a Game whose Persona is "Julian" with a non-empty background
 And a narrator call held at the model
 When the client POST /action with command="{{user}} checks {{persona_background}}."
-Then GET /screen?parts=story-log renders the Pending row #pending-row with "Julian checks {{persona_background}}."
+Then GET /screen?parts=story-log renders a pending .log-entry.input row with "Julian checks {{persona_background}}."
 When the narrator call answers and the Game is no longer busy
 Then the saved typed Input's text is "Julian checks {{persona_background}}."
 And the narrator prompt's history holds "Julian checks {{persona_background}}."

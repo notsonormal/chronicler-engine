@@ -19,7 +19,7 @@ The owner has approved a design for optional game rules: facts, Triggers that as
   - The Quantifier runs at reasoning "low" since `7e3de527` (2026-12-11).
   - Jev, a decision model on OpenCode Go, answers typed questions in a median of 0.24 s. Its request shape, its endpoint and three traps (user agent, session header, cost field) are in [jev.md](../prompt-evals/assets/jev.md).
   - Stored Narrations to test questions on: the prompt-evals evidence under `~/.local/share/chronicler-evidence/prompt-evals/` (`ticket-01/`, `ticket-12/`).
-- **Related work on other maps.** [Prompt evals](../prompt-evals/map.md) owns the Jev Quantifier (its tickets 04 and 12) and the judges. [Long-term memory and state](../../_closed/long-term-memory-and-state/map.md) owns the memory entries. Its rule that a new kind of state needs a trial fault first applies to that map only (owner, 2026-12-12).
+- **Related work on other maps.** [Jev in the Quantifier](../jev-quantifier/map.md) owns the Jev Quantifier and the Connection for decision models (2026-12-14); [Prompt evals](../prompt-evals/map.md) owns the judges. [Long-term memory and state](../../_closed/long-term-memory-and-state/map.md) owns the memory entries. Its rule that a new kind of state needs a trial fault first applies to that map only (owner, 2026-12-12).
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at a recorded commit, or a measurement. Model calls go through scripts in the map's evidence folder `~/.local/share/chronicler-evidence/game-rules/`. Packs go to `assets/`.
 - **Skills.** `grilling` and `domain-modeling` for the HITL tickets. New words go into `CONTEXT.md` only when a design ticket settles them.
 
@@ -29,7 +29,7 @@ The owner has approved a design for optional game rules: facts, Triggers that as
 
 ## Not yet specified
 
-- **The Connection for decision models** (building block 1). It is shared with the Jev Quantifier on the prompt-evals map. Who designs it, and when, depends on ticket 01 and on that map.
+- **The Connection for decision models** (building block 1). [Jev in the Quantifier](../jev-quantifier/map.md) designs and builds it (owner, 2026-12-14); this map uses it for its rules.
 - **One format for "when" and "then"** (building block 5): Trigger requirements, endings, meters and locked Rooms over named facts and questions. It waits for the trials, which show which conditions authors need.
 - **A setup chosen at Game start**, for example the engine picks the culprit, and how the rules and the narrator use a hidden fact.
 - **What happens when a check is wrong.** About 4 % of Jev's answers change when the same question is asked again, and errors add up over a long Game. The repair path (Retry, a state panel with a hand edit, a second model's vote) waits for the error rates of the trials.
