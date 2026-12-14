@@ -6,6 +6,10 @@ use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use chronicler_engine::adapters::driven::storage::db::DbPool;
+use chronicler_engine::adapters::driven::storage::Storage;
+use chronicler_engine::domain::model::llm_backend::LlmBackendType;
+use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
 use serde::{Deserialize, Serialize};
 
 use super::html::part_of_screen;
@@ -225,14 +229,28 @@ pub fn start_server_with_env(
     (child, stdout_buf, stderr_buf)
 }
 
-/// Goes through the real settings endpoints, not the SQLite file: the engine holds that
-/// file for its lifetime and `DbPool::new` replays migrations on open, so a second
-/// process writing it would collide. Run after `wait_for_server`.
-pub async fn inject_mock_connections(port: u16) {
-    let id = add_connection(port, "test-mock", "mock", "mock-model", "").await;
-    for role in ["set-narrator", "set-quantifier"] {
-        set_connection_role(port, role, &id).await;
-    }
+/// Writes the Settings row of a new database before its engine starts: the Settings of
+/// `data/settings.json` plus a mock Connection that holds the narrator and quantifier
+/// roles. The engine seeds that file only when no Settings row exists, so it keeps this
+/// row. Never write the file of a running engine: it holds the file for its lifetime,
+/// and `DbPool::new` replays migrations on open, so a second process writing it would
+/// collide.
+fn seed_mock_connections(database: &std::path::Path) {
+    let seed_text = fs::read_to_string("data/settings.json")
+        .unwrap_or_else(|e| panic!("read data/settings.json to seed the mock Connection: {e}"));
+    let mut settings: AppSettings = serde_json::from_str(&seed_text)
+        .unwrap_or_else(|e| panic!("parse data/settings.json to seed the mock Connection: {e}"));
+    let mut mock = LlmConnection::new("conn-test-mock", "test-mock", LlmBackendType::Mock);
+    mock.model = "mock-model".into();
+    settings.narration_connection_id = mock.id.clone();
+    settings.quantifier_connection_id = mock.id.clone();
+    settings.connections.push(mock);
+
+    let path = database.to_str().expect("the test database path is UTF-8");
+    let pool = DbPool::new(path).expect("open the new test database to seed the mock Connection");
+    Storage::new_sqlite(pool)
+        .save_settings(&settings)
+        .expect("seed the mock Connection");
 }
 
 /// A model that takes a request and never answers, so a Job sits at its model call
@@ -248,7 +266,7 @@ impl Drop for SilentModel {
     }
 }
 
-/// Run after `inject_mock_connections`.
+/// Run after the engine started with the mock Connection.
 pub async fn inject_silent_narrator(port: u16) -> SilentModel {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
         .await
@@ -503,6 +521,9 @@ impl TestServer {
             kill_existing_server(port);
         }
         let db_dir = tempfile::tempdir().expect("temp folder for the test server database");
+        if use_mock {
+            seed_mock_connections(&db_dir.path().join(format!("chronicler_{port}.db")));
+        }
         let (mut child, stdout_buf, stderr_buf) =
             start_server_with_env(port, world, persona, db_dir.path());
         let log_buffers = ServerLogBuffers {
@@ -532,10 +553,6 @@ impl TestServer {
             panic!("Server failed to start on port {port}");
         }
         SERVER_MANAGED.store(true, Ordering::SeqCst);
-
-        if use_mock {
-            inject_mock_connections(port).await;
-        }
 
         TestServer {
             child,
