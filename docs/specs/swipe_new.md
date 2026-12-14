@@ -270,8 +270,6 @@ Then the generation status is an error whose text is "The event narration failed
 And the player is in "room2" (the state that the retry's analysis saved)
 ```
 
-### Concurrency
-
 ### Three-way retry
 
 #### Scenario 22.1: Re-impersonate retry runs the analysis over a new Input swipe
@@ -397,8 +395,6 @@ through HTTP. Drift indicates a regression even if all scenarios pass.
 - **I.7** A request whose start state is missing is a data-integrity
   violation: 500 and the failure line "The data for this request is
   missing: …", not a user error (400).
-- **I.8** Retry rejects concurrent generation the same way `POST /action`
-  does: 409 with the `"Still thinking..."` line, no generation started.
 - **I.9** A failed retry that appended no Swipe leaves the room, the
   encounters and the fired triggers as the click found them. A failed retry
   that appended a Swipe keeps the state that its analysis saved.

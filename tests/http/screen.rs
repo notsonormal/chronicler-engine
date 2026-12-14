@@ -18,9 +18,10 @@ use crate::support::app_wiring::{app_with_model, two_game_app};
 use crate::support::http_assertions::assert_still_thinking;
 use crate::support::http_fixtures::{game_settings_body, rename_body, story_of};
 use crate::support::http_requests::{
-    get_with_headers, post_action, post_form, post_form_with_headers, response_body, wait_for_jobs,
-    wait_settled,
+    post_action, post_form, post_form_with_headers, response_body, wait_for_jobs, wait_settled,
+    get_with_headers,
 };
+use crate::support::router_routes::router_routes_of_method;
 
 pub(crate) const GAME_HEADER: &str = "x-chronicler-game";
 const REVISION_HEADER: &str = "x-revision";
@@ -64,21 +65,6 @@ fn revision_header_of(response: &axum::response::Response<Body>, label: &str) ->
         .parse::<u64>()
         .unwrap_or_else(|_| panic!("{label}: the revision is a whole number: {stamp:?}"));
     stamp
-}
-
-fn post_routes_of_router() -> BTreeSet<String> {
-    let source = include_str!("../../src/adapters/driving/http/builders/router.rs");
-    source
-        .split(".route(")
-        .skip(1)
-        .filter_map(|call| {
-            let mut parts = call.splitn(3, '"');
-            parts.next()?;
-            let path = parts.next()?;
-            let rest = parts.next()?.trim_start_matches(',').trim_start();
-            rest.starts_with("post(").then(|| path.to_string())
-        })
-        .collect()
 }
 
 fn game_bound_routes_of_router() -> BTreeSet<&'static str> {
@@ -283,7 +269,7 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
     hold.release();
     assert!(wait_settled(&busy_state, 2000).await, "the held Job ends");
 
-    let every_post_route = post_routes_of_router();
+    let every_post_route = router_routes_of_method("post(");
     assert!(
         every_post_route.len() > 30,
         "the router scan finds the POST routes: {every_post_route:?}"
@@ -394,7 +380,7 @@ pub(crate) fn assert_busy_routes_match_router() {
     }
     assert_eq!(
         classified,
-        post_routes_of_router(),
+        router_routes_of_method("post("),
         "every POST route in the router must be classified as Job-busy, Autoplay-only-busy, or non-busy"
     );
 }

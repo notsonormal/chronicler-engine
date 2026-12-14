@@ -14,7 +14,7 @@ The gate lets one holder at a time write the records of a Game. A holder is a Jo
 ## When to use it
 
 - A change touches a function that `coverage.toml` lists, or adds a function that reads or writes the busy state of a Game (`BusyRegistry`, `Holder`, `JobEntry`).
-- A change alters a gate scenario in `docs/specs/` (`dashboard.md` 39.x, `autoplay.md` 41.x, `actions.md` 3.x, `reset.md` 7.3, `games.md` 18.4 and 19.x, `options.md` 24.5, `story_memory.md` 46.5, 46.18, 46.22, 46.24 and 46.32, `swipe_switch.md` 36.7, `rewrite.md` 47.32, 47.42 and 47.43).
+- A change alters a gate scenario in `docs/specs/` (`dashboard.md` 39.x, `autoplay.md` 41.x, `actions.md` 3.x, `reset.md` 7.3, `games.md` 18.4 and 19.x, `options.md` 24.5, `story_memory.md` 46.5, 46.18, 46.22, 46.24 and 46.32, `swipe_switch.md` 36.7, `screen.md` 45.3, `rewrite.md` 47.42 and 47.43).
 - The end of a `build.py` run shows `WARNING verify-gate: the TLA+ model may not match the code`. It names each listed function that differs from its hash in `coverage.toml`, has no hash, or is missing. The warning reads the files on disk, so uncommitted work counts. `python scripts/verify_coverage.py check` prints it alone. The agent that changed a listed function runs this skill, or `/maintain-formal-verification-skill`, before it ends its task. *A change the model does not describe* gives a shorter path.
 - The end of a `build.py` run shows `WARNING verify-gate: N of M diagrams are older than their inputs`, or `the skill has no generated diagram`. Run `check.py`: it checks every config, then writes the diagrams (*The diagrams*). The warning `diagrams.toml cannot be read` names the error in the manifest: fix the manifest first.
 
@@ -126,7 +126,7 @@ Every write of a Job goes through `Own(j)`, the job id check of `JobWriter::hold
 | Rule | Spec sentence | Mutant that breaks it |
 |---|---|---|
 | `OneJob` | actions.md 3.5: "one Action is accepted and the other is refused with 409" | `accept-without-busy-check` |
-| `BusyRefusesStory` | screen.md 45.17: "Then each response status is 409"; rewrite.md 47.32: "Then each response is 409 ... And the chat is as it was" | `edit-without-busy-check`, `swipe-switch-without-busy-check`, `show-draft-without-busy-check` |
+| `BusyRefusesStory` | screen.md 45.3 and 45.17: "Then each response status is 409"; rewrite.md I.5: "A refused request adds nothing to the Rewrite chat and starts no Job." | `edit-without-busy-check`, `swipe-switch-without-busy-check`, `show-draft-without-busy-check` |
 | `StopLeavesIdle` | dashboard.md 39.4: "Then the stop answers "reset" And the Game is idle". dashboard.md 39.17: "And the status display answers Ready". options.md 24.5: "Then the dock renders set A". | `stop-keeps-the-run`, `idle-stop-keeps-failure-line` |
 | `StopNoFailureLine` | dashboard.md 39.4: "And the status display answers with no failure line" | `stop-keeps-failure-line` |
 | `StopClearsOptionsFailure` | options.md 24.5: "When the client POST /status/reset-busy Then the dock renders set A" | `stop-keeps-options-failure` |

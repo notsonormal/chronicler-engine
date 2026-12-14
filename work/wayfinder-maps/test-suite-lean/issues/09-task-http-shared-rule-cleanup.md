@@ -71,7 +71,7 @@ Built on branch `test-suite-lean/09-http-shared-rule-cleanup` (left ready for sl
 ### Split and trimmed scenarios
 
 - `docs/specs/worlds.md` `25.5`: split into `25.5` (valid posture patch `200`), `25.26` (invalid value `400` and unchanged World), and `25.27` (unknown World key `400`); dropped 500 branch (covered by `Scenario 45.22` in `docs/specs/screen.md`).
-- `docs/specs/autoplay.md` `41.9`: split into `41.9` (`cycles` `400` checks) and `41.31` (`cycles=100` starts a run; skipped `41.30` used by `turn-flow`).
+- `docs/specs/autoplay.md` `41.9`: split into `41.9` (`cycles` `400` checks) and `41.31` (`cycles=100` starts a run; skipped `41.30` because `turn-flow/integration` declares that number).
 - `docs/specs/prompt_presets.md` `21.25`: split into `21.25` (Interactive Fiction-only activation with `?mode=interactive_fiction` `200`) and `21.49` (activation without mode `400`).
 - `docs/specs/settings.md` `20.47`: trimmed to deleting the last Connection (`400`); missing-target and 500 fault checks moved into `45.18`/`45.19`/`45.22` (`docs/specs/screen.md`).
 

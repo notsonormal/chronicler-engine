@@ -1552,6 +1552,7 @@ async fn check_a_long_sentence_without_details_reads_in_full(page: Page, _stub: 
         page.set_viewport_size(Viewport { width, height: 800 })
             .await
             .unwrap();
+        wait_for_viewport_width(&page, width).await;
         for place in [
             r#"#edit-dialog .connection-form [data-error-slot="connection-form"]"#,
             NOTICE,

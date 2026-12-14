@@ -48,7 +48,7 @@ And the X-Revision of the answer equals the `server:revision` that GET /changes 
 
 ```gherkin
 Given a Game whose opening holds no scene text
-When the client sends each write route (other than /autoplay and /games/:id/settings) while idle with a body that fails a later check (/options on /action and /action/check, an unknown Message on /swipe/new, /history/:id and /history/delete, an out-of-range index on /message/:id/swipe/:index, empty/missing request or Draft on /rewrite routes, opening Message on /retrigger)
+When the client sends each write route (other than /autoplay and /games/:id/settings) while idle with a body that fails a later check (/options on /action and /action/check, an unknown Message on /swipe/new, /history/:id and /history/delete, an out-of-range index on /message/:id/swipe/:index, an empty request on /rewrite, no request in the chat on /rewrite/new-draft, an unknown Draft on /rewrite/show and /rewrite/use, and the opening Message on /retrigger)
 Then each request fails with no wait line
 
 Given a Game whose Job is running, held inside its narrator call
@@ -151,7 +151,7 @@ And the response carries no HX-Reswap
 And the body names the failure and holds no template
 When the client GET /screen?parts=header
 Then the response status is 200
-When the client requests each failing panel load (visual-sidebar, settings, prompt-presets, worlds and games) with the record it needs broken or failing
+When the client requests each panel load (visual-sidebar, settings, prompt-presets, worlds, and games) while its read fails or the record that it reads is broken
 Then each response status is 500
 And each response carries no HX-Reswap
 And each body is an error fragment naming the failure and rendering no panel markup
@@ -203,7 +203,7 @@ These properties hold across every `POST` route and are observable through HTTP.
 Drift indicates a regression even if all scenarios pass.
 
 - **I.1** The answer carries `X-Revision: <server>:<revision>`. `<server>` and `<revision>` are the `server` and the `revision` of `GET /changes` (`docs/specs/changes.md`), read after the handler has ended. A success, a refusal and a failure all carry it. A request that wrote nothing carries the current stamp.
-- **I.2** When a Job holds a Game, every story-write `POST` route (`/action`, `/action/check`, `/autoplay`, `/swipe/new`, `/retrigger`, `/history/:id`, `/history/delete`, `/message/:id/swipe/:index`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`) answers `409`. When an Autoplay run holds a Game, those routes and `POST /games/:id/settings` answer `409`. All other `POST` routes do not check busy. Once the form parses, the busy refusal runs before the handler's own checks, with three exceptions. `POST /action/check` runs Text Check first on non-slash input and returns a `200` preview when Text Check finds an issue. `POST /autoplay` validates the cycle count before checking busy (Scenario 41.9, `docs/specs/autoplay.md`). `POST /games/:id/settings` parses settings, validates the Display name, checks that the Game exists, and validates presets before the Autoplay busy check. Line 1 of the body is "The Game is busy, so <the words of the route>." and line 2 is "Still thinking...". The refusal writes nothing and holds no status markup.
+- **I.2** When a Job holds a Game, every story-write `POST` route (`/action`, `/action/check`, `/autoplay`, `/swipe/new`, `/retrigger`, `/history/:id`, `/history/delete`, `/message/:id/swipe/:index`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`) answers `409`. When an Autoplay run holds a Game, those routes and `POST /games/:id/settings` answer `409`. All other `POST` routes do not check busy. Once the form parses, the busy refusal runs before the handler's own checks, with four exceptions. `POST /action/check` runs Text Check first when the command is not an engine command (`/guide`, `/impersonate`, or `/options`) and returns a `200` preview when Text Check finds an issue. `POST /swipe/new`, `POST /retrigger`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, and `POST /rewrite/use` check that the form names `message` (and `draft` on `/rewrite/show` and `/rewrite/use`) before checking busy. `POST /autoplay` validates the cycle count before checking busy (Scenario 41.9, `docs/specs/autoplay.md`). `POST /games/:id/settings` parses settings, validates the Display name, checks that the Game exists, and validates presets before the Autoplay busy check. Line 1 of the body is "The Game is busy, so <the words of the route>." and line 2 is "Still thinking...". The refusal writes nothing and holds no status markup.
 - **I.7** A `POST` is refused with `403` before any other check when its `Origin` header is not `http://` or `https://` followed by its `Host` header. It is also refused when `Sec-Fetch-Site` is not `same-origin` or `none`. A request with neither header passes. The refusal reads and writes nothing.
 
 These properties hold across every Game-bound route (the endpoints above) and are observable through HTTP.
@@ -212,7 +212,7 @@ These properties hold across every Game-bound route (the endpoints above) and ar
 - **I.4** A request whose `X-Chronicler-Game` header does not name the active Game is refused with `409`. The first line of the body is "The active Game changed, so <the words of the route>." and the second line is "The request named a Game that is no longer active.". The refusal writes nothing, and it comes before the handler runs.
 - **I.5** A `GET` route does not read the `X-Chronicler-Game` header, except `GET /debug/is_busy`, which is Game-bound.
 - **I.6** A request acts on the Game that was active when it arrived. This also holds when a switch or a create on another request changes the active Game before its handler runs. So a request that passes the check of I.4 acts on the Game that its header names.
-- **I.8** Every Game-bound route answers `400` naming `No active game` before its handler runs when no Game is active.
+- **I.8** When no Game is active, every Game-bound route answers `400` naming `No active game` before its handler runs. I.7 and I.4 refuse first when they apply.
 
 These properties hold across every route that acts on the last Message (`/history/delete`, `/swipe/new`, `/retrigger`, `/message/:id/swipe/:index`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`) and are observable through HTTP.
 
@@ -248,7 +248,7 @@ Given an engine with an active Game and a second saved Game
 When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 
-When the client sends a missing-target POST to /history/:id, /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate and /prompt-presets/:id/activate
+When the client sends a POST for a record that does not exist to /history/:id, /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate, and /prompt-presets/:id/activate
 Then each response is a 400
 
 When the client GET /fragment/games/:id/settings, GET /fragment/prompt-presets/:id/edit, GET /fragment/prompt-presets/:id/view, GET /worlds/:key/edit, GET /fragment/connections/:id/edit and GET /fragment/llm-messages/:id for a record that does not exist
@@ -346,7 +346,7 @@ And the body is one line, the sentence of that route: for example "The Game sett
 
 ```gherkin
 Given an engine whose storage fails one call at a time
-When the client sends the text-check save, the LLM record opener, the Preset View opener, the Preset edit, the Preset Delete, the Preset Duplicate, the Preset Activate, the reset, the Game settings opener (GetGame and ListPresets), the New Game opener (ListWorlds and ListPresets), the World create, the World Edit opener, the World update, the World delete, the World posture save and the Connection delete, each with the call that it needs failing
+When the client sends the text-check save, the LLM record opener, the Preset view opener, the Preset edit, the Preset delete, the Preset duplicate, the Preset activate, the reset, the Game settings opener (reading the Game and reading the presets), the New Game opener (reading the Worlds and reading the presets), the World create, the World edit opener, the World update, the World delete, the World posture save and the Connection delete, each with the call that it needs failing
 Then each response is a 500
 And each response carries no HX-Reswap
 And the second line of each body is the text of the engine error and nothing more
@@ -400,15 +400,6 @@ Then the response is 200
 And a provider runs each of the three tests
 ```
 
-#### Scenario 45.29: With no active Game, every Game-bound route answers 400 naming No active game
-
-```gherkin
-Given an engine whose storage holds no active Game
-When the client sends each Game-bound POST route and GET /debug/is_busy
-Then each response status is 400
-And each body holds "No active game"
-```
-
 #### Scenario 45.28: A request that names an older or deleted Message is refused on each last-Message route
 
 ```gherkin
@@ -418,6 +409,15 @@ Then each response status is 409
 And the first line of each body is "The last Message changed, so <the words of the route>."
 And the second line of each body is "The page showed a Message that is no longer the last one."
 And no story Message, Swipe or Rewrite request changes
+```
+
+#### Scenario 45.29: With no active Game, every Game-bound route answers 400 naming No active game
+
+```gherkin
+Given an engine whose storage holds no active Game
+When the client sends each Game-bound POST route and GET /debug/is_busy
+Then each response status is 400
+And each body holds "No active game"
 ```
 
 #### Scenario 45.30: Each form with its own slot or report-slot panel renders one slot, and no other element holds a slot

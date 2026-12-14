@@ -25,6 +25,7 @@ use crate::support::http_requests::{
     fetch_answer, fetch_part, get_with_headers, post_action, post_form, post_form_with_headers,
     response_body, wait_settled,
 };
+use crate::support::router_routes::is_dialog_get_route;
 
 fn missing_item_post_rows() -> Vec<(&'static str, String, &'static str)> {
     vec![
@@ -251,9 +252,7 @@ pub(crate) fn words_of(route: &str) -> String {
 async fn test_a_refusal_names_what_was_not_done() {
     assert_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_route().await;
     assert_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_refuses().await;
-    assert_a_busy_refusal_names_what_was_not_done_on_the_game_settings_save_during_an_autoplay_run(
-    )
-    .await;
+    assert_a_busy_refusal_names_what_was_not_done_during_an_autoplay_run().await;
 }
 
 async fn assert_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_route() {
@@ -312,8 +311,7 @@ async fn assert_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_
     assert!(wait_settled(&busy_state, 2000).await, "the held Job ends");
 }
 
-async fn assert_a_busy_refusal_names_what_was_not_done_on_the_game_settings_save_during_an_autoplay_run()
- {
+async fn assert_a_busy_refusal_names_what_was_not_done_during_an_autoplay_run() {
     run_under_paused_autoplay(|run_app, rows| async move {
         for (route, uri, body) in rows {
             let save = post_form(&run_app, &uri, &body).await;
@@ -739,7 +737,7 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
 ];
 
 fn takes_get(route: &str) -> bool {
-    route.starts_with("/fragment/") || route == "/worlds/:key/edit" || route == "/debug/is_busy"
+    is_dialog_get_route(route) || route == "/debug/is_busy"
 }
 
 // [docs/specs/screen.md] SCENARIO: 45.21

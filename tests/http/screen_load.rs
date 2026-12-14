@@ -26,6 +26,7 @@ use crate::support::http_fixtures::{
 use crate::support::http_requests::{
     fetch_body, post_action, post_form, response_body, templates_of, wait_settled,
 };
+use crate::support::router_routes::{is_dialog_get_route, router_routes_of_method};
 
 async fn get(app: &axum::Router, uri: &str) -> axum::response::Response<Body> {
     let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
@@ -173,13 +174,30 @@ async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
     let (fail_app, _fail_state) = TestAppBuilder::default_test()
         .storage(Arc::new(fail_storage))
         .build_with_state();
-    for (part, call) in [
-        ("settings", StorageCall::GetSettings),
-        ("prompt-presets", StorageCall::GetSettings),
-        ("worlds", StorageCall::ListWorlds),
-        ("games", StorageCall::ListSavedGames),
+    for (part, call, success_marker) in [
+        (
+            "settings",
+            StorageCall::GetSettings,
+            r#"id="subtab-connections""#,
+        ),
+        (
+            "prompt-presets",
+            StorageCall::GetSettings,
+            r#"id="preset-add-open-system""#,
+        ),
+        ("worlds", StorageCall::ListWorlds, r#"id="world-new-open""#),
+        (
+            "games",
+            StorageCall::ListSavedGames,
+            r#"class="games-section""#,
+        ),
     ] {
         failures.clear_all();
+        let healthy = response_body(get(&fail_app, &format!("/screen?parts={part}")).await).await;
+        assert!(
+            healthy.contains(success_marker),
+            "{part}: healthy panel renders `{success_marker}`: {healthy}"
+        );
         failures.set(call, TestOverride::internal("the data is unreadable"));
         let resp = get(&fail_app, &format!("/screen?parts={part}")).await;
         assert_eq!(
@@ -197,7 +215,7 @@ async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
             "{part}: body is an error fragment naming the failure: {panel}"
         );
         assert!(
-            !panel.contains("<template") && !panel.contains(r#"id="subtab-connections""#),
+            !panel.contains("<template") && !panel.contains(success_marker),
             "{part}: failed panel renders no panel markup: {panel}"
         );
     }
@@ -375,23 +393,6 @@ async fn rich_screen_app() -> (axum::Router, u64) {
         .expect("seeded story has a last message")
         .id;
     (app, last_message)
-}
-
-fn dialog_get_routes_of_router() -> BTreeSet<String> {
-    let source = include_str!("../../src/adapters/driving/http/builders/router.rs");
-    source
-        .split(".route(")
-        .skip(1)
-        .filter_map(|call| {
-            let mut parts = call.splitn(3, '"');
-            parts.next()?;
-            let path = parts.next()?;
-            let rest = parts.next()?.trim_start_matches(',').trim_start();
-            let is_get = rest.starts_with("get(");
-            (is_get && (path.starts_with("/fragment/") || path == "/worlds/:key/edit"))
-                .then(|| path.to_string())
-        })
-        .collect()
 }
 
 fn route_matches_uri(pattern: &str, uri: &str) -> bool {
@@ -576,7 +577,10 @@ async fn test_each_form_with_its_own_slot_or_report_slot_panel_renders_one_slot(
         "the story-log part renders .edit-actions groups and the sweep examines them"
     );
 
-    let router_dialog_gets = dialog_get_routes_of_router();
+    let router_dialog_gets: BTreeSet<String> = router_routes_of_method("get(")
+        .into_iter()
+        .filter(|path| is_dialog_get_route(path))
+        .collect();
     assert!(
         !router_dialog_gets.is_empty(),
         "router scan finds dialog GET routes"

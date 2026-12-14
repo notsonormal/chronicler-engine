@@ -213,9 +213,9 @@ Then the LLM message of the Narrator call names the model slot-model
 
 ```gherkin
 Given a fresh app state with a Connection named "Duplicate Probe"
-When the client adds a second Connection named "Duplicate Probe" or differing only in case and surrounding space ("  duplicate probe  ")
+When the client adds a second Connection named "Duplicate Probe" and then a Connection with a name differing only in case and surrounding space ("  duplicate probe  ")
 Then each response is a 400
-And the body names the duplicate and says a connection with that name already exists
+And each body names the duplicate and says a Connection with that name already exists
 And the Connection list still holds exactly one Connection named "Duplicate Probe"
 ```
 

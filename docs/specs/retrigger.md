@@ -113,8 +113,6 @@ through HTTP. Drift indicates a regression even if all scenarios pass.
 - **I.7** A request whose start state is missing is a data-integrity
   violation: 500 and the failure line "The data for this request is
   missing: …", not a user error (400).
-- **I.8** Retrigger rejects concurrent generation the same way an Action
-  does: 409 with the `"Still thinking..."` line, no generation started.
 - **I.9** A failed event Narration leaves the event record of the last
   Narration in place. Retrigger stays available as a recovery path after
   the failure, with no new Action.

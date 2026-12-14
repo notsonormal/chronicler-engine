@@ -2,11 +2,9 @@
 
 Endpoints:
 - `POST /action`
-- `POST /games/:id/settings`
 - `GET /screen?parts=header`
 - `GET /screen?parts=failure-banner`
 - `GET /screen?parts=settings`
-- `GET /screen?parts=visual-sidebar`
 - `GET /screen?parts=status-display`
 
 ## Scenarios

@@ -861,9 +861,8 @@ Live(j) == job[j].pc \notin {"idle", "done"}
 OneJob ==
   \A g \in AllGames : Cardinality({j \in JobIds : Live(j) /\ job[j].g = g /\ j \notin cut}) <= 1
 
-\* screen.md 45.17: "Given a Job holds the Game ... Then each response status is 409".
-\* rewrite.md 47.32: "Each route is refused while the Game is busy, before its other
-\* checks ... Then each response is 409 ... And the chat is as it was".
+\* screen.md 45.3 and 45.17: "Then each response status is 409".
+\* rewrite.md I.5: "A refused request adds nothing to the Rewrite chat and starts no Job."
 BusyRefusesStory == ~storyBusy
 
 \* dashboard.md 39.5: "the story log holds no Input and no Narration of the stopped Job";

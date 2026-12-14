@@ -301,10 +301,10 @@ And a following GET /screen?parts=prompt-presets contains an "Active · Interact
 And the Interactive Fiction bundle's system slot holds that preset's id
 ```
 
-#### Scenario 21.49: Activating a Mode-restricted preset without a matching mode answers 400
+#### Scenario 21.49: Activating a Narrator Mode-restricted preset without a matching mode answers 400
 
 ```gherkin
-Given a fresh app state with a seeded system preset named "IF Only" whose allowed Modes contain only Interactive Fiction
+Given a fresh app state with a seeded system preset named "IF Only" whose allowed Narrator Modes contain only Interactive Fiction
 When the client POST /prompt-presets/{id}/activate without a mode parameter
 Then the response is a 400 with `<div class="error-message">The preset &quot;IF Only&quot; was not activated: Preset not allowed for novel mode.</div>`
 ```
@@ -347,9 +347,9 @@ And it renders the allowed_mode_if checkbox unchecked
 
 ```gherkin
 Given a fresh app state with a System preset named "Alpha"
-When the client POST /prompt-presets with name "Alpha" or differing only in case and surrounding space ("  alpha  ") and preset_type "system"
+When the client POST /prompt-presets with name "Alpha" and then with a name differing only in case and surrounding space ("  alpha  "), both with preset_type "system"
 Then each response is a 400
-And the body says a system preset with that name already exists
+And each body says a system preset with that name already exists
 ```
 
 #### Scenario 21.31: The same name in a different category is allowed

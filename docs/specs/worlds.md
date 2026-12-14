@@ -145,7 +145,7 @@ And the stored World names no default Scenario
 Given a seeded World
 When the client POST /worlds/{key} with the name "Typed Name" and either a map field or a Scenarios field that is not JSON
 Then each response status is "400 Bad Request"
-And the first line of the body starts with `The World "Typed Name" was not saved: Invalid map JSON` or `Invalid scenarios JSON`
+And the first line of each body starts with `The World "Typed Name" was not saved: Invalid map JSON` or `The World "Typed Name" was not saved: Invalid scenarios JSON`
 ```
 
 #### Scenario 25.19: A World create whose map or Scenarios field is not JSON answers 400
@@ -154,7 +154,7 @@ And the first line of the body starts with `The World "Typed Name" was not saved
 Given an app with no World of the typed key
 When the client POST /worlds with the name "Typed Name" and either a map field or a Scenarios field that is not JSON
 Then each response status is "400 Bad Request"
-And the first line of the body starts with `The World "Typed Name" was not created: Invalid map JSON` or `Invalid scenarios JSON`
+And the first line of each body starts with `The World "Typed Name" was not created: Invalid map JSON` or `The World "Typed Name" was not created: Invalid scenarios JSON`
 ```
 
 ### World creation answers 400 for an existing identifier
