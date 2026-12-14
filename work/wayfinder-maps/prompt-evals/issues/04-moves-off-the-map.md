@@ -1,7 +1,7 @@
 # Decide what the engine does when the story leaves the map
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -27,3 +27,16 @@ The engine already records a move to a place that is not on the World map: it ma
 ## Done when
 
 The owner has decided the behaviour. A small engine change is a ticket on this map, and a large one its own issue. [Run the prompt trials](09-run-the-prompt-trials.md) tests the prompt side.
+
+## Answer
+
+Resolved 2026-12-14 (owner, lplan round). The build is [Build added Rooms on the Quantifier](15-build-added-rooms-on-the-quantifier.md); the Jev Quantifier moved to its own map, [Jev in the Quantifier](../../jev-quantifier/map.md).
+
+- **Today's single LLM Quantifier call learns to leave the map now.** Jev does not wait on it: the Jev design needs a new kind of Connection, and whatever names a new place there gives the same answer as here.
+- **One answer names the place and describes it.** `destination` holds a Room id or a plain place name, and a new optional `new_room_description` is read only when the name matches no Room. The prompt gains the off-map option, a rule that a new place gets a plain name and not an id, and one example.
+- **Added Rooms join the Quantifier's Room list, and the engine reuses a Room whose name matches** (case, punctuation, `_` as a space and a leading "the" ignored), so a return finds the same Room.
+- **The description is written once, when the Room is made:** 1–2 sentences on the place only, no Characters and no events. The Narrator sees it in `<GameState>` like a map Room. A Retry or Swipe that undoes the move also undoes the Room, as the Swipe state already does.
+- **The rewritten Quantifier preset is measured as one version against today's** on `quantifier-issue73` (80 cases, 3 repeats) plus about 10 new cases of a return to an added Room. It passes when stays do not fall beyond the repeat spread, off-map moves rise well above 0–5 %, and the return cases find the existing Room.
+- **Readable ids:** `added_<name as slug>`, with a number on a clash, instead of `dynamic_<seconds>` (two Rooms made in one second share an id today).
+- **The code says "added Room", as `CONTEXT.md` does:** `dynamic_rooms` and `Room::new_dynamic` are renamed, with a serde alias so stored Games still load.
+- **No storage change:** added Rooms already live in the Swipe state, so the build is a ticket on this map and needs no migration.
