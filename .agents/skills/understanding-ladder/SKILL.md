@@ -1,6 +1,6 @@
 ---
 name: understanding-ladder
-description: Pick the lowest-cost format that makes an explanation, summary, or design choice easy to grasp: plain text, a structural view (diffs, trees, tables, diagrams), or a single-file HTML page. Use for /understanding-ladder, visual or interactive explanations, or complex choices in grilling and lplan.
+description: "Pick the lowest-cost format that makes an explanation, summary, or design choice easy to grasp: plain text, a structural view (diffs, trees, tables, diagrams), or a single-file HTML page. Use for /understanding-ladder, visual or interactive explanations, or complex choices in grilling and lplan."
 ---
 
 # Understanding ladder
