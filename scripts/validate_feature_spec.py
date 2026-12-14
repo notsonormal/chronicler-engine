@@ -12,18 +12,15 @@ A scenario has exactly one
 tagged test and a test carries exactly one tag ("SCENARIO tags", the one-test
 rule). A spec file declares each scenario number once, and every `Scenario N.N`
 mention in `tests/` and `docs/specs/` names a spec file on its own line, apart
-from the spec headings. `tests/http/requires_migration/` is the
-legacy quarantine: untagged by design, count-pinned by
-`REQUIRES_MIGRATION_TEST_COUNT` (the count may only go down, and a lower
-count is set in the pin at once).
+from the spec headings.
 
 Exit codes:
     0  all declared scenarios covered, tag rule satisfied
     1  gaps (declared scenario with no test), orphans (annotation with no
        matching declared scenario), untagged tests, unwired browser checks,
-       surface mismatches, a quarantine count that differs from the pin,
-       a scenario with several tests, a test with several tags, a scenario
-       number declared twice in one spec file, or a bare scenario reference
+       surface mismatches, a scenario with several tests, a test with several
+       tags, a scenario number declared twice in one spec file, or a bare
+       scenario reference
     2  parse error (missing dirs, unreadable files, no specs)
 
 Run from anywhere:
@@ -70,13 +67,6 @@ BROWSER_DIR = Path("tests/browser")
 # A runner test drives a module's checks; it observes no scenario of its own.
 RUNNER_FN_RE = re.compile(r"^run_")
 
-TAG_EXEMPT_DIRS = {
-    Path("tests/http/requires_migration"): (
-        "legacy quarantine — untagged e2e tests pending spec migration; "
-        "count-pinned via REQUIRES_MIGRATION_TEST_COUNT"
-    ),
-}
-
 TAG_EXEMPT_FILES = {
     Path("tests/browser/stub/htmx_events.rs"): (
         "no spec link — probes of the vendored htmx event contract that the "
@@ -87,25 +77,6 @@ TAG_EXEMPT_FILES = {
         "surface; the test code is the definition"
     ),
 }
-
-REQUIRES_MIGRATION_TEST_COUNT = 66
-
-
-def quarantine_pin_problem(count: int, pin: int) -> str | None:
-    if count > pin:
-        return (
-            f"Quarantine count exceeded: {count} untagged tests in "
-            f"tests/http/requires_migration/ > {pin} pinned. New tests must "
-            "carry SCENARIO tags and live outside the quarantine."
-        )
-    if count < pin:
-        return (
-            f"Quarantine count fell: {count} untagged tests in "
-            f"tests/http/requires_migration/ < {pin} pinned. Set "
-            f"REQUIRES_MIGRATION_TEST_COUNT to {count} in scripts/validate_feature_spec.py."
-        )
-    return None
-
 
 def parse_spec_scenarios(spec_path: Path) -> list[tuple[int, str]]:
     """Each scenario heading as (1-based line, number), in file order."""
@@ -197,9 +168,7 @@ def find_test_fn_name(lines: list[str], attr_index: int) -> str:
 
 
 def is_tag_exempt(rel: Path) -> bool:
-    if rel in TAG_EXEMPT_FILES:
-        return True
-    return any(rel.is_relative_to(d) for d in TAG_EXEMPT_DIRS)
+    return rel in TAG_EXEMPT_FILES
 
 
 def find_untagged_tests(
@@ -335,20 +304,6 @@ def read_reference_texts() -> list[tuple[Path, str]]:
     return texts
 
 
-def count_quarantine_tests() -> int:
-    total = 0
-    for path in sorted(
-        (ENGINE_ROOT / "tests" / "http" / "requires_migration").rglob("*.rs")
-    ):
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError as exc:
-            print(f"Error reading test {path}: {exc}", file=sys.stderr)
-            sys.exit(2)
-        total += sum(1 for line in text.splitlines() if TEST_ATTR_RE.match(line))
-    return total
-
-
 def main() -> int:
     if not SPECS_DIR.exists():
         print(f"Error: specs directory not found: {SPECS_DIR}", file=sys.stderr)
@@ -402,15 +357,12 @@ def main() -> int:
     untagged = find_untagged_tests(scans)
     surface = find_surface_violations(scans)
     unwired = find_unwired_checks(scans)
-    quarantine = count_quarantine_tests()
-    pin_problem = quarantine_pin_problem(quarantine, REQUIRES_MIGRATION_TEST_COUNT)
 
     print(
         f"{declared_count} declared, {covered_count} covered, "
         f"{gap_count} gap(s), {orphan_count} orphan(s), "
         f"{len(untagged)} untagged, {len(unwired)} unwired, "
-        f"{len(surface)} surface mismatch(es), "
-        f"quarantine {quarantine}/{REQUIRES_MIGRATION_TEST_COUNT}"
+        f"{len(surface)} surface mismatch(es)"
     )
 
     multi_tag = find_multi_tag_tests(scans)
@@ -491,9 +443,6 @@ def main() -> int:
             rel = path.relative_to(ENGINE_ROOT)
             print(f"  {rel}:{lineno}  [{spec_path}]  {reason}")
 
-    if pin_problem:
-        print(f"\n{pin_problem}")
-
     if (
         with_several_tests
         or multi_tag
@@ -504,7 +453,6 @@ def main() -> int:
         or untagged
         or unwired
         or surface
-        or pin_problem
     ):
         return 1
     return 0

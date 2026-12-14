@@ -709,6 +709,13 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             call: StorageCall::UpdateSettings,
         },
         HoldCase {
+            label: "the reset, read",
+            method: Method::POST,
+            uri: "/reset",
+            form: "",
+            call: StorageCall::GetGame,
+        },
+        HoldCase {
             label: "the Game settings opener",
             method: Method::GET,
             uri: "/fragment/games/1/settings",

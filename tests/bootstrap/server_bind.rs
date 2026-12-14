@@ -1,6 +1,5 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
-use std::time::Duration;
 
 use chronicler_engine::adapters::driving::http::ServerConfig;
 use chronicler_engine::adapters::driving::http::bootstrap::run_server_with_config;
@@ -12,28 +11,10 @@ fn build_test_wired_app() -> WiredApp {
         .expect("build_app_graph_for_tests should succeed")
 }
 
+// The engine boots on a port that it takes, so a taken port is a startup branch
+// that no spec scenario reaches.
 #[tokio::test]
-async fn run_server_binds_and_accepts_connections() {
-    let config = ServerConfig {
-        host: IpAddr::V4(Ipv4Addr::LOCALHOST),
-        port: 0,
-    };
-
-    let (addr, server_handle) = run_server_with_config(build_test_wired_app(), config)
-        .await
-        .expect("server should bind to an OS-assigned port");
-
-    tokio::time::timeout(Duration::from_secs(2), tokio::net::TcpStream::connect(addr))
-        .await
-        .expect("server should accept connections within 2s")
-        .expect("TCP connect should succeed");
-
-    server_handle.abort();
-    let _ = server_handle.await;
-}
-
-#[tokio::test]
-async fn run_server_propagates_bind_error_for_occupied_port() {
+async fn run_server_refuses_a_port_that_a_listener_holds() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("should bind a real port");

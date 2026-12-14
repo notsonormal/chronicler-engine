@@ -102,6 +102,17 @@ And the posture selects auto-save to /worlds/posture_world/posture
 
 ### World edit form
 
+#### Scenario 25.24: The New World form answers the dialog form that a create needs
+
+```gherkin
+Given a fresh app state
+When the client GET /fragment/worlds/new
+Then the response status is "200 OK"
+And the body is a dialog form (`data-dialog-form`) with the title `edit-dialog-title`
+And the form holds the key field, the name field and the narrator_mode, narrative_perspective and narrative_tense selects
+And the form holds no Persona field
+```
+
 #### Scenario 25.14: The World Edit form answers 404 for an unknown World and opens no dialog
 
 ```gherkin
@@ -110,6 +121,20 @@ When the client GET /worlds/does-not-exist/edit
 Then the response is a 404
 And the body says the World was not found
 And the body carries no World form
+```
+
+### A World update
+
+#### Scenario 25.25: A World update keeps the stored default Scenario while the form still holds it
+
+```gherkin
+Given a seeded World whose default Scenario is "test_intro", which its Scenarios hold
+When the client POST /worlds/{key} with the full form whose Scenarios still hold "test_intro"
+Then the response is a 200 with an empty body
+And the stored World names "test_intro" as its default Scenario
+When the client POST /worlds/{key} with the full form whose Scenarios no longer hold "test_intro"
+Then the response is a 200 with an empty body
+And the stored World names no default Scenario
 ```
 
 ### A failed World update

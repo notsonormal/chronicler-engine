@@ -44,3 +44,17 @@ Given an app state configured with a relative --seed-dir and a --seed-dir contai
 When the client requests paths under /data/ or /<seed-dir>/images/ containing "..", percent-encoded "%2e%2e", leading or repeated slashes, a backslash, or the escaping symlink
 Then every response is a 4xx client error
 ```
+
+#### Scenario 32.5: The sidebar shows the image of the current Room, or the placeholder when the Room has none
+
+```gherkin
+Given a Game whose current Room has an image
+When the client GET /screen?parts=visual-sidebar
+Then the response body holds a `location-image` element whose image is the image of the Room
+And the response body holds no "No Room Image" placeholder
+
+Given a Game whose current Room has no image
+When the client GET /screen?parts=visual-sidebar
+Then the response body holds the "No Room Image" placeholder
+And the response body holds no `location-image` element
+```
