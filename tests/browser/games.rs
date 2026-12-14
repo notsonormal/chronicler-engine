@@ -353,8 +353,7 @@ async fn check_start_new_game_makes_the_active_game_with_the_typed_name_and_the_
 
     open_dialog_with(&page, "#game-new-open").await;
     assert_eq!(dialog_title(&page).await, "New Game");
-    // The last World and the last Persona, so the choice is not the default one
-    // when there are several.
+    // Not the default choice, so a form that ignored the select cannot pass.
     let (world, persona) = page
                 .evaluate::<(), (String, String)>(
                     r#"() => {

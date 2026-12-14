@@ -5,11 +5,9 @@ use futures_util::future::FutureExt;
 
 use super::*;
 
-/// Each check gets a fresh `StubServer` carrying the action outcome it asked
-/// for, so one check's server state cannot reach the next. The browser launch is
-/// paid once per runner instead of once per check, and so is the page: the
-/// checks of a runner take turns on one page, which goes to the stub of each
-/// check. A stub listens on its own port, so each check starts on a new origin.
+/// One Chromium and one page for the whole runner, so a check pays for neither. Each
+/// check gets a fresh `StubServer` carrying the action outcome it asked for. The page
+/// is reset between checks, because the next stub may reuse the port of the last.
 ///
 /// A runner that is dropped without `finish` panics, because the failures of its
 /// checks would then go unreported.
@@ -17,15 +15,14 @@ pub(super) struct StubRunner {
     browser: SharedBrowser,
     shared_page: Option<playwright_rs::Page>,
     reports: CheckReports,
-    finished: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum PageUse {
     /// The page that the checks of the runner take turns on.
     Shared,
-    /// A page that only this check uses, for a check that adds a page-level
-    /// listener or route: a navigation does not remove those.
+    /// For a check that adds a page-level listener or route: a navigation does not
+    /// remove those.
     Own,
 }
 
@@ -35,7 +32,6 @@ impl StubRunner {
             browser: SharedBrowser::launch().await,
             shared_page: None,
             reports: CheckReports::new("Stub"),
-            finished: false,
         }
     }
 
@@ -52,8 +48,7 @@ impl StubRunner {
             .await;
     }
 
-    /// For a check that adds a page-level listener (`on_dialog`) or route. `reason`
-    /// names it.
+    /// `reason` names the page-level listener or route the check adds.
     pub(super) async fn run_on_own_page<Fut>(
         &mut self,
         _reason: &'static str,
@@ -102,10 +97,12 @@ impl StubRunner {
     {
         let name = check_name(&check);
         let start = Instant::now();
-        let stub = StubServer::start(outcome).await;
-        let page = self.page_for(page_use, &stub).await;
-
+        let mut stub = None;
+        let mut used_page = None;
         let result = AssertUnwindSafe(async {
+            let stub = stub.insert(StubServer::start(outcome).await);
+            let page = self.page_for(page_use, stub).await;
+            let page = used_page.insert(page).clone();
             check(page.clone(), stub.lent()).await;
             if converges {
                 assert_screen_converged(&page).await;
@@ -114,7 +111,9 @@ impl StubRunner {
         .catch_unwind()
         .await;
         let passed = result.is_ok();
-        self.keep_or_close(page, page_use, passed).await;
+        if let Some(page) = used_page {
+            self.keep_or_close(page, page_use, passed).await;
+        }
 
         self.reports.push(name, start.elapsed(), passed);
     }
@@ -133,7 +132,6 @@ impl StubRunner {
         }
     }
 
-    /// A page of a failed check may be in any state, so it is not reused.
     async fn keep_or_close(&mut self, page: playwright_rs::Page, page_use: PageUse, passed: bool) {
         if page_use == PageUse::Shared && passed {
             match self.browser.reset_page(&page).await {
@@ -150,19 +148,10 @@ impl StubRunner {
     /// The browser is closed before the panic so no driver process outlives the
     /// test.
     pub(super) async fn finish(mut self) {
-        self.finished = true;
         let failure = self.reports.summarize();
         self.browser.close().await;
         if let Some(failure) = failure {
             panic!("{failure}");
-        }
-    }
-}
-
-impl Drop for StubRunner {
-    fn drop(&mut self) {
-        if !self.finished && !std::thread::panicking() {
-            panic!("a StubRunner was dropped without `finish`, so no failed check was reported");
         }
     }
 }

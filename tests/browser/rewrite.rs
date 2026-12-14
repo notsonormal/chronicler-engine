@@ -535,7 +535,6 @@ async fn check_a_blank_request_cannot_be_sent(page: playwright_rs::Page, port: u
 
     field.press("Enter", None).await.unwrap();
 
-    // A sent request would show before this one and count twice.
     field.fill("Shorter", None).await.unwrap();
     assert!(
         !panel(&page).await.send_disabled,

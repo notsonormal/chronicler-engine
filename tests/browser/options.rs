@@ -43,8 +43,6 @@ async fn check_options_use_click_submits_rendered_option_text(
     wait_for_status_ready(&page).await;
     wait_for_element_children(&page, "#options-dock .option-item", 3).await;
 
-    // Read the text from the *rendered* button, not a hardcoded seed
-    // string: HTTP-tier assertions cannot observe this linkage.
     let first_option_btn = "#options-dock .option-btn >> nth=0";
     let option_text: String = page
         .evaluate::<(), String>(
@@ -58,14 +56,11 @@ async fn check_options_use_click_submits_rendered_option_text(
         .unwrap();
     assert!(!option_text.is_empty(), "the dock must show an option");
 
-    // `useOption` submits `/action/check`. The status display is the part
-    // that the screen load writes once it shows the Job of the send, so
-    // its settle is the end of the send.
+    // `useOption` sends `/action/check`, whose screen load writes the status display,
+    // so that part's settle is the end of the send.
     click_and_settle(&page, first_option_btn, "#status-display").await;
     wait_for_status_ready(&page).await;
 
-    // `#story-log` is a part of the screen, so the readiness gates are the settle gate
-    // above plus `wait_for_status_ready`.
     wait_for_element_children(&page, "#story-log .log-entry.input", 1).await;
     let newest_input: String = page
                 .evaluate::<(), String>(

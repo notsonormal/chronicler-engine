@@ -1,8 +1,7 @@
 use super::*;
 
-/// The browser-only question: does the `change` event on a swap-registered
-/// select reach the server, and does the re-rendered form reflect the persisted
-/// value. The edit-form render is covered at HTTP (`worlds.md` 25.6, 25.5).
+/// The edit-form render is covered at HTTP (`worlds.md` 25.5, 25.6); only a browser
+/// shows whether a `change` on a swap-registered select reaches the server.
 // [docs/specs/browser_worlds.md] SCENARIO: 29.2
 async fn check_world_posture_change_autosaves_server_state(page: playwright_rs::Page, _port: u16) {
     open_world_edit(&page).await;
@@ -17,8 +16,6 @@ async fn check_world_posture_change_autosaves_server_state(page: playwright_rs::
     )
     .await;
 
-    // Reload and re-open the edit form so the select re-renders from the
-    // persisted world.
     page.reload(None)
         .await
         .expect("reload after the posture change");

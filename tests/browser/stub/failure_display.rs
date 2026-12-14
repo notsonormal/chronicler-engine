@@ -992,7 +992,8 @@ async fn check_the_longest_failure_sentence_of_each_kind_reads_in_full(
 ) {
     let status = stub.status_handle();
     let missing_api_key_payloads = shipped_missing_api_key_payloads();
-    // The longest sentence of a kind is the one that clips first, so it stands for the kind.
+    // The longest sentence of a kind, counted in characters, is the likeliest to clip, so it
+    // stands for the kind.
     // Kinds whose sentence names nothing have one sentence.
     let cases: Vec<(GenerationFailureKind, String)> = GenerationFailureKind::ALL
         .iter()

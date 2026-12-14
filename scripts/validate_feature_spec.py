@@ -5,7 +5,7 @@ It also enforces the SCENARIO-tag rules of `tests/STRATEGY.md`
 carries a `// [spec] SCENARIO: X.Y` tag, unless an exemption constant
 below spares it, and tags match their observation surface: `browser_*.md`
 specs are tagged only from `tests/browser/`, and non-`browser_*` specs are
-never tagged from `tests/browser/`. In `tests/browser/stub/` the tag target
+never tagged from `tests/browser/`. In `tests/browser/` the tag target
 is the `check_*` function a module's `run_*` runner drives, so the tag sits
 on the function the runner calls rather than on a test attribute.
 `tests/http/requires_migration/` is the
@@ -16,7 +16,7 @@ count is set in the pin at once).
 Exit codes:
     0  all declared scenarios covered, tag rule satisfied
     1  gaps (declared scenario with no test), orphans (annotation with no
-       matching declared scenario), untagged tests, unwired stub checks,
+       matching declared scenario), untagged tests, unwired browser checks,
        surface mismatches, or a quarantine count that differs from the pin
     2  parse error (missing dirs, unreadable files, no specs)
 
@@ -48,14 +48,14 @@ SCENARIO_COMMENT_RE = re.compile(
 
 TEST_ATTR_RE = re.compile(r"^\s*#\[(tokio::)?test\b")
 
-# A stub module's checks carry their scenario tag on the `check_*` function
+# A browser module's checks carry their scenario tag on the `check_*` function
 # itself: the module's one `run_*` test drives them all through the shared
 # runner, so the tag cannot sit on a test attribute.
 CHECK_FN_RE = re.compile(r"^\s*async\s+fn\s+(check_\w+)")
 
 COMMENT_LOOKAHEAD = 5
 
-STUB_DIR = Path("tests/browser/stub")
+BROWSER_DIR = Path("tests/browser")
 
 # A runner test drives a module's checks; it observes no scenario of its own.
 RUNNER_FN_RE = re.compile(r"^run_")
@@ -119,7 +119,7 @@ class TestFileScan(NamedTuple):
     derive from, so each file is read exactly once."""
 
     # (comment line, anchor line, spec path, scenario id), 1-based lines. The
-    # anchor is a test attribute, or a `check_*` function in the stub tier.
+    # anchor is a test attribute, or a `check_*` function in the browser tiers.
     annotations: list[tuple[int, int, str, str]]
     attributes: list[tuple[int, str]]
     checks: list[tuple[int, str]]
@@ -192,14 +192,14 @@ def find_untagged_tests(
         if is_tag_exempt(rel):
             continue
         tagged = {attr for _, attr, _, _ in scan.annotations}
-        in_stub = rel.is_relative_to(STUB_DIR)
+        in_browser = rel.is_relative_to(BROWSER_DIR)
         for attr_line, fn_name in scan.attributes:
             if attr_line in tagged:
                 continue
-            if in_stub and RUNNER_FN_RE.match(fn_name):
+            if in_browser and RUNNER_FN_RE.match(fn_name):
                 continue
             violations.append((path, attr_line, fn_name))
-        if in_stub:
+        if in_browser:
             for fn_line, fn_name in scan.checks:
                 if fn_line in tagged:
                     continue
@@ -213,7 +213,7 @@ def find_unwired_checks(
     """A `check_*` that no runner calls would still count as covering its scenario."""
     violations: list[tuple[Path, int, str]] = []
     for path, rel, scan in scans:
-        if not rel.is_relative_to(STUB_DIR):
+        if not rel.is_relative_to(BROWSER_DIR):
             continue
         for fn_line, fn_name in scan.checks:
             if fn_name not in scan.check_refs:
@@ -349,7 +349,7 @@ def main() -> int:
 
     if unwired:
         print(
-            "\nUnwired (stub check that no `run_*` runner in its file calls):"
+            "\nUnwired (browser check that no `run_*` runner in its file calls):"
         )
         for path, lineno, fn_name in unwired:
             rel = path.relative_to(ENGINE_ROOT)

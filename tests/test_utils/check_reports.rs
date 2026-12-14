@@ -6,11 +6,12 @@ struct CheckReport {
     passed: bool,
 }
 
-/// What the runners of the browser tiers keep per check, so that one failed
-/// check is reported by its name after the others have run.
+/// Deferred failures, so a later check still runs and each failed check is reported
+/// by its own name.
 pub struct CheckReports {
     tier: &'static str,
     reports: Vec<CheckReport>,
+    summarized: bool,
 }
 
 impl CheckReports {
@@ -18,6 +19,7 @@ impl CheckReports {
         Self {
             tier,
             reports: Vec::new(),
+            summarized: false,
         }
     }
 
@@ -29,9 +31,8 @@ impl CheckReports {
         });
     }
 
-    /// Prints the timing of each check, and returns the failure message when a
-    /// check failed.
-    pub fn summarize(&self) -> Option<String> {
+    pub fn summarize(&mut self) -> Option<String> {
+        self.summarized = true;
         eprintln!("--- {} checks ({}) ---", self.tier, self.reports.len());
         for report in &self.reports {
             let status = if report.passed { "OK" } else { "FAIL" };
@@ -63,8 +64,19 @@ impl CheckReports {
     }
 }
 
-/// The summary and the failed-check list cannot drift from the `check_*` function
-/// they name.
+/// A runner that is dropped before `finish` would hide the failures of its checks.
+impl Drop for CheckReports {
+    fn drop(&mut self) {
+        if !self.summarized && !std::thread::panicking() {
+            panic!(
+                "the {} runner was dropped without `finish`, so no failed check was reported",
+                self.tier
+            );
+        }
+    }
+}
+
+/// The name cannot drift from the `check_*` function it reports.
 pub fn check_name<Check>(_check: &Check) -> String {
     let full = std::any::type_name::<Check>();
     full.rsplit("::").next().unwrap_or(full).to_string()

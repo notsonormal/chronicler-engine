@@ -4,8 +4,6 @@ use super::*;
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.5
 async fn check_form_stays_static_after_submission(page: playwright_rs::Page, _port: u16) {
-    // Stash the node, not its id: a replaced form carries the same id,
-    // so an id-string comparison cannot see the regression.
     page.evaluate::<(), ()>(
         "(() => { window.__formBefore = document.querySelector('#command-form'); })()",
         None,

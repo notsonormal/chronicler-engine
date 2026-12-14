@@ -2,14 +2,11 @@ use std::time::Duration;
 
 use super::*;
 
-/// The browser-only question: do the Duplicate click's panel load, the Edit
-/// button's load of the form into the dialog, and the Save form posting the ticked
-/// mode flags to the card's own route all work through real clicks. The request chain is
-/// covered at HTTP (`tests/http/prompt_presets.rs` SCENARIO 21.27).
+/// The request chain is covered at HTTP (`tests/http/prompt_presets.rs` SCENARIO 21.27);
+/// only a browser shows the same chain through real clicks.
 ///
-/// Seeding goes through the engine's own HTTP API (`seed_system_preset`): the
-/// layout seeds no non-default preset, and a default card renders View instead
-/// of Edit with no `Set Active` buttons at all.
+/// The layout seeds no non-default preset, and a default card renders View with no
+/// `Set Active` buttons, so the seed goes in through `seed_system_preset`.
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 28.1
 async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page, port: u16) {
     let seed_name = "Wiring Guard Preset";
@@ -36,9 +33,8 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
     let copy_card = preset_card_selector(&copy_name);
     wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
 
-    // Precondition for the post-save assertion: the copy inherits the
-    // seed's single mode, so a bug that rendered both buttons anyway
-    // would pass the check for the wrong reason.
+    // A copy that already held both modes would pass the post-save check for the wrong
+    // reason.
     let copy_html_before: String = page
         .locator(&copy_card)
         .await
@@ -51,11 +47,10 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
         "the duplicated copy must start with only the Novel mode enabled, got: {copy_html_before}"
     );
 
-    // The form opens in the dialog, which holds one form at a time.
     open_preset_editor(&page, &copy_card).await;
 
-    // Tick IF: the post-reload assertion proves the save *added* a mode
-    // rather than re-rendering one the copy already carried.
+    // The copy carries Novel only, so ticking IF proves the save added a mode rather
+    // than re-rendered one.
     let edit_form = "#edit-dialog .edit-form";
     page.locator(&format!(r#"{edit_form} input[name="allowed_mode_if"]"#))
         .await
@@ -75,9 +70,8 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
     open_prompt_presets_tab(&page).await;
 
     wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
-    // `inner_html()` runs against the resolved element, so the Playwright
-    // `:has()`/`:text-is()` selector is honoured (native `querySelector`
-    // cannot parse those pseudo-classes).
+    // `inner_html()` honours the Playwright `:has()`/`:text-is()` selector, which
+    // native `querySelector` cannot parse.
     let saved_card_html: String = page
         .locator(&copy_card)
         .await

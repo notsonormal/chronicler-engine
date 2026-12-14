@@ -229,12 +229,10 @@ pub fn start_server_with_env(
     (child, stdout_buf, stderr_buf)
 }
 
-/// Writes the Settings row of a new database before its engine starts: the Settings of
-/// `data/settings.json` plus a mock Connection that holds the narrator and quantifier
-/// roles. The engine seeds that file only when no Settings row exists, so it keeps this
-/// row. Never write the file of a running engine: it holds the file for its lifetime,
-/// and `DbPool::new` replays migrations on open, so a second process writing it would
-/// collide.
+/// Seeds a new database before its engine starts. The engine writes Settings only
+/// when no row exists, so the row written here wins. Never write the file of a
+/// running engine: it holds the file for its lifetime, and `DbPool::new` replays
+/// migrations on open, so a second writer collides with it.
 fn seed_mock_connections(database: &std::path::Path) {
     let seed_text = fs::read_to_string("data/settings.json")
         .unwrap_or_else(|e| panic!("read data/settings.json to seed the mock Connection: {e}"));

@@ -145,18 +145,18 @@ module's `run_checks` helper passes to `StubRunner::run`. Balanced `run_*`
 runner tests in `tests/browser/stub/runners.rs` call those helpers so each
 runner shares one Chromium across modules. Each check gets its own `StubServer`.
 The checks of a runner take turns on one page, which goes to the stub of each
-check. A stub listens on its own port, so each check starts on a new origin with
-fresh `sessionStorage`, and the runner resets the viewport and the emulated media
-between checks. A check that adds a page-level listener or route runs through
+check. A stub may reuse the port of the last one. So between checks the runner
+resets the viewport, the emulated media and the stored data, and it leaves the
+old document. A check that adds a page-level listener or route runs through
 `run_on_own_page` and gets a fresh page. A runner that is dropped without `finish`
 panics. The SCENARIO tag goes above the `check_*` function, and
 `scripts/validate_feature_spec.py` exempts `run_*`. Rebalance or split a runner
 when it becomes the longest browser test by a wide margin.
 
 **Full-stack shape.** A tier-3 test is an `async fn check_*(page, port)` that a
-module's `run_*checks` helper passes to `FullStackRunner::run`. Balanced
-`run_full_stack_batch_*` tests in `tests/browser/runners.rs` call those helpers, so each
-batch shares one Chromium. Each check gets its own `TestServer` and page, because
+module's `run_*` helper passes to `FullStackRunner::run`. Balanced
+`run_full_stack_batch_*` tests in `tests/browser/runners.rs` call those helpers.
+So each batch shares one Chromium. Each check gets its own `TestServer` and page, because
 Settings, Connections, role health and Autoplay runs are engine-wide. A failed check
 is named in the batch failure, as in a stub runner.
 
@@ -174,6 +174,7 @@ in its function name.
 **Per-surface specs.** DOM-observed scenarios live in
 `docs/specs/browser_<feature>.md`, and HTTP-observed scenarios stay in
 `<feature>.md`. Each scenario has one observation surface and one spec file.
+The tag of a browser test goes above its `check_*` function, in both browser tiers.
 Several tests may carry the tag of one scenario. Test files mirror the specs: `tests/browser/<feature>.rs` covers
 `docs/specs/browser_<feature>.md`, and `tests/browser/stub/<feature>.rs` covers
 that spec's stub-tier scenarios. Dashboard-chrome scenarios that no feature

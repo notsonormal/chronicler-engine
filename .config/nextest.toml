@@ -17,9 +17,9 @@ slow-timeout = { period = "60s", terminate-after = 1, on-timeout = "fail" }
 filter = 'binary(architecture)'
 slow-timeout = { period = "180s", terminate-after = 1, on-timeout = "fail" }
 
-# A converted stub module runs every check of that module inside one `run_*`
-# test, so its runtime is the module's whole check set instead of one test's.
-# A runner also matches the browser override below. nextest takes each setting
+# A browser runner test runs many checks inside one `run_*` test, so its runtime
+# is the whole batch instead of one test's. A runner also matches the browser
+# override below. nextest takes each setting
 # from the first override that matches, so this block stays above it.
 [[profile.default.overrides]]
 filter = 'binary(browser) and test(/run_/)'

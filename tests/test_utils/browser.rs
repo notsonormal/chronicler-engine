@@ -105,7 +105,6 @@ async fn close_chrome(playwright: &playwright_rs::Playwright, browser: &playwrig
     let _ = playwright.shutdown().await;
 }
 
-/// The size of a page that `Browser::new_page` opens.
 const DEFAULT_VIEWPORT: (u32, u32) = (1280, 720);
 
 pub struct SharedBrowser {
@@ -126,7 +125,6 @@ impl SharedBrowser {
         close_chrome(&self._playwright, &self.browser).await;
     }
 
-    /// A page for a full-stack check, opened on the engine of that check.
     pub async fn open_full_stack_page(&self, port: u16) -> playwright_rs::Page {
         let page = self.browser.new_page().await.unwrap();
         goto_with_connection_check(&page, port)
@@ -135,8 +133,7 @@ impl SharedBrowser {
         page
     }
 
-    /// A page of its own: for a check that adds a page-level listener, or for the
-    /// first check of a batch.
+    /// For a check that adds a page-level listener, or for the first check of a batch.
     pub async fn open_page(&self, stub: &StubServer) -> playwright_rs::Page {
         let page = self.browser.new_page().await.unwrap();
         install_htmx_settle(&page).await;
@@ -147,8 +144,7 @@ impl SharedBrowser {
         page
     }
 
-    /// Moves a page that `open_page` made to another stub. Each stub listens on its
-    /// own port, so the page gets a new origin and a fresh `sessionStorage`.
+    /// Moves a page that `open_page` made to another stub.
     pub async fn show_stub(&self, page: &playwright_rs::Page, stub: &StubServer) {
         let url = stub.url();
         page.goto(&url, None)
@@ -158,9 +154,10 @@ impl SharedBrowser {
         wait_for_screen_current(page).await;
     }
 
-    /// Puts back what a check can change on a page and a navigation does not
-    /// reset: the viewport, the emulated media, the stored data of the origin and
-    /// the mouse position.
+    /// A navigation does not reset the viewport, the emulated media, the stored data
+    /// of the origin or the mouse position. The next stub may take the port of the
+    /// last one and so the same origin, so the stored data goes here. The page then
+    /// leaves the old document, because its timers would ask the next stub.
     pub async fn reset_page(&self, page: &playwright_rs::Page) -> Result<(), String> {
         page.set_viewport_size(playwright_rs::Viewport {
             width: DEFAULT_VIEWPORT.0,
@@ -187,7 +184,11 @@ impl SharedBrowser {
             None,
         )
         .await
-        .map_err(|e| format!("clear the stored data: {e}"))
+        .map_err(|e| format!("clear the stored data: {e}"))?;
+        page.goto("about:blank", None)
+            .await
+            .map_err(|e| format!("leave the old document: {e}"))?;
+        Ok(())
     }
 }
 
