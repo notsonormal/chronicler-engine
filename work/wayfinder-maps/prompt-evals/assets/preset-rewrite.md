@@ -16,6 +16,8 @@
 | `impersonate_default` | `data/prompt_presets/impersonate/default.json` | Novel (was Novel and Interactive Fiction) | the Impersonate Input | rewritten |
 | `impersonate_if_default` | `data/prompt_presets/impersonate/if_default.json` | Interactive Fiction | the Impersonate Input as a short Action | **new** (`name: "Interactive Fiction"`, `is_default: true`) |
 
+The Options presets are rewritten in ticket 14: see [options-rewrite.md](options-rewrite.md).
+
 The Quantifier preset is **not** rewritten in this ticket: `data/prompt_presets/quantifier/default.json` keeps today's lines, because its off-map trial has no result — [trial-results.md](trial-results.md) records that trial as blocked on [Decide what the engine does when the story leaves the map](../issues/04-moves-off-the-map.md), a human-in-the-loop ticket.
 
 **One word for each thing.** Every preset uses **"the player"** for the person who plays. The Narrator presets (`system_default`, `system_if_default`) use **"the protagonist"** for the Persona (and drop the mixed terms "the user" and "the player character") instead of injecting `{{user}}` into the rules — in ticket 11's four-set sweep, dropping `{{user}}` lowered `wrong_person` on 4 of 4 Narrator sets (`25.0% → 20.0%` pooled over 240 answers/version, each set inside its repeat spread). The Impersonate presets (`impersonate_default`, `impersonate_if_default`) keep **`{{user}}`**, because Impersonate writes *as* the Persona. Every placeholder used is rendered (`TemplateVars::render`, `src/domain/model/template.rs`): `{{user}}`, `{{persona_description}}`, `{{persona_personality}}`, `{{persona_background}}`, `{{narrative_perspective}}` (`second` or `third`) and `{{narrative_tense}}` (`past` or `present`).

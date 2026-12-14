@@ -2,18 +2,37 @@ use crate::domain::model::prompt_preset::{PresetField, PresetType, PromptPreset}
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::template::TemplateVars;
 
-#[test]
-fn render_option_count_survives_preset_seed_render() {
-    let content = include_str!("../../../data/prompt_presets/options/default.json");
-    let preset: PromptPreset = serde_json::from_str(content).expect("options seed should parse");
-    let instructions = preset.instructions.expect("options seed has instructions");
+const OPTIONS_SEEDS: [(&str, &str); 3] = [
+    (
+        "options/default.json",
+        include_str!("../../../data/prompt_presets/options/default.json"),
+    ),
+    (
+        "options/if_default.json",
+        include_str!("../../../data/prompt_presets/options/if_default.json"),
+    ),
+    (
+        "options/roadway_domains.json",
+        include_str!("../../../data/prompt_presets/options/roadway_domains.json"),
+    ),
+];
 
-    let rendered = TemplateVars::new("Julian").render(&instructions);
-    assert!(
-        !rendered.contains("{{option_count}}"),
-        "{{option_count}} must substitute in the options seed"
-    );
-    assert!(rendered.contains("3 brief distinct single-sentence suggestions"));
+#[test]
+fn every_options_seed_renders_its_option_count_and_no_unknown_macro() {
+    let vars = make_vars("second", "present").with_option_count(4);
+    for (name, content) in OPTIONS_SEEDS {
+        let preset: PromptPreset =
+            serde_json::from_str(content).expect("options seed should parse");
+        let rendered = preset.assemble_text(&[], Some(&vars));
+        assert!(
+            rendered.contains("exactly 4"),
+            "{name} asks for the option count"
+        );
+        assert!(
+            !rendered.contains("{{"),
+            "{name} leaves a macro unrendered: {rendered}"
+        );
+    }
 }
 
 fn make_vars(perspective: &str, tense: &str) -> TemplateVars {

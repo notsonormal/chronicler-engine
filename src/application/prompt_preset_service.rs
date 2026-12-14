@@ -106,11 +106,6 @@ impl PromptPresetService {
                 "Preset is a mode default; change the default before deleting",
             ));
         }
-        if settings.active_options_preset_id() == id {
-            return Err(ApplicationError::in_use(
-                "Preset is the default Options preset; change the default before deleting",
-            ));
-        }
         let game_count = self.storage.count_games_using_preset(id)?;
         if game_count > 0 {
             return Err(ApplicationError::in_use(format!(

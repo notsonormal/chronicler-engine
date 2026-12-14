@@ -413,8 +413,8 @@ fn settings_with_novel_mode_presets() -> AppSettings {
         system_prompt_preset_id: "system_novel_choice".to_string(),
         quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
         impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
+        options_prompt_preset_id: "options_novel_choice".to_string(),
     });
-    settings.active_options_prompt_preset_id = "options_choice".to_string();
     settings
 }
 
@@ -437,7 +437,7 @@ fn save_novel_mode_presets(state: &chronicler_engine::adapters::driving::http::A
                 "impersonate_novel_choice",
                 &BOTH_MODES,
             ),
-            (PresetType::Options, "options_choice", &[]),
+            (PresetType::Options, "options_novel_choice", &BOTH_MODES),
         ],
     );
 }
@@ -476,10 +476,7 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
             &novel.impersonate_prompt_preset_id,
             &game_presets.impersonate_id,
         ),
-        (
-            &settings.active_options_prompt_preset_id,
-            &game_presets.options_id,
-        ),
+        (&novel.options_prompt_preset_id, &game_presets.options_id),
     ] {
         assert_ne!(
             new_game_preset, game_preset,
@@ -535,7 +532,7 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
         ),
         (
             "game-settings-options",
-            settings.active_options_prompt_preset_id.clone(),
+            novel.options_prompt_preset_id.clone(),
         ),
     ] {
         assert_eq!(selected_value(&html, select_id), value, "{select_id}");
@@ -576,11 +573,11 @@ async fn test_the_preset_selects_name_the_modes_hide_the_others_and_keep_the_gam
     let app = build_router(state.clone());
     let game_id = active_game_of(&state).0;
     let form_uri = format!("/fragment/games/{game_id}/settings");
-    save_presets(&state, &[(PresetType::Options, "options_second", &[])]);
     let selects = [
         (PresetType::System, "game-settings-system"),
         (PresetType::Quantifier, "game-settings-quantifier"),
         (PresetType::Impersonate, "game-settings-impersonate"),
+        (PresetType::Options, "game-settings-options"),
     ];
     for (preset_type, select_id) in selects {
         let id = |kind: &str| format!("{select_id}_{kind}");
@@ -656,18 +653,6 @@ async fn test_the_preset_selects_name_the_modes_hide_the_others_and_keep_the_gam
         );
         assert_eq!(first.modes(), ["novel"], "{select_id}: {options:?}");
     }
-    let options = options_of_select(&fetch_body(&app, &form_uri).await, "game-settings-options");
-    let listed: Vec<_> = options.iter().map(|option| option.value.as_str()).collect();
-    assert!(
-        listed.contains(&"options_default") && listed.contains(&"options_second"),
-        "the Options select lists every Options preset: {options:?}"
-    );
-    assert!(
-        options
-            .iter()
-            .all(|option| !option.hidden() && option.modes().is_empty()),
-        "the Options select names no mode and hides no preset: {options:?}"
-    );
 }
 
 fn json_attribute(tag: &str, name: &str) -> serde_json::Value {
@@ -691,14 +676,15 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
         system_prompt_preset_id: "system_if_default".to_string(),
         quantifier_prompt_preset_id: "quantifier_if_choice".to_string(),
         impersonate_prompt_preset_id: "impersonate_if_choice".to_string(),
+        options_prompt_preset_id: "options_if_choice".to_string(),
     });
     settings.mode_preset_registry.set_bundle(ModePresetBundle {
         mode: NarratorMode::Novel,
         system_prompt_preset_id: "system_novel_choice".to_string(),
         quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
         impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
+        options_prompt_preset_id: "options_novel_choice".to_string(),
     });
-    settings.active_options_prompt_preset_id = "options_choice".to_string();
     let (state, storage) = TestAppBuilder::default_test()
         .settings(settings.clone())
         .build_service_with_storage();
@@ -752,6 +738,11 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             &interactive.impersonate_prompt_preset_id,
             &game_presets.impersonate_id,
         ),
+        (&novel.options_prompt_preset_id, &game_presets.options_id),
+        (
+            &interactive.options_prompt_preset_id,
+            &game_presets.options_id,
+        ),
     ] {
         assert_ne!(
             preset_id, game_preset_id,
@@ -777,7 +768,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "system_preset_id": interactive.system_prompt_preset_id,
             "quantifier_preset_id": interactive.quantifier_prompt_preset_id,
             "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
-            "options_preset_id": "options_choice",
+            "options_preset_id": interactive.options_prompt_preset_id,
         }),
         "the IF World carries its Game settings, and no Author's Note"
     );
@@ -792,7 +783,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "system_preset_id": novel.system_prompt_preset_id,
             "quantifier_preset_id": novel.quantifier_prompt_preset_id,
             "impersonate_preset_id": novel.impersonate_prompt_preset_id,
-            "options_preset_id": "options_choice",
+            "options_preset_id": novel.options_prompt_preset_id,
         }),
         "the Novel World carries its Game settings, and no Author's Note"
     );
@@ -802,12 +793,14 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "system_preset_id": novel.system_prompt_preset_id,
             "quantifier_preset_id": novel.quantifier_prompt_preset_id,
             "impersonate_preset_id": novel.impersonate_prompt_preset_id,
+            "options_preset_id": novel.options_prompt_preset_id,
         },
         "interactive_fiction": {
             "narrative_perspective": "second",
             "system_preset_id": interactive.system_prompt_preset_id,
             "quantifier_preset_id": interactive.quantifier_prompt_preset_id,
             "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
+            "options_preset_id": interactive.options_prompt_preset_id,
         },
     });
     assert_eq!(

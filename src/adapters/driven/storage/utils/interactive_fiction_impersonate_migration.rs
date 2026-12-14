@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 use super::built_in_default_seeds::{
     IF_IMPERSONATE_SEED, IMPERSONATE_NOVEL_SEED, SYSTEM_DEFAULT_SEEDS, SeedRefreshLabels,
-    allowed_modes_json, parse_seed, update_built_in_default_seeds,
+    insert_built_in_default_when_defaults_exist, update_built_in_default_seeds,
 };
 use crate::error::{DatabaseContext, EngineError};
 
@@ -29,102 +29,16 @@ pub(crate) fn rewrite_default_presets_and_add_interactive_fiction_impersonate(
     update_built_in_default_seeds(conn, SYSTEM_DEFAULT_SEEDS, MIGRATION_41_REFRESH)?;
     update_built_in_default_seeds(conn, &[IMPERSONATE_NOVEL_SEED], MIGRATION_41_REFRESH)?;
 
-    if a_built_in_default_is_stored(conn)? {
-        insert_if_impersonate_default(conn)?;
-    }
+    insert_built_in_default_when_defaults_exist(
+        conn,
+        IF_IMPERSONATE_SEED,
+        IF_IMPERSONATE_DEFAULT_ID,
+        MIGRATION_41_LABEL,
+    )?;
 
     move_interactive_fiction_games_to_the_if_impersonate_default(conn)?;
     move_the_interactive_fiction_bundle(conn)?;
     Ok(())
-}
-
-fn a_built_in_default_is_stored(conn: &Connection) -> Result<bool, EngineError> {
-    conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM prompt_presets WHERE is_default = 1)",
-        [],
-        |row| row.get(0),
-    )
-    .db_context(
-        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
-         reads the defaults",
-    )
-}
-
-fn insert_if_impersonate_default(conn: &Connection) -> Result<(), EngineError> {
-    let (name, json) = IF_IMPERSONATE_SEED;
-    let seed = parse_seed(name, json, MIGRATION_41_LABEL)?;
-    if seed.id != IF_IMPERSONATE_DEFAULT_ID {
-        return Err(EngineError::Parse(format!(
-            "{MIGRATION_41_LABEL} expects data/prompt_presets/{name} to hold the preset \
-             {IF_IMPERSONATE_DEFAULT_ID}, but it holds {}",
-            seed.id
-        )));
-    }
-
-    let seed_name = a_free_impersonate_name(conn, &seed.name)?;
-    let parameters = serde_json::to_string(&seed.parameters).map_err(|e| {
-        EngineError::Parse(format!(
-            "Migration 41 serializes the parameters of {IF_IMPERSONATE_DEFAULT_ID}: {e}"
-        ))
-    })?;
-    let now = chrono::Utc::now().to_rfc3339();
-
-    conn.execute(
-        "INSERT OR IGNORE INTO prompt_presets
-             (id, name, preset_type, role, instructions, writing_style, output_format, is_default,
-              created_at, updated_at, allowed_modes, parameters, option_count)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?8, ?9, ?10, ?11)",
-        rusqlite::params![
-            seed.id,
-            seed_name,
-            seed.preset_type.as_str(),
-            seed.role,
-            seed.instructions,
-            seed.writing_style,
-            seed.output_format,
-            now,
-            allowed_modes_json(&seed.id, &seed.allowed_modes, MIGRATION_41_LABEL)?,
-            parameters,
-            seed.option_count,
-        ],
-    )
-    .db_context(
-        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
-         inserts the IF default",
-    )?;
-    Ok(())
-}
-
-/// The preset list shows one name once per preset type, so a preset the player already named
-/// like the seed pushes the new built-in onto a suffix instead of clashing with it.
-fn a_free_impersonate_name(conn: &Connection, wanted: &str) -> Result<String, EngineError> {
-    if !an_impersonate_preset_holds(conn, wanted)? {
-        return Ok(wanted.to_string());
-    }
-    let mut number = 1;
-    loop {
-        let candidate = match number {
-            1 => format!("{wanted} (default)"),
-            number => format!("{wanted} (default {number})"),
-        };
-        if !an_impersonate_preset_holds(conn, &candidate)? {
-            return Ok(candidate);
-        }
-        number += 1;
-    }
-}
-
-fn an_impersonate_preset_holds(conn: &Connection, name: &str) -> Result<bool, EngineError> {
-    conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM prompt_presets
-                       WHERE preset_type = 'impersonate' AND id != ?2 AND LOWER(name) = LOWER(?1))",
-        rusqlite::params![name, IF_IMPERSONATE_DEFAULT_ID],
-        |row| row.get(0),
-    )
-    .db_context(
-        "Migration 41 (rewrite_default_presets_and_add_interactive_fiction_impersonate) \
-         reads the Impersonate names",
-    )
 }
 
 fn move_interactive_fiction_games_to_the_if_impersonate_default(

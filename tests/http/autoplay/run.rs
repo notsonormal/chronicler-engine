@@ -12,7 +12,7 @@ use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
-use chronicler_engine::domain::model::prompt_preset::ModeTaggedPresetType;
+use chronicler_engine::domain::model::prompt_preset::PresetType;
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, configured_runner, empty_sqlite_storage, ScriptedModel,
@@ -716,15 +716,11 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
                 narrative_perspective: other_perspective,
                 narrative_tense: other_tense,
                 presets: PresetSelection {
-                    system_id: default_preset_id(ModeTaggedPresetType::System, other_mode)
+                    system_id: default_preset_id(PresetType::System, other_mode).to_string(),
+                    quantifier_id: default_preset_id(PresetType::Quantifier, other_mode)
                         .to_string(),
-                    quantifier_id: default_preset_id(ModeTaggedPresetType::Quantifier, other_mode)
+                    impersonate_id: default_preset_id(PresetType::Impersonate, other_mode)
                         .to_string(),
-                    impersonate_id: default_preset_id(
-                        ModeTaggedPresetType::Impersonate,
-                        other_mode,
-                    )
-                    .to_string(),
                     ..before.settings.presets.clone()
                 },
                 ..before.settings.clone()

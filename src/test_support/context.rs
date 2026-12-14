@@ -70,6 +70,12 @@ fn seed_default_hook_presets(storage: &Storage) {
             "You are a test options writer.",
             PresetType::Options,
         ),
+        (
+            settings_defaults::DEFAULT_IF_OPTIONS_PROMPT_PRESET_ID,
+            "Default Test Interactive Fiction Options",
+            "You are a test interactive fiction options writer.",
+            PresetType::Options,
+        ),
     ] {
         storage
             .save_preset(&PromptPreset {

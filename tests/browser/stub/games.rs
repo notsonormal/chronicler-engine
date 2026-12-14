@@ -285,6 +285,7 @@ const GAME_SETTINGS_FORM_STATE: &str = r#"() => {
         system_shown: shown('system_preset_id'),
         quantifier_shown: shown('quantifier_preset_id'),
         impersonate_shown: shown('impersonate_preset_id'),
+        options_shown: shown('options_preset_id'),
     });
 }"#;
 
@@ -329,7 +330,7 @@ fn world_defaults(world: &str) -> serde_json::Value {
             "system_preset_id": "system_if_default",
             "quantifier_preset_id": "quantifier_if_default",
             "impersonate_preset_id": "impersonate_if_default",
-            "options_preset_id": "options_default",
+            "options_preset_id": "options_if_default",
             "system_shown": ["system_if_default", "system_both"],
             "quantifier_shown": ["quantifier_default", "quantifier_both", "quantifier_if_default"],
             "impersonate_shown": ["impersonate_default", "impersonate_both", "impersonate_if_default"],
@@ -447,10 +448,11 @@ async fn check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_se
             "system_preset_id": "system_if_default",
             "quantifier_preset_id": "quantifier_if_default",
             "impersonate_preset_id": "impersonate_if_default",
-            "options_preset_id": "options_two",
+            "options_preset_id": "options_if_default",
             "system_shown": ["system_if_default", "system_both"],
             "quantifier_shown": ["quantifier_default", "quantifier_both", "quantifier_if_default"],
             "impersonate_shown": ["impersonate_default", "impersonate_both", "impersonate_if_default"],
+            "options_shown": ["options_default", "options_if_default", "options_two"],
         }),
         "after Interactive Fiction",
     );
@@ -468,9 +470,11 @@ async fn check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_se
             "system_preset_id": "system_default",
             "quantifier_preset_id": "quantifier_default",
             "impersonate_preset_id": "impersonate_default",
+            "options_preset_id": "options_default",
             "system_shown": ["system_default", "system_both"],
             "quantifier_shown": ["quantifier_default", "quantifier_both", "quantifier_novel_only"],
             "impersonate_shown": ["impersonate_default", "impersonate_both"],
+            "options_shown": ["options_default", "options_two"],
         }),
         "after Novel again",
     );

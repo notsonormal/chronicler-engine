@@ -91,6 +91,7 @@ pub struct ModeDefaultFields {
     pub system_preset_id: String,
     pub quantifier_preset_id: String,
     pub impersonate_preset_id: String,
+    pub options_preset_id: String,
 }
 
 impl ModeDefaultFields {
@@ -101,6 +102,7 @@ impl ModeDefaultFields {
             system_preset_id: bundle.system_prompt_preset_id,
             quantifier_preset_id: bundle.quantifier_prompt_preset_id,
             impersonate_preset_id: bundle.impersonate_prompt_preset_id,
+            options_preset_id: bundle.options_prompt_preset_id,
         }
     }
 }
