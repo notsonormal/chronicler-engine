@@ -137,7 +137,6 @@ impl JobEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoplayRunId(u64);
 
-/// The Autoplay loop owns the budget rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoplayProgress {
     pub done: u32,
@@ -639,7 +638,6 @@ impl GameWriter {
         })
     }
 
-    /// A shown Draft changes without a Job, so the Game remains idle.
     pub fn show_draft(&self, game: GameId, message: u64, draft: u64) -> Result<(), NotAccepted> {
         self.hold(|holders, opener| {
             Self::require_idle(holders, game)?;
@@ -1033,7 +1031,6 @@ impl JobWriter {
         })
     }
 
-    /// `message` names the story Message whose chat holds the request.
     pub fn save_draft(&self, message: u64, text: &str) -> Result<(), JobFailure> {
         self.hold(|_entry, opener| {
             Self::in_tx(opener, self.game, |tx| {

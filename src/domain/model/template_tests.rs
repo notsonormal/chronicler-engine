@@ -56,7 +56,6 @@ fn seed_preset(json: &str) -> PromptPreset {
     serde_json::from_str(json).expect("a shipped seed should parse")
 }
 
-/// One field as the assembler builds it for this fixture, macros rendered.
 fn rendered_field(preset: &PromptPreset, vars: &TemplateVars, field: PresetField) -> String {
     preset
         .render_field_parts(&[], Some(vars))
