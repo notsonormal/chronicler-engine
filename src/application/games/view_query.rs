@@ -46,6 +46,12 @@ pub enum Status {
     Idle,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct GameNames {
+    pub persona_name: String,
+    pub ignored_names: Vec<String>,
+}
+
 #[derive(Clone)]
 pub struct GameViewQuery {
     storage: Arc<Storage>,
@@ -124,7 +130,7 @@ impl GameViewQuery {
         Ok(character_data)
     }
 
-    pub fn game_names(&self, game_id: GameId) -> Result<Vec<String>, ApplicationError> {
+    pub fn game_names(&self, game_id: GameId) -> Result<GameNames, ApplicationError> {
         let game = self.storage.require_game(game_id.0)?;
         let world_with_map = self.storage.require_world(&game.world_key)?;
         let characters = self.storage.list_characters(world_with_map.world_id)?;
@@ -137,11 +143,16 @@ impl GameViewQuery {
             .iter()
             .flat_map(|region| &region.rooms);
         let added_rooms = state.movement.dynamic_rooms.values();
-        Ok([game.world_name, game.persona_name]
+        let persona_name = game.persona_name.clone();
+        let ignored_names = [game.world_name, game.persona_name]
             .into_iter()
             .chain(characters.into_iter().map(|character| character.sheet.name))
             .chain(map_rooms.chain(added_rooms).map(|room| room.name.clone()))
-            .collect())
+            .collect();
+        Ok(GameNames {
+            persona_name,
+            ignored_names,
+        })
     }
 
     pub fn get_debug_state(&self, game_id: GameId) -> Result<DebugStateView, ApplicationError> {

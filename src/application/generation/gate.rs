@@ -8,7 +8,7 @@ use crate::adapters::driven::storage::{Storage, Tx, TxToken};
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
-use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
+use crate::domain::model::game::{Game, GameId, GameSettingsSave, NewGame};
 use crate::domain::model::agent::Kind;
 use crate::domain::model::generation::{
     DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PendingInput, PlanError, Place,
@@ -20,6 +20,7 @@ use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
+use crate::domain::model::template::TemplateVars;
 use crate::error::EngineError;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -136,7 +137,6 @@ impl JobEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoplayRunId(u64);
 
-/// The Autoplay loop owns the budget rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoplayProgress {
     pub done: u32,
@@ -434,7 +434,7 @@ impl GameWriter {
             Self::require_idle(holders, game)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let plan = self.plan_and_start(opener, game, story, &request)?;
+            let plan = self.plan_and_start(opener, game, story, request)?;
             holders.insert(game, Holder::Job(JobEntry::of_plan(job_id, &plan)));
             Ok(self.accepted(game, job_id, plan))
         })
@@ -487,7 +487,7 @@ impl GameWriter {
             }
             Decision::Next(progress, request) => (progress, request),
         };
-        let plan = match self.plan_and_start(opener, game, story, &request) {
+        let plan = match self.plan_and_start(opener, game, story, request) {
             Ok(plan) => plan,
             Err(not_accepted) => return AutoplayAccept::NotAccepted(not_accepted),
         };
@@ -509,11 +509,13 @@ impl GameWriter {
         opener: &TxOpener,
         game: GameId,
         story: StoryEnd,
-        request: &JobRequest,
+        request: JobRequest,
     ) -> Result<JobPlan, NotAccepted> {
-        let plan = JobPlan::for_request(request, story)
+        let row = self.require_game_and_persona(game, opener)?;
+        let request = request.with_user_placeholder_replaced(&row.persona_name);
+        let plan = JobPlan::for_request(&request, story)
             .map_err(|plan_error| self.plan_refused(game, plan_error, opener))?;
-        self.require_records(game, &plan, opener)?;
+        self.require_start_state(game, &plan, opener)?;
         self.accept_in_tx(game, &plan, opener)?;
         Ok(plan)
     }
@@ -636,7 +638,6 @@ impl GameWriter {
         })
     }
 
-    /// A shown Draft changes without a Job, so the Game remains idle.
     pub fn show_draft(&self, game: GameId, message: u64, draft: u64) -> Result<(), NotAccepted> {
         self.hold(|holders, opener| {
             Self::require_idle(holders, game)?;
@@ -666,8 +667,14 @@ impl GameWriter {
                 Ok(None) => return Err(NotAccepted::NotFound(MissingRecord::Message)),
                 Err(error) => return Err(self.unreadable(game, Record::Message, &error, opener)),
             };
+            let row = match self.storage.get_game(game.0) {
+                Ok(Some(row)) => row,
+                Ok(None) => return Err(self.missing(game, Record::Game, opener)),
+                Err(error) => return Err(self.unreadable(game, Record::Game, &error, opener)),
+            };
+            let text = TemplateVars::replace_user_placeholder(text, &row.persona_name);
             opener
-                .open(game, |tx| tx.set_swipe_text(at, text))
+                .open(game, |tx| tx.set_swipe_text(at, &text))
                 .map_err(|error| self.save_failed(game, &error, opener))
         })
     }
@@ -779,12 +786,11 @@ impl GameWriter {
         NotAccepted::Failed(failure)
     }
 
-    fn require_records(
+    fn require_game_and_persona(
         &self,
         game: GameId,
-        plan: &JobPlan,
         opener: &TxOpener,
-    ) -> Result<(), NotAccepted> {
+    ) -> Result<Game, NotAccepted> {
         let row = match self.storage.get_game(game.0) {
             Ok(Some(row)) => row,
             Ok(None) => return Err(self.missing(game, Record::Game, opener)),
@@ -793,7 +799,15 @@ impl GameWriter {
         if let Err(error) = self.storage.require_persona(&row.persona_key) {
             return Err(self.unreadable(game, Record::Persona, &error, opener));
         }
+        Ok(row)
+    }
 
+    fn require_start_state(
+        &self,
+        game: GameId,
+        plan: &JobPlan,
+        opener: &TxOpener,
+    ) -> Result<(), NotAccepted> {
         let Some(order) = plan.first_order() else {
             return Ok(());
         };
@@ -1017,7 +1031,6 @@ impl JobWriter {
         })
     }
 
-    /// `message` names the story Message whose chat holds the request.
     pub fn save_draft(&self, message: u64, text: &str) -> Result<(), JobFailure> {
         self.hold(|_entry, opener| {
             Self::in_tx(opener, self.game, |tx| {
