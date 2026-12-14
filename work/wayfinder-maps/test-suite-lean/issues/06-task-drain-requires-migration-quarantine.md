@@ -27,3 +27,13 @@ Drain all 66 quarantined tests in `tests/http/requires_migration/` under the spe
 - `TAG_EXEMPT_DIRS`, `REQUIRES_MIGRATION_TEST_COUNT`, and its check in `scripts/validate_feature_spec.py` are removed, along with the quarantine row and pin rule in `tests/STRATEGY.md`.
 - All preserved unique checks (especially the XSS check) live in their new homes and pass.
 - `python scripts/validate_feature_spec.py`, `python build.py clippy`, and `python build.py integration` pass.
+
+## Answer
+
+Built on branch `test-suite-lean/06-drain-quarantine` (tip `e09fd40f`, 2026-12-14) and merged into `test-suite-lean/integration`, which waits for its merge to `main`.
+
+- **Deleted:** `tests/http/requires_migration/` (66 tests), `mod requires_migration;`, and the quarantine machinery of `scripts/validate_feature_spec.py` (`TAG_EXEMPT_DIRS`, `REQUIRES_MIGRATION_TEST_COUNT`, the pin check and its script tests), with the tier row and pin rule of `tests/STRATEGY.md`.
+- **55 tests were already covered:** the build report named the tagged test that asserts the same thing for each one.
+- **Moved to a new home:** the XSS escaping check became Scenario 20.79 of `docs/specs/games.md`; the three `worlds_fragment_handlers.rs` mutant catchers became Scenarios 25.24 and 25.25 of `docs/specs/worlds.md`; the `/reset` 500 became one case of the failed-part sweep, Scenario 45.22 of `docs/specs/screen.md`; the taken-port bind test moved to `tests/bootstrap/server_bind.rs` (its happy-path sibling was already covered by `tests/bootstrap/run_branches.rs`); the `/debug/state` field set became a serde unit test, `src/application/debug/dto_tests.rs`.
+- **Spec gaps the owner closed (2026-12-14):** the Room image and its placeholder in the picture sidebar (Scenario 32.5 of `docs/specs/visual_sidebar.md`) and the World badge of each Games list row (Scenario 20.80 of `docs/specs/games.md`). Three other assertions went with no scenario, as markup only: the header has no fixed connection status, `hx-trigger="none"` on the action form, and the single-user-message checkbox markup (unit tests cover the field).
+- **Checks:** `validate_feature_spec.py` (758 declared, 758 covered), `python build.py clippy` (`logs/build_20261214_173441_628731.log`) and `python build.py integration` (964 passed, `logs/build_20261214_173528_630370.log`) passed in its worktree. `/simple-after-plan` runs on the integration branch.
