@@ -48,7 +48,9 @@ async fn check_each_request_carries_the_game_the_page_shows(
 
     stub.save_handle().set_delete_succeeds(true);
     accept_delete_confirmation(&page).await;
-    let delete = "#story-log .log-entry:last-child .delete-btn";
+    wait_until_visible(&page, "#pending-row", Duration::from_secs(5)).await;
+    wait_for_screen_current(&page).await;
+    let delete = "#story-log .delete-btn";
     page.locator(delete).await.click(None).await.unwrap();
     let sent = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
         !stub
