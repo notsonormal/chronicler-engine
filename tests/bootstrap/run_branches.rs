@@ -121,6 +121,26 @@ fn test_run_opens_the_database_file_the_db_flag_names() {
     );
 }
 
+// The engine boots on a port that it takes, so a taken port is a startup branch
+// that no spec scenario reaches.
+#[test]
+fn test_run_refuses_a_port_that_a_listener_holds() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("should bind a real port");
+    let port = listener.local_addr().expect("local_addr").port();
+    let (args, _db_dir) = args_with_own_db(TEST_WORLD, TEST_PERSONA, port);
+
+    let err = run(args).expect_err(&format!(
+        "expected a bind error when port {port} is already in use"
+    ));
+
+    assert!(
+        err.to_string()
+            .contains(&format!("Failed to bind to port {port}")),
+        "expected a clear bind error naming port {port}, got: {err}"
+    );
+    drop(listener);
+}
+
 // Not a spec scenario, so no tag. It needs a real spawned engine but no browser,
 // so it lives in this binary and not in `tests/browser/`.
 #[tokio::test]
