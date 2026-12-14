@@ -1,0 +1,12 @@
+{
+ "kind": "quantifier",
+ "description": "The 84 labelled Quantifier cases of Jev ticket 02: a second set, from other stories than quantifier-issue73, labels frozen when the set was made (55 clear, 29 ambiguous).",
+ "source": "/home/node/.local/share/chronicler-evidence/jev-quantifier/ticket-02",
+ "source_commit": "10b094a3",
+ "source_commit_basis": "known for the prompt: the system text of every case is byte-identical, and data/prompt_presets/quantifier/default.json has not changed since 10b094a3 (prompt-evals ticket 05); the stored stories ran on deb826fd or later",
+ "made_by": "python /home/node/.local/share/chronicler-evidence/jev-quantifier/ticket-02/build_set.py (a one-off: loop.py cases has no builder for Quantifier cases of a pack; see work/wayfinder-maps/jev-quantifier/issues/02-label-a-second-quantifier-case-set.md)",
+ "name": "quantifier-jev-second",
+ "cases": 84,
+ "labels_sha256": "a593e15e8509fab7a316d524facb5642a91d0f0d876f7ed3191f640a36aa0ad9",
+ "labels_frozen_at": "2026-12-14T22:22:02Z"
+}

@@ -20,6 +20,7 @@ The engine has a Connection for decision models, and the Quantifier uses Jev for
 ## Decisions so far
 
 <!-- one line per closed ticket: [title](link) — gist -->
+- [Label a second Quantifier case set](issues/02-label-a-second-quantifier-case-set.md) — `quantifier-jev-second`: 84 labelled cases (55 clear, 29 ambiguous; 33 stay, 19 to a map Room, 32 off the map) from other stories than `quantifier-issue73`; today's stored Quantifier gets movement right in 42 of 55 clear cases.
 
 ## Not yet specified
 

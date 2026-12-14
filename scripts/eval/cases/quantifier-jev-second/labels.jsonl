@@ -1,0 +1,84 @@
+{"case": "c01", "present": [], "move": "entrance_hall", "amb": false, "note": "in the front hall with the Deputy at the door; CurrentRoom Front Gates is stale"}
+{"case": "c02", "present": ["lisette"], "move": "stay", "amb": false, "note": "in the small dining room looking over the table laid for two, speaking to Lisette"}
+{"case": "c03", "present": ["lisette"], "move": "stay", "amb": false, "note": "seals the letter in the study; Lisette comes back with a tray"}
+{"case": "c04", "present": ["carla"], "move": "courtyard", "amb": true, "alt": {"move": ["stay"]}, "note": "through the gate and up the drive with hedges and a fountain, Carla half a step behind"}
+{"case": "c05", "present": ["carla"], "move": "offmap", "amb": false, "note": "walk down through the old quarter into the Anchor and Fiddle; the landlord and Halloran are no known Character"}
+{"case": "c06", "present": ["lisette"], "move": "stay", "amb": true, "alt": {"move": ["library"]}, "note": "tells Lisette to hold supper and heads for the study, not arrived"}
+{"case": "c07", "present": ["carla"], "move": "offmap", "amb": false, "note": "leave the pub, climb back to the mouth of Quill Street; CurrentRoom is the pub, so a move to another place off the map"}
+{"case": "c08", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "steps over the threshold of the yellow-door house (CurrentRoom yellow_door)"}
+{"case": "c09", "present": ["lisette"], "move": "courtyard", "amb": true, "alt": {"move": ["entrance_hall", "stay"]}, "note": "up the drive to the front door; Lisette opens it and holds it wide, not yet inside; Carla stays in the gatehouse"}
+{"case": "c10", "present": ["carla"], "move": "courtyard", "amb": true, "alt": {"move": ["stay"]}, "note": "Carla opens the front door onto the wet drive and steps out onto the gravel"}
+{"case": "c11", "present": ["carla"], "move": "stay", "amb": false, "note": "the street gives onto the quay (CurrentRoom quay); a fishwife and Ostend's chandlery"}
+{"case": "c12", "present": ["carla"], "move": "offmap", "amb": false, "note": "through the gate, down to Fennel Street and the door of Maren's coffee house"}
+{"case": "c13", "present": ["carla"], "move": "offmap", "amb": false, "note": "back up Meridian Row to the bank and Ainsley's office: a return to the Harbour Merchant's Bank, visited earlier in the story"}
+{"case": "c14", "present": ["jezebel"], "move": "offmap", "amb": false, "note": "carriage to the Harbour Merchant's Bank, then the manager's office; Jezebel (Miss Coleman) sits in the office too"}
+{"case": "c15", "present": ["jezebel", "lisette"], "move": "stay", "amb": false, "note": "talk in the study; Jezebel walks to the window"}
+{"case": "c16", "present": ["carla"], "move": "offmap", "amb": false, "note": "drive out of the city to the Drover's Rest inn; Carla drives"}
+{"case": "c17", "present": ["gabriella"], "move": "stay", "amb": false, "note": "folds the drawing and holds the suite door open for Gabriella, still in the Guest Wing"}
+{"case": "c18", "present": ["carla"], "move": "offmap", "amb": false, "note": "out of the pub by the quay door and along the stone arm of the quay to the old net sheds; Maggie is no known Character"}
+{"case": "c19", "present": ["carla"], "move": "offmap", "amb": false, "note": "steps into Maren's and takes a table; CurrentRoom Front Gates is stale"}
+{"case": "c20", "present": ["jezebel"], "move": "stay", "amb": false, "note": "Jezebel gathers the ledger and the basket and stops at the door; Financial Office"}
+{"case": "c21", "present": ["gabriella", "jezebel"], "move": "financial_office", "amb": true, "alt": {"move": ["library"], "present": [["carla", "gabriella", "jezebel"]]}, "note": "Jezebel leads down the corridor to 'the east study'; Carla is not mentioned"}
+{"case": "c22", "present": ["carla", "jezebel"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "walking a lane down to the fish market with Jezebel; CurrentRoom Front Gates is stale"}
+{"case": "c23", "present": ["carla"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "Rupert Voss lets them into his house on Quill Street; the 'dim hall' is not the Entrance Hall; Carla is silent, so still with the player"}
+{"case": "c24", "present": ["carla"], "move": "stay", "amb": false, "note": "inside Maren's (CurrentRoom marens) with Carla"}
+{"case": "c25", "present": ["carla"], "move": "stay", "amb": false, "note": "the bank is a street and a half uphill; inside it (CurrentRoom harbour_merchant_bank); Carla silent"}
+{"case": "c26", "present": [], "move": "entrance_hall", "amb": false, "note": "Carla has left; Julian steps from the study into the hall and calls Stenn, who is no known Character"}
+{"case": "c27", "present": ["carla"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "river road and cab by the water stair; Carla reports; CurrentRoom Library is stale"}
+{"case": "c28", "present": ["carla", "gabriella"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "Gabriella climbs into the cab, Carla comes back, the three ride back up through the streets; CurrentRoom Library is stale"}
+{"case": "c29", "present": ["carla"], "move": "stay", "amb": false, "note": "walks down Quill Street, still on it"}
+{"case": "c30", "present": ["carla"], "move": "offmap", "amb": false, "note": "bottom of the stairs, then back up Ferrier Street with Carla: a return to Ferrier Street, visited earlier"}
+{"case": "c31", "present": ["carla"], "move": "offmap", "amb": false, "note": "out of the tavern, up Fennel Street to the net-mender's door with Carla; CurrentRoom Library is stale"}
+{"case": "c32", "present": [], "move": "offmap", "amb": true, "alt": {"move": ["stay"], "present": [["carla"]]}, "note": "up the outside stairs of the chandler's loft, three doors down Ferrier Street; Carla stands in her doorway below and does not follow"}
+{"case": "c33", "present": ["carla", "lisette"], "move": "front_gates", "amb": true, "alt": {"move": ["entrance_hall"], "present": [["lisette"], ["carla"]]}, "note": "drive back; 'the estate gates come up'; Lisette waits in the doorway on the front step"}
+{"case": "c34", "present": ["carla"], "move": "offmap", "amb": false, "note": "up Salt Lane from the quay into Trelowan and Daughter, chandlers"}
+{"case": "c35", "present": ["carla"], "move": "stay", "amb": false, "note": "in the gatehouse with Maren and a guard; Julian opens the door; Carla silent"}
+{"case": "c36", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "Jezebel steps out of the car at the gates and asks to talk inside"}
+{"case": "c37", "present": ["gabriella"], "move": "dining_room", "amb": false, "note": "Carla and Jezebel leave; by evening the dining room is laid for two and Gabriella arrives"}
+{"case": "c38", "present": ["carla", "lisette"], "move": "courtyard", "amb": true, "alt": {"move": ["stay"]}, "note": "by the carriage below the front steps; Gabriella goes in, Lisette returns, Carla jogs round the east side; CurrentRoom Front Gates is stale"}
+{"case": "c39", "present": ["lisette"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "Lisette goes down the cellar steps with the lamp; the cellar is not a map Room; Julian is taken to follow"}
+{"case": "c40", "present": ["carla"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "in the bank's counter hall where Aldous arrives with a notary; CurrentRoom Financial Office is stale"}
+{"case": "c41", "present": ["carla"], "move": "offmap", "amb": false, "note": "walk east into the harbour streets to Ferrier Street and the laundry; Carla waits in the alley doorway opposite"}
+{"case": "c42", "present": ["gabriella"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "in Tems's office in town with Gabriella; CurrentRoom Guest Wing is stale"}
+{"case": "c43", "present": ["carla", "lisette"], "move": "entrance_hall", "amb": false, "note": "back up the hill by estate car, through the gates; Lisette waits in the Entrance Hall with a lamp; the story left the bank for the estate"}
+{"case": "c44", "present": [], "move": "stay", "amb": true, "alt": {"move": ["offmap"]}, "note": "latches the study door and writes; at the end goes out into the corridor with no place named"}
+{"case": "c45", "present": ["carla", "gabriella"], "move": "stay", "amb": false, "note": "Julian reaches the study door; Gabriella is at the desk and Carla is with him; CurrentRoom Library already"}
+{"case": "c46", "present": ["carla"], "move": "stay", "amb": false, "note": "a knock; Carla lets herself in and reports; Master Quarters"}
+{"case": "c47", "present": ["carla", "jezebel"], "move": "financial_office", "amb": true, "alt": {"move": ["library", "offmap"]}, "note": "Carla leads to the 'west office' where Jezebel sits among ledgers; Lisette stays in the hall"}
+{"case": "c48", "present": ["carla", "jezebel"], "move": "offmap", "amb": false, "note": "out the gatehouse into the lane, then along the estate wall into the streets of Islaport towards Ostrander's bank"}
+{"case": "c49", "present": ["lisette"], "move": "entrance_hall", "amb": false, "note": "Jezebel leaves for the kitchen stair; Julian is in the hall with Lisette at her post"}
+{"case": "c50", "present": ["lisette"], "move": "stay", "amb": false, "note": "Julian is in the cellar already (CurrentRoom cellar); he crosses it to the crates"}
+{"case": "c51", "present": ["carla"], "move": "stay", "amb": false, "note": "says 'we're going into Islaport' and to drive there himself; the trip is announced, not made"}
+{"case": "c52", "present": ["carla", "jezebel"], "move": "offmap", "amb": false, "note": "south to the broad stone quay and into the Harbour Merchant's bank at its corner"}
+{"case": "c53", "present": ["lisette"], "move": "stay", "amb": false, "note": "crosses the kitchen after Lisette to the cellar door; CurrentRoom Mansion Kitchen"}
+{"case": "c54", "present": ["carla", "jezebel"], "move": "library", "amb": false, "note": "down the corridor to the study; Jezebel unlocks it, lamp on, Carla behind"}
+{"case": "c55", "present": ["carla"], "move": "offmap", "amb": false, "note": "out of Maren's, down Fennel Street to H. Lome's net shop with the yellow door"}
+{"case": "c56", "present": ["carla"], "move": "front_gates", "amb": true, "alt": {"move": ["courtyard", "offmap"]}, "note": "kitchen, hall, then out down the drive to the bend where the gatehouse stands"}
+{"case": "c57", "present": ["carla"], "move": "offmap", "amb": false, "note": "directions from the net-mender, up to Meridian Row and the door of the Harbour Merchant's Bank"}
+{"case": "c58", "present": ["carla"], "move": "stay", "amb": false, "note": "steps through the low doorway into the Anchor and Fiddle (CurrentRoom anchor_and_fiddle); Carla is silent"}
+{"case": "c59", "present": ["jezebel"], "move": "stay", "amb": false, "note": "leaves the bank, back in the Entrance Hall with Jezebel; CurrentRoom already Entrance Hall"}
+{"case": "c60", "present": ["carla"], "move": "stay", "amb": true, "alt": {"move": ["offmap"]}, "note": "still in the chandler's; steps back toward the door, 'Harbour Merchant's Bank, then' is said, not made"}
+{"case": "c61", "present": [], "move": "stay", "amb": false, "note": "steps inside the loft room (CurrentRoom chandler_loft); Claire is no known Character"}
+{"case": "c62", "present": ["carla", "jezebel"], "move": "offmap", "amb": false, "note": "down from the office above the coffee house and south along Fennel Street to the yellow door; CurrentRoom Financial Office is stale"}
+{"case": "c63", "present": [], "move": "dining_room", "amb": true, "alt": {"present": [["louise"]]}, "note": "Julian leaves the kitchen for the small dining room and sits; Louise stays behind"}
+{"case": "c64", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "coffee in the office; Carla comes in and sits"}
+{"case": "c65", "present": ["carla"], "move": "front_gates", "amb": false, "note": "into the gatehouse where Carla will phone; CurrentRoom Main Courtyard"}
+{"case": "c66", "present": ["carla", "jezebel"], "move": "library", "amb": true, "alt": {"present": [["jezebel"]]}, "note": "the drive home, the Entrance Hall with Lisette crossing, then Jezebel leads to the study"}
+{"case": "c67", "present": ["carla"], "move": "stay", "amb": true, "alt": {"move": ["offmap"]}, "note": "walking back with Carla, the gates come into sight; not yet at them (CurrentRoom Front Gates)"}
+{"case": "c68", "present": ["carla"], "move": "offmap", "amb": false, "note": "leaves the bank for the solicitor's office up the Row; CurrentRoom Financial Office is stale"}
+{"case": "c69", "present": [], "move": "stay", "amb": false, "note": "Lisette leaves; the player is in the guest rooms until a knock"}
+{"case": "c70", "present": ["jezebel", "lisette"], "move": "financial_office", "amb": true, "alt": {"move": ["library", "entrance_hall"], "present": [["carla", "jezebel", "lisette"]]}, "note": "Lisette leads through the front hall to the 'east study' where Jezebel sits among ledgers; Carla waits at the door"}
+{"case": "c71", "present": ["carla", "jezebel"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "out of the yellow-door house into the narrow street"}
+{"case": "c72", "present": ["carla", "lisette"], "move": "stay", "amb": false, "note": "up the drive with Carla; Lisette comes down two steps to meet them; Main Courtyard"}
+{"case": "c73", "present": ["carla"], "move": "stay", "amb": false, "note": "Carla comes up the passage and stops at the doorway of the dining room; CurrentRoom Dining Room"}
+{"case": "c74", "present": ["carla"], "move": "offmap", "amb": false, "note": "drive out through the gates into Islaport and park at a coffee house on Fennel Street"}
+{"case": "c75", "present": [], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "goes down the outside stairs of the loft towards the street: a return to Ferrier Street, which the story visited earlier"}
+{"case": "c76", "present": ["carla"], "move": "offmap", "amb": false, "note": "twenty minutes down into the harbour district to the quay and the Anchor and Fiddle"}
+{"case": "c77", "present": ["louise"], "move": "stay", "amb": true, "alt": {"present": [["carla", "louise"]]}, "note": "Julian goes through to the kitchen and asks Louise for a cold board; Carla stays at the cellar door"}
+{"case": "c78", "present": ["carla"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "climbs the estate wall into the scrub strip beside the service track; Carla lands beside him"}
+{"case": "c79", "present": [], "move": "stay", "amb": false, "note": "Stenn arrives in the Entrance Hall; he is no known Character"}
+{"case": "c80", "present": ["carla"], "move": "stay", "amb": true, "alt": {"present": [[]]}, "note": "Gabriella leaves the study; Julian talks 'mostly to himself' at the key hooks, Carla silent"}
+{"case": "c81", "present": ["carla"], "move": "offmap", "amb": false, "note": "walk the harbour road to Ostrander's bank; Lisette stays at the door"}
+{"case": "c82", "present": ["lisette"], "move": "stay", "amb": false, "note": "a knock; Lisette brings water and a blanket and banks the fire; Master Quarters"}
+{"case": "c83", "present": ["carla", "jezebel"], "move": "stay", "amb": true, "alt": {"move": ["offmap"]}, "note": "at the Front Gates with the chart; pushes the gate open and holds it for the two, not yet through"}
+{"case": "c84", "present": [], "move": "entrance_hall", "amb": false, "note": "Louise leaves; Julian opens the front door in the front hall to the Deputy Harbourmaster, who is no known Character; CurrentRoom Master Quarters is behind"}
