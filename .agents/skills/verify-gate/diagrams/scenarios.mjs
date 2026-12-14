@@ -118,9 +118,9 @@ export const scenarios = {
   },
   "settings-write-during-a-job": {
     title: "A Save of the Game settings passes once Send is released",
-    says: "A Save of the Game settings is refused while a Job runs in its active phase and lands once Send is free.",
+    says: "A Save of the Game settings is refused while a Job runs before Send frees and lands once Send is free.",
     rule: "ActiveJobRefusesGameSettings",
-    spec: "actions.md 6.4",
+    spec: "actions.md 6.5",
     constants: { MaxJobs: "1", Env: '{"plain", "settings"}' },
     steps: [
       'YouStartAJob(1, "action")',

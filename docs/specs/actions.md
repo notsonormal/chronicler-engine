@@ -314,7 +314,7 @@ And the Game is no longer busy
 Then the story log gained exactly 2 player-input messages
 ```
 
-#### Scenario 6.4: A Save of the Game settings is refused while a Job runs in its active phase, and accepted once Send is released
+#### Scenario 6.5: A Save of the Game settings is refused before Send frees, and accepted once Send is released
 
 ```gherkin
 Given a Game whose analysis fires a Trigger, so the Job narrates an event after its Narration
@@ -324,7 +324,7 @@ Then Save renders disabled with "A generation or an Autoplay run holds this Game
 And the Game row carries `data-settings-held` with no `.run-badge` and no `data-run-held`
 When the client sets the Game's system preset to a second preset
 Then the response status is 409 carrying "Still thinking..."
-When the Job's narrator, analysis, and event narrator calls answer and the Job enters its post-Quantifier phase while the end-of-Job Options call is held
+When the Job's narrator, analysis, and event narrator calls answer and the Job enters its post-Quantifier tail while the end-of-Job Options call is held
 Then GET /fragment/games/{game_id}/settings renders Save enabled and GET /screen?parts=games omits `data-settings-held`
 And setting the Game's system preset to the second preset answers "200 OK"
 And the LLM call record of the event Narration shows the system prompt of the preset that was active when the Job started

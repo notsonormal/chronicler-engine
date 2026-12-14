@@ -342,7 +342,7 @@ And neither answer holds a #stop-btn
 
 #### Scenario 39.24: Once the Quantifier and any fired Trigger finish, Send renders enabled beside Stop while Options or the write ahead run
 
-Once the Narration, its Quantifier and any fired event Narration finish, the Job frees Send. Autoplay stays disabled, and Stop stays beside Send so the player can cancel the remaining work.
+Once the Narration, its Quantifier and any fired event Narration finish with no failure and Options or write ahead follow, the Job frees Send. Autoplay stays disabled, and Stop stays beside Send so the player can cancel the remaining work.
 
 ```gherkin
 Given a Game whose Job is at its end-of-Job Options call after the Quantifier
@@ -378,6 +378,6 @@ Suppose a second Job fails before saving text while an earlier Job's tail is sti
 Given a Game whose first Action reached post-Quantifier Options held in the model
 And a second Action whose narrator call fails while the first Job's Options call stays held
 When the client requests GET /screen?parts=status-display,send-control,story-log
-Then status-display carries data-status="failed" and the failure line of the second Job
-And send-control renders Send enabled beside Stop and story-log carries no pending row
+Then the status display carries data-status="failed" and the failure line of the second Job
+And #submit-btn renders enabled with "Send" beside #stop-btn and the story log carries no #pending-row
 ```

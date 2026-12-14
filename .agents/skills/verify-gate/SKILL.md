@@ -1,26 +1,28 @@
 ---
 name: verify-gate
-description: "Model-check the generation gate (holders, Job id check, early Send release, tail fence, status reads, draft-Game pinning, stop, reset, delete, active pointer, Game settings lock and preset checks) and generate its diagrams in docs/diataxis/reference/diagrams/. Use after a change to src/application/generation/gate.rs, src/application/pipeline/job.rs, src/application/autoplay/driver.rs, src/application/games/{active.rs,catalogue.rs,view_query.rs}, or a gate scenario."
+description: "Model-check the generation gate and generate its diagrams in docs/diataxis/reference/diagrams/. Use after a change to src/application/generation/gate.rs, src/application/pipeline/job.rs, src/application/autoplay/driver.rs, src/application/games/{active.rs,catalogue.rs,view_query.rs}, or a gate spec scenario."
 ---
 
 # Verify the gate
 
 The gate lets one active Job or Autoplay run hold a Game, plus any earlier Jobs finishing post-Quantifier tail work (Options and story-memory write-ahead) after Send has been released (`send_free`). This skill checks a TLA+ model of the gate with TLC, in every order of its steps, up to small bounds.
 
-**The property.** A stop, a reset or a delete ends the work of the Game at once. No later write of that work lands, and no later end of that work releases the work that came after it. While Send is free, a newer Job moves earlier post-Quantifier Jobs into the tail, late Options never overwrite a newer Swipe's dock, and Game settings stay locked throughout the active phase and Autoplay.
+**The property.** A stop, a reset or a delete ends the work of the Game at once. No later write of that work lands, and no later end of that work releases the work that came after it. While Send is free, a newer Job moves earlier post-Quantifier Jobs into the tail, and late Options never overwrite a newer Swipe's dock. Game settings stay locked throughout Autoplay and before Send frees.
 
 **The harm when it breaks.** A stopped Job writes a Narration that the person threw away, the late end of an old Job frees the Game while the new one runs, late Options overwrite a newer Swipe's dock, status reads answer Idle during a transition from Failed to Busy, or a preset check lands against a stale Narrator Mode.
 
 ## When to use it
 
 - A change touches a function that `coverage.toml` lists, or adds a function that reads or writes the busy state of a Game (`BusyRegistry`, `Holder`, `JobEntry`, `TailEntry`).
-- A change alters a gate scenario in `docs/specs/` (`actions.md` 3.x and 6.4, `autoplay.md` 41.x, `browser_dashboard.md` 16.55-16.57, `dashboard.md` 39.x, `games.md` 18.4, 19.x and 20.81, `options.md` 24.5 and 24.31-24.33, `reset.md` 7.3, `rewrite.md` 47.32, 47.42 and 47.43, `story_memory.md` 46.5, 46.18, 46.22, 46.24 and 46.32-46.34, `swipe_switch.md` 36.7).
+- A change alters a gate scenario in `docs/specs/` (`actions.md` 3.x and 6.5, `autoplay.md` 41.x, `browser_dashboard.md` 16.55-16.57, `dashboard.md` 39.x, `games.md` 18.4, 19.x and 20.81, `options.md` 24.5 and 24.31-24.33, `reset.md` 7.3, `rewrite.md` 47.32, 47.42 and 47.43, `story_memory.md` 46.5, 46.18, 46.22, 46.24 and 46.32-46.34, `swipe_switch.md` 36.7).
 - The end of a `build.py` run shows `WARNING verify-gate: the TLA+ model may not match the code`. It names each listed function that differs from its hash in `coverage.toml`, has no hash, or is missing. The warning reads the files on disk, so uncommitted work counts. `python scripts/verify_coverage.py check` prints it alone. The agent that changed a listed function runs this skill, or `/maintain-formal-verification-skill`, before it ends its task. *A change the model does not describe* gives a shorter path.
 - The end of a `build.py` run shows `WARNING verify-gate: N of M diagrams are older than their inputs`, or `the skill has no generated diagram`. Run `check.py`: it checks every config, then writes the diagrams (*The diagrams*). The warning `diagrams.toml cannot be read` names the error in the manifest: fix the manifest first.
 
 ## A change the model does not describe
 
-A listed function can change in a way that the model has no step for. Examples are the values that `GameCatalogue::create_game` and `reset` put into the new Game. Read `model/VerifyGate.tla` and the action table of *The model*. If the changed lines touch none of what the model describes (the busy registry, the Job id check, tail Jobs, `send_free`, the Autoplay holder, a stop, a reset or a delete, the active pointer, status reads, draft-Game pinning, the Game settings write), do not run `check.py`. It checks the model, not the code, and the model did not change, so a pass proves nothing. Run `python scripts/verify_coverage.py record --function <name>` for each changed function, and state the judgement in the report: which lines changed and why the model has no step for them. When one changed line touches a modelled step, or you cannot tell, take the full path (*Update the model after a code change*).
+A listed function can change in a way that the model has no step for. Examples are the values that `GameCatalogue::create_game` and `reset` put into the new Game. Read `model/VerifyGate.tla` and the action table of *The model*. Do not run `check.py` when the changed lines touch no modelled gate state or operation.
+
+`check.py` checks the model, not the code, and the model did not change, so a pass proves nothing. Run `python scripts/verify_coverage.py record --function <name>` for each changed function. State in the report which lines changed and why the model has no step for them. When one changed line touches a modelled step, or you cannot tell, take the full path (*Update the model after a code change*).
 
 ## Run it
 
@@ -67,8 +69,8 @@ For each new break, `check.py` runs the config through the `/statechart` skill w
 Write the update from the code, before you run the check. Do not shape it by what makes the check pass.
 
 1. Read `git diff <sync_commit>.. -- <the paths in coverage.toml>` and each commit message. Look also for covered functions that moved, and for new functions that read or write `Holder`.
-2. For each change, find its action in the table below. One action is one `BusyRegistry::hold` of the code, or one step outside every hold (a model call, a read). Exceptions: where no model call sits between two holds of one Job, one action covers both. *The model* in `SKILL.md` documents those mappings because `VerifyGate.tla` contains pure TLA+ only.
-3. Change a rule only when the spec promise changed on purpose. Update the `Rule` table in `SKILL.md` with the scenario IDs and a one-line description of what the invariant or property checks, and keep retired wording in the trial log. Never add comments to `model/VerifyGate.tla`.
+2. For each change, find its action in the table below. One action is one `BusyRegistry::hold` of the code, or one step outside every hold (a model call, a read). Where no model call sits between two holds of one Job, one action covers both. Keep `model/VerifyGate.tla` as pure TLA+ only (constants, variables, actions, invariants, and properties), and keep prose mappings, spec scenario IDs, rule summaries, and scope notes in `SKILL.md`.
+3. Change a rule only when the spec promise changed on purpose. Update the `Rule` table in `SKILL.md` with the scenario IDs and a one-line description of what each rule checks. Keep retired wording in the trial log.
 4. Run `check.py`. A new break after the update is either a bug in the new code or an error of the update: judge it as *Read a break* says. You cannot tell an intended change from a regression before that judgement. A `diagrams: not written` line belongs to step 6.
 5. Run `check.py --mutants`. A new action or a new check of the code needs a mutant in `model/mutants.toml` that removes it and breaks a rule. When the update changes the text that a mutant replaces, write the mutant again, so that it still removes exactly one check of the new code.
 6. Update the diagrams. A new action needs its words in `diagrams/sequence.view.mjs` (`message()`) and in each chart view whose axis it moves (`step()`, and `state()` when the action adds a value that the view reads). Run `check.py` again: it writes the diagrams when the configs pass. A scenario of `diagrams/scenarios.mjs` that the new model does not allow stops the diagrams. The log that the `diagrams: not written` line names gives the step. Write the scenario again from the new code.
@@ -76,17 +78,15 @@ Write the update from the code, before you run the check. Do not shape it by wha
 
 ## The model
 
-**What belongs where.** `model/VerifyGate.tla` is pure TLA+ with zero comments — only constants, variables, actions, invariants, and properties. All prose descriptions, Rust function mappings, spec scenario IDs, stable rule summaries, and scope notes live here in `SKILL.md`. Each `.cfg` file in `model/` is one bounded scope of the specification.
-
 | Action | Code |
 |---|---|
 | `ClientLoadsScreen` | Screen poll reloads the dashboard shell, syncing `shownGame` to `active` |
 | `ClientTypesDraft`, `ClientClearsDraft` | Player types into the Action box (`data-draft-game` pins `draftGame := shownGame`), then sends or clears it (`draftGame := 0`) |
-| `YouStartAJob` | `GameWriter::accept` (from `Job::start`), gated by `refuse_stale_game`: `check_accept_slot` allows an idle Game or an active Job with `send_free` when the request is Action, Guide, Impersonate, or Options. When a Job already runs in `send_free`, it moves into `tail` (`JobEntry::into_tail`); an incoming `Options` clears `can_write_options` on every `tail` entry. For a Draft Job, `accept_in_tx` saves the request in the same transaction |
+| `YouStartAJob` | `GameWriter::accept` (from `Job::start`), gated by `refuse_stale_game`. `check_accept_slot` allows an idle Game, an active Job with `send_free`, or a Job holder with no un-freed active Job for Action, Guide, Impersonate, or Options. When an active Job runs in `send_free`, it moves into `tail` (`JobEntry::into_tail`). An incoming `Options` clears `can_write_options` on every `tail` entry. For a Draft Job, `accept_in_tx` saves the request in the same transaction. |
 | `TheAcceptCannotRead` | `GameWriter::accept`, the `not_accepted_with_failure` branch |
 | `YouStartAutoplay` | `GameWriter::reserve_for_autoplay` (from `AutoplayRun::start`), gated by `refuse_stale_game` and `require_idle` |
 | `YouPressStop` | `GameWriter::stop`, gated by `refuse_stale_game`: reads the dock, removes the holder (both active Job and all `tail` entries, or Autoplay run), then clears the failure line and Options failure in one transaction |
-| `YouReadStatus`, `TheStatusReadsFailLine` | `GameWriter::status` and `GameWriter::screen_snapshot` (via `GameViewQuery`), gated by `refuse_stale_game`: reads busy holder and `games.failure` in one `BusyRegistry::hold`; active Jobs answer busy, while a tail-only holder surfaces any saved `games.failure` line before returning busy. `TheStatusReadsFailLine` models the unheld second-step read used by the B1 mutant |
+| `YouReadStatus`, `TheStatusReadsFailLine` | `GameWriter::status` and `GameWriter::screen_snapshot` (via `GameViewQuery`) read the busy holder and `games.failure` in one `BusyRegistry::hold`. Active Jobs answer busy, while a tail-only holder surfaces any saved `games.failure` line before returning busy. `TheStatusReadsFailLine` models the unheld second-step read used by the B1 mutant. |
 | `YouResetTheGame`, `TheResetMovesThePointer` | `GameCatalogue::reset`: `ActiveGame::lock` and active check, `GameWriter::replace`, then `PointerHold::set_new` |
 | `YouCreateAGame`, `TheCreateMovesThePointer` | `GameCatalogue::create_game`: `ActiveGame::lock`, `GameWriter::create`, then `PointerHold::set_new` |
 | `YouDeleteAGame`, `TheDeleteRemovesTheGame` | `GameCatalogue::delete_game`: `ActiveGame::lock` and active-pointer check, then `GameWriter::delete` |
@@ -126,9 +126,9 @@ Pre-Quantifier writes go through `OwnActive(j)` (`JobWriter::hold_active`), and 
 | Rule | Spec scenarios | Checks | Mutant that breaks it |
 |---|---|---|---|
 | `OneJob` | actions.md 3.5 | At most one active non-tail Job holds a Game at any time | `accept-without-busy-check` |
-| `NoConcurrentNarration` | actions.md 6.4; options.md 24.31 | Two Jobs never run active narration phases at once, and `send_free` never opens during an active narration pc | `release-send-too-early` |
+| `NoConcurrentNarration` | actions.md 6.5 and options.md 24.31 | Two Jobs never run active narration steps at once, and `send_free` never opens during an active narration pc | `release-send-too-early` |
 | `SendFreeNoFailure` | options.md 24.33 | A plain Job never enters `send_free` while holding a failure line (such as a failed Trigger event Narration) | `release-send-after-event-failure` |
-| `BusyRefusesStory` | actions.md 6.4; screen.md 45.17; rewrite.md 47.32; story_memory.md 46.18 | Story mutations requiring idle (`edit`, `show_draft`, `switch_swipe`, `delete_last`) and idle-only Job kinds are refused while busy (including `send_free` / tail) | `edit-without-busy-check`, `swipe-switch-without-busy-check`, `show-draft-without-busy-check` |
+| `BusyRefusesStory` | actions.md 6.5, screen.md 45.17, rewrite.md 47.32, and story_memory.md 46.18 | Story mutations requiring idle (`edit`, `show_draft`, `switch_swipe`, `delete_last`) and idle-only Job kinds are refused while busy (including `send_free` and tail) | `edit-without-busy-check`, `swipe-switch-without-busy-check`, `show-draft-without-busy-check` |
 | `StopLeavesIdle` | dashboard.md 39.4, 39.17; options.md 24.5 | Pressing Stop always leaves the Game idle with no failure line and no Options failure | `stop-keeps-the-run`, `idle-stop-keeps-failure-line` |
 | `StopNoFailureLine` | dashboard.md 39.4 | No failure line of a stopped Job survives Stop on an existing Game | `stop-keeps-failure-line` |
 | `StopClearsOptionsFailure` | options.md 24.5 | No Options failure of a stopped Job survives Stop on an existing Game | `stop-keeps-options-failure` |
@@ -139,7 +139,7 @@ Pre-Quantifier writes go through `OwnActive(j)` (`JobWriter::hold_active`), and 
 | `RunHoldsItsGame` | autoplay.md 41.17, 41.27 | An unstopped Autoplay run keeps its holder on its Game between Jobs until it ends | `job-drop-removes-the-run`, `run-end-without-run-check` |
 | `StoppedRunStartsNoJob` | autoplay.md 41.6, 41.26 | A cut Autoplay run never starts another Job | `accept-without-run-check` |
 | `RunRefusesGameSettings` | autoplay.md 41.12 | Saving Game settings never lands while Autoplay holds the Game | `settings-write-during-a-run` |
-| `ActiveJobRefusesGameSettings` | actions.md 6.4; autoplay.md 41.12 | Saving Game settings never lands while a plain Job is in its active phase (`!sendFree`), and succeeds once Send is free | `settings-write-during-active-job` |
+| `ActiveJobRefusesGameSettings` | actions.md 6.5 and autoplay.md 41.12 | Saving Game settings never lands while a plain Job runs before Send frees (`!sendFree`), and succeeds once Send is free | `settings-write-during-active-job` |
 | `RunEndReasons` | autoplay.md 41.x; story_memory.md 46.5, 46.22 | Autoplay ends with `"stopped"` only if cut, and `"jobFailed"` only when a narrator call failed | `moved-job-ends-as-failure`, `memory-writer-failure-fails-the-job`, `write-ahead-call-failure-fails-the-job`, `write-ahead-save-failure-fails-the-job`, `write-ahead-read-failure-fails-the-job` |
 | `BudgetBound` | autoplay.md 41.1 | An Autoplay run never exceeds its cycle budget | `budget-checked-too-late` |
 | `RunFailureLineStays` | autoplay.md 41.4, 41.23 | A failed Autoplay run leaves its failure line visible until reset or cleared | `not-accepted-without-failure-line` |

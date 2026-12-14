@@ -268,26 +268,12 @@ pub struct LlmMessageRowView {
     pub error_summary: Option<String>,
 }
 
-impl LlmMessageRowView {
-    fn call_kind_label(kind: CallKind) -> &'static str {
-        match kind {
-            CallKind::Narration => "Narration",
-            CallKind::Impersonate => "Impersonate",
-            CallKind::Event => "Event",
-            CallKind::Quantifier => "Quantifier",
-            CallKind::Options => "Options",
-            CallKind::StoryMemory => "Story memory",
-            CallKind::Rewrite => "Rewrite",
-        }
-    }
-}
-
 impl From<&LlmMessage> for LlmMessageRowView {
     fn from(msg: &LlmMessage) -> Self {
         Self {
             id: msg.id,
             agent_name: msg.agent_name.clone(),
-            call_kind: msg.call_kind.map(Self::call_kind_label),
+            call_kind: msg.call_kind.map(CallKind::label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
             timestamp: msg.created_at.format("%H:%M:%S").to_string(),
@@ -343,7 +329,7 @@ impl From<&LlmMessage> for LlmMessageRecordView {
         };
         Self {
             agent_name: msg.agent_name.clone(),
-            call_kind: msg.call_kind.map(LlmMessageRowView::call_kind_label),
+            call_kind: msg.call_kind.map(CallKind::label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
             timestamp: msg.created_at.format("%H:%M:%S").to_string(),

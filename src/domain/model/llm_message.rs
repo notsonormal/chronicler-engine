@@ -40,6 +40,18 @@ impl CallKind {
         }
     }
 
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Narration => "Narration",
+            Self::Impersonate => "Impersonate",
+            Self::Event => "Event",
+            Self::Quantifier => "Quantifier",
+            Self::Options => "Options",
+            Self::StoryMemory => "Story memory",
+            Self::Rewrite => "Rewrite",
+        }
+    }
+
     pub fn parse(value: &str) -> Result<Self, EngineError> {
         match value {
             "narration" => Ok(Self::Narration),

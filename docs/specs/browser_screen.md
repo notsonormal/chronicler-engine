@@ -22,7 +22,7 @@ A tab's parts exist only while the tab is open. A tab change empties each part o
 
 A load keeps what it does not change. It skips two kinds of element: the story-log entry in edit (`data-editing`), and a control whose request is in flight. When a load starts, it carries the tab that was visible and the requested Games page (`<html data-games-page>`, `docs/specs/browser_games.md`). It also carries the Game filter of the LLM Messages panel (`<html data-llm-game>`, `docs/specs/browser_llm_messages.md`). The load drops an answer for another tab, page, or Game filter.
 
-A load always records the stamp of what it rendered. Five events clear that stamp until the next load. Three are a completed non-read request, a tab close, and a Games pager click. The other two are the end of a story-log edit and opening the Rewrite panel on a Message.
+A load always records the stamp of what it rendered. Seven events clear that stamp until the next load. Four are a completed non-read request, a tab close, a Games pager click, and an LLM Messages Game filter change. The others are the end of a story-log edit and opening the Rewrite panel on a Message. A load clearing an explicit LLM Messages Game filter after the active Game changed also clears it.
 
 A non-2xx answer of `GET /changes` or `GET /screen` shows in `#notice`, and every part keeps its content. Only a network error, or an engine that stays silent for the time limit (`<html data-ask-timeout-ms>`, 10 s), shows the Unreachable banner. The silence counts from the start of the request, and again from each piece of the answer that the page receives.
 
@@ -560,5 +560,5 @@ When the client presses Save and then presses Escape before the save answers
 Then the edit dialog closes and empties its body
 When the held save answers 500
 Then #notice shows "The Game settings were not saved."
-And the page holds no detached control in flight and loads the screen
+And the page loads the screen on the next revision check
 ```

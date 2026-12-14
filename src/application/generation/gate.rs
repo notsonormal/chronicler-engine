@@ -489,10 +489,6 @@ impl Busy {
     pub fn story_is_view_only(&self) -> bool {
         self.is_autoplay() || self.is_send_free()
     }
-
-    pub fn writes_ahead(&self) -> bool {
-        matches!(self.step(), Some(Step::WritingAhead))
-    }
 }
 
 #[derive(Debug, Clone, Default)]

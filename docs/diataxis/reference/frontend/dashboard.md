@@ -17,7 +17,7 @@ Six statements hold for every part and every request:
 2. **The page shows one screen, loaded in one request.** Any change moves the revision, and the visible screen loads. No request targets a part element, and no answer writes out of band.
 3. **A screen load keeps what it does not change.** The page morphs each part into place. A kept node keeps its focus, selection, scroll position and view state. A load skips two kinds of element: the story-log entry in edit and a control whose request is in flight.
 4. **A load never writes into a draft.** A form that waits for a Save is in the edit dialog, outside every part. The one draft in a part is the story-log message in edit, which a load skips.
-5. **The server renders data and control states. The browser owns view state.** No script writes `disabled`, with one exception. The Save of the open Game settings form follows its Game's hold markers (`data-settings-held` and `data-run-held`), because the edit dialog sits outside every part. The Rewrite request form sits outside its part too. A script sets `aria-disabled` and `readOnly` on its controls while the panel reports busy.
+5. **The server renders data and control states. The browser owns view state.** No script writes `disabled`, with one exception. The Save of the open Game settings form follows its Game's hold marker (`data-settings-held`), because the edit dialog sits outside every part. The Rewrite request form sits outside its part too. A script sets `aria-disabled` and `readOnly` on its controls while the panel reports busy.
 6. **A list sends short rows.** The full item loads when the player opens it. A list with no natural limit has pages.
 
 Every request ends in one of five outcomes. The status chooses the outcome:
@@ -37,16 +37,16 @@ The shell owns only client state:
 - the active tab, the active Settings sub-tab and the page of the saved Games, which `sessionStorage` keeps for a reload
 - the Game filter of the LLM Messages panel
 - the open state of an error popover, a Details disclosure or a Draft's Show changes toggle, which a load keeps
-- the stamp and the Game of the screen that the page shows, the screen waiters waiting for a stamp, and the queued screen ask
+- the stamp and the Game of the screen that the page shows
 - the controls whose requests are in flight
 - the report that the notice place shows, and its source
-- the edit dialog's opener control, session, saving state, repeated notice summary, and repeated Unreachable text
-- the action-area state, the action area's own status element `#action-status`, and the text of an in-flight preview send
+- the edit dialog's opener control and its repeated notice text
+- the action-area state and the action area's own status element `#action-status`
 - the unsaved Action of each Game
-- the live-region announcement memories (the last status label, the known story-log entry ids, and the offered Options)
+- the live-region announcement memories
 - the story-log entry in edit, its edit lock, and the scroll-follow state of the story log
 - the Unreachable health state
-- the dismissed Role failure watermarks, which `localStorage` keeps per Role as the highest dismissed LLM message id
+- the dismissed Role failure watermarks, which `localStorage` keeps per Role
 - the slash palette
 - the Message of the open Rewrite panel
 
@@ -64,11 +64,11 @@ The screen table below lists the parts of the Game tab. The action area holds th
 
 The action area is in one of five states, chosen in this order: **Checking**, **Autoplay**, **Generating**, **Preview**, and **Idle**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and the server-rendered Send `disabled` state and writes nothing into the status display.
 
-The send control renders Send, and Stop beside it while any single Job holds the Game. Once the Quantifier and any fired event finish cleanly, Send and the Options dock open while tail work finishes.
+The send control renders `Generating…` disabled while an active single Job holds the Game, and `Send` when idle or Send has freed. Stop renders beside it while any single Job holds the Game. Once the Quantifier and any fired event finish cleanly, Send and the Options dock open while tail work finishes, and story-log controls stay disabled.
 
 The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state, and Stop shows in place of the Action input, Send and the Autoplay form.
 
-While an Autoplay run holds the Game, the Game is view-only and the Games list marks it. Game settings Save stays disabled during Autoplay runs, Draft Jobs, and active-phase Jobs. Reading, scrolling and the Game switch stay open.
+While an Autoplay run holds the Game, the Game is view-only and the Games list marks it. Game settings Save stays disabled during Autoplay runs, Draft Jobs, and single Jobs before Send frees. Reading, scrolling and the Game switch stay open.
 
 While a running Job has not saved its text, the pending row `#pending-row` shows after the newest story-log entry. The server renders it from the busy state, and the saved Messages replace it whole.
 
@@ -92,13 +92,15 @@ The screen is the header, the failure banner and the parts of the visible tab. E
 
 The page asks `GET /changes` for the revision. When the revision moves, one load fetches the screen of the visible tab. One load is in flight at a time. A tab's parts exist only while the tab is open.
 
-The page records the stamp (`data-revision`) of each load. Five events clear that stamp until the next load:
+The page records the stamp (`data-revision`) of each load. Seven events clear that stamp until the next load:
 
 - a non-read request ends
 - a tab closes
 - the Games pager moves
 - a story-log edit ends
 - the Rewrite panel opens on a Message
+- the LLM Messages Game filter changes
+- a load clears an explicit LLM Messages Game filter after the active Game changed
 
 The edit dialog is one modal dialog of the shell, outside every part. It holds every form that waits for a Save.
 

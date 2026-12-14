@@ -148,6 +148,14 @@ And the list shows only the attempt of the second Game
 When the client GET /screen?parts=llm-messages&llm_game=all
 Then the Game filter selects "All Games"
 And the list shows the attempts of both saved Games and the attempt whose Game was deleted
+When the client GET /screen?parts=llm-messages&llm_game=999999
+Then the Game filter selects the active Game
+And the list shows only the attempt of the active Game
+
+Given an engine with no active Game and an attempt whose Game was deleted
+When the client GET /screen?parts=llm-messages
+Then the Game filter selects "All Games"
+And the list shows the attempt whose Game was deleted
 ```
 
 #### Scenario 33.12: An invalid llm_game query answers 400 and renders nothing

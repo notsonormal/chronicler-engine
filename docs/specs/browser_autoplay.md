@@ -8,7 +8,7 @@ The start button, and `#stop-btn` during an Autoplay run, are one part of the sc
 
 The start button takes clicks while the action area is Checking or shows a preview, because the Game is idle then. The budget field is enabled while a plain Job runs.
 
-While an Autoplay run holds the Game, the Game is view-only. The status display shows the progress of the run, and the action area offers `#stop-btn` in place of the command form and the Autoplay control. The story-changing controls of the story log are disabled. The Game settings dialog of the Game opens, with Save disabled and a held reason. Save is also disabled during a Draft Job or an active-phase plain Job, and unlocks when Send frees. Reading, scrolling and switching to another Game stay open.
+While an Autoplay run holds the Game, the Game is view-only. The status display shows the progress of the run, and the action area offers `#stop-btn` in place of the command form and the Autoplay control. The story-changing controls of the story log are disabled. The Game settings dialog of the Game opens, with Save disabled and a held reason. Save is also disabled during a Draft Job or a plain Job before Send frees, and unlocks when Send frees. Reading, scrolling and switching to another Game stay open.
 
 The Games panel marks a held Game with `data-run-held` during Autoplay and `data-settings-held` whenever Game settings are locked. An open dialog follows `data-settings-held`: the panel loads when the lock starts or ends, and the dialog updates Save with it.
 

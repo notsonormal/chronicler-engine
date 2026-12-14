@@ -11,7 +11,8 @@ use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, ScriptedModel, TestCharacter, TestMap,
+    active_game_of, analysis_report, empty_sqlite_storage, ScriptedModel, TestAppBuilder,
+    TestCharacter, TestMap,
 };
 
 use crate::support::app_wiring::{
@@ -704,6 +705,45 @@ async fn test_llm_messages_game_filter_defaults_to_active_and_switches_http() {
     assert!(option_values.contains(&"all".to_string()));
     assert!(option_values.contains(&active.to_string()));
     assert!(option_values.contains(&other_id.to_string()));
+
+    let unknown_body = fetch_body(&app, "/screen?parts=llm-messages&llm_game=999999").await;
+    assert_eq!(
+        selected_value(&unknown_body, "llm-messages-game-filter"),
+        active.to_string()
+    );
+    assert!(unknown_body.contains(&card_of(active_msg)));
+    assert!(!unknown_body.contains(&card_of(other_msg)));
+    assert!(!unknown_body.contains(&card_of(deleted_msg)));
+
+    let no_game_storage = Arc::new(empty_sqlite_storage());
+    seed(
+        &no_game_storage,
+        &[LlmMessage {
+            game: None,
+            call_kind: Some(CallKind::Quantifier),
+            ..full_attempt(-10)
+        }],
+    );
+    let (no_game_app, no_game_state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&no_game_storage))
+        .skip_seeding(true)
+        .build_with_state();
+    let no_game_msg = no_game_state
+        .game_view_query
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+        .expect("query succeeds")[0]
+        .id;
+    for uri in [
+        "/screen?parts=llm-messages",
+        "/screen?parts=llm-messages&llm_game=999999",
+    ] {
+        let no_active_body = fetch_body(&no_game_app, uri).await;
+        assert_eq!(
+            selected_value(&no_active_body, "llm-messages-game-filter"),
+            "all"
+        );
+        assert!(no_active_body.contains(&card_of(no_game_msg)));
+    }
 }
 
 // [docs/specs/llm_messages.md] SCENARIO: 33.12

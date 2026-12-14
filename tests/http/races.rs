@@ -593,7 +593,7 @@ const MAIN_NARRATION: &str = "The main narration.";
 const EVENT_NARRATION: &str = "The Character greets you warmly.";
 const SECOND_PRESET_TEXT: &str = "SecondPresetMarker";
 
-// [docs/specs/actions.md] SCENARIO: 6.4
+// [docs/specs/actions.md] SCENARIO: 6.5
 #[tokio::test]
 async fn test_mid_job_settings_save_refused_in_active_phase_and_accepted_when_send_free() {
     use chronicler_engine::test_support::TestPromptPreset;
@@ -1580,7 +1580,7 @@ async fn active_game_on_an_always_on_world(
 
 // [docs/specs/dashboard.md] SCENARIO: 39.25
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn test_b1_status_read_never_returns_idle_during_failed_to_busy_transition() {
+async fn test_status_read_never_returns_idle_during_failed_to_busy_transition() {
     let model = Arc::new(
         ScriptedModel::new()
             .failed(Role::Narrator)
@@ -1609,7 +1609,7 @@ async fn test_b1_status_read_never_returns_idle_during_failed_to_busy_transition
 
     let action_app = app.clone();
     let action_task = tokio::spawn(async move { post_action(&action_app, "look").await });
-    let _started_early = hold.wait_started(100);
+    tokio::task::yield_now().await;
     pause.release();
 
     let status_html = status_task.await.expect("status task joins");
@@ -1707,7 +1707,7 @@ async fn test_failed_second_job_during_tail_surfaces_failure_line_and_keeps_send
 
 // [docs/specs/games.md] SCENARIO: 20.81
 #[tokio::test(flavor = "multi_thread", worker_threads = 3)]
-async fn test_b12_save_game_settings_preset_check_does_not_race_with_mode_switch_and_delete() {
+async fn test_save_game_settings_preset_check_does_not_race_with_mode_switch_and_delete() {
     use chronicler_engine::test_support::TestPromptPreset;
 
     let model = Arc::new(ScriptedModel::new());
@@ -1854,7 +1854,7 @@ async fn test_b12_save_game_settings_preset_check_does_not_race_with_mode_switch
 
 // [docs/specs/autoplay.md] SCENARIO: 41.30
 #[tokio::test]
-async fn test_b12_save_game_settings_refuses_autoplay_before_checking_presets() {
+async fn test_save_game_settings_refuses_autoplay_before_checking_presets() {
     use chronicler_engine::test_support::TestPromptPreset;
 
     let model = Arc::new(

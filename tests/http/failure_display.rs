@@ -1421,7 +1421,7 @@ async fn test_http_status_failures_show_their_own_sentences() {
     }
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.30
+// [docs/specs/failure_display.md] SCENARIO: 38.24
 #[tokio::test]
 async fn test_unusable_or_cut_quantifier_answers_mark_quantifier_degraded_until_usable_reading() {
     let model = Arc::new(
@@ -1493,7 +1493,7 @@ async fn test_unusable_or_cut_quantifier_answers_mark_quantifier_degraded_until_
         .contains(r#"<span class="role-health-slot" id="role-health-quantifier"><span class="role-health healthy">Healthy</span>"#));
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.31
+// [docs/specs/failure_display.md] SCENARIO: 38.25
 #[tokio::test]
 async fn test_stopped_reset_deleted_job_late_answer_does_not_move_role_health_while_tail_job_does()
 {
@@ -1649,7 +1649,7 @@ async fn test_stopped_reset_deleted_job_late_answer_does_not_move_role_health_wh
     ));
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.32
+// [docs/specs/failure_display.md] SCENARIO: 38.26
 #[tokio::test]
 async fn test_pruning_keeps_rare_roles_newest_row_so_role_health_stays_visible() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -1698,7 +1698,7 @@ async fn test_pruning_keeps_rare_roles_newest_row_so_role_health_stays_visible()
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.33
+// [docs/specs/failure_display.md] SCENARIO: 38.27
 #[tokio::test]
 async fn test_failed_llm_message_write_preserves_original_job_failure_line() {
     for (script, expected_line) in [

@@ -339,7 +339,7 @@ Examples:
 | 429 | Too many requests. Wait a moment and try again. |
 ```
 
-#### Scenario 38.30: Unusable or cut Quantifier answers mark the Quantifier Degraded until a usable reading succeeds
+#### Scenario 38.24: Unusable or cut Quantifier answers mark the Quantifier Degraded until a usable reading succeeds
 
 ```gherkin
 Given a Game with a Character present in the current Room
@@ -358,19 +358,19 @@ When a later Action runs whose Quantifier returns a valid JSON empty Character l
 Then the Room and the Characters present update to the usable reading and the Quantifier role row returns to Healthy with no failure banner
 ```
 
-#### Scenario 38.31: A stopped Job's late answer does not move Role health, while a live tail Job's call does
+#### Scenario 38.25: A stopped Job's late answer does not move Role health, while a live tail Job's call does
 
 ```gherkin
 Given an active Game with a Healthy Narrator and a running Job whose Narrator call is held
 When the client POST /status/reset-busy, POST /reset, or (after switching away) POST /games/:id/delete
 And the held Narrator call returns an error
 Then the Narrator role row remains Healthy and no failure banner is raised
-Given a running Job in the Options step that moves into the write-ahead tail when an early Action sends
+Given a running Job in the Options step that moves into the tail when an early Action sends
 When the tail Job's held call finishes with an error
 Then that Role's newest recorded call records the failure
 ```
 
-#### Scenario 38.32: Pruning keeps each Role's newest call row so a rare Role stays visible
+#### Scenario 38.26: Pruning keeps each Role's newest call row so a rare Role stays visible
 
 ```gherkin
 Given an app state with a recorded failed call for a rare Role
@@ -379,7 +379,7 @@ Then the rare Role's newest call row remains in storage
 And the failure banner and settings continue to report that rare Role as Degraded until that Role records a succeeding call
 ```
 
-#### Scenario 38.33: A failed call record write logs a warning and preserves the Job's original failure line
+#### Scenario 38.27: A failed call record write logs a warning and preserves the Job's original failure line
 
 ```gherkin
 Given a running Job whose Narrator call fails or returns empty text
