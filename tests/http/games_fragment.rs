@@ -151,7 +151,7 @@ async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.78
+// [docs/specs/games.md] SCENARIO: 20.79
 #[tokio::test]
 async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -181,6 +181,38 @@ async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_h
     assert!(
         html.contains("&#60;script&#62;") || html.contains("&lt;script&gt;"),
         "the Display name of a Game renders as escaped text: {html}"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.80
+#[tokio::test]
+async fn test_each_game_row_shows_the_name_of_its_world_in_a_badge_http() {
+    let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
+    let active = active_game(&state);
+    let other_world = world_with_key("world_b_test", "World B Test");
+    storage
+        .seed_world(&other_world, &TestMap::single_room("start"))
+        .expect("test setup: the World of the second Game seeds");
+    chronicler_engine::test_support::seed_game_row(
+        &storage,
+        &chronicler_engine::test_support::test_new_game(
+            &other_world.name,
+            &other_world.key,
+            &active.persona_key,
+            &active.persona_name,
+            "Game B",
+        ),
+    );
+
+    let app = build_router(state);
+    let html = fetch_part(&app, "games").await;
+
+    let mut badges = texts_of_class(&html, "world-badge");
+    badges.sort();
+    assert_eq!(
+        badges,
+        [active.world_name, other_world.name],
+        "the row of each Game holds the name of its World in a world-badge element: {html}"
     );
 }
 
