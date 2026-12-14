@@ -172,12 +172,16 @@ class RecordFieldTests(TempRootTestCase):
     def test_a_ticket_type_must_start_with_a_known_type(self) -> None:
         write(self.root, "work/wayfinder-maps/alpha/issues/01-first.md", ticket(type_="chore"))
         [(_, detail)] = self.details()
-        self.assertIn("ticket `Type: chore` must start with research, prototype, grilling or task", detail)
+        self.assertIn("ticket `Type: chore` must start with research, prototype, grilling, task or build", detail)
 
     def test_a_ticket_type_must_be_a_whole_word(self) -> None:
         write(self.root, "work/wayfinder-maps/alpha/issues/01-first.md", ticket(type_="researcher"))
         [(_, detail)] = self.details()
-        self.assertIn("ticket `Type: researcher` must start with research, prototype, grilling or task", detail)
+        self.assertIn("ticket `Type: researcher` must start with research, prototype, grilling, task or build", detail)
+
+    def test_a_build_ticket_type_passes(self) -> None:
+        write(self.root, "work/wayfinder-maps/alpha/issues/01-first.md", ticket(type_="build"))
+        self.assertEqual(self.details(), [])
 
     def test_a_ticket_type_may_carry_a_parenthesised_note(self) -> None:
         write(self.root, "work/wayfinder-maps/alpha/issues/01-first.md", ticket(type_="task (AFK, decide and do)"))

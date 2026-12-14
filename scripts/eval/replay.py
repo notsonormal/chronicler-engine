@@ -145,7 +145,7 @@ def output_row(job, result=None, error=None, seconds=0.0):
         "case_id": job["case_id"],
         "version": job["version"],
         "repeat": job["repeat"],
-        "seconds": round(seconds, 3),
+        "seconds": None if seconds is None else round(seconds, 3),
     }
     if error is not None:
         return {**row, "text": None, "finish_reason": None, "cost": 0.0, "invalid": PROVIDER_ERROR, "error": error}

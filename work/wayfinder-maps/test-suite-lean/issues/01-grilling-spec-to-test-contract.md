@@ -1,7 +1,7 @@
 # Decide the spec-to-test contract
 
 Type: grilling (HITL)
-Status: open
+Status: claimed
 
 ## Question
 

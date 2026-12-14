@@ -231,11 +231,11 @@ fn test_a_v39_database_with_prompt_columns_upgrades_to_v40_and_keeps_raw_request
 }
 
 #[test]
-fn test_a_v41_database_upgrades_to_v42_and_old_rows_read_with_no_call_kind() {
+fn test_a_v42_database_upgrades_to_v43_and_old_rows_read_with_no_call_kind() {
     let db_file = tempfile::NamedTempFile::new().unwrap();
     {
         let conn = Connection::open(db_file.path()).unwrap();
-        migrate_up_to(&conn, MIGRATION_STEPS, 41).unwrap();
+        migrate_up_to(&conn, MIGRATION_STEPS, 42).unwrap();
         conn.execute_batch("ALTER TABLE llm_messages DROP COLUMN call_kind;")
             .unwrap();
         assert!(!has_column(&conn, "llm_messages", "call_kind"));

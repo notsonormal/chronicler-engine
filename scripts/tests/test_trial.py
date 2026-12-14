@@ -553,6 +553,7 @@ class PackTests(unittest.TestCase):
                         "prompt_tokens": 1200,
                         "completion_tokens": 0,
                         "prompt_tokens_details": {"cached_tokens": 300},
+                        "completion_tokens_details": {"reasoning_tokens": 12},
                         "opencode": {"allowance": 42},
                     },
                     "choices": [{"finish_reason": "content_filter"}],
@@ -565,12 +566,32 @@ class PackTests(unittest.TestCase):
                 "prompt": 1200,
                 "completion": 0,
                 "cached": 300,
+                "reasoning": 12,
                 "cost": 0,
                 "allowance": 42,
                 "host": "OpenCodeGo",
                 "finish": "content_filter",
             },
         )
+
+    def test_usage_reads_the_list_cost_of_an_opencode_go_answer_when_no_cost_is_recorded(self):
+        call = {
+            "raw_response_json": json.dumps(
+                {
+                    "provider": "OpenCodeGo",
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 20, "opencode": {"list_cost": 0.0042}},
+                    "choices": [{"finish_reason": "stop"}],
+                }
+            )
+        }
+        recorded = {
+            "raw_response_json": json.dumps(
+                {"usage": {"cost": 0.31, "opencode": {"list_cost": 0.0042}}, "choices": [{"finish_reason": "stop"}]}
+            )
+        }
+
+        self.assertEqual(trial.usage_of(call)["cost"], 0.0042)
+        self.assertEqual(trial.usage_of(recorded)["cost"], 0.31)
 
     def test_the_pack_line_of_a_failed_call_names_its_finish_reason(self):
         call = {

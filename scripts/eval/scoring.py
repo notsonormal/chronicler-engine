@@ -31,6 +31,14 @@ when every verdict is there. For each criterion and version it gives the value o
 repeat, their mean, and the spread (the highest repeat value minus the lowest); the
 keep-or-drop rule of ``criteria.md`` reads the spread. With more than one version, a last
 table gives each version's change against ``base`` and the larger of the two spreads.
+
+``score_pack`` scores the answers a ``scripts/trial.py`` reading pack already holds, so a
+played run can be read by the checkers without sending a call to the model that made it.
+The pack's answers become the rows of a replay (``case_builders.pack_evidence``), under
+the pack's own version name and one repeat, and the table is the trial's table with a
+header that names the pack and the Connections it ran with. ``pack.json`` records which
+pack, by path and file checksums, the folder holds, so it cannot mix the verdicts of two
+packs.
 """
 
 from __future__ import annotations
@@ -45,11 +53,25 @@ from typing import Callable
 
 from case_sets import SET_CHECKSUM_FILES
 from errors import EvalError
-from files import epoch_of_utc_timestamp, read_jsonl_if_present
+from files import (
+    epoch_of_utc_timestamp,
+    read_json,
+    read_jsonl_if_present,
+    sha256_of_file,
+    write_json,
+)
 from provider import ProviderError
 from quantifier import CRITERIA as QUANTIFIER_CRITERIA
 from quantifier import outcome_of, read_answer
-from replay import CUT_OFF, DEFAULT_WORKERS, PROVIDER_ERROR, drop_failed_provider_rows, failed_at_provider
+from replay import (
+    CUT_OFF,
+    DEFAULT_WORKERS,
+    OUTPUTS_FILE,
+    PROVIDER_ERROR,
+    TRIAL_FILE,
+    drop_failed_provider_rows,
+    failed_at_provider,
+)
 from trial_context import CutOff
 from versions import BASE
 from workers import run_workers
@@ -57,7 +79,10 @@ from workers import run_workers
 EVAL_DIR = Path(__file__).resolve().parent
 VERDICTS_FILE = "verdicts.jsonl"
 RESULTS_FILE = "results.md"
+PACK_SCORING_FILE = "pack.json"
+PACK_SCORING_FILES = ("calls.jsonl", "story.json", "setup.json")
 REFUSED = "refused"
+NO_ANSWER = "no_answer"
 NOT_APPLICABLE = "not_applicable"
 BASE_VERSION = BASE.name
 CHECKER_KINDS = frozenset({"narration", "impersonate"})
@@ -176,8 +201,8 @@ def quantifier_refusal(case, text):
     return REFUSED if read_answer(text, case["quantifier"]["known_character_ids"]).refused else None
 
 
-def no_answer_problem(case, text):
-    return None
+def no_answer_problem(text):
+    return NO_ANSWER if not (text or "").strip() else None
 
 
 def quantifier_verdicts(case, label, row):
@@ -203,7 +228,7 @@ class KindScoring:
 
 
 QUANTIFIER_SCORING = KindScoring(quantifier_verdicts, quantifier_refusal, counts_words=False)
-STORY_SCORING = KindScoring(None, no_answer_problem, counts_words=True)
+STORY_SCORING = KindScoring(None, lambda case, text: no_answer_problem(text), counts_words=True)
 SCORING_OF_KIND = {"quantifier": QUANTIFIER_SCORING, "narration": STORY_SCORING, "impersonate": STORY_SCORING}
 
 
@@ -401,22 +426,32 @@ def reasoning_line(rows):
     return f" Reasoning tokens per answer: median {statistics.median(tokens):.0f}, max {max(tokens)}."
 
 
+def total_cost(*row_groups):
+    return sum(row.get("cost") or 0.0 for rows in row_groups for row in rows)
+
+
+def time_line(rows):
+    seconds = [row["seconds"] for row in rows if row.get("seconds") is not None]
+    if not seconds:
+        return "Time: not recorded."
+    return f"Time: median {statistics.median(seconds):.2f} s per answer, {sum(seconds):.0f} s of calls in all."
+
+
 def version_summary(version, rows, verdict_rows, cases):
     invalid = {}
     for row in rows:
         reason = invalid_reason(cases[row["case_id"]], row)
         if reason:
             invalid[reason] = invalid.get(reason, 0) + 1
-    answer_cost = sum(row.get("cost") or 0.0 for row in rows)
-    check_cost = sum(row.get("cost") or 0.0 for row in verdict_rows if row["version"] == version)
-    seconds = [row["seconds"] for row in rows if row.get("seconds")]
+    answer_cost = total_cost(rows)
+    checks = [row for row in verdict_rows if row["version"] == version]
+    check_cost = total_cost(checks)
     reasons = ", ".join(f"{name} {count}" for name, count in sorted(invalid.items())) or "none"
     counts_words = any(scoring_of(cases[row["case_id"]]).counts_words for row in rows)
     return (
         f"Answers: {len(rows)}. Invalid answers: {sum(invalid.values())} ({reasons}). "
-        f"Cost: ${answer_cost + check_cost:.4f} (answers ${answer_cost:.4f}, checks ${check_cost:.4f}). "
-        f"Time: median {statistics.median(seconds) if seconds else 0:.2f} s per answer, "
-        f"{sum(seconds):.0f} s of calls in all."
+        f"Cost: ${total_cost(rows, checks):.4f} (answers ${answer_cost:.4f}, checks ${check_cost:.4f}). "
+        + time_line(rows)
         + reasoning_line(rows)
         + (words_line(rows) if counts_words else "")
     )
@@ -455,12 +490,30 @@ def change_against_base_lines(table, versions, judges):
     return lines
 
 
-def results_markdown(trial, outputs, verdict_rows, cases, judges):
-    versions = [version["name"] for version in trial["versions"]]
-    repeats = list(range(1, trial["repeats"] + 1))
+SPREAD_NOTE = (
+    "The spread is the highest repeat value minus the lowest. An invalid Quantifier answer "
+    "counts as wrong, as in issue 73; an invalid Narration or Impersonate answer gets no "
+    "checker verdict."
+)
+JUDGE_NOTE = (
+    "A row whose judge is **not passed** has a judge that did not pass the check of "
+    f"`{JUDGES_REPORT}`, so the keep-or-drop rule leaves it out."
+)
+PACK_NOTES = (JUDGE_NOTE,)
+TRIAL_NOTES = (SPREAD_NOTE, JUDGE_NOTE)
+PACK_CONNECTION_SLOTS = {"narration": "narration_connection", "impersonate": "impersonate_connection"}
+SETUP_FIELDS_SHOWN = (
+    ("world", "world"),
+    ("persona", "persona"),
+    ("narrator_mode", "narrator mode"),
+    ("posture", "posture"),
+    ("scenario", "scenario"),
+)
+
+
+def trial_header(trial, total):
     connection = trial["connection"]
-    total = sum(row.get("cost") or 0.0 for row in outputs) + sum(row.get("cost") or 0.0 for row in verdict_rows)
-    lines = [
+    return [
         f"# Results of trial `{trial['trial']}`",
         "",
         f"Case set `{trial['case_set']['name']}`: {trial['case_set']['cases']} cases, source commit "
@@ -468,14 +521,50 @@ def results_markdown(trial, outputs, verdict_rows, cases, judges):
         f"Connection `{connection['id']}`: model `{connection['model']}`, reasoning effort "
         f"`{connection.get('reasoning_effort')}`. {trial['repeats']} repeats, {trial['jobs']} answers, "
         f"session header `{trial['session']}`. Total cost ${total:.4f}.",
-        "",
-        "The spread is the highest repeat value minus the lowest. An invalid Quantifier answer "
-        "counts as wrong, as in issue 73; an invalid Narration or Impersonate answer gets no "
-        "checker verdict.",
-        "",
-        "A row whose judge is **not passed** has a judge that did not pass the check of "
-        f"`{JUDGES_REPORT}`, so the keep-or-drop rule leaves it out.",
     ]
+
+
+def pack_setup_sentence(setup):
+    shown = [f"{label} `{setup[key]}`" for key, label in SETUP_FIELDS_SHOWN if setup.get(key) is not None]
+    return "Game " + ", ".join(shown) + "." if shown else "The pack records no game settings."
+
+
+def pack_connection_sentence(setup, kinds):
+    parts = []
+    for kind in kinds:
+        connection = setup.get(PACK_CONNECTION_SLOTS[kind]) or {}
+        parts.append(
+            f"{kind} model `{connection.get('model') or 'not recorded'}` with reasoning effort "
+            f"`{connection.get('reasoning_effort') or 'not recorded'}`"
+        )
+    return "Answers written by " + " and ".join(parts) + "."
+
+
+def pack_header(evidence, total):
+    lines = [
+        f"# Results of the pack `{evidence.folder}`",
+        "",
+        f"{len(evidence.outputs)} answers of kind {', '.join(sorted(evidence.kinds))}, read from the pack's "
+        f"`calls.jsonl` and scored as version `{evidence.version}`: a pack holds one answer per call, so "
+        f"there is one repeat. Total cost ${total:.4f}.",
+    ]
+    if evidence.failed_calls:
+        lines += ["", f"{evidence.failed_calls} failed call(s) not scored."]
+    stop = (evidence.run.get("stop") or {}).get("reason")
+    if stop and stop != "budget":
+        lines += ["", f"Stop reason: `{stop}`."]
+    return lines + [
+        "",
+        pack_setup_sentence(evidence.setup),
+        "",
+        pack_connection_sentence(evidence.setup, evidence.kinds),
+    ]
+
+
+def results_document(header, outputs, verdict_rows, cases, judges, versions, repeats, notes=TRIAL_NOTES):
+    lines = list(header)
+    for note in notes:
+        lines += ["", note]
     table = {}
     for version in versions:
         rows = [row for row in outputs if row["version"] == version]
@@ -512,6 +601,73 @@ def results_markdown(trial, outputs, verdict_rows, cases, judges):
     return "\n".join(lines) + "\n"
 
 
+def results_markdown(trial, outputs, verdict_rows, cases, judges):
+    versions = [version["name"] for version in trial["versions"]]
+    repeats = list(range(1, trial["repeats"] + 1))
+    header = trial_header(trial, total_cost(outputs, verdict_rows))
+    return results_document(header, outputs, verdict_rows, cases, judges, versions, repeats)
+
+
+def pack_results_markdown(evidence, verdict_rows, cases, checkers):
+    judges = {checker.criterion: checker.judge for checker in checkers}
+    header = pack_header(evidence, total_cost(evidence.outputs, verdict_rows))
+    document = results_document(
+        header, evidence.outputs, verdict_rows, cases, judges, [evidence.version], [1], PACK_NOTES
+    )
+    breakdown = kind_breakdown(verdict_rows, cases, {checker.criterion: checker.scope for checker in checkers})
+    if breakdown:
+        document = document.rstrip("\n") + "\n\n" + breakdown + "\n"
+    return document
+
+
+def thirds(values):
+    if len(values) < 3:
+        return None
+    edges = [round(index * len(values) / 3) for index in range(4)]
+    return [statistics.mean(values[start:end]) for start, end in zip(edges, edges[1:])]
+
+
+def kind_breakdown(verdict_rows, cases, scopes):
+    if len({case["kind"] for case in cases.values()}) < 2:
+        return ""
+    position = {case_id: index for index, case_id in enumerate(cases)}
+    answer_rows = [
+        row
+        for row in verdict_rows
+        if scopes.get(row["criterion"]) == "answer" and row["case_id"] in cases
+    ]
+    criteria = list(dict.fromkeys(row["criterion"] for row in answer_rows))
+    lines = [
+        "## By kind",
+        "",
+        "Answers of one kind in story order, their thirds between early, mid and late.",
+        "",
+        "| Criterion | Kind | Verdicts | Mean | early / mid / late |",
+        "|---|---|---|---|---|",
+    ]
+    rows_written = 0
+    for criterion in criteria:
+        matching = [row for row in answer_rows if row["criterion"] == criterion]
+        for kind in dict.fromkeys(cases[row["case_id"]]["kind"] for row in matching):
+            group = sorted(
+                (row for row in matching if cases[row["case_id"]]["kind"] == kind),
+                key=lambda row: position[row["case_id"]],
+            )
+            share = group[0].get("share", CHECKER_SHARE)
+            values = [value_of(row["verdict"], share) for row in group]
+            values = [value for value in values if value is not None]
+            if not values:
+                continue
+            places = 1 if measured_key([row["verdict"] for row in group]) == "fault" else 2
+            slices = thirds(values)
+            slice_cell = " / ".join(f"{value:.{places}f}" for value in slices) if slices else "—"
+            lines.append(
+                f"| {criterion} | {kind} | {len(values)} | {statistics.mean(values):.{places}f} | {slice_cell} |"
+            )
+            rows_written += 1
+    return "\n".join(lines) if rows_written else ""
+
+
 def score_trial(folder, trial, jobs, outputs, case_set, ctx, checkers, workers=DEFAULT_WORKERS):
     refuse_changed_case_set(trial, case_set)
     refuse_incomplete(jobs, outputs)
@@ -527,5 +683,55 @@ def score_trial(folder, trial, jobs, outputs, case_set, ctx, checkers, workers=D
     judges.update({checker.criterion: checker.judge for checker in checkers})
     markdown = results_markdown(trial, outputs, label_rows + checker_rows, cases, judges)
     (Path(folder) / RESULTS_FILE).write_text(markdown, encoding="utf-8")
+    report.results_written = True
+    return report
+
+
+def pack_identity(evidence):
+    """A pack that changed after a pass makes the verdicts it holds stale."""
+    return {
+        "folder": str(evidence.folder),
+        "version": evidence.version,
+        "files_sha256": {name: sha256_of_file(evidence.folder / name) for name in PACK_SCORING_FILES},
+    }
+
+
+def start_pack_scoring(folder, evidence):
+    """A scoring folder belongs to one pack: a call id of another pack would reuse its verdicts."""
+    folder = Path(folder)
+    path = folder / PACK_SCORING_FILE
+    if not path.exists():
+        replay_files = [name for name in (VERDICTS_FILE, TRIAL_FILE, OUTPUTS_FILE) if (folder / name).exists()]
+        if replay_files:
+            raise ScoreRefused(
+                f"{folder} holds {', '.join(replay_files)} of a replayed trial; give this pack another --out"
+            )
+    identity = pack_identity(evidence)
+    if path.exists():
+        recorded = read_json(path)
+        if recorded != identity:
+            changed = sorted(key for key in set(recorded) | set(identity) if recorded.get(key) != identity.get(key))
+            raise ScoreRefused(f"{folder} already scores another pack (changed: {', '.join(changed)}); give this one another --out")
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    write_json(path, identity)
+
+
+def score_pack(folder, evidence, cases, ctx, checkers, workers=DEFAULT_WORKERS):
+    """The checkers are the only calls: the pack already holds the answers."""
+    if not cases:
+        raise ScoreRefused(f"{evidence.folder} holds no {' or '.join(evidence.kinds)} call to score")
+    folder = Path(folder)
+    start_pack_scoring(folder, evidence)
+    by_id = {case["case_id"]: case for case in cases}
+    requests = {row["id"]: by_id[row["case_id"]]["messages"] for row in evidence.outputs}
+    pending = pending_verdicts(checkers, by_id, evidence.outputs, requests)
+    report = run_checks(folder, pending, ctx, workers)
+    if report.stop or report.failed_at_provider or report.done < report.total:
+        return report
+    keys = {one.key for one in pending}
+    checker_rows = [row for row in read_jsonl_if_present(folder / VERDICTS_FILE) if row["key"] in keys]
+    markdown = pack_results_markdown(evidence, checker_rows, by_id, checkers)
+    (folder / RESULTS_FILE).write_text(markdown, encoding="utf-8")
     report.results_written = True
     return report

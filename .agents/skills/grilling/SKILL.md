@@ -28,4 +28,6 @@ Finding _facts_ is your job, never the user's. When a frontier question needs a 
 
 In each question, say what each option gives the user, in the terms of the application. When the options give the user the same result and differ only in how the work is done, say that.
 
+Match the depth and format of each question and option to the complexity of the decision. Keep simple choices brief. When a decision spans several files, compares designs, or involves visual UI or complex behaviour, add the descriptions, file references, or excerpts the user needs. Use [understanding-ladder](../understanding-ladder/SKILL.md) in embedded mode when a structural view or HTML page shows the choice more clearly than prose.
+
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
