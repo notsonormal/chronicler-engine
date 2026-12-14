@@ -979,7 +979,7 @@ async fn test_activate_missing_preset_returns_error() {
     );
 }
 
-async fn assert_activating_an_if_only_preset_without_the_mode_is_refused() {
+fn storage_with_an_if_only_preset() -> Arc<Storage> {
     use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 
     let storage = Arc::new(empty_sqlite_storage());
@@ -993,6 +993,11 @@ async fn assert_activating_an_if_only_preset_without_the_mode_is_refused() {
         ..Default::default()
     };
     storage.save_preset(&preset).unwrap();
+    storage
+}
+
+async fn assert_activating_an_if_only_preset_without_the_mode_is_refused() {
+    let storage = storage_with_an_if_only_preset();
 
     let app = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -1019,19 +1024,7 @@ async fn test_activate_an_if_only_preset_with_the_if_mode_populates_the_if_bundl
 }
 
 async fn assert_activating_an_if_only_preset_via_if_mode_populates_the_if_bundle() {
-    use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-
-    let storage = Arc::new(empty_sqlite_storage());
-    let preset = PromptPreset {
-        id: "if-only".to_string(),
-        name: "IF Only".to_string(),
-        instructions: Some("IF.".to_string()),
-        allowed_modes: vec![NarratorMode::InteractiveFiction],
-        is_default: false,
-        preset_type: PresetType::System,
-        ..Default::default()
-    };
-    storage.save_preset(&preset).unwrap();
+    let storage = storage_with_an_if_only_preset();
 
     let app_state = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -1080,19 +1073,7 @@ async fn assert_activating_an_if_only_preset_via_if_mode_populates_the_if_bundle
 // [docs/specs/prompt_presets.md] SCENARIO: 21.26
 #[tokio::test]
 async fn test_panel_gates_activation_buttons_by_allowed_modes() {
-    use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-
-    let storage = Arc::new(empty_sqlite_storage());
-    let preset = PromptPreset {
-        id: "if-only".to_string(),
-        name: "IF Only".to_string(),
-        instructions: Some("IF.".to_string()),
-        allowed_modes: vec![NarratorMode::InteractiveFiction],
-        is_default: false,
-        preset_type: PresetType::System,
-        ..Default::default()
-    };
-    storage.save_preset(&preset).unwrap();
+    let storage = storage_with_an_if_only_preset();
 
     let app = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))

@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
+use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::test_support::{active_game_of, analysis_report, ScriptedModel};
 
 use super::{
@@ -45,14 +47,10 @@ async fn test_while_a_run_holds_the_game_the_story_log_and_the_dock_render_their
     assert_controls_disabled_between_two_jobs_of_a_run().await;
 }
 
-async fn assert_controls_disabled_while_a_run_holds_the_game_before_its_first_job() {
-    let model = Arc::new(
-        ScriptedModel::new()
-            .turn(FIRST_NARRATION)
-            .narration(SECOND_NARRATION)
-            .after_narration(analysis_report(&[], None)),
-    );
-    let (app, state, _storage) = app_with_script(Arc::clone(&model));
+async fn app_with_a_retried_story_and_offered_options(
+    model: &Arc<ScriptedModel>,
+) -> (axum::Router, AppState, GameId) {
+    let (app, state, _storage) = app_with_script(Arc::clone(model));
     let game = active_game_of(&state);
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "the Job settles");
@@ -64,6 +62,17 @@ async fn assert_controls_disabled_while_a_run_holds_the_game_before_its_first_jo
     );
     assert!(wait_settled(&state, 2000).await, "the Retry settles");
     seed_offered_set(&state, &["Ask the bartender"]);
+    (app, state, game)
+}
+
+async fn assert_controls_disabled_while_a_run_holds_the_game_before_its_first_job() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(FIRST_NARRATION)
+            .narration(SECOND_NARRATION)
+            .after_narration(analysis_report(&[], None)),
+    );
+    let (app, state, game) = app_with_a_retried_story_and_offered_options(&model).await;
 
     let before = fetch_part(&app, "story-log").await;
     assert_controls(&story_changing_controls(&before), false, "no run");
@@ -126,18 +135,7 @@ async fn assert_controls_disabled_between_two_jobs_of_a_run() {
             .after_narration(analysis_report(&[], None))
             .turn(FIRST_INPUT),
     );
-    let (app, state, _storage) = app_with_script(Arc::clone(&model));
-    let game = active_game_of(&state);
-    assert!(post_action(&app, "look").await.status().is_success());
-    assert!(wait_settled(&state, 2000).await, "the Job settles");
-    assert!(
-        post_on_last_message(&app, "/swipe/new")
-            .await
-            .status()
-            .is_success()
-    );
-    assert!(wait_settled(&state, 2000).await, "the Retry settles");
-    seed_offered_set(&state, &["Ask the bartender"]);
+    let (app, state, game) = app_with_a_retried_story_and_offered_options(&model).await;
 
     let before = fetch_part(&app, "story-log").await;
     assert_controls(&story_changing_controls(&before), false, "no run");

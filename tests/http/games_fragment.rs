@@ -23,12 +23,7 @@ use crate::test_utils::panel_section_html_slice;
 #[tokio::test]
 async fn test_games_fragment_lists_only_other_saved_games_http() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
-    let active_name = state
-        .game_catalogue
-        .active_game()
-        .expect("the active game must load")
-        .expect("the fixture seeds an active game")
-        .name;
+    let active_name = active_game(&state).name;
 
     let html = fetch_part(&app, "games").await;
 
@@ -52,11 +47,7 @@ async fn test_games_fragment_lists_only_other_saved_games_http() {
 #[tokio::test]
 async fn test_games_fragment_lists_other_saved_games_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-    let active = state
-        .game_catalogue
-        .active_game()
-        .expect("the active game must load")
-        .expect("the fixture seeds an active game");
+    let active = active_game(&state);
     chronicler_engine::test_support::seed_game_row(
         &storage,
         &chronicler_engine::test_support::test_new_game(
@@ -90,11 +81,7 @@ async fn test_games_fragment_lists_other_saved_games_http() {
 #[tokio::test]
 async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-    let active = state
-        .game_catalogue
-        .active_game()
-        .expect("the active game must load")
-        .expect("the fixture seeds an active game");
+    let active = active_game(&state);
     let second = chronicler_engine::test_support::seed_game_row(
         &storage,
         &chronicler_engine::test_support::test_new_game(
@@ -153,11 +140,7 @@ async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
 #[tokio::test]
 async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-    let active = state
-        .game_catalogue
-        .active_game()
-        .expect("the active game must load")
-        .expect("the fixture seeds an active game");
+    let active = active_game(&state);
     chronicler_engine::test_support::seed_game_row(
         &storage,
         &chronicler_engine::test_support::test_new_game(
@@ -184,7 +167,7 @@ async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_h
 
 // [docs/specs/games.md] SCENARIO: 20.80
 #[tokio::test]
-async fn test_each_game_row_shows_the_name_of_its_world_in_a_badge_http() {
+async fn test_each_game_row_shows_the_name_of_its_world_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
     let active = active_game(&state);
     let other_world = world_with_key("world_b_test", "World B Test");
@@ -210,7 +193,7 @@ async fn test_each_game_row_shows_the_name_of_its_world_in_a_badge_http() {
     assert_eq!(
         badges,
         [active.world_name, other_world.name],
-        "the row of each Game holds the name of its World in a world-badge element: {html}"
+        "the row of each Game holds the name of its World: {html}"
     );
 }
 
@@ -305,11 +288,7 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
             (PresetType::Options, "own_options", &[]),
         ],
     );
-    let mut game = state
-        .game_catalogue
-        .active_game()
-        .expect("the active game must load")
-        .expect("the fixture seeds an active game");
+    let mut game = active_game(&state);
     game.display_name = "The Long Road".to_string();
     game.settings.narrator_mode = NarratorMode::InteractiveFiction;
     game.settings.narrative_perspective = NarrativePerspective::Third;
