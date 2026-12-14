@@ -34,13 +34,7 @@ in production.
 
 **Purpose.** Spawn the `chronicler_engine` binary on a file-locked port, drive
 it through Playwright or HTTP, and tear it down at test exit. This is the only
-end-to-end process shape. A tier-3 test is an `async fn check_*(page, port)`.
-A `run_*` helper of the module passes it to `FullStackRunner::run`
-(`tests/browser/support.rs`), and a balanced batch test in
-`tests/browser/runners.rs` calls those helpers, so a batch shares one Chromium.
-Each check starts its own `TestServer` and opens its own page. An engine is
-never shared between checks: Settings, Connections, role health and Autoplay
-runs are engine-wide.
+end-to-end process shape.
 
 - Poll real conditions with the helpers in `tests/test_utils/wait.rs`. Never use
   a fixed `sleep`.
@@ -179,11 +173,6 @@ cannot see stale locks. A test that binds an OS-assigned port (`127.0.0.1:0`)
 stays out of the range.
 
 ### 2 — Mock connections go in before the engine starts
-
-`TestServer::new_with_mock` writes the Settings row into the new database file
-before it starts the engine. The row holds the Settings of `data/settings.json`
-and a Mock connection. The Mock connection is the narrator and the quantifier.
-The engine seeds Settings only when no row exists, so it keeps that row.
 
 Seed before the start, and never while the engine runs. The engine holds the
 file for its lifetime, and a second writer would collide with it. A test that

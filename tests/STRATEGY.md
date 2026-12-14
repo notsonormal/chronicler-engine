@@ -16,7 +16,7 @@ outside the tier model.
 | `tests/http/` | **HTTP E2E (tier 1)** | LLM (`ScriptedModel`, one script entry per call) | axum router, SQLite `:memory:` storage | spec scenarios, asserted on [what tier 1 reads](#what-tier-1-reads) |
 | `tests/http/autoplay/` | tier 1 | as `tests/http/` | as `tests/http/` | the Autoplay scenarios (`autoplay.md`), split into the run and the view-only Game fragments |
 | `tests/http/support/` | support for tier 1 | — | — | request builders, seeding fixtures, HTML assertions, app wiring |
-| `tests/browser/stub/` | **Stub browser (tier 2)** | the whole engine | stub server (real shell, real or canned fragments) + browser, one page per batch | client-side behaviour of the shipped JS |
+| `tests/browser/stub/` | **Stub browser (tier 2)** | the whole engine | stub server (real shell, real or canned fragments) + browser, one page per runner | client-side behaviour of the shipped JS |
 | `tests/browser/` | **Full-stack browser (tier 3)** | LLM | browser + engine server | the full-stack hop: a client request whose effect is server state |
 | `tests/storage/` | **Driven-adapter** | nothing | SQLite | the storage adapter facts that no spec test checks, such as a stored format or a refused write |
 | `tests/bootstrap/` | bootstrap smoke | nothing | `bootstrap::run()` | startup branches that no spec test checks |
@@ -34,7 +34,7 @@ The directory sets the tier, not the test attribute. A `#[tokio::test]` in
 ## Where a test goes
 
 1. **A behaviour that a player can see gets a scenario test**, with its
-   `SCENARIO` tag. The scenario lives in `docs/specs/`, and one test covers it
+   `SCENARIO` tag. The scenario lives in `docs/specs/`, and a test covers it
    at the tier that sees it. **Check:** `spec-coverage` checks that each
    declared scenario has a test. That a behaviour has a scenario is
    review-only.
@@ -95,9 +95,10 @@ from `ScriptedModel::calls()`, and it may seed or wait through `Storage`.
 ## Spec scenarios
 
 Specs (`docs/specs/`) state what the engine does. An HTTP-observed scenario
-maps to one tier-1 test. A DOM-observed scenario (`browser_*.md`) maps to one
-tier-2 or tier-3 test. `docs/AGENTS.md` "Where a fact
-lives" sets what a spec holds and what a Diátaxis doc holds.
+maps to a tier-1 test. A DOM-observed scenario (`browser_*.md`) maps to a
+tier-2 or tier-3 test. Behaviour that a spec omits gets no end-to-end coverage.
+`docs/AGENTS.md` "Where a fact lives" sets what a spec holds and what a
+Diátaxis doc holds.
 
 A scenario can be a single call ("POST /action with empty input → one
 continuation narration"), or a sequence ("POST /action → POST /swipe/new →
@@ -119,15 +120,13 @@ route. These are each success shape, and each refusal or error status that only
 this route gives. A response that a shared mechanism gives to many routes is
 stated once, not once per route. Such responses are the busy `409`, the stale
 Game `409`, a bad message `400` or `422`, `415`, `403` and a failed part `500`.
-A shared mechanism is a Property of the spec that owns it, `screen.md`. One
-sweep scenario checks the Property. The route table of that scenario is
-checked against the router, so a route that the table omits fails the test.
-The exemplar is Scenario 45.4 of `docs/specs/screen.md`, in
-`tests/http/screen.rs`. Fine-grained UI behaviour inside one response stays in
-the code and its tests. Behaviour that a spec omits gets no end-to-end
-coverage. A spec describes the system as it is. **Check:** `integration` fails
-when the route table of a sweep differs from the router. That a route's spec
-leaves out the shared responses is review-only.
+The spec that owns a shared mechanism states it as a Property. For request
+answers, that spec is `screen.md`. One sweep scenario checks the Property. A
+sweep that claims every route checks its table against the router, as
+Scenarios 45.1 and 45.4 of `docs/specs/screen.md` do. A route that the table
+omits then fails the test. **Check:** `integration` fails when the route table of
+such a sweep differs from the router. That a route's spec leaves out the shared
+responses is review-only.
 
 **Granularity.** A scenario states one "when X, then Y" rule that the client
 observes. A new scenario needs a different response, a different state change
@@ -165,13 +164,12 @@ module's `run_checks` helper passes to `StubRunner::run`. Balanced `run_*`
 runner tests in `tests/browser/stub/runners.rs` call those helpers so each
 runner shares one Chromium across modules. Each check gets its own `StubServer`.
 The checks of a runner take turns on one page, which goes to the stub of each
-check. A stub may reuse the port of the last one. So between checks the runner
-resets the viewport, the emulated media and the stored data, and it leaves the
-old document. A check that adds a page-level listener or route runs through
-`run_on_own_page` and gets a fresh page. A runner that is dropped without `finish`
-panics. The SCENARIO tag goes above the `check_*` function, and
-`scripts/validate_feature_spec.py` exempts `run_*`. Rebalance or split a runner
-when it becomes the longest browser test by a wide margin.
+check. A check that adds a page-level listener or route gets a fresh page,
+because the reset between checks does not remove it. The runner method for a
+check that accepts a delete confirmation does that. Add a method of the same
+shape for another listener. The SCENARIO tag goes above the `check_*` function,
+and `scripts/validate_feature_spec.py` exempts `run_*`. Rebalance or split a
+runner when it becomes the longest browser test by a wide margin.
 
 **Check:** `spec-coverage` fails on a `check_*` function that its module's
 `run_checks` does not pass to `StubRunner::run`. `clippy` fails on a module
@@ -184,14 +182,15 @@ module's `run_*` helper passes to `FullStackRunner::run`. Balanced
 `run_full_stack_batch_*` tests in `tests/browser/runners.rs` call those helpers.
 So each batch shares one Chromium. Each check gets its own `TestServer` and page, because
 Settings, Connections, role health and Autoplay runs are engine-wide. A failed check
-is named in the batch failure, as in a stub runner.
+is named in the batch failure, as in a stub runner. The SCENARIO tag goes above
+the `check_*` function, and the validator exempts `run_*` here too.
 
 **Check:** `spec-coverage` fails on a `check_*` function that its module's
 `run_*` helper does not pass to `FullStackRunner::run`. The balance of the
 batches is review-only.
 
 `docs/diataxis/reference/coding_standards/integration_test_standards.md`
-holds worked examples of these questions and the rules of the browser tiers.
+holds worked examples and the browser-tier patterns.
 
 ## SCENARIO tags
 
