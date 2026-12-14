@@ -17,7 +17,7 @@ outside the tier model.
 | `tests/http/autoplay/` | tier 1 | as `tests/http/` | as `tests/http/` | the Autoplay scenarios (`autoplay.md`), split into the run and the view-only Game fragments |
 | `tests/http/requires_migration/` | tier 1, quarantine | as `tests/http/` | as `tests/http/` | legacy tests that wait for a spec, untagged, with size pinned |
 | `tests/http/support/` | support for tier 1 | — | — | request builders, seeding fixtures, HTML assertions, app wiring |
-| `tests/browser/stub/` | **Stub browser (tier 2)** | the whole engine | stub server (real shell, real or canned fragments) + browser, a fresh page per test | client-side behaviour of the shipped JS |
+| `tests/browser/stub/` | **Stub browser (tier 2)** | the whole engine | stub server (real shell, real or canned fragments) + browser, one page per batch | client-side behaviour of the shipped JS |
 | `tests/browser/` | **Full-stack browser (tier 3)** | LLM | browser + engine server | the full-stack hop: a client request whose effect is server state |
 | `tests/storage/` | **Driven-adapter** | nothing | SQLite | the storage adapter facts that no spec test checks, such as a stored format or a refused write |
 | `tests/bootstrap/` | bootstrap smoke | nothing | `bootstrap::run()` | startup branches that no spec test checks |
@@ -164,8 +164,13 @@ lower belongs there.
 **Stub-tier shape.** A tier-2 test is an `async fn check_*(page, stub)` that a
 module's `run_checks` helper passes to `StubRunner::run`. Balanced `run_*`
 runner tests in `tests/browser/stub/runners.rs` call those helpers so each
-runner shares one Chromium across modules. Each check gets its own `StubServer`
-and page. The SCENARIO tag goes above the `check_*` function, and
+runner shares one Chromium across modules. Each check gets its own `StubServer`.
+The checks of a runner take turns on one page, which goes to the stub of each
+check. A stub may reuse the port of the last one. So between checks the runner
+resets the viewport, the emulated media and the stored data, and it leaves the
+old document. A check that adds a page-level listener or route runs through
+`run_on_own_page` and gets a fresh page. A runner that is dropped without `finish`
+panics. The SCENARIO tag goes above the `check_*` function, and
 `scripts/validate_feature_spec.py` exempts `run_*`. Rebalance or split a runner
 when it becomes the longest browser test by a wide margin.
 
@@ -174,6 +179,17 @@ when it becomes the longest browser test by a wide margin.
 whose `run_checks` no runner in `tests/browser/stub/runners.rs` calls, because
 the dead-code lint reports the unused function. The balance of the runners is
 review-only.
+
+**Full-stack shape.** A tier-3 test is an `async fn check_*(page, port)` that a
+module's `run_*` helper passes to `FullStackRunner::run`. Balanced
+`run_full_stack_batch_*` tests in `tests/browser/runners.rs` call those helpers.
+So each batch shares one Chromium. Each check gets its own `TestServer` and page, because
+Settings, Connections, role health and Autoplay runs are engine-wide. A failed check
+is named in the batch failure, as in a stub runner.
+
+**Check:** `spec-coverage` fails on a `check_*` function that its module's
+`run_*` helper does not pass to `FullStackRunner::run`. The balance of the
+batches is review-only.
 
 `docs/diataxis/reference/coding_standards/integration_test_standards.md`
 holds worked examples of these questions and the rules of the browser tiers.
@@ -187,7 +203,8 @@ in its function name.
 **Per-surface specs.** DOM-observed scenarios live in
 `docs/specs/browser_<feature>.md`, and HTTP-observed scenarios stay in
 `<feature>.md`. Each scenario has one observation surface and one spec file.
-Test files mirror the specs: `tests/browser/<feature>.rs` covers
+The tag of a browser test goes above its `check_*` function, in both browser
+tiers. Test files mirror the specs: `tests/browser/<feature>.rs` covers
 `docs/specs/browser_<feature>.md`, and `tests/browser/stub/<feature>.rs` covers
 that spec's stub-tier scenarios. Dashboard-chrome scenarios that no feature
 panel owns live in `docs/specs/browser_dashboard.md`.

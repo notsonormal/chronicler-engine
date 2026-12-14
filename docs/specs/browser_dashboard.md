@@ -400,16 +400,16 @@ And the command input still holds the typed command
 And no preview is open
 ```
 
-#### Scenario 16.43: Every failure sentence reads in full in the status column
+#### Scenario 16.43: The longest failure sentence of each kind reads in full in the status column
 
 ```gherkin
 Given the dashboard is loaded at a viewport width of 1280
 When the status display reports a failed generation of any kind
-Then the whole sentence for that kind is drawn inside #status-display
+Then the longest sentence that the kind can name is drawn in full inside #status-display
 And no part of the sentence is clipped or ellipsized
 And the command input and the action area keep their sizes
 When the viewport width is 1024
-Then the whole sentence for every kind still reads in full
+Then the longest sentence of every kind still reads in full
 ```
 
 #### Scenario 16.44: A confirm that the busy Game refuses reports in the notice and keeps the preview

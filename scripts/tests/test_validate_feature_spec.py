@@ -1,7 +1,7 @@
 """Regression tests for `scripts/validate_feature_spec.py`.
 
 Exercises the SCENARIO-tag scanner and the untagged rule with synthetic Rust
-text: a tag anchors on a test attribute, and under `tests/browser/stub/` it
+text: a tag anchors on a test attribute, and under `tests/browser/` it
 anchors on the `check_*` function that a module's `run_*` runner drives. Run
 from the repo root via ``python -m unittest discover scripts/tests`` or via
 ``build.py``.

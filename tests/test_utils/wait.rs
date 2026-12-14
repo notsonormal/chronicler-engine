@@ -5,6 +5,10 @@ use tokio::time::sleep;
 use super::browser::capture_failure_state;
 use super::html::part_of_screen;
 
+/// How often a wait helper looks again. A look costs a few milliseconds in the page, so a
+/// longer pause is mostly dead time.
+pub const POLL_INTERVAL: Duration = Duration::from_millis(25);
+
 pub async fn wait_for_llm_idle(port: u16, timeout: Duration) -> Result<(), ()> {
     let start = std::time::Instant::now();
     let client = reqwest::Client::new();
@@ -24,7 +28,7 @@ pub async fn wait_for_llm_idle(port: u16, timeout: Duration) -> Result<(), ()> {
                 }
             }
         }
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        sleep(POLL_INTERVAL).await;
     }
 
     // Reset the busy state after a timeout so a stuck Game does not hang the test.
@@ -54,7 +58,7 @@ pub async fn wait_for_element_children(page: &playwright_rs::Page, selector: &st
                 eprintln!("⚠️  wait_for_element_children('{selector}') count() failed: {e}");
             }
         }
-        sleep(Duration::from_millis(200)).await;
+        sleep(POLL_INTERVAL).await;
     }
 
     let elapsed = start.elapsed().as_secs_f32();
@@ -133,7 +137,7 @@ pub async fn wait_for_status_ready(page: &playwright_rs::Page) {
     while start.elapsed() < timeout {
         match locator.inner_text().await {
             Ok(text) if text.contains("Ready") && action_area_is_idle(page).await => return,
-            _ => sleep(Duration::from_millis(200)).await,
+            _ => sleep(POLL_INTERVAL).await,
         }
     }
     if let Ok(text) = locator.inner_text().await {
@@ -171,7 +175,7 @@ pub async fn wait_for_action_acknowledged(page: &playwright_rs::Page) {
         if acknowledged().await {
             return;
         }
-        sleep(Duration::from_millis(50)).await;
+        sleep(POLL_INTERVAL).await;
     }
     capture_failure_state(page, "wait_for_action_acknowledged").await;
     panic!("The command was neither consumed nor held in a preview after 5s");
@@ -189,7 +193,7 @@ pub async fn wait_for_status_busy(page: &playwright_rs::Page) {
     while start.elapsed() < timeout {
         match locator.inner_text().await {
             Ok(text) if !text.contains("Ready") => return,
-            _ => sleep(Duration::from_millis(100)).await,
+            _ => sleep(POLL_INTERVAL).await,
         }
     }
     if let Ok(text) = locator.inner_text().await {
@@ -219,7 +223,7 @@ pub async fn wait_for_status_ready_or_error(page: &playwright_rs::Page) -> Statu
                     text,
                 };
             }
-            _ => sleep(Duration::from_millis(500)).await,
+            _ => sleep(POLL_INTERVAL).await,
         }
     }
 

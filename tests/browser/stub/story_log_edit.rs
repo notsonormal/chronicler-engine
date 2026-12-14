@@ -1278,13 +1278,15 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(
+        .run_on_own_page(
+            "a delete confirmation that the check accepts",
             StubActionOutcome::Pending,
             check_failed_delete_reports_in_the_notice,
         )
         .await;
     runner
-        .run(
+        .run_on_own_page(
+            "a delete confirmation that the check accepts",
             StubActionOutcome::Pending,
             check_a_delete_of_a_message_that_is_no_longer_last_reports_in_the_notice,
         )
@@ -1296,7 +1298,8 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(
+        .run_on_own_page(
+            "a delete confirmation that the check accepts",
             StubActionOutcome::Pending,
             check_successful_delete_keeps_focus_in_the_story_log,
         )

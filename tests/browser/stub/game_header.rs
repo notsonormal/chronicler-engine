@@ -549,7 +549,8 @@ async fn check_an_edit_opened_for_a_game_saves_to_that_game_after_a_switch(
 
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
-        .run(
+        .run_on_own_page(
+            "a delete confirmation that the check accepts",
             StubActionOutcome::Pending,
             check_each_request_carries_the_game_the_page_shows,
         )
@@ -591,7 +592,8 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(
+        .run_on_own_page(
+            "a delete confirmation that the check accepts",
             StubActionOutcome::Pending,
             check_a_reset_for_a_game_that_is_no_longer_active_reports_in_the_notice,
         )

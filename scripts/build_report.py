@@ -37,9 +37,9 @@ _SUMMARY_RE = re.compile(r"^\s*Summary \[[^\]]*\]\s+(\d+)(?:/(\d+))? tests? run:
 # A LEAK or FLAKY result line, e.g. "LEAK [ 0.208s] (4/5) probe::leak leaks_a_child".
 # The progress counter is optional.
 _LEAK_RE = re.compile(r"^\s*(LEAK|FLAKY)\s*\[[^\]]*\]\s*(?:\([^)]*\))?\s*(\S.*)$")
-# One line of a stub runner's per-check summary (`StubRunner::finish` in
-# tests/browser/stub/support.rs), e.g. "  0.902s  [OK]  check_x".
-_STUB_CHECK_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)s\s+\[(OK|FAIL)\]\s+(check_\w+)\s*$")
+# One line of a browser runner's per-check summary (`CheckReports::summarize` in
+# tests/test_utils/check_reports.rs), e.g. "  0.902s  [OK]  check_x".
+_BROWSER_CHECK_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)s\s+\[(OK|FAIL)\]\s+(check_\w+)\s*$")
 
 
 class Counts(NamedTuple):
@@ -116,7 +116,7 @@ def find_leaks(text: str) -> list[tuple[str, str]]:
 class JunitReport(NamedTuple):
     failures: list[tuple[str, str]]  # (test name, first message line)
     times: list[tuple[float, str]]  # (seconds, test name), every test
-    stub_checks: list[tuple[float, str, str, str]]  # (seconds, runner test, check, OK|FAIL)
+    browser_checks: list[tuple[float, str, str, str]]  # (seconds, runner test, check, OK|FAIL)
 
 
 def _failure_message(failure: ET.Element) -> str:
@@ -143,7 +143,7 @@ def read_junit(path: Path) -> JunitReport | None:
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError):
         return None
-    failures, times, stub_checks = [], [], []
+    failures, times, browser_checks = [], [], []
     for case in root.iter("testcase"):
         name = f"{case.get('classname', '')} {case.get('name', '')}".strip()
         times.append((float(case.get("time", "0")), name))
@@ -154,12 +154,12 @@ def read_junit(path: Path) -> JunitReport | None:
             failures.append((name, _failure_message(failure)))
         for stream in ("system-err", "system-out"):
             for line in (case.findtext(stream) or "").splitlines():
-                check = _STUB_CHECK_RE.match(line)
+                check = _BROWSER_CHECK_RE.match(line)
                 if check:
-                    stub_checks.append(
+                    browser_checks.append(
                         (float(check.group(1)), name, check.group(3), check.group(2))
                     )
-    return JunitReport(failures, times, stub_checks)
+    return JunitReport(failures, times, browser_checks)
 
 
 class CargoOutput(NamedTuple):

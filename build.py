@@ -1147,10 +1147,10 @@ def _print_timing_report(report: build_report.JunitReport | None) -> None:
         for binary, total in sorted(per_binary.items(), key=lambda kv: kv[1], reverse=True):
             both_print(f"    {total:>8.2f}s  {binary}")
         both_print(f"    {'':>8}   Sum of measured: {sum(t[0] for t in report.times):.2f}s")
-    if report is not None and report.stub_checks:
+    if report is not None and report.browser_checks:
         both_print("")
-        both_print(f"  Slowest stub checks (of {len(report.stub_checks)}, top 30):")
-        for secs, runner, name, status in sorted(report.stub_checks, reverse=True)[:30]:
+        both_print(f"  Slowest browser checks (of {len(report.browser_checks)}, top 30):")
+        for secs, runner, name, status in sorted(report.browser_checks, reverse=True)[:30]:
             both_print(f"    {secs:>8.3f}s  [{status}]  {name}  ({runner.rsplit('::', 1)[-1]})")
     both_print("---")
 

@@ -246,114 +246,115 @@ fn assert_differs_from_the_world_defaults(
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.12
-#[tokio::test]
-async fn test_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes_each_changed_value()
- {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, _port| async move {
-            create_presets_named(&page, "First").await;
-            create_presets_named(&page, "Second").await;
-            open_games_tab(&page).await;
+async fn check_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes_each_changed_value(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    create_presets_named(&page, "First").await;
+    create_presets_named(&page, "Second").await;
+    open_games_tab(&page).await;
 
-            open_dialog_with(&page, "#game-new-open").await;
-            let world = world_defaults_of(&page, TEST_WORLD).await;
-            cancel_dialog(&page).await;
+    open_dialog_with(&page, "#game-new-open").await;
+    let world = world_defaults_of(&page, TEST_WORLD).await;
+    cancel_dialog(&page).await;
 
-            let first = FormValues {
-                display_name: "The First Road",
-                narrator_mode: "interactive_fiction",
-                narrative_perspective: "second",
-                narrative_tense: "present",
-                options_always_on: true,
-                authors_note: "Cyberpunk Lord of the Rings.",
-                presets: ["First System", "First Quantifier", "First Impersonate", "First Options"],
-            };
-            assert_differs_from_the_world_defaults(
-                &first,
-                &world,
-                &[
-                    "narrator_mode",
-                    "narrative_perspective",
-                    "narrative_tense",
-                    "options_always_on",
-                    "authors_note",
-                    "presets",
-                ],
-            );
-            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
-            fill_form(&page, &first).await;
-            submit_and_wait_for_the_dialog_to_close(&page).await;
-            wait_for_header_name(&page, first.display_name).await;
+    let first = FormValues {
+        display_name: "The First Road",
+        narrator_mode: "interactive_fiction",
+        narrative_perspective: "second",
+        narrative_tense: "present",
+        options_always_on: true,
+        authors_note: "Cyberpunk Lord of the Rings.",
+        presets: [
+            "First System",
+            "First Quantifier",
+            "First Impersonate",
+            "First Options",
+        ],
+    };
+    assert_differs_from_the_world_defaults(
+        &first,
+        &world,
+        &[
+            "narrator_mode",
+            "narrative_perspective",
+            "narrative_tense",
+            "options_always_on",
+            "authors_note",
+            "presets",
+        ],
+    );
+    open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+    fill_form(&page, &first).await;
+    submit_and_wait_for_the_dialog_to_close(&page).await;
+    wait_for_header_name(&page, first.display_name).await;
 
-            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
-            assert_eq!(dialog_title(&page).await, "Game settings");
-            let (fixed, has_selects) = fixed_world_and_persona(&page).await;
-            assert_eq!(
-                fixed,
-                ["Test Realm", "Test Player"],
-                "the World and the Persona of the Game show as text"
-            );
-            assert!(!has_selects, "the form of a Game has no World select and no Persona select");
-            assert!(
-                page.evaluate::<(), bool>(
-                    "() => !document.querySelector('#edit-dialog details.game-settings-advanced').open",
-                    None,
-                )
-                .await
-                .unwrap(),
-                "the Advanced section opens closed"
-            );
-            assert_eq!(
-                read_form(&page).await,
-                serde_json::to_value(&first).unwrap(),
-                "the form shows the Game settings of the Game"
-            );
+    open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+    assert_eq!(dialog_title(&page).await, "Game settings");
+    let (fixed, has_selects) = fixed_world_and_persona(&page).await;
+    assert_eq!(
+        fixed,
+        ["Test Realm", "Test Player"],
+        "the World and the Persona of the Game show as text"
+    );
+    assert!(
+        !has_selects,
+        "the form of a Game has no World select and no Persona select"
+    );
+    assert!(
+        page.evaluate::<(), bool>(
+            "() => !document.querySelector('#edit-dialog details.game-settings-advanced').open",
+            None,
+        )
+        .await
+        .unwrap(),
+        "the Advanced section opens closed"
+    );
+    assert_eq!(
+        read_form(&page).await,
+        serde_json::to_value(&first).unwrap(),
+        "the form shows the Game settings of the Game"
+    );
 
-            let second = FormValues {
-                display_name: "The Second Road",
-                narrator_mode: "novel",
-                narrative_perspective: "second",
-                narrative_tense: "past",
-                options_always_on: false,
-                authors_note: "Harry Potter with guns.\nNobody in this world can lie.",
-                presets: ["Second System", "Second Quantifier", "Second Impersonate", "Second Options"],
-            };
-            fill_form(&page, &second).await;
-            submit_and_wait_for_the_dialog_to_close(&page).await;
-            wait_for_header_name(&page, second.display_name).await;
+    let second = FormValues {
+        display_name: "The Second Road",
+        narrator_mode: "novel",
+        narrative_perspective: "second",
+        narrative_tense: "past",
+        options_always_on: false,
+        authors_note: "Harry Potter with guns.\nNobody in this world can lie.",
+        presets: [
+            "Second System",
+            "Second Quantifier",
+            "Second Impersonate",
+            "Second Options",
+        ],
+    };
+    fill_form(&page, &second).await;
+    submit_and_wait_for_the_dialog_to_close(&page).await;
+    wait_for_header_name(&page, second.display_name).await;
 
-            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
-            assert_eq!(
-                read_form(&page).await,
-                serde_json::to_value(&second).unwrap(),
-                "the Save wrote each changed value"
-            );
-            cancel_dialog(&page).await;
-        },
-    )
-    .await;
+    open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+    assert_eq!(
+        read_form(&page).await,
+        serde_json::to_value(&second).unwrap(),
+        "the Save wrote each changed value"
+    );
+    cancel_dialog(&page).await;
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.13
-#[tokio::test]
-async fn test_start_new_game_makes_the_active_game_with_the_typed_name_and_the_chosen_game_settings()
- {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, _port| async move {
-            create_presets_named(&page, "Chosen").await;
-            open_games_tab(&page).await;
+async fn check_start_new_game_makes_the_active_game_with_the_typed_name_and_the_chosen_game_settings(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    create_presets_named(&page, "Chosen").await;
+    open_games_tab(&page).await;
 
-            open_dialog_with(&page, "#game-new-open").await;
-            assert_eq!(dialog_title(&page).await, "New Game");
-            // The last World and the last Persona, so the choice is not the default one
-            // when there are several.
-            let (world, persona) = page
+    open_dialog_with(&page, "#game-new-open").await;
+    assert_eq!(dialog_title(&page).await, "New Game");
+    // Not the default choice, so a form that ignored the select cannot pass.
+    let (world, persona) = page
                 .evaluate::<(), (String, String)>(
                     r#"() => {
                         const form = document.querySelector('#edit-dialog .game-settings-form form');
@@ -369,68 +370,75 @@ async fn test_start_new_game_makes_the_active_game_with_the_typed_name_and_the_c
                 )
                 .await
                 .unwrap();
-            assert!(!world.is_empty(), "the New Game form opens: {persona}");
-            let world_key = page
+    assert!(!world.is_empty(), "the New Game form opens: {persona}");
+    let world_key = page
                 .evaluate::<(), String>(
                     "() => document.querySelector('#edit-dialog .game-settings-form form').elements.world_key.value",
                     None,
                 )
                 .await
                 .unwrap();
-            let defaults = world_defaults_of(&page, &world_key).await;
+    let defaults = world_defaults_of(&page, &world_key).await;
 
-            let chosen = FormValues {
-                display_name: "A Chosen Start",
-                narrator_mode: "interactive_fiction",
-                narrative_perspective: "third",
-                narrative_tense: "present",
-                options_always_on: true,
-                authors_note: "",
-                presets: ["Chosen System", "Chosen Quantifier", "Chosen Impersonate", "Chosen Options"],
-            };
-            assert_ne!(
-                chosen.narrative_perspective, "second",
-                "test setup: the shipped Worlds start at the third-person Perspective, so the \
+    let chosen = FormValues {
+        display_name: "A Chosen Start",
+        narrator_mode: "interactive_fiction",
+        narrative_perspective: "third",
+        narrative_tense: "present",
+        options_always_on: true,
+        authors_note: "",
+        presets: [
+            "Chosen System",
+            "Chosen Quantifier",
+            "Chosen Impersonate",
+            "Chosen Options",
+        ],
+    };
+    assert_ne!(
+        chosen.narrative_perspective, "second",
+        "test setup: the shipped Worlds start at the third-person Perspective, so the \
                  chosen Perspective differs from the default of Interactive Fiction, not of the World"
-            );
-            assert_differs_from_the_world_defaults(
-                &chosen,
-                &defaults,
-                &["narrator_mode", "narrative_tense", "options_always_on", "presets"],
-            );
-            fill_form(&page, &chosen).await;
-            submit_and_wait_for_the_dialog_to_close(&page).await;
-            wait_for_header_name(&page, chosen.display_name).await;
+    );
+    assert_differs_from_the_world_defaults(
+        &chosen,
+        &defaults,
+        &[
+            "narrator_mode",
+            "narrative_tense",
+            "options_always_on",
+            "presets",
+        ],
+    );
+    fill_form(&page, &chosen).await;
+    submit_and_wait_for_the_dialog_to_close(&page).await;
+    wait_for_header_name(&page, chosen.display_name).await;
 
-            open_games_tab(&page).await;
-            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
-            let (fixed, _) = fixed_world_and_persona(&page).await;
-            assert_eq!(fixed, vec![world, persona], "the Game has the chosen World and Persona");
-            assert_eq!(
-                read_form(&page).await,
-                serde_json::to_value(&chosen).unwrap(),
-                "the Game has the chosen Game settings"
-            );
-            cancel_dialog(&page).await;
-        },
-    )
-    .await;
+    open_games_tab(&page).await;
+    open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+    let (fixed, _) = fixed_world_and_persona(&page).await;
+    assert_eq!(
+        fixed,
+        vec![world, persona],
+        "the Game has the chosen World and Persona"
+    );
+    assert_eq!(
+        read_form(&page).await,
+        serde_json::to_value(&chosen).unwrap(),
+        "the Game has the chosen Game settings"
+    );
+    cancel_dialog(&page).await;
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.17
-#[tokio::test]
-async fn test_start_new_game_with_an_empty_display_name_makes_the_active_game_with_the_generated_name()
- {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, _port| async move {
-            open_games_tab(&page).await;
-            let previous = header_name(&page).await;
+async fn check_start_new_game_with_an_empty_display_name_makes_the_active_game_with_the_generated_name(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    open_games_tab(&page).await;
+    let previous = header_name(&page).await;
 
-            open_dialog_with(&page, "#game-new-open").await;
-            let (name, world) = page
+    open_dialog_with(&page, "#game-new-open").await;
+    let (name, world) = page
                 .evaluate::<(), (String, String)>(
                     r#"() => {
                         const form = document.querySelector('#edit-dialog .game-settings-form form');
@@ -441,39 +449,46 @@ async fn test_start_new_game_with_an_empty_display_name_makes_the_active_game_wi
                 )
                 .await
                 .unwrap();
-            assert_eq!(name, "", "the New Game form opens with an empty Display name");
-            submit_and_wait_for_the_dialog_to_close(&page).await;
+    assert_eq!(
+        name, "",
+        "the New Game form opens with an empty Display name"
+    );
+    submit_and_wait_for_the_dialog_to_close(&page).await;
 
-            let changed = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
-                header_name(&page).await != previous
-            })
-            .await;
-            assert!(changed, "the header shows the new active Game, not {previous:?}");
-            let shown = header_name(&page).await;
-            let generated = shown
-                .strip_prefix(&format!("{world} — "))
-                .unwrap_or_else(|| panic!("the Display name {shown:?} starts with the World name {world:?}"));
-            let (date, number) = generated
-                .split_once(" (")
-                .unwrap_or_else(|| panic!("the Display name {shown:?} ends with a number"));
-            chrono::NaiveDate::parse_from_str(date, "%d %b %Y")
-                .unwrap_or_else(|_| panic!("the Display name {shown:?} holds a date, got {date:?}"));
-            assert!(
-                number.strip_suffix(')').is_some_and(|digits| digits.parse::<u32>().is_ok()),
-                "the Display name {shown:?} ends with a number"
-            );
-
-            open_games_tab(&page).await;
-            open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
-            assert_eq!(
-                read_form(&page).await["display_name"],
-                shown,
-                "the Game settings form shows the generated Display name"
-            );
-            cancel_dialog(&page).await;
-        },
-    )
+    let changed = wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
+        header_name(&page).await != previous
+    })
     .await;
+    assert!(
+        changed,
+        "the header shows the new active Game, not {previous:?}"
+    );
+    let shown = header_name(&page).await;
+    let generated = shown
+        .strip_prefix(&format!("{world} — "))
+        .unwrap_or_else(|| {
+            panic!("the Display name {shown:?} starts with the World name {world:?}")
+        });
+    let (date, number) = generated
+        .split_once(" (")
+        .unwrap_or_else(|| panic!("the Display name {shown:?} ends with a number"));
+    chrono::NaiveDate::parse_from_str(date, "%d %b %Y")
+        .unwrap_or_else(|_| panic!("the Display name {shown:?} holds a date, got {date:?}"));
+    assert!(
+        number
+            .strip_suffix(')')
+            .is_some_and(|digits| digits.parse::<u32>().is_ok()),
+        "the Display name {shown:?} ends with a number"
+    );
+
+    open_games_tab(&page).await;
+    open_dialog_with(&page, ACTIVE_GAME_SETTINGS).await;
+    assert_eq!(
+        read_form(&page).await["display_name"],
+        shown,
+        "the Game settings form shows the generated Display name"
+    );
+    cancel_dialog(&page).await;
 }
 
 async fn create_games_named(page: &playwright_rs::Page, names: &[&str]) -> Vec<u64> {
@@ -526,16 +541,13 @@ async fn press_control_that_swaps_nothing(page: &playwright_rs::Page, selector: 
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.23
-#[tokio::test]
-async fn test_a_switch_from_the_games_tab_shows_the_chosen_game_on_the_game_tab() {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, _port| async move {
-            create_games_named(&page, &["Tab One", "Tab Two", "Tab Three"]).await;
-            open_games_tab(&page).await;
-            let (id, name) = page
+async fn check_a_switch_from_the_games_tab_shows_the_chosen_game_on_the_game_tab(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    create_games_named(&page, &["Tab One", "Tab Two", "Tab Three"]).await;
+    open_games_tab(&page).await;
+    let (id, name) = page
                 .evaluate::<(), (String, String)>(
                     r#"() => {
                         const row = document.querySelectorAll('.games-list .game-item')[1];
@@ -546,43 +558,38 @@ async fn test_a_switch_from_the_games_tab_shows_the_chosen_game_on_the_game_tab(
                 )
                 .await
                 .unwrap();
-            press_control_that_swaps_nothing(&page, &format!(r#".games-list button[hx-post="/games/{id}/switch"]"#)).await;
-            wait_for_the_game_tab_with(&page, &name, Some(id.parse().unwrap())).await;
-        },
+    press_control_that_swaps_nothing(
+        &page,
+        &format!(r#".games-list button[hx-post="/games/{id}/switch"]"#),
     )
     .await;
+    wait_for_the_game_tab_with(&page, &name, Some(id.parse().unwrap())).await;
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.24
-#[tokio::test]
-async fn test_a_reset_from_the_games_tab_keeps_the_name_and_shows_the_game_tab() {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, _port| async move {
-            let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
-            let record = std::sync::Arc::clone(&asked);
-            page.on_dialog(move |dialog| {
-                record.lock().unwrap().push(dialog.message().to_string());
-                async move { dialog.accept(None).await }
-            })
-            .await
-            .unwrap();
-            let ids = create_games_named(&page, &["Keeps This Name"]).await;
-            open_games_tab(&page).await;
+async fn check_a_reset_from_the_games_tab_keeps_the_name_and_shows_the_game_tab(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let record = std::sync::Arc::clone(&asked);
+    page.on_dialog(move |dialog| {
+        record.lock().unwrap().push(dialog.message().to_string());
+        async move { dialog.accept(None).await }
+    })
+    .await
+    .unwrap();
+    let ids = create_games_named(&page, &["Keeps This Name"]).await;
+    open_games_tab(&page).await;
 
-            press_control_that_swaps_nothing(&page, ".game-item.active .btn-reset-small").await;
-            let after_reset = wait_for_a_new_game(&page, ids[0]).await;
-            wait_for_the_game_tab_with(&page, "Keeps This Name", Some(after_reset)).await;
-            assert_eq!(
-                asked.lock().unwrap().as_slice(),
-                [RESET_CONFIRMATION],
-                "the Reset from the Games tab asks the Reset confirmation"
-            );
-        },
-    )
-    .await;
+    press_control_that_swaps_nothing(&page, ".game-item.active .btn-reset-small").await;
+    let after_reset = wait_for_a_new_game(&page, ids[0]).await;
+    wait_for_the_game_tab_with(&page, "Keeps This Name", Some(after_reset)).await;
+    assert_eq!(
+        asked.lock().unwrap().as_slice(),
+        [RESET_CONFIRMATION],
+        "the Reset from the Games tab asks the Reset confirmation"
+    );
 }
 
 /// A Reset makes a new Game in place of the active Game, so the page shows another id.
@@ -612,17 +619,26 @@ async fn start_new_game_named(page: &playwright_rs::Page, name: &str) {
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.25
-#[tokio::test]
-async fn test_start_new_game_from_the_games_tab_shows_the_new_game_on_the_game_tab() {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, _port| async move {
-            open_games_tab(&page).await;
-            start_new_game_named(&page, "Tab Start").await;
-            wait_for_the_game_tab_with(&page, "Tab Start", None).await;
-        },
-    )
-    .await;
+async fn check_start_new_game_from_the_games_tab_shows_the_new_game_on_the_game_tab(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    open_games_tab(&page).await;
+    start_new_game_named(&page, "Tab Start").await;
+    wait_for_the_game_tab_with(&page, "Tab Start", None).await;
+}
+
+pub(super) async fn run_checks(runner: &mut FullStackRunner) {
+    runner.run(check_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes_each_changed_value).await;
+    runner.run(check_start_new_game_makes_the_active_game_with_the_typed_name_and_the_chosen_game_settings).await;
+    runner.run(check_start_new_game_with_an_empty_display_name_makes_the_active_game_with_the_generated_name).await;
+    runner
+        .run(check_a_switch_from_the_games_tab_shows_the_chosen_game_on_the_game_tab)
+        .await;
+    runner
+        .run(check_a_reset_from_the_games_tab_keeps_the_name_and_shows_the_game_tab)
+        .await;
+    runner
+        .run(check_start_new_game_from_the_games_tab_shows_the_new_game_on_the_game_tab)
+        .await;
 }

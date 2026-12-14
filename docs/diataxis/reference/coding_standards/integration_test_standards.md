@@ -34,8 +34,13 @@ in production.
 
 **Purpose.** Spawn the `chronicler_engine` binary on a file-locked port, drive
 it through Playwright or HTTP, and tear it down at test exit. This is the only
-end-to-end process shape. The entry point is `with_test_page`
-(`tests/test_utils/browser.rs`).
+end-to-end process shape. A tier-3 test is an `async fn check_*(page, port)`.
+A `run_*` helper of the module passes it to `FullStackRunner::run`
+(`tests/browser/support.rs`), and a balanced batch test in
+`tests/browser/runners.rs` calls those helpers, so a batch shares one Chromium.
+Each check starts its own `TestServer` and opens its own page. An engine is
+never shared between checks: Settings, Connections, role health and Autoplay
+runs are engine-wide.
 
 - Poll real conditions with the helpers in `tests/test_utils/wait.rs`. Never use
   a fixed `sleep`.
@@ -44,7 +49,7 @@ end-to-end process shape. The entry point is `with_test_page`
 - The browser tests need Node 18+ and `npx playwright install chromium`.
 
 **Exemplars.** `tests/browser/*.rs`. `tests/llm/flow_llm_tests.rs` drives
-`TestServer` and Chromium without `with_test_page`.
+`TestServer` and Chromium without `FullStackRunner`.
 
 ## Pattern 3 — Storage-direct round-trip
 
@@ -147,8 +152,8 @@ asks `GET /changes` every second, so `networkidle` never settles.
 
 Every stub check and every tier-3 check ends with the convergence check
 (`assert_screen_converged`, `tests/test_utils/convergence.rs`).
-`StubRunner::run` and `with_test_page` run it after the check, before the page
-closes. The check waits until the page is quiet. Then it compares each visible
+`StubRunner::run` and `FullStackRunner::run` run it after the check, before the
+page is reset or closes. The check waits until the page is quiet. Then it compares each visible
 part with a fresh `GET /screen?parts=<name>`, and it fails with the part, the route
 and a short diff. It also checks that each part of a closed tab is empty, and
 that each part element has the attributes of the shell. Three things are exempt from the attribute check: the focus fallback, the
@@ -173,12 +178,18 @@ directory stays under `/tmp`, not `target/`, so that a concurrent `cargo build`
 cannot see stale locks. A test that binds an OS-assigned port (`127.0.0.1:0`)
 stays out of the range.
 
-### 2 — Mock connections go in over HTTP
+### 2 — Mock connections go in before the engine starts
 
-`TestServer::new_with_mock` adds a Mock connection through `/connections/add`
-and points the narrator and the quantifier at it. It does not write the SQLite
-file, because the engine holds that file for its lifetime. Use `TestServer::new`
-when the test needs real env-var configuration.
+`TestServer::new_with_mock` writes the Settings row into the new database file
+before it starts the engine. The row holds the Settings of `data/settings.json`
+and a Mock connection. The Mock connection is the narrator and the quantifier.
+The engine seeds Settings only when no row exists, so it keeps that row.
+
+Seed before the start, and never while the engine runs. The engine holds the
+file for its lifetime, and a second writer would collide with it. A test that
+needs a connection during the run adds it through `/connections/add`, as
+`inject_silent_narrator` does. Use `TestServer::new` when the test needs real
+env-var configuration.
 
 ### 3 — Debug a browser test
 
