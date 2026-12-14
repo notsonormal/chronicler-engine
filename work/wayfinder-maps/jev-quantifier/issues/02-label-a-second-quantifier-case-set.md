@@ -1,7 +1,7 @@
 # Label a second set of Quantifier cases
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
