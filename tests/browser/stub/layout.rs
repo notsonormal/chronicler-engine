@@ -14,8 +14,8 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(StubActionOutcome::Pending, check_no_horizontal_overflow)
         .await;
     runner
+        // the check appends its own entry to the story log by script
         .run_without_convergence(
-            "the check appends its own entry to the story log by script",
             StubActionOutcome::Pending,
             check_log_entry_text_wraps_within_bubble,
         )
@@ -102,8 +102,8 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
+        // the check writes its own markup into the status display by script
         .run_without_convergence(
-            "the check writes its own markup into the status display by script",
             StubActionOutcome::Pending,
             check_a_long_status_sentence_clamps_with_a_visible_cut,
         )
@@ -540,10 +540,8 @@ async fn check_responsive_layout_under_768px(page: Page, _stub: StubServer) {
     .unwrap();
 
     // Reflow is async at the new viewport.
-    let flex_direction = wait_for_condition_async(
-        std::time::Duration::from_secs(2),
-        std::time::Duration::from_millis(50),
-        || async {
+    let flex_direction =
+        wait_for_condition_async(std::time::Duration::from_secs(2), POLL_INTERVAL, || async {
             page.evaluate::<(), String>(
                 r#"(() => {
                         const el = document.querySelector('.main-container');
@@ -555,9 +553,8 @@ async fn check_responsive_layout_under_768px(page: Page, _stub: StubServer) {
             .await
             .unwrap_or_default()
                 == "column"
-        },
-    )
-    .await;
+        })
+        .await;
 
     assert!(
         flex_direction,
@@ -887,16 +884,12 @@ async fn check_the_header_keeps_one_line_on_a_narrow_screen(page: Page, _stub: S
     .await
     .unwrap();
     wait_for_screen_current(&page).await;
-    let narrow = wait_for_condition_async(
-        Duration::from_secs(2),
-        Duration::from_millis(50),
-        || async {
-            page.evaluate::<(), f64>("() => window.innerWidth", None)
-                .await
-                .unwrap_or_default()
-                == 390.0
-        },
-    )
+    let narrow = wait_for_condition_async(Duration::from_secs(2), POLL_INTERVAL, || async {
+        page.evaluate::<(), f64>("() => window.innerWidth", None)
+            .await
+            .unwrap_or_default()
+            == 390.0
+    })
     .await;
     assert!(narrow, "the viewport must narrow to 390px");
     let (bar_height, header_height, header_width): (f64, f64, f64) = page
@@ -971,16 +964,12 @@ async fn check_every_action_control_fits_a_tablet_width(page: Page, _stub: StubS
     .await
     .unwrap();
     wait_for_screen_current(&page).await;
-    let narrow = wait_for_condition_async(
-        Duration::from_secs(2),
-        Duration::from_millis(50),
-        || async {
-            page.evaluate::<(), f64>("() => window.innerWidth", None)
-                .await
-                .unwrap_or_default()
-                == 600.0
-        },
-    )
+    let narrow = wait_for_condition_async(Duration::from_secs(2), POLL_INTERVAL, || async {
+        page.evaluate::<(), f64>("() => window.innerWidth", None)
+            .await
+            .unwrap_or_default()
+            == 600.0
+    })
     .await;
     assert!(narrow, "the viewport must narrow to 600px");
     let cut: Vec<String> = page

@@ -16,6 +16,7 @@ async fn run_stub_batch_2() {
     layout::run_checks(&mut runner).await;
     slot_sweep::run_checks(&mut runner).await;
     htmx_events::run_checks(&mut runner).await;
+    job_lifecycle::run_checks(&mut runner).await;
     runner.finish().await;
 }
 

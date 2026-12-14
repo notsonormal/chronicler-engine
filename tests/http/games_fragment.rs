@@ -23,12 +23,7 @@ use crate::test_utils::panel_section_html_slice;
 #[tokio::test]
 async fn test_games_fragment_lists_only_other_saved_games_http() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
-    let active_name = state
-        .game_catalogue
-        .active_game()
-        .expect("the active game must load")
-        .expect("the fixture seeds an active game")
-        .name;
+    let active_name = active_game(&state).name;
 
     let html = fetch_part(&app, "games").await;
 
@@ -52,13 +47,7 @@ async fn test_games_fragment_lists_only_other_saved_games_http() {
 #[tokio::test]
 async fn test_games_fragment_lists_other_saved_games_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-    let active = state
-        .game_catalogue
-        .active_game()
-        .expect("the active game must load")
-        .expect("the fixture seeds an active game");
-    // Seeding a row does not switch the active game, so the new game lands in
-    // the Saved Games list beside the active one.
+    let active = active_game(&state);
     chronicler_engine::test_support::seed_game_row(
         &storage,
         &chronicler_engine::test_support::test_new_game(
@@ -92,11 +81,7 @@ async fn test_games_fragment_lists_other_saved_games_http() {
 #[tokio::test]
 async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-    let active = state
-        .game_catalogue
-        .active_game()
-        .expect("the active game must load")
-        .expect("the fixture seeds an active game");
+    let active = active_game(&state);
     let second = chronicler_engine::test_support::seed_game_row(
         &storage,
         &chronicler_engine::test_support::test_new_game(
@@ -148,6 +133,67 @@ async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
     assert!(
         !html.contains("<details") && !html.contains("<form") && !html.contains("<select"),
         "the fragment must hold no disclosure, no form and no Game settings select: {html}"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.79
+#[tokio::test]
+async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_http() {
+    let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
+    let active = active_game(&state);
+    chronicler_engine::test_support::seed_game_row(
+        &storage,
+        &chronicler_engine::test_support::test_new_game(
+            &active.world_name,
+            &active.world_key,
+            &active.persona_key,
+            &active.persona_name,
+            "<script>alert('xss')</script>",
+        ),
+    );
+
+    let app = build_router(state);
+    let html = fetch_part(&app, "games").await;
+
+    assert!(
+        !html.contains("<script>"),
+        "the Display name of a Game must not render as markup: {html}"
+    );
+    assert!(
+        html.contains("&#60;script&#62;") || html.contains("&lt;script&gt;"),
+        "the Display name of a Game renders as escaped text: {html}"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.80
+#[tokio::test]
+async fn test_each_game_row_shows_the_name_of_its_world_http() {
+    let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
+    let active = active_game(&state);
+    let other_world = world_with_key("world_b_test", "World B Test");
+    storage
+        .seed_world(&other_world, &TestMap::single_room("start"))
+        .expect("test setup: the World of the second Game seeds");
+    chronicler_engine::test_support::seed_game_row(
+        &storage,
+        &chronicler_engine::test_support::test_new_game(
+            &other_world.name,
+            &other_world.key,
+            &active.persona_key,
+            &active.persona_name,
+            "Game B",
+        ),
+    );
+
+    let app = build_router(state);
+    let html = fetch_part(&app, "games").await;
+
+    let mut badges = texts_of_class(&html, "world-badge");
+    badges.sort();
+    assert_eq!(
+        badges,
+        [active.world_name, other_world.name],
+        "the row of each Game holds the name of its World: {html}"
     );
 }
 
@@ -217,9 +263,8 @@ fn save_presets(
 #[tokio::test]
 async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_game_settings_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-    // The Game's Perspective, Tense, Narrator Mode and "Generate options after each
-    // narration" each differ from its World's, and its Perspective from the default
-    // Perspective of its Narrator Mode too.
+    // Each of the Game's settings differs from its World's, and its Perspective
+    // also from its Narrator Mode's default, so the form must read the Game's.
     let stored_world = active_game(&state).world_key;
     storage
         .seed_world(
@@ -243,11 +288,7 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
             (PresetType::Options, "own_options", &[]),
         ],
     );
-    let mut game = state
-        .game_catalogue
-        .active_game()
-        .expect("the active game must load")
-        .expect("the fixture seeds an active game");
+    let mut game = active_game(&state);
     game.display_name = "The Long Road".to_string();
     game.settings.narrator_mode = NarratorMode::InteractiveFiction;
     game.settings.narrative_perspective = NarrativePerspective::Third;
@@ -404,8 +445,7 @@ fn world_with_its_own_settings() -> WorldCard {
     }
 }
 
-/// The presets are the Novel mode's own, not the presets of the active Game or of
-/// Interactive Fiction.
+/// Novel presets that differ from the active Game's and from Interactive Fiction's.
 fn settings_with_novel_mode_presets() -> AppSettings {
     let mut settings = AppSettings::default();
     settings.mode_preset_registry.set_bundle(ModePresetBundle {
@@ -413,8 +453,8 @@ fn settings_with_novel_mode_presets() -> AppSettings {
         system_prompt_preset_id: "system_novel_choice".to_string(),
         quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
         impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
+        options_prompt_preset_id: "options_novel_choice".to_string(),
     });
-    settings.active_options_prompt_preset_id = "options_choice".to_string();
     settings
 }
 
@@ -437,7 +477,7 @@ fn save_novel_mode_presets(state: &chronicler_engine::adapters::driving::http::A
                 "impersonate_novel_choice",
                 &BOTH_MODES,
             ),
-            (PresetType::Options, "options_choice", &[]),
+            (PresetType::Options, "options_novel_choice", &BOTH_MODES),
         ],
     );
 }
@@ -476,10 +516,7 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
             &novel.impersonate_prompt_preset_id,
             &game_presets.impersonate_id,
         ),
-        (
-            &settings.active_options_prompt_preset_id,
-            &game_presets.options_id,
-        ),
+        (&novel.options_prompt_preset_id, &game_presets.options_id),
     ] {
         assert_ne!(
             new_game_preset, game_preset,
@@ -535,7 +572,7 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
         ),
         (
             "game-settings-options",
-            settings.active_options_prompt_preset_id.clone(),
+            novel.options_prompt_preset_id.clone(),
         ),
     ] {
         assert_eq!(selected_value(&html, select_id), value, "{select_id}");
@@ -576,11 +613,11 @@ async fn test_the_preset_selects_name_the_modes_hide_the_others_and_keep_the_gam
     let app = build_router(state.clone());
     let game_id = active_game_of(&state).0;
     let form_uri = format!("/fragment/games/{game_id}/settings");
-    save_presets(&state, &[(PresetType::Options, "options_second", &[])]);
     let selects = [
         (PresetType::System, "game-settings-system"),
         (PresetType::Quantifier, "game-settings-quantifier"),
         (PresetType::Impersonate, "game-settings-impersonate"),
+        (PresetType::Options, "game-settings-options"),
     ];
     for (preset_type, select_id) in selects {
         let id = |kind: &str| format!("{select_id}_{kind}");
@@ -656,18 +693,6 @@ async fn test_the_preset_selects_name_the_modes_hide_the_others_and_keep_the_gam
         );
         assert_eq!(first.modes(), ["novel"], "{select_id}: {options:?}");
     }
-    let options = options_of_select(&fetch_body(&app, &form_uri).await, "game-settings-options");
-    let listed: Vec<_> = options.iter().map(|option| option.value.as_str()).collect();
-    assert!(
-        listed.contains(&"options_default") && listed.contains(&"options_second"),
-        "the Options select lists every Options preset: {options:?}"
-    );
-    assert!(
-        options
-            .iter()
-            .all(|option| !option.hidden() && option.modes().is_empty()),
-        "the Options select names no mode and hides no preset: {options:?}"
-    );
 }
 
 fn json_attribute(tag: &str, name: &str) -> serde_json::Value {
@@ -691,14 +716,15 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
         system_prompt_preset_id: "system_if_default".to_string(),
         quantifier_prompt_preset_id: "quantifier_if_choice".to_string(),
         impersonate_prompt_preset_id: "impersonate_if_choice".to_string(),
+        options_prompt_preset_id: "options_if_choice".to_string(),
     });
     settings.mode_preset_registry.set_bundle(ModePresetBundle {
         mode: NarratorMode::Novel,
         system_prompt_preset_id: "system_novel_choice".to_string(),
         quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
         impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
+        options_prompt_preset_id: "options_novel_choice".to_string(),
     });
-    settings.active_options_prompt_preset_id = "options_choice".to_string();
     let (state, storage) = TestAppBuilder::default_test()
         .settings(settings.clone())
         .build_service_with_storage();
@@ -752,6 +778,11 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             &interactive.impersonate_prompt_preset_id,
             &game_presets.impersonate_id,
         ),
+        (&novel.options_prompt_preset_id, &game_presets.options_id),
+        (
+            &interactive.options_prompt_preset_id,
+            &game_presets.options_id,
+        ),
     ] {
         assert_ne!(
             preset_id, game_preset_id,
@@ -777,7 +808,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "system_preset_id": interactive.system_prompt_preset_id,
             "quantifier_preset_id": interactive.quantifier_prompt_preset_id,
             "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
-            "options_preset_id": "options_choice",
+            "options_preset_id": interactive.options_prompt_preset_id,
         }),
         "the IF World carries its Game settings, and no Author's Note"
     );
@@ -792,7 +823,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "system_preset_id": novel.system_prompt_preset_id,
             "quantifier_preset_id": novel.quantifier_prompt_preset_id,
             "impersonate_preset_id": novel.impersonate_prompt_preset_id,
-            "options_preset_id": "options_choice",
+            "options_preset_id": novel.options_prompt_preset_id,
         }),
         "the Novel World carries its Game settings, and no Author's Note"
     );
@@ -802,12 +833,14 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "system_preset_id": novel.system_prompt_preset_id,
             "quantifier_preset_id": novel.quantifier_prompt_preset_id,
             "impersonate_preset_id": novel.impersonate_prompt_preset_id,
+            "options_preset_id": novel.options_prompt_preset_id,
         },
         "interactive_fiction": {
             "narrative_perspective": "second",
             "system_preset_id": interactive.system_prompt_preset_id,
             "quantifier_preset_id": interactive.quantifier_prompt_preset_id,
             "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
+            "options_preset_id": interactive.options_prompt_preset_id,
         },
     });
     assert_eq!(
@@ -924,7 +957,7 @@ async fn test_the_new_game_form_lists_the_personas_by_name_http() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.74
+// [docs/specs/games.md] SCENARIO: 20.78
 #[tokio::test]
 async fn test_a_world_option_of_the_new_game_form_shows_the_worlds_name_alone_http() {
     let description = "The house stands three hundred years above the tide, and every window \

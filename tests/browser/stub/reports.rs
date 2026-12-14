@@ -199,7 +199,7 @@ async fn check_a_dialog_form_that_the_engine_refuses_reports_in_the_notice_and_s
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.73
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.99
 async fn check_an_invalid_answer_of_a_form_with_typed_input_reports_in_that_form(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -330,7 +330,7 @@ async fn check_a_notice_stays_until_the_next_request_a_failing_load_works_again_
         .unwrap();
     wait_until_hidden(&page, NOTICE, WAIT).await;
     assert!(
-        wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
+        wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
             dialog_is_open(&page).await
         })
         .await,
@@ -360,7 +360,7 @@ async fn check_a_notice_stays_until_the_next_request_a_failing_load_works_again_
     wait_until_hidden(&page, NOTICE, WAIT).await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.74
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.100
 async fn check_a_form_report_clears_when_its_form_sends_again(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -393,7 +393,7 @@ async fn check_a_form_report_clears_when_its_form_sends_again(
     )
     .await
     .unwrap();
-    let sent_again = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
+    let sent_again = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         eval_string(&page, "() => String(window.__slotAtSend.length)").await == "2"
     })
     .await;
@@ -414,7 +414,7 @@ async fn stop_engine(stub: &StubServer) -> StubLifecycleHandle {
 
 async fn assert_unreachable_and_nothing_else(page: &playwright_rs::Page, what: &str) {
     assert!(
-        wait_for_condition_async(WAIT * 2, Duration::from_millis(50), || async {
+        wait_for_condition_async(WAIT * 2, POLL_INTERVAL, || async {
             read_banner(page).await.0
         })
         .await,
@@ -446,10 +446,8 @@ async fn restart_and_wait_for_the_banner_to_clear(
     lifecycle.restart().await;
     load_screen_now(page).await;
     assert!(
-        wait_for_condition_async(WAIT, Duration::from_millis(50), || async {
-            !read_banner(page).await.0
-        })
-        .await,
+        wait_for_condition_async(WAIT, POLL_INTERVAL, || async { !read_banner(page).await.0 })
+            .await,
         "{what}: a later answer clears the banner"
     );
 }
@@ -536,7 +534,7 @@ const SWAPS_THAT_THROW: &str = r#"() => {
 }"#;
 
 async fn wait_for_load_errors(page: &playwright_rs::Page, count: usize) {
-    let seen = wait_for_condition_async(WAIT, Duration::from_millis(25), || async {
+    let seen = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
         eval_string(page, "() => String(window.__loadErrors.length)").await == count.to_string()
     })
     .await;
@@ -593,7 +591,7 @@ async fn check_a_load_error_ends_a_check_of_the_command_form_and_not_one_of_anot
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     let pending = StubActionOutcome::Pending;
     runner
-        .run(pending, check_the_close_control_of_the_notice_hides_it)
+        .run_accepting_delete_confirmation(pending, check_the_close_control_of_the_notice_hides_it)
         .await;
     runner
         .run(
@@ -614,7 +612,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(
+        .run_accepting_delete_confirmation(
             pending,
             check_a_notice_stays_until_the_next_request_a_failing_load_works_again_or_close,
         )
@@ -626,8 +624,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run_without_convergence(
-            "the check stops the engine",
+        .run_accepting_delete_confirmation_without_convergence(
             pending,
             check_no_answer_raises_the_banner_and_no_slot_or_notice_holds_a_report,
         )

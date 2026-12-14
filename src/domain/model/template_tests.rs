@@ -2,18 +2,37 @@ use crate::domain::model::prompt_preset::{PresetField, PresetType, PromptPreset}
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::template::TemplateVars;
 
-#[test]
-fn render_option_count_survives_preset_seed_render() {
-    let content = include_str!("../../../data/prompt_presets/options/default.json");
-    let preset: PromptPreset = serde_json::from_str(content).expect("options seed should parse");
-    let instructions = preset.instructions.expect("options seed has instructions");
+const OPTIONS_SEEDS: [(&str, &str); 3] = [
+    (
+        "options/default.json",
+        include_str!("../../../data/prompt_presets/options/default.json"),
+    ),
+    (
+        "options/if_default.json",
+        include_str!("../../../data/prompt_presets/options/if_default.json"),
+    ),
+    (
+        "options/roadway_domains.json",
+        include_str!("../../../data/prompt_presets/options/roadway_domains.json"),
+    ),
+];
 
-    let rendered = TemplateVars::new("Julian").render(&instructions);
-    assert!(
-        !rendered.contains("{{option_count}}"),
-        "{{option_count}} must substitute in the options seed"
-    );
-    assert!(rendered.contains("3 brief distinct single-sentence suggestions"));
+#[test]
+fn every_options_seed_renders_its_option_count_and_no_unknown_macro() {
+    let vars = make_vars("second", "present").with_option_count(4);
+    for (name, content) in OPTIONS_SEEDS {
+        let preset: PromptPreset =
+            serde_json::from_str(content).expect("options seed should parse");
+        let rendered = preset.assemble_text(&[], Some(&vars));
+        assert!(
+            rendered.contains("exactly 4"),
+            "{name} asks for the option count"
+        );
+        assert!(
+            !rendered.contains("{{"),
+            "{name} leaves a macro unrendered: {rendered}"
+        );
+    }
 }
 
 fn make_vars(perspective: &str, tense: &str) -> TemplateVars {
@@ -37,7 +56,6 @@ fn seed_preset(json: &str) -> PromptPreset {
     serde_json::from_str(json).expect("a shipped seed should parse")
 }
 
-/// One field as the assembler builds it for this fixture, macros rendered.
 fn rendered_field(preset: &PromptPreset, vars: &TemplateVars, field: PresetField) -> String {
     preset
         .render_field_parts(&[], Some(vars))
@@ -257,5 +275,15 @@ fn the_if_impersonate_seed_asks_for_one_short_action() {
     assert!(
         !novel_format.contains("under 60 words"),
         "the Novel message is not capped as an Action: {novel_format}"
+    );
+}
+
+#[test]
+fn replace_user_placeholder_leaves_text_unchanged_when_persona_name_is_blank() {
+    let text = "{{user}} steps forward.";
+    assert_eq!(TemplateVars::replace_user_placeholder(text, ""), text);
+    assert_eq!(
+        TemplateVars::replace_user_placeholder(text, "   \t\n "),
+        text
     );
 }

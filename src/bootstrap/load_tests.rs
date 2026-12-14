@@ -1,6 +1,7 @@
 use crate::adapters::driven::storage::Storage;
 use crate::bootstrap::load::seed_game_data;
 use crate::domain::model::prompt_preset::PresetType;
+use crate::domain::model::settings::NarratorMode;
 
 #[test]
 fn test_seed_game_data_scans_personas_dir() {
@@ -29,17 +30,19 @@ fn test_seed_game_data_scans_personas_dir() {
     );
 }
 
+fn settings_with_novel_options_preset(id: &str) -> crate::domain::model::settings::AppSettings {
+    let mut settings = crate::domain::model::settings::AppSettings::default();
+    settings.set_active_preset(PresetType::Options, NarratorMode::Novel, id.into());
+    settings
+}
+
 #[test]
 fn test_seed_settings_writes_the_file_into_an_empty_row() {
     use crate::bootstrap::load::seed_settings;
-    use crate::domain::model::settings::AppSettings;
 
     let storage = Storage::new_in_memory();
     let temp_data = tempfile::TempDir::new().unwrap();
-    let settings = AppSettings {
-        active_options_prompt_preset_id: "seeded from file".into(),
-        ..AppSettings::default()
-    };
+    let settings = settings_with_novel_options_preset("seeded from file");
     std::fs::write(
         temp_data.path().join("settings.json"),
         serde_json::to_string(&settings).unwrap(),
@@ -49,7 +52,10 @@ fn test_seed_settings_writes_the_file_into_an_empty_row() {
     seed_settings(&storage, temp_data.path()).expect("seed should succeed");
 
     let loaded = storage.get_settings().expect("get settings");
-    assert_eq!(loaded.active_options_prompt_preset_id, "seeded from file");
+    assert_eq!(
+        loaded.active_preset_id(PresetType::Options, NarratorMode::Novel),
+        "seeded from file"
+    );
 }
 
 #[test]
@@ -80,23 +86,16 @@ fn test_seed_settings_dangling_narration_id_fails() {
 #[test]
 fn test_seed_settings_does_not_overwrite_an_edited_row() {
     use crate::bootstrap::load::seed_settings;
-    use crate::domain::model::settings::AppSettings;
 
     let storage = Storage::new_in_memory();
     let temp_data = tempfile::TempDir::new().unwrap();
 
-    let edited = AppSettings {
-        active_options_prompt_preset_id: "edited in the dashboard".into(),
-        ..Default::default()
-    };
+    let edited = settings_with_novel_options_preset("edited in the dashboard");
     storage
         .save_settings(&edited)
         .expect("save edited settings");
 
-    let from_file = AppSettings {
-        active_options_prompt_preset_id: "from data/settings.json".into(),
-        ..Default::default()
-    };
+    let from_file = settings_with_novel_options_preset("from data/settings.json");
     std::fs::write(
         temp_data.path().join("settings.json"),
         serde_json::to_string(&from_file).unwrap(),
@@ -107,7 +106,8 @@ fn test_seed_settings_does_not_overwrite_an_edited_row() {
 
     let loaded = storage.get_settings().expect("get settings");
     assert_eq!(
-        loaded.active_options_prompt_preset_id, "edited in the dashboard",
+        loaded.active_preset_id(PresetType::Options, NarratorMode::Novel),
+        "edited in the dashboard",
         "the seed must not clobber an edited row"
     );
 }

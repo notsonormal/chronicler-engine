@@ -32,6 +32,8 @@ from checkers import (  # noqa: E402
     length_in_range,
     not_a_short_action,
     opens_by_repeating_the_last_line,
+    options_format,
+    options_short_action,
     parroting,
     too_often_a_question,
     wrong_person,
@@ -59,6 +61,7 @@ IMPERSONATE_CRITERIA = {
     "ai_prose",
 }
 LENGTH_TRIAL_CRITERIA = {"length_in_range"}
+OPTIONS_CRITERIA = {"options_format", "options_short_action"}
 LLM_FAULT_CRITERIA = (
     "skips_ahead",
     "logic_or_continuity_error",
@@ -120,8 +123,18 @@ def impersonate_item(answer, *, narrator_mode="novel", perspective="third", prev
     return item
 
 
+def options_item(answer, *, narrator_mode="novel", perspective="third", tense="past", option_count=3, persona="Julian"):
+    item = narration_item(answer, narrator_mode=narrator_mode, perspective=perspective, tense=tense, persona=persona)
+    item.update(kind="options", input=None, option_count=option_count)
+    return item
+
+
 def item_for(module, answer, **kw):
-    return (impersonate_item if module.KINDS == {"impersonate"} else narration_item)(answer, **kw)
+    if module.KINDS == {"impersonate"}:
+        return impersonate_item(answer, **kw)
+    if module.KINDS == {"options"}:
+        return options_item(answer, **kw)
+    return narration_item(answer, **kw)
 
 
 def nouls(calls_you, names):
@@ -130,7 +143,7 @@ def nouls(calls_you, names):
 
 class CheckerContractTests(unittest.TestCase):
     def test_every_criterion_of_criteria_md_has_a_module_with_the_contract_fields(self):
-        for name in NARRATION_CRITERIA | IMPERSONATE_CRITERIA | LENGTH_TRIAL_CRITERIA:
+        for name in NARRATION_CRITERIA | IMPERSONATE_CRITERIA | LENGTH_TRIAL_CRITERIA | OPTIONS_CRITERIA:
             module = importlib.import_module(f"checkers.{name}")
             with self.subTest(name=name):
                 self.assertEqual(module.CRITERION, name)
@@ -141,6 +154,7 @@ class CheckerContractTests(unittest.TestCase):
                     for kind, names in (
                         ("narration", NARRATION_CRITERIA | LENGTH_TRIAL_CRITERIA),
                         ("impersonate", IMPERSONATE_CRITERIA),
+                        ("options", OPTIONS_CRITERIA),
                     )
                     if name in names
                 }
@@ -630,11 +644,57 @@ class StoryProvider:
         return {"answers": answers, "usage": {"opencode": {"list_cost": 0.0001}}}
 
 
+class OptionsCheckerTests(unittest.TestCase):
+    def test_options_format_accepts_clean_numbered_and_tagged_lists_of_the_requested_count(self):
+        numbered = "1. Ask Carla about the gate.\n2. Pocket the phone.\n3. Head toward the house."
+        tagged = "<suggestion>Ask Carla.</suggestion>\n<suggestion>Pocket the phone.</suggestion>\n<suggestion>Head inside.</suggestion>"
+        for text in (numbered, tagged):
+            verdict = options_format.check(options_item(text, option_count=3), FakeContext())
+            self.assertIs(verdict["fault"], False, verdict)
+
+    def test_options_format_flags_wrong_count_broken_tags_wrappers_and_duplicates(self):
+        cases = [
+            ("<plan><action>Ask Carla</action></plan>", "no parseable options"),
+            ("1. One.\n2. Two.\n3. Three.\n4. Four.\n5. Five.", "5 options instead of 3"),
+            ("<breakfast>\n<suggestion>A</suggestion>\n<suggestion>B</suggestion>\n<suggestion>C</suggestion>\n</breakfast>", "extra text"),
+            ("<ssuggestion>A</suggestion>\n<suggestion>B</suggestion>\n<suggestion>C</suggestion>", "2 options instead of 3"),
+            ("1. Ask Carla.\n2. ask carla.\n3. Leave.", "duplicate"),
+        ]
+        for text, expected in cases:
+            with self.subTest(expected=expected):
+                verdict = options_format.check(options_item(text, option_count=3), FakeContext())
+                self.assertIs(verdict["fault"], True, verdict)
+                self.assertIn(expected, verdict["detail"])
+
+    def test_options_short_action_is_not_applicable_in_novel_and_checks_if_actions(self):
+        novel = options_short_action.check(options_item("1. Julian handed over the phone and smiled.", narrator_mode="novel"), FakeContext())
+        self.assertEqual(novel["invalid"], scoring.NOT_APPLICABLE)
+
+        clean_if = "1. Hand over the phone and ask what the tracker logs.\n2. Refuse the tracker.\n3. Walk past Carla into the courtyard."
+        verdict = options_short_action.check(options_item(clean_if, narrator_mode="interactive_fiction"), FakeContext())
+        self.assertIs(verdict["fault"], False, verdict)
+
+        too_long = "1. " + " ".join(["word"] * (options_short_action.IF_OPTION_MAX_WORDS + 1)) + ".\n2. Refuse.\n3. Wait."
+        multi = "1. Hand over the phone. Ask what it logs.\n2. Refuse.\n3. Wait."
+        third = "1. Julian hands over the phone.\n2. Refuse.\n3. Wait."
+        second = "1. You hand over the phone.\n2. Refuse.\n3. Wait."
+        for text, expected in (
+            (too_long, "words"),
+            (multi, "multiple sentences"),
+            (third, "starts with 'Julian'"),
+            (second, "starts with 'You'"),
+        ):
+            with self.subTest(expected=expected):
+                verdict = options_short_action.check(options_item(text, narrator_mode="interactive_fiction"), FakeContext())
+                self.assertIs(verdict["fault"], True, verdict)
+                self.assertIn(expected, verdict["detail"])
+
+
 class RealCheckerPackageTests(unittest.TestCase):
     def test_the_checker_package_loads_and_every_module_keeps_the_contract(self):
         loaded = scoring.load_checkers()
 
-        self.assertEqual({checker.criterion for checker in loaded}, NARRATION_CRITERIA | IMPERSONATE_CRITERIA | LENGTH_TRIAL_CRITERIA)
+        self.assertEqual({checker.criterion for checker in loaded}, NARRATION_CRITERIA | IMPERSONATE_CRITERIA | LENGTH_TRIAL_CRITERIA | OPTIONS_CRITERIA)
 
     def test_every_checker_scores_a_trial_through_the_trial_context(self):
         directory = tempfile.TemporaryDirectory()

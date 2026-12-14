@@ -6,6 +6,7 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::AppState;
 
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::prompt_part::PromptRole;
 use chronicler_engine::domain::model::settings::{AppSettings, TextCheckMode, TextCheckSettings};
 use chronicler_engine::domain::model::map::Room;
 use chronicler_engine::domain::model::world::WorldCard;
@@ -19,7 +20,7 @@ use crate::support::app_wiring::{
     app_with_model, app_with_model_and_settings, app_with_script_and_agents,
 };
 use crate::support::http_assertions::{
-    assert_story_log_ends_with_message, llm_call_count, status_error_message,
+    assert_story_log_ends_with_message, llm_call_count, pending_row_of, status_error_message,
 };
 use crate::support::http_fixtures::{
     break_start_room, corrupt_start_state, room_header_of, story_of, OFFERED_SET,
@@ -493,28 +494,20 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
 
 // [docs/specs/actions.md] SCENARIO: 2.5
 #[tokio::test]
-async fn test_quantifier_transport_failure_completes_action_and_keeps_characters_http() {
-    // The quantifier retries once, so a failed analysis fails twice.
-    assert_quantifier_failure_keeps_characters(Arc::new(
-        ScriptedModel::new()
-            .narration("The innkeeper glances your way.")
-            .failed(Role::Quantifier)
-            .failed(Role::Quantifier),
-    ))
-    .await;
-}
-
-// [docs/specs/actions.md] SCENARIO: 2.5
-#[tokio::test]
-async fn test_quantifier_unparseable_answer_completes_action_and_keeps_characters_http() {
-    // The quantifier retries once, so an unparseable answer is read twice.
-    assert_quantifier_failure_keeps_characters(Arc::new(
-        ScriptedModel::new()
-            .narration("The innkeeper glances your way.")
-            .after_narration("There is no room report in this answer.")
-            .after_narration("There is no room report in this answer."),
-    ))
-    .await;
+async fn test_quantifier_failure_completes_action_and_keeps_characters_http() {
+    // The quantifier retries once, so a failed analysis fails twice and an
+    // unparseable answer is read twice.
+    let failed_twice = ScriptedModel::new()
+        .narration("The innkeeper glances your way.")
+        .failed(Role::Quantifier)
+        .failed(Role::Quantifier);
+    let unparseable_twice = ScriptedModel::new()
+        .narration("The innkeeper glances your way.")
+        .after_narration("There is no room report in this answer.")
+        .after_narration("There is no room report in this answer.");
+    for model in [failed_twice, unparseable_twice] {
+        assert_quantifier_failure_keeps_characters(Arc::new(model)).await;
+    }
 }
 
 async fn assert_quantifier_failure_keeps_characters(model: Arc<ScriptedModel>) {
@@ -894,8 +887,7 @@ async fn test_slash_command_bypasses_text_check_http() {
         "guide action should complete"
     );
 
-    // The /guide leg above already wrote story text, so this /options dispatch
-    // passes the check that needs a story with text to work from.
+    // `/options` needs story text, which the `/guide` leg above already wrote.
     let resp = post_action_check(&app, "/options").await;
     assert_answers_nothing(resp).await;
     assert!(
@@ -1279,5 +1271,210 @@ async fn test_missing_persona_answers_500_with_the_missing_data_line_http() {
             .find(raw)
             .is_some_and(|at| at > pre_start && at < pre_end),
         "the unreadable error text belongs inside the disclosure: {status}"
+    );
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.5
+#[tokio::test]
+async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http() {
+    let model = Arc::new(ScriptedModel::new().turn("Julian opens the chest."));
+    let hold = model.hold(Role::Narrator);
+    let data = TestDataBuilder::default_test()
+        .persona(TestPersona::named("Julian"))
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    let resp = post_action(&app, "{{user}} checks {{persona_background}}.").await;
+    assert_answers_nothing(resp).await;
+    assert!(
+        hold.wait_started(1000),
+        "the narrator call should start and hold"
+    );
+
+    let story_log = fetch_part(&app, "story-log").await;
+    let pending = pending_row_of(&story_log).expect("the pending row should be rendered");
+    assert_eq!(
+        pending.text.as_deref(),
+        Some("Julian checks {{persona_background}}."),
+        "the Pending row must show the Persona's name without expanding other macros"
+    );
+
+    hold.release();
+    assert!(wait_settled(&state, 2000).await, "action should complete");
+
+    let messages = story_of(&state);
+    let input = messages
+        .iter()
+        .find(|m| m.message_type == MessageType::Input)
+        .expect("Input should be saved");
+    assert_eq!(input.text(), "Julian checks {{persona_background}}.");
+
+    let narrator_call = model
+        .calls()
+        .into_iter()
+        .find(|call| call.role == Role::Narrator)
+        .expect("the narrator call should be recorded");
+    let history_entry = narrator_call
+        .parts
+        .iter()
+        .find(|part| part.role == PromptRole::User && part.text.contains("<LastMessage>"))
+        .expect("the narrator prompt history should carry the Input");
+    let last_message = history_entry
+        .text
+        .split("<LastMessage>\n")
+        .nth(1)
+        .and_then(|rest| rest.split("\n</LastMessage>").next())
+        .unwrap_or_else(|| panic!("expected <LastMessage> block: {}", history_entry.text));
+    assert_eq!(
+        last_message, "Julian checks {{persona_background}}.",
+        "prompt history must replace {{user}} and leave other macros unexpanded"
+    );
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.6
+#[tokio::test]
+async fn test_text_check_replaces_user_placeholder_before_checking_http() {
+    let settings = AppSettings {
+        text_check: TextCheckSettings {
+            mode: TextCheckMode::Spell,
+            ignored_words: vec![],
+        },
+        ..Default::default()
+    };
+    let data = TestDataBuilder::default_test()
+        .persona(TestPersona::named("Thrandil"))
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .settings(settings)
+        .model(Arc::new(
+            ScriptedModel::new().turn("Thrandil glances around."),
+        ))
+        .build_with_state();
+
+    let resp = post_action_check(&app, "{{user}} looks at the casle.").await;
+    assert!(resp.status().is_success());
+    let body = response_body(resp).await;
+    assert!(
+        body.contains("text-check-preview"),
+        "typo should open preview: {body}"
+    );
+    assert!(
+        body.contains("Thrandil looks at the casle."),
+        "preview original should hold Persona's name: {body}"
+    );
+    let suggested = body
+        .split(r#"id="corrected-textarea">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</textarea>").next())
+        .unwrap_or_else(|| panic!("preview should hold suggested textarea: {body}"));
+    assert!(
+        suggested.starts_with("Thrandil "),
+        "preview suggested text should start with Persona's name: {suggested}"
+    );
+    assert!(
+        !body.contains("{{user}}"),
+        "preview must not contain raw {{user}}: {body}"
+    );
+    let issues = body
+        .split(r#"<div class="preview-issues">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</div>").next())
+        .unwrap_or_else(|| panic!("preview should hold issues: {body}"));
+    assert!(
+        issues.matches("<span").count() == 1 && issues.contains("casle"),
+        "only the misspelling should be flagged, not {{user}} or Thrandil: {issues}"
+    );
+
+    let resp = post_action_check(&app, "{{user}} looks around.").await;
+    assert_answers_nothing(resp).await;
+    assert!(
+        wait_settled(&state, 2000).await,
+        "clean checked action should dispatch and settle"
+    );
+
+    let messages = story_of(&state);
+    let input = messages
+        .iter()
+        .find(|m| m.message_type == MessageType::Input)
+        .expect("Input should be saved");
+    assert_eq!(input.text(), "Thrandil looks around.");
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.7
+#[tokio::test]
+async fn test_guide_and_impersonate_replace_user_placeholder_while_filtering_other_macros_http() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("The door creaks.")
+            .turn("Julian asks to open the gate."),
+    );
+    let data = TestDataBuilder::default_test()
+        .persona(TestPersona::named("Julian"))
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    let resp = post_action(&app, "/guide {{user}} notices the door.").await;
+    assert_answers_nothing(resp).await;
+    assert!(wait_settled(&state, 2000).await, "guide should complete");
+
+    let messages = story_of(&state);
+    let guide_narration = messages.last().expect("guide narration should exist");
+    assert_eq!(
+        guide_narration.guide_text(),
+        Some("Julian notices the door.")
+    );
+
+    let guide_call = model
+        .calls()
+        .into_iter()
+        .filter(|call| call.role == Role::Narrator)
+        .next_back()
+        .expect("guide narrator call should exist");
+    let guide_prompt = guide_call.user_prompt();
+    assert!(
+        guide_prompt.contains("<Guide>\nTake the following into special consideration for your next message: Julian notices the door.\n</Guide>"),
+        "guide prompt must hold Persona's name: {guide_prompt}"
+    );
+    assert!(
+        !guide_prompt.contains("{{user}}"),
+        "guide prompt must not hold raw {{user}}: {guide_prompt}"
+    );
+
+    let resp = post_action(&app, "/impersonate {{user}} asks {{system}} to open.").await;
+    assert_answers_nothing(resp).await;
+    assert!(
+        wait_settled(&state, 2000).await,
+        "impersonate should complete"
+    );
+
+    let messages = story_of(&state);
+    let impersonate_input = messages.last().expect("impersonate input should exist");
+    assert_eq!(
+        impersonate_input.impersonate_direction(),
+        Some("Julian asks {{system}} to open.")
+    );
+
+    let impersonate_call = model
+        .calls()
+        .into_iter()
+        .filter(|call| call.role == Role::Narrator)
+        .next_back()
+        .expect("impersonate narrator call should exist");
+    let impersonate_prompt = impersonate_call.user_prompt();
+    assert!(
+        impersonate_prompt
+            .contains("<PlayerInput>\nJulian asks [FILTERED] to open.\n</PlayerInput>"),
+        "impersonate prompt must keep Persona's name and filter {{system}}: {impersonate_prompt}"
+    );
+    assert!(
+        !impersonate_prompt.contains("{{user}}"),
+        "impersonate prompt must not hold raw {{user}}: {impersonate_prompt}"
     );
 }

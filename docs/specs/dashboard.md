@@ -242,7 +242,7 @@ And the status display answers Ready
 
 #### Scenario 39.18: While the writer before the narrator call runs, Send renders disabled with the label "Generating…"
 
-The Narration is still to come, so Send reads as it does at every other step that comes before the Narration. During the write ahead the Narration is on screen, and Send keeps the Send label (not "Generating…") (Scenario 46.18).
+The Narration is still to come, so Send reads as it does at every other step that comes before the Narration. During the write ahead the Narration is on screen, and Send keeps the Send label (not "Generating…") (Scenario 46.18 of `docs/specs/story_memory.md`).
 
 ```gherkin
 Given a Game whose Job is at a story memory writer call before its narrator call

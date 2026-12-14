@@ -27,7 +27,7 @@ Reshape options, smallest first, chosen after the measurement:
 
 Recommended order on 2026-12-06: measure, then A and `mold`, then B only if A is not enough, then parallel mutants.
 
-The history is on the wiki page [Mutation testing](../../wiki/mutation-testing.md).
+The history is on the wiki page [Mutation testing](../../wiki/reports/mutation-testing.md).
 
 ## Answer
 

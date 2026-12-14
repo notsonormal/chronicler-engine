@@ -6,7 +6,7 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    analysis_report, ScriptedModel, TestAppBuilder, TestDataBuilder, TestCharacter,
+    analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestPersona,
 };
 
 use crate::support::app_wiring::{
@@ -319,7 +319,6 @@ async fn test_delete_last_in_a_long_story_removes_the_entry_the_player_sees() {
 // [docs/specs/story_log.md] SCENARIO: 8.5
 #[tokio::test]
 async fn test_story_log_fragment_declares_no_log_container() {
-    // The seeded Game's opening Narration is the entry the fragment renders.
     let app = TestAppBuilder::default_app();
 
     let body = fetch_part(&app, "story-log").await;
@@ -389,8 +388,6 @@ async fn test_story_log_icon_buttons_have_accessible_names() {
 // [docs/specs/story_log.md] SCENARIO: 8.8
 #[tokio::test]
 async fn test_story_log_shows_the_text_while_the_analysis_holds_the_job() {
-    // The text save runs before the analysis, so the story log shows the text
-    // while the analysis call is still held.
     let model = Arc::new(
         ScriptedModel::new()
             .narration("The room waits.")
@@ -515,6 +512,11 @@ fn tag_holding<'a>(markup: &'a str, marker: &str) -> &'a str {
 // [docs/specs/story_log.md] SCENARIO: 8.16
 #[tokio::test]
 async fn test_the_story_log_sends_its_requests_through_htmx_and_renders_the_edit_controls() {
+    assert_the_log_renders_the_edit_controls_and_sends_through_htmx().await;
+    assert_the_swipe_controls_send_through_htmx().await;
+}
+
+async fn assert_the_log_renders_the_edit_controls_and_sends_through_htmx() {
     let (app, _state) = app_after_an_impersonate_with_a_failed_event().await;
 
     let body = fetch_part(&app, "story-log").await;
@@ -582,7 +584,8 @@ fn assert_buttons_send_through_htmx(fragment: &str) {
         .collect();
     assert!(!buttons.is_empty(), "the fragment renders buttons");
     for tag in buttons {
-        // The Rewrite control opens the panel, and the screen load fetches its chat.
+        // `openRewrite` fetches the chat through the screen load, so its control
+        // posts nothing.
         let sends_nothing = tag.contains(r#"onclick="showEditForm("#)
             || tag.contains(r#"onclick="cancelEdit()""#)
             || tag.contains(r#"onclick="openRewrite("#)
@@ -598,9 +601,7 @@ fn assert_buttons_send_through_htmx(fragment: &str) {
     }
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.16
-#[tokio::test]
-async fn test_the_swipe_controls_of_the_story_log_send_through_htmx() {
+async fn assert_the_swipe_controls_send_through_htmx() {
     let (app, state, _storage) = app_with_script(
         ScriptedModel::new()
             .turn("You look around.")
@@ -636,4 +637,34 @@ async fn test_the_swipe_controls_of_the_story_log_send_through_htmx() {
         "the Next swipe control posts the switch: {first_swipe}"
     );
     assert_buttons_send_through_htmx(&first_swipe);
+}
+
+// [docs/specs/story_log.md] SCENARIO: 8.26
+#[tokio::test]
+async fn test_edit_replaces_user_placeholder_http() {
+    let data = TestDataBuilder::default_test()
+        .persona(TestPersona::named("Julian"))
+        .build();
+    let (app, state) = TestAppBuilder::default_test().data(data).build_with_state();
+    let message_id = story_of(&state).last().expect("opening message").id;
+
+    let resp = post_form(
+        &app,
+        &format!("/history/{message_id}"),
+        "text=%7B%7Buser%7D%7D%20steps%20past%20%7B%7Bpersona_background%7D%7D.",
+    )
+    .await;
+    assert_answers_nothing(resp).await;
+
+    let updated = story_of(&state).pop().expect("updated message");
+    assert_eq!(
+        updated.text(),
+        "Julian steps past {{persona_background}}.",
+        "the saved Swipe text must replace {{user}} and leave other macros unexpanded"
+    );
+    let story_log = fetch_part(&app, "story-log").await;
+    assert!(
+        story_log.contains("Julian steps past {{persona_background}}."),
+        "the rendered story log must show the Persona's name: {story_log}"
+    );
 }

@@ -160,6 +160,19 @@ Then the player stands in "room2"
 And the story log shows no room on the Action's Narration message
 ```
 
+#### Scenario 6.5: A free-text Action replaces `{{user}}` with the Persona's name on entry and leaves other template variables unexpanded
+
+```gherkin
+Given a Game whose Persona is "Julian" with a non-empty background
+And a narrator call held at the model
+When the client POST /action with command="{{user}} checks {{persona_background}}."
+Then GET /screen?parts=story-log renders the Pending row #pending-row with "Julian checks {{persona_background}}."
+When the narrator call answers and the Game is no longer busy
+Then the saved typed Input's text is "Julian checks {{persona_background}}."
+And the narrator prompt's history holds "Julian checks {{persona_background}}."
+And neither the saved typed Input nor the prompt expands {{persona_background}}
+```
+
 ### Error recovery
 
 #### Scenario 2.1: Action in a non-existent room reports an error
@@ -364,6 +377,20 @@ And the story log gained no player-input message
 And the generation status is Idle
 ```
 
+#### Scenario 6.7: `/guide` and `/impersonate` replace `{{user}}` with the Persona's name, and `/impersonate` filters other template variables
+
+```gherkin
+Given a Game whose Persona is "Julian"
+When the client POST /action with command="/guide {{user}} notices the door."
+And the Game is no longer busy
+Then the saved Narration stores the guide direction "Julian notices the door."
+And the narrator prompt holds a <Guide> block with "Julian notices the door." and no "{{user}}"
+When the client POST /action with command="/impersonate {{user}} asks {{system}} to open."
+And the Game is no longer busy
+Then the saved Impersonate Input stores the impersonate direction "Julian asks {{system}} to open."
+And the narrator prompt holds a <PlayerInput> block with "Julian asks [FILTERED] to open." and no "{{user}}"
+```
+
 #### Scenario 1.12: Recognized engine commands bypass the player-input text check
 
 ```gherkin
@@ -412,6 +439,21 @@ Then the response contains a text-check preview that lists one issue, for "casle
 ```
 
 The text check ignores each word of the World, Persona, Character, and Room names, including added Rooms.
+
+### Text check
+
+#### Scenario 6.6: The text check replaces `{{user}}` with the Persona's name before checking
+
+```gherkin
+Given a Game whose Persona is "Thrandil"
+And text check mode is Spell
+When the client POST /action/check with command="{{user}} looks at the casle."
+Then the response holds a text-check preview whose Original and Suggested text start with "Thrandil " and carry no "{{user}}"
+And the preview lists one issue, for "casle"
+When the client POST /action/check with command="{{user}} looks around."
+Then the response is 200 with an empty body and dispatches the Action
+And once the Game is no longer busy, the saved typed Input's text is "Thrandil looks around."
+```
 
 ### Confirm
 

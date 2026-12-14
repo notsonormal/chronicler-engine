@@ -18,7 +18,7 @@ Only compile and link steps take the machine-wide build slot (`scripts/build_slo
 - Split each nextest step into a build under the slot and a test run outside it, with no chance that the test run compiles outside the slot. nextest's reuse-build options (`--binaries-metadata`, `--cargo-metadata`, or an archive) are one way; a second `cargo nextest run` after `--no-run` is not safe, because it rebuilds when a source file changed in between.
 - The JUnit report: `build.py` (comment above `_NEXTEST_DIR`) relies on the slot to keep nextest reports of one checkout apart. Give each run its own report path, or keep the reason working another way.
 - CPU: a test run uses 3 threads (`.config/nextest.toml`) on a 3-CPU quota, so it slows a compile that overlaps it. Inferred to be acceptable, because it no longer blocks; say in `ENVIRONMENT.md` if a measurement shows otherwise.
-- Update `ENVIRONMENT.md` ("Build slot"), the docstrings of `scripts/build_slot.py` and `scripts/mutation.py`, and the wiki page [Mutation testing](../../wiki/mutation-testing.md).
+- Update `ENVIRONMENT.md` ("Build slot"), the docstrings of `scripts/build_slot.py` and `scripts/mutation.py`, and the wiki page [Mutation testing](../../wiki/reports/mutation-testing.md).
 
 ## Done when
 

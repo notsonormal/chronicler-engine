@@ -50,7 +50,7 @@ use chronicler_engine::application::games::view_query::RoleHealth;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::llm_message::LlmMessage;
 use chronicler_engine::domain::model::message::Maker;
-use chronicler_engine::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType, PromptPreset};
+use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::domain::model::state::generation_status::{
@@ -61,6 +61,7 @@ use chronicler_engine::test_support::default_story_row;
 
 use super::server::{get_config_port, release_port_lock};
 use super::stub_request_layers::StubRequestLayers;
+use super::wait::POLL_INTERVAL;
 use super::CONFIG_PATH;
 
 mod game_views;
@@ -256,7 +257,7 @@ impl StubPresets {
     fn settings(&self) -> AppSettings {
         let mut settings = AppSettings::default();
         settings.set_active_preset(
-            ModeTaggedPresetType::System,
+            PresetType::System,
             NarratorMode::Novel,
             self.active_system.clone(),
         );
@@ -753,7 +754,7 @@ pub async fn wait_until_port_closed(addr: SocketAddr) {
         if tokio::net::TcpStream::connect(addr).await.is_err() {
             return;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        tokio::time::sleep(POLL_INTERVAL).await;
     }
     panic!("{addr} still accepts connections 5s after its stub stopped");
 }

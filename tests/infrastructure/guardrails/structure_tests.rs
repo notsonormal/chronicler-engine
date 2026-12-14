@@ -226,8 +226,8 @@ fn test_check_doc_standards_rejects_the_anchor_but_not_the_header_after_it() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_rejects_raw_click() {
-    let content = "with_test_page(a, b, c, |page, _| async move {\n    \
-                   page.locator(\"#x\").await.click(None).await;\n});\n";
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
+                   page.locator(\"#x\").await.click(None).await;\n}\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/worlds.rs", content);
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("htmx settle counter"));
@@ -243,8 +243,8 @@ fn test_check_browser_interactions_use_htmx_settle_scans_by_path_not_marker() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_rejects_raw_set_checked() {
-    let content = "with_test_page(x, y, z, |page, _| async move {\n    \
-                   page.locator(\"#c\").await.set_checked(true, None).await;\n});\n";
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
+                   page.locator(\"#c\").await.set_checked(true, None).await;\n}\n";
     let violations =
         check_browser_interactions_use_htmx_settle("browser/prompt_presets.rs", content);
     assert_eq!(violations.len(), 1);
@@ -254,8 +254,8 @@ fn test_check_browser_interactions_use_htmx_settle_rejects_raw_set_checked() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_allows_trailing_marker() {
-    let content = "with_test_page(x, y, z, |page, _| async move {\n    \
-                   page.locator(\"#c\").await.set_checked(true, None).await // settle-guard-exempt: input carries no hx-trigger; form posts via the gated Save click.\n});\n";
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
+                   page.locator(\"#c\").await.set_checked(true, None).await // settle-guard-exempt: input carries no hx-trigger; form posts via the gated Save click.\n}\n";
     let violations =
         check_browser_interactions_use_htmx_settle("browser/prompt_presets.rs", content);
     assert_eq!(violations.len(), 0);
@@ -263,33 +263,33 @@ fn test_check_browser_interactions_use_htmx_settle_allows_trailing_marker() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_marker_does_not_leak_to_next_line() {
-    let content = "with_test_page(x, y, z, |page, _| async move {\n    \
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
                    // settle-guard-exempt: (unrelated note)\n    \
-                   page.locator(\"#x\").await.click(None).await;\n});\n";
+                   page.locator(\"#x\").await.click(None).await;\n}\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/worlds.rs", content);
     assert_eq!(violations.len(), 1);
 }
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_check_substring_needs_the_dot() {
-    let content = "with_test_page(x, y, z, |page, _| async move {\n    \
-                   post_action_check(&app, \"/options\").await;\n});\n";
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
+                   post_action_check(&app, \"/options\").await;\n}\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/worlds.rs", content);
     assert_eq!(violations.len(), 0);
 }
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_rejects_raw_select_option() {
-    let content = "with_test_page(x, y, z, |page, _| async move {\n    \
-                   page.locator(\"#s\").await.select_option(\"v\", None).await;\n});\n";
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
+                   page.locator(\"#s\").await.select_option(\"v\", None).await;\n}\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/options.rs", content);
     assert_eq!(violations.len(), 1);
 }
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_rejects_dispatch_event() {
-    let content = "with_test_page(x, y, z, |page, _| async move {\n    \
-                   document.querySelector('#s').dispatchEvent(new Event('change'));\n});\n";
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
+                   document.querySelector('#s').dispatchEvent(new Event('change'));\n}\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/worlds.rs", content);
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("dispatchEvent("));
@@ -297,8 +297,8 @@ fn test_check_browser_interactions_use_htmx_settle_rejects_dispatch_event() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_rejects_request_submit() {
-    let content = "with_test_page(x, y, z, |page, _| async move {\n    \
-                   document.getElementById('f').requestSubmit();\n});\n";
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
+                   document.getElementById('f').requestSubmit();\n}\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/worlds.rs", content);
     assert_eq!(violations.len(), 1);
     assert!(violations[0].message.contains("requestSubmit("));
@@ -306,16 +306,16 @@ fn test_check_browser_interactions_use_htmx_settle_rejects_request_submit() {
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_allows_gated_helpers() {
-    let content = "with_test_page(x, y, z, |page, _| async move {\n    \
-                   click_and_settle(&page, \"#x\", \"#y\").await;\n});\n";
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
+                   click_and_settle(&page, \"#x\", \"#y\").await;\n}\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/worlds.rs", content);
     assert_eq!(violations.len(), 0);
 }
 
 #[test]
 fn test_check_browser_interactions_use_htmx_settle_ignores_comments() {
-    let content = "with_test_page(x, y, z, |page, _| async move {\n    \
-                   // prefer click_and_settle over .click(\n});\n";
+    let content = "async fn check_the_page(page: playwright_rs::Page, _port: u16) {\n    \
+                   // prefer click_and_settle over .click(\n}\n";
     let violations = check_browser_interactions_use_htmx_settle("browser/worlds.rs", content);
     assert_eq!(violations.len(), 0);
 }

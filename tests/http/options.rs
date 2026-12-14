@@ -6,7 +6,7 @@ use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::test_support::active_game_of;
 use chronicler_engine::adapters::driven::storage::{TestOverride, TxWrite};
-use chronicler_engine::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType};
+use chronicler_engine::domain::model::prompt_preset::PresetType;
 use chronicler_engine::domain::model::settings::{AppSettings, NarratorMode};
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::world::WorldCard;
@@ -1016,9 +1016,9 @@ async fn test_mode_switch_keeps_offered_set_http() {
             &GameSettings {
                 narrator_mode: interactive,
                 presets: PresetSelection {
-                    system_id: preset(ModeTaggedPresetType::System),
-                    quantifier_id: preset(ModeTaggedPresetType::Quantifier),
-                    impersonate_id: preset(ModeTaggedPresetType::Impersonate),
+                    system_id: preset(PresetType::System),
+                    quantifier_id: preset(PresetType::Quantifier),
+                    impersonate_id: preset(PresetType::Impersonate),
                     ..novel_game.settings.presets.clone()
                 },
                 ..novel_game.settings.clone()

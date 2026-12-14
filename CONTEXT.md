@@ -29,7 +29,7 @@ A static, authored template: its map of Rooms, its Characters, its Triggers and 
 _Avoid_: Setting, environment
 
 **Scenario**:
-A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present at the start.
+A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present at the start. A scenario of `docs/specs/` is a spec scenario, not this term.
 _Avoid_: Campaign, module
 
 **Room**:

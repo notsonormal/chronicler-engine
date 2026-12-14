@@ -7,7 +7,7 @@ use chronicler_engine::test_support::{
     TestPromptPreset,
 };
 use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
-use chronicler_engine::domain::model::prompt_preset::{ModeTaggedPresetType, PromptPreset};
+use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarratorMode};
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 
@@ -135,8 +135,8 @@ async fn test_mode_switch_retargets_system_preset_http() {
         narrative_perspective: NarrativePerspective::Third,
         presets: PresetSelection {
             system_id: "saved_if_system".to_string(),
-            quantifier_id: preset(ModeTaggedPresetType::Quantifier),
-            impersonate_id: preset(ModeTaggedPresetType::Impersonate),
+            quantifier_id: preset(PresetType::Quantifier),
+            impersonate_id: preset(PresetType::Impersonate),
             ..novel_game.settings.presets.clone()
         },
         ..novel_game.settings.clone()

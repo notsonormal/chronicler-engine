@@ -18,9 +18,9 @@ Settle, one question at a time with the owner:
 
 ## Context
 
-- [Integration and browser test review, 2026-12-13](../../../wiki/test-suite-review-2026-12-13.md), `tests/STRATEGY.md` (as revised by [Implement the spec-to-test contract](08-task-implement-spec-to-test-contract.md)), and the harness decisions of [Decide browser harness trade-offs and `layout.rs`](02-grilling-browser-harness-and-layout.md).
+- [Integration and browser test review, 2026-12-13](../../../wiki/reports/test-suite-review-2026-12-13.md), `tests/STRATEGY.md` (as revised by [Implement the spec-to-test contract](08-task-implement-spec-to-test-contract.md)), and the harness decisions of [Decide browser harness trade-offs and `layout.rs`](02-grilling-browser-harness-and-layout.md).
 - Use `/grilling` and `/domain-modeling`. The owner answers for themselves.
 
-The rule text of answer 3 of ticket 01 (one sweep scenario for client failure reports; a control keeps its own scenario only for an effect beyond the report) was left out of `tests/STRATEGY.md` by [Implement the spec-to-test contract](08-task-implement-spec-to-test-contract.md) because the sweep's shape is settled here; the build ticket that applies this grilling adds it.
+The rule text of answer 3 of ticket 01 (one sweep scenario for client failure reports; a control keeps its own scenario only for an effect beyond the report) was left out of `tests/STRATEGY.md` by [Implement the spec-to-test contract](08-task-implement-spec-to-test-contract.md) because the sweep's shape is settled here; the build ticket that applies this grilling adds it. That ticket also split the old 16.73 into 16.73 (a refusal goes to the notice) and 16.99 (an invalid answer of a typed form goes to its slot), against answer 3, which grows one sweep from 16.73 for both: the sweep decided here merges them again.
 
 Done when each cluster has an owner answer under `## Answer`, and a build ticket that applies them is on the map.

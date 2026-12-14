@@ -20,3 +20,7 @@ Should anything change, and where?
 ## More evidence (2026-12-05)
 
 Session `01a233a2-6e45-7196-abb8-ac780288f110` (the layout-shift audit) hit it again: `pkill -f "[c]hronicler_engine.*--port 3061"` ended with exit 143. Later, `pgrep -f` with `debug/chronicler_engine` elsewhere in the same command line matched its own shell. The bracket form does not help when the rest of the command line holds the pattern text too. The agent wrote a `tmp/` script that uses `pgrep -x chronicler_engi` (the process name is cut to 15 characters). This is the third session.
+
+## More evidence (2026-12-14, `test-suite-lean` coordinator session `01a27189` and its sub-agents)
+
+- Ticket 12 build: `pkill -f "deps/browser-d27"` and then a `pgrep -f … | kill` loop both exited 143, killing the agent's own shell twice while orphan browsers ran.

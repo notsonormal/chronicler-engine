@@ -30,6 +30,16 @@ pub(super) const IF_IMPERSONATE_SEED: (&str, &str) = (
     include_str!("../../../../../data/prompt_presets/impersonate/if_default.json"),
 );
 
+pub(super) const OPTIONS_NOVEL_SEED: (&str, &str) = (
+    "options/default.json",
+    include_str!("../../../../../data/prompt_presets/options/default.json"),
+);
+
+pub(super) const IF_OPTIONS_SEED: (&str, &str) = (
+    "options/if_default.json",
+    include_str!("../../../../../data/prompt_presets/options/if_default.json"),
+);
+
 #[derive(Clone, Copy)]
 pub(super) struct SeedRefreshLabels {
     pub(super) migration: &'static str,
@@ -46,6 +56,99 @@ pub(super) fn update_built_in_default_seeds(
         update_built_in_default(conn, &seed, labels)?;
     }
     Ok(())
+}
+
+/// Adds a new built-in default to a database that already holds built-in defaults. An unseeded
+/// database stays empty so that `ensure_presets` seeds it from the data folder.
+pub(super) fn insert_built_in_default_when_defaults_exist(
+    conn: &Connection,
+    (name, json): (&str, &str),
+    expected_id: &str,
+    migration_label: &str,
+) -> Result<(), EngineError> {
+    let a_built_in_default_is_stored: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM prompt_presets WHERE is_default = 1)",
+            [],
+            |row| row.get(0),
+        )
+        .db_context("A migration reads the built-in defaults")?;
+    if !a_built_in_default_is_stored {
+        return Ok(());
+    }
+
+    let seed = parse_seed(name, json, migration_label)?;
+    if seed.id != expected_id {
+        return Err(EngineError::Parse(format!(
+            "{migration_label} expects data/prompt_presets/{name} to hold the preset \
+             {expected_id}, but it holds {}",
+            seed.id
+        )));
+    }
+
+    let seed_name = a_free_name(conn, &seed)?;
+    let parameters = serde_json::to_string(&seed.parameters).map_err(|e| {
+        EngineError::Parse(format!(
+            "{migration_label} serializes the parameters of {}: {e}",
+            seed.id
+        ))
+    })?;
+    let now = chrono::Utc::now().to_rfc3339();
+
+    conn.execute(
+        "INSERT OR IGNORE INTO prompt_presets
+             (id, name, preset_type, role, instructions, writing_style, output_format, is_default,
+              created_at, updated_at, allowed_modes, parameters, option_count)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?8, ?9, ?10, ?11)",
+        rusqlite::params![
+            seed.id,
+            seed_name,
+            seed.preset_type.as_str(),
+            seed.role,
+            seed.instructions,
+            seed.writing_style,
+            seed.output_format,
+            now,
+            allowed_modes_json(&seed.id, &seed.allowed_modes, migration_label)?,
+            parameters,
+            seed.option_count,
+        ],
+    )
+    .db_context("A migration inserts a built-in default")?;
+    Ok(())
+}
+
+/// The preset list shows one name once per preset type, so a preset the player already named
+/// like the seed pushes the new built-in onto a suffix instead of clashing with it.
+fn a_free_name(conn: &Connection, seed: &PromptPreset) -> Result<String, EngineError> {
+    if !a_preset_of_the_type_holds(conn, seed, &seed.name)? {
+        return Ok(seed.name.clone());
+    }
+    let mut number = 1;
+    loop {
+        let candidate = match number {
+            1 => format!("{} (default)", seed.name),
+            number => format!("{} (default {number})", seed.name),
+        };
+        if !a_preset_of_the_type_holds(conn, seed, &candidate)? {
+            return Ok(candidate);
+        }
+        number += 1;
+    }
+}
+
+fn a_preset_of_the_type_holds(
+    conn: &Connection,
+    seed: &PromptPreset,
+    name: &str,
+) -> Result<bool, EngineError> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM prompt_presets
+                       WHERE preset_type = ?3 AND id != ?2 AND LOWER(name) = LOWER(?1))",
+        rusqlite::params![name, seed.id, seed.preset_type.as_str()],
+        |row| row.get(0),
+    )
+    .db_context("A migration reads the preset names")
 }
 
 pub(super) fn parse_seed(
