@@ -1,9 +1,10 @@
 # Feature Spec: The screen load, request answers and the Game header
 
 Endpoints:
+- `GET /` (the dashboard shell)
 - `GET /screen?parts=<names>`, `GET /screen?parts=<names>&games_page=<n>` and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - every `POST` route
-- the `GET` routes that open a dialog, for a record that is gone: `GET /fragment/games/:id/settings`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`
+- the `GET` routes that open a dialog: `GET /fragment/games/new`, `GET /fragment/games/:id/settings`, `GET /fragment/worlds/new`, `GET /worlds/:key/edit`, `GET /fragment/connections/new`, `GET /fragment/connections/:id/edit`, `GET /fragment/prompt-presets/new`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view` and `GET /fragment/llm-messages/:id`
 - the Game-bound `POST` routes: `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use` and `POST /status/reset-busy`
 - the Game-bound `GET` route: `GET /debug/is_busy`
 
@@ -417,4 +418,25 @@ Then each response status is 409
 And the first line of each body is "The last Message changed, so <the words of the route>."
 And the second line of each body is "The page showed a Message that is no longer the last one."
 And no story Message, Swipe or Rewrite request changes
+```
+
+#### Scenario 45.30: Each form with its own slot or report-slot panel renders one slot, and no other element holds a slot
+
+```gherkin
+Given an engine with an active Game, story entries, saved Connections, default and custom presets, Worlds, saved Games and an LLM message
+When the client requests GET /, every part of GET /screen?parts=<name>, and each dialog opener
+Then every form of the edit dialog, #command-form and #autoplay-form holds one error slot as a direct child
+And every panel with data-report-slot holds, as a direct child, the one error slot that it names
+And every error slot is a direct child of such a form or panel, #notice (with data-report), or an .edit-actions group of a story-log entry
+And every .edit-actions group of a story-log entry holds one error slot as a direct child
+And no other element holds an error slot
+```
+
+#### Scenario 45.31: Each control that opens the dialog renders a unique id
+
+```gherkin
+Given an engine with saved Connections, default and custom presets, Worlds, saved Games and LLM messages
+When the client requests each part of GET /screen?parts=<name>
+Then each control that targets #edit-dialog-body in a tab part has a non-empty id
+And no two such controls share an id
 ```

@@ -8,7 +8,7 @@ Endpoints:
 - `GET /screen?parts=options-dock`
 - `GET /debug/is_busy`
 - `GET /debug/state`
-- `GET /` (the shell that defines the icons)
+- `GET /` (the shell that defines the icons, main landmark and command input)
 
 ## Scenarios
 
@@ -329,4 +329,13 @@ And the client requests GET /screen?parts=send-control,autoplay-controls
 Then #submit-btn does not carry the disabled attribute and has the label "Send"
 And #autoplay-btn does not carry the disabled attribute
 And neither answer holds a #stop-btn
+```
+
+#### Scenario 39.27: The shell exposes a main landmark and a labelled command input
+
+```gherkin
+Given an engine serving GET /
+When the client requests GET /
+Then a skip link targets the main landmark (#main-content)
+And a label names #command-input "Action" and differs from the input's placeholder
 ```

@@ -508,3 +508,19 @@ macro_rules! after_settle {
 }
 
 pub(super) use after_settle;
+
+pub(super) async fn measure_action_area(page: &playwright_rs::Page) -> (f64, f64) {
+    page.evaluate::<(), (f64, f64)>(
+        r#"() => {
+            const input = document.getElementById('command-input');
+            const area = document.getElementById('action-area');
+            return [
+                input ? input.getBoundingClientRect().width : 0,
+                area ? area.getBoundingClientRect().height : 0,
+            ];
+        }"#,
+        None,
+    )
+    .await
+    .unwrap()
+}

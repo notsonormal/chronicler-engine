@@ -351,47 +351,6 @@ async fn check_active_tab_survives_a_reload(page: playwright_rs::Page, _stub: St
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.17
-async fn check_dashboard_exposes_landmarks_and_a_labelled_command_input(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    let landmark_ok: bool = page
-        .evaluate::<(), bool>(
-            r#"() => {
-                    const link = document.querySelector('.skip-link');
-                    const main = document.getElementById('main-content');
-                    return !!link
-                        && !!main
-                        && main.tagName === 'MAIN'
-                        && link.getAttribute('href') === '#main-content';
-                }"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(landmark_ok, "a skip link must target the main landmark");
-
-    let label_ok: bool = page
-        .evaluate::<(), bool>(
-            r#"() => {
-                    const input = document.getElementById('command-input');
-                    if (!input) return false;
-                    const label = document.querySelector('label[for="command-input"]');
-                    return !!label
-                        && label.textContent.trim().length > 0
-                        && label.textContent.trim() !== input.placeholder;
-                }"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(
-        label_ok,
-        "the command input must have an accessible name that is not its placeholder"
-    );
-}
-
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.28
 async fn check_status_load_leaves_generating_and_enter_submits(
     page: playwright_rs::Page,
@@ -708,12 +667,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_active_tab_survives_a_reload,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_dashboard_exposes_landmarks_and_a_labelled_command_input,
         )
         .await;
 }
