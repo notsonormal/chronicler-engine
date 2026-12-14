@@ -637,11 +637,10 @@ async fn test_while_a_story_memory_writer_call_runs_the_story_log_ends_with_the_
         Some(STORY_MEMORY_LINE),
         "the story log ends with the story memory line: {log}"
     );
-    let pending = pending_row_of(&log).expect("the line follows the pending row of the Job");
+    let pending = pending_row_of(&log).expect("the line follows the pending Input row of the Job");
     assert_eq!(
-        pending.text.as_deref(),
-        Some("look"),
-        "the pending row above the line shows the Action of the Job: {log}"
+        pending.text, "look",
+        "the pending Input row above the line shows the Action of the Job: {log}"
     );
 
     held.stop().await;
@@ -693,16 +692,14 @@ async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pen
     );
 
     let log = fetch_part(&app, "story-log").await;
-    let pending = pending_row_of(&log).expect("the story log ends with the pending rows");
-    assert_eq!(pending.kind, "narration", "the row names its kind: {log}");
+    let pending = pending_row_of(&log).expect("the story log ends with the pending Input row");
     assert_eq!(
-        pending.log_type, "narration",
-        "a pending Narration uses the narration row style: {log}"
-    );
-    assert_eq!(
-        pending.text.as_deref(),
-        Some("look"),
+        pending.text, "look",
         "the pending Input row shows the Action: {log}"
+    );
+    assert!(
+        pending.edit_disabled,
+        "the pending Input row shows a disabled Edit control: {log}"
     );
     assert!(
         story_of(&state)
@@ -721,7 +718,7 @@ async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pen
     assert_eq!(
         pending_row_of(&log),
         None,
-        "the saved Messages replace the pending rows: {log}"
+        "the saved Messages replace the pending Input row: {log}"
     );
     assert!(
         !log.contains("data-pending"),
@@ -762,23 +759,37 @@ async fn test_a_stopped_impersonate_job_drops_its_pending_row() {
     );
 
     let log = fetch_part(&app, "story-log").await;
-    let pending = pending_row_of(&log).expect("the story log ends with the pending row");
-    assert_eq!(pending.kind, "impersonate", "the row names its kind: {log}");
     assert_eq!(
-        pending.log_type, "input",
-        "a pending Impersonate uses the input row style: {log}"
-    );
-    assert_eq!(
-        pending.text, None,
-        "an Impersonate Job shows no Action: {log}"
+        pending_row_of(&log),
+        None,
+        "an Impersonate Job has no typed Action, so it renders no pending row: {log}"
     );
 
+    let stop = post_empty(&app, "/status/reset-busy").await;
+    assert_eq!(response_body(stop).await, "reset", "the stop answers reset");
+    narrator.release();
+    assert!(wait_for_jobs(&state, 2000).await, "the stopped Job ends");
+
+    let model = Arc::new(ScriptedModel::new().narration("You look around."));
+    let narrator = model.hold(Role::Narrator);
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model))
+        .build_with_state();
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        narrator.wait_started(1000),
+        "the typed Action Job reaches its narrator call"
+    );
+    assert!(
+        pending_row_of(&fetch_part(&app, "story-log").await).is_some(),
+        "the typed Action shows a pending Input row before Stop"
+    );
     let stop = post_empty(&app, "/status/reset-busy").await;
     assert_eq!(response_body(stop).await, "reset", "the stop answers reset");
     let log = fetch_part(&app, "story-log").await;
     assert!(
         !log.contains("data-pending"),
-        "the stop drops the pending row: {log}"
+        "the stop drops the pending Input row: {log}"
     );
     narrator.release();
     assert!(wait_for_jobs(&state, 2000).await, "the stopped Job ends");

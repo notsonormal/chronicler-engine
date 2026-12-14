@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use chrono::Utc;
+
 use crate::domain::model::dock::OptionsFailure;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::llm_message::LlmMessage;
@@ -10,7 +12,6 @@ use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
 };
 use crate::application::generation::gate::PendingRow;
-use crate::domain::model::agent::Kind;
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::adapters::driven::text_check::CheckResult;
@@ -180,34 +181,18 @@ impl From<&StoryWindowEntry> for StoryRowView {
 }
 
 #[derive(Debug, Clone)]
-pub struct PendingRowView {
-    pub kind: &'static str,
-    pub log_type: &'static str,
-    pub text: Option<SafeHtml>,
-    pub status: &'static str,
+pub struct PendingInputView {
+    pub timestamp: String,
+    pub text: SafeHtml,
 }
 
-impl PendingRowView {
-    pub fn of(row: &PendingRow) -> Self {
-        let (kind, log_type, status) = match row.kind {
-            Kind::Narration => ("narration", "narration", "The narrator is writing…"),
-            Kind::Impersonate => (
-                "impersonate",
-                "input",
-                "The narrator is writing your next Action…",
-            ),
-            Kind::Event => ("event", "narration", "The narrator is writing the event…"),
-            Kind::Draft => ("draft", "narration", "The narrator is writing a Draft…"),
-        };
-        Self {
-            kind,
-            log_type,
-            text: row
-                .text
-                .as_deref()
-                .map(|text| SafeHtml::new(markdown_to_html(text, ImagesShown::None))),
-            status,
-        }
+impl PendingInputView {
+    pub fn of(row: &PendingRow) -> Option<Self> {
+        let text = row.text.as_deref()?;
+        Some(Self {
+            timestamp: Utc::now().format("%H:%M").to_string(),
+            text: SafeHtml::new(markdown_to_html(text, ImagesShown::None)),
+        })
     }
 }
 

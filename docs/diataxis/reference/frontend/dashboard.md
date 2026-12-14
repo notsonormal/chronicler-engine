@@ -65,11 +65,11 @@ The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Ga
 
 While an Autoplay run holds the Game, the Game is view-only. The controls that change the story and the Game's settings are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
 
-While a running Job has not saved its text, its pending rows show as `.log-entry` elements at the end of the story log. Each carries `data-pending` and has no `data-id` or Message controls. The server renders them from the busy state, and the saved Messages replace them whole.
+While a running Job has not saved its typed Action, that Input shows as a `.log-entry.input` element at the end of the story log. It carries `data-pending="input"`, a disabled Edit control, and no `data-id`. The server renders it from the busy state, and the saved Messages replace it whole.
 
 The Rewrite panel `#rewrite-panel` takes the place of the visual sidebar. The shell holds the panel frame: the close control, the refusal slot `.rewrite-refusal` and the request form. The `rewrite-panel` part renders the current text and the Rewrite chat while the panel is open.
 
-During a story memory write, the status display names its step. The story memory line shows under the newest story-log entry, after any pending rows.
+During a story memory write, the status display names its step. The story memory line shows under the newest story-log entry, after any pending Input row.
 
 ## The Screen
 

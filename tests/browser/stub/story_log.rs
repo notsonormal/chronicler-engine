@@ -524,12 +524,12 @@ async fn check_load_that_adds_the_pending_row_follows_the_bottom(
         Duration::from_secs(8),
         Duration::from_millis(25),
         || async {
-            let row = read_end_row(&page, r#".log-entry[data-pending][aria-busy="true"]"#).await;
+            let row = read_end_row(&page, r#".log-entry.input[data-pending="input"]"#).await;
             row.present && row.bottom_gap <= 8.0
         },
     )
     .await;
-    let shown = read_end_row(&page, r#".log-entry[data-pending][aria-busy="true"]"#).await;
+    let shown = read_end_row(&page, r#".log-entry.input[data-pending="input"]"#).await;
     assert!(
         followed,
         "the load must show the pending row with the log at its bottom, present {} gap {} px",

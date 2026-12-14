@@ -263,7 +263,7 @@ The story memory line is no entry of the story log. It names no Message, and the
 Given a Game whose Job of the Action "look" is at a story memory writer call before its narrator call
 When the client requests GET /screen?parts=story-log
 Then the story log ends with .story-memory-line, which says "Writing the story memory…"
-And above it sit the pending .log-entry rows, with the typed Input showing "look"
+And above it sits the pending .log-entry.input row showing "look"
 
 When the client stops the Job
 And the client requests GET /screen?parts=story-log
@@ -274,14 +274,14 @@ When the client requests GET /screen?parts=story-log
 Then the story log holds no .story-memory-line
 ```
 
-#### Scenario 39.20: While a Job has not saved the text of its generation, the story log ends with its pending rows
+#### Scenario 39.20: While a Job has not saved its typed Action, the story log ends with a pending Input row
 
-The pending rows render as `.log-entry` elements with `data-pending` and no `data-id`: they name no saved Message. The server renders them from the busy state of the Game, which holds them in memory only. The saved Messages replace them whole. `/options` writes no story Message, so its Job renders no pending row.
+The pending Input renders as a `.log-entry.input` with `data-pending="input"`, a disabled Edit control, and no `data-id`. The server renders it from the busy state of the Game, which holds it in memory only. The saved Messages replace it whole. A Job with no typed Action, such as `/impersonate` or `/options`, renders no pending row in the story log.
 
 ```gherkin
 Given a Game whose Job of the Action "look" is at its narrator call
 When the client requests GET /screen?parts=story-log
-Then the story log ends with a pending .log-entry.input showing "look" and a pending .log-entry.narration with data-pending "narration"
+Then the story log ends with a pending .log-entry.input showing "look" with a disabled Edit control
 And the story holds no saved Input of the Action "look"
 
 When the narrator answers and the Job is at its analysis call
@@ -291,8 +291,9 @@ And the story log ends with the saved Input "look" and its Narration
 
 Given a Game whose Job of /impersonate is at its narrator call
 When the client requests GET /screen?parts=story-log
-Then the story log ends with a pending .log-entry.input with data-pending "impersonate" and no typed Input row
+Then the story log holds no element with data-pending
 
+Given a Game whose Job of the Action "look" is at its narrator call
 When the client POST /status/reset-busy
 And the client requests GET /screen?parts=story-log
 Then the story log holds no element with data-pending

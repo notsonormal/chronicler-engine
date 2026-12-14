@@ -924,12 +924,12 @@ When the Job fails before its text save
 Then the Action input still holds "open the door"
 ```
 
-#### Scenario 16.89: The pending rows show the Action, and the saved Messages replace them
+#### Scenario 16.89: The pending Input row shows the Action, and the saved Messages replace it
 
 ```gherkin
 Given an idle Game
 When the player sends "look at the door"
-Then #story-log ends with a pending .log-entry.input showing "look at the door" and a pending .log-entry.narration with data-pending "narration"
+Then #story-log ends with a pending .log-entry.input showing "look at the door"
 When the Job saves its text and ends
 Then the story log holds no .log-entry[data-pending] and shows the saved Message
 And the Action input stays empty
@@ -952,7 +952,7 @@ And the page shows no #stop-btn
 
 ```gherkin
 Given the player sent "/impersonate"
-Then a pending .log-entry.input shows with data-pending "impersonate" and no typed Input row
+Then the Job shows Stop beside Send and #story-log holds no .log-entry[data-pending]
 When the Job fails before its text save
 Then the Action input holds "/impersonate"
 ```
