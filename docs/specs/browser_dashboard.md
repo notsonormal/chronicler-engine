@@ -405,7 +405,7 @@ And no preview is open
 ```gherkin
 Given the dashboard is loaded at a viewport width of 1280
 When the status display reports a failed generation of any kind
-Then the longest sentence that the kind can name is drawn in full inside #status-display
+Then the longest sentence of that kind is drawn in full inside #status-display
 And no part of the sentence is clipped or ellipsized
 And the command input and the action area keep their sizes
 When the viewport width is 1024
@@ -728,12 +728,14 @@ And focus is on #main-content
 The scenarios of each kind of control pin where it reports a refusal or a failure:
 
 - 16.19: the Action input.
+- 16.99: a form with typed input that the engine answers 400.
 - 16.25 and 44.18: a control that saves on change.
 - 16.29: an invalid dialog form.
 - 16.32 and 16.34: row buttons.
 - 16.40 and 16.98: a preview confirm.
 - 16.58 and 16.59: a Game that is no longer active.
 - 44.17: a dialog form that fails.
+- 16.73: a dialog form that the engine refuses.
 - 16.42 and 42.6: the busy refusal, with only the second line in Details.
 
 A failure with no lead and a refusal with both lines are pinned there too.

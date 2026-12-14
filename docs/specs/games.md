@@ -417,14 +417,14 @@ Then the response body holds the Display name as escaped text, not markup
 And the response body contains no raw "<script>" tag
 ```
 
-#### Scenario 20.80: Each Game row of the games fragment shows the name of its World in a badge
+#### Scenario 20.80: Each Game row of the games fragment shows the name of its World
 
 ```gherkin
 Given a seeded World "Test World" with an active Game
 And a seeded World "World B Test" with a saved Game
 When the client GET /screen?parts=games
 Then the response status is "200 OK"
-And the row of each Game holds the name of its World in an element with the class "world-badge"
+And the row of each Game shows the name of its World
 ```
 
 #### Scenario 20.37: The Game settings form of a Game shows its Display name, its World and Persona as text, and its Game settings

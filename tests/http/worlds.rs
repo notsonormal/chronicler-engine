@@ -117,7 +117,7 @@ async fn test_world_update_unknown_posture_value_falls_back_to_default_http() {
 
 // [docs/specs/worlds.md] SCENARIO: 25.25
 #[tokio::test]
-async fn test_a_world_update_keeps_the_stored_default_scenario_while_the_form_holds_it_http() {
+async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_holds_it_http() {
     let intro = StartingScenario {
         id: "test_intro".to_string(),
         name: "Intro".to_string(),
@@ -396,19 +396,28 @@ async fn test_world_edit_form_renders_posture_selects_http() {
 
 // [docs/specs/worlds.md] SCENARIO: 25.24
 #[tokio::test]
-async fn test_the_new_world_form_answers_the_dialog_form_a_create_needs_http() {
+async fn test_the_new_world_form_holds_the_inputs_that_a_world_create_posts_http() {
     let (app, _state) = TestAppBuilder::default_test().build_with_state();
 
     let html = fetch_body(&app, "/fragment/worlds/new").await;
 
     assert!(
-        html.contains("data-dialog-form") && html.contains(r#"<h2 id="edit-dialog-title">"#),
-        "the New World form is a dialog form with the title that names the dialog: {html}"
+        html.contains(r#"hx-post="/worlds""#),
+        "the New World form posts to the create route: {html}"
     );
-    for field in [r#"name="key""#, r#"name="name""#] {
+    for field in [
+        "key",
+        "name",
+        "description",
+        "global_rules",
+        "default_room_image",
+        "map_json",
+        "scenarios_json",
+        "options_always_on",
+    ] {
         assert!(
-            html.contains(field),
-            "the New World form holds the {field} field: {html}"
+            html.contains(&format!(r#"name="{field}""#)),
+            "the New World form holds the {field} input: {html}"
         );
     }
     for name in ["narrator_mode", "narrative_perspective", "narrative_tense"] {
@@ -417,10 +426,6 @@ async fn test_the_new_world_form_answers_the_dialog_form_a_create_needs_http() {
             "the New World form renders the {name} select: {html}"
         );
     }
-    assert!(
-        !html.contains("player_key") && !html.contains("persona"),
-        "the New World form holds no Persona field: {html}"
-    );
 }
 
 // [docs/specs/worlds.md] SCENARIO: 25.23

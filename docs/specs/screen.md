@@ -197,6 +197,8 @@ These properties hold across every Game-bound route (the endpoints above) and ar
 - **I.5** A `GET` route does not read the `X-Chronicler-Game` header, except `GET /debug/is_busy`, which is Game-bound.
 - **I.6** A request acts on the Game that was active when it arrived. This also holds when a switch or a create on another request changes the active Game before its handler runs. So a request that passes the check of I.4 acts on the Game that its header names.
 
+## Scenarios of the properties
+
 #### Scenario 45.15: A games_page that is not a whole number of at least 1 answers 400 and renders nothing
 
 ```gherkin

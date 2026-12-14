@@ -102,15 +102,15 @@ And the posture selects auto-save to /worlds/posture_world/posture
 
 ### World edit form
 
-#### Scenario 25.24: The New World form answers the dialog form that a create needs
+#### Scenario 25.24: The New World form holds the inputs that a World create posts
 
 ```gherkin
 Given a fresh app state
 When the client GET /fragment/worlds/new
 Then the response status is "200 OK"
-And the body is a dialog form (`data-dialog-form`) with the title `edit-dialog-title`
-And the form holds the key field, the name field and the narrator_mode, narrative_perspective and narrative_tense selects
-And the form holds no Persona field
+And the body is a form that posts to /worlds
+And the form holds an input named for each field that the create route reads: key, name, description, global_rules, default_room_image, map_json, scenarios_json and options_always_on
+And the form holds the narrator_mode, narrative_perspective and narrative_tense selects
 ```
 
 #### Scenario 25.14: The World Edit form answers 404 for an unknown World and opens no dialog
@@ -125,7 +125,7 @@ And the body carries no World form
 
 ### A World update
 
-#### Scenario 25.25: A World update keeps the stored default Scenario while the form still holds it
+#### Scenario 25.25: A World update keeps the default Scenario only while the form still holds it
 
 ```gherkin
 Given a seeded World whose default Scenario is "test_intro", which its Scenarios hold

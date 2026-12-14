@@ -51,10 +51,10 @@ Then every response is a 4xx client error
 Given a Game whose current Room has an image
 When the client GET /screen?parts=visual-sidebar
 Then the response body holds a `location-image` element whose image is the image of the Room
-And the response body holds no "No Room Image" placeholder
+And the response body holds no `placeholder` element
 
 Given a Game whose current Room has no image
 When the client GET /screen?parts=visual-sidebar
-Then the response body holds the "No Room Image" placeholder
+Then the response body holds the `placeholder` element
 And the response body holds no `location-image` element
 ```

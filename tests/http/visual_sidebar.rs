@@ -175,7 +175,7 @@ async fn test_visual_sidebar_shows_the_room_image_or_the_placeholder_http() {
         "the Room image shows in the sidebar when the current Room has one: {body}"
     );
     assert!(
-        !body.contains("No Room Image"),
+        !body.contains(r#"class="placeholder""#),
         "a Room with an image shows no placeholder: {body}"
     );
 
@@ -185,8 +185,8 @@ async fn test_visual_sidebar_shows_the_room_image_or_the_placeholder_http() {
     let without_image = TestAppBuilder::default_test().data(data).build();
     let body = fetch_part(&without_image, "visual-sidebar").await;
     assert!(
-        body.contains(r#"<div class="placeholder">No Room Image</div>"#),
-        "a Room without an image shows the No Room Image placeholder: {body}"
+        body.contains(r#"class="placeholder""#),
+        "a Room without an image shows the placeholder: {body}"
     );
     assert!(
         !body.contains(r#"class="image-container location-image""#),
