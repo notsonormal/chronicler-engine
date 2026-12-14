@@ -16,7 +16,7 @@ where
     Fut: std::future::Future<Output = bool>,
 {
     assert!(
-        wait_for_condition_async(timeout, Duration::from_millis(100), condition).await,
+        wait_for_condition_async(timeout, POLL_INTERVAL, condition).await,
         "timed out waiting for: {description}"
     );
 }

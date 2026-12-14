@@ -16,11 +16,9 @@ async fn read_swipe_counter(page: &playwright_rs::Page) -> String {
 }
 
 async fn wait_for_swipe_counter(page: &playwright_rs::Page, expected: &str) {
-    let matched = wait_for_condition_async(
-        Duration::from_secs(10),
-        Duration::from_millis(200),
-        || async { read_swipe_counter(page).await == expected },
-    )
+    let matched = wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+        read_swipe_counter(page).await == expected
+    })
     .await;
     if !matched {
         let last = read_swipe_counter(page).await;
@@ -37,11 +35,9 @@ async fn option_item_count(page: &playwright_rs::Page) -> usize {
 }
 
 async fn wait_for_option_items(page: &playwright_rs::Page, expected: usize) {
-    let matched = wait_for_condition_async(
-        Duration::from_secs(10),
-        Duration::from_millis(200),
-        || async { option_item_count(page).await == expected },
-    )
+    let matched = wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+        option_item_count(page).await == expected
+    })
     .await;
     if !matched {
         let last = option_item_count(page).await;

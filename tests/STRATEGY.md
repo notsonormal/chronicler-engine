@@ -17,7 +17,7 @@ outside the tier model.
 | `tests/http/autoplay/` | tier 1 | as `tests/http/` | as `tests/http/` | the Autoplay scenarios (`autoplay.md`), split into the run and the view-only Game fragments |
 | `tests/http/requires_migration/` | tier 1, quarantine | as `tests/http/` | as `tests/http/` | legacy tests that wait for a spec, untagged, with size pinned |
 | `tests/http/support/` | support for tier 1 | — | — | request builders, seeding fixtures, HTML assertions, app wiring |
-| `tests/browser/stub/` | **Stub browser (tier 2)** | the whole engine | stub server (real shell, real or canned fragments) + browser, a fresh page per test | client-side behaviour of the shipped JS |
+| `tests/browser/stub/` | **Stub browser (tier 2)** | the whole engine | stub server (real shell, real or canned fragments) + browser, one page per batch | client-side behaviour of the shipped JS |
 | `tests/browser/` | **Full-stack browser (tier 3)** | LLM | browser + engine server | the full-stack hop: a client request whose effect is server state |
 | `tests/storage/` | **Driven-adapter** | nothing | SQLite | the storage adapter facts that no spec test checks, such as a stored format or a refused write |
 | `tests/bootstrap/` | bootstrap smoke | nothing | `bootstrap::run()` | startup branches that no spec test checks |
@@ -143,10 +143,22 @@ lower belongs there.
 **Stub-tier shape.** A tier-2 test is an `async fn check_*(page, stub)` that a
 module's `run_checks` helper passes to `StubRunner::run`. Balanced `run_*`
 runner tests in `tests/browser/stub/runners.rs` call those helpers so each
-runner shares one Chromium across modules. Each check gets its own `StubServer`
-and page. The SCENARIO tag goes above the `check_*` function, and
+runner shares one Chromium across modules. Each check gets its own `StubServer`.
+The checks of a runner take turns on one page, which goes to the stub of each
+check. A stub listens on its own port, so each check starts on a new origin with
+fresh `sessionStorage`, and the runner resets the viewport and the emulated media
+between checks. A check that adds a page-level listener or route runs through
+`run_on_own_page` and gets a fresh page. A runner that is dropped without `finish`
+panics. The SCENARIO tag goes above the `check_*` function, and
 `scripts/validate_feature_spec.py` exempts `run_*`. Rebalance or split a runner
 when it becomes the longest browser test by a wide margin.
+
+**Full-stack shape.** A tier-3 test is an `async fn check_*(page, port)` that a
+module's `run_*checks` helper passes to `FullStackRunner::run`. Balanced
+`run_full_stack_batch_*` tests in `tests/browser/runners.rs` call those helpers, so each
+batch shares one Chromium. Each check gets its own `TestServer` and page, because
+Settings, Connections, role health and Autoplay runs are engine-wide. A failed check
+is named in the batch failure, as in a stub runner.
 
 **Check:** review-only.
 

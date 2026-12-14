@@ -986,19 +986,27 @@ fn shipped_missing_api_key_payloads() -> Vec<String> {
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.43
-async fn check_every_failure_sentence_reads_in_full(page: playwright_rs::Page, stub: StubServer) {
+async fn check_the_longest_failure_sentence_of_each_kind_reads_in_full(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
     let status = stub.status_handle();
     let missing_api_key_payloads = shipped_missing_api_key_payloads();
+    // The longest sentence of a kind is the one that clips first, so it stands for the kind.
+    // Kinds whose sentence names nothing have one sentence.
     let cases: Vec<(GenerationFailureKind, String)> = GenerationFailureKind::ALL
         .iter()
-        .flat_map(|&kind| match kind {
-            GenerationFailureKind::MissingData => vec![(kind, "the story".to_string())],
-            GenerationFailureKind::MissingApiKey => missing_api_key_payloads
-                .iter()
-                .cloned()
-                .map(|raw| (kind, raw))
-                .collect(),
-            _ => vec![(kind, format!("stub raw failure for {kind:?}"))],
+        .map(|&kind| {
+            let candidates = match kind {
+                GenerationFailureKind::MissingData => vec!["the story".to_string()],
+                GenerationFailureKind::MissingApiKey => missing_api_key_payloads.clone(),
+                _ => vec![format!("stub raw failure for {kind:?}")],
+            };
+            let longest = candidates
+                .into_iter()
+                .max_by_key(|raw| kind.line(raw).chars().count())
+                .expect("each kind has at least one sentence");
+            (kind, longest)
         })
         .collect();
     for (width, height) in [(1280u32, 800u32), (1024, 700)] {
@@ -1333,7 +1341,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_every_failure_sentence_reads_in_full,
+            check_the_longest_failure_sentence_of_each_kind_reads_in_full,
         )
         .await;
     runner

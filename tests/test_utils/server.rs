@@ -357,7 +357,7 @@ pub async fn wait_for_server(port: u16, max_attempts: usize) -> bool {
         if probe_http(port).await {
             return true;
         }
-        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+        tokio::time::sleep(tokio::time::Duration::from_millis(25)).await;
     }
     false
 }
@@ -531,7 +531,7 @@ impl TestServer {
             stderr: Arc::clone(&stderr_buf),
         };
         register_server_logs(port, log_buffers.clone());
-        let started = wait_for_server(port, 300).await; // 300 * 100ms = 30s total — CI under load can take >10s
+        let started = wait_for_server(port, 1200).await; // 1200 * 25ms = 30s total — CI under load can take >10s
         if !started {
             eprintln!(
                 "🛑 Server failed to start on port {port} within 30s. Draining child output for diagnostics:"

@@ -387,7 +387,7 @@ fn guardrails_sweep_tests() {
         },
         SweepRule {
             name: "browser interactions use the htmx settle counter",
-            // Exempt by path rather than `with_test_page` mention so a differently named builder cannot escape the ban.
+            // Exempt by path rather than by a runner name so a differently named runner cannot escape the ban.
             scope: Scope {
                 under: &["browser/"],
                 except: &["browser/stub/"],
