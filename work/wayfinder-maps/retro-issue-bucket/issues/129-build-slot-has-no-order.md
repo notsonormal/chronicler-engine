@@ -28,3 +28,7 @@ Source: `/retro` 2026-11-29 of [issue 28](../../../issues/closed/28-chore-fix-th
 ## Answer
 
 On 2026-12-06 the owner chose option A, a fair order. It is built in [issue 55](../../../issues/closed/55-the-build-slot-serves-its-waiters-in-order.md). The same day, [issue 54](../../../issues/closed/54-test-runs-leave-the-build-slot.md) took test runs out of the slot, which shortens each hold of a mutation run.
+
+## More evidence (2026-12-14, `test-suite-lean` coordinator session `01a27189` and its sub-agents)
+
+- Waits after the answer: `Build slot acquired after 311s` (ticket 08 after-plan `clippy`), `Build slot acquired after 211s` for a 0.07 s test (ticket 06 `test-pattern`), `waited 180s` for the browser slot (ticket 12). This ticket is `Status: resolved` but still listed under Open tickets in the map; the next grilling decides whether these waits reopen it.

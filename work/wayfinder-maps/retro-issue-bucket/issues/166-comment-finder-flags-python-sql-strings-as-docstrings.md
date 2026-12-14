@@ -24,3 +24,7 @@ Should `comment_finder.py` distinguish real Python docstrings from ordinary trip
 - **known** `.agents/skills/chronicler-comment-fixer/scripts/comment_finder.py:324-329` scans `.py` files with `line.strip().startswith(("#", '"""', "'''"))`.
 - **known** That prefix scan missed a trailing inline `#` comment on `scripts/remove_worktrees.py:345` (`live = LiveUse.read()  # one snapshot per tree, as the module docstring promises`, a task/docstring reference); the fixer found it only by reading the full file, outside the finder's 27-comment count.
 - **known** It also reported the opening `"""` (line 1) and closing `"""` (line 59) of the module docstring as two separate matches while skipping all 57 interior lines. Option A (`ast` + `tokenize`) fixes all three Python scanner defects at once.
+
+## More evidence (2026-12-14, `test-suite-lean` coordinator session `01a27189` and its sub-agents)
+
+- The integration comment pass: 29 of 1,050 lines the finder reported were string-literal content, not comments (`scripts/tests/test_validate_feature_spec.py` 16, `tests/browser/stub/layout.rs` 8, `tests/infrastructure/guardrails/structure_tests.rs` 4). Parallel comment-fixer sub-agents counted them differently (9 excluded against 2 kept), so the totals needed reconciling.
