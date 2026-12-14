@@ -8,7 +8,9 @@ use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::trigger::Encounters;
-use super::movement::MovementState;
+use super::movement::{
+    ChosenRoom, MovementState, RoomChoice, ROOM_DESCRIPTION_MAX_CHARS, ROOM_NAME_MAX_CHARS,
+};
 use super::scene_state::SceneState;
 use super::event_record::EventRecord;
 
@@ -18,7 +20,6 @@ pub struct SwipeState {
     pub scene: SceneState,
     #[serde(rename = "npc_encounter_log")]
     pub encounters: Encounters,
-    /// The event record of the Trigger that fired for this Swipe.
     #[serde(
         default,
         rename = "trigger_context",
@@ -34,10 +35,7 @@ impl SwipeState {
         starting_room: &str,
     ) -> Self {
         let mut state = Self {
-            movement: MovementState {
-                current_room_id: starting_room.to_string(),
-                dynamic_rooms: HashMap::new(),
-            },
+            movement: MovementState::at(starting_room),
             scene: SceneState::default(),
             encounters: Encounters::default(),
             event_record: None,
@@ -48,7 +46,6 @@ impl SwipeState {
         state
     }
 
-    /// The room the player stands in: a map room, else an added room.
     pub fn room<'a>(&'a self, map: &'a MapDef) -> Option<&'a Room> {
         self.room_by_id(map, &self.movement.current_room_id)
     }
@@ -56,6 +53,60 @@ impl SwipeState {
     pub fn room_by_id<'a>(&'a self, map: &'a MapDef, room_id: &str) -> Option<&'a Room> {
         map.get_room_by_id(room_id)
             .or_else(|| self.movement.dynamic_rooms.get(room_id))
+    }
+
+    pub fn add_room(&mut self, map: &MapDef, name: &str, description: &str) -> String {
+        let id = self.movement.next_added_room_id(map);
+        let room = Room::added(id.clone(), name, description);
+        self.movement.current_room_id = id.clone();
+        self.movement.dynamic_rooms.insert(id.clone(), room);
+        id
+    }
+
+    pub fn apply_room_choice(
+        &mut self,
+        map: &MapDef,
+        choice: RoomChoice,
+    ) -> std::result::Result<(), String> {
+        match choice {
+            RoomChoice::Existing { room_id } => {
+                let room_id = room_id.trim();
+                if room_id.is_empty() || self.room_by_id(map, room_id).is_none() {
+                    return Err("Room not found".to_string());
+                }
+                self.movement.current_room_id = room_id.to_string();
+            }
+            RoomChoice::New { name, description } => {
+                let name = name.trim();
+                if name.is_empty() {
+                    return Err("Room name cannot be empty".to_string());
+                }
+                if name.chars().count() > ROOM_NAME_MAX_CHARS {
+                    return Err(format!(
+                        "Room name must be {ROOM_NAME_MAX_CHARS} characters or fewer"
+                    ));
+                }
+                let description = description.trim();
+                if description.chars().count() > ROOM_DESCRIPTION_MAX_CHARS {
+                    return Err(format!(
+                        "Room description must be {ROOM_DESCRIPTION_MAX_CHARS} characters or fewer"
+                    ));
+                }
+                self.add_room(map, name, description);
+            }
+        }
+        self.movement.player_chosen_room = true;
+        Ok(())
+    }
+
+    pub fn apply_chosen_room(&mut self, chosen: &ChosenRoom) {
+        if let Some(room) = &chosen.added_room {
+            self.movement
+                .dynamic_rooms
+                .insert(chosen.room_id.clone(), room.clone());
+        }
+        self.movement.current_room_id = chosen.room_id.clone();
+        self.movement.player_chosen_room = true;
     }
 
     pub fn init_scenario_characters(

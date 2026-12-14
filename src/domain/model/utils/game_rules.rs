@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use crate::domain::model::agent::Kind;
 use crate::domain::model::character::CharacterCard;
-use crate::domain::model::map::{MapDef, Room};
+use crate::domain::model::map::MapDef;
 use crate::domain::model::quantifier::{
     CharacterTransition, CharacterTransitions, CharacterTransitionType, QuantifierResult,
 };
@@ -32,12 +32,8 @@ pub struct RulesOutcome {
     pub fired: Option<EventRecord>,
 }
 
-/// An event generation moves nobody and fires no Trigger; every other kind runs
-/// movement, the Characters present, the Trigger and the encounters. `Err` is the
-/// contradiction of the consistency check, on the state the rules leave.
-///
-/// The Trigger reads `times_met` before the Character events advance it; swapping the
-/// two suppresses every first-encounter Trigger.
+/// `fired_trigger` must run before `apply_character_transitions`: swapping them
+/// advances `times_met` early and suppresses every first-encounter Trigger.
 pub fn apply(
     mut state: SwipeState,
     result: &QuantifierResult,
@@ -54,7 +50,11 @@ pub fn apply(
 
     if !is_event {
         if let Some(destination) = result.destination.as_deref() {
+            let room_before = state.movement.current_room_id.clone();
             attempt_movement(&mut state, destination, world.map);
+            if state.movement.current_room_id != room_before {
+                state.movement.player_chosen_room = false;
+            }
         }
     }
     assert_state_consistency(&state, world.map, world.characters)?;
@@ -99,12 +99,7 @@ fn fired_trigger(state: &SwipeState, world: &GameWorld<'_>) -> Option<EventRecor
 fn attempt_movement(state: &mut SwipeState, destination: &str, map: &MapDef) {
     if let Err(e) = walk(state, map, destination) {
         tracing::debug!("Semantic walk failed for '{destination}': {e}");
-        let dynamic_room = Room::new_dynamic(destination, "A place you have never seen before.");
-        state.movement.current_room_id = dynamic_room.id.clone();
-        state
-            .movement
-            .dynamic_rooms
-            .insert(dynamic_room.id.clone(), dynamic_room);
+        state.add_room(map, destination, "A place you have never seen before.");
     }
 }
 
@@ -137,9 +132,8 @@ fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransi
     }
 }
 
-/// The results follow the Characters in the order of their id, then the Triggers of each
-/// Character in file order, so one state fires the same Trigger on every read of the World.
-/// Each result carries the Trigger's index on its Character's Trigger list.
+/// Iterates Characters by id and Triggers in file order so `fired_trigger` picks
+/// deterministically across `HashMap` reads.
 fn evaluate_triggers(
     state: &SwipeState,
     characters: &HashMap<String, CharacterCard>,

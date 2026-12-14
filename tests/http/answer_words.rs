@@ -224,6 +224,11 @@ async fn assert_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_
             format!("/message/{busy_message}/swipe/0"),
             "",
         ),
+        (
+            "/message/:id/room",
+            format!("/message/{busy_message}/room"),
+            "room_id=room_1",
+        ),
         ("/rewrite", "/rewrite".to_string(), rewrite_named.as_str()),
         (
             "/rewrite/new-draft",
@@ -441,6 +446,11 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "/message/1/swipe/0",
         "The Swipe was not switched.",
     ),
+    (
+        "/message/:id/room",
+        "/message/1/room",
+        "The Room was not changed.",
+    ),
     ("/history/:id", "/history/1", "The edit was not saved."),
     (
         "/history/delete",
@@ -593,6 +603,11 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     (
         "/fragment/llm-messages/:id",
         "/fragment/llm-messages/1",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/message/:id/room",
+        "/fragment/message/1/room",
         "The form was not opened.",
     ),
     (

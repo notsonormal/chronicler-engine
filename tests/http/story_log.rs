@@ -590,12 +590,13 @@ fn assert_buttons_send_through_htmx(fragment: &str) {
             || tag.contains(r#"onclick="cancelEdit()""#)
             || tag.contains(r#"onclick="openRewrite("#)
             || tag.contains("disabled");
+        let sends_through_htmx = tag.contains("hx-post=") || tag.contains("hx-get=");
         assert!(
-            tag.contains("hx-post=") || sends_nothing,
+            sends_through_htmx || sends_nothing,
             "a button of the log sends through htmx, or sends nothing: {tag}"
         );
         assert!(
-            !tag.contains("hx-post=") || !tag.contains("onclick"),
+            !sends_through_htmx || !tag.contains("onclick"),
             "an htmx button calls no script that sends the request: {tag}"
         );
     }

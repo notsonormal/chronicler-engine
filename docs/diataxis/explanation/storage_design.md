@@ -69,7 +69,7 @@ The memory entries of the story memory form a list that grows with the story. Th
 
 ### Two writes to one Swipe state
 
-The story log shows a new text as soon as the narrator call returns, and the analysis follows a few seconds later. The Job therefore saves the text with its pre-analysis state first, and writes the analysed state after. The pre-analysis state is the start state of the Message, and it stays true until the analysis lands.
+The story log shows a new text as soon as the narrator call returns, and the analysis follows a few seconds later. The Job therefore saves the text with its pre-analysis state first, and writes the analysed state after. The pre-analysis state is the start state of the generation, and it stays true until the analysis lands.
 
 ### Last-message-only swiping
 

@@ -14,10 +14,7 @@ use super::trigger::Encounters;
 
 fn state_in(room: &str, event_record: Option<EventRecord>) -> SwipeState {
     SwipeState {
-        movement: MovementState {
-            current_room_id: room.to_string(),
-            dynamic_rooms: Default::default(),
-        },
+        movement: MovementState::at(room),
         scene: SceneState::default(),
         encounters: Encounters::default(),
         event_record,
@@ -101,6 +98,7 @@ fn order_of(generation: Generation) -> GenerationOrder {
             message: 1,
             swipe: 0,
         },
+        chosen_room: None,
     }
 }
 
@@ -108,11 +106,11 @@ fn order_of(generation: Generation) -> GenerationOrder {
 fn write_event_marks_one_shot() {
     let started_from = state_in("room1", Some(event_record()));
 
-    let one_shot = order_of(Generation::Event(event_record_repeating(false)))
+    let one_shot = order_of(Generation::Event(Box::new(event_record_repeating(false))))
         .write("text".to_string(), &started_from)
         .swipe
         .state;
-    let repeating = order_of(Generation::Event(event_record_repeating(true)))
+    let repeating = order_of(Generation::Event(Box::new(event_record_repeating(true))))
         .write("text".to_string(), &started_from)
         .swipe
         .state;

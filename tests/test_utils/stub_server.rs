@@ -123,6 +123,7 @@ fn story_log_html(
         entries: window,
         retrigger_allowed: true,
         world_description,
+        current_room_name: Some("Test Tavern".to_string()),
     };
     NarrationLogTemplate::new(&window, GameId(1), busy)
         .render()
@@ -900,6 +901,7 @@ fn stub_router(state: Arc<StubState>) -> Router {
             "/fragment/games/:id/settings",
             get(game_settings_form_fragment),
         )
+        .route("/fragment/message/:id/room", get(room_form_fragment))
         .route(SLOW_IMAGE_ROUTE, get(slow_image))
         .nest_service("/assets", tower_http::services::ServeDir::new("assets"))
         .nest_service("/data", tower_http::services::ServeDir::new("data"))
@@ -957,6 +959,37 @@ async fn reset_game(State(state): State<Arc<StubState>>) -> Response<Body> {
 
 async fn new_game_form_fragment() -> Html<String> {
     Html(new_game_form_html())
+}
+
+async fn room_form_fragment(
+    axum::extract::Path(message_id): axum::extract::Path<u64>,
+) -> Html<String> {
+    use askama::Template;
+    use chronicler_engine::adapters::driving::http::chat_window::room_template::RoomDialogTemplate;
+    use chronicler_engine::application::games::view_query::{RoomPicker, RoomPickerItem};
+
+    let picker = RoomPicker {
+        message_id,
+        current_room_id: "tavern".to_string(),
+        map_rooms: vec![
+            RoomPickerItem {
+                id: "tavern".to_string(),
+                name: "Test Tavern".to_string(),
+                description: "Warm hearth and oak benches.".to_string(),
+            },
+            RoomPickerItem {
+                id: "library".to_string(),
+                name: "Library & Study".to_string(),
+                description: "Tall mahogany shelves and quiet lamplight.".to_string(),
+            },
+        ],
+        added_rooms: Vec::new(),
+    };
+    Html(
+        RoomDialogTemplate::from_picker(picker)
+            .render()
+            .expect("render room dialog"),
+    )
 }
 
 async fn game_settings_form_fragment(

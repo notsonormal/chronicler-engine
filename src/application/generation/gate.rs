@@ -19,6 +19,7 @@ use crate::domain::model::message::{Message, Swipe, SwipeAt};
 use crate::domain::model::rewrite::{RewriteChat, UsedDraft};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
+use crate::domain::model::state::movement::RoomChoice;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
 use crate::domain::model::template::TemplateVars;
@@ -993,6 +994,44 @@ impl GameWriter {
             let text = TemplateVars::replace_user_placeholder(text, &row.persona_name);
             opener
                 .open(game, |tx| tx.set_swipe_text(at, &text))
+                .map_err(|error| self.save_failed(game, &error, opener))
+        })
+    }
+
+    pub fn set_room(
+        &self,
+        game: GameId,
+        message: u64,
+        choice: RoomChoice,
+    ) -> Result<(), NotAccepted> {
+        self.hold(|holders, opener| {
+            Self::require_idle(holders, game)?;
+            let tail = self.tail_or_not_accepted(game, opener)?;
+            let last = tail.ok_or_else(|| {
+                NotAccepted::BadRequest("No message to change the Room on".to_string())
+            })?;
+            if last.last.id != message {
+                return Err(NotAccepted::LastMessageChanged);
+            }
+            let row = match self.storage.get_game(game.0) {
+                Ok(Some(row)) => row,
+                Ok(None) => return Err(self.missing(game, Record::Game, opener)),
+                Err(error) => return Err(self.unreadable(game, Record::Game, &error, opener)),
+            };
+            let world = match self.storage.require_world(&row.world_key) {
+                Ok(world) => world,
+                Err(error) => return Err(self.unreadable(game, Record::World, &error, opener)),
+            };
+            let mut state = last
+                .current_state()
+                .cloned()
+                .ok_or_else(|| self.missing(game, Record::CurrentState, opener))?;
+            state
+                .apply_room_choice(&world.map, choice)
+                .map_err(NotAccepted::BadRequest)?;
+            let at = last.current_at();
+            opener
+                .open(game, |tx| tx.set_swipe_state(at, &state))
                 .map_err(|error| self.save_failed(game, &error, opener))
         })
     }

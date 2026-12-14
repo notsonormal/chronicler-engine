@@ -111,6 +111,11 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             String::new(),
         ),
         (
+            "/message/:id/room",
+            format!("/message/{message}/room"),
+            "room_id=room_1".into(),
+        ),
+        (
             "/history/:id",
             format!("/history/{message}"),
             "text=Edited".into(),
@@ -391,6 +396,11 @@ pub(crate) fn game_bound_rows(message: u64) -> Vec<(&'static str, String, String
             "",
         ),
         row(
+            "/message/:id/room",
+            &format!("/message/{message}/room"),
+            "room_id=room_1",
+        ),
+        row(
             "/history/:id",
             &format!("/history/{message}"),
             "text=Edited",
@@ -418,7 +428,7 @@ async fn test_a_stale_game_header_is_refused_on_each_game_bound_route() {
     let stale = second.to_string();
 
     let rows = game_bound_rows(message);
-    assert_eq!(rows.len(), 14, "the router has 14 Game-bound POST routes");
+    assert_eq!(rows.len(), 15, "the router has 15 Game-bound POST routes");
     let post_rows = rows
         .iter()
         .map(|(route, _, _)| *route)

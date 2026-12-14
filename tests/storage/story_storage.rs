@@ -25,10 +25,7 @@ fn new_game(name: &str) -> NewGame {
 
 fn state_in(room: &str) -> SwipeState {
     SwipeState {
-        movement: MovementState {
-            current_room_id: room.to_string(),
-            dynamic_rooms: Default::default(),
-        },
+        movement: MovementState::at(room),
         scene: SceneState::default(),
         encounters: Encounters::default(),
         event_record: None,

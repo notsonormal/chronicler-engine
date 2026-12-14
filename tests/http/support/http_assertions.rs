@@ -367,7 +367,7 @@ pub fn button_tags_with_class(html: &str, class: &str) -> Vec<String> {
         .collect()
 }
 
-/// The Edit, Delete, Previous swipe, Retry and Rewrite buttons of a story log, by kind.
+/// The Edit, Delete, Previous swipe, Retry, Rewrite and Room buttons of a story log, by kind.
 pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let swipe_buttons = |label: &str| -> Vec<String> {
         button_tags_with_class(story_log, "swipe-btn")
@@ -381,6 +381,7 @@ pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String
         ("Previous swipe", swipe_buttons("Previous swipe")),
         ("Retry", swipe_buttons("Retry")),
         ("Rewrite", button_tags_with_class(story_log, "rewrite-btn")),
+        ("Room", button_tags_with_class(story_log, "room-btn")),
     ]
 }
 

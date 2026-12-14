@@ -91,7 +91,7 @@ Write the update from the code, before you run the check. Do not shape it by wha
 | `YouCreateAGame`, `TheCreateMovesThePointer` | `GameCatalogue::create_game`: `ActiveGame::lock`, `GameWriter::create`, then `PointerHold::set_new` |
 | `YouDeleteAGame`, `TheDeleteRemovesTheGame` | `GameCatalogue::delete_game`: `ActiveGame::lock` and active-pointer check, then `GameWriter::delete` |
 | `YouSwitchTheGame`, `TheSwitchSetsThePointer` | `GameCatalogue::switch_game`: `ActiveGame::lock` and Game read, then `PointerHold::set` |
-| `YouEditAMessage` | `GameWriter::edit`, gated by `refuse_stale_game` and `require_idle` |
+| `YouEditAMessage` | `GameWriter::edit` and `GameWriter::set_room`, each gated by `refuse_stale_game` and `require_idle` |
 | `YouShowADraft` | `GameWriter::show_draft`, gated by `refuse_stale_game` and `require_idle` |
 | `YouSwitchOrDeleteASwipe` | `GameWriter::switch_swipe` and `GameWriter::delete_last`, gated by `refuse_stale_game` and `require_idle`, with `clear_failure_and_put_dock` |
 | `YouSaveTheGameSettings`, `TheConfigSaveLands` | `GameWriter::save_game_settings` (from `GameCatalogue::save_game_settings`): checks `!Holder::locks_game_settings()`, reads current Game, runs `check_presets`, and saves settings inside one `BusyRegistry::hold`. `TheConfigSaveLands` models the unheld read/write split used by the B12 mutant |

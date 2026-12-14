@@ -30,7 +30,7 @@ Every request ends in one of five outcomes. The status chooses the outcome:
 
 Every `POST` answer carries `X-Revision`, the stamp `<server>:<revision>` of the engine after the request. A confirmation shows only when the screen shows that stamp. When the engine refuses, it takes nothing and writes nothing. The first line of a failed answer is the summary of its report.
 
-A request names what its control showed. Delete, Retry, Retrigger and a swipe switch name the Message that their page rendered them on. The four Rewrite routes name the Message of the open panel. Every request that is not a read names a Game in `X-Chronicler-Game`. A draft names the Game that it was written for. The engine refuses a request for a Game that is not active, or for a Message that is not the last one.
+A request names what its control showed. Delete, Retry, Retrigger, a swipe switch and the Room control name the Message that their page rendered them on. The four Rewrite routes name the Message of the open panel. Every request that is not a read names a Game in `X-Chronicler-Game`. A draft names the Game that it was written for. The engine refuses a request for a Game that is not active, or for a Message that is not the last one.
 
 The shell owns only client state:
 
@@ -125,7 +125,7 @@ Each Settings role row reports Healthy, No calls yet, or Degraded. A degraded ro
 
 ## Story Log and Swipes
 
-Each story-log entry is one Message. A swipe switch makes the target Swipe active, so every part shows the Swipe state of that Swipe. Only the last Message shows swipe controls.
+Each story-log entry is one Message. A swipe switch makes the target Swipe active, so every part shows the Swipe state of that Swipe. Only the last Message shows swipe controls, the Rewrite control, and the Room control. The Room control shows the active Swipe's Room name and opens the Room form in the edit dialog.
 
 The World description shows above the opening Narration and is not a Message. Only author text shows an image: the World description and the opening Narration that the World made. The text of a model or a player never shows an image.
 

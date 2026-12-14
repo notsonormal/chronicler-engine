@@ -50,10 +50,7 @@ fn swipe_in(room_id: &str) -> SwipeState {
 fn swipe_with(room_id: &str, present: Vec<CharacterCard>, log: Encounters) -> SwipeState {
     SwipeState {
         event_record: None,
-        movement: MovementState {
-            current_room_id: room_id.to_string(),
-            dynamic_rooms: HashMap::new(),
-        },
+        movement: MovementState::at(room_id),
         scene: SceneState {
             characters_present: present,
         },
@@ -316,7 +313,7 @@ fn test_the_step_adds_a_room_the_map_does_not_know() {
 fn test_the_step_uses_a_room_the_rules_added() {
     let deps = deps_with_carla("room1");
     let mut swipe = swipe_in("room1");
-    let added = Room::new_dynamic("Secret Cave", "Dark and damp.");
+    let added = Room::added("dynamic_secret", "Secret Cave", "Dark and damp.");
     let added_id = added.id.clone();
     swipe.movement.dynamic_rooms.insert(added_id.clone(), added);
 

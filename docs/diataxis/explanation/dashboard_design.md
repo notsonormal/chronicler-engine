@@ -60,7 +60,7 @@ The server renders every control that sends a request and every place for a repo
 
 ### Cannot act has more than one source
 
-The server renders `disabled` for what the engine knows: a busy Game, a view-only Game. The Games pager uses `aria-disabled`, so it keeps focus through a load. CSS shows a request in flight as busy. The story-log edit lock, with its click guard, stops Edit and the swipe controls, because only the browser knows the edit.
+The server renders `disabled` for what the engine knows: a busy Game, a view-only Game. The Games pager uses `aria-disabled`, so it keeps focus through a load. CSS shows a request in flight as busy. The story-log edit lock, with its click guard, stops Edit and the last Message's control row, because only the browser knows the edit.
 
 No script writes `disabled`, so each load corrects every control and no failure leaves one disabled. The Action input and the cycle budget stay enabled during their request, so focus stays in the input. The Rewrite request form lives in the shell outside its part. A script sets `aria-disabled` and `readOnly` on its controls while the panel reports busy.
 

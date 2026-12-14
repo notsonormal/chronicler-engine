@@ -1137,10 +1137,11 @@ async fn test_two_added_rooms_with_the_same_name_show_one_room_name_http() {
                 .after_narration(analysis_report(&[], Some("Misty Glade"))),
         ))
         .build_with_state();
-    let seeded_room = Room {
-        id: "dynamic_seeded".to_string(),
-        ..Room::new_dynamic("Misty Glade", "A glade the player already stands in.")
-    };
+    let seeded_room = Room::added(
+        "dynamic_seeded",
+        "Misty Glade",
+        "A glade the player already stands in.",
+    );
     corrupt_start_state(&storage, active_game_of(&state), |start| {
         start
             .movement
