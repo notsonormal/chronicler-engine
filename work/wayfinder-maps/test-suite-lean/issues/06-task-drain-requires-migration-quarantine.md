@@ -1,7 +1,7 @@
 # Drain and delete `tests/http/requires_migration/`
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -30,7 +30,7 @@ Drain all 66 quarantined tests in `tests/http/requires_migration/` under the spe
 
 ## Answer
 
-Built on branch `test-suite-lean/06-drain-quarantine` (tip `e09fd40f`, 2026-12-14) and merged into `test-suite-lean/integration`, which waits for its merge to `main`.
+Built on branch `test-suite-lean/06-drain-quarantine` (tip `e09fd40f`, 2026-12-14) and merged into `test-suite-lean/integration`, which merged into `main` as `e7693dc3` on 2026-12-14.
 
 - **Deleted:** `tests/http/requires_migration/` (66 tests), `mod requires_migration;`, and the quarantine machinery of `scripts/validate_feature_spec.py` (`TAG_EXEMPT_DIRS`, `REQUIRES_MIGRATION_TEST_COUNT`, the pin check and its script tests), with the tier row and pin rule of `tests/STRATEGY.md`.
 - **55 tests were already covered:** the build report named the tagged test that asserts the same thing for each one.

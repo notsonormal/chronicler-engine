@@ -1,7 +1,7 @@
 # Implement the spec-to-test contract
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -29,7 +29,7 @@ Make the contract settled in [Decide the spec-to-test contract](01-grilling-spec
 
 ## Answer
 
-Built on branch `test-suite-lean/08-spec-contract` (tip `65e617a8`, 2026-12-14) and merged into `test-suite-lean/integration`, which waits for its merge to `main`.
+Built on branch `test-suite-lean/08-spec-contract` (tip `65e617a8`, 2026-12-14) and merged into `test-suite-lean/integration`, which merged into `main` as `e7693dc3` on 2026-12-14.
 
 - **New checks in `scripts/validate_feature_spec.py`,** each with a failing and a passing case in `scripts/tests/test_validate_feature_spec.py`: a scenario with more than one tagged test, a test with more than one tag, a number declared twice in one spec file, and a `Scenario N.N` / `Scenarios N.N` mention in `tests/` or `docs/specs/` with no existing spec file name on its line.
 - **One test per scenario:** 16 of the 20 scenarios with several tests got one merged test (the old bodies became untagged `assert_*` helpers; no assertion dropped). Four browser scenarios were split instead, because their checks could not share one page or setup: 42.12 and 42.13 of `docs/specs/browser_autoplay.md`, and 16.98–16.100 of `docs/specs/browser_dashboard.md`. The split of the old 16.73 into 16.73 and 16.99 goes against answer 3 and is handed to [Decide which browser scenarios to cut or re-tier](11-grilling-browser-suite-pruning.md). 25.5, 41.9 and 21.25 were merged although they state several rules; their split is handed to [Delete HTTP repeats of the shared rules](09-task-http-shared-rule-cleanup.md).

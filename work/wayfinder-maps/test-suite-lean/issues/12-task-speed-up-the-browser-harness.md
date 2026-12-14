@@ -1,7 +1,7 @@
 # Speed up the browser harness
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 02
 
 ## Question
@@ -29,7 +29,7 @@ Phase timings of `main@deea8b63`: `tmp/scratch-02-measure/` in the main checkout
 
 ## Answer
 
-Built on branch `test-suite-lean/12-browser-harness` (tip `96421b8d`, 2026-12-14) and merged into `test-suite-lean/integration`, which waits for its merge to `main`.
+Built on branch `test-suite-lean/12-browser-harness` (tip `96421b8d`, 2026-12-14) and merged into `test-suite-lean/integration`, which merged into `main` as `e7693dc3` on 2026-12-14.
 
 **Measurement** (before: `main@deea8b63` from `tmp/scratch-02-measure/`, taken under two parallel builds, load not recorded; after: the branch):
 
