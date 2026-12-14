@@ -214,6 +214,16 @@ Then each response is 409 carrying the "Still thinking..." line
 And the story log still holds every Message of the Job
 ```
 
+#### Scenario 8.26: Editing a Message replaces `{{user}}` with the Persona's name
+
+```gherkin
+Given a Game whose Persona is "Julian" and whose last Message is a Narration
+When the client POST /history/:id with text="{{user}} steps past {{persona_background}}."
+Then the response is 200 with an empty body
+And the saved Swipe text of that Message is "Julian steps past {{persona_background}}."
+And GET /screen?parts=story-log renders "Julian steps past {{persona_background}}." on that Message
+```
+
 ### The World description and the images
 
 The World description shows above the opening Narration. It is no Message. An image shows only in the text that the World's author wrote: the World description and the opening Narration that the World made. An image line is a line that holds only a Markdown image.

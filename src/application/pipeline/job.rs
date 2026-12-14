@@ -30,8 +30,8 @@ use crate::domain::model::agent::{
 use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
-    DraftOrder, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput, Place,
-    StoryPlan,
+    DraftOrder, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput,
+    PendingRow, Place, StoryPlan,
 };
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::message::SwipeAt;
@@ -112,7 +112,7 @@ impl EntriesLand {
 
 enum TextSource {
     /// The narrator writes it. The request's Input, if any, saves with its Narration.
-    Narrator { input: Option<String> },
+    Narrator { input: Option<PendingRow> },
     /// The player uses this Draft as the text.
     UsedDraft(UsedDraft),
 }
@@ -268,14 +268,14 @@ impl Job {
         };
 
         if let TextSource::Narrator { input } = &source {
-            self.writer.start_generation(kind, input.as_deref())?;
+            self.writer.start_generation(kind, input.as_ref())?;
         }
         self.run_step(step.clone(), Some(kind), || self.room_check(order))?;
 
         let (saved, text) = match source {
             TextSource::Narrator { input } => {
                 let narrated = self.run_step(step.clone(), Some(kind), || {
-                    self.narrate(order, input.as_deref())
+                    self.narrate(order, input.as_ref())
                 })?;
                 let text = narrated.text.clone();
                 let saved = self.run_step(step, Some(kind), || self.save_text(order, narrated))?;
@@ -331,7 +331,7 @@ impl Job {
     fn narrate(
         &self,
         order: &GenerationOrder,
-        input: Option<&str>,
+        input: Option<&PendingRow>,
     ) -> Result<NarratedText, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
@@ -340,7 +340,7 @@ impl Job {
             self.preset_and_plan(&settings, &game.settings.presets, writing.preset_type())?;
         let load = self.load_narration(order, &game.settings)?;
         let pending = match input {
-            Some(text) => Some(PendingInput::new(text, &self.start_state(order)?)),
+            Some(row) => Some(PendingInput::new(row, &self.start_state(order)?)),
             None => None,
         };
         let pending_row = pending
@@ -349,7 +349,7 @@ impl Job {
         let history = load.history_with_input(pending_row.as_ref());
         let planned = NarrationValues {
             history: &history,
-            ..load.values(input)
+            ..load.values(input.map(|row| row.text.as_str()))
         };
         let narrator_call = NarratorCall {
             writing,

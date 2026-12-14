@@ -43,7 +43,7 @@ fn assert_dock_controls(dock: &str, disabled: bool, label: &str) {
 async fn test_while_a_run_holds_the_game_the_story_log_and_the_dock_render_their_controls_disabled()
 {
     assert_controls_disabled_while_a_run_holds_the_game_before_its_first_job().await;
-    assert_controls_enabled_while_a_plain_job_runs().await;
+    assert_controls_disabled_while_a_plain_job_runs().await;
     assert_controls_disabled_between_two_jobs_of_a_run().await;
 }
 
@@ -105,23 +105,34 @@ async fn assert_controls_disabled_while_a_run_holds_the_game_before_its_first_jo
     );
 }
 
-async fn assert_controls_enabled_while_a_plain_job_runs() {
+async fn assert_controls_disabled_while_a_plain_job_runs() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn(FIRST_NARRATION)
+            .narration(SECOND_NARRATION)
+            .after_narration(analysis_report(&[], None))
             .turn(SECOND_NARRATION),
     );
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "the first Job settles");
+    assert!(
+        post_on_last_message(&app, "/swipe/new")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await, "the Retry settles");
     let hold = model.hold(Role::Narrator);
     assert!(post_action(&app, "listen").await.status().is_success());
     assert!(hold.wait_started(2000), "the Job reaches its narrator call");
 
     let during = fetch_part(&app, "story-log").await;
-    let mut controls = story_changing_controls(&during);
-    controls.retain(|(kind, _)| matches!(*kind, "Edit" | "Delete"));
-    assert_controls(&controls, false, "a plain Job holds the Game");
+    assert_controls(
+        &story_changing_controls(&during),
+        true,
+        "a plain Job holds the Game",
+    );
 
     hold.release();
     assert!(wait_settled(&state, 2000).await, "the released Job settles");

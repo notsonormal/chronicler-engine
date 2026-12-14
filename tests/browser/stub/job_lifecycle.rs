@@ -13,14 +13,12 @@ async fn send_action(page: &playwright_rs::Page, command: &str) {
     page.locator("#submit-btn").await.click(None).await.unwrap();
 }
 
-async fn read_pending_row(page: &playwright_rs::Page) -> Option<(String, String)> {
+async fn read_pending_row(page: &playwright_rs::Page) -> Option<String> {
     let row: serde_json::Value = page
         .evaluate::<(), serde_json::Value>(
             r#"() => {
-                const row = document.querySelector('#story-log #pending-row');
-                if (!row) return null;
-                const text = row.querySelector('.pending-row-text');
-                return [row.dataset.kind || '', text ? text.textContent.trim() : ''];
+                const input = document.querySelector('#story-log .log-entry.input[data-pending="input"] .text');
+                return input ? input.textContent.trim() : null;
             }"#,
             None,
         )
@@ -29,7 +27,7 @@ async fn read_pending_row(page: &playwright_rs::Page) -> Option<(String, String)
     serde_json::from_value(row).unwrap()
 }
 
-async fn wait_for_pending_row(page: &playwright_rs::Page, shows: &str) -> (String, String) {
+async fn wait_for_pending_row(page: &playwright_rs::Page, shows: &str) -> String {
     let shown = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
         read_pending_row(page).await.is_some()
     })
@@ -133,22 +131,24 @@ async fn check_the_pending_row_shows_the_action_and_the_saved_messages_replace_i
     wait_for_screen_current(&page).await;
     let entries_before = eval_string(
         &page,
-        "() => String(document.querySelectorAll('#story-log .log-entry').length)",
+        "() => String(document.querySelectorAll('#story-log .log-entry[data-id]').length)",
     )
     .await;
     send_action(&page, "look at the door").await;
 
-    let (kind, text) = wait_for_pending_row(&page, "the Job of the Action runs").await;
-    assert_eq!(kind, "narration");
-    assert_eq!(text, "look at the door", "the row shows the Action");
+    let text = wait_for_pending_row(&page, "the Job of the Action runs").await;
+    assert_eq!(
+        text, "look at the door",
+        "the pending Input row shows the Action"
+    );
     assert_eq!(
         eval_string(
             &page,
-            "() => String(document.querySelector('#story-log').lastElementChild.id)"
+            "() => String(document.querySelector('#story-log').lastElementChild.dataset.pending || '')"
         )
         .await,
-        "pending-row",
-        "the pending row is the last row of the story log"
+        "input",
+        "the pending Input row is the last row of the story log"
     );
 
     stub.story_log_handle()
@@ -159,11 +159,11 @@ async fn check_the_pending_row_shows_the_action_and_the_saved_messages_replace_i
     assert_eq!(
         read_pending_row(&page).await,
         None,
-        "the saved text replaces the row"
+        "the saved text replaces the pending rows"
     );
     let entries_after = eval_string(
         &page,
-        "() => String(document.querySelectorAll('#story-log .log-entry').length)",
+        "() => String(document.querySelectorAll('#story-log .log-entry[data-id]').length)",
     )
     .await;
     assert_ne!(entries_after, entries_before, "the saved Message shows");
@@ -285,9 +285,12 @@ async fn check_a_failed_impersonate_gives_its_action_back(
 ) {
     wait_for_screen_current(&page).await;
     send_action(&page, "/impersonate").await;
-    let (kind, text) = wait_for_pending_row(&page, "the Impersonate Job runs").await;
-    assert_eq!(kind, "impersonate");
-    assert_eq!(text, "", "an Impersonate Job shows no Action");
+    wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;
+    assert_eq!(
+        read_pending_row(&page).await,
+        None,
+        "an Impersonate Job has no typed Action and renders no pending row"
+    );
 
     fail_the_job(&page, &stub).await;
 

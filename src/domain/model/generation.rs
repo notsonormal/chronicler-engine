@@ -1,5 +1,7 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
+use chrono::{DateTime, Utc};
+
 use crate::domain::model::agent::Kind;
 use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
 use crate::domain::model::prompt_preset::PresetType;
@@ -10,6 +12,7 @@ use crate::domain::model::state::movement::ChosenRoom;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::EventRecord;
 use crate::domain::model::tail::Tail;
+use crate::domain::model::template::TemplateVars;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Place {
@@ -149,24 +152,42 @@ impl GenerationOrder {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct PendingRow {
+    pub text: String,
+    pub timestamp: DateTime<Utc>,
+}
+
+impl PendingRow {
+    pub fn new(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            timestamp: Utc::now(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct PendingInput {
     swipe: Swipe,
+    timestamp: DateTime<Utc>,
 }
 
 impl PendingInput {
-    pub fn new(text: &str, start: &SwipeState) -> Self {
+    pub fn new(pending: &PendingRow, start: &SwipeState) -> Self {
         let mut state = start.clone();
         state.movement.player_chosen_room = false;
         Self {
-            swipe: Swipe::new(text, Maker::Player, state),
+            swipe: Swipe::new(&pending.text, Maker::Player, state),
+            timestamp: pending.timestamp,
         }
     }
 
     pub fn message(&self) -> Message {
-        Message::new(
+        Message::new_at(
             MessageType::Input,
             MessageKind::TypedInput,
             self.swipe.clone(),
+            self.timestamp,
         )
     }
 
@@ -202,6 +223,28 @@ pub enum JobRequest {
 }
 
 impl JobRequest {
+    pub fn with_user_placeholder_replaced(self, persona_name: &str) -> Self {
+        match self {
+            Self::Action(text) => {
+                Self::Action(TemplateVars::replace_user_placeholder(&text, persona_name))
+            }
+            Self::Guide(text) => {
+                Self::Guide(TemplateVars::replace_user_placeholder(&text, persona_name))
+            }
+            Self::Impersonate(Some(direction)) => Self::Impersonate(Some(
+                TemplateVars::replace_user_placeholder(&direction, persona_name),
+            )),
+            Self::Rewrite {
+                message,
+                request: Some(text),
+            } => Self::Rewrite {
+                message,
+                request: Some(TemplateVars::replace_user_placeholder(&text, persona_name)),
+            },
+            other => other,
+        }
+    }
+
     pub fn next_in_autoplay(tail: Option<&Tail>) -> Self {
         match tail {
             Some(tail) if tail.awaits_narration() => Self::Action(String::new()),
@@ -272,7 +315,7 @@ impl OptionsRun {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryPlan {
-    pub input: Option<String>,
+    pub input: Option<PendingRow>,
     /// The text of the first order is this Draft, so the first generation makes no
     /// narrator call.
     pub draft: Option<UsedDraft>,
@@ -283,7 +326,6 @@ pub struct StoryPlan {
 #[derive(Debug, Clone, PartialEq)]
 pub struct DraftOrder {
     pub message: u64,
-    /// The view, the preset and the start state of a Retry of the Message.
     pub order: GenerationOrder,
     pub of: DraftOf,
     /// A new request, which the accept saves in its transaction.
@@ -363,7 +405,7 @@ impl JobPlan {
                 )))
             }
             JobRequest::Action(text) => {
-                let input = (!text.is_empty()).then(|| text.clone());
+                let input = (!text.is_empty()).then(|| PendingRow::new(text));
                 Self::narration_like(tail.as_ref(), Generation::Narration { guide: None }, input)
             }
             JobRequest::Guide(guide) => Self::narration_like(
@@ -457,7 +499,7 @@ impl JobPlan {
         }
     }
 
-    fn of_one(order: GenerationOrder, input: Option<String>) -> StoryPlan {
+    fn of_one(order: GenerationOrder, input: Option<PendingRow>) -> StoryPlan {
         StoryPlan {
             input,
             draft: None,
@@ -469,7 +511,7 @@ impl JobPlan {
     fn narration_like(
         tail: Option<&Tail>,
         generation: Generation,
-        input: Option<String>,
+        input: Option<PendingRow>,
     ) -> Result<Self, PlanError> {
         let tail = tail.ok_or(PlanError::Missing(Record::Story))?;
         Ok(Self::Story(Self::of_one(
