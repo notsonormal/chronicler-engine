@@ -36,3 +36,13 @@ Replace `{{user}}` with the active Game's Persona name immediately at the engine
 - `/guide {{user}} ...`, `/impersonate {{user}} ...`, and `POST /rewrite` requests with `{{user}}` pass the Persona's name into storage and the LLM prompt while other `{{...}}` macros remain `[FILTERED]` in `<PlayerInput>` and `<Request>`.
 - Empty or whitespace-only Persona names leave `{{user}}` untouched.
 - `python build.py --no-browser` passes with zero errors and no `verify-gate` warning.
+
+## Answer
+
+Closed on 2026-12-14 on branch `issue-91-replace-user-placeholder` (`a43c1107`, `d2dd8e2c`, `fdf5cbdf`):
+
+- Added `TemplateVars::replace_user_placeholder` in `src/domain/model/template.rs` (exact `{{user}}` replacement, leaves other template variables untouched, preserves text when the Persona name is blank).
+- Replaced `{{user}}` before Harper text checking in `POST /action/check` (`src/adapters/driving/http/action/handlers/actions.rs`, reading `persona_name` alongside `ignored_names` in `GameViewQuery::game_names`).
+- Replaced `{{user}}` on player-supplied `JobRequest` text (`Action`, `Guide`, `Impersonate(Some(..))`, and `Rewrite { request: Some(..), .. }`) in `GameWriter::plan_and_start` and on Message edits in `GameWriter::edit` (`src/domain/model/generation.rs`, `src/application/generation/gate.rs`), with updated `verify-gate` hashes in `.agents/skills/verify-gate/coverage.toml`.
+- Added spec scenarios (`docs/specs/actions.md` 6.5–6.7, `docs/specs/story_log.md` 8.26, `docs/specs/rewrite.md` 47.71), HTTP tests, a blank-Persona unit test, and updated `docs/diataxis/reference/narrative/prompt_system.md`.
+- Verified with document, Standards, and Spec reviews, `/chronicler-comment-fixer`, and full `python build.py` (260 guardrail, 961 integration, 13 browser tests passed; 0 errors and no `verify-gate` warning).
