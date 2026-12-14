@@ -239,3 +239,4 @@ Don't use. What a Swipe stores about its generation has no name of its own.
 - Prefer a plain word, or a plain word with an entry name in front of it (Options failure). Make up a word only when every plain word clashes with an entry, a programming meaning or a product word. A plain word that keeps its plain meaning gets no entry, and a code name that is a plain description needs none either.
 - An entry names a concept, not a place on the screen. `docs/diataxis/reference/frontend/dashboard.md` names the parts of the screen.
 - An entry goes under "Shown in the product" when the dashboard, the World files or the prompt presets use its word, in any word form. Otherwise it goes under "Used only in the code and docs".
+- In `docs/specs/`, a scenario is a spec scenario, not a Scenario of a World.

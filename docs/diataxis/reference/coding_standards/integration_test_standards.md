@@ -7,7 +7,7 @@ Integration tests live under `tests/`, split into binaries by fixture weight.
 `tests/STRATEGY.md` holds the tiers, the rules for where a test goes and the
 UI placement rule. Each pattern below names an exemplar: read the exemplar for
 the current API shape. This doc keeps only the rules that an exemplar cannot
-state, and the rules of the browser tiers.
+state. It holds worked examples and the browser-tier patterns.
 
 ## Pattern 1 — SQLite `:memory:` app through `TestAppBuilder`
 
@@ -99,7 +99,7 @@ One source string does not violate the rule, and the case states an empty set. T
 ## Browser tests
 
 `tests/STRATEGY.md` places a UI test at tier 1, 2 or 3. These sections hold
-worked examples of its questions and the rules of the two browser tiers.
+worked examples of its questions and the browser-tier patterns.
 
 ### Worked examples of the placement questions
 
@@ -113,10 +113,8 @@ worked examples of its questions and the rules of the two browser tiers.
 
 ### Layout-only checks
 
-A check that asserts only computed style, size or position goes in
-`tests/browser/stub/layout.rs`. It has no spec scenario. Most checks measure
-the fragments of the stub server. A few build their own markup with client-side
-JS. **Check:** review-only.
+Most checks measure the fragments of the stub server. A few build their own
+markup with client-side JS.
 
 ### The upkeep of the stub tier
 

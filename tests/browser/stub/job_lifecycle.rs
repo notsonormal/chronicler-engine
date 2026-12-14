@@ -372,9 +372,7 @@ async fn check_a_switch_to_another_game_keeps_the_action_of_its_game(
     .await;
 }
 
-#[tokio::test]
-async fn run_job_lifecycle_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -423,5 +421,4 @@ async fn run_job_lifecycle_checks() {
             check_a_switch_to_another_game_keeps_the_action_of_its_game,
         )
         .await;
-    runner.finish().await;
 }
