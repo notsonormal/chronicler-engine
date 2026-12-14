@@ -22,7 +22,7 @@ Some procedures you delegate live in other skills, installed beside this one. To
 
 - **Retro** (`../retro/SKILL.md`): run a retro on about one in five of your subagents' sessions, including those an `implement-batch` run dispatches. Pick first the ones where something went wrong. In place of retro's last step, decide yourself which candidates are worth pursuing, then pursue them.
 - **After a build** (`../simple-after-plan/SKILL.md`): when a delegated build of an issue or ticket reports done, run this skill before you report the work as finished or ask to commit.
-- **Large chunks of work**: chart a map with `../wayfinder/SKILL.md`, then implement its build tickets with `../implement-batch/SKILL.md`.
+- **Large chunks of work**: chart a map with `../wayfinder/SKILL.md`, and implement its build tickets with `../implement-batch/SKILL.md` as they become ready.
 
 ## Remember
 

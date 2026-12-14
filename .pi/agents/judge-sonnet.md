@@ -1,6 +1,6 @@
 ---
-name: judge-hydrogen
-model: google-ai-ultra/gemini-4-hydrogen
+name: judge-sonnet
+model: anthropic/claude-sonnet-5-5
 thinking: high
 tools: ["read", "ls", "find", "grep", "bash"]
 ---

@@ -35,8 +35,9 @@ all errors:
                         matches `NN-<slug>.md`; an open map has the headings
                         Destination, Notes, Decisions so far, Not yet specified
                         and Out of scope; a ticket `Type:` starts with research,
-                        prototype, grilling or task; the leading numbers of a
-                        ticket `Blocked by:` line name tickets of the same map.
+                        prototype, grilling, task or build; the leading numbers
+                        of a ticket `Blocked by:` line name tickets of the same
+                        map.
 
 An issue that changes status moves with `scripts/move_issue.py`, and a map
 that closes moves with `scripts/close_map.py`. Each script rewrites the links
@@ -78,7 +79,7 @@ WORK_PATH_TOKEN = re.compile(r"(?<![\w/.-])((?:work|old-docs)(?:/[^\s`'\"),;:]*)
 
 MAP_STATUSES = ("open", "closed")
 TICKET_STATUSES = ("open", "claimed", "resolved")
-TICKET_TYPES = ("research", "prototype", "grilling", "task")
+TICKET_TYPES = ("research", "prototype", "grilling", "task", "build")
 # The type is the first word of the value: it ends the value, or a space or `(` follows it.
 TICKET_TYPE_VALUE = re.compile(rf"^(?:{'|'.join(TICKET_TYPES)})(?:$|[ (])")
 MAP_HEADINGS = ("Destination", "Notes", "Decisions so far", "Not yet specified", "Out of scope")
@@ -227,7 +228,7 @@ def check_ticket_fields(file: Path, root: Path, ticket_numbers: set[int]) -> lis
     line, value = (fields.get("Type") or [(1, "(missing)")])[0]
     if not TICKET_TYPE_VALUE.match(value):
         violations.append(
-            _field_violation(file, root, line, f"ticket `Type: {value}` must start with research, prototype, grilling or task")
+            _field_violation(file, root, line, f"ticket `Type: {value}` must start with research, prototype, grilling, task or build")
         )
     if "Blocked by" in fields:
         line, value = fields["Blocked by"][0]

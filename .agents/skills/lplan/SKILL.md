@@ -22,6 +22,8 @@ Get ahead of any challenges you might run into while achieving the requested tas
 
 - Say what each proposal gives the user, in the terms of the application, and do the same for each alternative. When the alternatives give the user the same result and differ only in how the work is done, say that in the proposal statement.
 
+- Match the depth and format of each background section and its alternatives to the complexity of the decision. Keep the numbered proposal statement short so the round stays easy to scan. For simple choices, keep the background brief. For complex, multi-file, architectural, or visual choices, add the descriptions, file references, or excerpts the user needs inside the background section. Use [understanding-ladder](../understanding-ladder/SKILL.md) in embedded mode when prose hides the structure or visual difference. Put Markdown views inside the background section, and share HTML pages beside the round.
+
 - You pair each proposal with a background section that contains rationale, and alternatives. Alternatives are identified by A,B,C etc. Proposals are identified by 1,2,3, etc.
 
 - Each proposal starts open, until the user accepts it. Then we call it a decision.
