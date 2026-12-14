@@ -1,6 +1,6 @@
 use crate::domain::model::map::Room;
 use crate::domain::model::state::swipe_state::SwipeState;
-use crate::domain::model::utils::added_rooms::{add_room, room_id_named};
+use crate::domain::model::utils::added_rooms::{add_room, name_key, room_id_named};
 use crate::test_support::*;
 
 fn state_with_added(rooms: &[(&str, &str)]) -> SwipeState {
@@ -155,4 +155,34 @@ fn the_name_of_an_added_room_keeps_its_spelling() {
 
     assert_eq!(id, "added_widows_counter");
     assert_eq!(state.movement.added_rooms[&id].name, "The Widow's Counter");
+}
+
+/// The eval loop scores Quantifier answers with a Python copy of `name_key`
+/// (`scripts/eval/quantifier.py`). Its test reads the same fixture, so a change here that the
+/// copy does not follow fails one of the two tests.
+const NAME_KEYS_FIXTURE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/scripts/tests/fixtures/eval/added_room_name_keys.jsonl"
+);
+
+#[test]
+fn the_engine_keys_each_fixture_name_as_the_fixture_says() {
+    let fixture = std::fs::read_to_string(NAME_KEYS_FIXTURE).unwrap_or_default();
+    let rows: Vec<serde_json::Value> = fixture
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a fixture row is JSON"))
+        .collect();
+
+    let mismatches: Vec<String> = rows
+        .iter()
+        .filter_map(|row| {
+            let name = row["name"].as_str().expect("a name");
+            let expected = row["key"].as_str().expect("a key");
+            let actual = name_key(name);
+            (actual != expected).then(|| format!("{name:?} keys as {actual:?}, not {expected:?}"))
+        })
+        .collect();
+
+    assert!(rows.len() >= 15, "the fixture holds {} rows", rows.len());
+    assert_eq!(mismatches, Vec::<String>::new());
 }

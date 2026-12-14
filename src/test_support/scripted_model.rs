@@ -456,10 +456,15 @@ impl Drop for ModelHold {
 
 /// A report whose destination is a plain place name, with the description of the new place.
 pub fn analysis_report_of_new_place(destination: &str, description: &str) -> String {
-    format!(
-        "{{\"characters_present\": [], \"movement\": {{\"type\": \"entering\", \
-         \"destination\": \"{destination}\", \"new_room_description\": \"{description}\"}}}}"
-    )
+    serde_json::json!({
+        "characters_present": [],
+        "movement": {
+            "type": "entering",
+            "destination": destination,
+            "new_room_description": description,
+        },
+    })
+    .to_string()
 }
 
 /// A parsed report is a High-confidence analysis, so the Job reports no

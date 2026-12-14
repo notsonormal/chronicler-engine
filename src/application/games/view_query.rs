@@ -136,12 +136,7 @@ impl GameViewQuery {
         let characters = self.storage.list_characters(world_with_map.world_id)?;
         let state = self.current_state(game_id)?;
 
-        let map_rooms = world_with_map
-            .map
-            .overworld
-            .regions
-            .iter()
-            .flat_map(|region| &region.rooms);
+        let map_rooms = world_with_map.map.rooms();
         let added_rooms = state.movement.added_rooms.values();
         let persona_name = game.persona_name.clone();
         let ignored_names = [game.world_name, game.persona_name]

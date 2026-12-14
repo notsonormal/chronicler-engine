@@ -1,27 +1,32 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::state::swipe_state::SwipeState;
 
 const ADDED_ROOM_ID_PREFIX: &str = "added_";
-const ARTICLE: &str = "the";
+const LEADING_ARTICLE: &str = "the";
 const SLUG_OF_A_NAME_WITHOUT_WORDS: &str = "room";
 
-/// What two spellings of one place share: lower case, no apostrophes, every other character
-/// that is no letter or digit read as a space, no leading "the". The Quantifier writes a Room id or a plain name, and a later Narration
-/// can spell the same place another way.
-fn name_key(name: &str) -> String {
-    let separated: String = name
-        .to_lowercase()
-        .chars()
-        .filter_map(|character| match character {
-            '\'' | '\u{2019}' => None,
-            character if character.is_alphanumeric() => Some(character),
-            _ => Some(' '),
-        })
+/// The Quantifier writes a Room id or a plain name, and a later Narration can spell the same
+/// place another way.
+#[allow(clippy::expect_used)]
+pub(crate) fn name_key(name: &str) -> String {
+    static JOINED_INTO_THE_WORD: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"['\u{2019}\p{M}]").expect("valid regex"));
+    static SEPARATOR: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[^\p{L}\p{N}]+").expect("valid regex"));
+    let lowered = name.to_lowercase();
+    let joined = JOINED_INTO_THE_WORD.replace_all(&lowered, "");
+    let mut words: Vec<&str> = SEPARATOR
+        .split(&joined)
+        .filter(|word| !word.is_empty())
         .collect();
-    let mut words: Vec<&str> = separated.split_whitespace().collect();
-    if words.len() > 1 && words[0] == ARTICLE {
+    if words.len() > 1 && words[0] == LEADING_ARTICLE {
         words.remove(0);
     }
     words.join(" ")
@@ -38,12 +43,21 @@ pub(crate) fn room_id_named(state: &SwipeState, map: &MapDef, destination: &str)
         return None;
     }
     let spells_the_same = |room: &&Room| name_key(&room.name) == key || name_key(&room.id) == key;
-    let mut added: Vec<&Room> = state.movement.added_rooms.values().collect();
-    added.sort_by(|first, second| first.id.cmp(&second.id));
     map.rooms()
         .find(spells_the_same)
-        .or_else(|| added.into_iter().find(spells_the_same))
+        .or_else(|| {
+            added_rooms_in_id_order(&state.movement.added_rooms)
+                .into_iter()
+                .find(spells_the_same)
+        })
         .map(|room| room.id.clone())
+}
+
+/// The added Rooms in id order, so a Room list and a lookup do not depend on the map's order.
+pub(crate) fn added_rooms_in_id_order(added_rooms: &HashMap<String, Room>) -> Vec<&Room> {
+    let mut rooms: Vec<&Room> = added_rooms.values().collect();
+    rooms.sort_by(|first, second| first.id.cmp(&second.id));
+    rooms
 }
 
 /// The id is `added_<name as slug>`, with `_2`, `_3` and so on after a clash.

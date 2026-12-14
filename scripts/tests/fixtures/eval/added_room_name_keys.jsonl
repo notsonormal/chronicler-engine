@@ -1,0 +1,20 @@
+{"key": "parsonage kitchen", "name": "Parsonage Kitchen", "note": "plain words"}
+{"key": "parsonage kitchen", "name": "Parsonage-Kitchen", "note": "a hyphen separates words"}
+{"key": "parsonage kitchen", "name": "parsonage/kitchen.", "note": "a slash and a full stop"}
+{"key": "parsonage kitchen", "name": "Parsonage_Kitchen", "note": "an underscore separates words"}
+{"key": "salt lane chandlery", "name": "Salt Lane, Chandlery", "note": "a comma"}
+{"key": "lisettes room", "name": "Lisette's Room", "note": "an apostrophe joins the letters"}
+{"key": "lisettes room", "name": "Lisette’s Room", "note": "a typographic apostrophe"}
+{"key": "widows counter", "name": "The Widow's Counter", "note": "a leading the goes"}
+{"key": "the", "name": "the", "note": "a lone the stays"}
+{"key": "the inn", "name": "The The Inn", "note": "only the first the goes"}
+{"key": "cave of the winds", "name": "The  Cave_of the Winds!", "note": "mixed punctuation and spaces"}
+{"key": "widows counter back room", "name": "  the widows counter -- back_room! ", "note": "mixed spelling with edge spaces"}
+{"key": "room 7b", "name": "Room 7B", "note": "digits stay"}
+{"key": "café rouge", "name": "Café Rouge", "note": "a non-ASCII letter"}
+{"key": "café rouge", "name": "CAFÉ ROUGE", "note": "upper case non-ASCII"}
+{"key": "straße", "name": "Straße", "note": "a sharp s stays as it is"}
+{"key": "cafe rouge", "name": "Café Rouge", "note": "a combining mark joins its letter"}
+{"key": "ab", "name": "aͅb", "note": "a combining mark that Rust counts as alphabetic and Python does not"}
+{"key": "", "name": "?!", "note": "no letter, so no word"}
+{"key": "", "name": "   ", "note": "only spaces"}

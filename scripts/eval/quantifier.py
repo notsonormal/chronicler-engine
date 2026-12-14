@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from typing import NamedTuple
 
 FENCE_START = "```json"
@@ -230,13 +231,16 @@ APOSTROPHES = "'\u2019"
 
 
 def name_key(name):
-    """The engine's ``name_key`` (``added_rooms.rs``): lower case, apostrophes dropped, every
-    other character that is no letter or digit read as a space, whitespace collapsed, no
-    leading "the" unless it is the only word."""
+    """The engine's ``name_key`` (``added_rooms.rs``); both read ``added_room_name_keys.jsonl``.
+
+    Lower case. Apostrophes and combining marks (general category M) join the letters around
+    them. Any other character that is no letter or digit (categories L and N) separates words.
+    A leading "the" goes unless it is the only word.
+    """
     kept = "".join(
-        character if character.isalnum() else " "
+        character if unicodedata.category(character)[0] in "LN" else " "
         for character in name.lower()
-        if character not in APOSTROPHES
+        if character not in APOSTROPHES and unicodedata.category(character)[0] != "M"
     )
     words = kept.split()
     if len(words) > 1 and words[0] == "the":

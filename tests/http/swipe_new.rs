@@ -8,8 +8,9 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, configured_runner, empty_sqlite_storage, prompt_block,
-    sent_system_text, sent_user_text, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+    active_game_of, analysis_report, analysis_report_of_new_place, configured_runner,
+    empty_sqlite_storage, prompt_block, sent_system_text, sent_user_text, ScriptedModel,
+    TestAppBuilder, TestDataBuilder, TestMap,
 };
 
 use crate::support::app_wiring::{
@@ -96,6 +97,68 @@ fn encounter_times_met(state: &AppState, character_id: &str) -> u32 {
         .get(character_id)
         .map(|encounter| encounter.times_met)
         .unwrap_or(0)
+}
+
+// [docs/specs/swipe_new.md] SCENARIO: 9.10
+#[tokio::test]
+async fn test_retry_that_stays_put_starts_from_the_state_without_the_added_room_http() {
+    let model = ScriptedModel::new()
+        .narration("You step into the chandlery.")
+        .after_narration(analysis_report_of_new_place(
+            "Salt Lane Chandlery",
+            "A cramped shop that smells of tar and rope.",
+        ))
+        .turn("You stay where you are.");
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::new(model))
+        .build_with_state();
+    let debug = || {
+        state
+            .game_view_query
+            .get_debug_state(active_game_of(&state))
+            .expect("get_debug_state should succeed")
+    };
+
+    assert!(
+        post_action(&app, "go to the chandlery")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the moving Action should complete"
+    );
+    assert_eq!(debug().added_rooms, vec!["added_salt_lane_chandlery"]);
+
+    let resp = post_on_last_message(&app, "/swipe/new").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(wait_settled(&state, 2000).await, "retry should complete");
+
+    let after_the_retry = debug();
+    assert_eq!(after_the_retry.current_room_id, "room_1");
+    assert!(
+        after_the_retry.added_rooms.is_empty(),
+        "the redo starts from the state before the move: {:?}",
+        after_the_retry.added_rooms
+    );
+
+    let narration = story_of(&state)
+        .iter()
+        .rfind(|m| m.message_type == MessageType::Narration)
+        .expect("the generation appends a Narration")
+        .id;
+    let resp = post_empty(&app, &format!("/message/{narration}/swipe/0")).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let after_the_switch = debug();
+    assert_eq!(
+        after_the_switch.current_room_id,
+        "added_salt_lane_chandlery"
+    );
+    assert_eq!(
+        after_the_switch.added_rooms,
+        vec!["added_salt_lane_chandlery"]
+    );
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 9.9

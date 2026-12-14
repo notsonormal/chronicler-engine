@@ -23,6 +23,7 @@ sys.path.insert(0, str(SCRIPTS / "eval"))
 import quantifier  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures/eval/quantifier_answers_issue73.jsonl"
+NAME_KEYS_FIXTURE = Path(__file__).parent / "fixtures/eval/added_room_name_keys.jsonl"
 KNOWN = ["carla", "gabriella", "louise"]
 
 MAP = {
@@ -220,6 +221,18 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(quantifier.name_key("The Cave_of the Winds!"), "cave of the winds")
         self.assertEqual(quantifier.name_key("The"), "the")
         self.assertEqual(quantifier.name_key("?!"), "")
+
+    def test_the_python_name_key_keys_each_fixture_name_as_the_fixture_says(self):
+        rows = [json.loads(line) for line in NAME_KEYS_FIXTURE.read_text(encoding="utf-8").splitlines()]
+
+        mismatches = [
+            (row["name"], quantifier.name_key(row["name"]), row["key"])
+            for row in rows
+            if quantifier.name_key(row["name"]) != row["key"]
+        ]
+
+        self.assertGreaterEqual(len(rows), 15)
+        self.assertEqual(mismatches, [])
 
     def test_a_hyphen_a_slash_and_an_underscore_separate_words_and_an_apostrophe_is_dropped(self):
         self.assertEqual(quantifier.name_key("Parsonage-Kitchen"), "parsonage kitchen")

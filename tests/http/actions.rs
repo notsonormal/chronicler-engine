@@ -13,8 +13,8 @@ use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, analysis_report_of_new_place, configured_runner_without,
-    empty_sqlite_storage, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap,
-    TestPersona, TestWorld,
+    empty_sqlite_storage, prompt_block, ScriptedModel, TestAppBuilder, TestCharacter,
+    TestDataBuilder, TestMap, TestPersona, TestWorld,
 };
 
 use crate::support::app_wiring::{
@@ -1121,7 +1121,7 @@ async fn test_narration_that_names_the_current_room_shows_no_room_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.16
+// [docs/specs/actions.md] SCENARIO: 1.22
 #[tokio::test]
 async fn test_a_destination_that_spells_an_added_room_moves_the_player_into_it_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1215,6 +1215,48 @@ async fn test_a_destination_that_no_room_has_adds_a_room_with_its_own_descriptio
         room_header_of(&state, last_narration_id(&state)).as_deref(),
         Some("Salt Lane Chandlery"),
         "the Narration that moved the player shows the new room"
+    );
+}
+
+// [docs/specs/actions.md] SCENARIO: 1.23
+#[tokio::test]
+async fn test_the_next_narration_request_shows_the_added_room_the_player_stands_in_http() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You step into the chandlery.")
+            .after_narration(analysis_report_of_new_place(
+                "Salt Lane Chandlery",
+                "A cramped shop that smells of tar and rope.",
+            ))
+            .turn("You look around the shop."),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model) as Arc<_>)
+        .build_with_state();
+
+    for command in ["go to the chandlery", "look around"] {
+        assert!(post_action(&app, command).await.status().is_success());
+        assert!(
+            wait_settled(&state, 2000).await,
+            "the Action should complete"
+        );
+    }
+
+    let narrator_calls: Vec<_> = model
+        .calls()
+        .into_iter()
+        .filter(|call| call.role == Role::Narrator)
+        .collect();
+    assert_eq!(narrator_calls.len(), 2);
+    let second = narrator_calls[1].user_prompt();
+    let game_state = prompt_block(&second, "<GameState>", "</GameState>");
+    assert!(
+        game_state.contains("Current Room: Salt Lane Chandlery"),
+        "{game_state}"
+    );
+    assert!(
+        game_state.contains("A cramped shop that smells of tar and rope."),
+        "{game_state}"
     );
 }
 

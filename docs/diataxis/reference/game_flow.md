@@ -81,7 +81,7 @@ One transaction creates a Game with its dock record and its opening Narration. A
 
 ## The Game Rules
 
-`game_rules::apply` holds the game rules: movement, the Characters present and the Triggers. The Job calls it once per generation. `game_rules::apply` returns the new Swipe state and the event record of a fired Trigger. A destination that names no Room becomes an added Room. A Room is named by its id, or by its name with case and punctuation ignored. The Quantifier gives the added Room its name and a description. It sees the added Rooms of the Swipe state beside the map Rooms. A later destination that names an added Room moves the player there again.
+`game_rules::apply` holds the game rules: movement, the Characters present and the Triggers. The Job calls it once per generation. `game_rules::apply` returns the new Swipe state and the event record of a fired Trigger. A destination names a Room by its id, else by a loose spelling of a Room's name or id (`name_key` in `added_rooms.rs`). Map Rooms come before added Rooms. A destination that names no Room becomes an added Room. The Quantifier gives the added Room its name, and its description when the answer gives one. A later destination that names an added Room moves the player there again.
 
 ### Trigger Evaluation
 

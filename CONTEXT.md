@@ -126,7 +126,7 @@ A condition in a World that, when a Game's state meets it, causes an event Narra
 _Avoid_: Trigger event, hook, callback
 
 **Quantifier**:
-The Agent that reads the new text of a generation and gives the Quantifier result: the Characters present and the Persona's destination, if any.
+The Agent that reads the new text of a generation and gives the Quantifier result. The result holds the Characters present and the Persona's destination, with a description when the destination is a new place.
 _Avoid_: Scorer, evaluator
 
 **Role**:
