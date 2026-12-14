@@ -350,12 +350,18 @@ def usage_of(call):
         return {}
     usage = answer.get("usage") or {}
     details = usage.get("prompt_tokens_details") or {}
+    completion_details = usage.get("completion_tokens_details") or {}
+    opencode = usage.get("opencode") or {}
+    cost = usage.get("cost")
+    if cost is None:
+        cost = opencode.get("list_cost")
     return {
         "prompt": usage.get("prompt_tokens", 0) or 0,
         "completion": usage.get("completion_tokens", 0) or 0,
         "cached": details.get("cached_tokens", 0) or 0,
-        "cost": usage.get("cost", 0) or 0,
-        "allowance": (usage.get("opencode") or {}).get("allowance"),
+        "reasoning": completion_details.get("reasoning_tokens", 0) or 0,
+        "cost": cost or 0,
+        "allowance": opencode.get("allowance"),
         "host": answer.get("provider", ""),
         "finish": ((answer.get("choices") or [{}])[0] or {}).get("finish_reason"),
     }

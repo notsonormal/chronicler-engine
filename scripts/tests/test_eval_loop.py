@@ -41,6 +41,7 @@ import token_use  # noqa: E402
 import trial_context  # noqa: E402
 import versions  # noqa: E402
 import workers  # noqa: E402
+from checkers._story_text import ends_on_question as text_ends_on_question  # noqa: E402
 
 SYSTEM = (
     "<role>scene quantifier</role>\nIMPORTANT: Base your decision ONLY on <LatestMessage>.\n"
@@ -162,7 +163,7 @@ def run_args(cases, out, **overrides):
         "seed": 7,
         "trial": "t1",
         "out": str(out),
-        "budget": 2.0,
+        "budget": loop.DEFAULT_BUDGET,
         "workers": 2,
     }
     values.update(overrides)
@@ -301,7 +302,7 @@ class Issue73BuilderTests(unittest.TestCase):
         self.assertEqual(built, [quantifier_case("c01", "x") | {"story": "lt03/redmist_julian", "source_call_id": 1231}])
 
 
-def pack_call(call_id, agent, messages, answer):
+def pack_call(call_id, agent, messages, answer, created_at=None):
     return {
         "id": call_id,
         "agent_name": agent,
@@ -313,45 +314,92 @@ def pack_call(call_id, agent, messages, answer):
         "raw_response_json": "{}",
         "parsed_response": answer,
         "error_message": None,
-        "created_at": f"2026-11-02T10:00:{call_id:02d}Z",
+        "created_at": created_at or f"2026-11-02T10:00:{call_id:02d}Z",
     }
 
 
-def entry(entry_id, text, message_type, impersonated=False):
-    return {"id": entry_id, "text": text, "message_type": json.dumps(message_type), "impersonated": impersonated, "timestamp": f"2026-11-02T10:00:{entry_id:02d}Z", "state": "{}"}
+def entry(entry_id, text, message_type, impersonated=False, timestamp=None):
+    return {"id": entry_id, "text": text, "message_type": json.dumps(message_type), "impersonated": impersonated, "timestamp": timestamp or f"2026-11-02T10:00:{entry_id:02d}Z", "state": "{}"}
+
+
+def write_pack_files(folder, setup, story, calls):
+    """The four files of a pack, and the persona file its setup names."""
+    folder.mkdir(parents=True)
+    (folder / "setup.json").write_text(json.dumps(setup), encoding="utf-8")
+    (folder / "run.json").write_text("{}", encoding="utf-8")
+    (folder / "story.json").write_text(json.dumps(story), encoding="utf-8")
+    (folder / "calls.jsonl").write_text("".join(json.dumps(call) + "\n" for call in calls), encoding="utf-8")
+    personas = folder.parents[1] / "personas"
+    personas.mkdir()
+    (personas / "julian.json").write_text('{"name": "Julian"}', encoding="utf-8")
+    return personas
+
+
+def write_pack(directory, posture="second person, present tense", replies=None):
+    """A pack of one typed Input, one Impersonate Input and two Narrations, with its persona file."""
+    opening, typed, reply, impersonated, reply_two = (
+        "The gate stands open and the lamps are lit.",
+        "Julian asks the porter about the gate.",
+        "The porter shrugs and points at the steps.",
+        "Julian climbs the steps and knocks twice.",
+        "A maid opens the door a hand's width.",
+    )
+    reply, reply_two = replies or (reply, reply_two)
+    story = [entry(1, opening, "Narration"), entry(3, typed, "Input"), entry(5, reply, "Narration"), entry(7, impersonated, "Input", True), entry(9, reply_two, "Narration")]
+    system = {"role": "system", "content": "Narrate."}
+    calls = [
+        pack_call(4, "narrator", [system, {"role": "assistant", "content": opening}, {"role": "user", "content": f"<LastMessage>\n{typed}\n</LastMessage>"}], reply),
+        pack_call(6, "narrator", [{"role": "system", "content": "You write the player character."}, {"role": "user", "content": reply}], impersonated),
+        pack_call(8, "narrator", [system, {"role": "user", "content": f"<LastMessage>\n{impersonated}\n</LastMessage>"}], reply_two),
+        pack_call(10, "quantifier", [system, {"role": "user", "content": f"<LatestMessage>{reply_two}</LatestMessage>"}], STAY_ANSWER),
+    ]
+    folder = Path(directory) / "redmist" / "trial-1"
+    personas = write_pack_files(
+        folder,
+        {"persona": "julian", "narrator_mode": "interactive_fiction", "posture": posture},
+        story,
+        calls,
+    )
+    return folder, personas
+
+
+def pack_timestamp(step):
+    return f"2026-11-02T10:{step // 60:02d}:{step % 60:02d}Z"
+
+
+def write_long_pack(directory, narrations=30):
+    """A pack of ``narrations`` Narrations, each the answer to its own typed Input."""
+    story, calls = [], []
+    for number in range(1, narrations + 1):
+        typed = f"Julian asks question {number} of the porter."
+        answer = f"The porter answers question {number} and points at the steps."
+        story += [
+            entry(2 * number - 1, typed, "Input", timestamp=pack_timestamp(3 * number)),
+            entry(2 * number, answer, "Narration", timestamp=pack_timestamp(3 * number + 1)),
+        ]
+        calls.append(
+            pack_call(
+                100 + number,
+                "narrator",
+                [{"role": "system", "content": "Narrate."}, {"role": "user", "content": f"<LastMessage>\n{typed}\n</LastMessage>"}],
+                answer,
+                created_at=pack_timestamp(3 * number + 2),
+            )
+        )
+    folder = Path(directory) / "redmist" / "long-trial"
+    personas = write_pack_files(
+        folder,
+        {"persona": "julian", "narrator_mode": "novel", "posture": "third person, past tense"},
+        story,
+        calls,
+    )
+    return folder, personas
 
 
 class FromPackTests(unittest.TestCase):
-    def write_pack(self, directory, posture="second person, present tense"):
-        opening, typed, reply, impersonated, reply_two = (
-            "The gate stands open and the lamps are lit.",
-            "Julian asks the porter about the gate.",
-            "The porter shrugs and points at the steps.",
-            "Julian climbs the steps and knocks twice.",
-            "A maid opens the door a hand's width.",
-        )
-        story = [entry(1, opening, "Narration"), entry(3, typed, "Input"), entry(5, reply, "Narration"), entry(7, impersonated, "Input", True), entry(9, reply_two, "Narration")]
-        system = {"role": "system", "content": "Narrate."}
-        calls = [
-            pack_call(4, "narrator", [system, {"role": "assistant", "content": opening}, {"role": "user", "content": f"<LastMessage>\n{typed}\n</LastMessage>"}], reply),
-            pack_call(6, "narrator", [{"role": "system", "content": "You write the player character."}, {"role": "user", "content": reply}], impersonated),
-            pack_call(8, "narrator", [system, {"role": "user", "content": f"<LastMessage>\n{impersonated}\n</LastMessage>"}], reply_two),
-            pack_call(10, "quantifier", [system, {"role": "user", "content": f"<LatestMessage>{reply_two}</LatestMessage>"}], STAY_ANSWER),
-        ]
-        folder = Path(directory) / "redmist" / "trial-1"
-        folder.mkdir(parents=True)
-        (folder / "setup.json").write_text(json.dumps({"persona": "julian", "narrator_mode": "interactive_fiction", "posture": posture}), encoding="utf-8")
-        (folder / "run.json").write_text("{}", encoding="utf-8")
-        (folder / "story.json").write_text(json.dumps(story), encoding="utf-8")
-        (folder / "calls.jsonl").write_text("".join(json.dumps(call) + "\n" for call in calls), encoding="utf-8")
-        personas = Path(directory) / "personas"
-        personas.mkdir()
-        (personas / "julian.json").write_text('{"name": "Julian"}', encoding="utf-8")
-        return folder, personas
-
     def test_a_pack_gives_narration_and_impersonate_cases_with_the_voice_of_the_game(self):
         with tempfile.TemporaryDirectory() as directory:
-            folder, personas = self.write_pack(directory)
+            folder, personas = write_pack(directory)
 
             cases = case_builders.build_from_pack(folder, points=5, personas=personas)
 
@@ -369,14 +417,14 @@ class FromPackTests(unittest.TestCase):
 
     def test_a_pack_whose_posture_does_not_read_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:
-            folder, personas = self.write_pack(directory, posture="second, present")
+            folder, personas = write_pack(directory, posture="second, present")
 
             with self.assertRaises(case_sets.CaseSetError):
                 case_builders.build_from_pack(folder, points=5, personas=personas)
 
     def test_named_call_ids_pick_those_calls_and_an_unknown_id_or_kind_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:
-            folder, personas = self.write_pack(directory)
+            folder, personas = write_pack(directory)
 
             cases = case_builders.build_from_pack(folder, ("narration",), call_ids=[8], personas=personas)
             with self.assertRaises(case_sets.CaseSetError):
@@ -391,6 +439,43 @@ class FromPackTests(unittest.TestCase):
 
         self.assertEqual(case_builders.spread_evenly(calls, 3, skip=5), [5, 17, 29])
         self.assertEqual(case_builders.spread_evenly(calls[:4], 10), [0, 1, 2, 3])
+
+    def test_a_pack_read_with_no_points_gives_every_call_and_skips_none_of_the_first_five(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder, personas = write_long_pack(directory)
+
+            every = case_builders.build_from_pack(folder, ("narration",), points=None, personas=personas)
+            twenty = case_builders.build_from_pack(folder, ("narration",), personas=personas)
+
+        self.assertEqual([case["source_call_id"] for case in every], list(range(101, 131)))
+        self.assertEqual(len(twenty), 20)
+        self.assertEqual(twenty[0]["source_call_id"], 106)
+
+    def test_a_failed_call_is_left_out_of_the_cases(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder, _ = write_pack(directory)
+            fail_call(folder, 6)
+
+            cases, evidence = case_builders.build_pack_scoring_inputs(folder, ("narration", "impersonate"))
+
+        self.assertEqual([case["case_id"] for case in cases], ["narration-4", "narration-8"])
+        self.assertEqual(evidence.failed_calls, 1)
+        self.assertEqual(evidence.version, case_builders.PACK_VERSION)
+        self.assertEqual(evidence.setup["persona"], "julian")
+        self.assertEqual(evidence.run, {})
+        self.assertEqual(
+            [(row["case_id"], row["text"], row["seconds"]) for row in evidence.outputs],
+            [
+                ("narration-4", "The porter shrugs and points at the steps.", None),
+                ("narration-8", "A maid opens the door a hand's width.", None),
+            ],
+        )
+
+    def test_a_blank_answer_is_no_answer(self):
+        case = {"kind": "narration", "case_id": "narration-1"}
+
+        self.assertEqual(scoring.invalid_reason(case, {"text": "  \n", "invalid": None}), scoring.NO_ANSWER)
+        self.assertIsNone(scoring.invalid_reason(case, {"text": "The porter waits.", "invalid": None}))
 
 
 def write_engine_database(path, calls, story):
@@ -793,7 +878,7 @@ class InMemoryCheckers:
 
 
 def ends_on_question(item, ctx):
-    return {"fault": item["answer"].rstrip().endswith("?"), "score": None, "probability": None, "detail": "", "invalid": None}
+    return {"fault": text_ends_on_question(item["answer"]), "score": None, "probability": None, "detail": "", "invalid": None}
 
 
 def jev_prose(item, ctx):
@@ -807,7 +892,7 @@ def judge_that_cuts_off(item, ctx):
 
 
 def question_rate(item, ctx):
-    rate = sum(answer.endswith("?") for answer in item["answers"]) / len(item["answers"])
+    rate = sum(text_ends_on_question(answer) for answer in item["answers"]) / len(item["answers"])
     return {"fault": None, "score": rate, "probability": None, "detail": f"{len(item['answers'])} answers", "invalid": None}
 
 
@@ -1126,6 +1211,317 @@ class ScoreTests(unittest.TestCase):
                 scoring.load_checkers(package, {"no_such"})
 
         self.assertEqual([checker.criterion for checker in loaded], ["wrong_person"])
+
+
+def rewrite_calls(pack, change):
+    path = pack / "calls.jsonl"
+    calls = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    path.write_text("".join(json.dumps(change(call)) + "\n" for call in calls), encoding="utf-8")
+
+
+def cut_off_call(pack, call_id):
+    """Make one call's answer come back cut off at max_tokens, its text kept."""
+    response = {"choices": [{"finish_reason": "length"}], "usage": {"opencode": {"list_cost": 0.02}}}
+    rewrite_calls(pack, lambda call: {**call, "raw_response_json": json.dumps(response)} if call["id"] == call_id else call)
+
+
+def fail_call(pack, call_id):
+    rewrite_calls(
+        pack,
+        lambda call: {**call, "error_message": "HTTP 500: down", "parsed_response": ""} if call["id"] == call_id else call,
+    )
+
+
+def append_impersonate(pack, answer):
+    """Add one more Impersonate answer, so a story checker reads the pack's answers together."""
+    story_path = pack / "story.json"
+    story = json.loads(story_path.read_text(encoding="utf-8"))
+    story.append(entry(11, answer, "Input", True))
+    story_path.write_text(json.dumps(story), encoding="utf-8")
+    call = pack_call(12, "narrator", [{"role": "system", "content": "You write the player character."}, {"role": "user", "content": "A maid opens the door."}], answer)
+    calls_path = pack / "calls.jsonl"
+    calls_path.write_text(calls_path.read_text(encoding="utf-8") + json.dumps(call) + "\n", encoding="utf-8")
+
+
+def make_pack_evidence(cases, kinds=("narration", "impersonate"), run=None, failed_calls=0):
+    outputs = [
+        {
+            "id": f"{case_id}|pack|r1",
+            "case_id": case_id,
+            "version": case_builders.PACK_VERSION,
+            "repeat": 1,
+            "seconds": None,
+            "text": "The porter waits at the steps.",
+            "finish_reason": "stop",
+            "cost": 0.01,
+            "reasoning_tokens": 0,
+            "invalid": None,
+            "response": "{}",
+        }
+        for case_id in cases
+    ]
+    return case_builders.PackEvidence(
+        folder=Path("/packs/redmist/trial-1"),
+        version=case_builders.PACK_VERSION,
+        kinds=kinds,
+        setup={"persona": "julian"},
+        run=run or {},
+        outputs=outputs,
+        failed_calls=failed_calls,
+    )
+
+
+def answer_verdict(case_id, criterion, **fields):
+    return {
+        "criterion": criterion,
+        "version": case_builders.PACK_VERSION,
+        "repeat": 1,
+        "case_id": case_id,
+        "verdict": scoring.verdict(**fields),
+        "cost": 0.0,
+    }
+
+
+class PackDocumentTests(unittest.TestCase):
+    def test_the_header_names_the_connection_that_wrote_each_kind(self):
+        setup = {
+            "persona": "julian",
+            "narration_connection": {"model": "deepseek-v4.1-flash", "reasoning_effort": "none"},
+            "impersonate_connection": {"model": "glm-5.3-flash", "reasoning_effort": "high"},
+        }
+
+        sentence = scoring.pack_connection_sentence(setup, ("narration", "impersonate"))
+
+        self.assertEqual(
+            sentence,
+            "Answers written by narration model `deepseek-v4.1-flash` with reasoning effort `none` "
+            "and impersonate model `glm-5.3-flash` with reasoning effort `high`.",
+        )
+
+    def test_the_header_reports_failed_calls_and_a_stop_that_was_not_the_budget(self):
+        cases = {"narration-1": {"case_id": "narration-1", "kind": "narration"}}
+        stopped = make_pack_evidence(cases, kinds=("narration",), run={"stop": {"reason": "token_limit"}}, failed_calls=2)
+        budget = make_pack_evidence(cases, kinds=("narration",), run={"stop": {"reason": "budget"}})
+
+        header = scoring.pack_header(stopped, 0.0)
+
+        self.assertIn("2 failed call(s) not scored.", header)
+        self.assertIn("Stop reason: `token_limit`.", header)
+        self.assertNotIn("Stop reason", scoring.pack_header(budget, 0.0))
+
+    def test_the_by_kind_section_gives_each_kind_its_thirds_in_story_order(self):
+        cases = {f"narration-{index}": {"case_id": f"narration-{index}", "kind": "narration"} for index in range(1, 7)}
+        cases["impersonate-7"] = {"case_id": "impersonate-7", "kind": "impersonate"}
+        verdicts = [
+            answer_verdict(case_id, "ends_on_question", fault=fault)
+            for case_id, fault in zip(list(cases)[:6], [True, True, True, False, False, False])
+        ]
+        verdicts.append(answer_verdict("impersonate-7", "ends_on_question", fault=True))
+        verdicts += [
+            answer_verdict(case_id, "stock_phrase_use", score=score)
+            for case_id, score in zip(list(cases)[:6], [0.5, 0.3, 0.9, 1.0, 0.5, 0.1])
+        ]
+        checkers = [
+            scoring.checker_of(checker_module("e", "ends_on_question", ends_on_question, kinds=("narration", "impersonate"))),
+            scoring.checker_of(checker_module("s", "stock_phrase_use", ends_on_question, kinds=("narration",))),
+        ]
+
+        text = scoring.pack_results_markdown(make_pack_evidence(cases), verdicts, cases, checkers)
+
+        self.assertIn("## By kind", text)
+        self.assertIn("| ends_on_question | narration | 6 | 50.0 | 100.0 / 50.0 / 0.0 |", text)
+        self.assertIn("| ends_on_question | impersonate | 1 | 100.0 | — |", text)
+        self.assertIn("| stock_phrase_use | narration | 6 | 0.55 | 0.40 / 0.95 / 0.30 |", text)
+
+    def test_a_pack_of_one_kind_gets_no_by_kind_section(self):
+        cases = {"narration-1": {"case_id": "narration-1", "kind": "narration"}}
+        verdicts = [answer_verdict("narration-1", "ends_on_question", fault=False)]
+        checkers = [scoring.checker_of(checker_module("e", "ends_on_question", ends_on_question))]
+
+        text = scoring.pack_results_markdown(make_pack_evidence(cases, kinds=("narration",)), verdicts, cases, checkers)
+
+        self.assertNotIn("## By kind", text)
+
+
+class ScorePackTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.pack, _ = write_pack(self.directory.name, replies=("Who is asking?", "A maid opens the door a hand's width."))
+        self.out = Path(self.directory.name) / "scoring" / "run-1"
+
+    def score(self, modules, **overrides):
+        values = {
+            "pack": str(self.pack),
+            "out": str(self.out),
+            "kinds": "narration,impersonate",
+            "criteria": None,
+            "passing_only": False,
+            "workers": 1,
+            "budget": loop.DEFAULT_BUDGET,
+        }
+        values.update(overrides)
+        lines = []
+        fake = AnsweringProvider(lambda payload: chat_response("judge says no", finish="length"))
+        with quiet():
+            report = loop.cmd_score_pack(
+                argparse.Namespace(**values), make_ctx=context_maker(fake), out=lines.append, checkers=InMemoryCheckers(*modules)
+            )
+        return report, lines
+
+    def results(self):
+        return (self.out / scoring.RESULTS_FILE).read_text(encoding="utf-8")
+
+    def test_every_answer_of_the_pack_is_scored_and_a_cut_off_answer_gets_no_verdict(self):
+        append_impersonate(self.pack, 'You ask, "Is the master home?"')
+        cut_off_call(self.pack, 8)
+        modules = [
+            checker_module("e", "ends_on_question", ends_on_question, kinds=("narration", "impersonate")),
+            checker_module("q", "too_often_a_question", question_rate, scope="story", kinds=("impersonate",)),
+        ]
+
+        report, lines = self.score(modules)
+
+        text = self.results()
+        self.assertEqual((report.done, report.total, report.results_written), (4, 4, True))
+        self.assertIn("4 of 4 checker verdicts", lines[0])
+        self.assertIn(f"results: {self.out / scoring.RESULTS_FILE}", lines)
+        self.assertIn("# Results of the pack", text)
+        self.assertIn("4 answers of kind impersonate, narration", text)
+        self.assertIn("Game persona `julian`, narrator mode `interactive_fiction`, posture `second person, present tense`.", text)
+        self.assertIn("Answers written by narration model `not recorded` with reasoning effort `not recorded`", text)
+        self.assertNotIn("Quantifier", text)
+        self.assertNotIn("spread", text)
+        self.assertIn("Invalid answers: 1 (cut_off 1).", text)
+        self.assertIn("Time: not recorded.", text)
+        self.assertIn("| ends_on_question | script | yes | % with the fault | 66.7 | 66.7 | 0.0 | 3 | 0 |", text)
+        self.assertIn("| too_often_a_question | script | yes | mean score | 0.5 | 0.5 | 0.0 | 1 | 0 |", text)
+        verdicts = files.read_jsonl(self.out / scoring.VERDICTS_FILE)
+        story_rows = [row for row in verdicts if row["criterion"] == "too_often_a_question"]
+        self.assertEqual(len(story_rows), 1)
+        self.assertTrue(story_rows[0]["case_id"].endswith("redmist/trial-1"))
+        self.assertEqual(story_rows[0]["verdict"]["detail"], "2 answers")
+        scored = {row["case_id"] for row in verdicts if row["criterion"] == "ends_on_question"}
+        self.assertEqual(scored, {"narration-4", "impersonate-6", "impersonate-12"})
+
+    def test_a_second_pass_continues_from_the_verdicts_the_first_one_left(self):
+        judged = []
+
+        def counted(item, ctx):
+            judged.append(item["case_id"])
+            return {"fault": False}
+
+        module = checker_module("e", "ends_on_question", counted, kinds=("narration",))
+        first, _ = self.score([module])
+        second, _ = self.score([module])
+
+        self.assertEqual((first.done, first.total), (2, 2))
+        self.assertEqual(judged, ["narration-4", "narration-8"])
+        self.assertEqual((second.done, second.total, second.results_written), (2, 2, True))
+        self.assertEqual(len(files.read_jsonl(self.out / scoring.VERDICTS_FILE)), 2)
+
+    def test_passing_only_keeps_the_checkers_whose_judge_passed_its_check(self):
+        modules = [
+            checker_module("e", "ends_on_question", ends_on_question, kinds=("narration",)),
+            checker_module("g", "garbled_sentence", ends_on_question, kinds=("narration",), judge="glm-5.3-flash", judge_passed_check=False),
+        ]
+
+        report, _ = self.score(modules, passing_only=True)
+
+        text = self.results()
+        self.assertIn("| ends_on_question | script | yes |", text)
+        self.assertNotIn("garbled_sentence", text)
+        self.assertEqual({row["criterion"] for row in files.read_jsonl(self.out / scoring.VERDICTS_FILE)}, {"ends_on_question"})
+        self.assertEqual((report.done, report.total), (2, 2))
+
+    def test_a_pack_without_a_call_of_the_kinds_is_refused(self):
+        keep = [call for call in files.read_jsonl(self.pack / "calls.jsonl") if call["id"] != 6]
+        files.write_jsonl(self.pack / "calls.jsonl", keep)
+
+        with self.assertRaises(scoring.ScoreRefused):
+            self.score([checker_module("q", "too_often_a_question", question_rate, scope="story", kinds=("impersonate",))], kinds="impersonate")
+
+    def test_a_second_pass_of_another_kind_adds_its_verdicts_to_the_same_folder(self):
+        module = checker_module("e", "ends_on_question", ends_on_question, kinds=("narration",))
+        either_kind = checker_module("e", "ends_on_question", ends_on_question, kinds=("narration", "impersonate"))
+        self.score([module], kinds="narration")
+
+        second_kind, _ = self.score([either_kind], kinds="impersonate")
+
+        self.assertEqual((second_kind.done, second_kind.total), (1, 1))
+        self.assertEqual(
+            {row["case_id"] for row in files.read_jsonl(self.out / scoring.VERDICTS_FILE)},
+            {"narration-4", "narration-8", "impersonate-6"},
+        )
+
+    def test_a_folder_that_scores_another_pack_is_refused(self):
+        module = checker_module("e", "ends_on_question", ends_on_question, kinds=("narration",))
+        self.score([module], kinds="narration")
+        other_directory = tempfile.TemporaryDirectory(dir=self.directory.name)
+        self.addCleanup(other_directory.cleanup)
+        other, _ = write_pack(other_directory.name, replies=("I do not know.", "A maid opens the door a hand's width."))
+
+        with self.assertRaises(scoring.ScoreRefused) as caught:
+            self.score([module], pack=str(other))
+
+        self.assertIn("changed: files_sha256, folder", str(caught.exception))
+
+    def test_a_pack_that_changed_after_its_first_pass_is_refused(self):
+        module = checker_module("e", "ends_on_question", ends_on_question, kinds=("narration",))
+        self.score([module], kinds="narration")
+        setup_path = self.pack / "setup.json"
+        setup = json.loads(setup_path.read_text(encoding="utf-8"))
+        setup_path.write_text(json.dumps({**setup, "posture": "third person, past tense"}), encoding="utf-8")
+
+        with self.assertRaises(scoring.ScoreRefused) as caught:
+            self.score([module], kinds="narration")
+
+        self.assertIn("changed: files_sha256", str(caught.exception))
+
+    def test_a_folder_that_holds_a_replayed_trial_is_refused_before_a_pack_is_recorded(self):
+        self.out.mkdir(parents=True)
+        (self.out / replay.TRIAL_FILE).write_text("{}", encoding="utf-8")
+
+        with self.assertRaises(scoring.ScoreRefused) as caught:
+            self.score([checker_module("e", "ends_on_question", ends_on_question, kinds=("narration",))])
+
+        self.assertIn(f"{self.out} holds trial.json of a replayed trial", str(caught.exception))
+        self.assertFalse((self.out / scoring.PACK_SCORING_FILE).exists())
+
+    def test_passing_only_with_no_checker_left_is_refused_before_the_folder_is_made(self):
+        modules = [checker_module("g", "garbled_sentence", ends_on_question, kinds=("narration",), judge="glm-5.3-flash", judge_passed_check=False)]
+
+        with self.assertRaises(loop.LoopError):
+            self.score(modules, passing_only=True)
+
+        self.assertFalse(self.out.exists())
+
+    def test_a_failed_call_is_not_scored_and_the_results_say_how_many_were_left_out(self):
+        fail_call(self.pack, 6)
+
+        report, _ = self.score([checker_module("e", "ends_on_question", ends_on_question, kinds=("narration", "impersonate"))])
+
+        text = self.results()
+        self.assertIn("2 answers of kind", text)
+        self.assertIn("1 failed call(s) not scored.", text)
+        self.assertNotIn("impersonate-6", {row["case_id"] for row in files.read_jsonl(self.out / scoring.VERDICTS_FILE)})
+        self.assertEqual((report.done, report.total), (2, 2))
+
+    def test_the_spent_cost_of_a_folder_that_holds_only_verdicts(self):
+        folder = Path(self.directory.name) / "only-verdicts"
+        folder.mkdir()
+        files.write_jsonl(folder / scoring.VERDICTS_FILE, [{"key": "k", "cost": 0.25}])
+
+        self.assertEqual(loop.spent_in(folder), 0.25)
+
+    def test_the_command_takes_the_pack_its_folder_and_the_checkers_to_keep(self):
+        args = loop.parser().parse_args(["score-pack", "/p", "--out", "/o"])
+        passing = loop.parser().parse_args(["score-pack", "/p", "--out", "/o", "--passing-only", "--criteria", "ends_on_question"])
+
+        self.assertEqual((args.pack, args.out, args.kinds, args.passing_only), ("/p", "/o", "narration,impersonate", False))
+        self.assertEqual((args.workers, args.budget), (replay.DEFAULT_WORKERS, loop.DEFAULT_BUDGET))
+        self.assertIs(args.handler, loop.cmd_score_pack)
+        self.assertEqual((passing.passing_only, passing.criteria), (True, "ends_on_question"))
 
 
 if __name__ == "__main__":

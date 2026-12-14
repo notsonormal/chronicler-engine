@@ -15,6 +15,8 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
     python scripts/eval/loop.py run --cases <set> --connection opencode-go-deepseek-v4.1-flash \\
         --reasoning-effort low --max-tokens 16000 --trial <trial> --out <folder>
     python scripts/eval/loop.py score ~/.local/share/chronicler-evidence/prompt-evals/parroting-2
+    python scripts/eval/loop.py score-pack <pack folder> --out <folder> \\
+        [--kinds narration,impersonate] [--criteria too_often_a_question] [--passing-only]
     python scripts/eval/loop.py tokens <trial folder>
     python scripts/eval/loop.py cases list
     python scripts/eval/loop.py cases from-calls <database or calls.jsonl>... --name <set> --source-commit <sha>
@@ -28,6 +30,13 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
 ``agreement`` scores one checker against the frozen reference labels of a judge-reference
 case set and prints its row of judges.md (``agreement.py``); it replays nothing, and it
 judges each case ``--repeats`` times (default 3), because one run of a judge is noise.
+
+``score-pack`` scores the answers a ``scripts/trial.py`` reading pack already holds, of the
+kinds ``--kinds`` names, through the same checkers as a trial: the pack's answers are the
+outputs, its one version is ``pack``, and no call goes to the model that made them.
+``--passing-only`` keeps the checkers whose judge passed the check of ``JUDGES_REPORT``.
+Its folder holds ``verdicts.jsonl``, which a second run continues, ``results.md``, and
+``pack.json``, which names the pack the folder belongs to.
 
 A versions file is described in ``versions.py``, a case set in ``case_sets.py``, the
 builders of its cases in ``case_builders.py``, the checkers in ``scoring.py`` and the
@@ -107,6 +116,10 @@ def session_name(trial_name, session_owner):
     return f"eval-{trial_name}:{session_owner}"
 
 
+def split_names(value):
+    return tuple(name.strip() for name in value.split(",") if name.strip())
+
+
 def make_context(trial_name, session_owner, budget, spent):
     provider = OpenCodeGo(read_key(), session_name(trial_name, session_owner))
     return TrialContext(provider, budget, spent=spent, judge_session=session_name(trial_name, JUDGE_SESSION))
@@ -118,7 +131,7 @@ def cmd_run(args, make_ctx=make_context, out=print):
     if case_set.meta.get("kind") == reference_labels.KIND:
         raise LoopError(f"case set {case_set.name} holds outputs with reference labels, not requests; score a checker against it with `loop.py agreement`")
     if args.kinds:
-        kinds = set(args.kinds.split(","))
+        kinds = set(split_names(args.kinds))
         case_set.cases = [case for case in case_set.cases if case["kind"] in kinds]
     if args.limit:
         case_set.cases = case_set.cases[: args.limit]
@@ -161,12 +174,34 @@ def cmd_score(args, make_ctx=make_context, out=print, checkers=scoring.CHECKERS)
     trial, jobs = replay.read_trial(folder)
     outputs = replay.read_outputs(folder)
     case_set = case_sets.load_case_set(trial["case_set"]["name"])
-    only = set(args.criteria.split(",")) if args.criteria else None
+    only = set(split_names(args.criteria)) if args.criteria else None
     loaded = scoring.load_checkers(checkers, only)
     budget = args.budget if args.budget is not None else trial["budget"]
     ctx = make_ctx(trial["trial"], JUDGE_SESSION, budget, spent_in(folder))
     report = scoring.score_trial(folder, trial, jobs, outputs, case_set, ctx, loaded, args.workers)
     out(f"{report.done} of {report.total} checker verdicts, ${ctx.spent:.4f} spent in the trial")
+    if report.stop:
+        out(f"stopped: {report.stop}")
+    if report.failed_at_provider:
+        out(f"{report.failed_at_provider} checker calls failed at the provider; run the same command again to send them again")
+    if report.results_written:
+        out(f"results: {folder / scoring.RESULTS_FILE}")
+    return report
+
+
+def cmd_score_pack(args, make_ctx=make_context, out=print, checkers=scoring.CHECKERS):
+    folder = Path(args.out).expanduser()
+    kinds = split_names(args.kinds)
+    only = set(split_names(args.criteria)) if args.criteria else None
+    loaded = scoring.load_checkers(checkers, only)
+    if args.passing_only:
+        loaded = [checker for checker in loaded if checker.judge.passed_check]
+    if not loaded:
+        raise LoopError("no checker is left to score this pack; drop --passing-only or name another --criteria")
+    cases, evidence = case_builders.build_pack_scoring_inputs(Path(args.pack).expanduser(), kinds)
+    ctx = make_ctx(folder.name, JUDGE_SESSION, args.budget, spent_in(folder))
+    report = scoring.score_pack(folder, evidence, cases, ctx, loaded, args.workers)
+    out(f"{report.done} of {report.total} checker verdicts, ${ctx.spent:.4f} spent in the scoring run")
     if report.stop:
         out(f"stopped: {report.stop}")
     if report.failed_at_provider:
@@ -224,7 +259,7 @@ def made_by():
 
 
 def cmd_cases_from_pack(args, out=print):
-    kinds = tuple(args.kinds.split(","))
+    kinds = split_names(args.kinds)
     call_ids = [int(value) for value in args.call_ids.split(",")] if args.call_ids else None
     cases = case_builders.build_from_pack(args.pack, kinds, args.points, call_ids)
     source = case_sets.CaseSetSource(
@@ -272,7 +307,7 @@ def cmd_cases_from_ticket07_reference(args, out=print):
 
 
 def cmd_cases_from_calls(args, out=print):
-    cases = case_builders.build_from_calls(args.sources, tuple(args.kinds.split(",")))
+    cases = case_builders.build_from_calls(args.sources, split_names(args.kinds))
     source = case_sets.CaseSetSource(
         description=args.description or f"Stored calls of {', '.join(args.sources)}",
         source=", ".join(str(Path(path).resolve()) for path in args.sources),
@@ -316,6 +351,16 @@ def parser():
     score.add_argument("--workers", type=int, default=replay.DEFAULT_WORKERS)
     score.add_argument("--budget", type=float, help="raise the trial's budget to finish a stopped scoring pass")
     score.set_defaults(handler=cmd_score)
+
+    score_pack = commands.add_parser("score-pack", help="score the answers a trial.py reading pack already holds")
+    score_pack.add_argument("pack", help="a reading pack folder of scripts/trial.py")
+    score_pack.add_argument("--out", required=True, help="the scoring folder, where verdicts.jsonl and results.md go")
+    score_pack.add_argument("--kinds", default=",".join(case_builders.PACK_CASE_KINDS))
+    score_pack.add_argument("--criteria", help="comma-separated criteria; default every checker")
+    score_pack.add_argument("--passing-only", action="store_true", help="keep only the checkers whose judge passed its check")
+    score_pack.add_argument("--workers", type=int, default=replay.DEFAULT_WORKERS)
+    score_pack.add_argument("--budget", type=float, default=DEFAULT_BUDGET)
+    score_pack.set_defaults(handler=cmd_score_pack)
 
     agree = commands.add_parser("agreement", help="score a checker against the reference labels of a judge-reference set")
     agree.add_argument("cases", help="a judge-reference case set name under scripts/eval/cases/")
