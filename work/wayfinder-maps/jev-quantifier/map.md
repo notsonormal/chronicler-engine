@@ -19,7 +19,7 @@ The engine has a Connection for decision models, and the Quantifier uses Jev for
 
 ## Decisions so far
 
-<!-- one line per closed ticket: [title](link) — gist -->
+- [Research the decision-model API](issues/01-research-the-decision-model-api.md) — three decision wire shapes and the fields a decision Connection needs are in [decision-model-api.md](assets/decision-model-api.md); tickets 04 and 05 still own the Connection UI and the Jev/LLM split.
 
 ## Not yet specified
 
