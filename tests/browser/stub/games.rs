@@ -578,7 +578,8 @@ async fn check_a_refused_switch_or_an_invalid_new_game_from_the_games_tab_keeps_
 
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
-        .run(
+        .run_on_own_page(
+            "a delete confirmation that the check accepts",
             StubActionOutcome::Pending,
             check_deleting_a_saved_game_keeps_keyboard_focus_in_the_panel,
         )

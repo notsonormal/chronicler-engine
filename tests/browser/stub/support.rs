@@ -5,25 +5,37 @@ use futures_util::future::FutureExt;
 
 use super::*;
 
-struct CheckReport {
-    name: String,
-    duration: Duration,
-    passed: bool,
-}
-
 /// Each check gets a fresh `StubServer` carrying the action outcome it asked
-/// for and its own page, so one check's server state cannot reach the next. The
-/// browser launch is paid once per runner instead of once per check.
+/// for, so one check's server state cannot reach the next. The browser launch is
+/// paid once per runner instead of once per check, and so is the page: the
+/// checks of a runner take turns on one page, which goes to the stub of each
+/// check. A stub listens on its own port, so each check starts on a new origin.
+///
+/// A runner that is dropped without `finish` panics, because the failures of its
+/// checks would then go unreported.
 pub(super) struct StubRunner {
     browser: SharedBrowser,
-    reports: Vec<CheckReport>,
+    shared_page: Option<playwright_rs::Page>,
+    reports: CheckReports,
+    finished: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum PageUse {
+    /// The page that the checks of the runner take turns on.
+    Shared,
+    /// A page that only this check uses, for a check that adds a page-level
+    /// listener or route: a navigation does not remove those.
+    Own,
 }
 
 impl StubRunner {
     pub(super) async fn launch() -> Self {
         Self {
             browser: SharedBrowser::launch().await,
-            reports: Vec::new(),
+            shared_page: None,
+            reports: CheckReports::new("Stub"),
+            finished: false,
         }
     }
 
@@ -36,7 +48,33 @@ impl StubRunner {
     ) where
         Fut: std::future::Future<Output = ()>,
     {
-        self.run_checked(true, outcome, check).await;
+        self.run_checked(PageUse::Shared, true, outcome, check)
+            .await;
+    }
+
+    /// For a check that adds a page-level listener (`on_dialog`) or route. `reason`
+    /// names it.
+    pub(super) async fn run_on_own_page<Fut>(
+        &mut self,
+        _reason: &'static str,
+        outcome: StubActionOutcome,
+        check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
+    ) where
+        Fut: std::future::Future<Output = ()>,
+    {
+        self.run_checked(PageUse::Own, true, outcome, check).await;
+    }
+
+    pub(super) async fn run_on_own_page_without_convergence<Fut>(
+        &mut self,
+        _own_page_reason: &'static str,
+        _convergence_reason: &'static str,
+        outcome: StubActionOutcome,
+        check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
+    ) where
+        Fut: std::future::Future<Output = ()>,
+    {
+        self.run_checked(PageUse::Own, false, outcome, check).await;
     }
 
     /// For a check that leaves the page in a state that no fresh render can match
@@ -49,11 +87,13 @@ impl StubRunner {
     ) where
         Fut: std::future::Future<Output = ()>,
     {
-        self.run_checked(false, outcome, check).await;
+        self.run_checked(PageUse::Shared, false, outcome, check)
+            .await;
     }
 
     async fn run_checked<Fut>(
         &mut self,
+        page_use: PageUse,
         converges: bool,
         outcome: StubActionOutcome,
         check: impl FnOnce(playwright_rs::Page, StubServer) -> Fut,
@@ -63,7 +103,7 @@ impl StubRunner {
         let name = check_name(&check);
         let start = Instant::now();
         let stub = StubServer::start(outcome).await;
-        let page = self.browser.open_page(&stub).await;
+        let page = self.page_for(page_use, &stub).await;
 
         let result = AssertUnwindSafe(async {
             check(page.clone(), stub.lent()).await;
@@ -73,55 +113,58 @@ impl StubRunner {
         })
         .catch_unwind()
         .await;
-        let _ = page.close().await;
+        let passed = result.is_ok();
+        self.keep_or_close(page, page_use, passed).await;
 
-        self.reports.push(CheckReport {
-            name,
-            duration: start.elapsed(),
-            passed: result.is_ok(),
-        });
+        self.reports.push(name, start.elapsed(), passed);
+    }
+
+    async fn page_for(&mut self, page_use: PageUse, stub: &StubServer) -> playwright_rs::Page {
+        let reusable = match page_use {
+            PageUse::Shared => self.shared_page.take(),
+            PageUse::Own => None,
+        };
+        match reusable {
+            Some(page) => {
+                self.browser.show_stub(&page, stub).await;
+                page
+            }
+            None => self.browser.open_page(stub).await,
+        }
+    }
+
+    /// A page of a failed check may be in any state, so it is not reused.
+    async fn keep_or_close(&mut self, page: playwright_rs::Page, page_use: PageUse, passed: bool) {
+        if page_use == PageUse::Shared && passed {
+            match self.browser.reset_page(&page).await {
+                Ok(()) => {
+                    self.shared_page = Some(page);
+                    return;
+                }
+                Err(why) => eprintln!("the shared page is not reusable ({why}); opening a new one"),
+            }
+        }
+        let _ = page.close().await;
     }
 
     /// The browser is closed before the panic so no driver process outlives the
     /// test.
-    pub(super) async fn finish(self) {
-        let failed: Vec<String> = self
-            .reports
-            .iter()
-            .filter(|report| !report.passed)
-            .map(|report| report.name.clone())
-            .collect();
-        print_summary(&self.reports);
+    pub(super) async fn finish(mut self) {
+        self.finished = true;
+        let failure = self.reports.summarize();
         self.browser.close().await;
-        if !failed.is_empty() {
-            panic!(
-                "{} stub check(s) failed: {}",
-                failed.len(),
-                failed.join(", ")
-            );
+        if let Some(failure) = failure {
+            panic!("{failure}");
         }
     }
 }
 
-/// The summary and the failed-check list cannot drift from the `check_*` function
-/// they name.
-fn check_name<Check>(_check: &Check) -> String {
-    let full = std::any::type_name::<Check>();
-    full.rsplit("::").next().unwrap_or(full).to_string()
-}
-
-fn print_summary(reports: &[CheckReport]) {
-    eprintln!("--- Stub checks ({}) ---", reports.len());
-    for report in reports {
-        let status = if report.passed { "OK" } else { "FAIL" };
-        eprintln!(
-            "  {:>7.3}s  [{status}]  {}",
-            report.duration.as_secs_f64(),
-            report.name
-        );
+impl Drop for StubRunner {
+    fn drop(&mut self) {
+        if !self.finished && !std::thread::panicking() {
+            panic!("a StubRunner was dropped without `finish`, so no failed check was reported");
+        }
     }
-    let total: f64 = reports.iter().map(|r| r.duration.as_secs_f64()).sum();
-    eprintln!("  {total:>7.3}s  total (shared browser)");
 }
 
 pub(super) async fn eval_string(page: &playwright_rs::Page, script: &str) -> String {

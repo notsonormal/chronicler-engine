@@ -4,32 +4,26 @@ use super::*;
 /// select reach the server, and does the re-rendered form reflect the persisted
 /// value. The edit-form render is covered at HTTP (`worlds.md` 25.6, 25.5).
 // [docs/specs/browser_worlds.md] SCENARIO: 29.2
-#[tokio::test]
-async fn test_world_posture_change_autosaves_server_state() {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, _port| async move {
-            open_world_edit(&page).await;
+async fn check_world_posture_change_autosaves_server_state(page: playwright_rs::Page, _port: u16) {
+    open_world_edit(&page).await;
 
-            // The auto-save answers nothing: the browser flags the save after the
-            // request ended well.
-            select_option_and_await_saved(
-                &page,
-                r#"#edit-dialog select[name="narrative_tense"]"#,
-                "present",
-                "world-posture-status",
-            )
-            .await;
+    // The auto-save answers nothing: the browser flags the save after the
+    // request ended well.
+    select_option_and_await_saved(
+        &page,
+        r#"#edit-dialog select[name="narrative_tense"]"#,
+        "present",
+        "world-posture-status",
+    )
+    .await;
 
-            // Reload and re-open the edit form so the select re-renders from the
-            // persisted world.
-            page.reload(None)
-                .await
-                .expect("reload after the posture change");
-            open_world_edit(&page).await;
-            let selected: String = page
+    // Reload and re-open the edit form so the select re-renders from the
+    // persisted world.
+    page.reload(None)
+        .await
+        .expect("reload after the posture change");
+    open_world_edit(&page).await;
+    let selected: String = page
                 .evaluate::<(), String>(
                     r#"(() => {
                         const sel = document.querySelector('#edit-dialog select[name="narrative_tense"]');
@@ -39,37 +33,28 @@ async fn test_world_posture_change_autosaves_server_state() {
                 )
                 .await
                 .unwrap_or_default();
-            assert_eq!(
-                selected, "present",
-                "the posture change must reach the server: the re-rendered form should show the persisted tense"
-            );
-        },
-    )
-    .await;
+    assert_eq!(
+        selected, "present",
+        "the posture change must reach the server: the re-rendered form should show the persisted tense"
+    );
 }
 
 // [docs/specs/browser_worlds.md] SCENARIO: 29.3
-#[tokio::test]
-async fn test_world_edit_cancel_keeps_focus_in_the_panel() {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, _port| async move {
-            open_world_edit(&page).await;
+async fn check_world_edit_cancel_keeps_focus_in_the_panel(page: playwright_rs::Page, _port: u16) {
+    open_world_edit(&page).await;
 
-            let cancel = r#"#edit-dialog button:has-text("Cancel")"#;
-            page.locator(cancel).await.focus().await.unwrap();
-            start_counting_requests(&page).await;
-            click_and_close_dialog(&page, cancel).await;
-            assert_eq!(requests_counted(&page).await, 0, "Cancel sends no request");
+    let cancel = r#"#edit-dialog button:has-text("Cancel")"#;
+    page.locator(cancel).await.focus().await.unwrap();
+    start_counting_requests(&page).await;
+    click_and_close_dialog(&page, cancel).await;
+    assert_eq!(requests_counted(&page).await, 0, "Cancel sends no request");
 
-            let kept = wait_for_condition_async(
-                std::time::Duration::from_secs(2),
-                std::time::Duration::from_millis(25),
-                || async {
-                    page.evaluate::<(), bool>(
-                        r#"() => {
+    let kept = wait_for_condition_async(
+        std::time::Duration::from_secs(2),
+        std::time::Duration::from_millis(25),
+        || async {
+            page.evaluate::<(), bool>(
+                r#"() => {
                             const active = document.activeElement;
                             const panel = document.querySelector('.worlds-panel');
                             return !!active
@@ -77,18 +62,24 @@ async fn test_world_edit_cancel_keeps_focus_in_the_panel() {
                                 && !!panel
                                 && panel.contains(active);
                         }"#,
-                        None,
-                    )
-                    .await
-                    .unwrap_or(false)
-                },
+                None,
             )
-            .await;
-            assert!(
-                kept,
-                "cancelling the world edit must leave focus inside the worlds panel"
-            );
+            .await
+            .unwrap_or(false)
         },
     )
     .await;
+    assert!(
+        kept,
+        "cancelling the world edit must leave focus inside the worlds panel"
+    );
+}
+
+pub(super) async fn run_checks(runner: &mut FullStackRunner) {
+    runner
+        .run(check_world_posture_change_autosaves_server_state)
+        .await;
+    runner
+        .run(check_world_edit_cancel_keeps_focus_in_the_panel)
+        .await;
 }

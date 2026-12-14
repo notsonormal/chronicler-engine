@@ -3,10 +3,9 @@ use std::time::Duration;
 use playwright_rs::LaunchOptions;
 use playwright_rs::Playwright;
 
-use super::convergence::assert_screen_converged;
 use super::htmx_settle::{await_panel_ready, click_and_settle, install_htmx_settle};
 use super::html::{part_of_screen, preset_card_html_slice};
-use super::server::{buffer_text, get_config_port, registered_server_logs, tail_lines, TestServer};
+use super::server::{buffer_text, registered_server_logs, tail_lines};
 use super::screen::{wait_for_screen_current, WAIT_FOR_SCREEN_INIT_SCRIPT};
 use super::stub_server::StubServer;
 #[allow(unused_imports)]
@@ -106,28 +105,8 @@ async fn close_chrome(playwright: &playwright_rs::Playwright, browser: &playwrig
     let _ = playwright.shutdown().await;
 }
 
-/// After the test, the page must converge: each visible part equals a fresh
-/// `GET /screen` of that part.
-pub async fn with_test_page<F, Fut>(config_path: &str, world: &str, persona: &str, test_fn: F)
-where
-    F: FnOnce(playwright_rs::Page, u16) -> Fut,
-    Fut: std::future::Future<Output = ()>,
-{
-    let port = get_config_port(config_path).expect("Failed to get config port");
-    let _server = TestServer::new_with_mock(port, world, persona).await;
-
-    let (playwright, browser) = launch_chrome().await;
-    let page = browser.new_page().await.unwrap();
-
-    goto_with_connection_check(&page, port)
-        .await
-        .expect("Failed to connect to server");
-
-    test_fn(page.clone(), port).await;
-    assert_screen_converged(&page).await;
-
-    close_chrome(&playwright, &browser).await;
-}
+/// The size of a page that `Browser::new_page` opens.
+const DEFAULT_VIEWPORT: (u32, u32) = (1280, 720);
 
 pub struct SharedBrowser {
     _playwright: playwright_rs::Playwright,
@@ -147,19 +126,68 @@ impl SharedBrowser {
         close_chrome(&self._playwright, &self.browser).await;
     }
 
+    /// A page for a full-stack check, opened on the engine of that check.
+    pub async fn open_full_stack_page(&self, port: u16) -> playwright_rs::Page {
+        let page = self.browser.new_page().await.unwrap();
+        goto_with_connection_check(&page, port)
+            .await
+            .expect("Failed to connect to server");
+        page
+    }
+
+    /// A page of its own: for a check that adds a page-level listener, or for the
+    /// first check of a batch.
     pub async fn open_page(&self, stub: &StubServer) -> playwright_rs::Page {
         let page = self.browser.new_page().await.unwrap();
-        let url = stub.url();
         install_htmx_settle(&page).await;
         page.add_init_script(WAIT_FOR_SCREEN_INIT_SCRIPT)
             .await
             .expect("add_init_script for the screen waiter");
+        self.show_stub(&page, stub).await;
+        page
+    }
+
+    /// Moves a page that `open_page` made to another stub. Each stub listens on its
+    /// own port, so the page gets a new origin and a fresh `sessionStorage`.
+    pub async fn show_stub(&self, page: &playwright_rs::Page, stub: &StubServer) {
+        let url = stub.url();
         page.goto(&url, None)
             .await
             .unwrap_or_else(|e| panic!("navigate to stub at {url}: {e}"));
-        wait_for_story_log(&page).await;
-        wait_for_screen_current(&page).await;
-        page
+        wait_for_story_log(page).await;
+        wait_for_screen_current(page).await;
+    }
+
+    /// Puts back what a check can change on a page and a navigation does not
+    /// reset: the viewport, the emulated media, the stored data of the origin and
+    /// the mouse position.
+    pub async fn reset_page(&self, page: &playwright_rs::Page) -> Result<(), String> {
+        page.set_viewport_size(playwright_rs::Viewport {
+            width: DEFAULT_VIEWPORT.0,
+            height: DEFAULT_VIEWPORT.1,
+        })
+        .await
+        .map_err(|e| format!("reset the viewport: {e}"))?;
+        page.emulate_media(Some(
+            playwright_rs::EmulateMediaOptions::builder()
+                .media(playwright_rs::Media::NoOverride)
+                .color_scheme(playwright_rs::ColorScheme::NoOverride)
+                .reduced_motion(playwright_rs::ReducedMotion::NoOverride)
+                .forced_colors(playwright_rs::ForcedColors::NoOverride)
+                .build(),
+        ))
+        .await
+        .map_err(|e| format!("reset the emulated media: {e}"))?;
+        page.mouse()
+            .move_to(-1, -1, None)
+            .await
+            .map_err(|e| format!("move the mouse off the page: {e}"))?;
+        page.evaluate::<(), ()>(
+            "() => { try { sessionStorage.clear(); localStorage.clear(); } catch (_) {} }",
+            None,
+        )
+        .await
+        .map_err(|e| format!("clear the stored data: {e}"))
     }
 }
 

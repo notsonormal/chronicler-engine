@@ -983,7 +983,11 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(outcome, check_a_request_asks_at_once_when_it_ends)
+        .run_on_own_page(
+            "a delete confirmation that the check accepts",
+            outcome,
+            check_a_request_asks_at_once_when_it_ends,
+        )
         .await;
     runner
         .run(

@@ -593,7 +593,11 @@ async fn check_a_load_error_ends_a_check_of_the_command_form_and_not_one_of_anot
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     let pending = StubActionOutcome::Pending;
     runner
-        .run(pending, check_the_close_control_of_the_notice_hides_it)
+        .run_on_own_page(
+            "a delete confirmation that the check accepts",
+            pending,
+            check_the_close_control_of_the_notice_hides_it,
+        )
         .await;
     runner
         .run(
@@ -614,7 +618,8 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(
+        .run_on_own_page(
+            "a delete confirmation that the check accepts",
             pending,
             check_a_notice_stays_until_the_next_request_a_failing_load_works_again_or_close,
         )
@@ -626,7 +631,8 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run_without_convergence(
+        .run_on_own_page_without_convergence(
+            "a delete confirmation that the check accepts",
             "the check stops the engine",
             pending,
             check_no_answer_raises_the_banner_and_no_slot_or_notice_holds_a_report,
