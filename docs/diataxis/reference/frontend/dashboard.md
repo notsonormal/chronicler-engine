@@ -106,7 +106,7 @@ The server owns the three role states. It reads them from the LLM Messages recor
 
 ## Story Log and Swipes
 
-Each story-log entry is one Message. A swipe switch makes the target Swipe active, so every part shows the Swipe state of that Swipe. Only the last Message shows swipe controls.
+Each story-log entry is one Message. A swipe switch makes the target Swipe active, so every part shows the Swipe state of that Swipe. Only the last Message shows swipe controls, the Rewrite control, and the Room control. The Room control shows the active Swipe's Room name and opens the Room form in the edit dialog.
 
 The World description shows above the opening Narration and is not a Message. Only author text shows an image: the World description and the opening Narration that the World made. The text of a model or a player never shows an image.
 

@@ -32,6 +32,7 @@ functions = [
   { name = "GameWriter::show_draft", hash = "9f950003fa9a34fb" },
   { name = "GameWriter::switch_swipe", hash = "ebcc076cd051d3ef" },
   { name = "GameWriter::edit", hash = "85f6a6610e7ba868" },
+  { name = "GameWriter::set_room", hash = "82f406472c5ff5ab" },
   { name = "GameWriter::delete_last", hash = "a0848fee644d823b" },
   { name = "GameWriter::clear_failure_and_put_dock", hash = "fa3ce380bb84ec9f" },
   { name = "GameWriter::replace", hash = "b48ed45d28648c7d" },

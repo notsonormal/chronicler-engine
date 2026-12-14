@@ -164,7 +164,7 @@ fn test_each_generation_makes_its_user_message_and_flags() {
             false,
         ),
         (
-            Generation::Event(event_record()),
+            Generation::Event(Box::new(event_record())),
             None,
             "Previous narration:\nYou enter the inn.\n\nTrigger direction: the gate swings open\n\nContinue the scene naturally",
             None,

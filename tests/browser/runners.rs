@@ -27,6 +27,7 @@ async fn run_full_stack_batch_4() {
     autoplay::run_checks(&mut runner).await;
     dashboard::run_checks(&mut runner).await;
     options::run_checks(&mut runner).await;
+    room::run_checks(&mut runner).await;
     runner.finish().await;
 }
 

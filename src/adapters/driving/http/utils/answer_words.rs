@@ -186,6 +186,7 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/retrigger", "retrigger", "was not started"),
     RouteWords::new("/reset", "Game", "was not reset"),
     RouteWords::new("/message/:id/swipe/:index", "Swipe", "was not switched"),
+    RouteWords::new("/message/:id/room", "Room", "was not changed"),
     RouteWords::new("/history/:id", "edit", "was not saved"),
     RouteWords::new("/history/delete", "Message", "was not deleted"),
     RouteWords::new("/rewrite", "Draft", "was not started"),
@@ -248,6 +249,7 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
         "was not opened",
     ),
     RouteWords::new("/fragment/llm-messages/:id", "form", "was not opened"),
+    RouteWords::new("/fragment/message/:id/room", "form", "was not opened"),
     RouteWords::new("/debug/is_busy", "busy state", "was not read"),
 ];
 

@@ -406,3 +406,66 @@ async fn test_a_draft_that_is_already_a_swipe_is_refused() {
     );
     assert_eq!(rewrite.message(narration).swipes.len(), 2);
 }
+
+// [docs/specs/rewrite.md] SCENARIO: 47.21
+#[tokio::test]
+async fn test_using_a_draft_on_the_opening_saves_and_feeds_continue_and_impersonate() {
+    const NEW_OPENING: &str = "Rain hammers the brass plaque of the harbour office.";
+    const CONTINUED: &str = "A clerk slides an envelope across the counter.";
+    const IMPERSONATED: &str = "I tear open the envelope and read the first line.";
+    let rewrite = Rewrite::new(
+        ScriptedModel::new()
+            .narration(NEW_OPENING)
+            .after_narration(stays())
+            .turn(CONTINUED)
+            .turn(IMPERSONATED),
+    );
+    let opening = rewrite.last();
+    let original_opening = opening.text().to_string();
+    assert_eq!(rewrite.story().len(), 1, "the story holds only its opening");
+
+    let draft = rewrite
+        .draft(opening.id, "Start in the harbour office", NEW_OPENING)
+        .await;
+    rewrite.use_and_settle(opening.id, draft).await;
+
+    let after_use = rewrite.message(opening.id);
+    assert_eq!(after_use.swipes.len(), 2);
+    assert_eq!(after_use.text(), NEW_OPENING);
+
+    // Continue (empty command) sends the rewritten opening inside <LastMessage>.
+    rewrite.act("").await;
+    let continue_call = rewrite
+        .model
+        .calls()
+        .into_iter()
+        .rfind(|call| call.role == Role::Narrator)
+        .expect("the Continue narrator call");
+    let continue_prompt = super::whole_prompt(&continue_call);
+    assert!(
+        continue_prompt.contains(&format!("<LastMessage>\n{NEW_OPENING}\n</LastMessage>")),
+        "Continue reads the rewritten opening in <LastMessage>: {continue_prompt}"
+    );
+    assert!(
+        !continue_prompt.contains(&original_opening),
+        "Continue does not send the original opening: {continue_prompt}"
+    );
+
+    // Impersonate also reads the rewritten opening in history and not the original opening.
+    rewrite.act("/impersonate").await;
+    let impersonate_call = rewrite
+        .model
+        .calls()
+        .into_iter()
+        .rfind(|call| call.role == Role::Narrator)
+        .expect("the Impersonate call");
+    let impersonate_prompt = super::whole_prompt(&impersonate_call);
+    assert!(
+        impersonate_prompt.contains(NEW_OPENING),
+        "Impersonate reads the rewritten opening: {impersonate_prompt}"
+    );
+    assert!(
+        !impersonate_prompt.contains(&original_opening),
+        "Impersonate does not send the original opening: {impersonate_prompt}"
+    );
+}

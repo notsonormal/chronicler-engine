@@ -2,6 +2,7 @@
 
 use crate::domain::model::message::{Maker, Message, SwipeAt};
 use crate::domain::model::state::message_types::{MessageKind, MessageType};
+use crate::domain::model::state::movement::ChosenRoom;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::EventRecord;
 
@@ -52,6 +53,19 @@ impl Tail {
             .find(|(_, swipe)| swipe.maker == Maker::WorldOpening)
             .map(|(index, _)| index)
             .unwrap_or(0)
+    }
+
+    pub fn chosen_room(&self) -> Option<ChosenRoom> {
+        let state = self.current_state()?;
+        if !state.movement.player_chosen_room {
+            return None;
+        }
+        let room_id = state.movement.current_room_id.clone();
+        let added_room = state.movement.dynamic_rooms.get(&room_id).cloned();
+        Some(ChosenRoom {
+            room_id,
+            added_room,
+        })
     }
 
     /// The event record a Retrigger repeats (R-65).

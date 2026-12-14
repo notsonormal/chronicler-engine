@@ -2331,6 +2331,28 @@ input[type="checkbox"]:focus {
     font-size: var(--font-size-small);
 }
 
+.action-btn.room-btn {
+    width: auto;
+    max-width: 240px;
+    gap: 4px;
+    padding: 0 var(--spacing-sm);
+    border-color: var(--color-border-light);
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: var(--font-size-small);
+}
+
+.action-btn.room-btn .room-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.room-dialog-form .room-new-fields[hidden],
+.room-dialog-form .game-settings-description[hidden] {
+    display: none;
+}
+
 @media (max-width: 768px) {
     .main-container {
         flex-direction: column;

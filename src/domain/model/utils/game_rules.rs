@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use crate::domain::model::agent::Kind;
 use crate::domain::model::character::CharacterCard;
-use crate::domain::model::map::{MapDef, Room};
+use crate::domain::model::map::MapDef;
 use crate::domain::model::quantifier::{
     CharacterTransition, CharacterTransitions, CharacterTransitionType, QuantifierResult,
 };
@@ -54,7 +54,11 @@ pub fn apply(
 
     if !is_event {
         if let Some(destination) = result.destination.as_deref() {
+            let room_before = state.movement.current_room_id.clone();
             attempt_movement(&mut state, destination, world.map);
+            if state.movement.current_room_id != room_before {
+                state.movement.player_chosen_room = false;
+            }
         }
     }
     assert_state_consistency(&state, world.map, world.characters)?;
@@ -99,12 +103,7 @@ fn fired_trigger(state: &SwipeState, world: &GameWorld<'_>) -> Option<EventRecor
 fn attempt_movement(state: &mut SwipeState, destination: &str, map: &MapDef) {
     if let Err(e) = walk(state, map, destination) {
         tracing::debug!("Semantic walk failed for '{destination}': {e}");
-        let dynamic_room = Room::new_dynamic(destination, "A place you have never seen before.");
-        state.movement.current_room_id = dynamic_room.id.clone();
-        state
-            .movement
-            .dynamic_rooms
-            .insert(dynamic_room.id.clone(), dynamic_room);
+        state.add_room(map, destination, "A place you have never seen before.");
     }
 }
 

@@ -48,15 +48,9 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn new_dynamic(name: &str, description: &str) -> Self {
-        use std::time::SystemTime;
-        let timestamp = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-
+    pub fn added(id: impl Into<String>, name: &str, description: &str) -> Self {
         Self {
-            id: format!("dynamic_{timestamp}"),
+            id: id.into(),
             name: name.to_string(),
             description: description.to_string(),
             exits: HashMap::new(),

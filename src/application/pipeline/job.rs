@@ -852,7 +852,11 @@ impl Job {
     }
 
     fn start_state(&self, order: &GenerationOrder) -> Result<SwipeState, JobFailure> {
-        self.swipe_state_of(order.start, Record::StartState)
+        let mut state = self.swipe_state_of(order.start, Record::StartState)?;
+        if let Some(chosen) = &order.chosen_room {
+            state.apply_chosen_room(chosen);
+        }
+        Ok(state)
     }
 
     fn swipe_state_of(&self, at: SwipeAt, record: Record) -> Result<SwipeState, JobFailure> {

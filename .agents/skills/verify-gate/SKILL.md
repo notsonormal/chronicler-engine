@@ -90,7 +90,7 @@ For the upkeep after changes that skipped this skill (merges, many commits), use
 | `YouCreateAGame`, `TheCreateMovesThePointer` | `GameCatalogue::create_game`: `ActiveGame::lock`, the hold of `GameWriter::create`, then `PointerHold::set_new` |
 | `YouDeleteAGame`, `TheDeleteRemovesTheGame` | `GameCatalogue::delete_game`: `ActiveGame::lock` and the check against the pointer, then `GameWriter::delete` |
 | `YouSwitchTheGame`, `TheSwitchSetsThePointer` | `GameCatalogue::switch_game`: `ActiveGame::lock` and the Game read, then `PointerHold::set` (the touch and the move) |
-| `YouEditAMessage` | `GameWriter::edit` |
+| `YouEditAMessage` | `GameWriter::edit`, `GameWriter::set_room` |
 | `YouShowADraft` | `GameWriter::show_draft`: the busy check, then the chat write. It is not a Job |
 | `YouSwitchOrDeleteASwipe` | `GameWriter::switch_swipe`, `GameWriter::delete_last`, with `clear_failure_and_put_dock` |
 | `YouSaveTheGameSettings` | `GameWriter::save_game_settings` (from `GameCatalogue::save_game_settings`) |

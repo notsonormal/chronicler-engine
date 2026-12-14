@@ -30,10 +30,12 @@ impl AgentRoomContext<'_> {
         let room = self.room;
         let mut block = String::from("<CurrentRoom>\n");
         block.push_str(&format!("  <Name>{}</Name>\n", room.name));
-        block.push_str(&format!(
-            "  <Description>{}</Description>\n",
-            room.description
-        ));
+        if !room.description.trim().is_empty() {
+            block.push_str(&format!(
+                "  <Description>{}</Description>\n",
+                room.description
+            ));
+        }
         if let Some(navigation) = &room.navigation_description {
             block.push_str(&format!("  <Navigation>{navigation}</Navigation>\n"));
         }

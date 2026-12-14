@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::application::debug::DebugStateView;
 use crate::application::errors::ApplicationError;
-use crate::application::generation::gate::{Busy, BusySnapshot, GameWriter};
+use crate::application::generation::gate::{Busy, BusySnapshot, GameWriter, NotAccepted};
 use crate::domain::model::agent::Role;
 use crate::domain::model::change::RevisionSnapshot;
 use crate::domain::model::dock::DockRecord;
@@ -35,6 +35,31 @@ pub struct RewritePanel {
     /// A Draft Job is running for this Message (only possible when it is the last Message).
     pub writing: bool,
     pub busy: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoomPickerItem {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+}
+
+impl RoomPickerItem {
+    fn of_room(room: &crate::domain::model::map::Room) -> Self {
+        Self {
+            id: room.id.clone(),
+            name: room.name.clone(),
+            description: room.description.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoomPicker {
+    pub message_id: u64,
+    pub current_room_id: String,
+    pub map_rooms: Vec<RoomPickerItem>,
+    pub added_rooms: Vec<RoomPickerItem>,
 }
 
 pub enum Status {
@@ -189,6 +214,7 @@ impl GameViewQuery {
                 entries: Vec::new(),
                 retrigger_allowed: read.retrigger_allowed,
                 world_description: None,
+                current_room_name: None,
             });
         }
         let game = self.storage.require_game(game_id.0)?;
@@ -198,6 +224,7 @@ impl GameViewQuery {
             .iter()
             .map(|(_, state)| state.room(&world.map).map(|room| room.name.clone()))
             .collect();
+        let current_room_name = room_names.last().cloned().flatten();
         let world_description = read
             .holds_the_first_message
             .then(|| shown_world_description(&world.world_card, &game.persona_name))
@@ -212,6 +239,52 @@ impl GameViewQuery {
             entries,
             retrigger_allowed: read.retrigger_allowed,
             world_description,
+            current_room_name,
+        })
+    }
+
+    pub fn room_picker(
+        &self,
+        game_id: GameId,
+        message: u64,
+    ) -> Result<RoomPicker, ApplicationError> {
+        let Some(tail) = self.storage.stories().tail(game_id)? else {
+            return Err(ApplicationError::NotAccepted(
+                NotAccepted::LastMessageChanged,
+            ));
+        };
+        if tail.last.id != message {
+            return Err(ApplicationError::NotAccepted(
+                NotAccepted::LastMessageChanged,
+            ));
+        }
+        let state = tail.current_state().ok_or_else(|| {
+            ApplicationError::from(EngineError::Internal(crate::error::InternalError::new(
+                "stories_tail: the current state is missing",
+            )))
+        })?;
+        let game = self.storage.require_game(game_id.0)?;
+        let world = self.storage.require_world(&game.world_key)?;
+        let map_rooms = world
+            .map
+            .overworld
+            .regions
+            .iter()
+            .flat_map(|region| &region.rooms)
+            .map(RoomPickerItem::of_room)
+            .collect();
+        let mut added_rooms: Vec<RoomPickerItem> = state
+            .movement
+            .dynamic_rooms
+            .values()
+            .map(RoomPickerItem::of_room)
+            .collect();
+        added_rooms.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+        Ok(RoomPicker {
+            message_id: tail.last.id,
+            current_room_id: state.movement.current_room_id.clone(),
+            map_rooms,
+            added_rooms,
         })
     }
 

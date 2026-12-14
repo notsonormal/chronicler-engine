@@ -6,6 +6,7 @@ use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::rewrite::{ChatRefusal, DraftOf, RewriteChat, UsedDraft};
 use crate::domain::model::state::generation_status::{Record, Step};
 use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
+use crate::domain::model::state::movement::ChosenRoom;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::EventRecord;
 use crate::domain::model::tail::Tail;
@@ -23,7 +24,7 @@ pub enum Place {
 pub enum Generation {
     Narration { guide: Option<String> },
     Impersonate { direction: Option<String> },
-    Event(EventRecord),
+    Event(Box<EventRecord>),
     TypedInputDraft,
 }
 
@@ -50,6 +51,7 @@ pub struct GenerationOrder {
     pub generation: Generation,
     pub place: Place,
     pub start: SwipeAt,
+    pub chosen_room: Option<Box<ChosenRoom>>,
 }
 
 /// `message_type` and `kind` apply only when the order places a new Message.
@@ -74,14 +76,16 @@ impl GenerationOrder {
             generation,
             place: Place::NewMessage,
             start: tail.current_at(),
+            chosen_room: None,
         }
     }
 
     pub fn event_after(saved: SwipeAt, record: EventRecord) -> Self {
         Self {
-            generation: Generation::Event(record),
+            generation: Generation::Event(Box::new(record)),
             place: Place::NewMessage,
             start: saved,
+            chosen_room: None,
         }
     }
 
@@ -93,7 +97,7 @@ impl GenerationOrder {
                 kind: MessageKind::Narration,
                 swipe: Swipe {
                     guide_text: guide.clone(),
-                    ..Swipe::new(text, Maker::Narrator, Self::without_context(start))
+                    ..Swipe::new(text, Maker::Narrator, self.base_state(start))
                 },
             },
             Generation::Impersonate { direction } => NewSwipe {
@@ -102,11 +106,11 @@ impl GenerationOrder {
                 swipe: Swipe {
                     impersonated: true,
                     impersonate_direction: direction.clone(),
-                    ..Swipe::new(text, Maker::Player, Self::without_context(start))
+                    ..Swipe::new(text, Maker::Player, self.base_state(start))
                 },
             },
             Generation::Event(record) => {
-                let mut state = Self::without_context(start);
+                let mut state = self.base_state(start);
                 if !record.trigger.trigger_repeat {
                     state.encounters.mark_trigger_fired(
                         &record.trigger.character_id,
@@ -115,7 +119,7 @@ impl GenerationOrder {
                 }
                 NewSwipe {
                     message_type: MessageType::Narration,
-                    kind: MessageKind::EventNarration(record.clone()),
+                    kind: MessageKind::EventNarration((**record).clone()),
                     swipe: Swipe {
                         event_header: Some(record.header_name.clone()),
                         ..Swipe::new(text, Maker::Narrator, state)
@@ -125,16 +129,23 @@ impl GenerationOrder {
             Generation::TypedInputDraft => NewSwipe {
                 message_type: MessageType::Input,
                 kind: MessageKind::TypedInput,
-                swipe: Swipe::new(text, Maker::Player, Self::without_context(start)),
+                swipe: Swipe::new(text, Maker::Player, self.base_state(start)),
             },
         }
     }
 
-    fn without_context(start: &SwipeState) -> SwipeState {
-        SwipeState {
+    /// A new Message starts fresh from the previous Message's Room, so it clears the
+    /// player-chosen flag; a new Swipe on the last Message keeps it so consecutive
+    /// Retries or Rewrites stay in the Room the player chose.
+    fn base_state(&self, start: &SwipeState) -> SwipeState {
+        let mut state = SwipeState {
             event_record: None,
             ..start.clone()
+        };
+        if self.place == Place::NewMessage {
+            state.movement.player_chosen_room = false;
         }
+        state
     }
 }
 
@@ -145,8 +156,10 @@ pub struct PendingInput {
 
 impl PendingInput {
     pub fn new(text: &str, start: &SwipeState) -> Self {
+        let mut state = start.clone();
+        state.movement.player_chosen_room = false;
         Self {
-            swipe: Swipe::new(text, Maker::Player, start.clone()),
+            swipe: Swipe::new(text, Maker::Player, state),
         }
     }
 
@@ -477,6 +490,7 @@ impl JobPlan {
                 generation: Generation::TypedInputDraft,
                 place: Place::NewSwipeOnLast,
                 start: tail.start_at(),
+                chosen_room: tail.chosen_room().map(Box::new),
             },
         }
     }
@@ -491,7 +505,7 @@ impl JobPlan {
             MessageKind::Narration => Generation::Narration {
                 guide: last_swipe.and_then(|swipe| swipe.guide_text.clone()),
             },
-            MessageKind::EventNarration(record) => Generation::Event(record.clone()),
+            MessageKind::EventNarration(record) => Generation::Event(Box::new(record.clone())),
             MessageKind::ImpersonateInput => Generation::Impersonate {
                 direction: last_swipe.and_then(|swipe| swipe.impersonate_direction.clone()),
             },
@@ -505,6 +519,7 @@ impl JobPlan {
             generation,
             place: Place::NewSwipeOnLast,
             start: tail.start_at(),
+            chosen_room: tail.chosen_room().map(Box::new),
         })
     }
 }

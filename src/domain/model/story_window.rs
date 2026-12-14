@@ -11,6 +11,9 @@ pub struct StoryWindow {
     /// with its template variables filled. It is absent when the opening has left
     /// the window, and when the description is empty.
     pub world_description: Option<String>,
+    /// The Room name of the last Message's active Swipe, shown on its Room button even
+    /// when the entry has no Room heading of its own.
+    pub current_room_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

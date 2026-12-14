@@ -280,6 +280,19 @@ And the body is one line, "The Draft was not used: The Draft is already a Swipe 
 And the Narration still has 2 Swipes
 ```
 
+#### Scenario 47.21: Using a Draft on the opening Narration saves it as the active Swipe and feeds Continue and Impersonate
+
+```gherkin
+Given a Game whose story holds only its opening Narration
+And a Rewrite chat on the opening Narration with a Draft that replaces the scene
+When the client POST /rewrite/use with that Draft and the Game settles
+Then the opening Narration has 2 Swipes and its active Swipe holds the Draft text
+When the client sends Continue (POST /action with empty command)
+Then the narrator call's prompt holds the Draft text inside <LastMessage> and not the original opening text
+When the client sends Impersonate (POST /action with command="/impersonate")
+Then the Impersonate call's prompt holds the Draft text in the story history and not the original opening text
+```
+
 ### Refusals
 
 #### Scenario 47.30: An empty request is refused, and nothing is written

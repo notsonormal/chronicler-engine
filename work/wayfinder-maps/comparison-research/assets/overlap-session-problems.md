@@ -131,7 +131,7 @@ Ids V-11, V-40, V-41.
 Search: `(malformed|untrusted|invalid (input|json)|truncat)` gives 9 turns in 8 sessions.
 
 1. **A malformed answer from a provider stops the process.** Known: the panic of group 10, problem 1, is exactly this case, and it is reachable from any provider's error body ([candidate R4](../../weekly-retro-2026-11-04/assets/README.md)).
-2. **A stored file that a person edited can stop the seed.** Known: `work/issues/pending/09-bug-a-world-without-its-map-stops-the-seeding.md` and `work/issues/pending/05-bug-added-room-id-from-whole-seconds.md` are open one-off issues about a stored value that the engine trusts. Known: `scripts/validate_data.py` checks the JSON data against schemas and cross-file references at build time. Inferred: the check covers the shipped data, not an edited copy.
+2. **A stored file that a person edited can stop the seed.** Known: `work/issues/pending/09-bug-a-world-without-its-map-stops-the-seeding.md` and `work/issues/closed/05-bug-added-room-id-from-whole-seconds.md` are open one-off issues about a stored value that the engine trusts. Known: `scripts/validate_data.py` checks the JSON data against schemas and cross-file references at build time. Inferred: the check covers the shipped data, not an edited copy.
 3. **A parser accepts several shapes and reports no verdict.** Known: the parsing of a model answer accepts several shapes and "their confidence goes only to the logs" ([candidate R10](../../weekly-retro-2026-11-04/assets/README.md)). Known: `src/application/prompting/sanitize.rs` exists and its scope is the prompt text. Inferred: an answer that half-matches is accepted.
 
 ## Group 12 — Spec text tied to code and tests

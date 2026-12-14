@@ -8,7 +8,7 @@ use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::trigger::Encounters;
-use super::movement::MovementState;
+use super::movement::{ChosenRoom, MovementState};
 use super::scene_state::SceneState;
 use super::event_record::EventRecord;
 
@@ -34,10 +34,7 @@ impl SwipeState {
         starting_room: &str,
     ) -> Self {
         let mut state = Self {
-            movement: MovementState {
-                current_room_id: starting_room.to_string(),
-                dynamic_rooms: HashMap::new(),
-            },
+            movement: MovementState::at(starting_room),
             scene: SceneState::default(),
             encounters: Encounters::default(),
             event_record: None,
@@ -56,6 +53,24 @@ impl SwipeState {
     pub fn room_by_id<'a>(&'a self, map: &'a MapDef, room_id: &str) -> Option<&'a Room> {
         map.get_room_by_id(room_id)
             .or_else(|| self.movement.dynamic_rooms.get(room_id))
+    }
+
+    pub fn add_room(&mut self, map: &MapDef, name: &str, description: &str) -> String {
+        let id = self.movement.next_added_room_id(map);
+        let room = Room::added(id.clone(), name, description);
+        self.movement.current_room_id = id.clone();
+        self.movement.dynamic_rooms.insert(id.clone(), room);
+        id
+    }
+
+    pub fn apply_chosen_room(&mut self, chosen: &ChosenRoom) {
+        if let Some(room) = &chosen.added_room {
+            self.movement
+                .dynamic_rooms
+                .insert(chosen.room_id.clone(), room.clone());
+        }
+        self.movement.current_room_id = chosen.room_id.clone();
+        self.movement.player_chosen_room = true;
     }
 
     pub fn init_scenario_characters(

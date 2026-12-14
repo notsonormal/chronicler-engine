@@ -24,6 +24,7 @@ mod races;
 mod reset;
 mod retrigger;
 mod rewrite;
+mod room;
 mod screen;
 mod screen_load;
 mod settings;
