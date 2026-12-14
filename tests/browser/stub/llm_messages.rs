@@ -173,11 +173,9 @@ async fn check_a_new_llm_message_appears_after_a_record_was_opened_and_closed(
     }
 
     stub.llm_handle().record_message();
-    let appeared = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(50),
-        || async { card_count(&page).await == 2 },
-    )
+    let appeared = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        card_count(&page).await == 2
+    })
     .await;
     assert!(
         appeared,
@@ -197,11 +195,9 @@ async fn check_an_open_record_stays_as_it_is_when_the_panel_loads(
 
     stub.llm_handle().record_message();
     ask_once(&page).await;
-    let appeared = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(50),
-        || async { card_count(&page).await == 2 },
-    )
+    let appeared = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        card_count(&page).await == 2
+    })
     .await;
     assert!(
         appeared,

@@ -265,9 +265,6 @@ impl GameCatalogue {
 
     pub fn settings_defaults(&self) -> Result<GameSettingsDefaults, ApplicationError> {
         let app_settings = self.storage.get_settings()?;
-        Ok(GameSettingsDefaults::new(
-            app_settings.mode_preset_registry,
-            app_settings.active_options_prompt_preset_id,
-        ))
+        Ok(GameSettingsDefaults::new(app_settings.mode_preset_registry))
     }
 }

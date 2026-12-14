@@ -228,17 +228,13 @@ async fn read_the_saved_flag_of_row(page: &playwright_rs::Page, game: u64) -> se
 }
 
 async fn wait_until_the_row_says_saved(page: &playwright_rs::Page, game: u64) {
-    let shown = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            read_the_saved_flag_of_row(page, game)
-                .await
-                .get("saved")
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(false)
-        },
-    )
+    let shown = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        read_the_saved_flag_of_row(page, game)
+            .await
+            .get("saved")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false)
+    })
     .await;
     assert!(
         shown,

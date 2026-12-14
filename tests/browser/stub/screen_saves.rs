@@ -17,11 +17,9 @@ const SCREEN_ERROR_TEXT: &str = r#"() => {
 
 async fn wait_until_dialog_closed(page: &playwright_rs::Page, why: &str) {
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { eval_string(page, DIALOG_IS_OPEN).await.is_empty() }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            eval_string(page, DIALOG_IS_OPEN).await.is_empty()
+        })
         .await,
         "{why}"
     );
@@ -29,15 +27,11 @@ async fn wait_until_dialog_closed(page: &playwright_rs::Page, why: &str) {
 
 async fn wait_until_dialog_says_saving(page: &playwright_rs::Page) {
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async {
-                eval_string(page, DIALOG_STATUS)
-                    .await
-                    .starts_with("Saving…")
-            }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            eval_string(page, DIALOG_STATUS)
+                .await
+                .starts_with("Saving…")
+        })
         .await,
         "the dialog says Saving… while the screen does not show the save"
     );
@@ -162,15 +156,11 @@ async fn check_a_save_followed_by_a_failed_load_keeps_the_dialog_at_saving_until
     changes.set_loads_failing(true);
     release_screen_loads(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async {
-                eval_string(&page, SCREEN_ERROR_TEXT)
-                    .await
-                    .contains("GET /screen answered 500")
-            }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            eval_string(&page, SCREEN_ERROR_TEXT)
+                .await
+                .contains("GET /screen answered 500")
+        })
         .await,
         "the failed load shows in #notice, got {:?}",
         eval_string(&page, SCREEN_ERROR_TEXT).await
@@ -215,11 +205,9 @@ async fn check_the_dialog_says_saving_until_the_screen_shows_the_save(
         .unwrap();
     wait_for_held_screen_load(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { eval_string(&page, DIALOG_STATUS).await == "Saving…" }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            eval_string(&page, DIALOG_STATUS).await == "Saving…"
+        })
         .await,
         "the dialog says Saving… while the screen does not show the save"
     );
@@ -236,18 +224,14 @@ async fn check_the_dialog_says_saving_until_the_screen_shows_the_save(
     release_screen_loads(&page).await;
     wait_for_screen_current(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async {
-                eval_string(
-                    &page,
-                    "() => document.getElementById('edit-dialog').open ? 'open' : ''",
-                )
-                .await
-                .is_empty()
-            }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            eval_string(
+                &page,
+                "() => document.getElementById('edit-dialog').open ? 'open' : ''",
+            )
+            .await
+            .is_empty()
+        })
         .await,
         "the dialog closes once the screen shows the save"
     );

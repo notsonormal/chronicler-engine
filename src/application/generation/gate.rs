@@ -581,7 +581,7 @@ impl GameWriter {
     /// `base` is what the form started from: the Game settings of the World for a create,
     /// the Game's own for a Save. An id equal to the base's under an unchanged Mode skips
     /// the check, so a form goes through even when that preset is stale or deleted. A Mode
-    /// change checks each Mode-tagged preset, because the new Mode may not allow it.
+    /// change checks each preset, because the new Mode may not allow it.
     pub(crate) fn check_presets(
         &self,
         base: &GameSettings,
@@ -589,17 +589,16 @@ impl GameWriter {
     ) -> Result<(), ApplicationError> {
         let mode = chosen.narrator_mode;
         let mode_changed = mode != base.narrator_mode;
-        for ((preset_type, new_id), (_, base_id)) in
+        for ((_, new_id), (_, base_id)) in
             chosen.presets.slots().into_iter().zip(base.presets.slots())
         {
-            let mode_tagged = preset_type.is_mode_tagged();
-            if new_id == base_id && !(mode_changed && mode_tagged) {
+            if new_id == base_id && !mode_changed {
                 continue;
             }
             let preset = self.storage.get_preset(new_id)?.ok_or_else(|| {
                 ApplicationError::not_found(MissingRecord::Preset(Some(new_id.to_string())))
             })?;
-            if mode_tagged && !preset.allows(mode) {
+            if !preset.allows(mode) {
                 return Err(ApplicationError::invalid(format!(
                     "Preset not allowed for {} mode: {}",
                     mode.as_str(),

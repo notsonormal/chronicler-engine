@@ -54,11 +54,9 @@ async fn press_probe(page: &playwright_rs::Page) {
 }
 
 async fn wait_for_events(page: &playwright_rs::Page, count: usize) -> Vec<serde_json::Value> {
-    let arrived = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { events_of_probe(page).await.len() >= count },
-    )
+    let arrived = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        events_of_probe(page).await.len() >= count
+    })
     .await;
     let seen = events_of_probe(page).await;
     assert!(arrived, "expected {count} events, saw {seen:?}");
@@ -230,15 +228,15 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
+        // the check stops the stub to get a network error
         .run_without_convergence(
-            "the check stops the stub to get a network error",
             StubActionOutcome::Pending,
             check_after_request_fires_with_status_zero_for_every_request_that_got_no_answer,
         )
         .await;
     runner
+        // the check stops the stub to get a network error
         .run_without_convergence(
-            "the check stops the stub to get a network error",
             StubActionOutcome::Pending,
             check_a_send_error_on_a_detached_sender_misses_the_body,
         )

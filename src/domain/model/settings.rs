@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::model::agent::{AgentConfig, Role};
 use crate::domain::model::llm_backend::LlmBackendType;
-use crate::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType};
+use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::utils::settings_defaults;
 use crate::error::EngineError;
 
@@ -148,25 +148,29 @@ pub struct ModePresetBundle {
     pub quantifier_prompt_preset_id: String,
     #[serde(default = "settings_defaults::default_active_impersonate_prompt_preset_id")]
     pub impersonate_prompt_preset_id: String,
+    #[serde(default = "settings_defaults::default_active_options_prompt_preset_id")]
+    pub options_prompt_preset_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModePresetRegistry(pub Vec<ModePresetBundle>);
 
 impl ModePresetBundle {
-    pub fn slot(&self, preset_type: ModeTaggedPresetType) -> &str {
+    pub fn slot(&self, preset_type: PresetType) -> &str {
         match preset_type {
-            ModeTaggedPresetType::System => &self.system_prompt_preset_id,
-            ModeTaggedPresetType::Quantifier => &self.quantifier_prompt_preset_id,
-            ModeTaggedPresetType::Impersonate => &self.impersonate_prompt_preset_id,
+            PresetType::System => &self.system_prompt_preset_id,
+            PresetType::Quantifier => &self.quantifier_prompt_preset_id,
+            PresetType::Impersonate => &self.impersonate_prompt_preset_id,
+            PresetType::Options => &self.options_prompt_preset_id,
         }
     }
 
-    pub fn slot_mut(&mut self, preset_type: ModeTaggedPresetType) -> &mut String {
+    pub fn slot_mut(&mut self, preset_type: PresetType) -> &mut String {
         match preset_type {
-            ModeTaggedPresetType::System => &mut self.system_prompt_preset_id,
-            ModeTaggedPresetType::Quantifier => &mut self.quantifier_prompt_preset_id,
-            ModeTaggedPresetType::Impersonate => &mut self.impersonate_prompt_preset_id,
+            PresetType::System => &mut self.system_prompt_preset_id,
+            PresetType::Quantifier => &mut self.quantifier_prompt_preset_id,
+            PresetType::Impersonate => &mut self.impersonate_prompt_preset_id,
+            PresetType::Options => &mut self.options_prompt_preset_id,
         }
     }
 }
@@ -203,6 +207,7 @@ impl ModePresetRegistry {
             b.system_prompt_preset_id == id
                 || b.quantifier_prompt_preset_id == id
                 || b.impersonate_prompt_preset_id == id
+                || b.options_prompt_preset_id == id
         })
     }
 }
@@ -468,8 +473,6 @@ pub struct AppSettings {
     pub agents: Vec<AgentConfig>,
     #[serde(default)]
     pub mode_preset_registry: ModePresetRegistry,
-    #[serde(default = "settings_defaults::default_active_options_prompt_preset_id")]
-    pub active_options_prompt_preset_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -559,42 +562,22 @@ impl Default for AppSettings {
             text_check: TextCheckSettings::default(),
             agents: AgentConfig::defaults(),
             mode_preset_registry: ModePresetRegistry::default(),
-            active_options_prompt_preset_id:
-                settings_defaults::default_active_options_prompt_preset_id(),
         }
     }
 }
 
 impl AppSettings {
-    pub fn active_preset_id(
-        &self,
-        preset_type: ModeTaggedPresetType,
-        mode: NarratorMode,
-    ) -> String {
+    pub fn active_preset_id(&self, preset_type: PresetType, mode: NarratorMode) -> String {
         self.mode_preset_registry
             .bundle_for(mode)
             .slot(preset_type)
             .to_string()
     }
 
-    pub fn set_active_preset(
-        &mut self,
-        preset_type: ModeTaggedPresetType,
-        mode: NarratorMode,
-        id: String,
-    ) {
+    pub fn set_active_preset(&mut self, preset_type: PresetType, mode: NarratorMode, id: String) {
         let mut bundle = self.mode_preset_registry.bundle_for(mode);
         *bundle.slot_mut(preset_type) = id;
         self.mode_preset_registry.set_bundle(bundle);
-    }
-
-    /// Options has one settings-level slot that serves both Narrator Modes.
-    pub fn active_options_preset_id(&self) -> &str {
-        &self.active_options_prompt_preset_id
-    }
-
-    pub fn set_active_options_preset(&mut self, id: String) {
-        self.active_options_prompt_preset_id = id;
     }
 
     pub fn find_connection(&self, id: &str) -> Option<&LlmConnection> {

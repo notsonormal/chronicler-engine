@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
-use chronicler_engine::test_support::{TestAppBuilder, TestDataBuilder, TestCharacter};
+use chronicler_engine::test_support::{TestAppBuilder, TestCharacter, TestDataBuilder, TestMap};
 use tower::util::ServiceExt;
 
 use crate::support::http_requests::fetch_part;
@@ -162,4 +162,34 @@ async fn test_data_and_seed_dir_routes_reject_path_traversal_and_symlink_escape(
             response.status()
         );
     }
+}
+
+// [docs/specs/visual_sidebar.md] SCENARIO: 32.5
+#[tokio::test]
+async fn test_visual_sidebar_shows_the_room_image_or_the_placeholder_http() {
+    let with_image = TestAppBuilder::default_app();
+    let body = fetch_part(&with_image, "visual-sidebar").await;
+    assert!(
+        body.contains(r#"class="image-container location-image""#)
+            && body.contains(r#"src="data/images/test_room.png""#),
+        "the Room image shows in the sidebar when the current Room has one: {body}"
+    );
+    assert!(
+        !body.contains(r#"class="placeholder""#),
+        "a Room with an image shows no placeholder: {body}"
+    );
+
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::single_room("room_1"))
+        .build();
+    let without_image = TestAppBuilder::default_test().data(data).build();
+    let body = fetch_part(&without_image, "visual-sidebar").await;
+    assert!(
+        body.contains(r#"class="placeholder""#),
+        "a Room without an image shows the placeholder: {body}"
+    );
+    assert!(
+        !body.contains(r#"class="image-container location-image""#),
+        "a Room without an image shows no Room image: {body}"
+    );
 }

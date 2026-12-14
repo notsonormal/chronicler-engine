@@ -38,7 +38,7 @@ functions = [
   { name = "GameWriter::status_from_result", hash = "18a937808f7c2915" },
   { name = "GameWriter::status", hash = "e7608ed4b8406e2e" },
   { name = "GameWriter::screen_snapshot", hash = "a7de4e22503c8e24" },
-  { name = "GameWriter::check_presets", hash = "1dd4b45e5ab24e1d" },
+  { name = "GameWriter::check_presets", hash = "ba64b030e59a4d52" },
   { name = "GameWriter::save_game_settings", hash = "8978448fed329ab9" },
   { name = "GameWriter::stop", hash = "84f3d0ede4cb6568" },
   { name = "GameWriter::show_draft", hash = "9f950003fa9a34fb" },

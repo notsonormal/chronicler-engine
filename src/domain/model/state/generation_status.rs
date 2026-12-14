@@ -95,36 +95,39 @@ failure_kinds! {
     Other,
 }
 
-/// [TRIVIAL_ENUM]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Record {
-    Game,
-    Persona,
-    Story,
-    Message,
-    StartState,
-    SavedState,
-    CurrentState,
-    World,
-    Settings,
-    Preset,
+/// One list of records gives the variants, `ALL` and the names, so a new record cannot
+/// miss one of them.
+macro_rules! records {
+    ($($variant:ident => $name:literal),+ $(,)?) => {
+        /// [TRIVIAL_ENUM]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum Record {
+            $($variant),+
+        }
+
+        impl Record {
+            pub const ALL: &'static [Self] = &[$(Self::$variant),+];
+
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name),+
+                }
+            }
+        }
+    };
 }
 
-impl Record {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Game => "the game",
-            Self::Persona => "the persona",
-            Self::Story => "the story",
-            Self::Message => "the message",
-            Self::StartState => "the start state",
-            Self::SavedState => "the saved state",
-            Self::CurrentState => "the current state",
-            Self::World => "the world",
-            Self::Settings => "the settings",
-            Self::Preset => "the preset",
-        }
-    }
+records! {
+    Game => "the game",
+    Persona => "the persona",
+    Story => "the story",
+    Message => "the message",
+    StartState => "the start state",
+    SavedState => "the saved state",
+    CurrentState => "the current state",
+    World => "the world",
+    Settings => "the settings",
+    Preset => "the preset",
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

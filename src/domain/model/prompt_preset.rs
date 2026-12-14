@@ -35,40 +35,6 @@ impl PresetType {
             PresetType::Quantifier | PresetType::Options => DEFAULT_AGENT_MAX_TOKENS,
         }
     }
-
-    /// Options presets serve both narrator modes from one settings-level slot,
-    /// so `allowed_modes` does not gate them and no Mode names their default.
-    pub fn mode_tagged(self) -> Option<ModeTaggedPresetType> {
-        match self {
-            PresetType::System => Some(ModeTaggedPresetType::System),
-            PresetType::Quantifier => Some(ModeTaggedPresetType::Quantifier),
-            PresetType::Impersonate => Some(ModeTaggedPresetType::Impersonate),
-            PresetType::Options => None,
-        }
-    }
-
-    pub fn is_mode_tagged(self) -> bool {
-        self.mode_tagged().is_some()
-    }
-}
-
-/// A preset type whose default is chosen per Narrator Mode.
-/// [TRIVIAL_ENUM]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ModeTaggedPresetType {
-    System,
-    Quantifier,
-    Impersonate,
-}
-
-impl From<ModeTaggedPresetType> for PresetType {
-    fn from(preset_type: ModeTaggedPresetType) -> Self {
-        match preset_type {
-            ModeTaggedPresetType::System => PresetType::System,
-            ModeTaggedPresetType::Quantifier => PresetType::Quantifier,
-            ModeTaggedPresetType::Impersonate => PresetType::Impersonate,
-        }
-    }
 }
 
 impl TryFrom<&str> for PresetType {

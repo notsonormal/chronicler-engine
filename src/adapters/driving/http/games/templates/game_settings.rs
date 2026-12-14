@@ -46,20 +46,6 @@ impl PresetOptionView {
         Self::with_missing_first(options, selected_id, mode.as_str())
     }
 
-    pub fn every_mode(presets: &[PromptPreset], selected_id: &str) -> Vec<Self> {
-        let options = presets
-            .iter()
-            .map(|preset| Self {
-                value: preset.id.clone(),
-                label: preset.name.clone(),
-                selected: preset.id == selected_id,
-                modes: String::new(),
-                hidden: false,
-            })
-            .collect();
-        Self::with_missing_first(options, selected_id, "")
-    }
-
     /// A selected id that no preset has still renders, so the form never sends an empty
     /// preset.
     fn with_missing_first(mut options: Vec<Self>, selected_id: &str, modes: &str) -> Vec<Self> {
@@ -135,7 +121,11 @@ impl GameSettingsFieldsView {
                 mode,
                 &presets.impersonate_id,
             ),
-            options_options: PresetOptionView::every_mode(&libraries.options, &presets.options_id),
+            options_options: PresetOptionView::mode_tagged(
+                &libraries.options,
+                mode,
+                &presets.options_id,
+            ),
         }
     }
 }
@@ -291,7 +281,7 @@ pub enum GameSettingsFormKind {
                 </div>
                 <div class="form-group">
                     <label for="game-settings-options">Options</label>
-                    <select id="game-settings-options" name="options_preset_id">{{ preset_options(fields.options_options) }}</select>
+                    <select id="game-settings-options" name="options_preset_id" data-mode-tagged>{{ preset_options(fields.options_options) }}</select>
                 </div>
             </div>
         </details>

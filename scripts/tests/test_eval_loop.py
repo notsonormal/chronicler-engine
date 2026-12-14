@@ -471,6 +471,35 @@ class FromPackTests(unittest.TestCase):
             ],
         )
 
+    def test_a_pack_gives_options_cases_with_previous_including_owner_and_option_count(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder, personas = write_pack(directory)
+            calls_path = folder / "calls.jsonl"
+            options_call = pack_call(
+                11,
+                "options",
+                [{"role": "system", "content": "Suggest 4 options."}, {"role": "user", "content": "Scene."}],
+                "1. Ask the maid.\n2. Step inside.\n3. Wait outside.\n4. Turn back.",
+                created_at="2026-11-02T10:00:11Z",
+            )
+            calls_path.write_text(
+                calls_path.read_text(encoding="utf-8") + json.dumps(options_call) + "\n",
+                encoding="utf-8",
+            )
+            setup_path = folder / "setup.json"
+            setup = json.loads(setup_path.read_text(encoding="utf-8"))
+            setup["presets"] = {"options": {"option_count": 4}}
+            setup_path.write_text(json.dumps(setup), encoding="utf-8")
+
+            cases = case_builders.build_from_pack(folder, ("options",), points=5, personas=personas)
+
+        self.assertEqual([case["case_id"] for case in cases], ["options-11"])
+        item = cases[0]["item"]
+        self.assertIsNone(item["input"])
+        self.assertEqual(item["option_count"], 4)
+        self.assertEqual(len(item["previous"]), 5)
+        self.assertEqual(item["previous"][-1]["text"], "A maid opens the door a hand's width.")
+
     def test_a_blank_answer_is_no_answer(self):
         case = {"kind": "narration", "case_id": "narration-1"}
 

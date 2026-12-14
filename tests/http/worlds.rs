@@ -4,6 +4,7 @@ use axum::http;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
+use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{TestAppBuilder, TestMap, empty_sqlite_storage};
@@ -114,9 +115,76 @@ async fn test_world_update_unknown_posture_value_falls_back_to_default_http() {
     );
 }
 
+// [docs/specs/worlds.md] SCENARIO: 25.25
+#[tokio::test]
+async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_holds_it_http() {
+    let intro = StartingScenario {
+        id: "test_intro".to_string(),
+        name: "Intro".to_string(),
+        description: "The opening of the World.".to_string(),
+        starting_room_id: "start".to_string(),
+        text: "You arrive.".to_string(),
+        characters_present: vec![],
+    };
+    let world = WorldCard {
+        key: "scenario_world".to_string(),
+        name: "Scenario World".to_string(),
+        scenarios: vec![intro],
+        default_scenario_id: Some("test_intro".to_string()),
+        ..Default::default()
+    };
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    let map = TestMap::single_room("start");
+    storage
+        .seed_world(&world, &map)
+        .expect("seed the World with its default Scenario");
+
+    let kept = post_form(
+        &app,
+        "/worlds/scenario_world",
+        &world_form_body(&world, &map),
+    )
+    .await;
+    assert_answers_nothing(kept).await;
+    assert_eq!(
+        world_read(&state, "scenario_world")
+            .default_scenario_id
+            .as_deref(),
+        Some("test_intro"),
+        "the default Scenario pointer survives a form edit that still holds it"
+    );
+
+    let without_it = WorldCard {
+        scenarios: vec![],
+        ..world.clone()
+    };
+    let removed = post_form(
+        &app,
+        "/worlds/scenario_world",
+        &world_form_body(&without_it, &map),
+    )
+    .await;
+    assert_answers_nothing(removed).await;
+    assert_eq!(
+        world_read(&state, "scenario_world").default_scenario_id,
+        None,
+        "a default Scenario that the form no longer holds is cleared"
+    );
+}
+
 // [docs/specs/worlds.md] SCENARIO: 25.5
 #[tokio::test]
-async fn test_world_posture_autosave_returns_saved_span_http() {
+async fn test_world_posture_endpoint_patches_and_reports_per_outcome_http() {
+    assert_a_valid_posture_patch_answers_nothing_and_persists().await;
+    assert_an_invalid_posture_value_answers_an_error_and_mutates_nothing().await;
+    assert_a_posture_patch_of_an_unknown_world_names_the_key().await;
+    assert_a_posture_patch_that_the_storage_rejects_answers_500().await;
+}
+
+async fn assert_a_valid_posture_patch_answers_nothing_and_persists() {
     let (app, state) = posture_world_app();
 
     let resp = post_form_with_hx(
@@ -141,9 +209,7 @@ async fn test_world_posture_autosave_returns_saved_span_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.5
-#[tokio::test]
-async fn test_world_posture_invalid_value_returns_error_span_http() {
+async fn assert_an_invalid_posture_value_answers_an_error_and_mutates_nothing() {
     let (app, state) = posture_world_app();
 
     let resp = post_form_with_hx(
@@ -171,9 +237,7 @@ async fn test_world_posture_invalid_value_returns_error_span_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.5
-#[tokio::test]
-async fn test_world_posture_unknown_world_returns_bad_request_http() {
+async fn assert_a_posture_patch_of_an_unknown_world_names_the_key() {
     let storage = Arc::new(empty_sqlite_storage());
     let (app, _state) = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -197,9 +261,7 @@ async fn test_world_posture_unknown_world_returns_bad_request_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.5
-#[tokio::test]
-async fn test_world_posture_storage_failure_returns_500_http() {
+async fn assert_a_posture_patch_that_the_storage_rejects_answers_500() {
     let storage = Arc::new(empty_sqlite_storage().with_failure(
         StorageCall::UpdateWorld,
         TestOverride::internal("update_world posture failure"),
@@ -316,8 +378,8 @@ async fn test_world_edit_form_renders_posture_selects_http() {
         html.contains("data-dialog-form") && html.contains(r#"<h2 id="edit-dialog-title">"#),
         "the editor is a dialog form with the title that names the dialog: {html}"
     );
-    // The slot a failed create or update reports into, so the client keeps the
-    // panel the failure describes.
+    // The client reports a failed save into this slot, so the panel the failure
+    // describes stays.
     assert!(
         html.contains(r#"data-error-slot="world-form""#),
         "the world form must carry its own error slot: {html}"
@@ -330,6 +392,40 @@ async fn test_world_edit_form_renders_posture_selects_http() {
         !html.contains("hx-target"),
         "the editor targets no element: its saves swap nothing: {html}"
     );
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.24
+#[tokio::test]
+async fn test_the_new_world_form_holds_the_inputs_that_a_world_create_posts_http() {
+    let (app, _state) = TestAppBuilder::default_test().build_with_state();
+
+    let html = fetch_body(&app, "/fragment/worlds/new").await;
+
+    assert!(
+        html.contains(r#"hx-post="/worlds""#),
+        "the New World form posts to the create route: {html}"
+    );
+    for field in [
+        "key",
+        "name",
+        "description",
+        "global_rules",
+        "default_room_image",
+        "map_json",
+        "scenarios_json",
+        "options_always_on",
+    ] {
+        assert!(
+            html.contains(&format!(r#"name="{field}""#)),
+            "the New World form holds the {field} input: {html}"
+        );
+    }
+    for name in ["narrator_mode", "narrative_perspective", "narrative_tense"] {
+        assert!(
+            html.contains(&format!(r#"<select name="{name}""#)),
+            "the New World form renders the {name} select: {html}"
+        );
+    }
 }
 
 // [docs/specs/worlds.md] SCENARIO: 25.23
@@ -361,7 +457,6 @@ async fn test_the_world_list_shows_the_worlds_by_name_http() {
 // [docs/specs/worlds.md] SCENARIO: 25.8
 #[tokio::test]
 async fn test_worlds_fragment_pluralises_game_count_http() {
-    // `default_test` seeds one World with exactly one game in it.
     let (app, state) = TestAppBuilder::default_test().build_with_state();
 
     let html = fetch_part(&app, "worlds").await;
@@ -490,7 +585,6 @@ async fn test_world_create_storage_failure_renders_error_fragment_http() {
 // [docs/specs/worlds.md] SCENARIO: 25.10
 #[tokio::test]
 async fn test_world_delete_refusal_pluralises_the_game_count_http() {
-    // `default_test` seeds the World "test" with exactly one game in it.
     let (app, state) = TestAppBuilder::default_test().build_with_state();
 
     let resp = post_form(&app, "/worlds/test/delete", "").await;

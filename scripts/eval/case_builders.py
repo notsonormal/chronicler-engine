@@ -43,9 +43,11 @@ sys.path.append(str(EVAL_DIR.parent))
 import trial  # noqa: E402
 
 PERSONAS = EVAL_DIR.parents[1] / "data/personas"
-PACK_CASE_KINDS = ("narration", "impersonate")
+DEFAULT_PACK_CASE_KINDS = ("narration", "impersonate")
+PACK_CASE_KINDS = ("narration", "impersonate", "options")
 CALL_CASE_KINDS = tuple(trial.CALL_KINDS)
 DEFAULT_SKIP = 5
+DEFAULT_OPTION_COUNT = 3
 PACK_VERSION = "pack"
 
 
@@ -90,6 +92,12 @@ def message_kind(entry):
     return "input" if entry["message_type"] == "Input" else "narration"
 
 
+def option_count_of_pack(pack):
+    preset = (pack.setup.get("presets") or {}).get("options")
+    count = preset.get("option_count") if isinstance(preset, dict) else None
+    return int(count) if count else DEFAULT_OPTION_COUNT
+
+
 def story_case(pack, call, persona, story_name):
     index = next(i for i, entry in enumerate(pack.story) if entry["id"] == call["owner"])
     if call["kind"] == "narration":
@@ -102,6 +110,9 @@ def story_case(pack, call, persona, story_name):
         if input_text.strip()[:100] not in last_text:
             raise CaseSetError(f"call {call['id']}: its request does not hold the Input before it")
         previous = pack.story[:input_index]
+    elif call["kind"] == "options":
+        input_text = None
+        previous = pack.story[: index + 1]
     else:
         input_text = None
         previous = pack.story[:index]
@@ -110,6 +121,16 @@ def story_case(pack, call, persona, story_name):
         perspective, tense = trial.person_and_tense_of(pack.setup["posture"])
     except trial.TrialError as error:
         raise CaseSetError(str(error)) from error
+    item = {
+        "narrator_mode": pack.setup["narrator_mode"],
+        "perspective": perspective,
+        "tense": tense,
+        "persona": persona,
+        "input": input_text,
+        "previous": [{"kind": message_kind(entry), "text": entry["text"]} for entry in previous],
+    }
+    if call["kind"] == "options":
+        item["option_count"] = option_count_of_pack(pack)
     return {
         "case_id": f"{call['kind']}-{call['id']}",
         "kind": call["kind"],
@@ -118,14 +139,7 @@ def story_case(pack, call, persona, story_name):
         "source_call_id": call["id"],
         "max_tokens": request.get("max_tokens"),
         "messages": [{"role": m["role"], "content": m["text"]} for m in call["messages"]],
-        "item": {
-            "narrator_mode": pack.setup["narrator_mode"],
-            "perspective": perspective,
-            "tense": tense,
-            "persona": persona,
-            "input": input_text,
-            "previous": [{"kind": message_kind(entry), "text": entry["text"]} for entry in previous],
-        },
+        "item": item,
     }
 
 
@@ -192,11 +206,11 @@ def build_from_calls(sources, kinds=CALL_CASE_KINDS):
     return cases
 
 
-def build_from_pack(pack_folder, kinds=PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
+def build_from_pack(pack_folder, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
     return pack_cases(trial.load_pack(Path(pack_folder)), kinds, points, call_ids, personas)
 
 
-def pack_cases(pack, kinds=PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
+def pack_cases(pack, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
     unknown = set(kinds) - set(PACK_CASE_KINDS)
     if unknown:
         raise CaseSetError(f"a pack gives only {PACK_CASE_KINDS} cases, not {sorted(unknown)}")
@@ -257,7 +271,7 @@ def pack_output_row(job, call):
     )
 
 
-def pack_evidence(pack, cases, kinds=PACK_CASE_KINDS, version=PACK_VERSION):
+def pack_evidence(pack, cases, kinds=DEFAULT_PACK_CASE_KINDS, version=PACK_VERSION):
     folder = Path(pack.folder).resolve()
     calls = {call["id"]: call for call in pack.calls}
     missing = sorted({case["source_call_id"] for case in cases} - set(calls))
@@ -288,7 +302,7 @@ def pack_evidence(pack, cases, kinds=PACK_CASE_KINDS, version=PACK_VERSION):
     )
 
 
-def build_pack_scoring_inputs(pack_folder, kinds=PACK_CASE_KINDS):
+def build_pack_scoring_inputs(pack_folder, kinds=DEFAULT_PACK_CASE_KINDS):
     pack = trial.load_pack(Path(pack_folder))
     cases = pack_cases(pack, kinds, points=None)
     return cases, pack_evidence(pack, cases, kinds)

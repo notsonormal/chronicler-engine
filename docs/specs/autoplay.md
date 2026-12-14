@@ -23,7 +23,7 @@ A run ends for one of these reasons:
 
 A failed Options run and a fallback of the Quantifier do not stop it.
 
-The status display of a Game that a run holds answers the status `autoplay` with the label `Autoplay: cycle <cycle>/<budget> <step label>` while a Job runs, and `Autoplay: cycle <cycle>/<budget>` between two Jobs. The cycle is the number of the cycle that is in progress. The step labels are the ones of Scenario 39.1.
+The status display of a Game that a run holds answers the status `autoplay` with the label `Autoplay: cycle <cycle>/<budget> <step label>` while a Job runs, and `Autoplay: cycle <cycle>/<budget>` between two Jobs. The cycle is the number of the cycle that is in progress. The step labels are the ones of Scenario 39.1 of `docs/specs/dashboard.md`.
 
 ## Scenarios
 
@@ -270,7 +270,7 @@ And the Game is idle
 
 #### Scenario 41.18: While a run holds the Game, the story log and the options dock render their story-changing controls disabled
 
-During an active Job or Draft Job, story log controls render enabled, while the options dock and Game settings Save render disabled. Once Send frees, the options dock and Game settings Save render enabled, while write ahead disables the story log (Scenario 46.18). An Autoplay run writes the story by itself (owner, Q4), so the story log, the dock, and Game settings Save render disabled. Scenarios 41.18 to 41.22 test this rule.
+During an active Job or Draft Job, story log controls render enabled, while the options dock and Game settings Save render disabled. Once Send frees, the options dock and Game settings Save render enabled, while write ahead disables the story log (Scenario 46.18 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself (owner, Q4), so the story log, the dock, and Game settings Save render disabled. Scenarios 41.18 to 41.22 of `docs/specs/autoplay.md` test this rule.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active
@@ -445,7 +445,7 @@ And the status display answers with no failure line
 
 #### Scenario 41.29: A failed Impersonate Job ends the run and stores nothing of its cycle
 
-A failed Continue Job keeps the Impersonate Input of its cycle (Scenario 41.4), and the next run narrates it (Scenario 41.2).
+A failed Continue Job keeps the Impersonate Input of its cycle (Scenario 41.4 of `docs/specs/autoplay.md`), and the next run narrates it (Scenario 41.2 of `docs/specs/autoplay.md`).
 
 ```gherkin
 Given a Game whose narrator call of the Impersonate Job fails

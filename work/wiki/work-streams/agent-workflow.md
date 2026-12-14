@@ -1,0 +1,16 @@
+# Work stream: agent workflow review
+
+Goal: compare how agents plan and build in this repo with Kun Chen's Infinitary and Matt Pocock's software factory, and change skills or work records only where a change survives the bitter lesson.
+
+## Where the work lives
+
+- One-off issue [90](../../issues/closed/90-chore-keep-the-wiki-as-history.md): keep this wiki as history and reshape `work/wiki/` into `work-streams/` and `reports/` (2026-12-14).
+- External comparisons in the owner's personal research wiki (outside this repo): `~/wiki/comparisons/chronicler-engine-vs-infinitary.md`, `~/wiki/comparisons/chronicler-engine-vs-pocock-software-factory.md`, `~/wiki/concepts/agent-engineering-vocabulary.md`, and `~/wiki/concepts/software-factory.md`.
+- Related reports: [Harness calibration, 2026-12](../reports/harness-calibration-2026-12.md), [Oversight check, 2026-12-12](../reports/oversight-check-2026-12-12.md), and [Audits](../reports/audits.md).
+
+## Key context
+
+- **Discovery and build stay in one map (owner, 2026-12-14):** a build ticket can be worked at once so later grilling sees the new state. If two maps ever block each other, merge them rather than adding a cross-map rule. Open `task` tickets that are builds keep their type.
+- **Owner statements bind only the work where made (owner, 2026-12-14):** a statement is a decision for that work at that date; general rules belong in code, checks, or standing docs (`VISION.md`, `AGENTS.md`, `CODING_STANDARDS.md`, specs), not in wiki prose or a map-closing promotion step.
+- **Process boundaries (2026-12-14):** whether a map is ready to close is a judgment call on reaching its Destination, not a missing rule; `scripts/validate_work_records.py` checks only the first word of `Type:`; and `scripts/eval/` tests engine prompts rather than coding-agent sessions.
+- **Still open:** light automation, such as scheduled retros or a run that starts when a build ticket becomes ready.

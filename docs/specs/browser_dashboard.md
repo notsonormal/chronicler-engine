@@ -355,7 +355,7 @@ And the page reloads
 Then the Worlds tab is the active tab and its panel is the visible one
 ```
 
-#### Scenario 16.40: A confirm that the engine fails or does not answer keeps the preview open
+#### Scenario 16.40: A confirm that the engine does not answer keeps the preview open
 
 ```gherkin
 Given the dashboard is loaded with text check enabled and the preview is open
@@ -364,7 +364,11 @@ When the client confirms the preview
 Then the banner reports the engine as unreachable
 And the preview stays open with the corrected text
 And the command input still holds the typed command
+```
 
+#### Scenario 16.98: A confirm that the engine fails reports in the notice and keeps the preview open
+
+```gherkin
 Given the dashboard is loaded with text check enabled and the preview is open
 When the client confirms the preview and the server fails the Action
 Then #notice shows "The Action was not sent." with the server's text behind Details
@@ -396,16 +400,16 @@ And the command input still holds the typed command
 And no preview is open
 ```
 
-#### Scenario 16.43: Every failure sentence reads in full in the status column
+#### Scenario 16.43: The longest failure sentence of each kind reads in full in the status column
 
 ```gherkin
 Given the dashboard is loaded at a viewport width of 1280
 When the status display reports a failed generation of any kind
-Then the whole sentence for that kind is drawn inside #status-display
+Then the longest sentence of that kind is drawn in full inside #status-display
 And no part of the sentence is clipped or ellipsized
 And the command input and the action area keep their sizes
 When the viewport width is 1024
-Then the whole sentence for every kind still reads in full
+Then the longest sentence of every kind still reads in full
 ```
 
 #### Scenario 16.44: A confirm that the busy Game refuses reports in the notice and keeps the preview
@@ -470,7 +474,7 @@ When the client saves and the engine accepts the save
 Then the edit dialog is closed and its body is empty
 ```
 
-A save that the engine answers with 400 keeps the dialog open: see Scenarios 16.29 and 16.35.
+A save that the engine answers with 400 keeps the dialog open: see Scenarios 16.29 and 16.35 of `docs/specs/browser_dashboard.md`.
 
 #### Scenario 16.49: An answer that comes from outside never replaces the form of the open dialog
 
@@ -724,17 +728,21 @@ And focus is on #main-content
 The scenarios of each kind of control pin where it reports a refusal or a failure:
 
 - 16.19: the Action input.
+- 16.99: a form with typed input that the engine answers 400.
 - 16.25 and 44.18: a control that saves on change.
 - 16.29: an invalid dialog form.
 - 16.32 and 16.34: row buttons.
-- 16.40: a preview confirm.
+- 16.40 and 16.98: a preview confirm.
 - 16.58 and 16.59: a Game that is no longer active.
 - 44.17: a dialog form that fails.
+- 16.73: a dialog form that the engine refuses.
 - 16.42 and 42.6: the busy refusal, with only the second line in Details.
 
 A failure with no lead and a refusal with both lines are pinned there too.
 
-#### Scenario 16.73: A refused dialog form reports in the notice, and an invalid answer of a form with typed input reports in that form
+#### Scenario 16.73: A refused dialog form reports in the notice and stays open with its draft
+
+The Save of the Game settings answers 409 while an Autoplay run, a Draft Job, or an active-phase Job holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md` and Scenario 6.4 of `docs/specs/actions.md`), so this scenario is the fallback for a lock that starts while the dialog is open.
 
 ```gherkin
 Given the Game settings dialog of a Game is open with a typed name
@@ -742,7 +750,11 @@ When the client saves the form and the engine refuses it with 409
 Then #notice shows "The Game is busy, so the Game settings were not saved." with only the second line in Details
 And that is the only report on the page, and the banner is not raised
 And the dialog stays open with its draft, and its status line repeats the sentence
+```
 
+#### Scenario 16.99: An invalid answer of a form with typed input reports in that form
+
+```gherkin
 Given the dashboard is loaded
 When the engine answers the Action input with 400
 Then #command-form's slot shows "The Action was not sent: <the engine's message>."
@@ -751,8 +763,6 @@ When the engine answers the Autoplay cycles with 400
 Then #autoplay-form's slot shows "The Autoplay run did not start: <the engine's message>."
 And #notice stays empty, and the typed cycles stay
 ```
-
-The Save of the Game settings answers 409 while an Autoplay run, a Draft Job, or an active-phase Job holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md` and Scenario 6.4 of `docs/specs/actions.md`), so the first block is the fallback for a lock that starts while the dialog is open.
 
 #### Scenario 16.74: A notice stays until the next request, until a failing screen load works again, or until Close
 
@@ -770,7 +780,11 @@ Then the notice clears
 Given a screen load fails and #notice shows its report
 When a later screen load works
 Then #notice is hidden
+```
 
+#### Scenario 16.100: A report in the slot of a form clears when that form sends again
+
+```gherkin
 Given an invalid answer shows in the slot of a form
 When the client sends that form again
 Then the slot is empty when the request starts
@@ -905,7 +919,7 @@ Then the request carries the header X-Chronicler-Game with the id of Game 2
 
 #### Scenario 16.87: A failed Job gives the Action back to the Action input
 
-The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 39.21).
+The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 39.21 of `docs/specs/dashboard.md`).
 
 ```gherkin
 Given an idle Game
@@ -1035,7 +1049,7 @@ When the failure line clears and #status-display returns to Ready
 Then #status-announcer announces "Ready"
 ```
 
-#### Scenario 16.98: Dismissing a Role's failure line hides it across reloads, tab switches, and Game deletes until a newer failed call arrives
+#### Scenario 16.101: Dismissing a Role's failure line hides it across reloads, tab switches, and Game deletes until a newer failed call arrives
 
 ```gherkin
 Given the dashboard is loaded with a Role degraded at failed call id N
@@ -1049,7 +1063,7 @@ When a second Role is also degraded and only the first Role is dismissed
 Then only the second Role's line remains visible until it is also dismissed or recovers
 ```
 
-#### Scenario 16.99: The unreachable banner stays visible without a dismiss control when Role failures are dismissed
+#### Scenario 16.102: The unreachable banner stays visible without a dismiss control when Role failures are dismissed
 
 ```gherkin
 Given the dashboard is loaded with a degraded Role that the client dismissed

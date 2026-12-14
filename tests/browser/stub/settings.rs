@@ -214,11 +214,9 @@ async fn check_the_test_result_of_a_saved_connection_opens_in_the_dialog_and_sur
 
     let loads_before = changes.loads("settings");
     changes.bump();
-    let loaded = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { changes.loads("settings") > loads_before },
-    )
+    let loaded = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        changes.loads("settings") > loads_before
+    })
     .await;
     assert!(loaded, "the Settings panel loads after its number moved");
     assert!(

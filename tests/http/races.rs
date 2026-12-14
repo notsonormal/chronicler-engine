@@ -1705,7 +1705,7 @@ async fn test_failed_second_job_during_tail_surfaces_failure_line_and_keeps_send
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.80
+// [docs/specs/games.md] SCENARIO: 20.81
 #[tokio::test(flavor = "multi_thread", worker_threads = 3)]
 async fn test_b12_save_game_settings_preset_check_does_not_race_with_mode_switch_and_delete() {
     use chronicler_engine::test_support::TestPromptPreset;

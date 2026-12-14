@@ -493,41 +493,25 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
 
 // [docs/specs/actions.md] SCENARIO: 2.5
 #[tokio::test]
-async fn test_quantifier_transport_failure_completes_action_and_keeps_characters_http() {
-    // The quantifier retries once, so a failed analysis fails twice.
-    assert_quantifier_failure_keeps_characters(Arc::new(
-        ScriptedModel::new()
-            .narration("The innkeeper glances your way.")
-            .failed(Role::Quantifier)
-            .failed(Role::Quantifier),
-    ))
-    .await;
-}
-
-// [docs/specs/actions.md] SCENARIO: 2.5
-#[tokio::test]
-async fn test_quantifier_unparseable_answer_completes_action_and_keeps_characters_http() {
-    // The quantifier retries once, so an unparseable answer is read twice.
-    assert_quantifier_failure_keeps_characters(Arc::new(
-        ScriptedModel::new()
-            .narration("The innkeeper glances your way.")
-            .after_narration("There is no room report in this answer.")
-            .after_narration("There is no room report in this answer."),
-    ))
-    .await;
-}
-
-// [docs/specs/actions.md] SCENARIO: 2.5
-#[tokio::test]
-async fn test_quantifier_cut_answer_completes_action_and_keeps_characters_http() {
-    // A cut answer counts as failed, so both attempts run before keeping the scene.
-    assert_quantifier_failure_keeps_characters(Arc::new(
-        ScriptedModel::new()
-            .narration("The innkeeper glances your way.")
-            .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#)
-            .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#),
-    ))
-    .await;
+async fn test_quantifier_failure_completes_action_and_keeps_characters_http() {
+    // The quantifier retries once, so a failed analysis fails twice, an
+    // unparseable answer is read twice, and a cut answer runs both attempts
+    // before keeping the scene.
+    let failed_twice = ScriptedModel::new()
+        .narration("The innkeeper glances your way.")
+        .failed(Role::Quantifier)
+        .failed(Role::Quantifier);
+    let unparseable_twice = ScriptedModel::new()
+        .narration("The innkeeper glances your way.")
+        .after_narration("There is no room report in this answer.")
+        .after_narration("There is no room report in this answer.");
+    let cut_twice = ScriptedModel::new()
+        .narration("The innkeeper glances your way.")
+        .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#)
+        .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#);
+    for model in [failed_twice, unparseable_twice, cut_twice] {
+        assert_quantifier_failure_keeps_characters(Arc::new(model)).await;
+    }
 }
 
 async fn assert_quantifier_failure_keeps_characters(model: Arc<ScriptedModel>) {
@@ -907,8 +891,7 @@ async fn test_slash_command_bypasses_text_check_http() {
         "guide action should complete"
     );
 
-    // The /guide leg above already wrote story text, so this /options dispatch
-    // passes the check that needs a story with text to work from.
+    // `/options` needs story text, which the `/guide` leg above already wrote.
     let resp = post_action_check(&app, "/options").await;
     assert_answers_nothing(resp).await;
     assert!(

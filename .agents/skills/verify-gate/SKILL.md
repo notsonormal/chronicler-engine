@@ -14,7 +14,7 @@ The gate lets one active Job or Autoplay run hold a Game, plus any earlier Jobs 
 ## When to use it
 
 - A change touches a function that `coverage.toml` lists, or adds a function that reads or writes the busy state of a Game (`BusyRegistry`, `Holder`, `JobEntry`, `TailEntry`).
-- A change alters a gate scenario in `docs/specs/` (`actions.md` 3.x and 6.4, `autoplay.md` 41.x, `browser_dashboard.md` 16.55-16.57, `dashboard.md` 39.x, `games.md` 18.4, 19.x and 20.80, `options.md` 24.5 and 24.31-24.33, `reset.md` 7.3, `rewrite.md` 47.32, 47.42 and 47.43, `story_memory.md` 46.5, 46.18, 46.22, 46.24 and 46.32-46.34, `swipe_switch.md` 36.7).
+- A change alters a gate scenario in `docs/specs/` (`actions.md` 3.x and 6.4, `autoplay.md` 41.x, `browser_dashboard.md` 16.55-16.57, `dashboard.md` 39.x, `games.md` 18.4, 19.x and 20.81, `options.md` 24.5 and 24.31-24.33, `reset.md` 7.3, `rewrite.md` 47.32, 47.42 and 47.43, `story_memory.md` 46.5, 46.18, 46.22, 46.24 and 46.32-46.34, `swipe_switch.md` 36.7).
 - The end of a `build.py` run shows `WARNING verify-gate: the TLA+ model may not match the code`. It names each listed function that differs from its hash in `coverage.toml`, has no hash, or is missing. The warning reads the files on disk, so uncommitted work counts. `python scripts/verify_coverage.py check` prints it alone. The agent that changed a listed function runs this skill, or `/maintain-formal-verification-skill`, before it ends its task. *A change the model does not describe* gives a shorter path.
 - The end of a `build.py` run shows `WARNING verify-gate: N of M diagrams are older than their inputs`, or `the skill has no generated diagram`. Run `check.py`: it checks every config, then writes the diagrams (*The diagrams*). The warning `diagrams.toml cannot be read` names the error in the manifest: fix the manifest first.
 
@@ -149,7 +149,7 @@ Pre-Quantifier writes go through `OwnActive(j)` (`JobWriter::hold_active`), and 
 | `DraftJobKeepsRequest` | rewrite.md 47.40, 47.42 | An accepted Draft Job keeps its rewrite request on the Game until deleted | `accept-saves-no-draft-request` |
 | `ActiveExists` | games.md 18.2, 19.2 | Outside an in-flight reset pointer swap, the active Game pointer always points to an existing Game | `reset-without-the-pointer-lock`, `create-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
 | `StatusReadConsistent` | dashboard.md 39.17, 39.25, 39.26; actions.md 3.5 | A status read never answers Idle across a Failed-to-Busy transition and never masks a failure line behind a tail-only holder | `two-step-status-read`, `status-masks-failed-behind-tail` |
-| `ConfigCheckMatchesWrite` | games.md 20.80; autoplay.md 41.30 | Game settings writes check Narrator Mode and presets against the same Game state committed under the hold | `preset-check-outside-hold` |
+| `ConfigCheckMatchesWrite` | games.md 20.81; autoplay.md 41.30 | Game settings writes check Narrator Mode and presets against the same Game state committed under the hold | `preset-check-outside-hold` |
 | `NamedGameMatchesActive` | browser_dashboard.md 16.55-16.57 | Requests bound to a Game header are refused when they name a non-active Game and never execute against an unnamed Game | `request-without-active-game-check` |
 | `DockMatchesCurrentSwipe` | options.md 24.31, 24.32 | Late Options from an earlier tail Job are dropped once a newer Swipe or on-demand Options request supersedes them | `options-without-tail-fence`, `options-without-canopt-check` |
 

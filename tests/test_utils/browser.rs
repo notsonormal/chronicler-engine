@@ -3,22 +3,19 @@ use std::time::Duration;
 use playwright_rs::LaunchOptions;
 use playwright_rs::Playwright;
 
-use super::convergence::assert_screen_converged;
 use super::htmx_settle::{await_panel_ready, click_and_settle, install_htmx_settle};
 use super::html::{part_of_screen, preset_card_html_slice};
-use super::server::{buffer_text, get_config_port, registered_server_logs, tail_lines, TestServer};
+use super::server::{buffer_text, registered_server_logs, tail_lines};
 use super::screen::{wait_for_screen_current, WAIT_FOR_SCREEN_INIT_SCRIPT};
 use super::stub_server::StubServer;
 #[allow(unused_imports)]
 pub use super::wait::wait_for_element_children;
-use super::wait::{wait_for_condition_async, wait_until_visible};
+use super::wait::{POLL_INTERVAL, wait_for_condition_async, wait_until_visible};
 #[allow(unused_imports)]
 pub use super::wait::wait_for_status_ready;
 use super::wait::wait_for_action_acknowledged;
 pub use super::wait::wait_for_story_log;
 
-/// Counts the requests that the page sends from now on, except the asks of
-/// `GET /changes`: both `XMLHttpRequest` (htmx) and `fetch` (the screen script).
 pub async fn start_counting_requests(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         r#"() => {
@@ -106,28 +103,7 @@ async fn close_chrome(playwright: &playwright_rs::Playwright, browser: &playwrig
     let _ = playwright.shutdown().await;
 }
 
-/// After the test, the page must converge: each visible part equals a fresh
-/// `GET /screen` of that part.
-pub async fn with_test_page<F, Fut>(config_path: &str, world: &str, persona: &str, test_fn: F)
-where
-    F: FnOnce(playwright_rs::Page, u16) -> Fut,
-    Fut: std::future::Future<Output = ()>,
-{
-    let port = get_config_port(config_path).expect("Failed to get config port");
-    let _server = TestServer::new_with_mock(port, world, persona).await;
-
-    let (playwright, browser) = launch_chrome().await;
-    let page = browser.new_page().await.unwrap();
-
-    goto_with_connection_check(&page, port)
-        .await
-        .expect("Failed to connect to server");
-
-    test_fn(page.clone(), port).await;
-    assert_screen_converged(&page).await;
-
-    close_chrome(&playwright, &browser).await;
-}
+const DEFAULT_VIEWPORT: (u32, u32) = (1280, 720);
 
 pub struct SharedBrowser {
     _playwright: playwright_rs::Playwright,
@@ -147,25 +123,72 @@ impl SharedBrowser {
         close_chrome(&self._playwright, &self.browser).await;
     }
 
+    pub async fn open_full_stack_page(&self, port: u16) -> playwright_rs::Page {
+        let page = self.browser.new_page().await.unwrap();
+        goto_with_connection_check(&page, port)
+            .await
+            .expect("Failed to connect to server");
+        page
+    }
+
     pub async fn open_page(&self, stub: &StubServer) -> playwright_rs::Page {
         let page = self.browser.new_page().await.unwrap();
-        let url = stub.url();
         install_htmx_settle(&page).await;
         page.add_init_script(WAIT_FOR_SCREEN_INIT_SCRIPT)
             .await
             .expect("add_init_script for the screen waiter");
+        self.show_stub(&page, stub).await;
+        page
+    }
+
+    pub async fn show_stub(&self, page: &playwright_rs::Page, stub: &StubServer) {
+        let url = stub.url();
         page.goto(&url, None)
             .await
             .unwrap_or_else(|e| panic!("navigate to stub at {url}: {e}"));
-        wait_for_story_log(&page).await;
-        wait_for_screen_current(&page).await;
-        page
+        wait_for_story_log(page).await;
+        wait_for_screen_current(page).await;
+    }
+
+    /// A navigation keeps the viewport, emulated media, origin storage and mouse
+    /// position; the next stub may take the port and so the same origin, and the
+    /// old document's timers would ask the next stub.
+    pub async fn reset_page(&self, page: &playwright_rs::Page) -> Result<(), String> {
+        page.set_viewport_size(playwright_rs::Viewport {
+            width: DEFAULT_VIEWPORT.0,
+            height: DEFAULT_VIEWPORT.1,
+        })
+        .await
+        .map_err(|e| format!("reset the viewport: {e}"))?;
+        page.emulate_media(Some(
+            playwright_rs::EmulateMediaOptions::builder()
+                .media(playwright_rs::Media::NoOverride)
+                .color_scheme(playwright_rs::ColorScheme::NoOverride)
+                .reduced_motion(playwright_rs::ReducedMotion::NoOverride)
+                .forced_colors(playwright_rs::ForcedColors::NoOverride)
+                .build(),
+        ))
+        .await
+        .map_err(|e| format!("reset the emulated media: {e}"))?;
+        page.mouse()
+            .move_to(-1, -1, None)
+            .await
+            .map_err(|e| format!("move the mouse off the page: {e}"))?;
+        page.evaluate::<(), ()>(
+            "() => { try { sessionStorage.clear(); localStorage.clear(); } catch (_) {} }",
+            None,
+        )
+        .await
+        .map_err(|e| format!("clear the stored data: {e}"))?;
+        page.goto("about:blank", None)
+            .await
+            .map_err(|e| format!("leave the old document: {e}"))?;
+        Ok(())
     }
 }
 
-/// A tab loads its parts when it opens. The load is on the recorded target list
-/// by the time `await_panel_ready` reads it, because that wait searches the
-/// whole list, so the wait follows the click.
+/// `await_panel_ready` searches the whole recorded list, so the click that
+/// starts the load has to come first.
 async fn open_tab(page: &playwright_rs::Page, tab: &str, gate_target: &str) {
     page.locator(&format!(r#"[data-tab="{tab}"]"#))
         .await
@@ -200,19 +223,14 @@ pub async fn open_prompt_presets_tab(page: &playwright_rs::Page) {
     open_tab(page, "prompt-presets", ".prompt-presets-panel").await;
 }
 
-/// The Edit button is scoped to the "Test Realm" world item, not `.first()`:
-/// the engine seeds two worlds, so an unscoped Edit selector matches twice and
-/// strict mode rejects it, and name-scoping is order-independent.
-///
-/// The Edit click's swap into the dialog body is awaited through the htmx settle
-/// counter: htmx attaches the new form's `hx-trigger` listeners at the end of that
-/// settle, so a `change` fired earlier is lost.
+/// The engine seeds two worlds, so an unscoped Edit selector hits Playwright
+/// strict mode; scoping by the world name also stays order-independent.
 pub async fn open_world_edit(page: &playwright_rs::Page) {
     open_worlds_tab(page).await;
     let edit_selector = r#".world-item:has(strong:text-is("Test Realm")) button:has-text('Edit')"#;
     click_and_settle(page, edit_selector, "#edit-dialog-body").await;
-    // Wait on the posture selects, not #world-posture-status: an empty
-    // (zero-sized) span never becomes visible.
+    // #world-posture-status is a zero-sized span, so Playwright never sees it as
+    // visible; wait on the posture selects.
     wait_until_visible(
         page,
         r#"#edit-dialog select[name="narrator_mode"]"#,
@@ -229,10 +247,8 @@ pub async fn open_preset_editor(page: &playwright_rs::Page, card_selector: &str)
     wait_until_visible(page, "#edit-dialog .edit-form", Duration::from_millis(5000)).await;
 }
 
-/// Choose `value` in an auto-save select whose answer swaps nothing, and wait for
-/// the browser to show "Saved" on `#flag_id`: the line that the player reads,
-/// which the browser draws once the request ended well. An empty answer fires no
-/// htmx settle, so the visible line is the observable end of the save.
+/// An empty answer fires no htmx settle, so the "Saved" line on `#flag_id` is
+/// the observable end of the save.
 pub async fn select_option_and_await_saved(
     page: &playwright_rs::Page,
     selector: &str,
@@ -247,15 +263,11 @@ pub async fn select_option_and_await_saved(
     let script = format!(
         "() => {{ const flag = document.getElementById('{flag_id}'); return getComputedStyle(flag, '::before').content === '\"Saved\"'; }}"
     );
-    let saved = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>(&script, None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    let saved = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>(&script, None)
+            .await
+            .unwrap_or(false)
+    })
     .await;
     assert!(
         saved,
@@ -270,21 +282,15 @@ pub async fn click_and_close_dialog(page: &playwright_rs::Page, selector: &str) 
         .click(None)
         .await
         .unwrap_or_else(|e| panic!("click('{selector}') failed: {e}"));
-    let closed = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    let closed = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
+            .await
+            .unwrap_or(false)
+    })
     .await;
     assert!(closed, "click('{selector}') never closed the edit dialog");
 }
 
-/// The Save of the open Game settings form, as the player sees it: whether it takes no click,
-/// and the reason line when it takes room on the screen.
 pub async fn game_settings_save_state(page: &playwright_rs::Page) -> (bool, String) {
     let state = page
         .evaluate::<(), Option<(bool, String)>>(
@@ -308,10 +314,9 @@ pub async fn seed_system_preset(port: u16, name: &str, instructions: &str) {
         ("preset_type", "system"),
         ("name", name),
         ("instructions", instructions),
-        // Seed a single mode on purpose. With both flags absent the handler
-        // falls back to `default_allowed_modes()` (Novel + IF), which would
-        // render both activation buttons before the guard's edit — making the
-        // guard's post-save assertion vacuous.
+        // Both mode flags absent would fall back to `default_allowed_modes()`
+        // (Novel + IF) and render both activation buttons before the guard's
+        // edit, making its post-save assertion vacuous.
         ("allowed_mode_novel", "true"),
     ];
     let response = client
@@ -377,18 +382,12 @@ pub async fn fill_command_input(page: &playwright_rs::Page, command: &str) {
         .await;
 }
 
-/// The action controls are a part of the screen, so the Send button exists once the
-/// first screen load has shown it.
 async fn wait_for_send_button(page: &playwright_rs::Page) {
-    let shown = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), bool>("() => !!document.getElementById('submit-btn')", None)
-                .await
-                .unwrap_or(false)
-        },
-    )
+    let shown = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>("() => !!document.getElementById('submit-btn')", None)
+            .await
+            .unwrap_or(false)
+    })
     .await;
     assert!(shown, "the screen load shows the Send button within 5s");
 }
@@ -410,10 +409,9 @@ pub async fn send_action(page: &playwright_rs::Page, text: &str) {
         )
         .await;
 
-    // Confirm the action was acknowledged before returning: the action area
-    // consumes the input of a command the engine took. Without this wait, a
-    // subsequent `wait_for_status_ready` can return on the STALE pre-action
-    // "Ready" — see `wait_for_action_acknowledged`.
+    // The action area consumes the input of a command the engine took; without
+    // this wait, a following `wait_for_status_ready` can return on the stale
+    // pre-action "Ready".
     wait_for_action_acknowledged(page).await;
 
     dismiss_text_check_if_present(page).await;
@@ -440,7 +438,6 @@ pub async fn count_log_entries(page: &playwright_rs::Page) -> usize {
         .len()
 }
 
-/// The tuple is (shown, short line, raw text behind the Details control).
 pub async fn read_error_disclosure(
     page: &playwright_rs::Page,
     selector: &str,
@@ -463,14 +460,11 @@ pub async fn read_error_disclosure(
     .unwrap()
 }
 
-/// `shows` is the failure message of the wait.
 pub async fn wait_for_error_disclosure(page: &playwright_rs::Page, selector: &str, shows: &str) {
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(50),
-            || async { read_error_disclosure(page, selector).await.0 }
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            read_error_disclosure(page, selector).await.0
+        })
         .await,
         "{shows}"
     );

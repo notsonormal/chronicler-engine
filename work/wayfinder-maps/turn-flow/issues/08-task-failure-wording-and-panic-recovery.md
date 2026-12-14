@@ -41,9 +41,9 @@ Build decisions 8 and 10 of [Decide the turn lifecycle: atomic save, Stop and ea
    - Added `Reply::Panic(String)` (`ScriptedModel::fail_with_panic`) and `Reply::HttpFailure { status, body }` (`ScriptedModel::http_failure`).
 4. **Specs and tests**:
    - `docs/specs/failure_display.md`: Scenarios `38.22` (Job and Autoplay panic recovery) and `38.23` (`401`, `403`, `402`, `429` failure lines).
-   - `tests/http/failure_display.rs`: `test_job_panic_writes_other_failure_line_frees_game_and_stores_nothing`, `test_autoplay_job_panic_ends_run_writes_other_failure_line_and_frees_game`, and `test_http_status_failures_show_their_own_sentences`.
+   - `tests/http/failure_display.rs`: `test_job_panic_writes_other_failure_line_frees_game_and_stores_nothing` (covering both single-Job and Autoplay Job panics) and `test_http_status_failures_show_their_own_sentences`.
    - `src/domain/model/state/generation_status_tests.rs`: `test_other_http_status_codes_map_to_unreachable`.
-   - `tests/browser/stub/failure_display.rs`: `check_every_failure_sentence_reads_in_full` (`Scenario 16.43` in `run_stub_batch_4`) enforces the two-line status-line budget across `GenerationFailureKind::ALL`, and `tests/browser/stub/job_lifecycle.rs` (`check_a_failed_job_gives_the_action_back` in `run_job_lifecycle_checks`) covers restoring `#command-input` on `GenerationFailureKind::Other`.
+   - `tests/browser/stub/failure_display.rs`: `check_the_longest_failure_sentence_of_each_kind_reads_in_full` (`Scenario 16.43` in `run_stub_batch_4`) enforces the two-line status-line budget across `GenerationFailureKind::ALL`, and `tests/browser/stub/job_lifecycle.rs` (`check_a_failed_job_gives_the_action_back` in `run_stub_batch_2`) covers restoring `#command-input` on `GenerationFailureKind::Other`.
 5. **`verify-gate` judgement**:
    - Updated `.agents/skills/verify-gate/SKILL.md` §"The model leaves out" to document Job panic recovery and re-recorded `Job::run` and `Job::run_story` in `.agents/skills/verify-gate/coverage.toml` (`python scripts/verify_coverage.py check` exits `0` with zero warnings). Panics before text save route into the already-modelled `TheFailureLineIsSaved -> TheJobEnds` path, and panics in post-narration tail work log without writing a failure line, so no modelled step in `VerifyGate.tla` changed.
 6. **Full gate**:

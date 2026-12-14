@@ -109,7 +109,7 @@ fn new_game_personas() -> Vec<PersonaChoiceView> {
 /// The presets that the Game settings form lists. Beside the defaults of each Narrator
 /// Mode, each select has presets that allow both Narrator Modes, and the System,
 /// Quantifier and Impersonate selects have one preset that only one Narrator Mode allows.
-/// Interactive Fiction has its own System, Quantifier and Impersonate presets.
+/// Interactive Fiction has its own System, Quantifier, Impersonate and Options presets.
 fn game_settings_libraries() -> PresetLibraries {
     use NarratorMode::{InteractiveFiction, Novel};
     let preset =
@@ -186,6 +186,10 @@ fn game_settings_libraries() -> PresetLibraries {
         ],
         options: vec![
             TestPromptPreset::options("options_default", "Default"),
+            PromptPreset {
+                allowed_modes: vec![InteractiveFiction],
+                ..TestPromptPreset::options("options_if_default", "IF Options")
+            },
             TestPromptPreset::options("options_two", "Second Options"),
         ],
     }
@@ -198,8 +202,9 @@ fn game_settings_defaults() -> GameSettingsDefaults {
         system_prompt_preset_id: "system_if_default".to_string(),
         quantifier_prompt_preset_id: "quantifier_if_default".to_string(),
         impersonate_prompt_preset_id: "impersonate_if_default".to_string(),
+        options_prompt_preset_id: "options_if_default".to_string(),
     });
-    GameSettingsDefaults::new(registry, "options_default".to_string())
+    GameSettingsDefaults::new(registry)
 }
 
 pub(super) const STUB_WORLD_NAME: &str = "Test Realm";

@@ -197,6 +197,8 @@ These properties hold across every Game-bound route (the endpoints above) and ar
 - **I.5** A `GET` route does not read the `X-Chronicler-Game` header, except `GET /debug/is_busy`, which is Game-bound.
 - **I.6** A request acts on the Game that was active when it arrived. This also holds when a switch or a create on another request changes the active Game before its handler runs. So a request that passes the check of I.4 acts on the Game that its header names.
 
+## Scenarios of the properties
+
 #### Scenario 45.15: A games_page that is not a whole number of at least 1 answers 400 and renders nothing
 
 ```gherkin
@@ -320,7 +322,7 @@ And the body is one line, the sentence of that route: for example "The Game sett
 
 ```gherkin
 Given an engine whose storage fails one call at a time
-When the client sends the text-check save, the LLM record opener, the preset View opener, the preset Duplicate, the preset Activate, the Game settings opener, the New Game opener, the World Edit opener, the World update and the World posture save, each with the call that it needs failing
+When the client sends the text-check save, the LLM record opener, the preset View opener, the preset Duplicate, the preset Activate, the reset, the Game settings opener, the New Game opener, the World Edit opener, the World update and the World posture save, each with the call that it needs failing
 Then each response is a 500
 And the second line of each body is the text of the engine error and nothing more
 ```

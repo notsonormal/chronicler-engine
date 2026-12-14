@@ -274,7 +274,7 @@ class RunStepReadsOutputTests(unittest.TestCase):
 
 
 class TestTimingReportTests(unittest.TestCase):
-    def test_the_report_lists_the_slowest_tests_binaries_and_stub_checks(self):
+    def test_the_report_lists_the_slowest_tests_binaries_and_browser_checks(self):
         ctx = make_ctx(self)
         printed = []
         step = build.Step(
@@ -296,7 +296,7 @@ class TestTimingReportTests(unittest.TestCase):
         slowest = printed[printed.index("  Slowest tests (of 5 measured, top 30):") + 1]
         self.assertTrue(slowest.endswith("s  probe t::times_out"), slowest)
         self.assertTrue(any(line.endswith("s  probe::leak") for line in printed))
-        self.assertIn("  Slowest stub checks (of 1, top 30):", printed)
+        self.assertIn("  Slowest browser checks (of 1, top 30):", printed)
         self.assertIn("       0.902s  [OK]  check_x  (run_checks)", printed)
 
     def test_a_missing_report_says_so(self):

@@ -13,13 +13,11 @@ use std::time::Duration;
 
 use playwright_rs::Page;
 
-/// Default wait for a settle after an interaction; the settle task runs 20 ms
-/// after the swap response, well inside this budget.
+use super::wait::POLL_INTERVAL;
+
+/// The settle task runs 20 ms after the swap response, well inside this budget.
 pub const SETTLE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Counter install script. Each entry records the settled element's id, tag,
-/// and classes so the Rust side can name the swap; entries are capped, and only
-/// the tail is read.
 pub const HTMX_SETTLE_INIT_SCRIPT: &str = r#"(() => {
   const gate = { count: 0, targets: [] };
   window.__chroniclerSettle = gate;
@@ -86,8 +84,8 @@ pub struct SettleSnapshot {
     pub targets: Vec<SettleTarget>,
 }
 
-/// Install the htmx settle counter on `page`. Must run before navigation: the
-/// `htmx:afterSettle` listener has to exist before the shell's scripts run.
+/// Must run before navigation: the `htmx:afterSettle` listener has to exist
+/// before the shell's scripts run.
 pub async fn install_htmx_settle(page: &Page) {
     page.add_init_script(HTMX_SETTLE_INIT_SCRIPT)
         .await
@@ -157,15 +155,11 @@ async fn settle_targets(page: &Page, scope: &SettleScope) -> Option<Vec<SettleTa
     Some(targets)
 }
 
-/// Result of one scoped poll: the last read of `scope`, and whether that read
-/// (or any earlier one) matched the waited-for selector.
 struct PollResult {
     matched: bool,
     targets: Vec<SettleTarget>,
 }
 
-/// Poll `scope` every 25 ms for a settle matching `selector`, keeping the
-/// last scoped read so no extra final read is needed on match or timeout.
 async fn poll_settles(
     page: &Page,
     scope: &SettleScope,
@@ -183,7 +177,7 @@ async fn poll_settles(
         if matched || std::time::Instant::now() >= deadline {
             return PollResult { matched, targets };
         }
-        tokio::time::sleep(Duration::from_millis(25)).await;
+        tokio::time::sleep(POLL_INTERVAL).await;
     }
 }
 
@@ -196,10 +190,8 @@ pub struct SettleOutcome {
 }
 
 impl SettleOutcome {
-    /// Assemble the outcome from one scoped poll. `matched` is kept even when
-    /// the final read's matching subset is empty: a matching target the poll
-    /// saw can fall out of the 64-entry cap window before this re-read, so
-    /// dropping `matched` would report a real settle as a timeout.
+    /// A matching target can fall out of the 64-entry cap window before the final
+    /// read, so `matched` is kept even when the matching subset is empty.
     fn from_poll(expected: &str, result: PollResult) -> SettleOutcome {
         let matching_targets: Vec<SettleTarget> = result
             .targets
@@ -215,9 +207,6 @@ impl SettleOutcome {
         }
     }
 
-    /// Panic when the named element never settled. A missing settle means the
-    /// interaction died before htmx attached its trigger listener — not a slow
-    /// machine.
     pub fn expect_settled(&self, interaction: &str) {
         let all = self
             .all_targets
@@ -251,8 +240,6 @@ impl SettleOutcome {
     }
 }
 
-/// Which recorded settles a wait considers: every settle in the current
-/// document, or only those past a baseline read.
 enum SettleScope {
     /// Every settle target recorded in the current document. A baseline-relative
     /// wait cannot see the first screen load: it ends before any test arms a
@@ -284,11 +271,6 @@ pub async fn click_and_settle(page: &Page, selector: &str, swap_target: &str) ->
     outcome
 }
 
-/// Select `value` in `selector`, then wait for the swap targeting
-/// `swap_target` to settle.
-///
-/// Waiting for the interaction's *own* target proves the round-trip completed;
-/// waiting for any settle would be satisfied by a load of another part.
 pub async fn select_option_and_settle(
     page: &Page,
     selector: &str,

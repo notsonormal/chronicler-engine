@@ -196,14 +196,10 @@ async fn check_a_direct_morph_skips_a_control_in_flight(
     );
 
     release_held_requests_and_wait_for_answers(&page).await;
-    let settled = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), ()>(morph, None).await.unwrap();
-            probe_text(&page, "busy").await == "Server value"
-        },
-    )
+    let settled = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), ()>(morph, None).await.unwrap();
+        probe_text(&page, "busy").await == "Server value"
+    })
     .await;
     assert!(
         settled,

@@ -36,5 +36,3 @@ mod swipe_new;
 mod swipe_switch;
 mod visual_sidebar;
 mod worlds;
-
-mod requires_migration;

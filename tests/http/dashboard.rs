@@ -681,6 +681,11 @@ async fn test_while_a_story_memory_writer_call_runs_the_story_log_ends_with_the_
 // [docs/specs/dashboard.md] SCENARIO: 39.20
 #[tokio::test]
 async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pending_row() {
+    assert_a_pending_row_ends_the_story_log_until_the_text_is_saved().await;
+    assert_an_impersonate_job_shows_no_action_text_and_a_stop_drops_its_pending_row().await;
+}
+
+async fn assert_a_pending_row_ends_the_story_log_until_the_text_is_saved() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
     let narrator = model.hold(Role::Narrator);
     let (app, state) = TestAppBuilder::default_test()
@@ -738,9 +743,7 @@ async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pen
     assert!(wait_settled(&state, 2000).await, "the Job settles");
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.20
-#[tokio::test]
-async fn test_a_stopped_impersonate_job_drops_its_pending_row() {
+async fn assert_an_impersonate_job_shows_no_action_text_and_a_stop_drops_its_pending_row() {
     let model = Arc::new(ScriptedModel::new().narration("I look around."));
     let narrator = model.hold(Role::Narrator);
     let (app, state) = TestAppBuilder::default_test()

@@ -131,11 +131,9 @@ async fn wait_for_controls(
     shows: &str,
     wanted: impl Fn(&(bool, bool, String, String)) -> bool,
 ) {
-    let reached = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { wanted(&read_controls(page).await) },
-    )
+    let reached = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        wanted(&read_controls(page).await)
+    })
     .await;
     assert!(
         reached,
@@ -227,11 +225,9 @@ async fn check_the_action_input_keeps_focus_through_a_send(
         .press("Enter", None)
         .await
         .unwrap();
-    let held = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(10),
-        || async { held_requests_seen(&page).await >= 1.0 },
-    )
+    let held = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        held_requests_seen(&page).await >= 1.0
+    })
     .await;
     assert!(held, "the send leaves the page and is held");
     // A disabled input loses focus within 50 ms of the send, and no event marks the
@@ -259,11 +255,9 @@ async fn check_a_send_while_a_check_request_runs_is_not_sent_twice(
     hold_requests_ending_with(&page, "/action/check").await;
 
     press_send(&page, "look around").await;
-    let first_held = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(10),
-        || async { held_requests_seen(&page).await >= 1.0 },
-    )
+    let first_held = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        held_requests_seen(&page).await >= 1.0
+    })
     .await;
     assert!(first_held, "the first send leaves the page and is held");
 
@@ -363,11 +357,9 @@ async fn check_a_check_request_never_writes_disabled_on_send(
     )
     .await
     .unwrap();
-    let sent = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { stub.action_handle().count() == 1 },
-    )
+    let sent = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        stub.action_handle().count() == 1
+    })
     .await;
     assert!(
         sent,
@@ -503,27 +495,21 @@ async fn check_a_swap_that_throws_leaves_the_command_form_dead_and_the_screen_lo
     let loads_before = changes.loads("/screen");
 
     press_send(&page, "look around").await;
-    let failed = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async {
-            page.evaluate::<(), f64>("() => window.__loadErrors", None)
-                .await
-                .unwrap_or(0.0)
-                >= 1.0
-        },
-    )
+    let failed = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), f64>("() => window.__loadErrors", None)
+            .await
+            .unwrap_or(0.0)
+            >= 1.0
+    })
     .await;
     assert!(
         failed,
         "the swap of the check answer throws, and htmx says so"
     );
 
-    let loaded = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { changes.loads("/screen") > loads_before },
-    )
+    let loaded = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        changes.loads("/screen") > loads_before
+    })
     .await;
     assert!(
         loaded,
@@ -643,11 +629,9 @@ async fn action_status_text(page: &playwright_rs::Page) -> String {
 }
 
 async fn wait_for_action_status(page: &playwright_rs::Page, starter: PendingStarter, shows: &str) {
-    let reached = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { action_status_text(page).await == shows },
-    )
+    let reached = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        action_status_text(page).await == shows
+    })
     .await;
     assert!(
         reached,

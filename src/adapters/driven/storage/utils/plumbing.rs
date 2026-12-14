@@ -3,6 +3,7 @@
 use rusqlite::Connection;
 
 use super::interactive_fiction_impersonate_migration::rewrite_default_presets_and_add_interactive_fiction_impersonate;
+use super::options_mode_split_migration::split_options_presets_by_mode;
 use super::refresh_system_default_presets_migration::refresh_system_default_presets;
 use crate::error::{DatabaseContext, EngineError};
 
@@ -43,6 +44,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
     },
     MigrationStep {
         version: 43,
+        apply: split_options_presets_by_mode,
+    },
+    MigrationStep {
+        version: 44,
         apply: add_llm_message_call_kind_column,
     },
 ];
@@ -155,11 +160,11 @@ fn add_llm_message_call_kind_column(conn: &Connection) -> Result<(), EngineError
             [],
             |row| row.get::<_, i64>(0),
         )
-        .db_context("Migration 43 (add_llm_message_call_kind_column) failed")?
+        .db_context("Migration 44 (add_llm_message_call_kind_column) failed")?
         > 0;
     if !has_column {
         conn.execute_batch("ALTER TABLE llm_messages ADD COLUMN call_kind TEXT;")
-            .db_context("Migration 43 (add_llm_message_call_kind_column) failed")?;
+            .db_context("Migration 44 (add_llm_message_call_kind_column) failed")?;
     }
     Ok(())
 }

@@ -384,7 +384,7 @@ And the picture stays below the fold
 
 #### Scenario 30.35: A load that adds the pending row follows the log's bottom
 
-The pending row is no entry of the story log, like the story memory line (Scenario 30.27).
+The pending row is no entry of the story log, like the story memory line (Scenario 30.27 of `docs/specs/browser_story_log.md`).
 
 ```gherkin
 Given a story log whose content overflows its container

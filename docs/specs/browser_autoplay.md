@@ -73,7 +73,7 @@ When the client presses #stop-btn and opens the Games tab again
 Then no item carries a `.run-badge`
 ```
 
-#### Scenario 42.5: A story write that the busy Game refuses keeps the client's work and shows the busy message
+#### Scenario 42.5: A save that the busy Game refuses keeps the editor open with the client's text and shows the busy message
 
 ```gherkin
 Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
@@ -83,11 +83,21 @@ Then #notice shows a line that names the busy Game
 And the editor is still open and holds the typed text
 And the entry stays in edit (`data-editing`) and #story-log keeps `data-editing-entry` while the editor is open
 And the slot of the entry in edit holds no report
+```
 
+#### Scenario 42.12: A Previous swipe that the busy Game refuses shows the busy message and keeps the Swipe
+
+```gherkin
+Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
 When the client presses the Previous swipe control
 Then #notice shows a line that names the busy Game
 And the story log still shows the Swipe it showed
+```
 
+#### Scenario 42.13: A Delete that the busy Game refuses shows the busy message and keeps every entry
+
+```gherkin
+Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
 When the client presses the Delete control and confirms
 Then #notice shows a line that names the busy Game
 And the story log still shows every entry it showed
@@ -155,14 +165,18 @@ And #submit-btn and #autoplay-btn are visible, and the label narrows neither of 
 And the action area has no horizontal overflow
 ```
 
-#### Scenario 42.11: Autoplay takes clicks while the action area is Checking or shows a preview
+#### Scenario 42.11: Autoplay takes clicks while the action area is Checking
 
 ```gherkin
 Given the dashboard is loaded and idle, and the engine holds the request that checks a command
 When the client submits a command
 Then #action-area carries the state "checking"
 And #autoplay-btn is enabled and takes clicks
+```
 
+#### Scenario 42.14: Autoplay takes clicks while the action area shows a preview
+
+```gherkin
 Given the text check returns a preview for a command
 When the client submits the command
 Then #action-area carries the state "preview"
