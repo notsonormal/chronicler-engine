@@ -135,8 +135,6 @@ function deriveActionState(state, status) {
   return "idle";
 }
 
-// The server renders the disabled state of every control, so no script writes
-// `disabled`.
 function applyActionState(state) {
   const area = document.getElementById("action-area");
   if (area) {
@@ -319,8 +317,7 @@ function onCommandBeforeRequest() {
   moveActionArea({ type: "checkStarted" });
 }
 
-// The input clears only if it still holds the text that was sent: the player can
-// type the next action before the screen shows the last one.
+// The player can type the next action before the screen shows the last one.
 function clearCommandInputAfterScreenShows(stamp, sentText) {
   afterScreenShows(stamp).then(() => {
     const input = commandInput();
@@ -360,9 +357,7 @@ function clearActionPreview() {
   preview.removeAttribute("data-draft-game");
 }
 
-// A `409` of a request of the Action input is a busy Game or a Game that is no
-// longer active. The draft then takes the Game that the screen shows once it
-// shows the answer.
+// A `409` means the Game is busy or inactive, so rebind the draft once the screen reflects that answer.
 function retakeDraftGameWhenScreenShows(stamp, targetId) {
   afterScreenShows(stamp).then(() => {
     const element = document.getElementById(targetId);
@@ -376,8 +371,7 @@ document.addEventListener("input", function (event) {
   if (event.target === commandInput()) syncCommandDraft();
 });
 
-// A swap that throws skips the after-request event of the form, so the check is
-// over here: the area must not stay in the state "checking".
+// A swap that throws skips the form's after-request event, which would strand the area in "checking".
 function onCommandLoadError() {
   moveActionArea({ type: "checkFailed" });
 }
@@ -405,8 +399,7 @@ function onCommandAfterRequest(event) {
   moveActionArea({ type: "checkDone", preview: preview });
 }
 
-// The player can type on while a preview send is in flight, so the send consumes
-// the text that the input held when the request began.
+// The player can type on while a preview send is in flight, so snapshot the input before send.
 let previewSentText = "";
 
 function onPreviewBeforeRequest() {

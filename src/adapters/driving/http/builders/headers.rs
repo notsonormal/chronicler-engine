@@ -30,8 +30,6 @@ pub fn role_failure_effect(role: Role) -> &'static str {
     }
 }
 
-/// Role health is engine-wide, so a failure can outlive the game it came from until
-/// the role's next call succeeds.
 pub fn role_failure_sentence(role: Role) -> String {
     format!(
         "{} failed — {}",

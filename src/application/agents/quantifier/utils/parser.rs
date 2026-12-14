@@ -51,8 +51,6 @@ fn read_character_ids_in_text(
     }
 }
 
-/// The error is the `serde_json` error of the last shape tried, so a refused answer
-/// names why it did not read.
 pub(crate) fn try_parse_json_full(
     response: &str,
 ) -> Result<(Vec<String>, Option<MovementJson>), String> {
@@ -83,7 +81,6 @@ pub(crate) fn try_parse_json_full(
     Err(last_error)
 }
 
-/// A cut or low-confidence reading is refused, so the call record shows a failed call.
 pub(crate) fn read_room_report(
     answer: &LlmCallResult,
     known_character_ids: &[String],
@@ -135,8 +132,7 @@ pub(crate) fn extract_character_ids_from_text(
     found
 }
 
-/// The reading of an answer, with the JSON error when the answer did not read as
-/// JSON and the text scan took over.
+/// Returns the reading and, when JSON parsing fell back to text scanning, the JSON error.
 pub(crate) fn read_answer(
     response: &str,
     known_character_ids: &[String],

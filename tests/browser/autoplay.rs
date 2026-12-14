@@ -111,8 +111,7 @@ async fn check_the_autoplay_control_starts_a_run_with_the_default_budget(
         .await
         .expect_settled("start the run");
 
-    // The status display loads only when a number moves, so a start that asks at
-    // once shows within 3 seconds.
+    // Screen revision bumps on start, so polling shows it well within 3 s.
     wait_for_within(
         Duration::from_secs(3),
         "the status display shows the run with its budget",
@@ -134,8 +133,6 @@ async fn check_while_a_run_holds_the_game_the_story_changing_controls_and_the_se
         story_controls_all(&page, true).await
     })
     .await;
-    // A hidden section loads its panel when it opens, so the panel renders what the
-    // run holds by then.
     open_games_tab(&page).await;
     assert_eq!(
         open_settings_and_read_save_state(&page).await,

@@ -435,7 +435,7 @@ async fn held_job_on_two_swipes() -> HeldOnTwoSwipes {
         })
         .expect("the retry leaves two Swipes on the Narration");
 
-    // A continue saves no Input, so the Narration stays the last Message.
+    // Continuing ("") saves no Input, keeping the Narration as the last Message.
     let hold = model.hold(Role::Narrator);
     assert!(post_action(&app, "").await.status().is_success());
     assert!(
@@ -1967,7 +1967,7 @@ async fn test_send_accepted_during_options_drops_late_options_behind_newer_narra
         "the second Job saves its Narration and reaches Options"
     );
 
-    // FIFO script releases `FRESH_OPTIONS_B` to whichever call unlocks first.
+    // ScriptedModel replies are FIFO, so releasing the second Job first hands it `FRESH_OPTIONS_B`.
     hold_second_options.release();
     assert!(
         hold_second_options.wait_taken(1000),

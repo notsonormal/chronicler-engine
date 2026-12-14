@@ -251,8 +251,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// The copy keeps the order of `from` and leaves out each entry that covers
-    /// `before_message` or a later Message.
     pub fn copy_memory_entries(
         &mut self,
         from: SwipeAt,
@@ -320,8 +318,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// The Draft answers the last request of the chat of `message`, and becomes its shown
-    /// Draft.
     pub fn add_draft(&mut self, message: u64, text: &str) -> Result<u64, EngineError> {
         self.write(TxWrite::AddDraft, |conn, game| {
             require_message_of_game(conn, message, game)?;
@@ -515,7 +511,6 @@ enum UnitGame<'a> {
 }
 
 impl Storage {
-    /// An `Err` or a panic from `f` rolls the unit back.
     pub fn transaction<F, T>(&self, game: GameId, _token: TxToken, f: F) -> Result<T, EngineError>
     where
         F: FnOnce(&mut Tx<'_>) -> Result<T, EngineError>,

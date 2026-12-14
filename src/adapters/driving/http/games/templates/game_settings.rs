@@ -23,8 +23,7 @@ pub struct PresetOptionView {
 }
 
 impl PresetOptionView {
-    /// A preset that `mode` does not allow is hidden unless it is selected, so the form
-    /// never drops the Game's own choice.
+    /// Keep a disallowed preset visible when selected so the form preserves the Game's stored choice.
     pub fn mode_tagged(
         presets: &[PromptPreset],
         mode: NarratorMode,
@@ -46,8 +45,7 @@ impl PresetOptionView {
         Self::with_missing_first(options, selected_id, mode.as_str())
     }
 
-    /// A selected id that no preset has still renders, so the form never sends an empty
-    /// preset.
+    /// Synthesize a `(missing)` option for an unknown `selected_id` so the form never sends an empty preset.
     fn with_missing_first(mut options: Vec<Self>, selected_id: &str, modes: &str) -> Vec<Self> {
         if !options.iter().any(|option| option.selected) {
             options.insert(

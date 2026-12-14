@@ -30,15 +30,12 @@ impl SafeHtml {
 
 impl askama::filters::HtmlSafe for SafeHtml {}
 
-/// `SelectOptionsTemplate` renders it so Askama escapes every value; the
-/// constructors here are the single source for which options each select offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectOptionView {
     pub value: String,
     pub label: String,
     pub selected: bool,
-    /// Shown under the select that holds the option; only the Game settings mode select
-    /// has one.
+    /// Shown below the select; populated only for `narrator_modes`.
     pub description: Option<String>,
 }
 

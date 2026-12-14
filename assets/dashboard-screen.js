@@ -156,8 +156,6 @@ function requestIsInFlight(node) {
   return !!node && node.nodeType === 1 && requestsInFlight.has(node);
 }
 
-// A load skips the entry in edit, and the skip counts as current: the engine's
-// render of the entry is not wanted until the edit ends.
 function isBeingEdited(node) {
   return !!node && node.nodeType === 1 && node.hasAttribute("data-editing");
 }
@@ -286,8 +284,7 @@ function clearScreenError() {
   if (place && place.dataset.source === "screen") clearNotice();
 }
 
-// An answer that arrives after a tab change, a page change, or a Game filter
-// change is dropped, and that change has already asked again.
+// Safe to drop stale answers here because tab, page, and Game filter changes each trigger a fresh ask.
 async function loadScreen() {
   const section = visibleSection();
   const gamesPage = screenRoot.dataset.gamesPage;

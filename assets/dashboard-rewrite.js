@@ -1,5 +1,3 @@
-// Only the close control closes the panel, and a reload starts it closed.
-
 function rewritePanel() {
   return document.getElementById("rewrite-panel");
 }
@@ -21,8 +19,7 @@ function clearRewriteRefusal() {
   clearInlineError(panelSlotOf(rewritePanel()));
 }
 
-// The Message changes, so the chat of the old one must not show while the new one
-// loads, and the stamp must not skip the load.
+// Clear the old Message's chat immediately, and drop the stamp so an unchanged server revision still loads the new Message.
 function showRewriteOf(message) {
   const panel = rewritePanel();
   const part = rewritePart();
@@ -78,8 +75,7 @@ function rewriteCanSend() {
   return !!request && request.value.trim() !== "" && !rewriteIsBusy();
 }
 
-// `aria-disabled` keeps the request's text and focus while a Draft is written; the
-// submit guard refuses the send.
+// `aria-disabled` keeps the request's text and focus while a Draft is written.
 function syncRewriteForm() {
   const request = rewriteRequest();
   const send = document.getElementById("rewrite-send");
@@ -103,8 +99,6 @@ document.addEventListener("click", function (evt) {
     closeRewrite();
     return;
   }
-  // A toggle button keeps its label, and `aria-pressed` carries its state, so a load
-  // that keeps the state matches a fresh render.
   const toggle = target.closest(".rewrite-diff-toggle");
   if (toggle) {
     const shown = toggle.getAttribute("aria-pressed") === "true";
@@ -112,8 +106,7 @@ document.addEventListener("click", function (evt) {
   }
 });
 
-// htmx sends the form on its submit event, so a blank request stops here, before
-// htmx sees it.
+// Capture phase stops blank or busy submits before htmx's bubble-phase listener sees them.
 document.addEventListener(
   "submit",
   function (evt) {
@@ -146,7 +139,6 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
   }
 });
 
-// Only a successful answer clears the request, so a refused one can be sent again.
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   if (evt.detail.elt !== rewriteForm()) return;
   const request = rewriteRequest();

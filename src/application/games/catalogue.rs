@@ -231,8 +231,6 @@ impl GameCatalogue {
             DisplayName::parse(&game.display_name),
         );
         let mut pointer = self.active_game.lock();
-        // A switch or a create since the request read `current_id` chose another Game; the
-        // reset must neither rebuild it nor move the pointer away from it.
         if pointer.get() != Some(current_id) {
             return Err(ApplicationError::NotAccepted(NotAccepted::GameChanged));
         }

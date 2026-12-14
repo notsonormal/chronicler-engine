@@ -95,8 +95,6 @@ failure_kinds! {
     Other,
 }
 
-/// One list of records gives the variants, `ALL` and the names, so a new record cannot
-/// miss one of them.
 macro_rules! records {
     ($($variant:ident => $name:literal),+ $(,)?) => {
         /// [TRIVIAL_ENUM]

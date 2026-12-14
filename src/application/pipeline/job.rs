@@ -75,7 +75,6 @@ struct CallPlan {
     budget: TokenBudget,
 }
 
-/// What one narrator call of a step writes, with what the call reads besides the story.
 #[derive(Clone, Copy)]
 struct NarratorCall<'a> {
     writing: Writing<'a>,
@@ -113,7 +112,6 @@ impl EntriesLand {
     }
 }
 
-/// Where the text of a generation comes from.
 enum TextSource {
     /// The narrator writes it. The request's Input, if any, saves with its Narration.
     Narrator { input: Option<String> },
@@ -202,8 +200,8 @@ impl Job {
         span.record("step", tracing::field::debug(plan.first_step()));
     }
 
-    /// Every transaction that landed before a failed step stays. The write ahead runs
-    /// last, so a failure line shows at once and the plan reads the story the Job leaves.
+    /// Earlier step transactions remain committed if a later step fails; write-ahead runs
+    /// last so an earlier failure lands before any write-ahead calls.
     fn run(&self, plan: JobPlan) -> JobEnd {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match plan {
             JobPlan::Story(plan) => self.run_story(plan),
@@ -350,7 +348,6 @@ impl Job {
         })
     }
 
-    /// The Options run belongs to no generation, so it names no kind.
     #[instrument(
         skip(self, run),
         fields(game = %self.writer.game(), job = self.writer.job_id(), kind = ?kind, step = ?step)
@@ -374,8 +371,6 @@ impl Job {
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))
     }
 
-    /// Rule 7 keeps the story memory writer inside this step, and one reserved cut serves
-    /// both the writer and the narrator.
     fn narrate(
         &self,
         order: &GenerationOrder,
@@ -418,8 +413,6 @@ impl Job {
         })
     }
 
-    /// A Draft is a Retry of the Message whose text the Job saves only in the chat: no
-    /// Quantifier, no Options and no write ahead follow it.
     fn write_draft(&self, order: &DraftOrder) -> Result<(), JobFailure> {
         let step = Kind::Draft.step();
         self.run_step(step.clone(), Some(Kind::Draft), || {
@@ -433,10 +426,7 @@ impl Job {
         })
     }
 
-    /// The prompt is the one of a Retry, so the memory entries are those of the Messages
-    /// before the last one. The entries that the last Message's active Swipe holds over
-    /// those Messages join them. The writer's entries save at once in that Swipe, as no
-    /// Swipe follows the Draft.
+    /// Drafts create no new Swipe, so reuse and persist story memory entries directly on the rewritten Swipe.
     fn narrate_draft(&self, order: &DraftOrder) -> Result<String, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
@@ -473,8 +463,7 @@ impl Job {
         Ok(drafted.text)
     }
 
-    /// The cut is reserved once, before the story memory writer call, so the writer and
-    /// the narrator see one cut. The writer's entries join the ones the narrator shows.
+    /// Reserve the cut once before the memory writer runs so added entries do not shift the cut before narration.
     fn narrate_over_one_cut(
         &self,
         narrator_call: &NarratorCall,
@@ -667,7 +656,7 @@ impl Job {
             .iter()
             .map(|next| plan_the_cut(*next))
             .collect::<Result<Vec<_>, _>>()?;
-        // A tie goes to the first candidate.
+        // `min_by_key(Reverse)` breaks ties toward the first candidate.
         let Some(reserved) = plans
             .into_iter()
             .min_by_key(|plan| Reverse(plan.cut().kept_from()))
@@ -726,8 +715,7 @@ impl Job {
         self.writer.save_used_draft(order, draft, &start, &tail)
     }
 
-    /// The Quantifier must not see the new text, so its window ends at the Message
-    /// the text save made.
+    /// Exclude the newly saved Message from `story` (the Quantifier reads it via `HookInput::text`).
     fn analyse(
         &self,
         order: &GenerationOrder,
@@ -747,8 +735,6 @@ impl Job {
         Ok(self.agent_runner.after_narration(&hook_input, &settings))
     }
 
-    /// The rules start from the state of the text save. For an event, that state
-    /// already marks the one-shot Trigger fired.
     fn update_state(
         &self,
         order: &GenerationOrder,
@@ -913,7 +899,6 @@ impl Job {
         )
     }
 
-    /// The caller passes the presets of the Game row it read, so one step reads one row.
     fn preset_and_plan(
         &self,
         settings: &AppSettings,

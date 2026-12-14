@@ -218,7 +218,6 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
         let loaded = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
             page.evaluate::<String, bool>(
                 r#"(tab) => {
-                    // A closed part (`hidden`) is not asked for, so it stays empty.
                     const parts = document.querySelectorAll('#' + tab + '-tab [data-part]:not([hidden])');
                     return parts.length > 0 && Array.from(parts).every((part) => part.childNodes.length > 0);
                 }"#,

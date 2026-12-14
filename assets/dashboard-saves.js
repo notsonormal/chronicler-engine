@@ -1,5 +1,3 @@
-// The controls that save on change: the rendered value of a control after its save, and the "Saved" line.
-
 const FIELD_WITHOUT_VALUE = "input[type=hidden], input[type=button], input[type=submit]";
 
 function editFieldsOf(element) {
@@ -32,8 +30,7 @@ function restoreRenderedValue(field) {
   }
 }
 
-// A save that went through makes the saved values the rendered ones, so a later
-// failed save puts the control back to what the engine accepted.
+// Autosaves do not re-render controls, so update `default*` on success for future rollbacks.
 function settleSavedFields(element) {
   editFieldsOf(element).forEach(settleField);
 }
@@ -47,8 +44,7 @@ function bumpSavedFlagVersion(id) {
   return next;
 }
 
-// The "Saved" line is view state: `data-saved` is in the `data-keep` of the
-// status element, so a load keeps it.
+// `data-saved` is listed in the status element's `data-keep` so screen loads preserve it.
 function flagSaved(element, saved) {
   const id = element.getAttribute("data-saved-flag");
   if (!id) return null;

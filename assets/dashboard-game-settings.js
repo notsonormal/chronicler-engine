@@ -3,14 +3,11 @@ function gameSettingsForm(element) {
   return form && form.closest("#edit-dialog") ? form : null;
 }
 
-// The server marks every Mode-tagged preset slot, so a new Mode-tagged preset type
-// needs no change here.
 function modeTaggedSelects(form) {
   return Array.from(form.querySelectorAll("select[data-mode-tagged]"));
 }
 
-// A value that no option has gets its own first option, as the server renders a
-// stored preset that is gone, so the form never sends an empty preset.
+// The server renders missing stored presets, so synthesize one rather than submitting an empty value.
 function chooseValue(select, value) {
   if (!select || value === undefined) return;
   if (!Array.from(select.options).some((option) => option.value === value)) {
@@ -73,11 +70,8 @@ document.addEventListener("change", function (evt) {
   showDescription(target);
 });
 
-// The dialog sits outside every part, so a load cannot re-render it. It follows the row of its
-// Game instead: the Games panel marks a Game whose settings are locked, and it loads when the set
-// of locked Games changes, so a lock that starts or ends while the dialog is open updates Save and
-// the reason line. Only a load of that part carries the marker, so no other load follows. A Save
-// that the server refuses keeps its form values and renders the server reason again.
+// The dialog sits outside every part, so it reads lock changes from the Games panel's
+// `data-settings-held` marker rather than re-rendering.
 function followTheRunOfTheDialog(evt) {
   if (!evt.detail.parts.includes("games")) return;
   const form = document.querySelector("#edit-dialog .game-settings-form form[data-game-id]");

@@ -830,8 +830,6 @@ async fn test_event_retry_matches_with_a_prior_swipe_switch_http() {
 async fn test_event_retry_keeps_the_room_name_off_the_event_swipe_http() {
     let (app, state, event_id) = app_with_an_event_that_meets_gabriella().await;
 
-    // The room name belongs to the Narration the Action's movement arrived on, so
-    // the event continuation that follows it in the same generation carries none.
     let messages = story_of(&state);
     let event_narration = messages
         .iter()

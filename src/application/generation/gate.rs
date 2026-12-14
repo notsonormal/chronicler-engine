@@ -574,10 +574,8 @@ impl GameWriter {
         }
     }
 
-    /// `base` is what the form started from: the Game settings of the World for a create,
-    /// the Game's own for a Save. An id equal to the base's under an unchanged Mode skips
-    /// the check, so a form goes through even when that preset is stale or deleted. A Mode
-    /// change checks each preset, because the new Mode may not allow it.
+    /// Unchanged preset ids skip validation under the same Mode so stale/deleted presets still
+    /// save, while a Mode change checks every preset.
     pub(crate) fn check_presets(
         &self,
         base: &GameSettings,
@@ -779,8 +777,6 @@ impl GameWriter {
         AutoplayAccept::Accepted(self.accepted(game, job_id, plan), progress)
     }
 
-    /// The caller inserts the entry only after this returns, so a refused accept leaves
-    /// the Game idle.
     fn plan_and_start(
         &self,
         opener: &TxOpener,
@@ -973,7 +969,6 @@ impl GameWriter {
         })
     }
 
-    /// A shown Draft changes without a Job, so the Game remains idle.
     pub fn show_draft(&self, game: GameId, message: u64, draft: u64) -> Result<(), NotAccepted> {
         self.hold(|holders, opener| {
             Self::require_idle(holders, game)?;
@@ -1159,8 +1154,6 @@ impl GameWriter {
         })
     }
 
-    /// The tail and the chat are read in one hold, so the chat is the one of the last
-    /// Message.
     fn chat_or_not_accepted(
         &self,
         game: GameId,
@@ -1179,8 +1172,6 @@ impl GameWriter {
         tx.put_dock(record)
     }
 
-    /// A new request of a Draft Job joins the chat in the accept's transaction, so a
-    /// refused accept saves no request.
     fn accept_in_tx(
         &self,
         game: GameId,
@@ -1316,8 +1307,7 @@ impl JobWriter {
         )
     }
 
-    /// The order is the Retry of the last Message that the Draft rewrote, so the Draft
-    /// becomes a new Swipe of that Message.
+    /// `order` must be a Retry of the rewritten Message.
     pub fn save_used_draft(
         &self,
         order: &GenerationOrder,
@@ -1404,7 +1394,6 @@ impl JobWriter {
         })
     }
 
-    /// `message` names the story Message whose chat holds the request.
     pub fn save_draft(&self, message: u64, text: &str) -> Result<(), JobFailure> {
         self.hold_active(|_entry, opener| {
             Self::in_tx(opener, self.game, |tx| {
@@ -1524,9 +1513,6 @@ impl JobWriter {
         Ok(at)
     }
 
-    /// The memory entries land in the unit of their Swipe, so a failed text save loses
-    /// both. The mark of a used Draft lands there too, so a failed save leaves the Draft
-    /// unused.
     fn write_swipe(tx: &mut Tx<'_>, at: SwipeAt, new: &NewText<'_>) -> Result<(), EngineError> {
         tx.insert_swipe(at, new.swipe)?;
         match new.memory {

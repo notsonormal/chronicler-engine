@@ -98,7 +98,7 @@ impl NarrationLoad {
         }
     }
 
-    /// Truncate to saved messages so an in-memory pending Input never enters the story memory writer.
+    /// Exclude any in-memory pending Input at the end of `reserved.entry_tokens()` from the memory writer.
     pub fn saved_leaving_calls(
         &self,
         reserved: &ReservedCut,
@@ -212,8 +212,7 @@ impl Narrator {
         )
     }
 
-    /// It must come from the same inputs as `narrate`, before the story memory writer
-    /// adds entries.
+    /// Must receive the same `writing`, `values`, `preset`, and `budget` as `narrate` (before memory-writer additions).
     pub fn reserve_cut(
         &self,
         writing: Writing,

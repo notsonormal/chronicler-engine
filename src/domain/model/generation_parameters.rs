@@ -32,8 +32,7 @@ impl GenerationParameters {
     }
 }
 
-/// The settings of one model call. Unlike a preset's `max_tokens`, this `max_tokens` is the
-/// value the engine sends.
+/// Resolved per-call parameters; unlike `GenerationParameters::max_tokens`, `max_tokens` is the value sent.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CallSettings {
     pub max_tokens: u32,

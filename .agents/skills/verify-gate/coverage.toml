@@ -85,7 +85,7 @@ functions = [
   { name = "Job::write_entries", hash = "b5983fb5cdd7b3cf" },
   { name = "Job::run_writer_calls", hash = "816953db58497e7d" },
   { name = "Job::write_ahead", hash = "e36d382c80f8a52e" },
-  { name = "Job::write_ahead_of_the_next_cut", hash = "0cdce0ee39e03721" },
+  { name = "Job::write_ahead_of_the_next_cut", hash = "5954cb961e1da762" },
   { name = "Job::save_used_draft", hash = "6126d169d62175c1" },
   { name = "EntriesLand::saves_at_once", hash = "a825311b99ee2341" },
   { name = "Job::run_step", hash = "822d3aebb4bba412" },
@@ -109,7 +109,7 @@ functions = [
   { name = "GameCatalogue::new", hash = "e44f0747908c7d0d" },
   { name = "GameCatalogue::create_game", hash = "803b6d9b266b89a9" },
   { name = "GameCatalogue::delete_game", hash = "bd844895ff0895c4" },
-  { name = "GameCatalogue::reset", hash = "13f664a0cf1ea776" },
+  { name = "GameCatalogue::reset", hash = "35d33d2b5d825914" },
   { name = "GameCatalogue::switch_game", hash = "94a7cc11efa4d679" },
   { name = "GameCatalogue::save_game_settings", hash = "147bad8be7c8cab9" },
 ]

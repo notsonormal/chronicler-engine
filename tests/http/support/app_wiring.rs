@@ -115,8 +115,6 @@ pub fn app_with_production_graph(settings: AppSettings) -> (axum::Router, AppSta
     app_with_production_graph_over(Arc::new(empty_sqlite_storage()), settings)
 }
 
-/// Every dependency comes from `storage` too, so a test can create a Game through the
-/// route.
 pub fn app_with_production_graph_over(
     storage: Arc<Storage>,
     settings: AppSettings,
@@ -169,9 +167,7 @@ pub fn app_with_a_triggered_character(
         .build_with_state()
 }
 
-/// A Game whose `/impersonate` fired a Trigger and whose event Narration failed, so
-/// the Impersonate Input holds the event record. The model holds no reply for a
-/// Retrigger.
+/// Scripts no Retrigger reply (unlike `app_ready_to_retrigger_after_a_failed_event`).
 pub async fn app_after_an_impersonate_with_a_failed_event() -> (axum::Router, AppState) {
     impersonated_app_with_a_failed_event(false).await
 }
@@ -342,8 +338,7 @@ pub fn story_near_a_cut_app(
     padded_story_app_over(model, connection, data, storage, 180)
 }
 
-/// An app over the seeded storage, which holds the active Game plus a second
-/// saved Game the caller acts on. The returned id is the second Game's.
+/// Returns `(app, state, storage, second_game_id)` where `second_game_id` is an inactive saved Game.
 pub fn two_game_app() -> (axum::Router, AppState, Arc<Storage>, u64) {
     let (storage, _world_key, persona_key, _initial_game_id) = seeded_storage_with_initial_game();
     let (app, state) = TestAppBuilder::default_test()
