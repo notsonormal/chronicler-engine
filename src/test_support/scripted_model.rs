@@ -13,7 +13,7 @@ use crate::application::ports::llm_provider::{
 use crate::domain::model::agent::Role;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
-use crate::error::{EngineError, NarrationFailure};
+use crate::error::{EngineError, LlmFailure, NarrationFailure};
 
 /// Lets a support helper holding only the app spot a stray call without reaching the fake.
 pub const STRAY_CALL_MARKER: &str = "did not script";
@@ -61,8 +61,12 @@ enum Reply {
     Text(String),
     /// An answer the provider stopped at the answer limit.
     CutOff(String),
-    /// A failure at the transport seam.
+    /// A generation failure at the provider seam.
     Failed,
+    /// An HTTP status failure from the provider.
+    HttpFailure { status: u16, body: String },
+    /// A panic inside the model call.
+    Panic(String),
 }
 
 struct Scripted {
@@ -155,6 +159,23 @@ impl ScriptedModel {
     }
 
     #[must_use]
+    pub fn http_failure(self, role: Role, status: u16, body: impl Into<String>) -> Self {
+        self.push(
+            role,
+            Reply::HttpFailure {
+                status,
+                body: body.into(),
+            },
+        );
+        self
+    }
+
+    #[must_use]
+    pub fn fail_with_panic(self, role: Role, message: impl Into<String>) -> Self {
+        self.push(role, Reply::Panic(message.into()));
+        self
+    }
+    #[must_use]
     pub fn optional(self) -> Self {
         {
             let mut inner = self.inner.lock().expect("scripted model script lock");
@@ -224,6 +245,8 @@ impl ScriptedModel {
                             Reply::Text(_) => "text",
                             Reply::CutOff(_) => "cut off",
                             Reply::Failed => "failed",
+                            Reply::HttpFailure { .. } => "http failure",
+                            Reply::Panic(_) => "panic",
                         };
                         (role.agent_name(), scripted.position, kind)
                     })
@@ -242,7 +265,7 @@ impl ScriptedModel {
         );
     }
 
-    /// Calls the test scripts after the held one pass through.
+    /// Holds only the next call for `role`; later calls pass through unblocked.
     #[must_use]
     pub fn hold(&self, role: Role) -> ModelHold {
         let state = Arc::new(HoldState {
@@ -345,6 +368,14 @@ impl LlmProvider for ScriptedModel {
                     }))
                 });
             }
+            Reply::HttpFailure { status, body } => {
+                return Err(LlmCallFailure {
+                    raw_request_json: request_json(prompt),
+                    ..LlmCallFailure::from(EngineError::Llm(LlmFailure::Http { status, body }))
+                });
+            }
+            #[allow(clippy::panic)]
+            Reply::Panic(message) => panic!("{message}"),
         };
         Ok(LlmCallResult {
             text: text.clone(),
@@ -358,8 +389,7 @@ impl LlmProvider for ScriptedModel {
     }
 }
 
-/// Panics on drop for stray calls because a panic inside `complete` dies
-/// on the Job's blocking thread without failing the test.
+/// Stray calls fail on `Drop` (on the test thread) because a panic inside `complete` is caught by `Job::run` on the blocking thread.
 impl Drop for ScriptedModel {
     fn drop(&mut self) {
         if !std::thread::panicking() {
@@ -436,6 +466,7 @@ impl HoldState {
     }
 }
 
+/// Always release on drop so a panicking test does not strand the held blocking-pool call.
 impl Drop for ModelHold {
     fn drop(&mut self) {
         self.release();

@@ -32,8 +32,7 @@ impl GenerationParameters {
     }
 }
 
-/// The settings of one model call. Unlike a preset's `max_tokens`, this `max_tokens` is the
-/// value the engine sends.
+/// Resolved per-call parameters; unlike `GenerationParameters::max_tokens`, `max_tokens` is the value sent.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CallSettings {
     pub max_tokens: u32,
@@ -41,6 +40,7 @@ pub struct CallSettings {
     pub top_p: Option<f64>,
     pub custom: Map<String, Value>,
     pub game: Option<GameId>,
+    pub job: Option<u64>,
 }
 
 impl Default for CallSettings {
@@ -51,6 +51,7 @@ impl Default for CallSettings {
             top_p: None,
             custom: Map::new(),
             game: None,
+            job: None,
         }
     }
 }
@@ -63,6 +64,7 @@ impl CallSettings {
             top_p: parameters.top_p,
             custom: parameters.custom.clone(),
             game: Some(game),
+            job: None,
         }
     }
 }

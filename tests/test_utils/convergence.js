@@ -6,7 +6,6 @@ async ({ timeoutMs }) => {
 
   const partName = (part) => part.dataset.part;
 
-  // As in dashboard-screen.js, a closed part (`hidden`) is not asked for, so it stays empty.
   const visibleParts = () =>
     Array.from(document.querySelectorAll("[data-part]")).filter((part) => {
       if (part.hidden) return false;
@@ -31,10 +30,6 @@ async ({ timeoutMs }) => {
     }
     return [];
   }
-
-  // `Idiomorph.defaults.callbacks` in dashboard-screen.js keeps the attributes that the
-  // element's `data-keep` names and skips a story-log entry in edit (`data-editing`), so a
-  // fresh render legitimately differs there.
 
   function comparableAttributes(element) {
     const keep = (element.getAttribute("data-keep") || "").split(/\s+/);
@@ -122,10 +117,12 @@ async ({ timeoutMs }) => {
   async function diffPart(part) {
     const name = partName(part);
     const gamesPage = document.documentElement.dataset.gamesPage;
+    const llmGame = document.documentElement.dataset.llmGame;
     const message = part.dataset.rewriteMessage;
     const route =
       "/screen?parts=" + name +
       (name === "games" && gamesPage ? "&games_page=" + gamesPage : "") +
+      (name === "llm-messages" && llmGame ? "&llm_game=" + encodeURIComponent(llmGame) : "") +
       (message ? "&rewrite_message=" + encodeURIComponent(message) : "");
     const response = await fetch(route, { cache: "no-store" });
     if (!response.ok) return "GET " + route + " answered " + response.status;
@@ -139,10 +136,7 @@ async ({ timeoutMs }) => {
     );
   }
 
-  // A script sets these on a part element (the focus fallback of a load, the lock of the
-  // Edit controls), so the shell does not carry them.
   const SCRIPT_ATTRIBUTES = ["tabindex", "data-editing-entry"];
-  // The Rewrite panel script toggles these on the rewrite-panel part alone.
   const REWRITE_PANEL_SCRIPT_ATTRIBUTES = ["hidden", "data-rewrite-message"];
 
   function diffPartElement(part, shellPart) {

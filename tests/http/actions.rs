@@ -495,8 +495,9 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
 // [docs/specs/actions.md] SCENARIO: 2.5
 #[tokio::test]
 async fn test_quantifier_failure_completes_action_and_keeps_characters_http() {
-    // The quantifier retries once, so a failed analysis fails twice and an
-    // unparseable answer is read twice.
+    // The quantifier retries once, so a failed analysis fails twice, an
+    // unparseable answer is read twice, and a cut answer runs both attempts
+    // before keeping the scene.
     let failed_twice = ScriptedModel::new()
         .narration("The innkeeper glances your way.")
         .failed(Role::Quantifier)
@@ -505,7 +506,11 @@ async fn test_quantifier_failure_completes_action_and_keeps_characters_http() {
         .narration("The innkeeper glances your way.")
         .after_narration("There is no room report in this answer.")
         .after_narration("There is no room report in this answer.");
-    for model in [failed_twice, unparseable_twice] {
+    let cut_twice = ScriptedModel::new()
+        .narration("The innkeeper glances your way.")
+        .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#)
+        .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#);
+    for model in [failed_twice, unparseable_twice, cut_twice] {
         assert_quantifier_failure_keeps_characters(Arc::new(model)).await;
     }
 }

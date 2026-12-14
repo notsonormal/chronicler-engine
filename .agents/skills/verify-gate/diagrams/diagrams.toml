@@ -14,6 +14,11 @@ config = "failure.cfg"
 view = "failure.view.mjs"
 
 [[chart]]
+page = "config_selection"
+config = "config-selection.cfg"
+view = "config-selection.view.mjs"
+
+[[chart]]
 page = "job_life"
 config = "job-life.cfg"
 view = "job-life.view.mjs"

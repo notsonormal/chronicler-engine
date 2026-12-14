@@ -339,7 +339,7 @@ const JOB_BUSY_ROUTES: [&str; 12] = [
     "/rewrite/use",
 ];
 
-const AUTOPLAY_ONLY_BUSY_ROUTES: [&str; 1] = ["/games/:id/settings"];
+const SEND_LOCKED_SETTINGS_ROUTES: [&str; 1] = ["/games/:id/settings"];
 
 const NON_BUSY_POST_ROUTES: [&str; 22] = [
     "/reset",
@@ -370,7 +370,7 @@ pub(crate) fn assert_busy_routes_match_router() {
     let mut classified = BTreeSet::new();
     for route in JOB_BUSY_ROUTES
         .into_iter()
-        .chain(AUTOPLAY_ONLY_BUSY_ROUTES)
+        .chain(SEND_LOCKED_SETTINGS_ROUTES)
         .chain(NON_BUSY_POST_ROUTES)
     {
         assert!(
@@ -381,7 +381,7 @@ pub(crate) fn assert_busy_routes_match_router() {
     assert_eq!(
         classified,
         router_routes_of_method("post("),
-        "every POST route in the router must be classified as Job-busy, Autoplay-only-busy, or non-busy"
+        "every POST route in the router must be classified as Job-busy, Send-locked settings, or non-busy"
     );
 }
 
@@ -486,7 +486,7 @@ where
             game_settings_body("Renamed", &game_before.settings),
         ),
     ];
-    let expected_extra: BTreeSet<&str> = AUTOPLAY_ONLY_BUSY_ROUTES.into_iter().collect();
+    let expected_extra: BTreeSet<&str> = SEND_LOCKED_SETTINGS_ROUTES.into_iter().collect();
     let actual_extra: BTreeSet<&str> = rows
         .iter()
         .map(|(route, _, _)| *route)

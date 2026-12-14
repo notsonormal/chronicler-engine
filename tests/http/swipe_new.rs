@@ -4,6 +4,7 @@ use axum::http::StatusCode;
 
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
@@ -1409,7 +1410,7 @@ async fn test_retry_re_impersonate_uses_current_preset_content_http() {
 
     let forensics = state
         .game_view_query
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("list llm forensics");
     let narrator_call = forensics
         .iter()

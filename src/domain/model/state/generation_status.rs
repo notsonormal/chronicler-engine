@@ -22,6 +22,9 @@ impl GenerationFailureKind {
         let named = named.trim_end_matches('.');
         match self {
             Self::Unreachable => "The language model could not be reached.".to_string(),
+            Self::AuthRefused => "The API key was refused. Check it in Settings.".to_string(),
+            Self::NoCredit => "The provider reports no credit left.".to_string(),
+            Self::RateLimited => "Too many requests. Wait a moment and try again.".to_string(),
             Self::PromptTooLong => "The story was too long for the language model.".to_string(),
             Self::UnreadableAnswer => "The language model's answer could not be read.".to_string(),
             Self::TokenBudgetSpent => {
@@ -57,8 +60,14 @@ macro_rules! failure_kinds {
 }
 
 failure_kinds! {
-    /// No answer arrived: a timeout, a transport failure, or a non-2xx response.
+    /// No answer arrived: a timeout, a transport failure, or an unclassified non-2xx response.
     Unreachable,
+    /// The provider refused the API key (`401` or `403`).
+    AuthRefused,
+    /// The provider reported no credit left (`402`).
+    NoCredit,
+    /// The provider rejected the call for too many requests (`429`).
+    RateLimited,
     /// The assembled prompt exceeded the active connection's context budget.
     PromptTooLong,
     /// An answer arrived but could not be used: unparseable, empty, or rejected
@@ -86,8 +95,6 @@ failure_kinds! {
     Other,
 }
 
-/// One list of records gives the variants, `ALL` and the names, so a new record cannot
-/// miss one of them.
 macro_rules! records {
     ($($variant:ident => $name:literal),+ $(,)?) => {
         /// [TRIVIAL_ENUM]
@@ -201,6 +208,15 @@ impl GenerationFailure {
             };
         }
         let kind = match error {
+            EngineError::Llm(LlmFailure::Http {
+                status: 401 | 403, ..
+            }) => GenerationFailureKind::AuthRefused,
+            EngineError::Llm(LlmFailure::Http { status: 402, .. }) => {
+                GenerationFailureKind::NoCredit
+            }
+            EngineError::Llm(LlmFailure::Http { status: 429, .. }) => {
+                GenerationFailureKind::RateLimited
+            }
             EngineError::Llm(
                 LlmFailure::Timeout | LlmFailure::Network { .. } | LlmFailure::Http { .. },
             ) => GenerationFailureKind::Unreachable,

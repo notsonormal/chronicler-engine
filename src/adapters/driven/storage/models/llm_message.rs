@@ -11,6 +11,7 @@ pub struct DbLlmMessage {
     pub error_message: Option<String>,
     pub created_at: String,
     pub game_id: Option<i64>,
+    pub call_kind: Option<String>,
 }
 
 impl DbLlmMessage {
@@ -26,6 +27,7 @@ impl DbLlmMessage {
             error_message: row.get(7)?,
             created_at: row.get(8)?,
             game_id: row.get(9)?,
+            call_kind: row.get(10)?,
         })
     }
 }

@@ -3,8 +3,9 @@
 use std::fmt;
 
 use crate::domain::model::dock::OptionsFailure;
+use crate::domain::model::game::GameId;
 use crate::domain::model::llm_backend::LlmBackendType;
-use crate::domain::model::llm_message::LlmMessage;
+use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
@@ -28,15 +29,12 @@ impl SafeHtml {
 
 impl askama::filters::HtmlSafe for SafeHtml {}
 
-/// `SelectOptionsTemplate` renders it so Askama escapes every value; the
-/// constructors here are the single source for which options each select offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectOptionView {
     pub value: String,
     pub label: String,
     pub selected: bool,
-    /// Shown under the select that holds the option; only the Game settings mode select
-    /// has one.
+    /// Shown below the select; populated only for `narrator_modes`.
     pub description: Option<String>,
 }
 
@@ -115,6 +113,41 @@ impl SelectOptionView {
             ReasoningEffort::XHigh => "Extra high",
             ReasoningEffort::Max => "Max",
         }
+    }
+
+    pub fn llm_message_games(
+        games: &[(GameId, &str)],
+        active_game: Option<GameId>,
+        filter: LlmMessagesFilter,
+    ) -> Vec<Self> {
+        let mut options = vec![Self {
+            value: "all".to_string(),
+            label: "All Games".to_string(),
+            selected: filter == LlmMessagesFilter::All,
+            description: None,
+        }];
+        if let Some((id, name)) =
+            active_game.and_then(|active| games.iter().find(|(id, _)| *id == active))
+        {
+            options.push(Self {
+                value: id.to_string(),
+                label: format!("{name} (active)"),
+                selected: filter == LlmMessagesFilter::Game(*id),
+                description: None,
+            });
+        }
+        for (id, name) in games {
+            if Some(*id) == active_game {
+                continue;
+            }
+            options.push(Self {
+                value: id.to_string(),
+                label: (*name).to_string(),
+                selected: filter == LlmMessagesFilter::Game(*id),
+                description: None,
+            });
+        }
+        options
     }
 }
 
@@ -216,6 +249,7 @@ impl PreviewIssueView {
 pub struct LlmMessageRowView {
     pub id: i64,
     pub agent_name: String,
+    pub call_kind: Option<&'static str>,
     pub backend_name: String,
     pub model_name: String,
     pub timestamp: String,
@@ -227,6 +261,7 @@ impl From<&LlmMessage> for LlmMessageRowView {
         Self {
             id: msg.id,
             agent_name: msg.agent_name.clone(),
+            call_kind: msg.call_kind.map(CallKind::label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
             timestamp: msg.created_at.format("%H:%M:%S").to_string(),
@@ -238,6 +273,7 @@ impl From<&LlmMessage> for LlmMessageRowView {
 #[derive(Debug, Clone)]
 pub struct LlmMessageRecordView {
     pub agent_name: String,
+    pub call_kind: Option<&'static str>,
     pub backend_name: String,
     pub model_name: String,
     pub timestamp: String,
@@ -281,6 +317,7 @@ impl From<&LlmMessage> for LlmMessageRecordView {
         };
         Self {
             agent_name: msg.agent_name.clone(),
+            call_kind: msg.call_kind.map(CallKind::label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
             timestamp: msg.created_at.format("%H:%M:%S").to_string(),

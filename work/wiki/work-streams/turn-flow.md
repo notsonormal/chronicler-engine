@@ -15,3 +15,4 @@ Goal: give the player one coherent turn lifecycle (Send, in-flight pending row, 
 ## Key context
 
 - **Streaming seam (owner, 2026-12-12):** narration streaming ([30](../../issues/pending/30-feature-stream-the-narration-to-the-screen.md)) stays out of scope, with the standing constraint to keep the in-flight pending row in memory and replace it whole when the committed Message lands so streaming can plug in later.
+- **2026-12-14 (all remaining build tickets merged on `turn-flow/integration`):** tickets 04 (`59c30777`), 05+07 (`f5169149`), 08 (`4879d8ae`), 09 (`0d038a66`), and 10 (`ff761dc6`, bumped to migration 44 when reconciled with `main@53d43a33` at `d73b9b63`) were built, slice-reviewed, gated, and merged onto `turn-flow/integration`, followed by final review fixes (`b27d30e4`) and comment cleanup (`135322ef`). All 10 tickets of [The turn flow](../../wayfinder-maps/turn-flow/map.md) are resolved on `turn-flow/integration`.

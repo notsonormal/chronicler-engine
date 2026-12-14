@@ -3,13 +3,13 @@
 use askama::Template;
 
 use crate::application::generation::gate::Busy;
-use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::game::GameId;
+use crate::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 use crate::domain::model::story_window::StoryWindow;
 use crate::adapters::driven::text_check::CheckResult;
 use crate::adapters::driving::http::view_models::{
     LlmMessageRecordView, LlmMessageRowView, OptionsDockViewModel, PendingInputView,
-    PreviewIssueView, SafeHtml, StoryRowView, VisualSidebarViewModel,
+    PreviewIssueView, SafeHtml, SelectOptionView, StoryRowView, VisualSidebarViewModel,
 };
 use crate::adapters::driving::http::utils::view_models::{markdown_to_html, ImagesShown};
 
@@ -132,11 +132,18 @@ impl TextCheckPreviewTemplate {
 
 #[derive(Template)]
 #[template(
-    source = r##"<div class="llm-message-list" id="llm-message-list">
+    source = r##"<div class="llm-messages-toolbar">
+    <label class="llm-messages-filter-label" for="llm-messages-game-filter">Game</label>
+    <select id="llm-messages-game-filter" class="llm-messages-game-filter" name="llm_game" data-screen-filter>
+        {% for option in game_options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+    </select>
+</div>
+<div class="llm-message-list" id="llm-message-list">
 {% for msg in messages %}
 <div class="llm-message-card" id="llm-msg-{{ msg.id }}">
     <div class="llm-message-header">
         <span class="llm-message-agent">{{ msg.agent_name }}</span>
+        {% if let Some(call_kind) = msg.call_kind %}<span class="llm-message-kind">{{ call_kind }}</span>{% endif %}
         <span class="llm-message-model">{{ msg.backend_name }} / {{ msg.model_name }}</span>
         <span class="llm-message-time">{{ msg.timestamp }}</span>
         {% if msg.error_summary.is_some() %}<span class="llm-message-error">ERROR</span>{% endif %}
@@ -154,12 +161,19 @@ impl TextCheckPreviewTemplate {
     ext = "html"
 )]
 pub struct LlmMessagesTemplate {
+    pub game_options: Vec<SelectOptionView>,
     pub messages: Vec<LlmMessageRowView>,
 }
 
 impl LlmMessagesTemplate {
-    pub fn new(messages: &[LlmMessage]) -> Self {
+    pub fn new(
+        messages: &[LlmMessage],
+        games: &[(GameId, &str)],
+        active_game: Option<GameId>,
+        filter: LlmMessagesFilter,
+    ) -> Self {
         Self {
+            game_options: SelectOptionView::llm_message_games(games, active_game, filter),
             messages: messages.iter().map(LlmMessageRowView::from).collect(),
         }
     }
@@ -168,7 +182,7 @@ impl LlmMessagesTemplate {
 #[derive(Template)]
 #[template(
     source = r##"<div class="llm-message-record" data-dialog-form>
-    <h2 id="edit-dialog-title">{{ record.agent_name }} · {{ record.timestamp }}</h2>
+    <h2 id="edit-dialog-title">{{ record.agent_name }}{% if let Some(call_kind) = record.call_kind %} ({{ call_kind }}){% endif %} · {{ record.timestamp }}</h2>
     <p class="llm-message-record-model">{{ record.backend_name }} / {{ record.model_name }}</p>
     {% if record.error_message.is_some() %}
     <div class="llm-message-failure">

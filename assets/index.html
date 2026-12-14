@@ -93,7 +93,7 @@
       ></div>
       <div id="failure-banner-unreachable" class="failure-banner-unreachable"></div>
     </div>
-    <!-- The notice place, outside the parts: a report here leaves the parts' content alone. -->
+    <!-- Outside [data-part] so screen loads do not clear request notices. -->
     <div id="notice" class="notice" role="alert" hidden>
       <div class="notice-report" data-error-slot="notice" data-report></div>
       <button type="button" class="notice-close" data-close-notice aria-label="Close the notice">
@@ -119,8 +119,7 @@
           data-part="story-log"
         ></div>
         <div class="visual-sidebar" data-part="visual-sidebar"></div>
-        <!-- The part loads only while it names its Message in data-rewrite-message;
-             the request form sits outside it, so a load keeps what the player types. -->
+        <!-- #rewrite-form sits outside [data-part] so screen loads preserve what the player types. -->
         <aside
           id="rewrite-panel"
           class="rewrite-panel"
@@ -206,7 +205,6 @@
           <div class="inline-error-slot" data-error-slot="autoplay" hidden></div>
         </form>
         <div id="autoplay-controls" data-part="autoplay-controls"></div>
-        <!-- The action area's own state; the live status display owns #status-display. -->
         <div class="status thinking" id="action-status"></div>
         <div
           class="status"
@@ -267,15 +265,15 @@
     </dialog>
 
 
-    <script src="/assets/dashboard-errors.js?v=18"></script>
-    <script src="/assets/dashboard-screen.js?v=13"></script>
-    <script src="/assets/dashboard-saves.js?v=5"></script>
-    <script src="/assets/dashboard-action-area.js?v=19"></script>
+    <script src="/assets/dashboard-errors.js?v=20"></script>
+    <script src="/assets/dashboard-screen.js?v=14"></script>
+    <script src="/assets/dashboard-saves.js?v=6"></script>
+    <script src="/assets/dashboard-action-area.js?v=20"></script>
     <script src="/assets/dashboard-story-log.js?v=19"></script>
     <script src="/assets/dashboard-slash-menu.js?v=1"></script>
     <script src="/assets/dashboard-panels.js?v=11"></script>
     <script src="/assets/dashboard-dialog.js?v=15"></script>
-    <script src="/assets/dashboard-game-settings.js?v=4"></script>
-    <script src="/assets/dashboard-rewrite.js?v=1"></script>
+    <script src="/assets/dashboard-game-settings.js?v=5"></script>
+    <script src="/assets/dashboard-rewrite.js?v=2"></script>
   </body>
 </html>

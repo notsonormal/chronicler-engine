@@ -326,7 +326,7 @@ async fn test_the_games_fragment_marks_a_game_that_a_run_holds() {
     );
 }
 
-const HELD_REASON: &str = "An Autoplay run is playing this Game. Stop it to save.";
+const HELD_REASON: &str = "A generation or an Autoplay run holds this Game. Stop it to save.";
 
 fn assert_settings_form(form: &str, held: bool, label: &str) {
     let save = form

@@ -642,6 +642,42 @@ async fn check_a_409_on_the_options_regen_form_shows_exactly_one_refusal_report_
     );
 }
 
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.95
+async fn check_a_refused_second_send_keeps_the_pending_state_of_the_first(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    stub.save_handle().set_generation_requests_accepted(true);
+    wait_for_screen_current(&page).await;
+    hold_screen_loads(&page).await;
+
+    start_pending_request(&page, PendingStarter::Retry).await;
+    wait_for_action_status(&page, PendingStarter::Retry, "Thinking...").await;
+    wait_for_held_screen_load(&page).await;
+
+    stub.save_handle().set_story_writes_refused_as_busy(true);
+    start_pending_request(&page, PendingStarter::Retry).await;
+
+    wait_for_error_disclosure(&page, NOTICE, "the refused second Retry reports in #notice").await;
+    assert_eq!(
+        action_status_text(&page).await,
+        "Thinking...",
+        "a refused second send must not end the pending state of the accepted first send"
+    );
+    assert_eq!(
+        read_controls(&page).await.3,
+        "generating",
+        "the action area stays generating until the screen shows the first send"
+    );
+
+    release_screen_loads(&page).await;
+    wait_for_action_status(&page, PendingStarter::Retry, "").await;
+    wait_for_screen_current(&page).await;
+
+    stub.status_handle().set(StubStatus::Idle);
+    ask_once(&page).await;
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -707,6 +743,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Refused,
             check_a_409_on_the_options_regen_form_shows_exactly_one_refusal_report_in_the_notice,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_refused_second_send_keeps_the_pending_state_of_the_first,
         )
         .await;
 }

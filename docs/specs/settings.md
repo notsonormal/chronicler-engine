@@ -79,7 +79,7 @@ When the client GET /screen?parts=settings
 Then each role row reports "No calls yet"
 When a role's newest recorded call failed
 And the client GET /screen?parts=settings
-Then that role row reports it as Degraded with a Details disclosure carrying the raw failure text
+Then that role row reports it as Degraded with the failed call timestamp, backend and model, its raw failure text behind a Details disclosure, no story effect, and no Clear button
 And the Connections sub-tab shows a degraded marker whose tooltip names the engine-wide scope
 When a later call for that role succeeds
 And the client GET /screen?parts=settings

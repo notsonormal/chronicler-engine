@@ -629,7 +629,12 @@ async fn test_while_a_run_holds_the_game_every_story_write_is_refused_between_tw
 #[tokio::test]
 async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_and_the_game_settings_stay()
  {
-    let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT));
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(FIRST_INPUT)
+            .turn(FIRST_NARRATION)
+            .options(crate::support::http_fixtures::OFFERED_SET),
+    );
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
     let game = active_game_of(&state);
     let before = state
@@ -713,6 +718,92 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
         ),
         ("A name after the run", other_perspective, other_tense),
         "the Save lands once the run is gone"
+    );
+
+    let enable_options = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            "A name after the run",
+            &GameSettings {
+                options_always_on: true,
+                ..after.settings.clone()
+            },
+        ),
+    )
+    .await;
+    assert_eq!(enable_options.status(), StatusCode::OK);
+
+    let hold_narrator = model.hold(Role::Narrator);
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(hold_narrator.wait_started(1000));
+
+    let refused_active = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            "Refused during active phase",
+            &GameSettings {
+                narrative_perspective: before.settings.narrative_perspective,
+                options_always_on: true,
+                ..after.settings.clone()
+            },
+        ),
+    )
+    .await;
+    assert_eq!(
+        refused_active.status(),
+        StatusCode::CONFLICT,
+        "settings save refused while plain Job is in active phase"
+    );
+    assert_still_thinking(&response_body(refused_active).await);
+
+    let hold_options = model.hold(Role::Options);
+    hold_narrator.release();
+    assert!(
+        hold_options.wait_started(1000),
+        "plain Job reaches post-Quantifier Options phase"
+    );
+
+    let accepted_send_free = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            "Saved in send_free",
+            &GameSettings {
+                narrative_perspective: before.settings.narrative_perspective,
+                narrative_tense: before.settings.narrative_tense,
+                options_always_on: true,
+                ..after.settings.clone()
+            },
+        ),
+    )
+    .await;
+    assert_eq!(
+        accepted_send_free.status(),
+        StatusCode::OK,
+        "settings save accepted during send_free phase"
+    );
+
+    hold_options.release();
+    assert!(wait_settled(&state, 2000).await);
+    let final_game = state
+        .game_catalogue
+        .active_game()
+        .expect("the Game reads back")
+        .expect("the active Game exists");
+    assert_eq!(
+        (
+            final_game.display_name.as_str(),
+            final_game.settings.narrative_perspective,
+            final_game.settings.narrative_tense,
+        ),
+        (
+            "Saved in send_free",
+            before.settings.narrative_perspective,
+            before.settings.narrative_tense,
+        ),
+        "the Game settings saved during send_free landed"
     );
 }
 

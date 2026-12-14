@@ -32,7 +32,8 @@ CREATE TABLE llm_messages (
     parsed_response TEXT NOT NULL,
     error_message TEXT,
     created_at TEXT NOT NULL,
-    game_id INTEGER REFERENCES games(id) ON DELETE CASCADE
+    game_id INTEGER REFERENCES games(id) ON DELETE CASCADE,
+    call_kind TEXT
 );
 
 CREATE INDEX idx_llm_messages_created_at ON llm_messages(created_at DESC);
