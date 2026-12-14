@@ -13,7 +13,11 @@ use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
 use serde::{Deserialize, Serialize};
 
 use super::html::part_of_screen;
+use super::wait::POLL_INTERVAL;
 use super::TEST_SEED_DIR;
+
+/// A machine under load can take longer than 10 s to start the engine.
+const SERVER_START_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 static SERVER_MANAGED: AtomicBool = AtomicBool::new(false);
 
@@ -183,7 +187,7 @@ pub fn start_server_with_env(
     port: u16,
     world: &str,
     persona: &str,
-    db: &std::path::Path,
+    db_file: &std::path::Path,
 ) -> StartServerResult {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_chronicler_engine"));
     cmd.env("RUST_LOG", "chronicler_engine=debug,tower_http=debug")
@@ -195,7 +199,7 @@ pub fn start_server_with_env(
         .arg("--port")
         .arg(port.to_string())
         .arg("--db")
-        .arg(db)
+        .arg(db_file)
         .arg("--seed-dir")
         .arg(TEST_SEED_DIR)
         .current_dir(".")
@@ -350,14 +354,17 @@ fn extract_connection_id(html: &str, name: &str) -> Option<String> {
     Some(after_route[..end].to_string())
 }
 
-pub async fn wait_for_server(port: u16, max_attempts: usize) -> bool {
-    for _ in 0..max_attempts {
+pub async fn wait_for_server(port: u16, timeout: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
         if probe_http(port).await {
             return true;
         }
-        tokio::time::sleep(tokio::time::Duration::from_millis(25)).await;
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        tokio::time::sleep(POLL_INTERVAL).await;
     }
-    false
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -519,20 +526,23 @@ impl TestServer {
             kill_existing_server(port);
         }
         let db_dir = tempfile::tempdir().expect("temp folder for the test server database");
+        // The engine takes a `.db` path as the database file itself.
+        let db_file = db_dir.path().join("chronicler_test.db");
         if use_mock {
-            seed_mock_connections(&db_dir.path().join(format!("chronicler_{port}.db")));
+            seed_mock_connections(&db_file);
         }
         let (mut child, stdout_buf, stderr_buf) =
-            start_server_with_env(port, world, persona, db_dir.path());
+            start_server_with_env(port, world, persona, &db_file);
         let log_buffers = ServerLogBuffers {
             stdout: Arc::clone(&stdout_buf),
             stderr: Arc::clone(&stderr_buf),
         };
         register_server_logs(port, log_buffers.clone());
-        let started = wait_for_server(port, 1200).await; // 1200 * 25ms = 30s total — CI under load can take >10s
+        let started = wait_for_server(port, SERVER_START_TIMEOUT).await;
         if !started {
             eprintln!(
-                "🛑 Server failed to start on port {port} within 30s. Draining child output for diagnostics:"
+                "🛑 Server failed to start on port {port} within {}s. Draining child output for diagnostics:",
+                SERVER_START_TIMEOUT.as_secs()
             );
             for (label, buffer) in [("stdout", &stdout_buf), ("stderr", &stderr_buf)] {
                 let text = buffer_text(buffer);
