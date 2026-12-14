@@ -191,6 +191,28 @@ pub enum JobRequest {
 }
 
 impl JobRequest {
+    pub fn with_user_placeholder_replaced(self, persona_name: &str) -> Self {
+        match self {
+            Self::Action(text) => {
+                Self::Action(TemplateVars::replace_user_placeholder(&text, persona_name))
+            }
+            Self::Guide(text) => {
+                Self::Guide(TemplateVars::replace_user_placeholder(&text, persona_name))
+            }
+            Self::Impersonate(Some(direction)) => Self::Impersonate(Some(
+                TemplateVars::replace_user_placeholder(&direction, persona_name),
+            )),
+            Self::Rewrite {
+                message,
+                request: Some(text),
+            } => Self::Rewrite {
+                message,
+                request: Some(TemplateVars::replace_user_placeholder(&text, persona_name)),
+            },
+            other => other,
+        }
+    }
+
     pub fn next_in_autoplay(tail: Option<&Tail>) -> Self {
         match tail {
             Some(tail) if tail.awaits_narration() => Self::Action(String::new()),
@@ -507,47 +529,5 @@ impl JobPlan {
             place: Place::NewSwipeOnLast,
             start: tail.start_at(),
         })
-    }
-
-    pub fn replace_user_placeholder(&mut self, request: &JobRequest, persona_name: &str) {
-        match (self, request) {
-            (Self::Story(story), JobRequest::Action(_)) => {
-                if let Some(input) = story.input.as_mut() {
-                    *input = TemplateVars::replace_user_placeholder(input, persona_name);
-                }
-            }
-            (Self::Story(story), JobRequest::Guide(_)) => {
-                if let Some(GenerationOrder {
-                    generation: Generation::Narration { guide: Some(guide) },
-                    ..
-                }) = story.first.as_mut()
-                {
-                    *guide = TemplateVars::replace_user_placeholder(guide, persona_name);
-                }
-            }
-            (Self::Story(story), JobRequest::Impersonate(Some(_))) => {
-                if let Some(GenerationOrder {
-                    generation:
-                        Generation::Impersonate {
-                            direction: Some(direction),
-                        },
-                    ..
-                }) = story.first.as_mut()
-                {
-                    *direction = TemplateVars::replace_user_placeholder(direction, persona_name);
-                }
-            }
-            (
-                Self::Draft(draft),
-                JobRequest::Rewrite {
-                    request: Some(_), ..
-                },
-            ) => {
-                if let Some(text) = draft.request.as_mut() {
-                    *text = TemplateVars::replace_user_placeholder(text, persona_name);
-                }
-            }
-            _ => {}
-        }
     }
 }

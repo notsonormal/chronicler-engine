@@ -1274,7 +1274,7 @@ async fn test_missing_persona_answers_500_with_the_missing_data_line_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.21
+// [docs/specs/actions.md] SCENARIO: 6.5
 #[tokio::test]
 async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http() {
     let model = Arc::new(ScriptedModel::new().turn("Julian opens the chest."));
@@ -1334,7 +1334,7 @@ async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.22
+// [docs/specs/actions.md] SCENARIO: 6.6
 #[tokio::test]
 async fn test_text_check_replaces_user_placeholder_before_checking_http() {
     let settings = AppSettings {
@@ -1366,6 +1366,15 @@ async fn test_text_check_replaces_user_placeholder_before_checking_http() {
         body.contains("Thrandil looks at the casle."),
         "preview original should hold Persona's name: {body}"
     );
+    let suggested = body
+        .split(r#"id="corrected-textarea">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</textarea>").next())
+        .unwrap_or_else(|| panic!("preview should hold suggested textarea: {body}"));
+    assert!(
+        suggested.starts_with("Thrandil "),
+        "preview suggested text should start with Persona's name: {suggested}"
+    );
     assert!(
         !body.contains("{{user}}"),
         "preview must not contain raw {{user}}: {body}"
@@ -1395,7 +1404,7 @@ async fn test_text_check_replaces_user_placeholder_before_checking_http() {
     assert_eq!(input.text(), "Thrandil looks around.");
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.23
+// [docs/specs/actions.md] SCENARIO: 6.7
 #[tokio::test]
 async fn test_guide_and_impersonate_replace_user_placeholder_while_filtering_other_macros_http() {
     let model = Arc::new(

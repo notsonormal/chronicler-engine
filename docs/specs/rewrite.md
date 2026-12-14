@@ -139,6 +139,16 @@ And the prompt holds no <StoryMemory> block and no history entry
 And the opening Narration still has 1 Swipe, with the text of its World
 ```
 
+#### Scenario 47.71: A Rewrite request replaces `{{user}}` with the Persona's name while other template variables stay filtered
+
+```gherkin
+Given a Game whose Persona is "Julian" and whose last Message is a Narration
+When the client POST /rewrite for that Narration with request="Have {{user}} speak like {{system}}"
+And the Game is no longer busy
+Then the panel shows the request "Have Julian speak like {{system}}"
+And the Draft prompt's <Request> holds "Have Julian speak like [FILTERED]" with no "{{user}}"
+```
+
 ### Using a Draft
 
 #### Scenario 47.10: A used Draft is the active Swipe at once, and the original text stays as a Swipe
@@ -619,16 +629,6 @@ When the client sends one of these, each on a fresh server, and waits until the 
 | POST /rewrite/use, with Options off |
 Then the response status is 200
 And the `revision` of GET /changes went up
-```
-
-#### Scenario 47.71: A Rewrite request replaces `{{user}}` with the Persona's name while other macros stay filtered
-
-```gherkin
-Given a Game whose Persona is "Julian" and whose last Message is a Narration
-When the client POST /rewrite for that Narration with request="Have {{user}} speak like {{system}}"
-And the Game settles
-Then the Rewrite panel shows the request "Have Julian speak like {{system}}"
-And the Draft prompt's <Request> holds "Have Julian speak like [FILTERED]" with no "{{user}}"
 ```
 
 ## Properties

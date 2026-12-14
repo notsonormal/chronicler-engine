@@ -79,7 +79,7 @@ pub async fn action_check_handler(
         }
     };
     let command = TemplateVars::replace_user_placeholder(&command, &game_names.persona_name);
-    let ignored_words = [text_check.ignored_words, game_names.names].concat();
+    let ignored_words = [text_check.ignored_words, game_names.ignored_names].concat();
     let result = state
         .text_checker
         .check(&command, text_check.mode, &ignored_words);

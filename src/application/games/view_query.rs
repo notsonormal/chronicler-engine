@@ -49,7 +49,7 @@ pub enum Status {
 #[derive(Debug, Clone, Default)]
 pub struct GameNames {
     pub persona_name: String,
-    pub names: Vec<String>,
+    pub ignored_names: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -144,14 +144,14 @@ impl GameViewQuery {
             .flat_map(|region| &region.rooms);
         let added_rooms = state.movement.dynamic_rooms.values();
         let persona_name = game.persona_name.clone();
-        let names = [game.world_name, game.persona_name]
+        let ignored_names = [game.world_name, game.persona_name]
             .into_iter()
             .chain(characters.into_iter().map(|character| character.sheet.name))
             .chain(map_rooms.chain(added_rooms).map(|room| room.name.clone()))
             .collect();
         Ok(GameNames {
             persona_name,
-            names,
+            ignored_names,
         })
     }
 

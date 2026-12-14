@@ -83,13 +83,13 @@ Some local/quantized models ignore or poorly handle the `system` role. Each conn
 
 ## Prompt Injection Sanitization
 
-When player text enters the engine (an Action, `/guide`, `/impersonate`, a Rewrite request or a Message edit), `{{user}}` becomes the active Game's Persona name before storage and prompting. A blank Persona name leaves `{{user}}` as typed.
+When player text enters the engine (a free-text Action, `/guide`, `/impersonate`, a Rewrite request, or a Message edit), the engine replaces `{{user}}` with the active Game's Persona name before text checking, storage, and prompting.
 
-The assembler passes `<PlayerInput>` and `<Request>` through `sanitize_for_prompt`, which replaces every remaining non-empty `{{…}}` pattern with `[FILTERED]`. History entries go to the model unchanged, except that their images come out (see Overview). In a Narration call, the current Input is the last history entry, and the call has no `<PlayerInput>` layer. So the filter does not touch that Input.
+The assembler passes `<PlayerInput>` and `<Request>` through `sanitize_for_prompt`, which replaces every remaining non-empty `{{…}}` pattern with `[FILTERED]`. History entries go to the model unchanged, except that their images come out (see Overview). When the history cut keeps the current Input as the last history entry, the Narration call has no `<PlayerInput>` layer. The filter does not touch that Input.
 
 ## Context Templates
 
-The template engine substitutes template variables — the player persona's fields, the game's posture and the option count — into author-controlled text at render time. Player-entered text replaces only `{{user}}` at entry (see Prompt Injection Sanitization) and leaves other template variables as typed so `sanitize_for_prompt` filters them. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the posture is always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
+The template engine substitutes template variables — the player persona's fields, the game's posture and the option count — into author-controlled text at render time. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the posture is always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
 
 ## Prompt Presets
 

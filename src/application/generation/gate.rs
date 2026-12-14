@@ -435,7 +435,7 @@ impl GameWriter {
             Self::require_idle(holders, game)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let plan = self.plan_and_start(opener, game, story, &request)?;
+            let plan = self.plan_and_start(opener, game, story, request)?;
             holders.insert(game, Holder::Job(JobEntry::of_plan(job_id, &plan)));
             Ok(self.accepted(game, job_id, plan))
         })
@@ -488,7 +488,7 @@ impl GameWriter {
             }
             Decision::Next(progress, request) => (progress, request),
         };
-        let plan = match self.plan_and_start(opener, game, story, &request) {
+        let plan = match self.plan_and_start(opener, game, story, request) {
             Ok(plan) => plan,
             Err(not_accepted) => return AutoplayAccept::NotAccepted(not_accepted),
         };
@@ -510,12 +510,13 @@ impl GameWriter {
         opener: &TxOpener,
         game: GameId,
         story: StoryEnd,
-        request: &JobRequest,
+        request: JobRequest,
     ) -> Result<JobPlan, NotAccepted> {
-        let mut plan = JobPlan::for_request(request, story)
+        let row = self.require_game_and_persona(game, opener)?;
+        let request = request.with_user_placeholder_replaced(&row.persona_name);
+        let plan = JobPlan::for_request(&request, story)
             .map_err(|plan_error| self.plan_refused(game, plan_error, opener))?;
-        let row = self.require_records(game, &plan, opener)?;
-        plan.replace_user_placeholder(request, &row.persona_name);
+        self.require_start_state(game, &plan, opener)?;
         self.accept_in_tx(game, &plan, opener)?;
         Ok(plan)
     }
@@ -787,10 +788,9 @@ impl GameWriter {
         NotAccepted::Failed(failure)
     }
 
-    fn require_records(
+    fn require_game_and_persona(
         &self,
         game: GameId,
-        plan: &JobPlan,
         opener: &TxOpener,
     ) -> Result<Game, NotAccepted> {
         let row = match self.storage.get_game(game.0) {
@@ -801,12 +801,20 @@ impl GameWriter {
         if let Err(error) = self.storage.require_persona(&row.persona_key) {
             return Err(self.unreadable(game, Record::Persona, &error, opener));
         }
+        Ok(row)
+    }
 
+    fn require_start_state(
+        &self,
+        game: GameId,
+        plan: &JobPlan,
+        opener: &TxOpener,
+    ) -> Result<(), NotAccepted> {
         let Some(order) = plan.first_order() else {
-            return Ok(row);
+            return Ok(());
         };
         match self.storage.stories().swipe_state(game, order.start) {
-            Ok(Some(_)) => Ok(row),
+            Ok(Some(_)) => Ok(()),
             Ok(None) => Err(self.missing(game, Record::StartState, opener)),
             Err(error) => Err(self.unreadable(game, Record::StartState, &error, opener)),
         }
