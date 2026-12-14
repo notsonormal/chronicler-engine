@@ -54,6 +54,8 @@ async fn check_each_request_carries_the_game_the_page_shows(
         "the command names the Game the page shows"
     );
 
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
     stub.save_handle().set_delete_succeeds(true);
     accept_delete_confirmation(&page).await;
     let delete = "#story-log .log-entry:last-child .delete-btn";

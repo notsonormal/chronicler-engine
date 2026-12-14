@@ -328,12 +328,6 @@ impl Busy {
         )
     }
 
-    /// The write ahead runs after the Job's text is on screen, where an enabled control
-    /// would only meet a busy refusal (autoplay.md 41.18).
-    pub fn story_is_view_only(&self) -> bool {
-        self.is_autoplay() || self.writes_ahead()
-    }
-
     pub fn writes_ahead(&self) -> bool {
         matches!(self.step(), Some(Step::WritingAhead))
     }

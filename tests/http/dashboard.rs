@@ -693,12 +693,16 @@ async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pen
     );
 
     let log = fetch_part(&app, "story-log").await;
-    let pending = pending_row_of(&log).expect("the story log ends with the pending row");
+    let pending = pending_row_of(&log).expect("the story log ends with the pending rows");
     assert_eq!(pending.kind, "narration", "the row names its kind: {log}");
+    assert_eq!(
+        pending.log_type, "narration",
+        "a pending Narration uses the narration row style: {log}"
+    );
     assert_eq!(
         pending.text.as_deref(),
         Some("look"),
-        "the row shows the Action: {log}"
+        "the pending Input row shows the Action: {log}"
     );
     assert!(
         story_of(&state)
@@ -717,10 +721,10 @@ async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pen
     assert_eq!(
         pending_row_of(&log),
         None,
-        "the saved Messages replace the pending row: {log}"
+        "the saved Messages replace the pending rows: {log}"
     );
     assert!(
-        !log.contains("pending-row"),
+        !log.contains("data-pending"),
         "no pending row anywhere: {log}"
     );
     let texts: Vec<String> = story_of(&state)
@@ -761,6 +765,10 @@ async fn test_a_stopped_impersonate_job_drops_its_pending_row() {
     let pending = pending_row_of(&log).expect("the story log ends with the pending row");
     assert_eq!(pending.kind, "impersonate", "the row names its kind: {log}");
     assert_eq!(
+        pending.log_type, "input",
+        "a pending Impersonate uses the input row style: {log}"
+    );
+    assert_eq!(
         pending.text, None,
         "an Impersonate Job shows no Action: {log}"
     );
@@ -769,7 +777,7 @@ async fn test_a_stopped_impersonate_job_drops_its_pending_row() {
     assert_eq!(response_body(stop).await, "reset", "the stop answers reset");
     let log = fetch_part(&app, "story-log").await;
     assert!(
-        !log.contains("pending-row"),
+        !log.contains("data-pending"),
         "the stop drops the pending row: {log}"
     );
     narrator.release();

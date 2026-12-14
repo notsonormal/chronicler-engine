@@ -59,17 +59,17 @@ The screen table below lists the parts of the Game tab. The action area holds th
 
 The action area is in one of five states: **Idle**, **Checking**, **Generating**, **Autoplay**, and **Preview**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and writes nothing into it.
 
-The send control holds Send, and Stop while a single Job runs (including a Draft Job). During a single Job the Action input stays usable.
+The send control holds Send, and Stop while a single Job runs (including a Draft Job). During a single Job the Action input stays usable, and the story-changing controls of the story log are disabled.
 
 The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state, and Stop shows in place of the Action input, Send and the Autoplay form.
 
 While an Autoplay run holds the Game, the Game is view-only. The controls that change the story and the Game's settings are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
 
-While a running Job has not saved its text, the pending row `#pending-row` shows after the newest story-log entry. The server renders it from the busy state, and the saved Messages replace it whole.
+While a running Job has not saved its text, its pending rows show as `.log-entry` elements at the end of the story log. Each carries `data-pending` and has no `data-id` or Message controls. The server renders them from the busy state, and the saved Messages replace them whole.
 
 The Rewrite panel `#rewrite-panel` takes the place of the visual sidebar. The shell holds the panel frame: the close control, the refusal slot `.rewrite-refusal` and the request form. The `rewrite-panel` part renders the current text and the Rewrite chat while the panel is open.
 
-During a story memory write, the status display names its step. The story memory line shows under the newest story-log entry, after the pending row.
+During a story memory write, the status display names its step. The story memory line shows under the newest story-log entry, after any pending rows.
 
 ## The Screen
 

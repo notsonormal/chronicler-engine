@@ -90,23 +90,34 @@ async fn test_while_a_run_holds_the_game_the_story_log_renders_its_controls_disa
 
 // [docs/specs/autoplay.md] SCENARIO: 41.18
 #[tokio::test]
-async fn test_while_a_plain_job_runs_the_story_log_renders_its_controls_enabled() {
+async fn test_while_a_plain_job_runs_the_story_log_renders_its_controls_disabled() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn(FIRST_NARRATION)
+            .narration(SECOND_NARRATION)
+            .after_narration(analysis_report(&[], None))
             .turn(SECOND_NARRATION),
     );
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "the first Job settles");
+    assert!(
+        post_on_last_message(&app, "/swipe/new")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await, "the Retry settles");
     let hold = model.hold(Role::Narrator);
     assert!(post_action(&app, "listen").await.status().is_success());
     assert!(hold.wait_started(2000), "the Job reaches its narrator call");
 
     let during = fetch_part(&app, "story-log").await;
-    let mut controls = story_changing_controls(&during);
-    controls.retain(|(kind, _)| matches!(*kind, "Edit" | "Delete"));
-    assert_controls(&controls, false, "a plain Job holds the Game");
+    assert_controls(
+        &story_changing_controls(&during),
+        true,
+        "a plain Job holds the Game",
+    );
 
     hold.release();
     assert!(wait_settled(&state, 2000).await, "the released Job settles");

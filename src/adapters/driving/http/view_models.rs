@@ -182,21 +182,30 @@ impl From<&StoryWindowEntry> for StoryRowView {
 #[derive(Debug, Clone)]
 pub struct PendingRowView {
     pub kind: &'static str,
-    pub text: Option<String>,
+    pub log_type: &'static str,
+    pub text: Option<SafeHtml>,
     pub status: &'static str,
 }
 
 impl PendingRowView {
     pub fn of(row: &PendingRow) -> Self {
-        let (kind, status) = match row.kind {
-            Kind::Narration => ("narration", "The narrator is writing…"),
-            Kind::Impersonate => ("impersonate", "The narrator is writing your next Action…"),
-            Kind::Event => ("event", "The narrator is writing the event…"),
-            Kind::Draft => ("draft", "The narrator is writing a Draft…"),
+        let (kind, log_type, status) = match row.kind {
+            Kind::Narration => ("narration", "narration", "The narrator is writing…"),
+            Kind::Impersonate => (
+                "impersonate",
+                "input",
+                "The narrator is writing your next Action…",
+            ),
+            Kind::Event => ("event", "narration", "The narrator is writing the event…"),
+            Kind::Draft => ("draft", "narration", "The narrator is writing a Draft…"),
         };
         Self {
             kind,
-            text: row.text.clone(),
+            log_type,
+            text: row
+                .text
+                .as_deref()
+                .map(|text| SafeHtml::new(markdown_to_html(text, ImagesShown::None))),
             status,
         }
     }

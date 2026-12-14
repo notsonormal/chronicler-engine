@@ -382,16 +382,16 @@ Then #story-log keeps the scroll position it had
 And the picture stays below the fold
 ```
 
-#### Scenario 30.35: A load that adds the pending row follows the log's bottom
+#### Scenario 30.35: A load that adds the pending rows follows the log's bottom
 
-The pending row is no entry of the story log, like the story memory line (Scenario 30.27).
+The pending rows carry `data-pending` and no `data-id`, so they add no saved Message to the story log.
 
 ```gherkin
 Given a story log whose content overflows its container
 And #story-log is scrolled to its bottom
 When the player sends "look at the door", and the load shows its Job
-Then #pending-row is the last element of #story-log, below the newest .log-entry
-And #story-log is scrolled to its bottom, with #pending-row in view
-And the entries are the ones it showed before
+Then the last element of #story-log is the pending .log-entry[data-pending][aria-busy="true"], below the newest saved .log-entry[data-id]
+And #story-log is scrolled to its bottom, with the pending row in view
+And the saved entries are the ones it showed before
 ```
 

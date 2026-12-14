@@ -17,10 +17,10 @@ async fn read_pending_row(page: &playwright_rs::Page) -> Option<(String, String)
     let row: serde_json::Value = page
         .evaluate::<(), serde_json::Value>(
             r#"() => {
-                const row = document.querySelector('#story-log #pending-row');
+                const row = document.querySelector('#story-log .log-entry[data-pending][aria-busy="true"]');
                 if (!row) return null;
-                const text = row.querySelector('.pending-row-text');
-                return [row.dataset.kind || '', text ? text.textContent.trim() : ''];
+                const input = document.querySelector('#story-log .log-entry.input[data-pending="input"] .text');
+                return [row.dataset.pending || '', input ? input.textContent.trim() : ''];
             }"#,
             None,
         )
@@ -137,22 +137,25 @@ async fn check_the_pending_row_shows_the_action_and_the_saved_messages_replace_i
     wait_for_screen_current(&page).await;
     let entries_before = eval_string(
         &page,
-        "() => String(document.querySelectorAll('#story-log .log-entry').length)",
+        "() => String(document.querySelectorAll('#story-log .log-entry[data-id]').length)",
     )
     .await;
     send_action(&page, "look at the door").await;
 
     let (kind, text) = wait_for_pending_row(&page, "the Job of the Action runs").await;
     assert_eq!(kind, "narration");
-    assert_eq!(text, "look at the door", "the row shows the Action");
+    assert_eq!(
+        text, "look at the door",
+        "the pending Input row shows the Action"
+    );
     assert_eq!(
         eval_string(
             &page,
-            "() => String(document.querySelector('#story-log').lastElementChild.id)"
+            "() => String(document.querySelector('#story-log').lastElementChild.dataset.pending || '')"
         )
         .await,
-        "pending-row",
-        "the pending row is the last row of the story log"
+        "narration",
+        "the pending Narration row is the last row of the story log"
     );
 
     stub.story_log_handle()
@@ -163,11 +166,11 @@ async fn check_the_pending_row_shows_the_action_and_the_saved_messages_replace_i
     assert_eq!(
         read_pending_row(&page).await,
         None,
-        "the saved text replaces the row"
+        "the saved text replaces the pending rows"
     );
     let entries_after = eval_string(
         &page,
-        "() => String(document.querySelectorAll('#story-log .log-entry').length)",
+        "() => String(document.querySelectorAll('#story-log .log-entry[data-id]').length)",
     )
     .await;
     assert_ne!(entries_after, entries_before, "the saved Message shows");

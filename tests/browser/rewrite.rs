@@ -45,7 +45,7 @@ struct LogEntry {
 
 async fn story_log(page: &playwright_rs::Page) -> Vec<LogEntry> {
     page.evaluate::<(), Vec<LogEntry>>(
-        r#"() => Array.from(document.querySelectorAll('#story-log .log-entry')).map((entry) => {
+        r#"() => Array.from(document.querySelectorAll('#story-log .log-entry[data-id]')).map((entry) => {
             const counter = entry.querySelector('.swipe-counter');
             return {
                 id: entry.dataset.id,

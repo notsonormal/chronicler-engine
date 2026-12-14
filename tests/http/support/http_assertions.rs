@@ -64,22 +64,46 @@ pub fn assert_story_log_ends_with_message(story_log: &str, message_id: u64, msg:
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingRowHtml {
     pub kind: String,
+    pub log_type: String,
     pub text: Option<String>,
 }
 
 pub fn pending_row_of(story_log: &str) -> Option<PendingRowHtml> {
-    let after_last_entry = story_log
-        .rfind(r#"class="log-entry"#)
+    let after_last_saved = story_log
+        .rfind(r#"id="entry-"#)
         .map_or(story_log, |start| &story_log[start..]);
-    let tag = opening_tag_of_id(after_last_entry, "pending-row")?;
-    let kind = attribute_value(&tag, "data-kind")?;
-    let row = after_last_entry.split(r#"id="pending-row""#).nth(1)?;
-    let text = row
-        .split(r#"<span class="pending-row-text">"#)
-        .nth(1)
-        .and_then(|rest| rest.split("</span>").next())
-        .map(|text| visible_text(text).trim().to_string());
-    Some(PendingRowHtml { kind, text })
+    let mut text = None;
+    let mut generating = None;
+    for chunk in after_last_saved.split(r#"<div class="log-entry "#).skip(1) {
+        let entry = format!(r#"<div class="log-entry {chunk}"#);
+        let tag_end = opening_tag_end(&entry);
+        let opening = &entry[..tag_end];
+        let Some(pending) = attribute_value(opening, "data-pending") else {
+            continue;
+        };
+        assert!(
+            attribute_value(opening, "data-id").is_none(),
+            "a pending row must carry no data-id: {opening}"
+        );
+        let log_type = chunk.split('"').next()?.trim().to_string();
+        if pending == "input" {
+            assert_eq!(log_type, "input", "a pending Input uses .input: {opening}");
+            let body = &entry[tag_end + 1..];
+            text = body
+                .split(r#"<span class="text">"#)
+                .nth(1)
+                .and_then(|rest| rest.split("</span>").next())
+                .map(|raw| visible_text(raw).trim().to_string());
+        } else if attribute_value(opening, "aria-busy").as_deref() == Some("true") {
+            generating = Some((pending, log_type));
+        }
+    }
+    let (kind, log_type) = generating?;
+    Some(PendingRowHtml {
+        kind,
+        log_type,
+        text,
+    })
 }
 
 /// The words of the story memory line when it is the last element of the story log,
