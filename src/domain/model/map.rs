@@ -51,7 +51,6 @@ pub struct Room {
 }
 
 impl Room {
-    /// A Room that a Game adds to the map of its World. It has no exits.
     pub fn new_added(id: String, name: &str, description: &str) -> Self {
         Self {
             id,

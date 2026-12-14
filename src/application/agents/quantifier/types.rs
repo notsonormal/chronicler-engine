@@ -4,8 +4,7 @@ use crate::application::agents::room_context::AgentRoomContext;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::quantifier::QuantifierResult;
 
-/// How sure the Quantifier is of its answer. It stays inside the Quantifier: the
-/// retry and the fallback read it, and the Quantifier result does not carry it.
+/// Confidence stays inside the Quantifier: the retry and the fallback read it, and the Quantifier result does not carry it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum QuantifierConfidence {
     /// JSON parsed successfully and all Character IDs are valid.
@@ -44,7 +43,6 @@ pub(crate) struct MovementParseResult {
     pub new_room_description: Option<String>,
 }
 
-/// One parsed answer of the model: the Characters present and the movement.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct QuantifierReading {
     pub characters: QuantifierParseResult,

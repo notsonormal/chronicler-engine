@@ -32,8 +32,6 @@ pub(crate) fn name_key(name: &str) -> String {
     words.join(" ")
 }
 
-/// The id of the Room that `destination` names: an id first, then a name or id that
-/// spells the same, in a map Room before an added Room.
 pub(crate) fn room_id_named(state: &SwipeState, map: &MapDef, destination: &str) -> Option<String> {
     if state.room_by_id(map, destination).is_some() {
         return Some(destination.to_string());
@@ -53,14 +51,12 @@ pub(crate) fn room_id_named(state: &SwipeState, map: &MapDef, destination: &str)
         .map(|room| room.id.clone())
 }
 
-/// The added Rooms in id order, so a Room list and a lookup do not depend on the map's order.
 pub(crate) fn added_rooms_in_id_order(added_rooms: &HashMap<String, Room>) -> Vec<&Room> {
     let mut rooms: Vec<&Room> = added_rooms.values().collect();
     rooms.sort_by(|first, second| first.id.cmp(&second.id));
     rooms
 }
 
-/// The id is `added_<name as slug>`, with `_2`, `_3` and so on after a clash.
 pub(crate) fn add_room(
     state: &mut SwipeState,
     map: &MapDef,

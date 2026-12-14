@@ -18,7 +18,6 @@ pub struct SwipeState {
     pub scene: SceneState,
     #[serde(rename = "npc_encounter_log")]
     pub encounters: Encounters,
-    /// The event record of the Trigger that fired for this Swipe.
     #[serde(
         default,
         rename = "trigger_context",
@@ -48,7 +47,6 @@ impl SwipeState {
         state
     }
 
-    /// The room the player stands in: a map room, else an added room.
     pub fn room<'a>(&'a self, map: &'a MapDef) -> Option<&'a Room> {
         self.room_by_id(map, &self.movement.current_room_id)
     }

@@ -37,8 +37,6 @@ fn test_parse_json_with_markdown_code_fence() {
 
 #[test]
 fn test_a_brace_outside_the_code_fence_does_not_stop_the_fence_from_reading() {
-    // The extracted shape spans the first `{` to the last `}`, so a brace in the prose
-    // before the fence breaks it. Only the fence shape still reads this answer as JSON.
     let response = "I read {the scene} as follows:\n```json\n{\"characters_present\": [\"carla\"], \"movement\": {\"type\": \"leaving\", \"destination\": \"tavern\"}}\n```";
 
     let result = reading_of(response, &["carla".to_string()]);

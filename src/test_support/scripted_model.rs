@@ -258,8 +258,6 @@ impl ScriptedModel {
         ModelHold { state }
     }
 
-    /// Blocks a held call, and answers the hold it fired so the caller can
-    /// report that the call took its answer.
     fn block_if_held(&self, role: Role) -> Option<Arc<HoldState>> {
         let state = {
             let mut hold = self.hold.lock().expect("scripted model hold lock");
@@ -417,7 +415,6 @@ impl ModelHold {
         sync.started
     }
 
-    /// Blocks the calling thread, like `wait_started`, and answers `false` on timeout.
     pub fn wait_taken(&self, timeout_ms: u64) -> bool {
         let sync = self.state.sync.lock().expect("scripted model hold lock");
         let (sync, _) = self
@@ -454,7 +451,6 @@ impl Drop for ModelHold {
     }
 }
 
-/// A report whose destination is a plain place name, with the description of the new place.
 pub fn analysis_report_of_new_place(destination: &str, description: &str) -> String {
     serde_json::json!({
         "characters_present": [],

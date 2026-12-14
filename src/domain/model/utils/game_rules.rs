@@ -36,9 +36,7 @@ pub struct RulesOutcome {
     pub fired: Option<EventRecord>,
 }
 
-/// An event generation moves nobody and fires no Trigger; every other kind runs
-/// movement, the Characters present, the Trigger and the encounters. `Err` is the
-/// contradiction of the consistency check, on the state the rules leave.
+/// `Err` is the contradiction of the consistency check, on the state the rules leave.
 ///
 /// The Trigger reads `times_met` before the Character events advance it; swapping the
 /// two suppresses every first-encounter Trigger.
@@ -106,8 +104,6 @@ fn fired_trigger(state: &SwipeState, world: &GameWorld<'_>) -> Option<EventRecor
         })
 }
 
-/// The player walks to the Room the destination names, else to a new added Room. The
-/// description is read only for the new Room.
 fn attempt_movement(
     state: &mut SwipeState,
     destination: &str,
@@ -198,10 +194,9 @@ fn evaluate_triggers(
     results
 }
 
-/// The "last Narration after last player Input" ordering over the story is not
-/// a global invariant: `POST /history/delete` legitimately pops a trailing
-/// Narration, so a state whose last Message is an Input is a valid rest state.
-/// This check therefore omits it.
+/// The check omits the "last Narration after last player Input" ordering: `POST /history/delete`
+/// legitimately pops a trailing Narration, so a state whose last Message is an Input is a valid
+/// rest state.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn assert_state_consistency(
     state: &SwipeState,

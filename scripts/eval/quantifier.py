@@ -123,7 +123,6 @@ def refuse_constant(name):
 
 
 def struct_fields(pairs, fields, aliases=None):
-    """The known fields of a serde struct read from an object; unknown keys are ignored."""
     aliases = aliases or {}
     found = {}
     for key, value in pairs:
@@ -231,12 +230,7 @@ APOSTROPHES = "'\u2019"
 
 
 def name_key(name):
-    """The engine's ``name_key`` (``added_rooms.rs``); both read ``added_room_name_keys.jsonl``.
-
-    Lower case. Apostrophes and combining marks (general category M) join the letters around
-    them. Any other character that is no letter or digit (categories L and N) separates words.
-    A leading "the" goes unless it is the only word.
-    """
+    """The engine's ``name_key`` (``added_rooms.rs``); both read ``added_room_name_keys.jsonl``."""
     kept = "".join(
         character if unicodedata.category(character)[0] in "LN" else " "
         for character in name.lower()
@@ -249,7 +243,6 @@ def name_key(name):
 
 
 def named_room(rooms, destination):
-    """The id of the Room that ``destination`` names: an id, else a spelling of a name or an id."""
     if destination in rooms:
         return destination
     key = name_key(destination)
