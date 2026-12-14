@@ -51,7 +51,6 @@ impl StubChangesHandle {
             .server = server.to_string();
     }
 
-    /// Switches the active Game and moves the revision, as the engine's switch does.
     pub fn set_game(&self, game: Option<u64>) {
         let mut changes = self
             .state
@@ -108,7 +107,6 @@ impl StubChangesHandle {
             .store(failing, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// Holds the story-log answer back, so a load is in flight for a while.
     pub fn set_story_log_delay_ms(&self, millis: u64) {
         self.state
             .story_log_delay_ms
@@ -130,8 +128,6 @@ impl StubGamesHandle {
             .settings_saves_failing = failing;
     }
 
-    /// The Save of the Game settings answers 409, as when an Autoplay run starts while
-    /// the dialog is open.
     pub fn set_game_settings_saves_refused(&self, refused: bool) {
         self.state
             .games
@@ -140,7 +136,6 @@ impl StubGamesHandle {
             .settings_saves_refused = refused;
     }
 
-    /// A switch answers 409, as when a Job holds the active Game.
     pub fn set_switches_refused(&self, refused: bool) {
         self.state
             .games
@@ -168,6 +163,12 @@ impl StubGamesHandle {
             .collect();
         self.state.bump();
     }
+
+    pub fn set_reset_succeeds(&self, succeeds: bool) {
+        self.state
+            .reset_succeeds
+            .store(succeeds, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 #[derive(Clone)]
@@ -176,7 +177,6 @@ pub struct StubLlmHandle {
 }
 
 impl StubLlmHandle {
-    /// A new LLM message is recorded: the next load of the panel lists it first.
     pub fn record_message(&self) {
         self.state
             .llm_message_count
@@ -184,12 +184,41 @@ impl StubLlmHandle {
         self.state.bump();
     }
 
-    /// Retention removed every record, but the panel still lists the rows it loaded:
-    /// the record route answers a 404 from now on.
+    /// Panel keeps its loaded rows while the record detail route answers 404.
     pub fn prune_records(&self) {
         self.state
             .llm_records_pruned
             .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn add_message(
+        &self,
+        game: Option<chronicler_engine::domain::model::game::GameId>,
+        call_kind: Option<chronicler_engine::domain::model::llm_message::CallKind>,
+        agent_name: &str,
+        model_name: &str,
+    ) {
+        let mut extra = self
+            .state
+            .llm_extra_messages
+            .lock()
+            .expect("stub llm extra messages lock poisoned");
+        let id = 100 + extra.len() as i64;
+        extra.push(chronicler_engine::domain::model::llm_message::LlmMessage {
+            id,
+            agent_name: agent_name.to_string(),
+            backend_name: "Mock".to_string(),
+            model_name: model_name.to_string(),
+            raw_request_json: "{}".to_string(),
+            raw_response_json: "{}".to_string(),
+            parsed_response: "extra".to_string(),
+            error_message: None,
+            created_at: chrono::Utc::now(),
+            game,
+            call_kind,
+        });
+        drop(extra);
+        self.state.bump();
     }
 }
 
@@ -223,8 +252,7 @@ impl StubStoryLogHandle {
         self.state.bump();
     }
 
-    /// The newest Message shows `addition` after its text on the next load, in the entry it
-    /// already holds, as the load that follows an edit's Save rewrites the text of its entry.
+    /// Appends `addition` to the newest Message in place (keeping its entry id).
     pub fn append_to_newest(&self, addition: &str) {
         *self
             .state
@@ -234,16 +262,14 @@ impl StubStoryLogHandle {
         self.state.bump();
     }
 
-    /// The opening Narration of the next load of the story log holds a picture that the
-    /// slow image route answers only after `release_slow_image`. The stub does not ask the
-    /// page to load, because the picture must reach the first load of a cleared screen.
+    /// Arms a slow image on the opening Narration without bumping revision, so it hits the next
+    /// fresh screen load until `release_slow_image`.
     pub fn show_a_slow_picture_in_the_opening(&self) {
         self.state
             .slow_image_opening
             .store(true, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// Frees one pending answer of the slow image route, which grows the story log.
     pub fn release_slow_image(&self) {
         self.state.slow_image_permits.add_permits(1);
     }
@@ -311,24 +337,20 @@ impl StubSaveHandle {
             .store(succeeds, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// A role save answers 200 but the engine keeps the value it had, so the next
-    /// render differs from the player's choice.
     pub fn set_role_saves_keep_stored_value(&self, keeps: bool) {
         self.state
             .role_saves_keep_stored_value
             .store(keeps, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// A role save answers 500 and the engine keeps the value it had.
     pub fn set_role_saves_failing(&self, failing: bool) {
         self.state
             .role_saves_failing
             .store(failing, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// A role save commits and moves its number at once, but its answer waits
-    /// until `release_role_save_answer`: the save stays in flight in the page
-    /// while the engine already shows its effect.
+    /// Role saves commit and bump revision immediately, while holding the HTTP response until
+    /// `release_role_save_answer`.
     pub fn hold_role_save_answers(&self) {
         self.state
             .role_save_answers_held
@@ -399,9 +421,18 @@ pub struct StubFailureHandle {
 
 impl StubFailureHandle {
     pub fn set_header_degraded(&self, degraded: bool) {
-        self.state
-            .header_degraded
-            .store(degraded, std::sync::atomic::Ordering::SeqCst);
+        self.set_degraded_roles(super::stub_roles(degraded));
+    }
+
+    pub fn set_degraded_roles(
+        &self,
+        roles: Vec<chronicler_engine::application::games::view_query::RoleHealth>,
+    ) {
+        *self
+            .state
+            .degraded_roles
+            .lock()
+            .expect("stub degraded roles lock poisoned") = roles;
         self.state.bump();
     }
 

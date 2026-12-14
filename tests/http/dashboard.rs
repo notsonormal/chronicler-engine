@@ -969,3 +969,67 @@ async fn test_while_a_draft_job_runs_send_renders_disabled_beside_stop() {
         after.send
     );
 }
+
+// [docs/specs/dashboard.md] SCENARIO: 39.24
+#[tokio::test]
+async fn test_send_is_enabled_beside_stop_during_end_of_job_options_and_stop_clears_it() {
+    use chronicler_engine::domain::model::game::GameSettings;
+    use crate::support::http_fixtures::{game_settings_body, OFFERED_SET};
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("You peer down the alley.")
+            .options(OFFERED_SET)
+            .optional(),
+    );
+    let (app, state, storage) = crate::support::app_wiring::app_with_script(Arc::clone(&model));
+    let game = active_game_of(&state);
+    let row = storage.require_game(game.0).expect("game reads");
+    let resp = crate::support::http_requests::post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            &row.display_name,
+            &GameSettings {
+                options_always_on: true,
+                ..row.settings.clone()
+            },
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    let hold_options = model.hold(Role::Options);
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        hold_options.wait_started(1000),
+        "Job reaches end-of-Job Options call after Quantifier"
+    );
+
+    let during = fetch_action_controls(&app).await;
+    assert_action_controls(
+        &during,
+        false,
+        true,
+        StopShown::BesideSend,
+        "end-of-Job Options runs after Quantifier",
+    );
+    assert!(
+        during.send.contains(">Send<") && !during.send.contains("Generating"),
+        "Send shows the Send label during send_free Options: {}",
+        during.send
+    );
+    assert_eq!(
+        fetch_status_label(&app).await,
+        "Generating options…",
+        "status display names Options during send_free"
+    );
+
+    let stop = post_empty(&app, "/status/reset-busy").await;
+    assert_eq!(response_body(stop).await, "reset");
+    hold_options.release();
+    assert!(wait_for_jobs(&state, 2000).await);
+
+    let after = fetch_action_controls(&app).await;
+    assert_action_controls(&after, false, false, StopShown::Nowhere, "Job was stopped");
+}

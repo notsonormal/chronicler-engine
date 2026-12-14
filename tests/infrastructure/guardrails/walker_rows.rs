@@ -62,10 +62,10 @@ pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
     },
     CallSiteRow {
         rule: 20,
-        reason: "One screen load snapshots busy holders once at `screen.rs` and passes \
-                 the `BusySnapshot` down to every screen part.",
+        reason: "One screen load snapshots busy holders and the active `Game` once at `screen.rs` \
+                 and passes the `ScreenSnapshot` down to every screen part.",
         scope: "adapters/driving/http/",
-        callees: &["GameViewQuery::busy_snapshot"],
+        callees: &["GameViewQuery::screen_snapshot"],
         allowed: &["adapters/driving/http/screen/handlers/screen.rs"],
     },
     CallSiteRow {

@@ -251,8 +251,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// The copy keeps the order of `from` and leaves out each entry that covers
-    /// `before_message` or a later Message.
     pub fn copy_memory_entries(
         &mut self,
         from: SwipeAt,
@@ -320,8 +318,6 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// The Draft answers the last request of the chat of `message`, and becomes its shown
-    /// Draft.
     pub fn add_draft(&mut self, message: u64, text: &str) -> Result<u64, EngineError> {
         self.write(TxWrite::AddDraft, |conn, game| {
             require_message_of_game(conn, message, game)?;
@@ -405,20 +401,28 @@ impl<'a> Tx<'a> {
         })
     }
 
+    fn require_game_row_affected(affected: usize, game: GameId) -> Result<(), EngineError> {
+        if affected == 0 {
+            return Err(EngineError::GameNotFound(game.0));
+        }
+        Ok(())
+    }
+
     pub fn set_game_failure(
         &mut self,
         failure: Option<&GenerationFailure>,
     ) -> Result<(), EngineError> {
         self.write(TxWrite::SetGameFailure, |conn, game| {
-            conn.execute(
-                "UPDATE games SET failure = ?1 WHERE id = ?2",
-                rusqlite::params![
-                    failure.map(serde_json::to_string).transpose()?,
-                    game.0 as i64
-                ],
-            )
-            .db_context("Failed to set the failure line")?;
-            Ok(())
+            let affected = conn
+                .execute(
+                    "UPDATE games SET failure = ?1 WHERE id = ?2",
+                    rusqlite::params![
+                        failure.map(serde_json::to_string).transpose()?,
+                        game.0 as i64
+                    ],
+                )
+                .db_context("Failed to set the failure line")?;
+            Self::require_game_row_affected(affected, game)
         })
     }
 
@@ -448,10 +452,7 @@ impl<'a> Tx<'a> {
                     rusqlite::params_from_iter(values),
                 )
                 .db_context("Failed to update the Game settings")?;
-            if affected == 0 {
-                return Err(EngineError::GameNotFound(game.0));
-            }
-            Ok(())
+            Self::require_game_row_affected(affected, game)
         })
     }
 
@@ -510,7 +511,6 @@ enum UnitGame<'a> {
 }
 
 impl Storage {
-    /// An `Err` or a panic from `f` rolls the unit back.
     pub fn transaction<F, T>(&self, game: GameId, _token: TxToken, f: F) -> Result<T, EngineError>
     where
         F: FnOnce(&mut Tx<'_>) -> Result<T, EngineError>,

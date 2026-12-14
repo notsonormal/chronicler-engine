@@ -44,12 +44,8 @@ fn value_in<'a>(attributes: &'a [(String, String)], name: &str) -> Option<&'a st
         .map(|(_, value)| value.as_str())
 }
 
-/// Checks the dashboard shell, `assets/index.html`. A part element has a `data-part`
-/// attribute and is written by the screen load only: it has no `hx-get`, `hx-trigger`
-/// or `hx-swap`. No element has `data-live` or `data-live-state`: the browser keeps no
-/// table of kinds. Each `.tab-content` section holds at least one part, and the shell
-/// holds at least one part, so a rename of the attribute cannot leave the rule guarding
-/// nothing.
+/// Requires `data-part` on shell parts (never `data-live`, `hx-get`, `hx-trigger`, or `hx-swap`)
+/// and at least one part per `.tab-content` so an attribute rename cannot silence the check.
 pub fn check_parts_in_shell(path: &str, content: &str) -> Vec<Violation> {
     let mut violations = Vec::new();
     let mut parts = 0;
@@ -112,7 +108,6 @@ pub struct ShellPart {
     pub selector: String,
 }
 
-/// In document order.
 pub fn parts_of_shell(index_html: &str) -> Vec<ShellPart> {
     shell_tags(index_html)
         .into_iter()
@@ -131,8 +126,6 @@ pub fn parts_of_shell(index_html: &str) -> Vec<ShellPart> {
         .collect()
 }
 
-/// Every name a script reaches a part by: the `id` (else the first class), and the
-/// `data-part` value.
 pub fn part_element_names(index_html: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for part in parts_of_shell(index_html) {
@@ -145,9 +138,7 @@ pub fn part_element_names(index_html: &str) -> Vec<String> {
     names
 }
 
-/// Checks the part names of the shell against the names that the server renders
-/// (`SCREEN_PARTS`): each part of the shell names a renderer, each renderer has a
-/// part in the shell, and each name appears once.
+/// Requires a 1-to-1 match with no duplicates between shell `data-part` names and server `SCREEN_PARTS`.
 pub fn check_shell_parts_match_the_server(
     path: &str,
     index_html: &str,
@@ -188,10 +179,7 @@ pub fn check_shell_parts_match_the_server(
     violations
 }
 
-/// Checks the source of the stub server against the names that the server renders
-/// (`SCREEN_PARTS`). The stub answers `GET /screen` with its own match on the part
-/// name, in `screen_part_html`: each arm names a part of the server, and each part of
-/// the server has an arm.
+/// Requires a 1-to-1 match between `screen_part_html` arms in the stub server and server `SCREEN_PARTS`.
 pub fn check_stub_answers_the_parts_of_the_server(
     path: &str,
     stub_source: &str,
@@ -239,9 +227,8 @@ pub struct ListedPart {
     pub name: String,
 }
 
-/// Checks a hand-written table of parts against the parts of the shell: each part of
-/// the shell has a row with the same selector and name, and each row names such a
-/// part. A page test that loops over the table then covers every part the page has.
+/// Requires the browser test part table to match shell `data-part` entries 1-to-1 so table-driven
+/// page tests cover every part.
 pub fn check_part_table_matches_shell(
     path: &str,
     index_html: &str,
@@ -376,13 +363,10 @@ impl<'a> ScriptDeclarations<'a> {
     }
 }
 
-/// Checks one `assets/dashboard-*.js` script other than `dashboard-screen.js`, the
-/// one script that writes a part (the morph, and the clear on leave): a part shows
-/// what the screen load renders, so the only change a script makes to it is to ask
-/// for that load.
+/// Forbids dashboard scripts (other than `dashboard-screen.js`) from mutating or `htmx.ajax`-swapping
+/// part elements.
 ///
-/// An element that reaches a helper as a parameter is not resolved, so a helper
-/// that writes takes the element from a caller that does not name a part.
+/// Elements passed as helper parameters are not resolved, so helpers inherit the caller's constraint.
 pub fn check_scripts_write_no_part(path: &str, script: &str, names: &PartNames) -> Vec<Violation> {
     static WRITE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
@@ -493,10 +477,8 @@ pub fn check_no_abort_or_timeout_source(path: &str, content: &str) -> Vec<Violat
         .collect()
 }
 
-/// Checks one handler file of the HTTP adapter. A handler answers its own element
-/// and never steers the answer: no `HX-Retarget` header may name a part element,
-/// and no handler may answer `HX-Refresh`. A part shows what the screen load renders,
-/// and a new active Game or a changed number loads it, so no page reload is needed.
+/// Forbids HTTP handlers from sending `HX-Retarget` into a part element or `HX-Refresh` (screen
+/// loads update parts via revision bumps).
 pub fn check_handler_headers(path: &str, source: &str, names: &PartNames) -> Vec<Violation> {
     static RETARGET: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r#"HX-Retarget"([^;]*)"#).expect("retarget pattern"));
@@ -523,12 +505,8 @@ pub fn check_handler_headers(path: &str, source: &str, names: &PartNames) -> Vec
     violations
 }
 
-/// Checks one template source: a file of the HTTP adapter that renders markup, or
-/// the shell. A request changes only the element it acts on, so no `hx-target` names
-/// a part element and no `outerHTML` swap replaces one.
-///
-/// The check reads each start tag, including the ones in a Rust string with escaped
-/// quotes.
+/// Forbids template `hx-target` on a part element and `outerHTML` swaps of a part element
+/// (including escaped-quote Rust strings).
 pub fn check_template_targets(path: &str, content: &str, names: &PartNames) -> Vec<Violation> {
     static ATTRIBUTE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r#"([A-Za-z_:][A-Za-z0-9_:.-]*)(?:\s*=\s*\\?"([^"\\]*)\\?")?"#)
@@ -586,9 +564,7 @@ pub fn check_template_targets(path: &str, content: &str, names: &PartNames) -> V
     violations
 }
 
-/// Checks one template source for out-of-band swaps. An element that shows data
-/// belongs to one part and loads with it, so no answer carries a second element
-/// to swap somewhere else: no `hx-swap-oob`.
+/// Forbids `hx-swap-oob` in templates so every element loads only within its own part.
 pub fn check_no_out_of_band_swaps(path: &str, content: &str) -> Vec<Violation> {
     content
         .lines()
@@ -615,12 +591,8 @@ pub const DRAFT_CONTROL_EXCEPTIONS: &[DraftControlException] = &[DraftControlExc
     reason: "the field builder: its literals hold no form, and the screen sweep checks where the fields render",
 }];
 
-/// The markers that say a literal renders outside every part: a form of the edit
-/// dialog, and a form of the shell (the text-check preview).
 const DRAFT_FORM_MARKERS: [&str; 2] = ["data-dialog-form", "data-shell-form"];
 
-/// The raw string literals (`r"…"`, `r#"…"#`, …) of a Rust source, with the byte
-/// offset of each one's content. The markup of the HTTP adapter sits in raw strings.
 fn raw_string_literals(source: &str) -> Vec<(usize, &str)> {
     let bytes = source.as_bytes();
     let mut literals = Vec::new();
@@ -658,9 +630,8 @@ fn raw_string_literals(source: &str) -> Vec<(usize, &str)> {
     literals
 }
 
-/// The tag with its template syntax cut out. A conditional attribute such as
-/// `{% if busy %} disabled{% endif %}` or `{{ disabled(busy) }}` is no attribute
-/// that holds for every render, so it must not count as one.
+/// Strip template conditionals and expressions so conditional `disabled`/`readonly` attributes
+/// do not exempt a control.
 fn tag_without_template_syntax(tag: &str) -> String {
     static CONDITIONAL: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?s)\{%-?\s*if\b.*?\{%-?\s*endif\s*-?%\}").expect("conditional pattern")
@@ -674,13 +645,8 @@ fn tag_without_template_syntax(tag: &str) -> String {
         .into_owned()
 }
 
-/// Checks one source file of the HTTP adapter. A draft control is a form control
-/// whose value waits for a Save: an `input`, `textarea` or `select` that is not
-/// hidden, a button, or always read-only or disabled, and that does not save on
-/// change (its own `hx-trigger="change"`, or the one of its form). A load of a
-/// part replaces what it renders, so a literal that holds a draft control passes
-/// only if the same literal carries `data-dialog-form` (the edit dialog is outside
-/// every part) or `data-shell-form` (a form of the shell).
+/// Requires non-autosave form controls in HTTP adapter raw-string markup to sit inside a
+/// `data-dialog-form` or `data-shell-form` literal so screen loads cannot erase unsaved drafts.
 pub fn check_draft_controls_only_in_dialog_forms(path: &str, source: &str) -> Vec<Violation> {
     static TOKEN: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?s)<form\b[^>]*>|</form>|<(?:input|textarea|select)\b[^>]*>")
@@ -709,7 +675,9 @@ pub fn check_draft_controls_only_in_dialog_forms(path: &str, source: &str) -> Ve
                 in_autosave_form = false;
                 continue;
             }
-            let saves_on_change = in_autosave_form || tag.contains(r#"hx-trigger="change""#);
+            let saves_on_change = in_autosave_form
+                || tag.contains(r#"hx-trigger="change""#)
+                || tag.contains("data-screen-filter");
             let holds_no_draft = [r#"type="hidden""#, r#"type="button""#, r#"type="submit""#]
                 .iter()
                 .any(|marker| tag.contains(marker))
@@ -744,9 +712,8 @@ pub fn check_dialog_fragments_carry_the_title(path: &str, source: &str) -> Vec<V
         .collect()
 }
 
-/// Checks the exceptions of the draft-control rule against the files they name: a
-/// row whose file no longer renders a draft control outside a form marker is stale,
-/// and a row names a file whose literals hold no `<form`.
+/// Requires every `DraftControlException` entry to still cover a file that lacks form markers
+/// and holds no `<form`.
 pub fn check_draft_control_exceptions_are_used(
     files: &[(String, String)],
     exceptions: &[DraftControlException],
@@ -783,11 +750,8 @@ pub fn check_draft_control_exceptions_are_used(
     violations
 }
 
-/// Checks one `assets/dashboard-*.js` script. A direct morph writes each part, so an
-/// htmx swap event of a part never fires: a listener for `htmx:beforeSwap`,
-/// `htmx:afterSwap` or `htmx:afterSettle` that names a part would never run. The
-/// listener moves to an event of the screen loop (`screen:beforemorph`,
-/// `screen:loaded`). The handler is read up to the next top-level statement.
+/// Forbids `htmx:beforeSwap`/`afterSwap`/`afterSettle` listeners on parts in dashboard scripts
+/// because direct Idiomorph never fires them (use `screen:beforemorph` or `screen:loaded`).
 pub fn check_scripts_listen_no_part_swaps(
     path: &str,
     script: &str,
@@ -812,15 +776,10 @@ pub fn check_scripts_listen_no_part_swaps(
     violations
 }
 
-/// Checks one first-party script of `assets/`. The server renders every control
-/// state, so no script writes `disabled`, through a property, a bracket, or
-/// `setAttribute`, `removeAttribute` or `toggleAttribute`, including a name that a
-/// `const`, `let` or `var` binds to `"disabled"`.
+/// Forbids first-party `assets/` scripts from writing `disabled` (the server renders every control state).
 ///
-/// A read (`if (input.disabled)`) is not a finding, and a comment is not read. Not
-/// covered: `Object.assign(control, { disabled: true })`, `setAttributeNS`, a name
-/// built at run time, markup strings that carry `disabled`, and inline handlers in
-/// the shell.
+/// Not covered: `Object.assign(..., { disabled })`, `setAttributeNS`, runtime-built names, markup
+/// strings, and inline shell handlers.
 pub fn check_scripts_write_no_disabled(path: &str, script: &str) -> Vec<Violation> {
     const QUOTED: &str = r#"["'`]disabled["'`]"#;
     const NAME: &str = r"([A-Za-z_$][\w$]*)";
@@ -878,9 +837,8 @@ pub fn check_scripts_write_no_disabled(path: &str, script: &str) -> Vec<Violatio
         .collect()
 }
 
-/// The script with every block comment and every whole-line comment replaced by
-/// blanks, so that offsets and line numbers stay those of the script. A `//` after
-/// code stays, because it may sit in a string.
+/// Replace block and whole-line comments with spaces/newlines to preserve offsets; trailing `//`
+/// is kept in case it sits in a string.
 fn blank_comments(script: &str) -> String {
     static COMMENT: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?s)/\*.*?\*/|(?m)^[ \t]*//[^\n]*").expect("comment pattern")

@@ -618,3 +618,11 @@ When the client GET /screen?parts=games
 Then the Saved Games section lists 50 Games
 And the body has no pager (`games-pager`)
 ```
+
+#### Scenario 20.81: A Save of the Game settings validates presets inside the write hold across a concurrent mode switch
+
+```gherkin
+Given a Game in Novel Narrator Mode using a Novel-only system preset
+When one Save keeps Novel Mode while another Save switches to Interactive Fiction and deletes the Novel preset
+Then the Game never stores a deleted preset across the concurrent mode switch
+```

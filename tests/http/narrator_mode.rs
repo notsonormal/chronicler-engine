@@ -7,6 +7,7 @@ use chronicler_engine::test_support::{
     TestPromptPreset,
 };
 use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarratorMode};
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
@@ -20,7 +21,7 @@ use crate::support::http_requests::{post_action, post_form, wait_settled};
 fn narrator_prompts(state: &AppState) -> Vec<(String, String)> {
     state
         .game_view_query
-        .list_latest_llm_messages(50)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 50)
         .expect("list_latest_llm_messages should succeed")
         .into_iter()
         .filter(|m| m.agent_name == AGENT_NARRATOR)

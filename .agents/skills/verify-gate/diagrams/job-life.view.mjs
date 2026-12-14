@@ -30,7 +30,12 @@ export const state = (v) => {
   const j = v.job[J];
   if (live(j) && v.cut.includes(J)) return "Cut off: runs on, but its next write is refused";
   if (j.pc === "done" && v.cut.includes(J) && j.fail !== "moved") return "Ended after the stop";
-  if (live(j)) return ["Holds the Game", part(j)];
+  if (live(j)) {
+    const h = v.holder[j.g];
+    if (h.kind === "job" && h.tail && h.tail.includes(J)) return ["In tail (Send free)", part(j)];
+    if (h.kind === "job" && h.sendFree) return ["Holds the Game (Send free)", part(j)];
+    return ["Holds the Game", part(j)];
+  }
   return part(j);
 };
 
@@ -39,9 +44,11 @@ export const group = (v) => {
   if (j.pc === "idle") return "Before";
   if (j.pc === "done") return "Ended";
   if (v.cut.includes(J)) return "Cut off";
+  const h = v.holder[j.g];
+  if (h.kind === "job" && h.sendFree) return "SendFree";
   return "Holds the Game";
 };
-export const colors = { Before: "tan", "Holds the Game": "blue", "Cut off": "orange", Ended: "teal" };
+export const colors = { Before: "tan", "Holds the Game": "blue", SendFree: "purple", "Cut off": "orange", Ended: "teal" };
 
 const labels = {
   YouStartAJob: "the player sends an Action",
@@ -60,7 +67,7 @@ const labels = {
   TheTextIsSaved: "the text is saved",
   TheAnalysisStarts: "the Quantifier call starts",
   TheAnalysisAnswers: "the Quantifier answers",
-  TheOptionsRunFollows: "the Options run follows",
+  TheOptionsRunFollows: "Send is freed and the Options run follows",
   TheJobSkipsTheOptionsRun: "the Job has no Options run",
   TheOptionsRunStarts: "the Options call starts",
   TheOptionsCallEnds: "the Options call ends",

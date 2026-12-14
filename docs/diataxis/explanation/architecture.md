@@ -29,7 +29,7 @@ The blocking pool separates the Axum event loop from the LLM call, which can tak
 
 The engine starts no thread of its own. Jobs and Autoplay runs are Tokio tasks on the blocking pool, so the runtime owns every task. Each task has a handle, and a test can wait for it before it checks the records.
 
-A stopped Job runs on until its next step or its next save. Both check its job id against the job entry of the holder. A late LLM answer therefore cannot change a record. The Job code stays synchronous and needs no cancellation points.
+A stopped Job runs on until its next step or its next save. Both check its job id against the Game's holder (active entry or tail), and `LlmCallRecorder` drops late LLM message rows for cut Jobs. A late LLM answer therefore cannot change a record. The Job code stays synchronous and needs no cancellation points.
 
 Every `Mutex` site in production code recovers from a poisoned lock with `.into_inner()`. Poisoning is the standard library's signal that a previous holder panicked. That panic is a bug, but the next holder still gets the guarded value as the previous holder left it. So one panicking request cannot take the lock down for the life of the process.
 

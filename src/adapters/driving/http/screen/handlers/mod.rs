@@ -4,4 +4,4 @@ mod parts;
 mod screen;
 
 pub use self::parts::screen_part_names;
-pub use self::screen::screen_handler;
+pub use self::screen::{parse_llm_game_query, screen_handler};

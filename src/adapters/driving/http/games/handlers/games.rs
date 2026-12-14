@@ -8,7 +8,7 @@ use axum::{
 
 use crate::adapters::driving::http::AppState;
 use crate::application::errors::{ApplicationError, MissingRecord};
-use crate::application::generation::gate::BusySnapshot;
+use crate::application::generation::gate::{Busy, BusySnapshot};
 use crate::domain::model::game::{DisplayName, Game, GameId, GameSettingsDefaults};
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::world::WorldCard;
@@ -73,8 +73,12 @@ pub fn render_games_panel(
         .map_err(|e| e.to_string())?;
 
     let view_of = |game: Game| {
-        let run_held = busy.autoplay_holds(GameId(game.id));
-        game_to_view(game, run_held)
+        let game_id = GameId(game.id);
+        let run_held = busy.autoplay_holds(game_id);
+        let settings_held = busy
+            .of(Some(game_id))
+            .is_some_and(Busy::locks_game_settings);
+        game_to_view(game, run_held, settings_held)
     };
     let active_game = active_game.map(view_of);
     let saved_games: Vec<_> = saved.games.into_iter().map(view_of).collect();
@@ -133,7 +137,7 @@ fn game_settings_form(
     let held = state
         .game_view_query
         .busy(GameId(game.id))
-        .is_some_and(|busy| busy.is_autoplay());
+        .is_some_and(|busy| busy.locks_game_settings());
     let settings = game.settings.clone();
     let kind = GameSettingsFormKind::Edit {
         game_id: game.id,

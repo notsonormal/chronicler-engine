@@ -5,6 +5,7 @@ use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
@@ -829,8 +830,6 @@ async fn test_event_retry_matches_with_a_prior_swipe_switch_http() {
 async fn test_event_retry_keeps_the_room_name_off_the_event_swipe_http() {
     let (app, state, event_id) = app_with_an_event_that_meets_gabriella().await;
 
-    // The room name belongs to the Narration the Action's movement arrived on, so
-    // the event continuation that follows it in the same generation carries none.
     let messages = story_of(&state);
     let event_narration = messages
         .iter()
@@ -1503,7 +1502,7 @@ async fn test_retry_re_impersonate_uses_current_preset_content_http() {
 
     let forensics = state
         .game_view_query
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("list llm forensics");
     let narrator_call = forensics
         .iter()

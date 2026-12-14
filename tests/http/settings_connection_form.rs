@@ -8,6 +8,7 @@ use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::application::connection_test_service::ProviderFactory;
 use chronicler_engine::application::ports::llm_provider::LlmProvider;
 use chronicler_engine::domain::model::llm_backend::LlmBackendType;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, ReasoningEffort};
 use chronicler_engine::test_support::env_guard::ApiKeyEnvGuard;
 use chronicler_engine::test_support::{body_text, sent_user_text};
@@ -60,7 +61,7 @@ async fn test_connection_context_window_applies_from_the_next_narration() {
 
     let prompts: Vec<String> = state
         .game_view_query
-        .list_latest_llm_messages(20)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 20)
         .expect("the recorded calls read back")
         .into_iter()
         .filter(|message| message.agent_name == "narrator")
@@ -111,7 +112,7 @@ async fn test_empty_context_window_field_uses_the_provider_default() {
 
     let prompts: Vec<String> = state
         .game_view_query
-        .list_latest_llm_messages(20)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 20)
         .expect("the recorded calls read back")
         .into_iter()
         .filter(|message| message.agent_name == "narrator")
@@ -299,7 +300,7 @@ async fn test_history_field_sets_the_history_the_next_narration_holds() {
 
     let prompts: Vec<String> = state
         .game_view_query
-        .list_latest_llm_messages(20)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 20)
         .expect("the recorded calls read back")
         .into_iter()
         .filter(|message| message.agent_name == "narrator")

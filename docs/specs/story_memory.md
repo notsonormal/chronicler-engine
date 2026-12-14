@@ -257,9 +257,9 @@ Then the model receives no story memory writer call before the narrator call
 And the narrator's prompt holds the memory entry in <MemoryEntries> and none of the Messages it covers
 ```
 
-#### Scenario 46.18: While the write ahead runs, the story log shows the Narration, two places name the write, and the Game is busy
+#### Scenario 46.18: During the write ahead, the story log names the write and Send is enabled while edits wait
 
-The player waits for nothing during the write ahead, so it stays quiet. Send keeps its label. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
+The player waits for nothing during the write ahead, so Send renders enabled with its label. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
 
 ```gherkin
 Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
@@ -268,9 +268,9 @@ When the client sends POST /action with command="look"
 Then the story log shows the Narration
 And the story log ends with .story-memory-line under the Narration, which says "Writing the story memory…"
 And every Edit, Delete and Retry control of the story log carries the `disabled` attribute
-And Send renders disabled with the Send label (not "Generating…") and no spinning icon
+And Send renders enabled with the Send label (not "Generating…") and no spinning icon
 And the status display answers "Writing the story memory…"
-And a second POST /action is refused with 409
+And POST /swipe/new is refused with 409
 When the writer answers
 Then the Game is idle
 And the story log holds no .story-memory-line
@@ -443,4 +443,26 @@ And the held writer answer arrives after the stop
 Then the last Narration still has 1 Swipe
 And the next Action shows the memory entry of the first writer call
 And the panel shows the request with no Draft under it
+```
+
+#### Scenario 46.33: A second Action accepted during the write ahead lets the in-flight memory entry land on its saved Swipe
+
+```gherkin
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+And a model held at the story memory writer call after the first Action's Narration
+When the client sends a second POST /action with command="listen" whose narrator call is held
+Then the second POST /action answers 200
+When the story memory writer answers before the second narrator call finishes
+And the second Job finishes
+Then the next Action shows the write-ahead memory entry written on the first Action's saved Swipe
+```
+
+#### Scenario 46.34: An overlapping delayed write ahead skips memory entries that a second Job already saved
+
+```gherkin
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+And a model held at the first Action's write-ahead story memory writer call
+When the client sends a second Action that saves its before-narration memory entries covering the same cut
+And the delayed write-ahead writer call of the first Action answers after the second Job saved them
+Then the third Action's narrator prompt holds the memory entry once with no duplicate entry
 ```

@@ -2,8 +2,9 @@ use std::time::Duration;
 
 use super::game_settings::{open_new_game, NEW_GAME_IS_INTACT, OPEN_RENAME};
 use super::support::{
-    eval_string, hold_screen_loads, CANCEL_DIALOG, open_section, recorded_requests,
-    record_requests_to, release_screen_loads, start_current, wait_for_held_screen_load, StubRunner,
+    eval_string, hold_requests_ending_with, hold_screen_loads, open_section, record_requests_to,
+    recorded_requests, release_held_requests_and_wait_for_answers, release_screen_loads,
+    start_current, wait_for_held_screen_load, StubRunner, CANCEL_DIALOG, NOTICE,
 };
 use super::*;
 
@@ -244,6 +245,67 @@ async fn check_the_dialog_says_saving_until_the_screen_shows_the_save(
     assert_eq!(shown, "A typed name", "the screen shows the renamed Game");
 }
 
+// [docs/specs/browser_screen.md] SCENARIO: 44.51
+async fn check_a_dialog_save_that_fails_after_escape_releases_its_hold_and_reports_in_the_notice(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let changes = stub.changes_handle();
+    start_current(&page).await;
+    open_section(&page, "games", ".games-panel").await;
+    assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
+    hold_requests_ending_with(&page, "/games/2/settings").await;
+
+    page.evaluate::<(), ()>(PRESS_SAVE_IN_GAME_SETTINGS_DIALOG, None)
+        .await
+        .unwrap();
+    let held = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
+    )
+    .await;
+    assert!(held, "the Save request is held in flight");
+    assert_eq!(
+        eval_string(&page, "() => String(requestsInFlight.size)").await,
+        "1",
+        "the dialog form is held in requestsInFlight while the save runs"
+    );
+
+    page.keyboard().press("Escape", None).await.unwrap();
+    wait_until_dialog_closed(&page, "Escape closes the dialog and detaches its form").await;
+
+    let loads_before = changes.loads("/screen");
+    stub.games_handle().set_game_settings_saves_failing(true);
+    release_held_requests_and_wait_for_answers(&page).await;
+
+    wait_for_error_disclosure(
+        &page,
+        NOTICE,
+        "a failed dialog Save after Escape still reports in #notice",
+    )
+    .await;
+    let (_, line, _) = read_error_disclosure(&page, NOTICE).await;
+    assert_eq!(
+        line, "The Game settings were not saved.",
+        "the notice reports the late failure, got {line:?}"
+    );
+    let refreshed = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async {
+            changes.loads("/screen") > loads_before
+                && eval_string(&page, "() => String(requestsInFlight.size)").await == "0"
+        },
+    )
+    .await;
+    assert!(
+        refreshed,
+        "the XHR loadend released the detached node from requestsInFlight (size {}) and loaded the screen",
+        eval_string(&page, "() => String(requestsInFlight.size)").await
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     let outcome = StubActionOutcome::Pending;
     runner
@@ -274,6 +336,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             outcome,
             check_the_dialog_says_saving_until_the_screen_shows_the_save,
+        )
+        .await;
+    runner
+        .run(
+            outcome,
+            check_a_dialog_save_that_fails_after_escape_releases_its_hold_and_reports_in_the_notice,
         )
         .await;
 }

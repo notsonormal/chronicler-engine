@@ -1,7 +1,7 @@
 # Release Send early and lock Game settings mid-Job
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 06
 
 ## Question
@@ -23,3 +23,17 @@ Build decisions 3 and 5 of [Decide the turn lifecycle: atomic save, Stop and ear
 1. Each item above is built, with its spec scenario and its test.
 2. `VerifyGate.tla` holds the additions of this ticket and of ticket 05, and `/verify-gate` passes; the diagrams are regenerated.
 3. `python build.py test-pattern` for each new test, `python build.py integration`, `python build.py browser` and `python build.py validate-docs` pass, and the answer lists them.
+
+## Answer
+
+Built on branch `turn-flow/05-07-early-send-verify-gate` paired with [Extend `verify-gate` with the status read, the preset check and the draft Game](05-task-extend-verify-gate-for-status-read-preset-check-and-draft-game.md):
+
+1. **Early Send release (`send_free` on `JobEntry`, option A).** `Job::run_story` (`src/application/pipeline/job.rs`) calls `JobWriter::release_send()` (`src/application/generation/gate.rs`) after the Quantifier and any fired Trigger event finish with `failure.is_none()`. Send stays unlocked across Options and story-memory write-ahead, moving any `send_free` Job into `tail` (`JobHolder` + `NonEmptyTail`) when Send accepts Action, Guide, Impersonate, or Options. Preserved `options_step` execution after event/state failures per `docs/specs/options.md` Scenarios 24.22–24.24 while keeping Send locked so the failure line is never dropped into `tail` (`SendFreeNoFailure`, Scenario 24.33).
+2. **Options dock tail fence & write-ahead safety.** `JobWriter::save_options` (`gate.rs`) refuses late Options if `!can_write_options` or `tail.current_at() != target_at`. `JobWriter::save_memory_entries` (`hold_any`) allows delayed write-ahead entries to land on their saved Swipe while filtering out message ranges already covered across active Swipes (`Scenario 46.34`).
+3. **Mid-Job Game settings lock.** `Busy::locks_game_settings` / `Holder::locks_game_settings` (`gate.rs`) refuse `GameWriter::save_game_settings` while Autoplay, a Draft Job, or a plain Job's non-`send_free` active phase holds the Game, unlocking once `send_free` opens or idle returns. Updated `src/adapters/driving/http/games/templates/game_settings.rs`, `src/adapters/driving/http/games/templates/games.rs`, and `src/adapters/driving/http/games/handlers/games.rs` (`data-settings-held`), `assets/dashboard-game-settings.js` (checking `data-settings-held` directly, `?v=5`), `assets/dashboard-action-area.js` (`?v=19`), and `docs/diataxis/reference/game_flow.md` (plus affected `docs/specs/`, `docs/diataxis/`, and `tests/`).
+
+Verification:
+
+- **Specs & tests:** `docs/specs/actions.md` Scenario 6.8, `docs/specs/dashboard.md` Scenario 39.26, `docs/specs/options.md` Scenarios 24.31, 24.32, 24.33 (`tests/http/races.rs`), `docs/specs/story_memory.md` Scenarios 46.33, 46.34 (`tests/http/story_memory/write_ahead.rs`), and `docs/specs/autoplay.md` Scenarios 41.12, 41.18 (`tests/http/autoplay/run.rs`, `tests/http/autoplay/fragments.rs`, `tests/browser/autoplay.rs`, `tests/browser/stub/autoplay.rs`).
+- **`/verify-gate`:** all 8 configs hold (`delete-race`, `drafts`, `games-run`, `games`, `jobs`, `run-and-jobs`, `runs`, `two-runs`), 46/46 mutants caught (including `release-send-too-early`, `options-without-tail-fence`, `options-without-canopt-check`, `write-ahead-dropped-when-send-accepts`, `settings-write-during-active-job`, and `release-send-after-event-failure`), all 21 diagrams regenerated in `docs/diataxis/reference/diagrams/` (with `sequence.view.mjs` attributing `TheTextIsSaved(2)` to `J2->>G` in `send_accepted_during_options_tail_fence.md`), and `python3 scripts/verify_coverage.py check` exited 0 with zero warnings.
+- **Full `python3 build.py` gate** (`logs/build_20261214_184728_759620.log`, exit code 0): `260/260` guardrails, `1033/1033` integration tests (2 LLM tests skipped), `47/47` browser tests, formatting, `http_routes.md`, clippy, spec-coverage, docstrings, validate-docs, validate-work-records, Vale, and duplicates all passed.

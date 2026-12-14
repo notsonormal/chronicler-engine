@@ -8,7 +8,7 @@ use crate::application::agents::quantifier::types::{
 };
 use crate::application::ports::llm_provider::LlmCallResult;
 use crate::application::prompting::sanitize::json_object_in;
-use crate::error::EngineError;
+use crate::error::{EngineError, LlmFailure};
 
 const ROOM_REPORT_FORMAT: &str = "a room report";
 
@@ -51,8 +51,6 @@ fn read_character_ids_in_text(
     }
 }
 
-/// The error is the `serde_json` error of the last shape tried, so a refused answer
-/// names why it did not read.
 pub(crate) fn try_parse_json_full(
     response: &str,
 ) -> Result<(Vec<String>, Option<MovementJson>), String> {
@@ -83,11 +81,16 @@ pub(crate) fn try_parse_json_full(
     Err(last_error)
 }
 
-/// A low-confidence reading is refused, so the call record shows a failed call.
 pub(crate) fn read_room_report(
     answer: &LlmCallResult,
     known_character_ids: &[String],
 ) -> Result<QuantifierReading, EngineError> {
+    if answer.stopped_at_limit {
+        return Err(LlmFailure::AnswerTooLong {
+            raw_response: answer.raw_response_json.clone(),
+        }
+        .into());
+    }
     let (reading, json_error) = read_answer(&answer.text, known_character_ids);
     if !reading.characters.confidence.is_low() {
         return Ok(reading);
@@ -129,8 +132,7 @@ pub(crate) fn extract_character_ids_from_text(
     found
 }
 
-/// The reading of an answer, with the JSON error when the answer did not read as
-/// JSON and the text scan took over.
+/// Returns the reading and, when JSON parsing fell back to text scanning, the JSON error.
 pub(crate) fn read_answer(
     response: &str,
     known_character_ids: &[String],

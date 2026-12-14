@@ -10,6 +10,7 @@ use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::application::connection_test_service::ProviderFactory;
 use chronicler_engine::application::ports::llm_provider::LlmProvider;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::prompt_preset::PresetType;
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
 use chronicler_engine::test_support::{assert_answers_nothing, body_text};
@@ -491,6 +492,18 @@ async fn test_role_rows_show_each_roles_health() {
     assert!(
         body.contains("Degraded"),
         "the failed role must degrade: {body}"
+    );
+    assert!(
+        body.contains("Last call failed at ") && body.contains(" — Mock mock"),
+        "the degraded cell must report the failed call time, backend and model: {body}"
+    );
+    assert!(
+        !body.contains("no narration was written"),
+        "Settings role rows must not carry story-effect prose: {body}"
+    );
+    assert!(
+        !body.contains("Clear"),
+        "Settings role rows must carry no Clear control: {body}"
     );
     assert!(
         body.contains("subtab-degraded-marker"),
@@ -980,7 +993,7 @@ async fn test_saved_connection_test_reports_success_and_records_nothing() {
     assert!(
         state
             .game_view_query
-            .list_latest_llm_messages(50)
+            .list_latest_llm_messages(LlmMessagesFilter::All, 50)
             .unwrap()
             .is_empty(),
         "a connection test must not record a forensic row"
@@ -1035,7 +1048,7 @@ async fn test_failed_saved_connection_test_renders_the_error_disclosure() {
     assert!(
         state
             .game_view_query
-            .list_latest_llm_messages(50)
+            .list_latest_llm_messages(LlmMessagesFilter::All, 50)
             .unwrap()
             .is_empty(),
         "a failed connection test must not record a forensic row"
@@ -1097,7 +1110,7 @@ fn slot_settings(options: Option<&str>, impersonate: Option<&str>) -> AppSetting
 fn recorded_model_of(state: &AppState, agent_name: &str) -> String {
     state
         .game_view_query
-        .list_latest_llm_messages(20)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 20)
         .expect("the LLM messages read back")
         .into_iter()
         .find(|message| message.agent_name == agent_name)
