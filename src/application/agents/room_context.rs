@@ -30,10 +30,12 @@ impl AgentRoomContext<'_> {
         let room = self.room;
         let mut block = String::from("<CurrentRoom>\n");
         block.push_str(&format!("  <Name>{}</Name>\n", room.name));
-        block.push_str(&format!(
-            "  <Description>{}</Description>\n",
-            room.description
-        ));
+        if !room.description.trim().is_empty() {
+            block.push_str(&format!(
+                "  <Description>{}</Description>\n",
+                room.description
+            ));
+        }
         if let Some(navigation) = &room.navigation_description {
             block.push_str(&format!("  <Navigation>{navigation}</Navigation>\n"));
         }
@@ -58,8 +60,6 @@ impl AgentRoomContext<'_> {
         block
     }
 
-    /// An Input entry is sent by the Persona, and a Persona with an empty name
-    /// leaves the entry without a sender.
     fn render_recent_history(&self) -> String {
         if self.recent_history.is_empty() {
             return String::new();

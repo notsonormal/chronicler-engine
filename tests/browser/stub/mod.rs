@@ -19,6 +19,7 @@ mod llm_messages;
 mod options;
 mod prompt_presets;
 mod reports;
+mod room;
 mod runners;
 mod screen;
 mod screen_keeps;

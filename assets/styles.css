@@ -2338,6 +2338,35 @@ input[type="checkbox"]:focus {
     font-size: var(--font-size-small);
 }
 
+.action-btn.room-btn {
+    width: auto;
+    max-width: min(240px, 100%);
+    gap: 4px;
+    padding: 0 var(--spacing-sm);
+    border-color: var(--color-border-light);
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: var(--font-size-small);
+}
+
+.action-btn.room-btn .room-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.room-dialog-form .room-description {
+    margin: var(--spacing-xs) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+    line-height: 1.45;
+}
+
+.room-dialog-form .room-new-fields[hidden],
+.room-dialog-form .room-description[hidden] {
+    display: none;
+}
+
 @media (max-width: 768px) {
     .main-container {
         flex-direction: column;
@@ -2774,6 +2803,7 @@ input[type="checkbox"]:focus {
 
 .swipe-controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 8px;

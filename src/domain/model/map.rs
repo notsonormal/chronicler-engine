@@ -17,12 +17,15 @@ pub struct Overworld {
 }
 
 impl MapDef {
-    pub fn get_room_by_id(&self, room_id: &str) -> Option<&Room> {
+    pub fn rooms(&self) -> impl Iterator<Item = &Room> {
         self.overworld
             .regions
             .iter()
             .flat_map(|region| &region.rooms)
-            .find(|room| room.id == room_id)
+    }
+
+    pub fn get_room_by_id(&self, room_id: &str) -> Option<&Room> {
+        self.rooms().find(|room| room.id == room_id)
     }
 }
 
@@ -48,15 +51,9 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn new_dynamic(name: &str, description: &str) -> Self {
-        use std::time::SystemTime;
-        let timestamp = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-
+    pub fn added(id: impl Into<String>, name: &str, description: &str) -> Self {
         Self {
-            id: format!("dynamic_{timestamp}"),
+            id: id.into(),
             name: name.to_string(),
             description: description.to_string(),
             exits: HashMap::new(),

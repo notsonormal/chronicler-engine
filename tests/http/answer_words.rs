@@ -575,6 +575,11 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "/message/1/swipe/0",
         "The Swipe was not switched.",
     ),
+    (
+        "/message/:id/room",
+        "/message/1/room",
+        "The Room was not changed.",
+    ),
     ("/history/:id", "/history/1", "The edit was not saved."),
     (
         "/history/delete",
@@ -727,6 +732,11 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     (
         "/fragment/llm-messages/:id",
         "/fragment/llm-messages/1",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/message/:id/room",
+        "/fragment/message/1/room",
         "The form was not opened.",
     ),
     (
@@ -1170,6 +1180,11 @@ async fn test_a_stale_or_deleted_message_is_refused_on_each_last_message_route()
                 "/message/:id/swipe/:index",
                 format!("/message/{message}/swipe/0"),
                 String::new(),
+            ),
+            (
+                "/message/:id/room",
+                format!("/message/{message}/room"),
+                "room_id=room_1".to_string(),
             ),
             (
                 "/rewrite",

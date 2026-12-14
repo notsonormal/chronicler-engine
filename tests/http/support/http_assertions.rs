@@ -339,6 +339,7 @@ pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String
         ("Previous swipe", swipe_buttons("Previous swipe")),
         ("Retry", swipe_buttons("Retry")),
         ("Rewrite", button_tags_with_class(story_log, "rewrite-btn")),
+        ("Room", button_tags_with_class(story_log, "room-btn")),
     ]
 }
 

@@ -101,6 +101,11 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             String::new(),
         ),
         (
+            "/message/:id/room",
+            format!("/message/{message}/room"),
+            "room_id=room_1".into(),
+        ),
+        (
             "/history/:id",
             format!("/history/{message}"),
             "text=Edited".into(),
@@ -324,7 +329,7 @@ async fn test_the_revision_stamp_of_an_answer_is_the_stamp_after_its_write() {
     );
 }
 
-const JOB_BUSY_ROUTES: [&str; 12] = [
+const JOB_BUSY_ROUTES: [&str; 13] = [
     "/action",
     "/action/check",
     "/autoplay",
@@ -333,6 +338,7 @@ const JOB_BUSY_ROUTES: [&str; 12] = [
     "/history/:id",
     "/history/delete",
     "/message/:id/swipe/:index",
+    "/message/:id/room",
     "/rewrite",
     "/rewrite/new-draft",
     "/rewrite/show",
@@ -424,6 +430,11 @@ pub(crate) fn job_busy_rows(opening: u64, missing: u64) -> Vec<(&'static str, St
             "/message/:id/swipe/:index",
             format!("/message/{opening}/swipe/2"),
             String::new(),
+        ),
+        (
+            "/message/:id/room",
+            format!("/message/{opening}/room"),
+            "room_id=no_such_room".to_string(),
         ),
         (
             "/rewrite",
@@ -648,6 +659,11 @@ pub(crate) fn game_bound_rows(message: u64) -> Vec<(&'static str, String, String
             "",
         ),
         row(
+            "/message/:id/room",
+            &format!("/message/{message}/room"),
+            "room_id=room_1",
+        ),
+        row(
             "/history/:id",
             &format!("/history/{message}"),
             "text=Edited",
@@ -675,7 +691,7 @@ async fn test_a_stale_game_header_is_refused_on_each_game_bound_route() {
     let stale = second.to_string();
 
     let rows = game_bound_rows(message);
-    assert_eq!(rows.len(), 14, "the router has 14 Game-bound POST routes");
+    assert_eq!(rows.len(), 15, "the router has 15 Game-bound POST routes");
     let post_rows = rows
         .iter()
         .map(|(route, _, _)| *route)

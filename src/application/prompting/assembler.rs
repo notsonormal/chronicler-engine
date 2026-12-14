@@ -442,6 +442,12 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn render_game_state_layer(&self) -> String {
+        if self.room.description.trim().is_empty() {
+            return format!(
+                "<GameState>\nCurrent Room: {}\n</GameState>\n",
+                self.room.name
+            );
+        }
         self.render_named_description_layer(
             "GameState",
             "Current Room",

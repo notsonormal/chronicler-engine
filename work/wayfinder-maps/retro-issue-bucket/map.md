@@ -205,3 +205,4 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [179 — Missing `?v=` cache-bust bumps in `assets/index.html` rely on review](./issues/179-asset-cache-bust-versions-unchecked.md)
 - [180 — Unused `pub fn` items and un-gated test-only wrappers in `src/` pass `clippy` silently](./issues/180-unused-pub-fn-in-src-passes-clippy.md)
 - [181 — `verify_coverage.py record --function` self-stamps without a `VerifyGate.tla` diff go unaudited](./issues/181-unaudited-verify-coverage-record-self-stamps.md)
+- [182 — No guardrail stops tier-1 HTTP tests from reading `Storage` directly](./issues/182-tier-1-http-tests-read-storage-directly-unchecked.md)

@@ -22,4 +22,4 @@ Low. One generation adds at most one Room, because the Quantifier result has one
 ## Comments
 
 - 2026-11-29 (ambition audit): a property test that fails today. `prop_each_walk_to_an_unknown_place_adds_its_own_room` (`game_rules_tests.rs`) in `03-bugs-to-properties/properties.patch` of [the ambition audit](../assets/ambition-audit-2026-11-28/README.md). Shrunk counterexample: two walks to unknown places keep one Room, `["far_aab"]` against `["far_aaa", "far_aab"]`. The audit wrote no fix. The patch was written at `d0c84fc1`.
-- 2026-12-05 (agent-text audit): the clock read in `Room::new_dynamic` is one of three in the domain code. [Issue 52](52-chore-the-domain-code-reads-the-clock.md) moves them out and adds a guardrail. A fix of this issue that only makes the id unique at the call site leaves the clock read in place.
+- 2026-12-05 (agent-text audit): the clock read in `Room::new_dynamic` is one of three in the domain code. [Issue 52](../pending/52-chore-the-domain-code-reads-the-clock.md) moves them out and adds a guardrail. A fix of this issue that only makes the id unique at the call site leaves the clock read in place.
