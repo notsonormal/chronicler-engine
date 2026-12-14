@@ -20,6 +20,14 @@ Build-included. One coherent player-turn lifecycle (Send → in-flight pending r
   - [Invariant audit](../invariant-audit/map.md), [Fable audit](../fable-audit/map.md), [Uncomplect audit](../uncomplect-audit/map.md) and [Simplify](../../_closed/simplify/map.md) keep their unrelated tickets. Their overlapping gate, failure-wording and Role health items coordinate with this map.
 - **Skills & docs:** `/grilling`, `/domain-modeling`, `/verify-gate`, `/codebase-design`, `/simple-after-plan`; `VISION.md`, `CONTEXT.md`, `docs/diataxis/reference/game_flow.md`, `docs/diataxis/reference/frontend/dashboard.md`, `docs/specs/failure_display.md`.
 
+- **Merging after `test-suite-lean` (2026-12-14):** `main@e7693dc3` holds the new spec-to-test contract and the batched browser harness. A trial merge of `turn-flow/integration@66bfd9e1` found five things to fix in the merge:
+  - `docs/specs/games.md` 20.80 is declared on both sides. Main's 20.80 is the World badge. Give the turn-flow scenario (a Save of the Game settings validates presets inside the write hold) the next free number and change its tag.
+  - `docs/specs/browser_autoplay.md` 42.11 has two tests (`tests/browser/stub/autoplay.rs`). A scenario has one test now: merge the two checks, or split the scenario (`tests/STRATEGY.md` §One scenario, one test).
+  - Four new references name no spec file: "Scenario 46.18" and "Scenarios 41.18 to 41.22" in `docs/specs/autoplay.md`, and two "Given the Game of Scenario 46.17" in `docs/specs/story_memory.md`. Add the spec file name (§References).
+  - `docs/specs/autoplay.md`, `docs/specs/browser_dashboard.md` and `tests/browser/autoplay.rs` conflict. Main turned each full-stack browser test into an `async fn check_*(page, port)` run by `run_full_stack_batch_*` in `tests/browser/runners.rs`, so move the turn-flow edits into that shape by hand (§Full-stack shape).
+  - Not known until a build: whether the turn-flow stub checks still compile against the changed harness (`with_test_page` is gone; stub pages are reset between checks).
+  - `python scripts/validate_feature_spec.py` finds the first three. Run it, `clippy` and the full gate after the merge.
+
 ## Decisions so far
 
 - [Research the generation facts and the cost of an early Send](issues/01-research-generation-facts-and-early-send-cost.md) resolved: the facts, the fresh timings and the options for the pending row, the single-Job Stop, an early Send and the pending Input row are in [its asset](assets/01-generation-facts.md), ready for [Decide the turn lifecycle: atomic save, Stop and early Send](issues/02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md).

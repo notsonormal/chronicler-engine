@@ -143,20 +143,16 @@ async fn check_story_log_is_keyboard_scrollable(page: playwright_rs::Page, _stub
         .unwrap();
     // A single synthetic key can be consumed while focus settles, so press
     // until the native scroll moves the log.
-    let scrolled = wait_for_condition_async(
-        Duration::from_secs(3),
-        Duration::from_millis(50),
-        || async {
-            page.keyboard().press("ArrowDown", None).await.unwrap();
-            page.evaluate::<(), f64>(
-                "(() => document.getElementById('story-log').scrollTop)()",
-                None,
-            )
-            .await
-            .unwrap_or(0.0)
-                > before
-        },
-    )
+    let scrolled = wait_for_condition_async(Duration::from_secs(3), POLL_INTERVAL, || async {
+        page.keyboard().press("ArrowDown", None).await.unwrap();
+        page.evaluate::<(), f64>(
+            "(() => document.getElementById('story-log').scrollTop)()",
+            None,
+        )
+        .await
+        .unwrap_or(0.0)
+            > before
+    })
     .await;
     assert!(scrolled, "ArrowDown must scroll the focused log");
 }
@@ -169,19 +165,15 @@ async fn check_load_removal_keeps_the_surviving_entries(
     let story = stub.story_log_handle();
     story.set_extra_oldest(true);
     load_screen_now(&page).await;
-    let grew = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(50),
-        || async {
-            page.evaluate::<(), f64>(
-                "(() => document.querySelectorAll('#story-log .log-entry').length)()",
-                None,
-            )
-            .await
-            .unwrap_or(0.0)
-                >= 3.0
-        },
-    )
+    let grew = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        page.evaluate::<(), f64>(
+            "(() => document.querySelectorAll('#story-log .log-entry').length)()",
+            None,
+        )
+        .await
+        .unwrap_or(0.0)
+            >= 3.0
+    })
     .await;
     assert!(grew, "the load must render the extra oldest entry");
 
@@ -198,19 +190,15 @@ async fn check_load_removal_keeps_the_surviving_entries(
 
     story.set_extra_oldest(false);
     load_screen_now(&page).await;
-    let shrank = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(50),
-        || async {
-            page.evaluate::<(), f64>(
-                "(() => document.querySelectorAll('#story-log .log-entry').length)()",
-                None,
-            )
-            .await
-            .unwrap_or(0.0)
-                <= 2.0
-        },
-    )
+    let shrank = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        page.evaluate::<(), f64>(
+            "(() => document.querySelectorAll('#story-log .log-entry').length)()",
+            None,
+        )
+        .await
+        .unwrap_or(0.0)
+            <= 2.0
+    })
     .await;
     assert!(shrank, "the load must drop the extra oldest entry");
 
@@ -289,19 +277,15 @@ async fn scroll_story_log_to_top(page: &playwright_rs::Page) {
 }
 
 async fn wait_for_story_log_entries(page: &playwright_rs::Page, expected: f64) {
-    let rendered = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(50),
-        || async {
-            page.evaluate::<(), f64>(
-                "(() => document.querySelectorAll('#story-log .log-entry').length)()",
-                None,
-            )
-            .await
-            .unwrap_or(0.0)
-                >= expected
-        },
-    )
+    let rendered = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        page.evaluate::<(), f64>(
+            "(() => document.querySelectorAll('#story-log .log-entry').length)()",
+            None,
+        )
+        .await
+        .unwrap_or(0.0)
+            >= expected
+    })
     .await;
     assert!(rendered, "the load must render {expected} entries");
 }
@@ -385,11 +369,9 @@ async fn check_first_load_swap_lands_at_the_logs_bottom(
         "the canned log must overflow its container for the follow check"
     );
 
-    let followed = wait_for_condition_async(
-        Duration::from_secs(2),
-        Duration::from_millis(25),
-        || async { read_story_log_scroll(&page).await.bottom_gap <= 8.0 },
-    )
+    let followed = wait_for_condition_async(Duration::from_secs(2), POLL_INTERVAL, || async {
+        read_story_log_scroll(&page).await.bottom_gap <= 8.0
+    })
     .await;
     let after = read_story_log_scroll(&page).await;
     assert!(
@@ -462,14 +444,10 @@ async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
     stub.status_handle()
         .set(StubStatus::Step(Step::WritingStoryMemory));
     load_screen_now(&page).await;
-    let followed = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(25),
-        || async {
-            let line = read_story_memory_line(&page).await;
-            line.present && line.bottom_gap <= 8.0
-        },
-    )
+    let followed = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        let line = read_story_memory_line(&page).await;
+        line.present && line.bottom_gap <= 8.0
+    })
     .await;
     let shown = read_story_memory_line(&page).await;
     assert!(
@@ -487,11 +465,9 @@ async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
 
     stub.status_handle().set(StubStatus::Idle);
     load_screen_now(&page).await;
-    let left = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(25),
-        || async { !read_story_memory_line(&page).await.present },
-    )
+    let left = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        !read_story_memory_line(&page).await.present
+    })
     .await;
     assert!(left, "an idle Game shows no story memory line");
     assert_eq!(
@@ -520,14 +496,10 @@ async fn check_load_that_adds_the_pending_row_follows_the_bottom(
 
     fill_command_input(&page, "look at the door").await;
     page.locator("#submit-btn").await.click(None).await.unwrap();
-    let followed = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(25),
-        || async {
-            let row = read_end_row(&page, "#pending-row").await;
-            row.present && row.bottom_gap <= 8.0
-        },
-    )
+    let followed = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        let row = read_end_row(&page, "#pending-row").await;
+        row.present && row.bottom_gap <= 8.0
+    })
     .await;
     let shown = read_end_row(&page, "#pending-row").await;
     assert!(
@@ -602,11 +574,9 @@ async fn check_author_images_fill_the_column_under_the_height_limit(
 ) {
     stub.story_log_handle().set_author_images(true);
     load_screen_now(&page).await;
-    let loaded = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(50),
-        || async { read_author_images(&page).await.ready },
-    )
+    let loaded = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        read_author_images(&page).await.ready
+    })
     .await;
     assert!(loaded, "the load must show both images");
 
@@ -669,8 +639,8 @@ async fn read_slow_image(page: &playwright_rs::Page) -> SlowImage {
         .unwrap()
 }
 
-/// Every check starts on a Game whose log the page already loaded, so it leaves the Game
-/// tab and comes back: the cleared screen makes the next load the first view of the Game.
+/// Every check starts with the log already loaded: the tab round trip clears the
+/// screen, so the next load is the first view of the Game.
 async fn load_the_first_screen_of_the_game(page: &playwright_rs::Page) {
     open_section(page, "games", ".games-panel").await;
     open_section(page, "game", "#story-log").await;
@@ -691,14 +661,10 @@ async fn wait_two_frames(page: &playwright_rs::Page) {
 /// scroll, so a check that scrolls the log itself waits for that write to have happened:
 /// an overflowing log at its bottom has no retry left.
 async fn wait_for_the_logs_bottom(page: &playwright_rs::Page, why: &str) {
-    let at_bottom = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(25),
-        || async {
-            let shown = read_slow_image(page).await;
-            shown.overflows && shown.bottom_gap <= 8.0
-        },
-    )
+    let at_bottom = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        let shown = read_slow_image(page).await;
+        shown.overflows && shown.bottom_gap <= 8.0
+    })
     .await;
     let shown = read_slow_image(page).await;
     assert!(
@@ -709,14 +675,10 @@ async fn wait_for_the_logs_bottom(page: &playwright_rs::Page, why: &str) {
 }
 
 async fn wait_for_pending_slow_image(page: &playwright_rs::Page) -> SlowImage {
-    let pending = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(25),
-        || async {
-            let shown = read_slow_image(page).await;
-            shown.rendered && !shown.loaded
-        },
-    )
+    let pending = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        let shown = read_slow_image(page).await;
+        shown.rendered && !shown.loaded
+    })
     .await;
     let shown = read_slow_image(page).await;
     assert!(
@@ -769,20 +731,16 @@ async fn install_slow_image_load_recorder(page: &playwright_rs::Page) {
 /// position in the picture's own load event once the page's follow has run. A reading
 /// taken after the event could miss a follow that it made.
 async fn wait_for_slow_image_load_reading(page: &playwright_rs::Page) -> SlowImageLoadReading {
-    let recorded = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(25),
-        || async {
-            !page
-                .evaluate::<(), Vec<SlowImageLoadReading>>(
-                    "(() => window.__slowImageLoadReadings)()",
-                    None,
-                )
-                .await
-                .unwrap_or_default()
-                .is_empty()
-        },
-    )
+    let recorded = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        !page
+            .evaluate::<(), Vec<SlowImageLoadReading>>(
+                "(() => window.__slowImageLoadReadings)()",
+                None,
+            )
+            .await
+            .unwrap_or_default()
+            .is_empty()
+    })
     .await;
     assert!(recorded, "the picture's load event must reach the page");
     let mut readings = page
@@ -833,14 +791,10 @@ async fn check_the_first_load_picture_arrives_with_the_log_at_its_bottom(
     .await;
 
     story.release_slow_image();
-    let followed = wait_for_condition_async(
-        Duration::from_secs(8),
-        Duration::from_millis(25),
-        || async {
-            let shown = read_slow_image(&page).await;
-            shown.loaded && shown.height > 100.0 && shown.bottom_gap <= 8.0
-        },
-    )
+    let followed = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        let shown = read_slow_image(&page).await;
+        shown.loaded && shown.height > 100.0 && shown.bottom_gap <= 8.0
+    })
     .await;
     let after = read_slow_image(&page).await;
     assert!(
@@ -934,8 +888,8 @@ async fn check_the_first_load_picture_keeps_the_position_of_an_open_edit(
     load_the_first_screen_of_the_game(&page).await;
     wait_for_pending_slow_image(&page).await;
 
-    // The stub shows the opening as the newest Message, so the entry above it is the one
-    // the player can put in edit, and an edit that opened before the load could not exist.
+    // The stub shows the opening as the newest Message, so the entry above it is
+    // the one the player can edit.
     page.locator("#entry-2 .edit-btn")
         .await
         .click(None)

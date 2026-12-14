@@ -22,7 +22,7 @@ Specifically, settle:
 
 ## Context
 
-- Read [integration and browser test review, 2026-12-13](../../../wiki/test-suite-review-2026-12-13.md), `tests/browser/stub/support.rs`, `tests/test_utils/browser.rs`, `tests/test_utils/convergence.js`, `tests/test_utils/screen.rs`, `tests/test_utils/wait.rs`, and `tests/browser/stub/layout.rs`.
+- Read [integration and browser test review, 2026-12-13](../../../wiki/reports/test-suite-review-2026-12-13.md), `tests/browser/stub/support.rs`, `tests/test_utils/browser.rs`, `tests/test_utils/convergence.js`, `tests/test_utils/screen.rs`, `tests/test_utils/wait.rs`, and `tests/browser/stub/layout.rs`.
 - Coordinate with [The turn flow](../../turn-flow/map.md) if `tests/browser/stub/failure_display.rs` or `action_controls.rs` is being edited concurrently.
 - Use `/grilling`. The owner answers for themselves.
 

@@ -437,7 +437,12 @@ async fn test_a_stop_between_two_jobs_of_a_run_ends_the_run() {
 
 // [docs/specs/autoplay.md] SCENARIO: 41.8
 #[tokio::test]
-async fn test_a_start_on_a_busy_game_answers_still_thinking() {
+async fn test_a_start_on_a_busy_game_or_a_game_that_a_run_holds_answers_still_thinking() {
+    assert_a_start_on_a_busy_game_is_refused().await;
+    assert_a_start_on_a_game_that_a_run_holds_is_refused().await;
+}
+
+async fn assert_a_start_on_a_busy_game_is_refused() {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_NARRATION));
     let hold = model.hold(Role::Narrator);
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
@@ -470,9 +475,7 @@ async fn test_a_start_on_a_busy_game_answers_still_thinking() {
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.8
-#[tokio::test]
-async fn test_a_start_on_a_game_that_a_run_holds_answers_still_thinking() {
+async fn assert_a_start_on_a_game_that_a_run_holds_is_refused() {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT).turn(FIRST_NARRATION));
     let hold = model.hold(Role::Narrator);
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
@@ -499,7 +502,13 @@ async fn test_a_start_on_a_game_that_a_run_holds_answers_still_thinking() {
 
 // [docs/specs/autoplay.md] SCENARIO: 41.9
 #[tokio::test]
-async fn test_a_budget_that_is_zero_above_the_maximum_or_not_a_whole_number_answers_400() {
+async fn test_a_bad_budget_answers_400_and_the_maximum_budget_starts_a_run() {
+    assert_a_bad_budget_answers_400().await;
+    assert_a_bad_budget_answers_400_before_the_busy_check().await;
+    assert_a_budget_of_the_maximum_starts_a_run().await;
+}
+
+async fn assert_a_bad_budget_answers_400() {
     let model = Arc::new(ScriptedModel::new());
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
     let game = active_game_of(&state);
@@ -519,9 +528,7 @@ async fn test_a_budget_that_is_zero_above_the_maximum_or_not_a_whole_number_answ
     assert!(model.calls().is_empty(), "a refused start makes no call");
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.9
-#[tokio::test]
-async fn test_a_bad_budget_answers_400_also_on_a_busy_game() {
+async fn assert_a_bad_budget_answers_400_before_the_busy_check() {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_NARRATION));
     let hold = model.hold(Role::Narrator);
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
@@ -556,9 +563,7 @@ async fn test_a_bad_budget_answers_400_also_on_a_busy_game() {
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.9
-#[tokio::test]
-async fn test_a_budget_of_the_maximum_starts_a_run() {
+async fn assert_a_budget_of_the_maximum_starts_a_run() {
     let model = Arc::new(ScriptedModel::new().narration(LATE_ANSWER));
     let hold = model.hold(Role::Narrator);
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
@@ -774,6 +779,11 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
 // [docs/specs/autoplay.md] SCENARIO: 41.13
 #[tokio::test]
 async fn test_the_status_load_answers_with_the_progress_while_a_run_holds_the_game() {
+    assert_the_status_names_the_step_of_each_job_of_a_run().await;
+    assert_the_status_names_no_step_between_two_jobs_of_a_run().await;
+}
+
+async fn assert_the_status_names_the_step_of_each_job_of_a_run() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn(FIRST_INPUT)
@@ -829,9 +839,7 @@ async fn test_the_status_load_answers_with_the_progress_while_a_run_holds_the_ga
     assert_status(&app, "Ready", "the Game is idle after the run").await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.13
-#[tokio::test]
-async fn test_the_status_load_names_no_step_between_two_jobs_of_a_run() {
+async fn assert_the_status_names_no_step_between_two_jobs_of_a_run() {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT));
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
     let game = active_game_of(&state);
@@ -1029,7 +1037,12 @@ async fn test_the_end_of_a_stopped_run_does_not_release_the_run_that_started_aft
 
 // [docs/specs/autoplay.md] SCENARIO: 41.23
 #[tokio::test]
-async fn test_a_run_whose_story_cannot_be_read_ends_with_the_failure_line_of_the_story() {
+async fn test_a_run_whose_accept_cannot_read_a_record_ends_with_the_failure_line_of_that_record() {
+    assert_an_unreadable_story_ends_the_run_with_its_failure_line().await;
+    assert_an_unreadable_start_state_ends_the_run_with_its_failure_line().await;
+}
+
+async fn assert_an_unreadable_story_ends_the_run_with_its_failure_line() {
     let storage = Arc::new(empty_sqlite_storage().with_failure(
         StorageCall::StoriesTail,
         TestOverride::internal("the story read failed"),
@@ -1087,9 +1100,7 @@ async fn test_a_run_whose_quantifier_fails_at_each_attempt_plays_its_whole_budge
     assert_status(&app, "Ready", "the Game is idle after the run").await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.23
-#[tokio::test]
-async fn test_a_run_whose_start_state_cannot_be_read_ends_with_the_failure_line_of_that_record() {
+async fn assert_an_unreadable_start_state_ends_the_run_with_its_failure_line() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new());
     let (app, state, _storage) = app_with_model_and_storage(

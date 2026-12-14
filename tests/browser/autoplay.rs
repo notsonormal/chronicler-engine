@@ -16,12 +16,11 @@ where
     Fut: std::future::Future<Output = bool>,
 {
     assert!(
-        wait_for_condition_async(timeout, Duration::from_millis(100), condition).await,
+        wait_for_condition_async(timeout, POLL_INTERVAL, condition).await,
         "timed out waiting for: {description}"
     );
 }
 
-/// An empty log fails, so the check cannot pass vacuously.
 async fn story_controls_all(page: &playwright_rs::Page, disabled: bool) -> bool {
     page.evaluate::<bool, bool>(
         r#"(disabled) => ['.edit-btn', '.delete-btn', '.swipe-btn[aria-label="Retry"]'].every((selector) => {
@@ -36,7 +35,6 @@ async fn story_controls_all(page: &playwright_rs::Page, disabled: bool) -> bool 
 
 const ACTIVE_GAME_SETTINGS: &str = ".game-item.active [id^=\"game-settings-open-\"]";
 
-/// Opens the Game settings dialog, reads the Save state and closes it again.
 async fn open_settings_and_read_save_state(page: &playwright_rs::Page) -> (bool, String) {
     click_and_settle(page, ACTIVE_GAME_SETTINGS, "#edit-dialog-body").await;
     let state = game_settings_save_state(page).await;
@@ -89,148 +87,136 @@ async fn start_a_held_run(page: &playwright_rs::Page, port: u16) -> SilentModel 
 }
 
 // [docs/specs/browser_autoplay.md] SCENARIO: 42.1
-#[tokio::test]
-async fn test_the_autoplay_control_starts_a_run_with_the_default_budget() {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, port| async move {
-            let budget: String = page
-                .evaluate::<(), String>(
-                    "(() => document.getElementById('autoplay-cycles').value)()",
-                    None,
-                )
-                .await
-                .unwrap();
-            assert_eq!(budget, "10", "the budget field defaults to 10");
-            wait_for_status_ready(&page).await;
-            assert_eq!(
-                status_display_text(&page).await,
-                "Ready",
-                "a fresh Game starts from Ready"
-            );
+async fn check_the_autoplay_control_starts_a_run_with_the_default_budget(
+    page: playwright_rs::Page,
+    port: u16,
+) {
+    let budget: String = page
+        .evaluate::<(), String>(
+            "(() => document.getElementById('autoplay-cycles').value)()",
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(budget, "10", "the budget field defaults to 10");
+    wait_for_status_ready(&page).await;
+    assert_eq!(
+        status_display_text(&page).await,
+        "Ready",
+        "a fresh Game starts from Ready"
+    );
 
-            let _silent_model = inject_silent_narrator(port).await;
-            click_and_settle(&page, "#autoplay-btn", "#status-display")
-                .await
-                .expect_settled("start the run");
+    let _silent_model = inject_silent_narrator(port).await;
+    click_and_settle(&page, "#autoplay-btn", "#status-display")
+        .await
+        .expect_settled("start the run");
 
-            // The status display loads only when a number moves, so a run that shows within 3
-            // seconds shows because the start asks at once.
-            wait_for_within(
-                Duration::from_secs(3),
-                "the status display shows the run with its budget",
-                || async {
-                    status_display_text(&page).await == "Autoplay: cycle 1/10 Generating narration…"
-                },
-            )
-            .await;
+    // The status display loads only when a number moves, so a start that asks at
+    // once shows within 3 seconds.
+    wait_for_within(
+        Duration::from_secs(3),
+        "the status display shows the run with its budget",
+        || async {
+            status_display_text(&page).await == "Autoplay: cycle 1/10 Generating narration…"
         },
     )
     .await;
 }
 
 // [docs/specs/browser_autoplay.md] SCENARIO: 42.3
-#[tokio::test]
-async fn test_while_a_run_holds_the_game_the_story_changing_controls_and_the_settings_save_are_disabled_until_stop()
- {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, port| async move {
-            let _silent_model = start_a_held_run(&page, port).await;
+async fn check_while_a_run_holds_the_game_the_story_changing_controls_and_the_settings_save_are_disabled_until_stop(
+    page: playwright_rs::Page,
+    port: u16,
+) {
+    let _silent_model = start_a_held_run(&page, port).await;
 
-            wait_for("the story log renders its controls disabled", || async {
-                story_controls_all(&page, true).await
-            })
-            .await;
-            // The Games panel is in a section that is hidden, so it loads when
-            // the section opens, and renders what the run holds by then.
-            open_games_tab(&page).await;
-            assert_eq!(
-                open_settings_and_read_save_state(&page).await,
-                (
-                    true,
-                    "An Autoplay run is playing this Game. Stop it to save.".to_string()
-                ),
-                "the Save of the Game settings is disabled, and the dialog says why"
-            );
-            show_tab(&page, "game").await;
-
-            click_and_settle(&page, "#stop-btn", "#status-display")
-                .await
-                .expect_settled("stop the run");
-
-            wait_for_status_ready(&page).await;
-            assert!(control_is_usable(&page, "#command-input").await);
-            assert!(control_is_usable(&page, "#submit-btn").await);
-            wait_for("the story log renders its controls enabled", || async {
-                story_controls_all(&page, false).await
-            })
-            .await;
-            show_tab(&page, "games").await;
-            assert_eq!(
-                open_settings_and_read_save_state(&page).await,
-                (false, String::new()),
-                "after Stop the Save of the Game settings is enabled, with no reason line"
-            );
-        },
-    )
+    wait_for("the story log renders its controls disabled", || async {
+        story_controls_all(&page, true).await
+    })
     .await;
+    // A hidden section loads its panel when it opens, so the panel renders what the
+    // run holds by then.
+    open_games_tab(&page).await;
+    assert_eq!(
+        open_settings_and_read_save_state(&page).await,
+        (
+            true,
+            "An Autoplay run is playing this Game. Stop it to save.".to_string()
+        ),
+        "the Save of the Game settings is disabled, and the dialog says why"
+    );
+    show_tab(&page, "game").await;
+
+    click_and_settle(&page, "#stop-btn", "#status-display")
+        .await
+        .expect_settled("stop the run");
+
+    wait_for_status_ready(&page).await;
+    assert!(control_is_usable(&page, "#command-input").await);
+    assert!(control_is_usable(&page, "#submit-btn").await);
+    wait_for("the story log renders its controls enabled", || async {
+        story_controls_all(&page, false).await
+    })
+    .await;
+    show_tab(&page, "games").await;
+    assert_eq!(
+        open_settings_and_read_save_state(&page).await,
+        (false, String::new()),
+        "after Stop the Save of the Game settings is enabled, with no reason line"
+    );
 }
 
 // [docs/specs/browser_autoplay.md] SCENARIO: 42.4
-#[tokio::test]
-async fn test_the_games_list_marks_a_game_that_a_run_holds() {
-    with_test_page(
-        CONFIG_PATH,
-        TEST_WORLD,
-        TEST_PERSONA,
-        |page, port| async move {
-            open_games_tab(&page).await;
-            assert_eq!(
-                page.locator("#games-tab .run-badge")
-                    .await
-                    .count()
-                    .await
-                    .unwrap(),
-                0,
-                "no run holds a Game yet"
-            );
-            show_tab(&page, "game").await;
+async fn check_the_games_list_marks_a_game_that_a_run_holds(page: playwright_rs::Page, port: u16) {
+    open_games_tab(&page).await;
+    assert_eq!(
+        page.locator("#games-tab .run-badge")
+            .await
+            .count()
+            .await
+            .unwrap(),
+        0,
+        "no run holds a Game yet"
+    );
+    show_tab(&page, "game").await;
 
-            let _silent_model = inject_silent_narrator(port).await;
-            click_and_settle(&page, "#autoplay-btn", "#status-display")
-                .await
-                .expect_settled("start the run");
-            show_tab(&page, "games").await;
-            wait_for("the loaded Games panel marks the Game", || async {
-                page.locator("#games-tab .game-item.active .run-badge")
-                    .await
-                    .count()
-                    .await
-                    .unwrap()
-                    == 1
-            })
-            .await;
-
-            show_tab(&page, "game").await;
-            click_and_settle(&page, "#stop-btn", "#status-display")
-                .await
-                .expect_settled("stop the run");
-            show_tab(&page, "games").await;
-            wait_for("the Games panel drops the mark", || async {
-                page.locator("#games-tab .run-badge")
-                    .await
-                    .count()
-                    .await
-                    .unwrap()
-                    == 0
-            })
-            .await;
-        },
-    )
+    let _silent_model = inject_silent_narrator(port).await;
+    click_and_settle(&page, "#autoplay-btn", "#status-display")
+        .await
+        .expect_settled("start the run");
+    show_tab(&page, "games").await;
+    wait_for("the loaded Games panel marks the Game", || async {
+        page.locator("#games-tab .game-item.active .run-badge")
+            .await
+            .count()
+            .await
+            .unwrap()
+            == 1
+    })
     .await;
+
+    show_tab(&page, "game").await;
+    click_and_settle(&page, "#stop-btn", "#status-display")
+        .await
+        .expect_settled("stop the run");
+    show_tab(&page, "games").await;
+    wait_for("the Games panel drops the mark", || async {
+        page.locator("#games-tab .run-badge")
+            .await
+            .count()
+            .await
+            .unwrap()
+            == 0
+    })
+    .await;
+}
+
+pub(super) async fn run_checks(runner: &mut FullStackRunner) {
+    runner
+        .run(check_the_autoplay_control_starts_a_run_with_the_default_budget)
+        .await;
+    runner.run(check_while_a_run_holds_the_game_the_story_changing_controls_and_the_settings_save_are_disabled_until_stop).await;
+    runner
+        .run(check_the_games_list_marks_a_game_that_a_run_holds)
+        .await;
 }

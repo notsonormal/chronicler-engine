@@ -48,3 +48,7 @@ Source: `/retro` 2026-11-08, the coordinator session of statechart-models ticket
 - 2026-12-09, recurrence: the issue 59 coordinator (session `01a24bc7`) applied 21 document-review fixes and ran only `clippy` and `test-pattern`. The full gate then failed at Vale on three sentences of more than 25 words (`agent_system.md:74`, `prompt_system.md:66` and `:132`), each a merge of two review suggestions.
 - 2026-12-09, recurrence: the issue 59 implementer (session `01a25c63-606f`) learned of `build.py vale` only from `--help`; Vale then found three sentences of more than 25 words (`CONTEXT.md:23`, `prompt_system.md:133`, `browser_games.md:157`).
 - 2026-12-12, recurrence: commit `93ecdf07` on `main` added a 26-word sentence at `AGENTS.md:17`. Issue 78's full gate on the `memory-budget` branch failed at Vale on that line until `f39730ef` split it. Earlier in issue 78 (`01a269fa`), a new sentence in `prompt_system.md:98` also failed Vale in a gate run before it was split.
+
+## More evidence (2026-12-14, `test-suite-lean` coordinator session `01a27189` and its sub-agents)
+
+- Ticket 12 ran only `browser`, `clippy` and `test-pattern`. Its review found `validate_feature_spec.py` failing (5 untagged `run_full_stack_batch_*`) and Vale failing (3 sentences over 25 words); fixing them cost a review round, commit `96421b8d` and another full gate. Proposal: run `validate_feature_spec.py` and `vale_lint.py` inside the `clippy` step.

@@ -5,6 +5,9 @@ use tokio::time::sleep;
 use super::browser::capture_failure_state;
 use super::html::part_of_screen;
 
+/// A page look costs a few milliseconds, so a longer poll pause is mostly dead time.
+pub const POLL_INTERVAL: Duration = Duration::from_millis(25);
+
 pub async fn wait_for_llm_idle(port: u16, timeout: Duration) -> Result<(), ()> {
     let start = std::time::Instant::now();
     let client = reqwest::Client::new();
@@ -24,10 +27,9 @@ pub async fn wait_for_llm_idle(port: u16, timeout: Duration) -> Result<(), ()> {
                 }
             }
         }
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        sleep(POLL_INTERVAL).await;
     }
 
-    // Reset the busy state after a timeout so a stuck Game does not hang the test.
     let _ = client
         .post(format!("http://127.0.0.1:{port}/status/reset-busy"))
         .send()
@@ -36,10 +38,8 @@ pub async fn wait_for_llm_idle(port: u16, timeout: Duration) -> Result<(), ()> {
     Err(())
 }
 
-/// Count-based wait, no strict mode — the helper for selectors that
-/// legitimately match several elements (visibility waits fail on multi-match).
-/// Panics on timeout after `capture_failure_state` — a missing element is a
-/// failed test, never a soft skip.
+/// Playwright strict mode rejects a multi-element match, so multi-match selectors
+/// count children instead of waiting for visibility.
 pub async fn wait_for_element_children(page: &playwright_rs::Page, selector: &str, min_count: u32) {
     let locator = page.locator(selector).await;
     let start = std::time::Instant::now();
@@ -54,7 +54,7 @@ pub async fn wait_for_element_children(page: &playwright_rs::Page, selector: &st
                 eprintln!("⚠️  wait_for_element_children('{selector}') count() failed: {e}");
             }
         }
-        sleep(Duration::from_millis(200)).await;
+        sleep(POLL_INTERVAL).await;
     }
 
     let elapsed = start.elapsed().as_secs_f32();
@@ -66,19 +66,14 @@ pub async fn wait_for_element_children(page: &playwright_rs::Page, selector: &st
     panic!("wait_for_element_children('{selector}'): expected ≥ {min_count}, found {last_count}");
 }
 
-/// Wait for the story log to render at least one entry.
-///
-/// The explicit story-log readiness contract: a test that reads the log calls
-/// this, so a missing render is attributable to that test rather than to every
-/// test that passed through a shared precondition.
+/// A test that reads the log waits here itself, so a missing render is that
+/// test's failure, not every test behind a shared precondition.
 pub async fn wait_for_story_log(page: &playwright_rs::Page) {
     wait_for_element_children(page, "#story-log .log-entry", 1).await;
 }
 
-/// Poll-until-visible for a uniquely-matching selector (Playwright strict mode
-/// rejects a multi-element match — scope panel selectors by tab, e.g.
-/// `#worlds-tab select[name=..]`). An empty inline element stays invisible;
-/// wait on its populated container, then assert text on the status span.
+/// Playwright strict mode rejects a multi-element match (scope by tab, e.g.
+/// `#worlds-tab select[name=..]`), and an empty inline element counts as invisible.
 pub async fn wait_until_visible(page: &playwright_rs::Page, selector: &str, timeout: Duration) {
     let locator = page.locator(selector).await;
     if let Err(e) = playwright_rs::expect(locator)
@@ -112,10 +107,8 @@ pub async fn wait_until_hidden(page: &playwright_rs::Page, selector: &str, timeo
     }
 }
 
-/// The action area is idle when no send is pending, no check runs and no preview
-/// is open. A stale "Ready" in the status display, before the load that shows
-/// the generation a send started, is not idle: the area keeps its own state until
-/// that load arrives.
+/// A stale "Ready" can appear before the generation load arrives: the action area
+/// keeps its own state until that load lands.
 async fn action_area_is_idle(page: &playwright_rs::Page) -> bool {
     page.evaluate::<(), bool>(
         "() => { const area = document.getElementById('action-area'); return !!area && area.dataset.state === 'idle'; }",
@@ -133,7 +126,7 @@ pub async fn wait_for_status_ready(page: &playwright_rs::Page) {
     while start.elapsed() < timeout {
         match locator.inner_text().await {
             Ok(text) if text.contains("Ready") && action_area_is_idle(page).await => return,
-            _ => sleep(Duration::from_millis(200)).await,
+            _ => sleep(POLL_INTERVAL).await,
         }
     }
     if let Ok(text) = locator.inner_text().await {
@@ -146,12 +139,8 @@ pub async fn wait_for_status_ready(page: &playwright_rs::Page) {
     panic!("Status did not become Ready");
 }
 
-/// Wait until the engine has taken or refused a typed command: the command input
-/// is empty (an accepted send consumes it) or the text-check preview is open.
-///
-/// `send_action` must call this before any `wait_for_status_ready`. The mock model
-/// answers at once, so the Job can end before the status display ever shows it:
-/// the consumed input is the one signal that stays.
+/// Call before `wait_for_status_ready`: the mock model answers at once, so the Job
+/// can end before the status display shows it and only the consumed input remains.
 pub async fn wait_for_action_acknowledged(page: &playwright_rs::Page) {
     let start = std::time::Instant::now();
     let timeout = std::time::Duration::from_secs(5);
@@ -171,16 +160,14 @@ pub async fn wait_for_action_acknowledged(page: &playwright_rs::Page) {
         if acknowledged().await {
             return;
         }
-        sleep(Duration::from_millis(50)).await;
+        sleep(POLL_INTERVAL).await;
     }
     capture_failure_state(page, "wait_for_action_acknowledged").await;
     panic!("The command was neither consumed nor held in a preview after 5s");
 }
 
-/// Wait for `#status-display` to leave the "Ready" state: the page asked after a
-/// send, the busy number moved, and the display loaded the generation. A stub test
-/// that sets the stub's status uses it; a full-stack test whose model answers at
-/// once uses `wait_for_action_acknowledged`.
+/// For a stub test that sets the stub's status; a full-stack test whose model
+/// answers at once uses `wait_for_action_acknowledged`, since the display can stay Ready.
 pub async fn wait_for_status_busy(page: &playwright_rs::Page) {
     let locator = page.locator("#status-display").await;
     let start = std::time::Instant::now();
@@ -189,7 +176,7 @@ pub async fn wait_for_status_busy(page: &playwright_rs::Page) {
     while start.elapsed() < timeout {
         match locator.inner_text().await {
             Ok(text) if !text.contains("Ready") => return,
-            _ => sleep(Duration::from_millis(100)).await,
+            _ => sleep(POLL_INTERVAL).await,
         }
     }
     if let Ok(text) = locator.inner_text().await {
@@ -219,7 +206,7 @@ pub async fn wait_for_status_ready_or_error(page: &playwright_rs::Page) -> Statu
                     text,
                 };
             }
-            _ => sleep(Duration::from_millis(500)).await,
+            _ => sleep(POLL_INTERVAL).await,
         }
     }
 

@@ -69,16 +69,12 @@ async fn check_status_changes_are_announced_once(page: playwright_rs::Page, stub
     status.set(StubStatus::Step(Step::Narrating));
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(8),
-            Duration::from_millis(100),
-            || async {
-                read_live_region(&page, "status-announcer")
-                    .await
-                    .1
-                    .contains("Generating narration")
-            }
-        )
+        wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+            read_live_region(&page, "status-announcer")
+                .await
+                .1
+                .contains("Generating narration")
+        })
         .await,
         "the phase transition should be announced"
     );
@@ -101,16 +97,12 @@ async fn check_status_changes_are_announced_once(page: playwright_rs::Page, stub
     ));
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(8),
-            Duration::from_millis(100),
-            || async {
-                !read_live_region(&page, "status-error-announcer")
-                    .await
-                    .1
-                    .is_empty()
-            }
-        )
+        wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+            !read_live_region(&page, "status-error-announcer")
+                .await
+                .1
+                .is_empty()
+        })
         .await,
         "the generation error should be announced"
     );
@@ -123,11 +115,9 @@ async fn check_status_changes_are_announced_once(page: playwright_rs::Page, stub
     status.set(StubStatus::Idle);
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(8),
-            Duration::from_millis(100),
-            || async { read_live_region(&page, "status-announcer").await.1 == "Ready" }
-        )
+        wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+            read_live_region(&page, "status-announcer").await.1 == "Ready"
+        })
         .await,
         "the return to Ready should be announced"
     );
@@ -155,16 +145,12 @@ async fn check_new_narration_and_options_are_announced_once(
     log.append_narration("A new dawn breaks over the courtyard.");
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(8),
-            Duration::from_millis(100),
-            || async {
-                read_live_region(&page, "narration-announcer")
-                    .await
-                    .1
-                    .contains("A new dawn breaks over the courtyard.")
-            }
-        )
+        wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+            read_live_region(&page, "narration-announcer")
+                .await
+                .1
+                .contains("A new dawn breaks over the courtyard.")
+        })
         .await,
         "the new narration should be announced"
     );
@@ -183,16 +169,12 @@ async fn check_new_narration_and_options_are_announced_once(
     options.serve_alternate_set(true);
     load_screen_now(&page).await;
     assert!(
-        wait_for_condition_async(
-            Duration::from_secs(8),
-            Duration::from_millis(100),
-            || async {
-                read_live_region(&page, "options-announcer")
-                    .await
-                    .1
-                    .contains("Search the cellar")
-            }
-        )
+        wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+            read_live_region(&page, "options-announcer")
+                .await
+                .1
+                .contains("Search the cellar")
+        })
         .await,
         "the changed option set should be announced"
     );

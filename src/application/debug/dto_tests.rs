@@ -1,0 +1,53 @@
+use std::collections::HashMap;
+
+use serde_json::Value;
+
+use super::dto::DebugStateView;
+use crate::domain::model::state::generation_status::GenerationStatus;
+
+// The debug state is the inspection surface of the engine, and no spec scenario
+// states its field names. Serialization is the shape that a reader of the
+// endpoint depends on, and no mutant can see a key.
+#[test]
+fn the_debug_state_answers_every_field() {
+    let view = DebugStateView {
+        current_room_id: "room_1".to_string(),
+        characters_present: vec![],
+        generation_status: GenerationStatus::Idle,
+        step: None,
+        encounters: HashMap::new(),
+        narration_history_tail: vec![],
+        narration_history_length: 0,
+        dynamic_rooms: vec![],
+        dynamic_room_count: 0,
+        last_error: None,
+        backend_name: None,
+        model_name: None,
+        current_options: vec![],
+    };
+
+    let json: Value = serde_json::to_value(view).expect("the debug state serializes");
+    let object = json.as_object().expect("the debug state is a JSON object");
+    let mut fields: Vec<&str> = object.keys().map(String::as_str).collect();
+    fields.sort_unstable();
+
+    assert_eq!(
+        fields,
+        [
+            "backend_name",
+            "characters_present",
+            "current_options",
+            "current_room_id",
+            "dynamic_room_count",
+            "dynamic_rooms",
+            "encounters",
+            "generation_status",
+            "last_error",
+            "model_name",
+            "narration_history_length",
+            "narration_history_tail",
+            "step",
+        ],
+        "the debug state answers each field that a reader of the endpoint uses"
+    );
+}

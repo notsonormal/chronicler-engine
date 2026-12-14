@@ -30,22 +30,18 @@ async fn read_pending_row(page: &playwright_rs::Page) -> Option<(String, String)
 }
 
 async fn wait_for_pending_row(page: &playwright_rs::Page, shows: &str) -> (String, String) {
-    let shown = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { read_pending_row(page).await.is_some() },
-    )
+    let shown = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        read_pending_row(page).await.is_some()
+    })
     .await;
     assert!(shown, "{shows}: the story log shows no pending row");
     read_pending_row(page).await.expect("the pending row shows")
 }
 
 async fn wait_for_command_input(page: &playwright_rs::Page, wanted: &str, shows: &str) {
-    let reached = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { read_command_input(page).await == wanted },
-    )
+    let reached = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        read_command_input(page).await == wanted
+    })
     .await;
     assert!(
         reached,
@@ -259,11 +255,9 @@ async fn check_a_screen_load_before_the_stop_answers_keeps_the_action(
     hold_requests_ending_with(&page, "/status/reset-busy").await;
 
     page.locator("#stop-btn").await.click(None).await.unwrap();
-    let held = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
-    )
+    let held = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1"
+    })
     .await;
     assert!(held, "the page holds the Stop request");
     stub.status_handle().set(StubStatus::Idle);
@@ -378,9 +372,7 @@ async fn check_a_switch_to_another_game_keeps_the_action_of_its_game(
     .await;
 }
 
-#[tokio::test]
-async fn run_job_lifecycle_checks() {
-    let mut runner = StubRunner::launch().await;
+pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
@@ -429,5 +421,4 @@ async fn run_job_lifecycle_checks() {
             check_a_switch_to_another_game_keeps_the_action_of_its_game,
         )
         .await;
-    runner.finish().await;
 }

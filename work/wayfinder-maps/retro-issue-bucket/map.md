@@ -194,3 +194,8 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [166 — The comment finder reports Python triple-quoted SQL strings as docstrings](./issues/166-comment-finder-flags-python-sql-strings-as-docstrings.md)
 - [169 — Comment-fixer carve-outs miss `sleep` reasons, `src/lib.rs` deny rationales, and `src/`-only enum doc scope](./issues/169-comment-fixer-carve-outs-miss-sleep-reason-and-deny-rationales.md)
 - [170 — Comment finder prints `SCENARIO:` carve-outs by default, overflowing read limits on test branches](./issues/170-comment-finder-prints-scenario-carve-outs-by-default.md)
+- [171 — A sub-agent that starts background sub-agents loses its final report](./issues/171-a-sub-agent-with-children-loses-its-final-report.md)
+- [172 — Parallel branches pick the same scenario number, and the clash shows only at merge](./issues/172-parallel-branches-pick-the-same-scenario-number.md)
+- [173 — Tickets that exist only uncommitted in the main checkout cannot be updated from a worktree](./issues/173-worktree-agents-cannot-update-uncommitted-tickets.md)
+- [174 — A timed-out browser batch names the batch, not the check that hung](./issues/174-a-timed-out-browser-batch-names-no-check.md)
+- [175 — `test-pattern` with no matching test fails without saying why](./issues/175-test-pattern-hides-why-no-test-ran.md)

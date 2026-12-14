@@ -107,9 +107,9 @@ class JunitTests(unittest.TestCase):
         self.assertGreater(times["probe t::times_out"], 1.0)
         self.assertIn("probe::leak leaks_a_child", times)
 
-    def test_a_stub_check_line_is_attributed_to_its_runner(self):
+    def test_a_browser_check_line_is_attributed_to_its_runner(self):
         self.assertEqual(
-            self.report.stub_checks,
+            self.report.browser_checks,
             [(0.902, "probe stubs::run_checks", "check_x", "OK")],
         )
 

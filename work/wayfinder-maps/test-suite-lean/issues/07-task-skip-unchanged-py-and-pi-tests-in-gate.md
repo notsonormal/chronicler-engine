@@ -16,7 +16,7 @@ Implement the owner's 2026-12-13 Option A decision so normal Rust/HTML/JS/docs b
 ## Context
 
 - Blocked by [ticket 03](03-task-build-py-compile-slot-and-py-tests.md) because both edit `build.py`.
-- Profiled on 2026-12-13 ([integration and browser test review, 2026-12-13](../../../wiki/test-suite-review-2026-12-13.md)): `scripts/tests/` holds 1,107 tests across 40 files (30.6 s uncontended, 94–102 s under host load), led by `test_machine_slot.py` (11.1 s / 19.2 s) and `test_remove_worktrees.py` (8.1 s / 45.6 s).
+- Profiled on 2026-12-13 ([integration and browser test review, 2026-12-13](../../../wiki/reports/test-suite-review-2026-12-13.md)): `scripts/tests/` holds 1,107 tests across 40 files (30.6 s uncontended, 94–102 s under host load), led by `test_machine_slot.py` (11.1 s / 19.2 s) and `test_remove_worktrees.py` (8.1 s / 45.6 s).
 - Owner decision (2026-12-13): these are developer/CI tooling tests, not Chronicler Engine product tests, and should not run on every normal build; Option A (auto-skip unless changed) was chosen over Option B (on-demand only) so script edits are still caught automatically by the gate before merge.
 - Run `/simple-after-plan` before reporting done.
 

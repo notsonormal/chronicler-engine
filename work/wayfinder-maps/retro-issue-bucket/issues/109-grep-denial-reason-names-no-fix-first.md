@@ -35,3 +35,7 @@ Source: `/retro` 2026-11-08, the coordinator session of statechart-models ticket
 
 - **known** Two more `grep -rn … .` denials, each followed by `rg`. The reason text of this run already ends with "Use rg …", so the reason cannot stop the first try.
 - **inferred** A new option: one line in the `AGENTS.md` rules that says `rg` is the search command, so the first try is `rg`.
+
+## More evidence (2026-12-14, `test-suite-lean` coordinator session `01a27189` and its sub-agents)
+
+- The shell `timeout` utility was denied four times (`timeout 300 $BIN …`, `timeout 120 python scripts/vale_lint.py`, `timeout 1200 python build.py clippy`, `timeout 300 python scripts/healthcheck.py`), each `Denied by policy: 'bash' (rule 'timeout *')`. The denial reason could name the fix first: use the bash tool's `timeout` parameter.

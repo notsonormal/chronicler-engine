@@ -7,7 +7,7 @@ Integration tests live under `tests/`, split into binaries by fixture weight.
 `tests/STRATEGY.md` holds the tiers, the rules for where a test goes and the
 UI placement rule. Each pattern below names an exemplar: read the exemplar for
 the current API shape. This doc keeps only the rules that an exemplar cannot
-state, and the rules of the browser tiers.
+state. It holds worked examples and the browser-tier patterns.
 
 ## Pattern 1 — SQLite `:memory:` app through `TestAppBuilder`
 
@@ -34,8 +34,7 @@ in production.
 
 **Purpose.** Spawn the `chronicler_engine` binary on a file-locked port, drive
 it through Playwright or HTTP, and tear it down at test exit. This is the only
-end-to-end process shape. The entry point is `with_test_page`
-(`tests/test_utils/browser.rs`).
+end-to-end process shape.
 
 - Poll real conditions with the helpers in `tests/test_utils/wait.rs`. Never use
   a fixed `sleep`.
@@ -44,7 +43,7 @@ end-to-end process shape. The entry point is `with_test_page`
 - The browser tests need Node 18+ and `npx playwright install chromium`.
 
 **Exemplars.** `tests/browser/*.rs`. `tests/llm/flow_llm_tests.rs` drives
-`TestServer` and Chromium without `with_test_page`.
+`TestServer` and Chromium without `FullStackRunner`.
 
 ## Pattern 3 — Storage-direct round-trip
 
@@ -100,7 +99,7 @@ One source string does not violate the rule, and the case states an empty set. T
 ## Browser tests
 
 `tests/STRATEGY.md` places a UI test at tier 1, 2 or 3. These sections hold
-worked examples of its questions and the rules of the two browser tiers.
+worked examples of its questions and the browser-tier patterns.
 
 ### Worked examples of the placement questions
 
@@ -114,10 +113,8 @@ worked examples of its questions and the rules of the two browser tiers.
 
 ### Layout-only checks
 
-A check that asserts only computed style, size or position goes in
-`tests/browser/stub/layout.rs`. It has no spec scenario. Most checks measure
-the fragments of the stub server. A few build their own markup with client-side
-JS. **Check:** review-only.
+Most checks measure the fragments of the stub server. A few build their own
+markup with client-side JS.
 
 ### The upkeep of the stub tier
 
@@ -147,8 +144,8 @@ asks `GET /changes` every second, so `networkidle` never settles.
 
 Every stub check and every tier-3 check ends with the convergence check
 (`assert_screen_converged`, `tests/test_utils/convergence.rs`).
-`StubRunner::run` and `with_test_page` run it after the check, before the page
-closes. The check waits until the page is quiet. Then it compares each visible
+`StubRunner::run` and `FullStackRunner::run` run it after the check, before the
+page is reset or closes. The check waits until the page is quiet. Then it compares each visible
 part with a fresh `GET /screen?parts=<name>`, and it fails with the part, the route
 and a short diff. It also checks that each part of a closed tab is empty, and
 that each part element has the attributes of the shell. Three things are exempt from the attribute check: the focus fallback, the
@@ -173,12 +170,13 @@ directory stays under `/tmp`, not `target/`, so that a concurrent `cargo build`
 cannot see stale locks. A test that binds an OS-assigned port (`127.0.0.1:0`)
 stays out of the range.
 
-### 2 — Mock connections go in over HTTP
+### 2 — Mock connections go in before the engine starts
 
-`TestServer::new_with_mock` adds a Mock connection through `/connections/add`
-and points the narrator and the quantifier at it. It does not write the SQLite
-file, because the engine holds that file for its lifetime. Use `TestServer::new`
-when the test needs real env-var configuration.
+Seed before the start, and never while the engine runs. The engine holds the
+file for its lifetime, and a second writer would collide with it. A test that
+needs a connection during the run adds it through `/connections/add`, as
+`inject_silent_narrator` does. Use `TestServer::new` when the test needs real
+env-var configuration.
 
 ### 3 — Debug a browser test
 

@@ -262,7 +262,7 @@ And the narrator's prompt holds the memory entry in <MemoryEntries> and none of 
 The player waits for nothing during the write ahead, so it stays quiet. Send keeps its label. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
 
 ```gherkin
-Given the Game of Scenario 46.17
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
 And a model held at the story memory writer call after the Narration
 When the client sends POST /action with command="look"
 Then the story log shows the Narration
@@ -281,7 +281,8 @@ And Send renders enabled with the Send label (not "Generating…")
 #### Scenario 46.19: An Input longer than the stand-in leaves the rest of the cut to the writer before the narrator call
 
 ```gherkin
-Given the Game of Scenario 46.17, whose last Job wrote a memory entry ahead
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+And its last Job wrote a memory entry ahead
 When the client sends POST /action with an Input longer than the stand-in
 Then the story memory writer is called before the narrator
 And its prompt holds only the Messages that leave the history and that no memory entry covers
@@ -291,7 +292,8 @@ And its previous entry is the memory entry written ahead
 #### Scenario 46.20: A memory entry whose Messages are all still in the history stays out of the narrator's prompt
 
 ```gherkin
-Given the Game of Scenario 46.17, whose last Job wrote a memory entry ahead
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+And its last Job wrote a memory entry ahead
 And a history space widened with POST /connections/:id/edit so that the next Action keeps every Message
 When the client sends POST /action with command="wait"
 Then the narrator's prompt does not hold the memory entry
@@ -304,7 +306,8 @@ Then the narrator's prompt holds the memory entry
 #### Scenario 46.21: A Retry hides the memory entries that the Job of the retried Narration wrote ahead, and its own Job writes ahead again
 
 ```gherkin
-Given the Game of Scenario 46.17, whose last Job wrote a memory entry ahead
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+And its last Job wrote a memory entry ahead
 When the client retries the last Narration with POST /swipe/new
 Then the narrator's prompt does not hold that memory entry
 And after the new Narration, the story memory writer writes ahead for the same Messages
@@ -317,7 +320,7 @@ And it does not hold the memory entry of the second Swipe
 #### Scenario 46.22: A writer call after the Narration that fails on both tries keeps the Narration, and its Messages go to the next Action
 
 ```gherkin
-Given the Game of Scenario 46.17
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
 And a model whose story memory writer call after the Narration fails on both tries
 When the client sends POST /action with command="look"
 Then the Narration is saved
@@ -331,7 +334,7 @@ And its prompt starts at the first Message of the failed call
 #### Scenario 46.23: The Job of an Impersonate writes ahead for the Narration that answers its Input
 
 ```gherkin
-Given the Game of Scenario 46.17
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
 And a model whose Persona Input passes the history space once it is in the history
 When the client sends POST /action with command="/impersonate"
 Then the calls of the Job are the narrator, the Quantifier, then the story memory writer
@@ -343,7 +346,7 @@ And the narrator's prompt holds the memory entry in <MemoryEntries>
 #### Scenario 46.24: A Job that ends with a failure line writes nothing ahead
 
 ```gherkin
-Given the Game of Scenario 46.17, with a Character whose Trigger the Narration fires
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`, with a Character whose Trigger the Narration fires
 And a model whose event Narration call fails
 When the client sends POST /action with command="look"
 Then the status display answers with the failure line of the event Narration
@@ -353,7 +356,7 @@ And the model receives no story memory writer call after the narrator call
 #### Scenario 46.25: A failed save of the entries written ahead keeps the Narration and shows no failure line
 
 ```gherkin
-Given the Game of Scenario 46.17
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
 And a store whose save of memory entries fails
 When the client sends POST /action with command="look"
 Then the model receives a story memory writer call after the narrator call
