@@ -6,11 +6,17 @@ use crate::application::prompting::builders::sections::render_authors_note;
 
 /// Used when the active options preset is unreadable so the agent still
 /// produces parseable output instead of a bare scene dump.
-const FALLBACK_SYSTEM_PROMPT: &str = "You are an options generator for a text adventure game. \
-You produce pickable next-action suggestions the player can choose from. Provide \
-{{option_count}} brief distinct single-sentence suggestions for the next story beat on \
-{{user}} perspective. Each suggestion surrounded by `<suggestion>` tags. Do not include \
-any other content in your response.";
+const FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next-turn options for {{user}} in a \
+story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
+do next in the current scene. Write only what {{user}} says, thinks, or does, in \
+{{narrative_perspective}} person and {{narrative_tense}} tense. Output ONLY exactly \
+{{option_count}} `<suggestion>...</suggestion>` blocks, one per option, with no wrapper tags, \
+preamble, or extra commentary.";
+
+/// The persona's name stays out of this line: the system prompt already names the protagonist.
+const CLOSING_LINE: &str = "Based on the scene above, respond with options in the format the \
+system instructions specify. Each option is a possible player move — something the protagonist \
+could say or do next — not a story outcome or another character's reaction.\n";
 
 pub struct OptionsPromptBuilder<'a> {
     context: OptionsPromptContext<'a>,
@@ -54,12 +60,7 @@ impl<'a> OptionsPromptBuilder<'a> {
             prompt.push('\n');
         }
 
-        prompt.push_str(&format!(
-            "Based on the scene above, respond with options in the format the system \
-instructions specify. Each option is a possible player action — something {} could do next — \
-not a story outcome.\n",
-            self.context.room_context.persona.sheet.name
-        ));
+        prompt.push_str(CLOSING_LINE);
 
         prompt
     }

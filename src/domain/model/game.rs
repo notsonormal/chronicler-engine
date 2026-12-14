@@ -146,15 +146,11 @@ impl NewGame {
 #[derive(Debug, Clone)]
 pub struct GameSettingsDefaults {
     registry: ModePresetRegistry,
-    options_preset_id: String,
 }
 
 impl GameSettingsDefaults {
-    pub fn new(registry: ModePresetRegistry, options_preset_id: String) -> Self {
-        Self {
-            registry,
-            options_preset_id,
-        }
+    pub fn new(registry: ModePresetRegistry) -> Self {
+        Self { registry }
     }
 
     pub fn of_world(&self, world_card: &WorldCard) -> GameSettings {
@@ -167,7 +163,7 @@ impl GameSettingsDefaults {
                 bundle.system_prompt_preset_id,
                 bundle.quantifier_prompt_preset_id,
                 bundle.impersonate_prompt_preset_id,
-                self.options_preset_id.clone(),
+                bundle.options_prompt_preset_id,
             ),
             options_always_on: world_card.options_always_on,
             authors_note: String::new(),

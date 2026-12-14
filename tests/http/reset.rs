@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
-use chronicler_engine::domain::model::prompt_preset::ModeTaggedPresetType;
+use chronicler_engine::domain::model::prompt_preset::PresetType;
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use chronicler_engine::domain::model::state::message_types::MessageType;
@@ -171,10 +171,8 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
             .save_preset(&preset)
             .expect("save a custom preset");
     }
-    let mode_default_system_preset_id = default_preset_id(
-        ModeTaggedPresetType::System,
-        NarratorMode::InteractiveFiction,
-    );
+    let mode_default_system_preset_id =
+        default_preset_id(PresetType::System, NarratorMode::InteractiveFiction);
     state
         .game_catalogue
         .save_game_settings(

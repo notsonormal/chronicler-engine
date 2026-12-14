@@ -6,7 +6,7 @@ use crate::adapters::driving::http::builders::forms::{textarea_field, textarea_f
 use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
 use crate::adapters::driving::http::utils::template_helpers::truncated_preview;
 use crate::adapters::driving::http::view_models::SafeHtml;
-use crate::domain::model::prompt_preset::{ModeTaggedPresetType, PromptPreset};
+use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::{AppSettings, NarratorMode};
 
 #[derive(Template)]
@@ -57,7 +57,6 @@ pub fn preset_view_form_html(preset: &PromptPreset) -> String {
     })
 }
 
-/// An Options preset serves both modes, so it has no Allowed Modes.
 #[derive(Template)]
 #[template(
     source = r##"<div class="preset-form edit-form" data-dialog-form>
@@ -72,13 +71,11 @@ pub fn preset_view_form_html(preset: &PromptPreset) -> String {
         {{ instructions_field }}
         {{ writing_style_field }}
         {{ output_format_field }}
-        {% if shows_allowed_modes %}
         <div class="form-group">
             <label>Allowed Modes</label>
             <label class="checkbox-label"><input type="checkbox" name="allowed_mode_novel" value="true"{% if novel_checked %} checked{% endif %} /> {{ novel_label }}</label>
             <label class="checkbox-label"><input type="checkbox" name="allowed_mode_if" value="true"{% if interactive_fiction_checked %} checked{% endif %} /> {{ interactive_fiction_label }}</label>
         </div>
-        {% endif %}
         <div class="inline-error-slot" data-error-slot="preset-edit-{{ id }}" hidden></div>
         <div class="form-actions">
             <button type="submit" class="btn-primary">Save</button>
@@ -96,7 +93,6 @@ struct PresetEditFormTemplate {
     instructions_field: SafeHtml,
     writing_style_field: SafeHtml,
     output_format_field: SafeHtml,
-    shows_allowed_modes: bool,
     novel_checked: bool,
     interactive_fiction_checked: bool,
     novel_label: &'static str,
@@ -139,7 +135,6 @@ pub fn preset_edit_form_html(preset: &PromptPreset, preset_type: &str) -> String
             &preset.output_format,
             6,
         ),
-        shows_allowed_modes: preset.preset_type.is_mode_tagged(),
         novel_checked: preset.allows(NarratorMode::Novel),
         interactive_fiction_checked: preset.allows(NarratorMode::InteractiveFiction),
         novel_label: NarratorMode::Novel.display_label(),
@@ -160,8 +155,7 @@ pub struct PresetCardTemplate {
     pub activate_buttons: Vec<ActivateButton>,
 }
 
-/// `mode_query` is `?mode=<narrator mode>` for a mode-tagged preset, empty for
-/// the Options slot's button.
+/// `mode_query` is `?mode=<narrator mode>`.
 pub struct ActivateButton {
     pub label: String,
     pub mode_query: String,
@@ -169,10 +163,8 @@ pub struct ActivateButton {
 
 impl PresetCardTemplate {
     pub fn from_settings(preset: &PromptPreset, settings: &AppSettings) -> Self {
-        let (active_badges, activate_buttons) = match preset.preset_type.mode_tagged() {
-            Some(preset_type) => mode_slot_actions(preset, preset_type, settings),
-            None => options_slot_actions(preset, settings),
-        };
+        let (active_badges, activate_buttons) =
+            mode_slot_actions(preset, preset.preset_type, settings);
         Self {
             preset: preset.clone(),
             preview: truncated_preview(preset.preview_text()),
@@ -184,7 +176,7 @@ impl PresetCardTemplate {
 
 fn mode_slot_actions(
     preset: &PromptPreset,
-    preset_type: ModeTaggedPresetType,
+    preset_type: PresetType,
     settings: &AppSettings,
 ) -> (Vec<String>, Vec<ActivateButton>) {
     let mut active_badges = Vec::new();
@@ -201,23 +193,6 @@ fn mode_slot_actions(
         }
     }
     (active_badges, activate_buttons)
-}
-
-fn options_slot_actions(
-    preset: &PromptPreset,
-    settings: &AppSettings,
-) -> (Vec<String>, Vec<ActivateButton>) {
-    if settings.active_options_preset_id() == preset.id {
-        (vec!["Active".to_string()], Vec::new())
-    } else {
-        (
-            Vec::new(),
-            vec![ActivateButton {
-                label: "Set Active".to_string(),
-                mode_query: String::new(),
-            }],
-        )
-    }
 }
 
 pub(crate) fn preset_card_html(preset: &PromptPreset, settings: &AppSettings) -> String {

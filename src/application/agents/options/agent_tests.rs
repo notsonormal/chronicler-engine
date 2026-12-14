@@ -144,7 +144,7 @@ fn test_without_a_preset_the_fallback_prompt_renders_its_macros() {
     let call = model.calls().into_iter().next().expect("one call");
     assert!(
         call.system_prompt()
-            .contains("options generator for a text adventure"),
+            .contains("pickable next-turn options for"),
         "the fallback prompt must name what it is: {}",
         call.system_prompt()
     );
@@ -314,14 +314,11 @@ fn test_the_closing_line_names_no_count() {
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
-    let expected = format!(
-        "Based on the scene above, respond with options in the format the system instructions \
-         specify. Each option is a possible player action — something {} could do next — not a \
-         story outcome.",
-        scene.persona.sheet.name
-    );
+    let expected = "Based on the scene above, respond with options in the format the system \
+         instructions specify. Each option is a possible player move — something the protagonist \
+         could say or do next — not a story outcome or another character's reaction.";
     assert!(
-        call.user_prompt().contains(&expected),
+        call.user_prompt().contains(expected),
         "the closing line is the whole sentence: {}",
         call.user_prompt()
     );

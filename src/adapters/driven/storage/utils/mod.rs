@@ -2,12 +2,15 @@
 
 pub(crate) mod built_in_default_seeds;
 pub(crate) mod interactive_fiction_impersonate_migration;
+pub(crate) mod options_mode_split_migration;
 pub(crate) mod plumbing;
 pub(crate) mod records;
 pub(crate) mod refresh_system_default_presets_migration;
 
 #[cfg(test)]
 mod interactive_fiction_impersonate_migration_tests;
+#[cfg(test)]
+mod options_mode_split_migration_tests;
 #[cfg(test)]
 mod plumbing_tests;
 #[cfg(test)]

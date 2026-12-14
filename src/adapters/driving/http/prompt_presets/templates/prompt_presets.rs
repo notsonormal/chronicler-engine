@@ -42,7 +42,7 @@ use crate::domain::model::settings::AppSettings;
 
     <div class="preset-section">
         <h2>Options Prompts</h2>
-        <p class="preset-section-desc">These prompts guide the options LLM that generates the Options to pick from. Activating one sets the settings-level default; a game that chose its own Options preset keeps it.</p>
+        <p class="preset-section-desc">These prompts guide the options LLM that generates the Options to pick from. Activating one sets the default of a Narrator Mode for new Games; a Game that chose its own Options preset keeps it.</p>
         {% for card in self.options_cards() %}
         {{ card }}
         {% endfor %}

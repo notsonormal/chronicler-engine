@@ -3,6 +3,7 @@
 use rusqlite::Connection;
 
 use super::interactive_fiction_impersonate_migration::rewrite_default_presets_and_add_interactive_fiction_impersonate;
+use super::options_mode_split_migration::split_options_presets_by_mode;
 use super::refresh_system_default_presets_migration::refresh_system_default_presets;
 use crate::error::{DatabaseContext, EngineError};
 
@@ -40,6 +41,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep {
         version: 42,
         apply: refresh_system_default_presets,
+    },
+    MigrationStep {
+        version: 43,
+        apply: split_options_presets_by_mode,
     },
 ];
 

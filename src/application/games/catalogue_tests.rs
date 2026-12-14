@@ -162,7 +162,7 @@ fn seed_library(storage: &Storage) {
 }
 
 #[test]
-fn test_save_game_settings_ignores_an_options_presets_allowed_modes() {
+fn test_save_game_settings_refuses_an_options_preset_that_the_mode_does_not_allow() {
     let (catalogue, storage, _world_key, _persona_key) = seeded_catalogue();
     let id = catalogue.active_game_id().expect("an active game").0;
     seed_library(storage.as_ref());
@@ -181,13 +181,11 @@ fn test_save_game_settings_ignores_an_options_presets_allowed_modes() {
         })
         .expect("test setup: save_preset must succeed");
 
-    // One settings-level slot serves both modes, so an IF game may hold an
-    // options preset whose allowed_modes name only Novel.
     let stored = catalogue
         .game(GameId(id))
         .unwrap()
         .expect("the Game exists");
-    catalogue
+    let error = catalogue
         .save_game_settings(
             id,
             &stored.display_name,
@@ -202,10 +200,17 @@ fn test_save_game_settings_ignores_an_options_presets_allowed_modes() {
                 ..stored.settings.clone()
             },
         )
-        .expect("an options preset's allowed_modes must not gate the save");
+        .expect_err("an Options preset that Interactive Fiction does not allow must be refused");
+    assert!(
+        error.to_string().contains("Options Novel Only"),
+        "the refusal names the preset: {error}"
+    );
     let saved = catalogue
         .game(GameId(id))
         .unwrap()
         .expect("the Game exists");
-    assert_eq!(saved.settings.presets.options_id, "options_novel_only");
+    assert_eq!(
+        saved.settings, stored.settings,
+        "a refused Save changes nothing"
+    );
 }

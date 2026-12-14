@@ -10,7 +10,7 @@ use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::application::prompt_preset_service::PromptPresetService;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::generation_parameters::GenerationParameters;
-use chronicler_engine::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType, PromptPreset};
+use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::application::prompting::token_budget::MAX_CONTEXT_TOKENS;
 use chronicler_engine::domain::model::settings::{
     AppSettings, LlmConnection, NarratorMode, DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS,
@@ -684,10 +684,7 @@ async fn assert_delete_refuses_a_preset_named_by_the_system_slot() {
 }
 
 async fn assert_delete_refuses_a_preset_named_only_by_the_quantifier_or_impersonate_slot() {
-    for preset_type in [
-        ModeTaggedPresetType::Quantifier,
-        ModeTaggedPresetType::Impersonate,
-    ] {
+    for preset_type in [PresetType::Quantifier, PresetType::Impersonate] {
         let storage = Arc::new(empty_sqlite_storage());
         storage
             .save_preset(&PromptPreset {
@@ -695,7 +692,7 @@ async fn assert_delete_refuses_a_preset_named_only_by_the_quantifier_or_imperson
                 name: "Slot Ref".to_string(),
                 instructions: Some("Slot.".to_string()),
                 is_default: false,
-                preset_type: preset_type.into(),
+                preset_type,
                 ..Default::default()
             })
             .expect("seed a preset");
@@ -743,7 +740,7 @@ async fn assert_delete_refuses_a_preset_named_only_by_the_quantifier_or_imperson
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.38
 #[tokio::test]
-async fn test_delete_refuses_the_active_options_default() {
+async fn test_delete_refuses_an_options_preset_that_an_options_slot_names() {
     let storage = Arc::new(empty_sqlite_storage());
     storage
         .save_preset(&TestPromptPreset::options(
@@ -759,7 +756,7 @@ async fn test_delete_refuses_the_active_options_default() {
     let activate = app
         .clone()
         .oneshot(empty_post_request(
-            "/prompt-presets/options_custom/activate",
+            "/prompt-presets/options_custom/activate?mode=interactive_fiction",
         ))
         .await
         .unwrap();
@@ -772,8 +769,8 @@ async fn test_delete_refuses_the_active_options_default() {
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_text(response).await;
     assert!(
-        body.contains("Preset is the default Options preset; change the default before deleting"),
-        "the refusal must name the Options default: {body}"
+        body.contains("Preset is a mode default; change the default before deleting"),
+        "the refusal must name the mode default: {body}"
     );
     assert!(
         app_state
@@ -781,7 +778,7 @@ async fn test_delete_refuses_the_active_options_default() {
             .get_preset("options_custom")
             .unwrap()
             .is_some(),
-        "the active Options preset must not be deleted"
+        "an Options preset that a bundle names must not be deleted"
     );
 }
 
@@ -1456,18 +1453,15 @@ async fn test_prompt_presets_panel_renders_options_section() {
 
     let card = preset_card_slice(&body, "options_custom");
     assert!(
-        card.contains("Set Active</button>"),
-        "an Options card must offer a single Set Active button: {card}"
-    );
-    assert!(
-        !card.contains("Set Active (Novel)") && !card.contains("Set Active (Interactive Fiction)"),
-        "an Options card must not offer mode-specific activation: {card}"
+        card.contains("Set Active (Novel)</button>")
+            && card.contains("Set Active (Interactive Fiction)</button>"),
+        "an Options card must offer one activation button for each Mode it allows: {card}"
     );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.36
 #[tokio::test]
-async fn test_activate_options_preset_sets_the_settings_default() {
+async fn test_activate_options_preset_sets_the_slot_of_the_mode() {
     let storage = Arc::new(empty_sqlite_storage());
     storage
         .save_preset(&TestPromptPreset::options(
@@ -1483,7 +1477,7 @@ async fn test_activate_options_preset_sets_the_settings_default() {
     let response = app
         .clone()
         .oneshot(empty_post_request(
-            "/prompt-presets/options_custom/activate",
+            "/prompt-presets/options_custom/activate?mode=interactive_fiction",
         ))
         .await
         .unwrap();
@@ -1491,16 +1485,24 @@ async fn test_activate_options_preset_sets_the_settings_default() {
 
     let card = preset_card_slice(&body, "options_custom");
     assert!(
-        card.contains(r#"badge primary">Active"#),
-        "the activated Options card must carry the Active badge: {card}"
+        card.contains(r#"badge primary">Active · Interactive Fiction"#),
+        "the activated Options card must carry the Active badge of the Mode: {card}"
     );
     assert!(
-        !card.contains("Set Active</button>"),
-        "an active Options preset must hide its Set Active button: {card}"
+        !card.contains("Set Active (Interactive Fiction)") && card.contains("Set Active (Novel)"),
+        "the Mode of the activation hides its button and the other Mode keeps its own: {card}"
     );
 
     let settings = app_state.settings().expect("settings read should succeed");
-    assert_eq!(settings.active_options_prompt_preset_id, "options_custom");
+    assert_eq!(
+        settings.active_preset_id(PresetType::Options, NarratorMode::InteractiveFiction),
+        "options_custom"
+    );
+    assert_eq!(
+        settings.active_preset_id(PresetType::Options, NarratorMode::Novel),
+        "options_default",
+        "the Novel slot keeps its default"
+    );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.39

@@ -9,7 +9,7 @@
     "system": "system_if_default",
     "impersonate": "impersonate_if_default",
     "quantifier": "quantifier_default",
-    "options": "options_default"
+    "options": "options_if_default"
   },
   "connections": {
     "narration": "opencode-go-deepseek-v4.1-flash",

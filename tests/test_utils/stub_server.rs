@@ -50,7 +50,7 @@ use chronicler_engine::application::games::view_query::RoleHealth;
 use chronicler_engine::domain::model::agent::{Kind, Role};
 use chronicler_engine::domain::model::llm_message::LlmMessage;
 use chronicler_engine::domain::model::message::Maker;
-use chronicler_engine::domain::model::prompt_preset::{ModeTaggedPresetType, PresetType, PromptPreset};
+use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::domain::model::state::generation_status::{
@@ -257,7 +257,7 @@ impl StubPresets {
     fn settings(&self) -> AppSettings {
         let mut settings = AppSettings::default();
         settings.set_active_preset(
-            ModeTaggedPresetType::System,
+            PresetType::System,
             NarratorMode::Novel,
             self.active_system.clone(),
         );
