@@ -184,6 +184,7 @@ The model leaves out:
 - That a Draft Job writes no Message, no Swipe and no dock record (`rewrite.md` I.2).
 - The skipped Quantifier of a used Draft of a typed Input (`GenerationOrder::is_analysed`).
 - A restart of the server. The busy registry lives in memory only, so a restart loses every holder (`Status::Idle` when idle and no failure line).
+- Job panic recovery. A panic before a text save unwinds into `Job::run`, which writes `GenerationFailureKind::Other` through `TheFailureLineIsSaved -> TheJobEnds` (`failure_display.md` 38.22); a panic in post-narration tail work (`options_step` or `write_ahead`) logs and lets the Job end cleanly without writing `games.failure` so `SendFreeNoFailure` holds.
 
 The model keeps the branch of `accept_for_autoplay` that answers `NotAccepted::StillThinking`, where the run's own Job is in flight. TLC never reaches it because `AutoplayRun::run_jobs` waits for its Job to finish before calling `accept_for_autoplay`.
 

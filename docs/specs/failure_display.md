@@ -286,3 +286,46 @@ And the client GET /screen?parts=status-display
 Then the status display answers Ready with no failure line
 And the story log holds neither that Action's Input nor a Narration of that Action
 ```
+
+#### Scenario 38.22: A Job panic saves the internal-error failure line, frees the Game, and stores nothing of the Job
+
+```gherkin
+Given a Game whose narrator call panics with an error message
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and "The engine failed with an internal error."
+And the line does not name the Action
+And the panic message is reachable only inside the response's disclosure
+And the Game is idle
+And the story log holds neither that Action's Input nor a Narration of that Action
+
+Given a Game whose Autoplay run reaches a Job whose narrator call panics with an error message
+When the client POST /autoplay with cycles=2
+And the run ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and "The engine failed with an internal error."
+And the panic message is reachable only inside the response's disclosure
+And the Game is idle
+And the story log holds no Message of that panicked Job
+```
+
+#### Scenario 38.23: HTTP 401, 402, 403, and 429 answers from the provider show cause-specific failure lines
+
+```gherkin
+Given a Game whose narrator call receives the HTTP status of one row of the Examples table below
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and the line of that row
+And the line does not say "not sent"
+And the provider's response detail is reachable only inside the response's disclosure
+And the story log holds neither that Action's Input nor a Narration of that Action
+
+Examples:
+| HTTP status | Line |
+| 401 | The API key was refused. Check it in Settings. |
+| 403 | The API key was refused. Check it in Settings. |
+| 402 | The provider reports no credit left. |
+| 429 | Too many requests. Wait a moment and try again. |
+```

@@ -39,7 +39,9 @@ use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::domain::model::rewrite::UsedDraft;
 use crate::domain::model::settings::AppSettings;
-use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
+use crate::domain::model::state::generation_status::{
+    GenerationFailure, GenerationFailureKind, Record, Step,
+};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
@@ -203,7 +205,7 @@ impl Job {
     /// Every transaction that landed before a failed step stays. The write ahead runs
     /// last, so a failure line shows at once and the plan reads the story the Job leaves.
     fn run(&self, plan: JobPlan) -> JobEnd {
-        match plan {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match plan {
             JobPlan::Story(plan) => self.run_story(plan),
             JobPlan::Draft(order) => {
                 let failure = self
@@ -211,6 +213,20 @@ impl Job {
                     .err()
                     .map(|error| error.of_generation(Kind::Draft));
                 self.end(failure)
+            }
+        })) {
+            Ok(end) => end,
+            Err(payload) => {
+                let message = Self::panic_message(&*payload);
+                tracing::error!(
+                    job = self.writer.job_id(),
+                    game = %self.writer.game(),
+                    "job panicked: {message}"
+                );
+                self.end(Some(JobFailure::Line(GenerationFailure::new(
+                    GenerationFailureKind::Other,
+                    message,
+                ))))
             }
         }
     }
@@ -245,11 +261,34 @@ impl Job {
                 failure = Some(JobFailure::EntryMoved);
             }
         }
+        if saved.last.is_some() {
+            if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.run_tail_steps(options, &saved, &mut failure);
+            })) {
+                let message = Self::panic_message(&*payload);
+                tracing::error!(
+                    job = self.writer.job_id(),
+                    game = %self.writer.game(),
+                    "post-narration job work panicked: {message}"
+                );
+            }
+        } else {
+            self.run_tail_steps(options, &saved, &mut failure);
+        }
+        self.end(failure)
+    }
+
+    fn run_tail_steps(
+        &self,
+        options: OptionsRun,
+        saved: &SavedTexts,
+        failure: &mut Option<JobFailure>,
+    ) {
         let entry_moved = matches!(failure, Some(JobFailure::EntryMoved));
         if options.follows(saved.narration, entry_moved) {
             if let Err(error) = self.options_step(options) {
                 match failure {
-                    None => failure = Some(error),
+                    None => *failure = Some(error),
                     Some(_) => tracing::warn!(
                         "job {}: the Options run after a failed step ended: {error:?}",
                         self.writer.job_id()
@@ -257,10 +296,9 @@ impl Job {
                 }
             }
         }
-        if let (None, Some(at)) = (&failure, saved.last) {
-            failure = self.write_ahead(at).err();
+        if let (None, Some(at)) = (&*failure, saved.last) {
+            *failure = self.write_ahead(at).err();
         }
-        self.end(failure)
     }
 
     /// A used Draft is the text already, so its steps before the save run under the step of
@@ -929,5 +967,18 @@ impl Job {
             narrative_perspective: game.settings.narrative_perspective,
             narrative_tense: game.settings.narrative_tense,
         })
+    }
+
+    fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+        if let Some(msg) = payload.downcast_ref::<&str>() {
+            if !msg.trim().is_empty() {
+                return (*msg).to_string();
+            }
+        } else if let Some(msg) = payload.downcast_ref::<String>() {
+            if !msg.trim().is_empty() {
+                return msg.clone();
+            }
+        }
+        "job panicked".to_string()
     }
 }

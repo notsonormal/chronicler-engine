@@ -1140,3 +1140,232 @@ async fn test_a_failure_line_that_cannot_be_saved_leaves_the_game_idle_with_no_f
         "the opening is the only Narration"
     );
 }
+
+// [docs/specs/failure_display.md] SCENARIO: 38.22
+#[tokio::test]
+async fn test_job_panic_writes_other_failure_line_frees_game_and_stores_nothing() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .fail_with_panic(Role::Narrator, "unexpected narrator panic")
+            .turn("The room settles again."),
+    );
+    let (app, state) = app_with_model(Arc::clone(&model));
+    let game = active_game_of(&state);
+
+    assert!(
+        post_action(&app, "look around the study")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the panicked Job should end"
+    );
+    assert!(
+        wait_for_jobs(&state, 2000).await,
+        "the Job task should exit before status reads"
+    );
+    assert!(
+        state.game_view_query.busy(game).is_none(),
+        "a panicked Job must leave the Game idle"
+    );
+
+    let body = fetch_busy_status(&app).await;
+    assert!(
+        body.contains(r#"data-status="failed""#),
+        "the status display reports a failed generation: {body}"
+    );
+    assert!(
+        body.contains("The engine failed with an internal error."),
+        "the panic saves the internal-error failure line: {body}"
+    );
+    assert!(
+        !body.contains("look around the study"),
+        "the failure line must not name the lost Action: {body}"
+    );
+    assert!(
+        status_error_message(&body).contains("unexpected narrator panic"),
+        "the panic payload belongs in the disclosure: {body}"
+    );
+    assert_eq!(
+        body.matches("unexpected narrator panic").count(),
+        1,
+        "the panic payload appears once, inside the disclosure: {body}"
+    );
+
+    let messages = story_of(&state);
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|message| message.message_type == MessageType::Input)
+            .count(),
+        0,
+        "a panicked Job saves no Input of the Action"
+    );
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|message| message.message_type == MessageType::Narration)
+            .count(),
+        1,
+        "the opening is the only Narration"
+    );
+
+    assert!(
+        post_action(&app, "look around the study")
+            .await
+            .status()
+            .is_success(),
+        "the Game must accept a new Action after recovering from a Job panic"
+    );
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the recovery Job should end"
+    );
+    assert!(wait_for_jobs(&state, 2000).await);
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 38.22
+#[tokio::test]
+async fn test_autoplay_job_panic_ends_run_writes_other_failure_line_and_frees_game() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("I examine the doorway.")
+            .fail_with_panic(Role::Narrator, "autoplay narrator panic"),
+    );
+    let (app, state) = app_with_model(Arc::clone(&model));
+    let game = active_game_of(&state);
+
+    assert!(
+        post_form(&app, "/autoplay", "cycles=2")
+            .await
+            .status()
+            .is_success(),
+        "the Autoplay run should start"
+    );
+    assert!(
+        wait_settled(&state, 5000).await,
+        "the Autoplay run should settle after a Job panic"
+    );
+    assert!(
+        wait_for_jobs(&state, 5000).await,
+        "the Autoplay task should exit"
+    );
+    assert!(
+        state.game_view_query.busy(game).is_none(),
+        "a panicked Autoplay Job must leave the Game idle"
+    );
+
+    let body = fetch_busy_status(&app).await;
+    assert!(
+        body.contains(r#"data-status="failed""#)
+            && body.contains("The engine failed with an internal error."),
+        "the Autoplay Job panic shows the internal-error failure line: {body}"
+    );
+    assert!(
+        status_error_message(&body).contains("autoplay narrator panic"),
+        "the panic payload belongs in the disclosure: {body}"
+    );
+    assert_eq!(
+        body.matches("autoplay narrator panic").count(),
+        1,
+        "the panic payload appears once, inside the disclosure: {body}"
+    );
+
+    let messages = story_of(&state);
+    assert_eq!(
+        messages
+            .iter()
+            .skip(1)
+            .map(|message| (message.message_type.clone(), message.text().to_string()))
+            .collect::<Vec<_>>(),
+        vec![(MessageType::Input, "I examine the doorway.".to_string())],
+        "the completed Impersonate Input stays, and the panicked Continue Job stored nothing"
+    );
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 38.23
+#[tokio::test]
+async fn test_http_status_failures_show_their_own_sentences() {
+    for (status, expected_sentence, detail) in [
+        (
+            401,
+            "The API key was refused. Check it in Settings.",
+            "HTTP 401 unauthorized key",
+        ),
+        (
+            403,
+            "The API key was refused. Check it in Settings.",
+            "HTTP 403 forbidden key",
+        ),
+        (
+            402,
+            "The provider reports no credit left.",
+            "HTTP 402 insufficient balance",
+        ),
+        (
+            429,
+            "Too many requests. Wait a moment and try again.",
+            "HTTP 429 rate limit reached",
+        ),
+    ] {
+        let model = Arc::new(ScriptedModel::new().http_failure(Role::Narrator, status, detail));
+        let (app, state) = app_with_model(Arc::clone(&model));
+
+        assert!(post_action(&app, "look").await.status().is_success());
+        assert!(
+            wait_settled(&state, 2000).await,
+            "status {status}: the failing Job should end"
+        );
+        assert!(
+            wait_for_jobs(&state, 2000).await,
+            "status {status}: the Job should end before status reads"
+        );
+
+        let body = fetch_busy_status(&app).await;
+        assert!(
+            body.contains(r#"data-status="failed""#),
+            "status {status}: status display should show failed: {body}"
+        );
+        assert!(
+            body.contains(expected_sentence),
+            "status {status}: expected {expected_sentence:?}, got {body}"
+        );
+        assert!(
+            !body.contains("not sent"),
+            "status {status}: the line must not say not sent: {body}"
+        );
+        assert!(
+            !body.contains("The language model could not be reached."),
+            "status {status}: must not fall back to Unreachable: {body}"
+        );
+        assert!(
+            status_error_message(&body).contains(detail),
+            "status {status}: provider detail belongs in the disclosure: {body}"
+        );
+        assert_eq!(
+            body.matches(detail).count(),
+            1,
+            "status {status}: provider detail appears once, inside the disclosure: {body}"
+        );
+
+        let messages = story_of(&state);
+        assert_eq!(
+            messages
+                .iter()
+                .filter(|message| message.message_type == MessageType::Input)
+                .count(),
+            0,
+            "status {status}: a failed call saves no Input"
+        );
+        assert_eq!(
+            messages
+                .iter()
+                .filter(|message| message.message_type == MessageType::Narration)
+                .count(),
+            1,
+            "status {status}: the opening is the only Narration"
+        );
+    }
+}
