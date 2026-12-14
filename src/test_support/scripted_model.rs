@@ -21,7 +21,7 @@ use crate::application::ports::llm_provider::{
 use crate::domain::model::agent::Role;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
-use crate::error::{EngineError, NarrationFailure};
+use crate::error::{EngineError, LlmFailure, NarrationFailure};
 
 /// The words a stray call's failure carries, so an endpoint that cannot reach
 /// the fake (a support helper holding only the app) can still spot one.
@@ -76,6 +76,10 @@ enum Reply {
     CutOff(String),
     /// A failure at the transport seam.
     Failed,
+    /// An HTTP status failure from the provider.
+    HttpFailure { status: u16, body: String },
+    /// A panic inside the model call.
+    Panic(String),
 }
 
 struct Scripted {
@@ -167,6 +171,24 @@ impl ScriptedModel {
         self
     }
 
+    #[must_use]
+    pub fn http_failure(self, role: Role, status: u16, body: impl Into<String>) -> Self {
+        self.push(
+            role,
+            Reply::HttpFailure {
+                status,
+                body: body.into(),
+            },
+        );
+        self
+    }
+
+    #[must_use]
+    pub fn fail_with_panic(self, role: Role, message: impl Into<String>) -> Self {
+        self.push(role, Reply::Panic(message.into()));
+        self
+    }
+
     /// For a reply that a stop or a cancel can keep a call from taking.
     #[must_use]
     pub fn optional(self) -> Self {
@@ -223,6 +245,8 @@ impl ScriptedModel {
                             Reply::Text(_) => "text",
                             Reply::CutOff(_) => "cut off",
                             Reply::Failed => "failed",
+                            Reply::HttpFailure { .. } => "http failure",
+                            Reply::Panic(_) => "panic",
                         };
                         (role.agent_name(), scripted.position, kind)
                     })
@@ -346,6 +370,14 @@ impl LlmProvider for ScriptedModel {
                     }))
                 });
             }
+            Reply::HttpFailure { status, body } => {
+                return Err(LlmCallFailure {
+                    raw_request_json: request_json(prompt),
+                    ..LlmCallFailure::from(EngineError::Llm(LlmFailure::Http { status, body }))
+                });
+            }
+            #[allow(clippy::panic)]
+            Reply::Panic(message) => panic!("{message}"),
         };
         Ok(LlmCallResult {
             text: text.clone(),
