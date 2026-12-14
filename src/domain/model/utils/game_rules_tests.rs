@@ -383,6 +383,7 @@ fn test_the_step_returns_to_an_added_room_by_a_spelling_of_its_name() {
     for spelling in [
         "parsonage kitchen",
         "the Parsonage Kitchen!",
+        "Parsonage-Kitchen",
         "parsonage_kitchen",
     ] {
         rule_step(

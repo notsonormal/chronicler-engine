@@ -221,6 +221,15 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(quantifier.name_key("The"), "the")
         self.assertEqual(quantifier.name_key("?!"), "")
 
+    def test_a_hyphen_a_slash_and_an_underscore_separate_words_and_an_apostrophe_is_dropped(self):
+        self.assertEqual(quantifier.name_key("Parsonage-Kitchen"), "parsonage kitchen")
+        self.assertEqual(quantifier.name_key("parsonage/kitchen."), "parsonage kitchen")
+        self.assertEqual(quantifier.name_key("Lisette's Room"), "lisettes room")
+        self.assertEqual(quantifier.name_key("Lisette\u2019s Room"), "lisettes room")
+        self.assertEqual(
+            quantifier.name_key("the  Widow's Counter -- Back_Room!"), "widows counter back room"
+        )
+
     def test_a_destination_that_is_not_a_map_room_is_a_move_off_the_map(self):
         room = quantifier.room_of(MAP, reading('{"characters_present": [], "movement": {"type": "entering", "destination": "chandlery"}}'))
 

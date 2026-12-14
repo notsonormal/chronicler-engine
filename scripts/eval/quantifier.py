@@ -226,13 +226,17 @@ def map_of_request(system_text, user_text):
     }
 
 
+APOSTROPHES = "'\u2019"
+
+
 def name_key(name):
-    """The engine's ``name_key`` (``added_rooms.rs``): lower case, no punctuation, ``_`` and
-    whitespace read as one space, no leading "the" unless it is the only word."""
+    """The engine's ``name_key`` (``added_rooms.rs``): lower case, apostrophes dropped, every
+    other character that is no letter or digit read as a space, whitespace collapsed, no
+    leading "the" unless it is the only word."""
     kept = "".join(
-        " " if character == "_" or character.isspace() else character
+        character if character.isalnum() else " "
         for character in name.lower()
-        if character == "_" or character.isspace() or character.isalnum()
+        if character not in APOSTROPHES
     )
     words = kept.split()
     if len(words) > 1 and words[0] == "the":

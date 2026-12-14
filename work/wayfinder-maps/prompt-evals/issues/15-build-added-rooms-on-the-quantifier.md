@@ -1,7 +1,7 @@
 # Build added Rooms on the Quantifier
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -27,6 +27,10 @@ Build the decisions of [Decide what happens off the map](04-moves-off-the-map.md
 
 The steps are done, the measurement is recorded in this map's assets, and the owner has approved the merge.
 
-## Result (2026-12-14)
+## Answer (2026-12-14)
 
-Built and measured: reasons and figures in [quantifier-added-rooms.md](../assets/quantifier-added-rooms.md). Off-map moves went from 29–38 % to 91.7 % on issue 73's 8 off-map cases, no name carried an underscore (0 of 25, against 6 of 9 today), and stays moved from 96.3 % (today) to 95.1 %, inside the repeat spread. Migration 44 (`refresh_quantifier_default`) ships the preset. The stored key of the added Rooms stays `dynamic_rooms` (a serde rename, not an alias), so what a Swipe writes keeps its keys. The owner has not yet approved the merge.
+Built and measured: reasons and figures in [quantifier-added-rooms.md](../assets/quantifier-added-rooms.md). The branch is `prompt-evals-15-added-rooms`; merging waits for the owner.
+
+- **Engine.** The Quantifier answer carries an optional `new_room_description`. The engine finds a destination by id, else by name key (lower case, apostrophes dropped, any other character that is no letter or digit read as a space, a leading "the" dropped), and a match moves the player there. No match makes an added Room `added_<slug>`. The Quantifier sees the added Rooms beside the map Rooms. The stored key of the added Rooms stays `dynamic_rooms` (a serde rename, not an alias, so what a Swipe writes keeps its keys).
+- **Measured.** Off-map moves went from 29–38 % to 91.7 % on issue 73's 8 off-map cases. No name carried an underscore (0 of 25, against 6 of 9 today). Stays went from 96.3 % (today) to 95.1 %, inside the repeat spread. The 12 return cases were 100 % right in every version.
+- **Shipped.** Migration 44 (`refresh_quantifier_default`) refreshes the built-in Quantifier default.

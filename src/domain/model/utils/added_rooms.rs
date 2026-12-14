@@ -7,18 +7,17 @@ const ADDED_ROOM_ID_PREFIX: &str = "added_";
 const ARTICLE: &str = "the";
 const SLUG_OF_A_NAME_WITHOUT_WORDS: &str = "room";
 
-/// What two spellings of one place share: lower case, no punctuation, `_` read as a space,
-/// no leading "the". The Quantifier writes a Room id or a plain name, and a later Narration
+/// What two spellings of one place share: lower case, no apostrophes, every other character
+/// that is no letter or digit read as a space, no leading "the". The Quantifier writes a Room id or a plain name, and a later Narration
 /// can spell the same place another way.
 fn name_key(name: &str) -> String {
     let separated: String = name
         .to_lowercase()
         .chars()
         .filter_map(|character| match character {
-            '_' => Some(' '),
-            character if character.is_whitespace() => Some(' '),
+            '\'' | '\u{2019}' => None,
             character if character.is_alphanumeric() => Some(character),
-            _ => None,
+            _ => Some(' '),
         })
         .collect();
     let mut words: Vec<&str> = separated.split_whitespace().collect();

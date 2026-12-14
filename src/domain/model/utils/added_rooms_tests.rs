@@ -80,6 +80,64 @@ fn only_a_leading_the_is_dropped() {
 }
 
 #[test]
+fn a_hyphen_a_slash_and_an_underscore_separate_words() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let state = state_with_added(&[("added_parsonage_kitchen", "Parsonage Kitchen")]);
+
+    for spelling in [
+        "Parsonage-Kitchen",
+        "parsonage/kitchen",
+        "Parsonage_Kitchen.",
+    ] {
+        assert_eq!(
+            room_id_named(&state, &map, spelling).as_deref(),
+            Some("added_parsonage_kitchen"),
+            "{spelling}"
+        );
+    }
+}
+
+#[test]
+fn an_apostrophe_is_dropped_and_joins_the_letters_around_it() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let state = state_with_added(&[("added_lisettes_room", "Lisette's Room")]);
+
+    for spelling in ["Lisettes Room", "lisette\u{2019}s room", "LISETTE'S ROOM"] {
+        assert_eq!(
+            room_id_named(&state, &map, spelling).as_deref(),
+            Some("added_lisettes_room"),
+            "{spelling}"
+        );
+    }
+    assert_eq!(room_id_named(&state, &map, "Lisette s Room"), None);
+}
+
+#[test]
+fn a_mixed_spelling_finds_the_room() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let state = state_with_added(&[(
+        "added_widows_counter_back_room",
+        "The Widow's Counter / Back-Room",
+    )]);
+
+    assert_eq!(
+        room_id_named(&state, &map, "the  widows counter -- back_room!").as_deref(),
+        Some("added_widows_counter_back_room")
+    );
+}
+
+#[test]
+fn a_name_with_punctuation_between_words_gets_an_id_of_separate_words() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let mut state = state_with_added(&[]);
+
+    assert_eq!(
+        add_room(&mut state, &map, "Salt-Lane/Chandlery", "d"),
+        "added_salt_lane_chandlery"
+    );
+}
+
+#[test]
 fn a_name_without_words_gets_the_id_added_room() {
     let map = TestMap::two_rooms("room1", "room2");
     let mut state = state_with_added(&[]);
