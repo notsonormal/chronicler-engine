@@ -2316,7 +2316,7 @@ input[type="checkbox"]:focus {
 
 .action-btn.room-btn {
     width: auto;
-    max-width: 240px;
+    max-width: min(240px, 100%);
     gap: 4px;
     padding: 0 var(--spacing-sm);
     border-color: var(--color-border-light);
@@ -2758,6 +2758,7 @@ input[type="checkbox"]:focus {
 
 .swipe-controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 8px;
