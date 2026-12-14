@@ -7,7 +7,7 @@ pub struct QuantifierResult {
     pub present: Vec<String>,
     /// By id or name; a name that no Room has makes an added Room.
     pub destination: Option<String>,
-    /// Read only when the destination names a Room the map does not know.
+    /// Read only when the destination matches no map Room and no added Room.
     pub new_room_description: Option<String>,
 }
 
