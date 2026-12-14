@@ -95,14 +95,6 @@ Then the Settings tab reports itself selected and the Game tab reports itself un
 And the Settings panel is the visible one
 ```
 
-#### Scenario 16.17: The page exposes a main landmark and a labelled command input
-
-```gherkin
-Given the dashboard is loaded
-Then a skip link targets the main landmark
-And a label names the command input "Action"
-```
-
 #### Scenario 16.18: A failed screen load leaves the parts unchanged and shows the screen error
 
 ```gherkin
@@ -376,17 +368,6 @@ And the preview stays open with the corrected text
 And the command input still holds the typed command
 ```
 
-#### Scenario 16.41: A generation error is drawn in the error colour
-
-```gherkin
-Given the dashboard is loaded and idle
-When the status display reports a generation error
-Then the short line is drawn in the palette's error colour, not the Ready colour
-And the whole short line is readable without opening Details
-When the status returns to Ready
-Then Ready is drawn in its own colour
-```
-
 #### Scenario 16.42: A refused concurrent send keeps the typed command and reports in the notice
 
 ```gherkin
@@ -398,18 +379,6 @@ And its Details disclosure holds only the second line of the answer
 And the status display keeps the state it had
 And the command input still holds the typed command
 And no preview is open
-```
-
-#### Scenario 16.43: The longest failure sentence of each kind reads in full in the status column
-
-```gherkin
-Given the dashboard is loaded at a viewport width of 1280
-When the status display reports a failed generation of any kind
-Then the longest sentence of that kind is drawn in full inside #status-display
-And no part of the sentence is clipped or ellipsized
-And the command input and the action area keep their sizes
-When the viewport width is 1024
-Then the longest sentence of every kind still reads in full
 ```
 
 #### Scenario 16.44: A confirm that the busy Game refuses reports in the notice and keeps the preview
@@ -507,15 +476,6 @@ And a load of the panel has rewritten the card of that control
 When the client activates Cancel
 Then the edit dialog is closed
 And focus is on the control that has the id of the control that opened the dialog
-```
-
-#### Scenario 16.52: The open dialog is centred in the viewport
-
-```gherkin
-Given the dashboard is loaded
-When a swap into the dialog body opens the dialog
-Then the dialog is centred horizontally in the viewport
-And the dialog is centred vertically, with its top edge below the top of the viewport
 ```
 
 #### Scenario 16.53: Each request carries the Game that the page shows
@@ -834,16 +794,6 @@ Given the dashboard is loaded
 When the engine answers the Action input with 400, and the body is one line
 Then #command-form's slot shows that line
 And the slot holds no Details control and no text that repeats the line
-```
-
-#### Scenario 16.80: A long sentence without Details reads in full
-
-```gherkin
-Given the Add form of a Connection is open in the edit dialog
-And a report whose sentence is the whole text and is longer than its place is wide
-When the report shows in the slot of the form and in the notice, at 1280 and at 1024 pixels
-Then each place draws the whole sentence on more than one line
-And no place cuts the sentence or ends it with an ellipsis
 ```
 
 #### Scenario 16.81: A command names the Game that it was typed for

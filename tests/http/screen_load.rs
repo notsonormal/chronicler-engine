@@ -1,16 +1,31 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use scraper::Html;
 use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
-use chronicler_engine::test_support::{active_game_of, empty_sqlite_storage, TestAppBuilder};
+use chronicler_engine::adapters::driving::http::screen::handlers::screen_part_names;
+use chronicler_engine::domain::model::settings::AppSettings;
+use chronicler_engine::test_support::{
+    active_game_of, empty_sqlite_storage, seed_game_row, test_new_game, ScriptedModel,
+    TestAppBuilder, TestMap, TestPersona, TestPromptPreset,
+};
 
 use crate::support::app_wiring::two_game_app;
-use crate::support::http_fixtures::{break_start_room, rename_body};
-use crate::support::http_requests::{post_form, response_body, templates_of};
+use crate::support::html_structure::{
+    direct_children_matching, element_label, parent_element, parse_document, parse_fragment,
+    select_all, selector,
+};
+use crate::support::http_fixtures::{
+    break_start_room, mock_connection, rename_body, story_of, world_with_key,
+};
+use crate::support::http_requests::{
+    fetch_body, post_action, post_form, response_body, templates_of, wait_settled,
+};
 
 async fn get(app: &axum::Router, uri: &str) -> axum::response::Response<Body> {
     let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
@@ -305,5 +320,330 @@ async fn test_with_no_active_game_the_game_parts_render_empty_and_the_others_ren
         content("games").contains("New Game"),
         "the Games panel still offers a new Game: {}",
         content("games")
+    );
+}
+
+async fn rich_screen_app() -> (axum::Router, u64) {
+    let storage = Arc::new(empty_sqlite_storage());
+    let settings = AppSettings {
+        connections: vec![
+            mock_connection("conn-alpha", "mock-alpha"),
+            mock_connection("conn-beta", "mock-beta"),
+        ],
+        narration_connection_id: "conn-alpha".to_string(),
+        quantifier_connection_id: "conn-alpha".to_string(),
+        ..AppSettings::default()
+    };
+    let model = Arc::new(ScriptedModel::new().turn("You look around."));
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .settings(settings)
+        .model(model)
+        .build_with_state();
+
+    storage
+        .seed_world(
+            &world_with_key("second_world", "Second World"),
+            &TestMap::single_room("start"),
+        )
+        .expect("seed second world");
+    seed_game_row(
+        &storage,
+        &test_new_game(
+            "Test World",
+            "test",
+            &TestPersona::standard().key,
+            &TestPersona::standard().sheet.name,
+            "Second Saved Game",
+        ),
+    );
+    for (id, name) in [
+        ("custom_preset_a", "Custom Preset A"),
+        ("custom_preset_b", "Custom Preset B"),
+    ] {
+        state
+            .prompt_preset_service
+            .save_preset(&TestPromptPreset::system(id, name))
+            .expect("seed custom preset");
+    }
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await, "the seeded Job settles");
+
+    let last_message = story_of(&state)
+        .last()
+        .expect("seeded story has a last message")
+        .id;
+    (app, last_message)
+}
+
+fn dialog_get_routes_of_router() -> BTreeSet<String> {
+    let source = include_str!("../../src/adapters/driving/http/builders/router.rs");
+    source
+        .split(".route(")
+        .skip(1)
+        .filter_map(|call| {
+            let mut parts = call.splitn(3, '"');
+            parts.next()?;
+            let path = parts.next()?;
+            let rest = parts.next()?.trim_start_matches(',').trim_start();
+            let is_get = rest.starts_with("get(");
+            (is_get && (path.starts_with("/fragment/") || path == "/worlds/:key/edit"))
+                .then(|| path.to_string())
+        })
+        .collect()
+}
+
+fn route_matches_uri(pattern: &str, uri: &str) -> bool {
+    let path = uri.split('?').next().unwrap_or(uri);
+    let pat_segs: Vec<_> = pattern.split('/').collect();
+    let uri_segs: Vec<_> = path.split('/').collect();
+    pat_segs.len() == uri_segs.len()
+        && pat_segs
+            .iter()
+            .zip(uri_segs.iter())
+            .all(|(p, u)| p.starts_with(':') || p == u)
+}
+
+fn opens_a_dialog_without_a_form(opener: &str) -> bool {
+    opener.ends_with("/view") || opener.contains("/llm-messages/") || opener.ends_with("/test")
+}
+
+fn sweep_error_slots(
+    html: &Html,
+    place_css: &str,
+    allow_notice_report: bool,
+    scope: &str,
+    problems: &mut Vec<String>,
+) -> (usize, usize) {
+    let mut examined = 0;
+    let mut edit_actions = 0;
+    for place in select_all(html, place_css) {
+        examined += 1;
+        if place.value().classes().any(|c| c == "edit-actions") {
+            edit_actions += 1;
+        }
+        let slots = direct_children_matching(place, "[data-error-slot]");
+        let named = place.attr("data-report-slot");
+        if slots.len() != 1 {
+            problems.push(format!(
+                "{scope}: {} holds {} direct slots",
+                element_label(place),
+                slots.len()
+            ));
+        } else if let Some(expected) = named {
+            let actual = slots[0].attr("data-error-slot").unwrap_or_default();
+            if actual != expected {
+                problems.push(format!(
+                    "{scope}: {} names the slot \"{expected}\" and holds \"{actual}\"",
+                    element_label(place)
+                ));
+            }
+        }
+    }
+
+    let place_selector = selector(place_css);
+    for slot in select_all(html, "[data-error-slot]") {
+        let parent = parent_element(slot);
+        let in_place = parent
+            .as_ref()
+            .is_some_and(|parent| place_selector.matches(parent));
+        let in_notice = allow_notice_report
+            && parent
+                .as_ref()
+                .is_some_and(|parent| parent.attr("id") == Some("notice"))
+            && slot.attr("data-report").is_some();
+        if !in_place && !in_notice {
+            let holder = parent.map_or_else(|| "nothing".to_string(), element_label);
+            let name = slot.attr("data-error-slot").unwrap_or_default();
+            problems.push(format!(
+                "{scope}: the slot \"{name}\" sits in {holder}, not in a form or report slot of the list"
+            ));
+        }
+    }
+
+    (examined, edit_actions)
+}
+
+async fn fetch_screen_parts(app: &axum::Router, last_message: u64) -> Vec<(String, String)> {
+    let mut rendered = Vec::new();
+    for part in screen_part_names() {
+        let uri = if part == "rewrite-panel" {
+            format!("/screen?parts={part}&rewrite_message={last_message}")
+        } else {
+            format!("/screen?parts={part}")
+        };
+        let body = fetch_body(app, &uri).await;
+        let mut templates = templates_of(&body);
+        assert_eq!(templates.len(), 1, "{part}: one template in {uri}");
+        rendered.push(templates.remove(0));
+    }
+    rendered
+}
+
+fn opener_requests_in(fragment: &Html) -> Vec<(bool, String, Option<String>)> {
+    select_all(fragment, r##"[hx-target="#edit-dialog-body"]"##)
+        .into_iter()
+        .map(|opener| {
+            let id = opener.attr("id").map(str::to_string);
+            if let Some(uri) = opener.attr("hx-get") {
+                (true, uri.to_string(), id)
+            } else if let Some(uri) = opener.attr("hx-post") {
+                (false, uri.to_string(), id)
+            } else {
+                panic!(
+                    "dialog opener {} carries neither hx-get nor hx-post",
+                    element_label(opener)
+                );
+            }
+        })
+        .collect()
+}
+
+// [docs/specs/screen.md] SCENARIO: 45.30
+#[tokio::test]
+async fn test_each_form_with_its_own_slot_or_report_slot_panel_renders_one_slot() {
+    let (app, last_message) = rich_screen_app().await;
+    let mut problems = Vec::new();
+    let mut examined = 0;
+    let mut edit_groups = 0;
+    let mut dialogs = 0;
+    let mut dialog_forms = 0;
+    let mut dialogs_that_lack_a_form = Vec::new();
+    let mut opened_get_uris = BTreeSet::new();
+
+    let shell = parse_document(&fetch_body(&app, "/").await);
+    for expected_place in ["#command-form", "#autoplay-form", "[data-report-slot]"] {
+        assert!(
+            !select_all(&shell, expected_place).is_empty(),
+            "GET / must render at least one {expected_place}"
+        );
+    }
+    examined += sweep_error_slots(
+        &shell,
+        "#command-form, #autoplay-form, [data-report-slot]",
+        true,
+        "GET /",
+        &mut problems,
+    )
+    .0;
+
+    for (part, part_html) in fetch_screen_parts(&app, last_message).await {
+        let fragment = parse_fragment(&part_html);
+        let (swept, groups) = sweep_error_slots(
+            &fragment,
+            ".edit-actions, [data-report-slot]",
+            false,
+            &format!("part {part}"),
+            &mut problems,
+        );
+        examined += swept;
+        edit_groups += groups;
+
+        for (is_get, uri, _id) in opener_requests_in(&fragment) {
+            let dialog_html = if is_get {
+                opened_get_uris.insert(uri.clone());
+                fetch_body(&app, &uri).await
+            } else {
+                let response = post_form(&app, &uri, "").await;
+                assert_eq!(response.status(), StatusCode::OK, "POST {uri}");
+                response_body(response).await
+            };
+            let dialog_doc = parse_fragment(&dialog_html);
+            let forms = select_all(&dialog_doc, "form").len();
+            examined += sweep_error_slots(
+                &dialog_doc,
+                "form, [data-report-slot]",
+                false,
+                &format!("dialog {uri}"),
+                &mut problems,
+            )
+            .0;
+            dialog_forms += forms;
+            dialogs += 1;
+            if forms == 0 && !opens_a_dialog_without_a_form(&uri) {
+                dialogs_that_lack_a_form.push(uri);
+            }
+        }
+    }
+
+    assert!(
+        dialogs_that_lack_a_form.is_empty(),
+        "each opener of a dialog with a form reaches a form that the sweep examines, but these did not: {dialogs_that_lack_a_form:?} ({dialog_forms} dialog forms in {dialogs} dialogs, {examined} places examined)"
+    );
+    assert!(
+        edit_groups > 0,
+        "the story-log part renders .edit-actions groups and the sweep examines them"
+    );
+
+    let router_dialog_gets = dialog_get_routes_of_router();
+    assert!(
+        !router_dialog_gets.is_empty(),
+        "router scan finds dialog GET routes"
+    );
+    let uncovered_routes: Vec<_> = router_dialog_gets
+        .iter()
+        .filter(|pattern| {
+            !opened_get_uris
+                .iter()
+                .any(|uri| route_matches_uri(pattern, uri))
+        })
+        .collect();
+    assert!(
+        uncovered_routes.is_empty(),
+        "every dialog GET route in the router is reached from a screen part opener; missed {uncovered_routes:?} (opened {opened_get_uris:?})"
+    );
+
+    problems.sort();
+    problems.dedup();
+    assert!(
+        problems.is_empty(),
+        "error-slot placement rules failed ({examined} places examined):\n{}",
+        problems.join("\n")
+    );
+}
+
+// [docs/specs/screen.md] SCENARIO: 45.31
+#[tokio::test]
+async fn test_each_control_that_opens_the_dialog_renders_a_unique_id() {
+    let (app, last_message) = rich_screen_app().await;
+    let mut seen: BTreeMap<String, String> = BTreeMap::new();
+    let mut counts_by_part: BTreeMap<String, usize> = BTreeMap::new();
+    let mut problems = Vec::new();
+
+    for (part, part_html) in fetch_screen_parts(&app, last_message).await {
+        let fragment = parse_fragment(&part_html);
+        let openers = opener_requests_in(&fragment);
+        counts_by_part.insert(part.clone(), openers.len());
+        for (_is_get, request, id) in openers {
+            let id = id.unwrap_or_default();
+            if id.is_empty() {
+                problems.push(format!("the opener `{request}` in part `{part}` has no id"));
+            } else if let Some(first_place) = seen.insert(id.clone(), format!("{part} ({request})"))
+            {
+                problems.push(format!(
+                    "the id `{id}` names two openers: `{first_place}` and `{part} ({request})`"
+                ));
+            }
+        }
+    }
+
+    for part in [
+        "settings",
+        "prompt-presets",
+        "worlds",
+        "games",
+        "llm-messages",
+    ] {
+        assert!(
+            counts_by_part.get(part).copied().unwrap_or(0) >= 2,
+            "part `{part}` renders multiple dialog openers so per-row id uniqueness is exercised: {counts_by_part:?}"
+        );
+    }
+    assert!(
+        problems.is_empty(),
+        "each dialog opener renders a unique id ({} openers examined):\n{}",
+        seen.len(),
+        problems.join("\n")
     );
 }

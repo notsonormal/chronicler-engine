@@ -14,6 +14,7 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
+use crate::support::html_structure::{element_text, parse_document, select_all};
 use crate::support::http_assertions::{
     assert_action_controls, defined_icons, pending_row_of, referenced_icons, story_memory_line_of,
     ActionControls, StopShown,
@@ -912,5 +913,43 @@ async fn test_while_a_draft_job_runs_send_renders_disabled_beside_stop() {
         after.send.contains("Send") && !after.send.contains("Generating"),
         "Send is labelled Send again: {}",
         after.send
+    );
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.27
+#[tokio::test]
+async fn test_the_shell_exposes_a_main_landmark_and_a_labelled_command_input() {
+    let app = TestAppBuilder::default_app();
+    let shell = fetch_body(&app, "/").await;
+    let doc = parse_document(&shell);
+
+    let skip_links = select_all(&doc, "a.skip-link");
+    assert_eq!(skip_links.len(), 1, "the shell renders one skip link");
+    assert_eq!(
+        skip_links[0].attr("href"),
+        Some("#main-content"),
+        "the skip link targets #main-content"
+    );
+    let mains = select_all(&doc, "main#main-content");
+    assert_eq!(
+        mains.len(),
+        1,
+        "the shell exposes a <main id=\"main-content\"> landmark"
+    );
+
+    let inputs = select_all(&doc, "input#command-input");
+    assert_eq!(inputs.len(), 1, "the shell renders #command-input");
+    let placeholder = inputs[0].attr("placeholder").unwrap_or_default().trim();
+    let labels = select_all(&doc, r#"label[for="command-input"]"#);
+    assert_eq!(
+        labels.len(),
+        1,
+        "the command input has one <label for=\"command-input\">"
+    );
+    let label_text = element_text(labels[0]);
+    assert_eq!(label_text, "Action");
+    assert_ne!(
+        label_text, placeholder,
+        "the command input label must differ from its placeholder"
     );
 }

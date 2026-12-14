@@ -387,44 +387,6 @@ async fn check_the_rewrite_control_opens_the_panel_in_the_place_of_the_picture_s
     assert_eq!(focused, "rewrite-request", "the request field has focus");
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.3
-async fn check_the_story_log_and_the_panel_split_the_width_in_half(
-    page: playwright_rs::Page,
-    _port: u16,
-) {
-    wait_for_story_log(&page).await;
-    open_the_panel(&page).await;
-
-    let (desktop, log_left, log_width, panel_right, panel_width, inner_left, inner_right) =
-                page.evaluate::<(), (bool, f64, f64, f64, f64, f64, f64)>(
-                    r#"() => {
-                        const container = document.querySelector('.main-container');
-                        const style = getComputedStyle(container);
-                        const box = container.getBoundingClientRect();
-                        const log = document.getElementById('story-log').getBoundingClientRect();
-                        const panel = document.getElementById('rewrite-panel').getBoundingClientRect();
-                        return [
-                            window.innerWidth > 768,
-                            log.left, log.width, panel.right, panel.width,
-                            box.left + container.clientLeft + parseFloat(style.paddingLeft),
-                            box.left + container.clientLeft + container.clientWidth - parseFloat(style.paddingRight),
-                        ];
-                    }"#,
-                    None,
-                )
-                .await
-                .unwrap();
-    assert!(desktop, "the window is a desktop window");
-    assert!(
-        (log_width - panel_width).abs() <= 2.0,
-        "each takes half: the story log is {log_width}px, the panel {panel_width}px"
-    );
-    assert!(
-        (log_left - inner_left).abs() <= 1.0 && (panel_right - inner_right).abs() <= 1.0,
-        "together they fill .main-container: {log_left}..{panel_right} in {inner_left}..{inner_right}"
-    );
-}
-
 // [docs/specs/browser_rewrite.md] SCENARIO: 48.4
 async fn check_the_close_control_brings_the_picture_sidebar_back_and_the_chat_stays(
     page: playwright_rs::Page,
@@ -1243,9 +1205,6 @@ pub(super) async fn run_panel_checks(runner: &mut FullStackRunner) {
         .await;
     runner
         .run(check_the_rewrite_control_opens_the_panel_in_the_place_of_the_picture_sidebar)
-        .await;
-    runner
-        .run(check_the_story_log_and_the_panel_split_the_width_in_half)
         .await;
     runner
         .run(check_the_close_control_brings_the_picture_sidebar_back_and_the_chat_stays)

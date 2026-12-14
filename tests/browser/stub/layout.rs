@@ -1,9 +1,13 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::state::generation_status::Step;
+use chronicler_engine::domain::model::settings::AppSettings;
+use chronicler_engine::domain::model::state::generation_status::{
+    GenerationFailure, GenerationFailureKind, Record, Step,
+};
+use chronicler_engine::error::EngineError;
 use playwright_rs::{EmulateMediaOptions, ForcedColors, Page, Viewport};
 
-use super::support::StubRunner;
+use super::support::{eval_string, measure_action_area, open_settings, StubRunner, NOTICE};
 use super::*;
 
 pub(super) async fn run_checks(runner: &mut StubRunner) {
@@ -130,6 +134,48 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_the_display_name_placeholder_takes_the_placeholder_colour,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_generation_error_is_drawn_in_the_error_colour_and_reads_without_details,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_longest_failure_sentence_of_each_kind_reads_in_full,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_open_dialog_is_centred_in_the_viewport,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_long_sentence_without_details_reads_in_full,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_budget_field_carries_the_visible_label_cycles,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_author_images_fill_the_column_under_the_height_limit,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_story_log_and_the_panel_split_the_width_in_half,
         )
         .await;
 }
@@ -1134,5 +1180,633 @@ async fn check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_ope
         report["shows"],
         serde_json::json!([]),
         "no form content shows below the action row: {report}"
+    );
+}
+
+#[derive(serde::Deserialize)]
+struct StatusState {
+    #[serde(rename = "textColour")]
+    text_colour: String,
+    #[serde(rename = "paletteError")]
+    palette_error: String,
+    fits: bool,
+}
+
+/// Measuring the clamp's own box misses the lines it cuts, so the height the
+/// sentence needs has to come off that same element — it keeps the width and font
+/// an offscreen copy would only approximate.
+const MEASURE_CLAMPED_TEXT: &str = r#"
+            const clampedText = (display) => {
+                const text = display.querySelector('.error-disclosure-text');
+                if (!text) return null;
+                const style = getComputedStyle(text);
+                const box = text.getBoundingClientRect();
+                const measured = {
+                    text: text.textContent.trim(),
+                    boxHeight: box.height,
+                    lineHeight: parseFloat(style.lineHeight),
+                    scrollWidth: text.scrollWidth,
+                    clientWidth: text.clientWidth,
+                    overhang: box.right - display.getBoundingClientRect().right,
+                };
+                text.setAttribute(
+                    'style',
+                    'display: block; overflow: visible; max-height: none; -webkit-line-clamp: none;',
+                );
+                measured.neededHeight = text.getBoundingClientRect().height;
+                text.removeAttribute('style');
+                return measured;
+            };
+"#;
+
+async fn read_status_state(page: &Page) -> StatusState {
+    let script = r#"() => {
+            const display = document.getElementById('status-display');
+            const text = display.querySelector('.error-disclosure-message, .status');
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--color-accent-red)';
+            document.body.appendChild(probe);
+            const paletteError = getComputedStyle(probe).color;
+            probe.remove();
+            __MEASURE_CLAMPED_TEXT__
+            const measured = clampedText(display);
+            let readable = false;
+            if (measured) {
+                readable =
+                    measured.overhang <= 1 &&
+                    measured.scrollWidth <= measured.clientWidth + 1 &&
+                    measured.neededHeight <= measured.boxHeight + 1;
+            }
+            return {
+                textColour: text ? getComputedStyle(text).color : '',
+                paletteError,
+                fits: readable,
+            };
+        }"#
+    .replace("__MEASURE_CLAMPED_TEXT__", MEASURE_CLAMPED_TEXT);
+    page.evaluate::<(), StatusState>(script.as_str(), None)
+        .await
+        .unwrap()
+}
+
+async fn check_generation_error_is_drawn_in_the_error_colour_and_reads_without_details(
+    page: Page,
+    stub: StubServer,
+) {
+    let status = stub.status_handle();
+    let ready = read_status_state(&page).await;
+    assert_ne!(
+        ready.text_colour, ready.palette_error,
+        "Ready is not drawn in the error colour"
+    );
+
+    status.set(StubStatus::Error(
+        GenerationFailureKind::PromptTooLong,
+        "narration failed".to_string(),
+    ));
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            let state = read_status_state(&page).await;
+            state.text_colour == state.palette_error
+        },)
+        .await,
+        "a generation error must be drawn in the palette's error colour"
+    );
+
+    let error = read_status_state(&page).await;
+    assert_ne!(
+        error.text_colour, ready.text_colour,
+        "the error must not be drawn in the Ready colour"
+    );
+    assert!(
+        error.fits,
+        "the longest clamped line must be drawn inside the status column, unclipped, without opening Details"
+    );
+
+    status.set(StubStatus::Idle);
+    load_screen_now(&page).await;
+    wait_for_status_ready(&page).await;
+    let recovered = read_status_state(&page).await;
+    assert_ne!(
+        recovered.text_colour, error.palette_error,
+        "Ready must not keep the error's colour"
+    );
+}
+
+#[derive(serde::Deserialize)]
+struct ClampedLine {
+    text: String,
+    #[serde(rename = "boxHeight")]
+    box_height: f64,
+    #[serde(rename = "neededHeight")]
+    needed_height: f64,
+    #[serde(rename = "lineHeight")]
+    line_height: f64,
+    #[serde(rename = "scrollWidth")]
+    scroll_width: f64,
+    #[serde(rename = "clientWidth")]
+    client_width: f64,
+    overhang: f64,
+}
+
+async fn read_clamped_line(page: &Page) -> ClampedLine {
+    let script = r#"() => {
+            const display = document.getElementById('status-display');
+            __MEASURE_CLAMPED_TEXT__
+            const measured = clampedText(display);
+            if (!measured) {
+                return {
+                    text: '',
+                    boxHeight: 0,
+                    neededHeight: 0,
+                    lineHeight: 0,
+                    scrollWidth: 0,
+                    clientWidth: 0,
+                    overhang: 0,
+                };
+            }
+            return {
+                text: measured.text,
+                boxHeight: measured.boxHeight,
+                neededHeight: measured.neededHeight,
+                lineHeight: measured.lineHeight,
+                scrollWidth: measured.scrollWidth,
+                clientWidth: measured.clientWidth,
+                overhang: measured.overhang,
+            };
+        }"#
+    .replace("__MEASURE_CLAMPED_TEXT__", MEASURE_CLAMPED_TEXT);
+    page.evaluate::<(), ClampedLine>(script.as_str(), None)
+        .await
+        .unwrap()
+}
+
+async fn wait_for_viewport_width(page: &Page, width: u32) {
+    assert!(
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            (read_viewport_width(page).await - f64::from(width)).abs() < 1.0
+        },)
+        .await,
+        "the viewport should reflow to {width}px before the check measures"
+    );
+}
+
+async fn read_viewport_width(page: &Page) -> f64 {
+    page.evaluate::<(), f64>("() => window.innerWidth", None)
+        .await
+        .unwrap_or_default()
+}
+
+fn shipped_missing_api_key_payloads() -> Vec<String> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/data/settings.json");
+    let settings: AppSettings =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut payloads = Vec::new();
+    for conn in &settings.connections {
+        let Some(env_var) = conn.provider.api_key_env_var() else {
+            continue;
+        };
+        let label = if conn.name.trim().is_empty() {
+            &conn.id
+        } else {
+            &conn.name
+        };
+        let env_var_at_default =
+            (conn.resolve_base_url() == conn.provider.default_base_url()).then_some(env_var);
+        let failure = GenerationFailure::from_engine_error(&EngineError::MissingApiKey {
+            connection: label.to_string(),
+            env_var: env_var_at_default.map(str::to_string),
+            detail: String::new(),
+        });
+        if !payloads.contains(&failure.named) {
+            payloads.push(failure.named);
+        }
+    }
+    assert!(
+        !payloads.is_empty(),
+        "data/settings.json should ship at least one key-requiring connection"
+    );
+    payloads
+}
+
+async fn check_the_longest_failure_sentence_of_each_kind_reads_in_full(
+    page: Page,
+    stub: StubServer,
+) {
+    let status = stub.status_handle();
+    let missing_api_key_payloads = shipped_missing_api_key_payloads();
+    let cases: Vec<(GenerationFailureKind, String)> = GenerationFailureKind::ALL
+        .iter()
+        .map(|&kind| {
+            let candidates = match kind {
+                GenerationFailureKind::MissingData => Record::ALL
+                    .iter()
+                    .map(|record| record.name().to_string())
+                    .collect(),
+                GenerationFailureKind::MissingApiKey => missing_api_key_payloads.clone(),
+                _ => vec![format!("stub raw failure for {kind:?}")],
+            };
+            let longest = candidates
+                .into_iter()
+                .max_by_key(|raw| kind.line(raw).chars().count())
+                .expect("each kind has at least one sentence");
+            (kind, longest)
+        })
+        .collect();
+    for (width, height) in [(1280u32, 800u32), (1024, 700)] {
+        page.set_viewport_size(Viewport { width, height })
+            .await
+            .unwrap();
+        wait_for_viewport_width(&page, width).await;
+
+        let (baseline_input, baseline_area) = measure_action_area(&page).await;
+        for (kind, raw) in &cases {
+            let sentence = kind.line(raw);
+            status.set(StubStatus::Error(*kind, raw.clone()));
+            load_screen_now(&page).await;
+            assert!(
+                wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+                    read_clamped_line(&page).await.text == sentence
+                },)
+                .await,
+                "the {kind:?} line should reach the status display at {width}px"
+            );
+
+            let line = read_clamped_line(&page).await;
+            assert_eq!(
+                line.text, sentence,
+                "the status display must draw the {kind:?} sentence at {width}px"
+            );
+            assert!(
+                line.needed_height <= line.box_height + 1.0,
+                "the {kind:?} sentence is clipped at {width}px: it needs {}px in {}px",
+                line.needed_height,
+                line.box_height
+            );
+            assert!(
+                line.box_height <= 2.0 * line.line_height + 1.0,
+                "the {kind:?} sentence must be drawn inside the clamp's two lines at {width}px: \
+                 {}px against {}px a line",
+                line.box_height,
+                line.line_height
+            );
+            assert!(
+                line.scroll_width <= line.client_width + 1.0,
+                "the {kind:?} sentence overflows its column at {width}px: {}px in {}px",
+                line.scroll_width,
+                line.client_width
+            );
+            assert!(
+                line.overhang <= 1.0,
+                "the {kind:?} sentence is drawn {}px past the status column at {width}px",
+                line.overhang
+            );
+
+            let (input_after, area_after) = measure_action_area(&page).await;
+            assert_eq!(
+                input_after, baseline_input,
+                "the command input must not resize for the {kind:?} sentence at {width}px"
+            );
+            assert_eq!(
+                area_after, baseline_area,
+                "the action area must not resize for the {kind:?} sentence at {width}px"
+            );
+        }
+    }
+}
+
+async fn check_the_open_dialog_is_centred_in_the_viewport(page: Page, _stub: StubServer) {
+    open_settings(&page).await;
+    click_and_settle(&page, ".connection-add button", "#edit-dialog-body").await;
+
+    let (left_gap, right_gap, top_gap, bottom_gap): (f64, f64, f64, f64) = page
+        .evaluate::<(), (f64, f64, f64, f64)>(
+            r#"() => {
+                const rect = document.getElementById('edit-dialog').getBoundingClientRect();
+                return [rect.left, window.innerWidth - rect.right, rect.top, window.innerHeight - rect.bottom];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        (left_gap - right_gap).abs() <= 1.0,
+        "the dialog is horizontally centred: left gap {left_gap}, right gap {right_gap}"
+    );
+    assert!(
+        (top_gap - bottom_gap).abs() <= 1.0 && top_gap > 0.0,
+        "the dialog is vertically centred, off the top edge: top gap {top_gap}, bottom gap {bottom_gap}"
+    );
+}
+
+const LONG_SENTENCE: &str = "The World \"Typed Name\" was not created: Invalid scenarios JSON: invalid type: map, expected a sequence at line 1 column 0, so the Scenarios field holds text that no World can read and the player must see all of this sentence to fix it.";
+
+async fn sentence_reads_in_full(page: &Page, place: &str) -> String {
+    eval_string(
+        page,
+        &format!(
+            r#"() => {{
+                const message = document.querySelector('{place} .error-disclosure-message');
+                const text = document.querySelector('{place} .error-disclosure-text');
+                if (!message || !text) return 'no report in {place}';
+                const style = getComputedStyle(message);
+                const lineHeight = parseFloat(getComputedStyle(text).lineHeight) || 16;
+                const cut = message.scrollWidth > message.clientWidth
+                    || text.scrollWidth > text.clientWidth
+                    || message.scrollHeight > message.clientHeight + 1;
+                if (cut) return 'cut: scrollWidth ' + message.scrollWidth + ' clientWidth ' + message.clientWidth;
+                if (style.textOverflow === 'ellipsis') return 'ellipsis';
+                if (text.getBoundingClientRect().height < lineHeight * 1.5) return 'one line: ' + text.getBoundingClientRect().height;
+                return 'ok';
+            }}"#
+        ),
+    )
+    .await
+}
+
+async fn check_a_long_sentence_without_details_reads_in_full(page: Page, _stub: StubServer) {
+    open_settings(&page).await;
+    click_and_settle(&page, ".connection-add button", "#edit-dialog-body").await;
+    wait_until_visible(
+        &page,
+        "#edit-dialog .connection-form",
+        Duration::from_secs(5),
+    )
+    .await;
+
+    eval_string(
+        &page,
+        &format!(
+            r#"() => {{
+                const slot = document.querySelector('#edit-dialog .connection-form [data-error-slot="connection-form"]');
+                renderInlineError(slot, {LONG_SENTENCE:?}, '');
+                showNotice({LONG_SENTENCE:?}, '', 'request');
+                return '';
+            }}"#
+        ),
+    )
+    .await;
+
+    for width in [1280, 1024] {
+        page.set_viewport_size(Viewport { width, height: 800 })
+            .await
+            .unwrap();
+        for place in [
+            r#"#edit-dialog .connection-form [data-error-slot="connection-form"]"#,
+            NOTICE,
+        ] {
+            let outcome =
+                wait_for_condition_async(Duration::from_secs(2), POLL_INTERVAL, || async {
+                    sentence_reads_in_full(&page, place).await == "ok"
+                })
+                .await;
+            assert!(
+                outcome,
+                "at {width} px the sentence in {place} reads in full, got {}",
+                sentence_reads_in_full(&page, place).await
+            );
+        }
+    }
+}
+
+async fn check_the_budget_field_carries_the_visible_label_cycles(page: Page, _stub: StubServer) {
+    page.set_viewport_size(Viewport {
+        width: 1280,
+        height: 800,
+    })
+    .await
+    .unwrap();
+    wait_for_screen_current(&page).await;
+    let controls_ready =
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            page.evaluate::<(), bool>(
+                "() => !!document.getElementById('submit-btn') && !!document.getElementById('autoplay-btn')",
+                None,
+            )
+            .await
+            .unwrap_or(false)
+        })
+        .await;
+    assert!(controls_ready, "the screen shows Send and Autoplay");
+
+    let report: serde_json::Value = page
+        .evaluate::<(), serde_json::Value>(
+            r#"() => {
+                const area = document.getElementById('action-area');
+                const label = document.querySelector('label[for="autoplay-cycles"]');
+                const field = document.getElementById('autoplay-cycles');
+                const send = document.getElementById('submit-btn');
+                const autoplay = document.getElementById('autoplay-btn');
+                const labelBox = label.getBoundingClientRect();
+                const fieldBox = field.getBoundingClientRect();
+                const sendBox = send.getBoundingClientRect();
+                const autoplayBox = autoplay.getBoundingClientRect();
+                const token = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+                return {
+                    viewport: [window.innerWidth, window.innerHeight],
+                    text: label.textContent.trim(),
+                    clip: getComputedStyle(label).clip,
+                    drawn: labelBox.width > 1 && labelBox.height > 1,
+                    labelVisible: label.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+                    sendVisible: send.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+                    autoplayVisible: autoplay.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+                    leftOfField: labelBox.right <= fieldBox.left,
+                    sendWidth: sendBox.width,
+                    sendToken: token('--action-button-width'),
+                    sendRight: sendBox.right,
+                    autoplayWidth: autoplayBox.width,
+                    autoplayToken: token('--autoplay-button-width'),
+                    autoplayRight: autoplayBox.right,
+                    overflow: area.scrollWidth - area.clientWidth,
+                };
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        report["viewport"],
+        serde_json::json!([1280, 800]),
+        "the check measures the desktop viewport"
+    );
+    assert_eq!(report["text"], serde_json::json!("Cycles"));
+    assert_eq!(
+        report["drawn"],
+        serde_json::json!(true),
+        "the label is text that a sighted player reads, not one for screen readers alone: {report}"
+    );
+    assert_eq!(
+        report["labelVisible"],
+        serde_json::json!(true),
+        "the label is visible, at a size a sighted player can read: {report}"
+    );
+    assert_eq!(
+        report["sendVisible"],
+        serde_json::json!(true),
+        "#submit-btn is visible: {report}"
+    );
+    assert_eq!(
+        report["autoplayVisible"],
+        serde_json::json!(true),
+        "#autoplay-btn is visible: {report}"
+    );
+    assert_eq!(
+        report["clip"],
+        serde_json::json!("auto"),
+        "a clipped label shows no word of the budget beside Autoplay: {report}"
+    );
+    assert_eq!(
+        report["leftOfField"],
+        serde_json::json!(true),
+        "the label sits before the field that it names: {report}"
+    );
+    assert_eq!(
+        report["sendWidth"].as_f64(),
+        report["sendToken"].as_f64(),
+        "Send keeps the width of its part, so the label takes nothing from it: {report}"
+    );
+    assert_eq!(
+        report["autoplayWidth"].as_f64(),
+        report["autoplayToken"].as_f64(),
+        "Autoplay keeps the width of its part, so the label takes nothing from it: {report}"
+    );
+    assert_eq!(
+        report["overflow"].as_f64(),
+        Some(0.0),
+        "the label pushes no control of the action area out of the row: {report}"
+    );
+}
+
+const AUTHOR_IMAGES_PROBE: &str = r#"(() => {
+    const block = document.querySelector('#story-log .world-description');
+    const blockText = block && block.querySelector('.world-description-text');
+    const blockImage = blockText && blockText.querySelector('img');
+    const text = document.querySelector('#entry-1 .text');
+    const image = text && text.querySelector('img');
+    const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const ready = !!(blockImage && blockImage.complete && blockImage.naturalWidth
+        && image && image.complete && image.naturalWidth);
+    if (!ready) return { ready: false, block_open: false, block_width_gap: -1,
+        width_gap: -1, height: 0, limit: 0, shape_kept: false };
+    const box = image.getBoundingClientRect();
+    const ratio = image.naturalWidth / image.naturalHeight;
+    return {
+        ready,
+        block_open: block.open,
+        block_width_gap: Math.abs(blockText.clientWidth - blockImage.getBoundingClientRect().width),
+        width_gap: Math.abs(text.getBoundingClientRect().width - box.width),
+        height: box.height,
+        limit: 28 * rootFont,
+        shape_kept: ['contain', 'scale-down'].includes(getComputedStyle(image).objectFit)
+            || Math.abs(box.width / box.height - ratio) < 0.01,
+    };
+})()"#;
+
+#[derive(serde::Deserialize)]
+struct AuthorImages {
+    ready: bool,
+    block_open: bool,
+    block_width_gap: f64,
+    width_gap: f64,
+    height: f64,
+    limit: f64,
+    shape_kept: bool,
+}
+
+async fn read_author_images(page: &Page) -> AuthorImages {
+    page.evaluate::<(), AuthorImages>(AUTHOR_IMAGES_PROBE, None)
+        .await
+        .unwrap()
+}
+
+async fn check_author_images_fill_the_column_under_the_height_limit(page: Page, stub: StubServer) {
+    stub.story_log_handle().set_author_images(true);
+    load_screen_now(&page).await;
+    let loaded = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
+        read_author_images(&page).await.ready
+    })
+    .await;
+    assert!(loaded, "the load must show both images");
+
+    let images = read_author_images(&page).await;
+    assert!(images.block_open, "the World description block is open");
+    assert!(
+        images.block_width_gap <= 1.0,
+        "the description image is as wide as its text, gap {} px",
+        images.block_width_gap
+    );
+    assert!(
+        images.width_gap <= 1.0,
+        "the opening image is as wide as its text, gap {} px",
+        images.width_gap
+    );
+    assert!(
+        images.height <= images.limit + 0.5,
+        "the opening image stays under the height limit: {} px over {} px",
+        images.height,
+        images.limit
+    );
+    assert!(
+        images.shape_kept,
+        "the opening image keeps the shape of the picture"
+    );
+}
+
+async fn check_the_story_log_and_the_panel_split_the_width_in_half(page: Page, _stub: StubServer) {
+    page.set_viewport_size(Viewport {
+        width: 1280,
+        height: 800,
+    })
+    .await
+    .unwrap();
+    wait_for_viewport_width(&page, 1280).await;
+    wait_for_screen_current(&page).await;
+
+    let (desktop, log_left, log_width, panel_right, panel_width, inner_left, inner_right) = page
+        .evaluate::<(), (bool, f64, f64, f64, f64, f64, f64)>(
+            r#"() => {
+                const container = document.querySelector('.main-container');
+                const panel = document.getElementById('rewrite-panel');
+                const part = panel.querySelector('[data-part="rewrite-panel"]');
+                panel.hidden = false;
+                part.hidden = false;
+                part.innerHTML =
+                    '<div class="rewrite-body"><div class="rewrite-current">' +
+                    'A long narration sentence that exceeds a single line width and tests the panel column width without widening past half of the container. ' +
+                    'AWideUnbrokenIdentifierOrCodeTokenLongEnoughToPushAnUnconstrainedFlexColumnPastHalfOfTheContainerWidth' +
+                    '</div><ol class="rewrite-chat"><li class="rewrite-turn">' +
+                    '<div class="rewrite-request">Make it longer and keep the rhythm steady across every paragraph in the scene.</div>' +
+                    '<div class="rewrite-draft"><div class="rewrite-draft-text">' +
+                    'The rain rattled against the leaded panes while the lantern swung above the threshold, casting long amber shadows across the flagstones.' +
+                    '</div></div></li></ol></div>';
+                void panel.offsetWidth;
+                const style = getComputedStyle(container);
+                const box = container.getBoundingClientRect();
+                const log = document.getElementById('story-log').getBoundingClientRect();
+                const panelBox = panel.getBoundingClientRect();
+                part.replaceChildren();
+                part.hidden = true;
+                panel.hidden = true;
+                return [
+                    window.innerWidth > 768,
+                    log.left, log.width, panelBox.right, panelBox.width,
+                    box.left + container.clientLeft + parseFloat(style.paddingLeft),
+                    box.left + container.clientLeft + container.clientWidth - parseFloat(style.paddingRight),
+                ];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(desktop, "the window is a desktop window");
+    assert!(
+        (log_width - panel_width).abs() <= 2.0,
+        "each takes half: the story log is {log_width}px, the panel {panel_width}px"
+    );
+    assert!(
+        (log_left - inner_left).abs() <= 1.0 && (panel_right - inner_right).abs() <= 1.0,
+        "together they fill .main-container: {log_left}..{panel_right} in {inner_left}..{inner_right}"
     );
 }
