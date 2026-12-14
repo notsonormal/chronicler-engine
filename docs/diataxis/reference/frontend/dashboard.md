@@ -59,13 +59,13 @@ The screen table below lists the parts of the Game tab. The action area holds th
 
 The action area is in one of five states: **Idle**, **Checking**, **Generating**, **Autoplay**, and **Preview**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and writes nothing into it.
 
-The send control holds Send, and Stop while a single Job runs (including a Draft Job). During a single Job the Action input stays usable, and the story-changing controls of the story log are disabled.
+The send control holds Send, and Stop while a single Job runs (including a Draft Job). During a single Job the Action input stays usable, while the story-changing controls of the story log and the options dock are disabled.
 
 The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state, and Stop shows in place of the Action input, Send and the Autoplay form.
 
 While an Autoplay run holds the Game, the Game is view-only. The controls that change the story and the Game's settings are disabled, and the Games list marks the Game. Reading, scrolling and the Game switch stay open.
 
-While a running Job has not saved its typed Action, that Input shows as a `.log-entry.input` element at the end of the story log. It carries `data-pending="input"`, a disabled Edit control, and no `data-id`. The server renders it from the busy state, and the saved Messages replace it whole.
+While a running Job has not saved its typed Action, that Input shows at the end of the story log as a pending Input row. The server renders it from the busy state, and the saved Messages replace it whole.
 
 The Rewrite panel `#rewrite-panel` takes the place of the visual sidebar. The shell holds the panel frame: the close control, the refusal slot `.rewrite-refusal` and the request form. The `rewrite-panel` part renders the current text and the Rewrite chat while the panel is open.
 

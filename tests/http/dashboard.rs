@@ -724,7 +724,8 @@ async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pen
         !log.contains("data-pending"),
         "no pending row anywhere: {log}"
     );
-    let texts: Vec<String> = story_of(&state)
+    let saved_messages = story_of(&state);
+    let texts: Vec<String> = saved_messages
         .iter()
         .rev()
         .take(2)
@@ -735,13 +736,23 @@ async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pen
         vec!["You look around.".to_string(), "look".to_string()],
         "the story ends with the Input and its Narration"
     );
+    let saved_input = saved_messages
+        .iter()
+        .rev()
+        .nth(1)
+        .expect("saved Input message");
+    assert_eq!(
+        saved_input.timestamp.format("%H:%M").to_string(),
+        pending.timestamp,
+        "the saved Input keeps the timestamp shown while pending"
+    );
     analysis.release();
     assert!(wait_settled(&state, 2000).await, "the Job settles");
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 39.20
 #[tokio::test]
-async fn test_a_stopped_impersonate_job_drops_its_pending_row() {
+async fn test_an_impersonate_job_renders_no_pending_row() {
     let model = Arc::new(ScriptedModel::new().narration("I look around."));
     let narrator = model.hold(Role::Narrator);
     let (app, state) = TestAppBuilder::default_test()
@@ -769,7 +780,11 @@ async fn test_a_stopped_impersonate_job_drops_its_pending_row() {
     assert_eq!(response_body(stop).await, "reset", "the stop answers reset");
     narrator.release();
     assert!(wait_for_jobs(&state, 2000).await, "the stopped Job ends");
+}
 
+// [docs/specs/dashboard.md] SCENARIO: 39.20
+#[tokio::test]
+async fn test_a_stopped_action_job_drops_its_pending_input_row() {
     let model = Arc::new(ScriptedModel::new().narration("You look around."));
     let narrator = model.hold(Role::Narrator);
     let (app, state) = TestAppBuilder::default_test()

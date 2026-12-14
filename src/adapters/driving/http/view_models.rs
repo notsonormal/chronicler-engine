@@ -2,8 +2,6 @@
 
 use std::fmt;
 
-use chrono::Utc;
-
 use crate::domain::model::dock::OptionsFailure;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::llm_message::LlmMessage;
@@ -187,12 +185,11 @@ pub struct PendingInputView {
 }
 
 impl PendingInputView {
-    pub fn of(row: &PendingRow) -> Option<Self> {
-        let text = row.text.as_deref()?;
-        Some(Self {
-            timestamp: Utc::now().format("%H:%M").to_string(),
-            text: SafeHtml::new(markdown_to_html(text, ImagesShown::None)),
-        })
+    pub fn of(row: &PendingRow) -> Self {
+        Self {
+            timestamp: row.timestamp.format("%H:%M").to_string(),
+            text: SafeHtml::new(markdown_to_html(&row.text, ImagesShown::None)),
+        }
     }
 }
 

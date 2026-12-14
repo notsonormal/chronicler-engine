@@ -10,6 +10,7 @@ use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
 use crate::domain::model::agent::Kind;
+pub use crate::domain::model::generation::PendingRow;
 use crate::domain::model::generation::{
     DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PendingInput, PlanError, Place,
     StoryEnd,
@@ -258,12 +259,6 @@ impl TxOpener {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct PendingRow {
-    pub kind: Kind,
-    pub text: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct JobProgress {
     pub step: Step,
     pub pending: Option<PendingRow>,
@@ -272,12 +267,7 @@ pub struct JobProgress {
 impl JobProgress {
     fn of_plan(plan: &JobPlan) -> Self {
         let pending = match plan {
-            JobPlan::Story(story) if story.draft.is_none() => {
-                story.first.as_ref().map(|order| PendingRow {
-                    kind: order.kind(),
-                    text: story.input.clone(),
-                })
-            }
+            JobPlan::Story(story) if story.draft.is_none() => story.input.clone(),
             JobPlan::Story(_) | JobPlan::Draft(_) => None,
         };
         Self {
@@ -362,7 +352,7 @@ pub enum Decision {
 
 pub enum AutoplayAccept {
     /// The Job runs, and the holder keeps this progress.
-    Accepted(AcceptedJob, AutoplayProgress),
+    Accepted(Box<AcceptedJob>, AutoplayProgress),
     /// The loop decided to finish: the holder is gone.
     Finished(AutoplayProgress),
     /// The holder of the Game is gone or holds another run's id: a stop, a reset or
@@ -493,7 +483,7 @@ impl GameWriter {
                 job: Some(JobEntry::of_plan(job_id, &plan)),
             },
         );
-        AutoplayAccept::Accepted(self.accepted(game, job_id, plan), progress)
+        AutoplayAccept::Accepted(Box::new(self.accepted(game, job_id, plan)), progress)
     }
 
     /// The caller inserts the entry only after this returns, so a refused accept leaves
@@ -1057,14 +1047,15 @@ impl JobWriter {
         })
     }
 
-    pub fn start_generation(&self, kind: Kind, input: Option<&str>) -> Result<(), JobFailure> {
+    pub fn start_generation(
+        &self,
+        kind: Kind,
+        input: Option<&PendingRow>,
+    ) -> Result<(), JobFailure> {
         self.hold(|entry, _opener| {
             entry.progress = JobProgress {
                 step: kind.step(),
-                pending: Some(PendingRow {
-                    kind,
-                    text: input.map(str::to_string),
-                }),
+                pending: input.cloned(),
             };
             Ok(())
         })

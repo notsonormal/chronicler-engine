@@ -46,9 +46,7 @@ impl NarrationLogTemplate {
             entries: views,
             is_busy: busy.is_some(),
             writes_story_memory: busy.is_some_and(Busy::writes_story_memory),
-            pending_input: busy
-                .and_then(Busy::pending_row)
-                .and_then(PendingInputView::of),
+            pending_input: busy.and_then(Busy::pending_row).map(PendingInputView::of),
         }
     }
 }

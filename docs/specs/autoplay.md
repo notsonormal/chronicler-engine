@@ -266,12 +266,12 @@ While any Job or Autoplay run holds the Game, the story log and the options dock
 Given a Game whose last Message is a Narration with two Swipes, the second one active
 And an offered set of options in the dock
 When the client GET /screen?parts=story-log and GET /screen?parts=options-dock
-Then no Edit, Delete, Previous swipe or Retry control carries the `disabled` attribute
+Then no Edit, Delete, Previous swipe, Retry or Rewrite control carries the `disabled` attribute
 And no option button carries the `disabled` attribute
 
 Given a run that holds the Game before its first Job
 When the client GET /screen?parts=story-log and GET /screen?parts=options-dock
-Then every Edit, Delete, Previous swipe and Retry control carries the `disabled` attribute
+Then every Edit, Delete, Previous swipe, Retry and Rewrite control carries the `disabled` attribute
 And every option button carries the `disabled` attribute
 And the entries and their text are as before
 
@@ -281,7 +281,7 @@ Then none of those controls carries the `disabled` attribute
 
 Given a plain Job at its narrator call
 When the client GET /screen?parts=story-log
-Then every Edit, Delete, Previous swipe and Retry control carries the `disabled` attribute
+Then every Edit, Delete, Previous swipe, Retry and Rewrite control carries the `disabled` attribute
 ```
 
 #### Scenario 41.19: The Games fragment marks a Game that a run holds

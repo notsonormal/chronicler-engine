@@ -6,7 +6,7 @@ use crate::application::prompting::token_budget::{
 };
 use crate::application::prompting::{CharacterContext, PromptAssembler};
 use crate::domain::model::game::GameId;
-use crate::domain::model::generation::{Generation, PendingInput};
+use crate::domain::model::generation::{Generation, PendingInput, PendingRow};
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::prompt_preset::PromptPreset;
@@ -205,7 +205,10 @@ fn test_a_pending_typed_input_gives_the_prompt_of_the_same_input_saved() {
         timestamp: chrono::Utc::now() - chrono::Duration::hours(1),
         ..default_story_row(MessageType::Input)
     });
-    let pending_input = PendingInput::new(TYPED_INPUT, &TestSwipeState::in_room("room_1"));
+    let pending_input = PendingInput::new(
+        &PendingRow::new(TYPED_INPUT),
+        &TestSwipeState::in_room("room_1"),
+    );
     let mut pending = fixture.scene.history.clone();
     pending.push(pending_input.story_row(2));
 

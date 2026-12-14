@@ -63,6 +63,7 @@ pub fn assert_story_log_ends_with_message(story_log: &str, message_id: u64, msg:
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingInputHtml {
+    pub timestamp: String,
     pub text: String,
     pub edit_disabled: bool,
 }
@@ -89,6 +90,11 @@ pub fn pending_row_of(story_log: &str) -> Option<PendingInputHtml> {
         let log_type = chunk.split('"').next()?.trim();
         assert_eq!(log_type, "input", "a pending Input uses .input: {opening}");
         let body = &entry[tag_end + 1..];
+        let timestamp = body
+            .split(r#"<span class="timestamp">"#)
+            .nth(1)
+            .and_then(|rest| rest.split("</span>").next())
+            .map(|raw| visible_text(raw).trim().to_string())?;
         let edit_disabled = button_tags_with_class(body, "edit-btn")
             .first()
             .is_some_and(|tag| tag.contains(" disabled"));
@@ -98,6 +104,7 @@ pub fn pending_row_of(story_log: &str) -> Option<PendingInputHtml> {
             .and_then(|rest| rest.split("</span>").next())
             .map(|raw| visible_text(raw).trim().to_string())?;
         return Some(PendingInputHtml {
+            timestamp,
             text,
             edit_disabled,
         });
@@ -365,7 +372,7 @@ pub fn button_tags_with_class(html: &str, class: &str) -> Vec<String> {
         .collect()
 }
 
-/// The Edit, Delete, Previous swipe and Retry buttons of a story log, by kind.
+/// The Edit, Delete, Previous swipe, Retry and Rewrite buttons of a story log, by kind.
 pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let swipe_buttons = |label: &str| -> Vec<String> {
         button_tags_with_class(story_log, "swipe-btn")
@@ -378,6 +385,7 @@ pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String
         ("Delete", button_tags_with_class(story_log, "delete-btn")),
         ("Previous swipe", swipe_buttons("Previous swipe")),
         ("Retry", swipe_buttons("Retry")),
+        ("Rewrite", button_tags_with_class(story_log, "rewrite-btn")),
     ]
 }
 
