@@ -201,3 +201,4 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [175 — `test-pattern` with no matching test fails without saying why](./issues/175-test-pattern-hides-why-no-test-ran.md)
 - [176 — `validate_feature_spec.py` does not check the highest-`N` scenario numbering rule](./issues/176-spec-numbering-highest-n-rule-unchecked.md)
 - [177 — `chronicler-comment-fixer` Verify step omits `verify_coverage.py` for `coverage.toml` functions](./issues/177-comment-fixer-verify-omits-verify-coverage.md)
+- [178 — No guardrail stops tier-1 HTTP tests from reading `Storage` directly](./issues/178-tier-1-http-tests-read-storage-directly-unchecked.md)
