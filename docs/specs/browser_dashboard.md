@@ -876,7 +876,7 @@ Given an idle Game
 When the player sends "look at the door"
 And the Job fails before its text save, so the story log gains no entry
 Then the Action input holds "look at the door"
-And the story log holds no #pending-row
+And the story log holds no pending .log-entry[data-pending]
 ```
 
 #### Scenario 16.88: Text typed during the Job stays after a failed Job
@@ -888,14 +888,14 @@ When the Job fails before its text save
 Then the Action input still holds "open the door"
 ```
 
-#### Scenario 16.89: The pending row shows the Action, and the saved Messages replace it
+#### Scenario 16.89: The pending Input row shows the Action, and the saved Messages replace it
 
 ```gherkin
 Given an idle Game
 When the player sends "look at the door"
-Then the last row of #story-log is #pending-row, with data-kind "narration", which shows "look at the door"
+Then #story-log ends with a pending .log-entry.input showing "look at the door"
 When the Job saves its text and ends
-Then the story log holds no #pending-row and shows the saved Message
+Then the story log holds no .log-entry[data-pending] and shows the saved Message
 And the Action input stays empty
 ```
 
@@ -907,7 +907,7 @@ Then #stop-btn shows inside #send-control, beside Send
 And the Action input is visible and enabled, and the action area is in the state "generating"
 When the player presses Stop
 Then the status display answers Ready with no failure line
-And the story log holds no #pending-row
+And the story log holds no .log-entry[data-pending]
 And the Action input holds "look at the door"
 And the page shows no #stop-btn
 ```
@@ -916,7 +916,7 @@ And the page shows no #stop-btn
 
 ```gherkin
 Given the player sent "/impersonate"
-Then #pending-row shows with data-kind "impersonate" and no Action text
+Then the Job shows Stop beside Send and #story-log holds no .log-entry[data-pending]
 When the Job fails before its text save
 Then the Action input holds "/impersonate"
 ```
@@ -954,7 +954,7 @@ A screen load can show the stopped Game idle before the answer of its Stop comes
 ```gherkin
 Given the player sent "look at the door" and its Job runs
 When the player presses Stop, and its answer is held
-And a screen load shows the Game idle with no failure line and no #pending-row
+And a screen load shows the Game idle with no failure line and no .log-entry[data-pending]
 And the answer of the Stop comes back
 Then the Action input holds "look at the door"
 ```

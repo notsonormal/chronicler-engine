@@ -96,7 +96,7 @@ From 2026-12-14 the reader is `judge-sonnet` (`anthropic/claude-sonnet-5-5`, thi
 - **Chunk a reading to about 10 to 15 stories per subagent call (2026-12-13).** 43 long stories in one session took 78 turns and 6.79 M cache-read tokens, and 2 of its cases picked up a quote from a sibling story's branch. The same rule applies to the blind reading that tickets 10 and 11 need.
 - **It does not go through `scripts/eval/loop.py`.** `scripts/eval/provider.py` speaks only OpenCode Go and needs `usage.opencode.list_cost`, so a `judge-sonnet` reading is a pi subagent run, and its report says so.
 
-Source: [Harness calibration, 2026-12](../../../wiki/harness-calibration-2026-12.md).
+Source: [Harness calibration, 2026-12](../../../wiki/reports/harness-calibration-2026-12.md).
 
 ## Why the cheap judges and Opus disagree
 

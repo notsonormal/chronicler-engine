@@ -85,7 +85,7 @@ REFUSED = "refused"
 NO_ANSWER = "no_answer"
 NOT_APPLICABLE = "not_applicable"
 BASE_VERSION = BASE.name
-CHECKER_KINDS = frozenset({"narration", "impersonate"})
+CHECKER_KINDS = frozenset({"narration", "impersonate", "options"})
 SCOPES = frozenset({"answer", "story"})
 VERDICT_KEYS = ("fault", "score", "probability", "detail", "invalid")
 MEASURED_KEYS = ("fault", "score", "probability")
@@ -229,7 +229,12 @@ class KindScoring:
 
 QUANTIFIER_SCORING = KindScoring(quantifier_verdicts, quantifier_refusal, counts_words=False)
 STORY_SCORING = KindScoring(None, lambda case, text: no_answer_problem(text), counts_words=True)
-SCORING_OF_KIND = {"quantifier": QUANTIFIER_SCORING, "narration": STORY_SCORING, "impersonate": STORY_SCORING}
+SCORING_OF_KIND = {
+    "quantifier": QUANTIFIER_SCORING,
+    "narration": STORY_SCORING,
+    "impersonate": STORY_SCORING,
+    "options": STORY_SCORING,
+}
 
 
 def scoring_of(case):
@@ -249,6 +254,8 @@ def item_of(case, answers, case_id=None, story=False, request=None):
         **{key: case["item"][key] for key in ("narrator_mode", "perspective", "tense", "persona", "input")},
         "previous": [dict(message) for message in case["item"]["previous"]],
     }
+    if "option_count" in case["item"]:
+        item["option_count"] = case["item"]["option_count"]
     if story:
         item["answers"] = answers
     else:

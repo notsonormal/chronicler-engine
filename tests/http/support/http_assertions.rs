@@ -56,24 +56,54 @@ pub fn assert_story_log_ends_with_message(story_log: &str, message_id: u64, msg:
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PendingRowHtml {
-    pub kind: String,
-    pub text: Option<String>,
+pub struct PendingInputHtml {
+    pub timestamp: String,
+    pub text: String,
+    pub edit_disabled: bool,
 }
 
-pub fn pending_row_of(story_log: &str) -> Option<PendingRowHtml> {
-    let after_last_entry = story_log
-        .rfind(r#"class="log-entry"#)
+pub fn pending_row_of(story_log: &str) -> Option<PendingInputHtml> {
+    let after_last_saved = story_log
+        .rfind(r#"id="entry-"#)
         .map_or(story_log, |start| &story_log[start..]);
-    let tag = opening_tag_of_id(after_last_entry, "pending-row")?;
-    let kind = attribute_value(&tag, "data-kind")?;
-    let row = after_last_entry.split(r#"id="pending-row""#).nth(1)?;
-    let text = row
-        .split(r#"<span class="pending-row-text">"#)
-        .nth(1)
-        .and_then(|rest| rest.split("</span>").next())
-        .map(|text| visible_text(text).trim().to_string());
-    Some(PendingRowHtml { kind, text })
+    for chunk in after_last_saved.split(r#"<div class="log-entry "#).skip(1) {
+        let entry = format!(r#"<div class="log-entry {chunk}"#);
+        let tag_end = opening_tag_end(&entry);
+        let opening = &entry[..tag_end];
+        let Some(pending) = attribute_value(opening, "data-pending") else {
+            continue;
+        };
+        assert!(
+            attribute_value(opening, "data-id").is_none(),
+            "a pending row must carry no data-id: {opening}"
+        );
+        assert_eq!(
+            pending, "input",
+            "only a typed Input renders pending: {opening}"
+        );
+        let log_type = chunk.split('"').next()?.trim();
+        assert_eq!(log_type, "input", "a pending Input uses .input: {opening}");
+        let body = &entry[tag_end + 1..];
+        let timestamp = body
+            .split(r#"<span class="timestamp">"#)
+            .nth(1)
+            .and_then(|rest| rest.split("</span>").next())
+            .map(|raw| visible_text(raw).trim().to_string())?;
+        let edit_disabled = button_tags_with_class(body, "edit-btn")
+            .first()
+            .is_some_and(|tag| tag.contains(" disabled"));
+        let text = body
+            .split(r#"<span class="text">"#)
+            .nth(1)
+            .and_then(|rest| rest.split("</span>").next())
+            .map(|raw| visible_text(raw).trim().to_string())?;
+        return Some(PendingInputHtml {
+            timestamp,
+            text,
+            edit_disabled,
+        });
+    }
+    None
 }
 
 /// The words of the story memory line when it is the last element of the story log,
@@ -306,7 +336,7 @@ pub fn button_tags_with_class(html: &str, class: &str) -> Vec<String> {
         .collect()
 }
 
-/// The Edit, Delete, Previous swipe and Retry buttons of a story log, by kind.
+/// The Edit, Delete, Previous swipe, Retry and Rewrite buttons of a story log, by kind.
 pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let swipe_buttons = |label: &str| -> Vec<String> {
         button_tags_with_class(story_log, "swipe-btn")
@@ -319,6 +349,7 @@ pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String
         ("Delete", button_tags_with_class(story_log, "delete-btn")),
         ("Previous swipe", swipe_buttons("Previous swipe")),
         ("Retry", swipe_buttons("Retry")),
+        ("Rewrite", button_tags_with_class(story_log, "rewrite-btn")),
     ]
 }
 

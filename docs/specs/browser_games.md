@@ -158,8 +158,8 @@ And the Perspective of each World is not the default Perspective of its Narrator
 And the client typed a Display name and an Author's Note, chose the second Persona, and chose a Quantifier preset and an Options preset that are the default of neither World
 When the client chooses the second World
 Then the Narrator Mode, Perspective, Tense and "Generate options after each narration" fields show the defaults of the second World
-And the System, Quantifier and Impersonate selects show the presets of the second World's Narrator Mode, and the Options select shows the active Options preset
-And the System, Quantifier and Impersonate selects show only the presets that the second World's Narrator Mode allows
+And the System, Quantifier, Impersonate and Options selects show the presets of the second World's Narrator Mode
+And the System, Quantifier, Impersonate and Options selects show only the presets that the second World's Narrator Mode allows
 And the Display name field, the Author's Note field and the Persona select keep the typed name, the typed note and the chosen Persona
 When the client chooses those two presets again, and then the first World
 Then each Game settings field shows the defaults of the first World
@@ -170,16 +170,16 @@ And the Author's Note field keeps the typed note
 
 ```gherkin
 Given the Game settings form of a Game in Novel mode is open, with perspective "third", the default Perspective of Novel
-And each Narrator Mode has its own System, Quantifier and Impersonate presets
+And each Narrator Mode has its own System, Quantifier, Impersonate and Options presets
 And the Game's System, Quantifier, Impersonate and Options presets are not the presets of either Narrator Mode, and its Tense is "present"
 When the client chooses Interactive Fiction
-Then the System, Quantifier and Impersonate selects show the presets of Interactive Fiction
+Then the System, Quantifier, Impersonate and Options selects show the presets of Interactive Fiction
 And each of those selects shows only the presets that Interactive Fiction allows
 And the Perspective select shows "second", the default Perspective of Interactive Fiction
 And the paragraph under the Narrator Mode select reads the Interactive Fiction sentence
-And the Options select and the Tense select keep the Game's values
+And the Tense select keeps the Game's value
 When the client chooses Novel again
-Then the System, Quantifier and Impersonate selects show the presets of Novel, and only the presets that Novel allows
+Then the System, Quantifier, Impersonate and Options selects show the presets of Novel, and only the presets that Novel allows
 And the Perspective select shows "third"
 And the paragraph under the Narrator Mode select reads the Novel sentence
 ```

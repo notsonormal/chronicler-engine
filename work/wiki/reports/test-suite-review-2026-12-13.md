@@ -34,9 +34,9 @@ On 2026-12-13 the owner asked for a review of the integration and browser tests,
 
 ## Links
 
-- [Map: Lean and fast integration and browser tests](../wayfinder-maps/test-suite-lean/map.md) (charted 2026-12-13, build-included; absorbs issues 20 and 49)
-- [Effort: test quality](efforts/test-quality.md)
-- [Effort: build and test speed](efforts/build-and-test-speed.md)
-- [Issue 20 (drain requires_migration quarantine)](../issues/closed/20-drain-requires-migration-quarantine.md)
-- [Issue 37 (run only reachable tests)](../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md)
-- [Issue 49 (`SettingsTestGuard` guards nothing)](../issues/closed/49-chore-settings-test-guard-guards-nothing.md)
+- [Map: Lean and fast integration and browser tests](../../wayfinder-maps/test-suite-lean/map.md) (charted 2026-12-13, build-included; absorbs issues 20 and 49)
+- [Effort: test quality](../work-streams/test-quality.md)
+- [Effort: build and test speed](../work-streams/build-and-test-speed.md)
+- [Issue 20 (drain requires_migration quarantine)](../../issues/closed/20-drain-requires-migration-quarantine.md)
+- [Issue 37 (run only reachable tests)](../../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md)
+- [Issue 49 (`SettingsTestGuard` guards nothing)](../../issues/closed/49-chore-settings-test-guard-guards-nothing.md)

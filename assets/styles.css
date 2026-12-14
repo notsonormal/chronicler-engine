@@ -439,23 +439,6 @@ body {
     color: var(--color-text-primary);
 }
 
-.pending-row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-xs);
-    padding: var(--spacing-sm) 0;
-}
-
-.pending-row-text {
-    color: var(--color-text-primary);
-}
-
-.pending-row-status {
-    font-size: var(--font-size-small);
-    font-style: italic;
-    color: var(--color-text-muted);
-}
-
 .story-memory-line {
     display: flex;
     align-items: center;

@@ -199,3 +199,5 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [173 — Tickets that exist only uncommitted in the main checkout cannot be updated from a worktree](./issues/173-worktree-agents-cannot-update-uncommitted-tickets.md)
 - [174 — A timed-out browser batch names the batch, not the check that hung](./issues/174-a-timed-out-browser-batch-names-no-check.md)
 - [175 — `test-pattern` with no matching test fails without saying why](./issues/175-test-pattern-hides-why-no-test-ran.md)
+- [176 — `validate_feature_spec.py` does not check the highest-`N` scenario numbering rule](./issues/176-spec-numbering-highest-n-rule-unchecked.md)
+- [177 — `chronicler-comment-fixer` Verify step omits `verify_coverage.py` for `coverage.toml` functions](./issues/177-comment-fixer-verify-omits-verify-coverage.md)

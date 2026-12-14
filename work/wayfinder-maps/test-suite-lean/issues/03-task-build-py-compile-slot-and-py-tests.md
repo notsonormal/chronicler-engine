@@ -48,7 +48,7 @@ Eliminate three concrete `build.py` friction and CPU-contention issues found at 
 
 ## Context
 
-- Read `build.py`, `scripts/checkout_lock.py`, `scripts/machine_slot.py`, `scripts/nextest_reuse.py`, `ENVIRONMENT.md`, and [integration and browser test review, 2026-12-13](../../../wiki/test-suite-review-2026-12-13.md).
+- Read `build.py`, `scripts/checkout_lock.py`, `scripts/machine_slot.py`, `scripts/nextest_reuse.py`, `ENVIRONMENT.md`, and [integration and browser test review, 2026-12-13](../../../wiki/reports/test-suite-review-2026-12-13.md).
 - Verified on this container on 2026-12-13: even with `/proc/sys/kernel/sched_autogroup_enabled = 1` and separate sessions per `pi` bash call, the container's non-root host cgroup bypasses autogrouping, so per-process `nice` works across checkouts (98.1% vs 1.9% on 1 contended CPU at `nice 19`), and incremental `-C incremental` `rustc` invocations inherit `nice` through the `sccache` client.
 - Every build/test verification goes through `python build.py` with output redirected to `tmp/` per `AGENTS.md`.
 - Run `/simple-after-plan` when the build finishes before reporting done.

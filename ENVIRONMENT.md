@@ -48,13 +48,13 @@ Each script's docstring has its details. These are the reasons and measurements 
 - **Browser slot** (`scripts/machine_slot.py`): a test run that executes the browser binary holds the
   machine-wide browser slot, so browser runs from all checkouts queue. It is apart from the build
   slot, because a browser run lasts minutes (150 s alone on 2026-12-08) and must not block the
-  compiles of other checkouts. A nextest run takes it after its build has freed the build slot, so
-  it never holds both. The coverage step holds the build slot for its whole run, so its browser
+  compiles of other checkouts. A nextest run takes the browser slot after its build has freed the build slot,
+  so the run never holds both slots. The coverage step holds the build slot for its whole run, so its browser
   tier holds both slots and blocks other compiles while it runs. One browser run runs 3 tests at
   once, each with its own engine server and Chromium. On 2026-12-07 one run's Chrome processes
   summed to 3.0–4.1 GB of RSS. Summed RSS counts shared pages more than once, so the real cost is
   lower by an unknown amount. That day the container sat at its 8 GiB cap
-  ([host load investigation](work/wiki/host-load-2026-12-07.md)). On 2026-12-08, two browser runs
+  ([host load investigation](work/wiki/reports/host-load-2026-12-07.md)). On 2026-12-08, two browser runs
   at once took 290 s each, against 150 s for one run alone. So a second concurrent browser run gave
   no gain on 3 CPUs. The slot holds 1 run, and `CHRONICLER_BROWSER_SLOT_CAPACITY` raises it once a
   measurement shows that more runs fit. Each process reads its own capacity, so set it for every

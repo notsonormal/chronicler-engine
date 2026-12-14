@@ -16,7 +16,7 @@ Specifically, settle:
 
 ## Context
 
-- Read [integration and browser test review, 2026-12-13](../../../wiki/test-suite-review-2026-12-13.md), `tests/STRATEGY.md`, `docs/diataxis/reference/coding_standards/integration_test_standards.md`, and `scripts/validate_feature_spec.py`.
+- Read [integration and browser test review, 2026-12-13](../../../wiki/reports/test-suite-review-2026-12-13.md), `tests/STRATEGY.md`, `docs/diataxis/reference/coding_standards/integration_test_standards.md`, and `scripts/validate_feature_spec.py`.
 - Prior decision to keep in mind: on 2026-12-04 ([ticket 25](../../../_closed/unclebob-quality-tools/issues/25-grilling-act-on-redundant-tests.md)), spec tests became the main layer and 919 unpinned unit/storage tests were deleted, while ~300 of 421 HTTP spec tests caught zero unique mutants in that same matrix (`2c629fe0`) but stayed untouched because of spec pinning.
 - Use `/grilling` and `/domain-modeling`. The owner answers for themselves.
 

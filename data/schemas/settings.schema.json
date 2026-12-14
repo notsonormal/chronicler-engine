@@ -156,16 +156,15 @@
           "impersonate_prompt_preset_id": {
             "type": "string",
             "description": "Impersonation prompt preset for this mode."
+          },
+          "options_prompt_preset_id": {
+            "type": "string",
+            "description": "Options prompt preset for this mode."
           }
         },
         "required": ["mode"],
         "additionalProperties": false
       }
-    },
-    "active_options_prompt_preset_id": {
-      "type": "string",
-      "default": "options_default",
-      "description": "ID of the active options prompt preset."
     }
   },
   "additionalProperties": false,

@@ -11,7 +11,7 @@ A test run of the browser binary takes a machine-wide browser slot, apart from t
 
 - [Issue 54](../closed/54-test-runs-leave-the-build-slot.md) took every test run out of the build slot on 2026-12-06 (`e312467a`). The reason was the measurement of [issue 53](../closed/53-measure-build-memory-before-reshaping-the-build-slot.md): a test run adds 0.07–0.24 GiB. That figure is for the five binaries of a mutant run (lib, storage, bootstrap, http, llm). The browser binary was not measured. Issue 54 checked it only as "passed, 44 tests".
 - A browser test starts an engine server and a Chromium, and `.config/nextest.toml` runs 3 browser tests at once (`test-threads = 3`, `threads-required = 1`). On 2026-12-07 one browser run showed 46–47 Chrome processes with 3.0–4.1 GB of summed RSS. Summed RSS counts pages that Chrome's zygote shares more than once, so the real cost is lower, by an unknown amount.
-- On 2026-12-07 the `ai-dev` container's cgroup showed `memory.peak` at the 8 GiB cap and `memory.events max` at 4,169,573. One browser run also uses all 3 CPUs, so two at once push tests toward the 60 s `slow-timeout`. The incident page is [Host load investigation, 2026-12-07](../../wiki/host-load-2026-12-07.md).
+- On 2026-12-07 the `ai-dev` container's cgroup showed `memory.peak` at the 8 GiB cap and `memory.events max` at 4,169,573. One browser run also uses all 3 CPUs, so two at once push tests toward the 60 s `slow-timeout`. The incident page is [Host load investigation, 2026-12-07](../../wiki/reports/host-load-2026-12-07.md).
 - Nothing keeps two browser runs from different checkouts apart. The checkout lock (`scripts/checkout_lock.py`) only serializes the cargo steps of one checkout.
 
 Decided by the owner on 2026-12-07:
@@ -29,7 +29,7 @@ Decided by the owner on 2026-12-07:
 - **Coverage.** The coverage step (`cargo llvm-cov nextest`) holds the build slot for its whole run. If it runs the browser binary, it also takes the browser slot, always after the build slot. Show that this order cannot deadlock with a browser run that holds only the browser slot.
 - **Out of scope.** The dev server (`build.py run`), the Chrome of the `chronicler-ui-investigator` skill, and mutation runs, which start no browser test (`scripts/mutation.py`).
 - **Status and logs.** `python scripts/build_slot.py --status` (or its successor) reports both slots, with holders and waiters. A step that waits logs a line in the form of the build slot's line (`Waiting for the browser slot (N ahead in line; ...). Held by ...`), and the line that starts the run says which slot it holds.
-- **Docs.** Update `ENVIRONMENT.md` (the build slot reasons and the "Diagnose a slow build" table), the docstrings of the slot module and of `build.py`, the comment on browser concurrency in `.config/nextest.toml`, and the wiki page [Build and test speed](../../wiki/efforts/build-and-test-speed.md).
+- **Docs.** Update `ENVIRONMENT.md` (the build slot reasons and the "Diagnose a slow build" table), the docstrings of the slot module and of `build.py`, the comment on browser concurrency in `.config/nextest.toml`, and the wiki page [Build and test speed](../../wiki/work-streams/build-and-test-speed.md).
 
 ## Done when
 

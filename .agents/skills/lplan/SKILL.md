@@ -83,15 +83,18 @@ Rules for the blocks:
 
 #### When the host does not support `<details>` fold-outs (e.g. Antigravity / `agy`)
 
-Never emit `<details>`, `<summary>`, or any other raw HTML tags. Instead, write each proposal once, followed immediately by its background section inline as a compact Markdown blockquote so it stays visually distinct from the proposal statement:
+Use plain Markdown only (no `<details>`, `<summary>`, raw HTML, or blockquotes). Separate each proposal with a `----` divider, lead with `➡️ **N** - **<title>**:`, put the background title in italics followed by the rationale, and list alternatives as bullets:
 
 ```
-1. **Load the CSV in a background job.** The upload returns at once, and the job reports its progress.
+----
+➡️ **1** - **Load the CSV in a background job**: The upload returns at once, and the job reports its progress.
 
-   > **Why not import during the request?** A 100,000-row import takes minutes, so the request would time out.
-   > Alternatives: **A.** Import during the request, and raise the timeout. **B.** Split the file in the browser and send it in batches.
+*Why not import during the request?* A 100,000-row import takes minutes, so the request would time out.
+- **A.** Import during the request, and raise the timeout.
+- **B.** Split the file in the browser and send it in batches.
 
-2. **…**
+----
+➡️ **2** - **…**
 ```
 
-Keep each inline background section brief so the round stays easy to scan, and put the reply table of the first round after the last proposal as normal Markdown.
+End the last proposal with a `----` divider, and put the reply table of the first round after it as normal Markdown.

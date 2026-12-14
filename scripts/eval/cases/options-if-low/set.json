@@ -1,0 +1,11 @@
+{
+ "kind": "options",
+ "description": "Ticket 14 Stage 1 capture: 10-Cycle options_always_on run (if, deepseek-v4.1-flash, reasoning low).",
+ "source": "/home/node/.local/share/chronicler-evidence/prompt-evals/ticket-14/capture/if/trial-1",
+ "source_commit": "1774b1ff",
+ "source_commit_basis": "named by the person who made the set",
+ "made_by": "python scripts/eval/loop.py cases from-pack /home/node/.local/share/chronicler-evidence/prompt-evals/ticket-14/capture/if/trial-1 --name options-if-low --source-commit 1774b1ff --kinds options --points 20 --description 'Ticket 14 Stage 1 capture: 10-Cycle options_always_on run (if, deepseek-v4.1-flash, reasoning low).'",
+ "name": "options-if-low",
+ "cases": 9,
+ "labels_sha256": null
+}

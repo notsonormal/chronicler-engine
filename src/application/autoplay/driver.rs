@@ -93,7 +93,7 @@ impl AutoplayRun {
                 AutoplayAccept::Accepted(accepted, progress) => {
                     self.log_cycles(done, progress);
                     done = progress.done;
-                    accepted
+                    *accepted
                 }
             };
             match Job::run_accepted(accepted_job, &self.deps) {

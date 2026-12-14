@@ -63,6 +63,18 @@ impl Message {
         Self::with_swipes(message_type, kind, vec![swipe], 0)
     }
 
+    pub fn new_at(
+        message_type: MessageType,
+        kind: MessageKind,
+        swipe: Swipe,
+        timestamp: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            timestamp,
+            ..Self::new(message_type, kind, swipe)
+        }
+    }
+
     pub fn with_swipes(
         message_type: MessageType,
         kind: MessageKind,

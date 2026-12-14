@@ -218,7 +218,7 @@ And the response body is `<div class="error-message">The preset &quot;Default Te
 
 #### Scenario 21.37: Delete a preset referenced as a mode default answers 400
 
-A bundle names a preset in its system, Quantifier or Impersonate slot. Each slot protects its preset.
+A bundle names a preset in its system, Quantifier, Impersonate or Options slot. Each slot protects its preset.
 
 ```gherkin
 Given a fresh app state with a non-default system preset referenced as the Interactive Fiction bundle's system default
@@ -233,13 +233,13 @@ And the response body contains "Preset is a mode default; change the default bef
 And the preset is not deleted
 ```
 
-#### Scenario 21.38: Delete the active settings-level Options preset answers 400
+#### Scenario 21.38: Delete a preset that an Options slot of a bundle names answers 400
 
 ```gherkin
-Given a fresh app state with a non-default Options preset set as the settings-level Options default
+Given a fresh app state with a non-default Options preset that is the Options slot of the Interactive Fiction bundle
 When the client POST /prompt-presets/{id}/delete
 Then the response is a 400
-And the response body contains "Preset is the default Options preset; change the default before deleting"
+And the response body contains "Preset is a mode default; change the default before deleting"
 And the preset is not deleted
 ```
 
@@ -394,13 +394,20 @@ And the body names "Alpha" and says a system preset with that name already exist
 And the preset named "Beta" is unchanged
 ```
 
-### Options prompts — mode-agnostic
+### Options prompts
 
-Options prompts have no `ModePresetBundle` slot, so the panel's Options
-section is mode-agnostic. Each card carries one Set Active button.
-Activating it writes the settings-level default
-(`active_options_prompt_preset_id`). A game-level selection still takes
-precedence at resolution time.
+Each Mode's `ModePresetBundle` has an Options slot, like the slots of the
+other three types. A new Game takes its Options preset
+from the bundle of its Mode.
+
+The panel's Options section works like the Impersonate section. A card shows
+an Active badge for each Mode whose slot names it. It offers a Set Active
+button for each other Mode that the preset allows. Activating one writes the
+Options slot of the bundle of that Mode.
+
+A Game keeps the Options preset that it chose. The Game settings form changes
+the Options selection with the Narrator Mode, as it does for the other three
+selects.
 
 #### Scenario 21.35: The panel renders the Options Prompts section
 
@@ -411,17 +418,19 @@ Then the response is 200
 And the body contains an "Options Prompts" heading
 And the body contains an "Add Options Prompt Preset" toggle whose form posts preset_type "options"
 And the body contains one card per seeded Options preset
-And that card offers a single "Set Active" button and no mode-specific activation buttons
+And that card offers a "Set Active" button for each Narrator Mode that the preset allows
 ```
 
-#### Scenario 21.36: Activating an Options preset sets the settings-level default
+#### Scenario 21.36: Activating an Options preset sets the Options slot of the Mode
 
 ```gherkin
-Given a fresh app state with a seeded Options preset that is not the settings-level Options default
-When the client POST /prompt-presets/{id}/activate
+Given a fresh app state with a seeded Options preset that allows both Narrator Modes and is the Options slot of neither bundle
+When the client POST /prompt-presets/{id}/activate?mode=interactive_fiction
 Then the response is a 200 with an empty body
-And a following GET /screen?parts=prompt-presets renders the Options card with the "Active" badge and hides its "Set Active" button
-And the stored settings-level Options default is that preset's id
+And a following GET /screen?parts=prompt-presets renders the Options card with the "Active · Interactive Fiction" badge and hides its "Set Active (Interactive Fiction)" button
+And the card still offers "Set Active (Novel)"
+And the Options slot of the Interactive Fiction bundle is that preset's id
+And the Options slot of the Novel bundle is unchanged
 ```
 
 ### The preset parameters at a model call

@@ -20,7 +20,7 @@ The owner knows what [AgNesse](https://github.com/unclebob/agnesse) and [Tear](h
   - [The next state machines](../../_closed/state-machines-next/map.md): the disposition rule (ticket 01) includes "model-based test", and `proptest-state-machine` was named as a possible new dependency.
   - [Research: the model and property checks from the VibeStack comparison](../comparison-research/issues/06-vibestack-model-checks.md): `proptest` use and where properties are natural.
   - The spec-first test rule: [Uncle Bob quality tools](../../_closed/unclebob-quality-tools/map.md) tickets 28 to 31, and `docs/specs/`.
-  - Wiki: [state charts](../../wiki/efforts/state-charts.md), [test quality](../../wiki/efforts/test-quality.md).
+  - Wiki: [state charts](../../wiki/work-streams/state-charts.md), [test quality](../../wiki/work-streams/test-quality.md).
 - **Research, not decision.** A ticket gives evidence and a recommendation, labelled as one. The owner decides.
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at a recorded commit or a URL with a date. A cost is guessed unless something measured it.
 - **Where the packs go.** `assets/research-<ticket-slug>.md`, one for each ticket.
