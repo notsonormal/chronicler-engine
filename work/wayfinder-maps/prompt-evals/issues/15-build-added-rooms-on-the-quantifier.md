@@ -1,7 +1,7 @@
 # Build added Rooms on the Quantifier
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
