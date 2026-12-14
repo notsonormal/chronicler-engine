@@ -41,6 +41,7 @@ pub(crate) enum MovementType {
 pub(crate) struct MovementParseResult {
     pub movement_type: Option<MovementType>,
     pub destination: Option<String>,
+    pub new_room_description: Option<String>,
 }
 
 /// One parsed answer of the model: the Characters present and the movement.
@@ -55,6 +56,7 @@ impl QuantifierReading {
         QuantifierResult {
             present: self.characters.character_ids,
             destination: self.movement.destination,
+            new_room_description: self.movement.new_room_description,
         }
     }
 }

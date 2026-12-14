@@ -132,6 +132,7 @@ fn determine_characters_with_room(
     let story: Vec<StoryRow> = Vec::new();
     let world = WorldView {
         room: Some(current_room),
+        added_rooms: &std::collections::HashMap::new(),
         map: &map,
         persona: &persona,
         characters: &characters,
@@ -273,4 +274,57 @@ fn test_quantifier_retry_on_llm_error() {
     let result = quantify_room_with_llm_call(&context, recorder.as_ref(), &CallSettings::default());
 
     assert_eq!(result.characters.character_ids, vec!["carla"]);
+}
+
+#[test]
+fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
+    use crate::domain::model::agent::{HookInput, WorldView};
+    let room = make_room();
+    let map = map_with_room(&room);
+    let persona = TestPersona::standard();
+    let characters = character_map_from_ids(&["carla".to_string()]);
+    let added_rooms: HashMap<String, Room> = ["added_b_cellar", "added_a_chandlery"]
+        .into_iter()
+        .map(|id| {
+            let name = id.trim_start_matches("added_").replace('_', " ");
+            (id.to_string(), Room::new_added(id.to_string(), &name, "d"))
+        })
+        .collect();
+    let world = WorldView {
+        room: Some(&room),
+        added_rooms: &added_rooms,
+        map: &map,
+        persona: &persona,
+        characters: &characters,
+        present: &[],
+    };
+    let story: Vec<StoryRow> = Vec::new();
+    let input = HookInput {
+        text: Some("test"),
+        story: &story,
+        world: &world,
+    };
+    let model = Arc::new(ScriptedModel::new().after_narration(analysis_report(&["carla"], None)));
+    let recorder = recorder_with(Arc::clone(&model));
+
+    determine_characters_present(
+        &input,
+        recorder.as_ref(),
+        &crate::domain::model::agent::AgentSettings::default(),
+    )
+    .expect("the Quantifier reads the answer");
+
+    let system = model.calls()[0].system_prompt();
+    let rooms_block = system
+        .split("<available_rooms>")
+        .nth(1)
+        .expect("a Room list");
+    let ids: Vec<&str> = rooms_block
+        .lines()
+        .filter_map(|line| line.split("id=\"").nth(1)?.split('"').next())
+        .collect();
+    assert_eq!(
+        ids,
+        [room.id.as_str(), "added_a_chandlery", "added_b_cellar"]
+    );
 }

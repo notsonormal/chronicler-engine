@@ -26,6 +26,7 @@ pub(crate) struct MovementJson {
     #[serde(rename = "type")]
     movement_type: Option<String>,
     destination: Option<String>,
+    new_room_description: Option<String>,
 }
 
 fn known_ids_among(character_ids: Vec<String>, known_character_ids: &[String]) -> Vec<String> {
@@ -158,6 +159,7 @@ pub(crate) fn read_answer(
                     }
                 }),
                 destination: m.destination,
+                new_room_description: m.new_room_description,
             });
             let reading = QuantifierReading {
                 characters: QuantifierParseResult {

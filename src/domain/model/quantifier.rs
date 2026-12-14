@@ -6,8 +6,11 @@ use crate::domain::model::character::CharacterCard;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct QuantifierResult {
     pub present: Vec<String>,
-    /// The room the player walks to, by id or name.
+    /// The Room the player walks to, by id or name. A name that no Room has makes an added Room.
     pub destination: Option<String>,
+    /// The description of the added Room that a new destination makes. Nothing reads it
+    /// when the destination names a Room.
+    pub new_room_description: Option<String>,
 }
 
 impl QuantifierResult {
@@ -19,6 +22,7 @@ impl QuantifierResult {
                 .map(|character| character.id.clone())
                 .collect(),
             destination: None,
+            new_room_description: None,
         }
     }
 }

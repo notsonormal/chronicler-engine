@@ -1,0 +1,100 @@
+use crate::domain::model::map::Room;
+use crate::domain::model::state::swipe_state::SwipeState;
+use crate::domain::model::utils::added_rooms::{add_room, room_id_named};
+use crate::test_support::*;
+
+fn state_with_added(rooms: &[(&str, &str)]) -> SwipeState {
+    let mut state = TestSwipeState::in_room("room1");
+    for (id, name) in rooms {
+        state
+            .movement
+            .added_rooms
+            .insert(id.to_string(), Room::new_added(id.to_string(), name, "d"));
+    }
+    state
+}
+
+#[test]
+fn an_id_wins_over_a_name_that_spells_like_it() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let state = state_with_added(&[("added_room2", "Room2"), ("room2_copy", "room2")]);
+
+    assert_eq!(
+        room_id_named(&state, &map, "room2").as_deref(),
+        Some("room2")
+    );
+}
+
+#[test]
+fn a_map_room_wins_over_an_added_room_with_the_same_spelling() {
+    let mut map = TestMap::two_rooms("room1", "room2");
+    map.overworld.regions[0].rooms[1].name = "Old Mill".to_string();
+    let state = state_with_added(&[("added_old_mill", "Old Mill")]);
+
+    assert_eq!(
+        room_id_named(&state, &map, "old mill").as_deref(),
+        Some("room2")
+    );
+}
+
+#[test]
+fn two_added_rooms_of_one_spelling_give_the_lowest_id() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let state = state_with_added(&[("dynamic_20", "Misty Glade"), ("dynamic_10", "Misty Glade")]);
+
+    assert_eq!(
+        room_id_named(&state, &map, "misty glade").as_deref(),
+        Some("dynamic_10")
+    );
+}
+
+#[test]
+fn a_destination_with_no_word_names_no_room() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let state = state_with_added(&[("added_room", "...")]);
+
+    assert_eq!(room_id_named(&state, &map, "?!"), None);
+}
+
+#[test]
+fn only_a_leading_the_is_dropped() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let state = state_with_added(&[
+        ("added_the", "The"),
+        ("added_cave_of_the_winds", "Cave of the Winds"),
+    ]);
+
+    assert_eq!(
+        room_id_named(&state, &map, "the").as_deref(),
+        Some("added_the")
+    );
+    assert_eq!(
+        room_id_named(&state, &map, "cave of winds"),
+        None,
+        "a word inside the name stays"
+    );
+    assert_eq!(
+        room_id_named(&state, &map, "The Cave of the Winds").as_deref(),
+        Some("added_cave_of_the_winds")
+    );
+}
+
+#[test]
+fn a_name_without_words_gets_the_id_added_room() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let mut state = state_with_added(&[]);
+
+    assert_eq!(add_room(&mut state, &map, "***", "d"), "added_room");
+    assert_eq!(add_room(&mut state, &map, "???", "d"), "added_room_2");
+}
+
+#[test]
+fn the_name_of_an_added_room_keeps_its_spelling() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let mut state = state_with_added(&[]);
+
+    let id = add_room(&mut state, &map, "  The Widow's Counter ", "d");
+
+    assert_eq!(id, "added_widows_counter");
+    assert_eq!(state.movement.added_rooms[&id].name, "The Widow's Counter");
+}

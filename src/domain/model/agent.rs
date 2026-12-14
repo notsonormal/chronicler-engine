@@ -87,6 +87,8 @@ pub const AGENT_HISTORY_WINDOW: usize = 4;
 pub struct WorldView<'a> {
     /// `None` when the state names a room the map does not know.
     pub room: Option<&'a Room>,
+    /// The Rooms the Game added to the map, by id.
+    pub added_rooms: &'a HashMap<String, Room>,
     pub map: &'a MapDef,
     pub persona: &'a PersonaCard,
     pub characters: &'a HashMap<String, CharacterCard>,

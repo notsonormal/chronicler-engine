@@ -36,7 +36,7 @@ impl SwipeState {
         let mut state = Self {
             movement: MovementState {
                 current_room_id: starting_room.to_string(),
-                dynamic_rooms: HashMap::new(),
+                added_rooms: HashMap::new(),
             },
             scene: SceneState::default(),
             encounters: Encounters::default(),
@@ -55,7 +55,7 @@ impl SwipeState {
 
     pub fn room_by_id<'a>(&'a self, map: &'a MapDef, room_id: &str) -> Option<&'a Room> {
         map.get_room_by_id(room_id)
-            .or_else(|| self.movement.dynamic_rooms.get(room_id))
+            .or_else(|| self.movement.added_rooms.get(room_id))
     }
 
     pub fn init_scenario_characters(

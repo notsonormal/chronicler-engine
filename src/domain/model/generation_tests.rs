@@ -16,7 +16,7 @@ fn state_in(room: &str, event_record: Option<EventRecord>) -> SwipeState {
     SwipeState {
         movement: MovementState {
             current_room_id: room.to_string(),
-            dynamic_rooms: Default::default(),
+            added_rooms: Default::default(),
         },
         scene: SceneState::default(),
         encounters: Encounters::default(),

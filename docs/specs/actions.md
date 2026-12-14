@@ -135,16 +135,18 @@ Then the player still stands in "room_1"
 And the story log shows no room on the Action's Narration message
 ```
 
-#### Scenario 1.16: Two added rooms with the same name show one room name
+#### Scenario 1.16: A destination that spells the name of an added room moves the player into it
 
 ```gherkin
-Given a game state whose player stands in an added room named "Misty Glade"
-And a quantifier backend that names the destination "Misty Glade" for the Action
+Given a game state whose player stands in "room_1"
+And the Game has an added room named "Misty Glade"
+And a quantifier backend that names the destination "the misty glade!" for the Action
 And a narrator backend that returns a non-empty narration for any prompt
-When the client POST /action with command="walk on"
+When the client POST /action with command="walk back"
 And the Game is no longer busy
-Then the player stands in a second added room named "Misty Glade"
-And the story log shows no room on the Action's Narration message
+Then the player stands in the added room "Misty Glade"
+And the Game still has one added room
+And the story log shows "Misty Glade" on the Action's Narration message
 ```
 
 #### Scenario 1.17: A move between two map rooms with the same name shows no room
@@ -158,6 +160,19 @@ When the client POST /action with command="walk north"
 And the Game is no longer busy
 Then the player stands in "room2"
 And the story log shows no room on the Action's Narration message
+```
+
+#### Scenario 1.21: A destination that no room has adds a room with its own description
+
+```gherkin
+Given a game state whose player stands in "room_1"
+And a quantifier backend that names the destination "Salt Lane Chandlery" with the description "A cramped shop that smells of tar and rope." for the Action
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action with command="go to the chandlery"
+And the Game is no longer busy
+Then the player stands in a new added room named "Salt Lane Chandlery"
+And that room has the description "A cramped shop that smells of tar and rope."
+And the story log shows "Salt Lane Chandlery" on the Action's Narration message
 ```
 
 #### Scenario 6.5: A free-text Action replaces `{{user}}` with the Persona's name on entry and leaves other template variables unexpanded

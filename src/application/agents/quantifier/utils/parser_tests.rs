@@ -246,6 +246,33 @@ fn test_parse_response_json_with_movement_null_type() {
     assert_eq!(result.movement.destination, Some("hall".to_string()));
 }
 
+#[test]
+fn test_the_description_of_a_new_place_is_read_beside_its_destination() {
+    let response = r#"{"characters_present": [], "movement": {"type": "entering", "destination": "Salt Lane Chandlery", "new_room_description": "A cramped shop that smells of tar."}}"#;
+
+    let result = reading_of(response, &[]);
+
+    assert_eq!(
+        result.movement.destination,
+        Some("Salt Lane Chandlery".to_string())
+    );
+    assert_eq!(
+        result.movement.new_room_description,
+        Some("A cramped shop that smells of tar.".to_string())
+    );
+}
+
+#[test]
+fn test_an_answer_without_a_description_reads_none() {
+    let response =
+        r#"{"characters_present": [], "movement": {"type": "entering", "destination": "hall"}}"#;
+
+    assert_eq!(
+        reading_of(response, &[]).movement.new_room_description,
+        None
+    );
+}
+
 /// The eval loop scores Quantifier answers with a Python copy of this reader
 /// (`scripts/eval/quantifier.py`). Its test reads the same fixture, so a change here
 /// that the copy does not follow fails one of the two tests.
@@ -265,6 +292,7 @@ fn engine_reading_as_json(text: &str, known_character_ids: &[String]) -> serde_j
         "character_ids": reading.characters.character_ids,
         "movement_type": movement_type,
         "destination": reading.movement.destination,
+        "new_room_description": reading.movement.new_room_description,
         "json_error": json_error,
         "refused": reading.characters.confidence.is_low(),
     })

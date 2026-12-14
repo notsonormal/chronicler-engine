@@ -43,6 +43,7 @@ impl WorldBundle {
     pub fn view<'a>(&'a self, state: &'a SwipeState) -> WorldView<'a> {
         WorldView {
             room: state.room(&self.map),
+            added_rooms: &state.movement.added_rooms,
             map: &self.map,
             persona: &self.persona,
             characters: &self.characters,

@@ -6,6 +6,7 @@ use crate::application::ports::llm_provider::AGENT_QUANTIFIER;
 use crate::domain::model::agent::{AgentSettings, HookInput};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::map::Room;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::error::EngineError;
@@ -33,16 +34,15 @@ pub(crate) fn determine_characters_present(
     let previous_characters_present: Vec<CharacterCard> = world.present.to_vec();
     let all_characters: Vec<CharacterCard> = world.characters.values().cloned().collect();
 
+    let mut added_rooms: Vec<&Room> = world.added_rooms.values().collect();
+    added_rooms.sort_by(|first, second| first.id.cmp(&second.id));
     let all_rooms: Vec<RoomInfo> = world
         .map
-        .overworld
-        .regions
-        .iter()
-        .flat_map(|region| {
-            region.rooms.iter().map(|room| RoomInfo {
-                id: room.id.clone(),
-                name: room.name.clone(),
-            })
+        .rooms()
+        .chain(added_rooms)
+        .map(|room| RoomInfo {
+            id: room.id.clone(),
+            name: room.name.clone(),
         })
         .collect();
 

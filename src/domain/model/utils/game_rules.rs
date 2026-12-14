@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use crate::domain::model::agent::Kind;
 use crate::domain::model::character::CharacterCard;
-use crate::domain::model::map::{MapDef, Room};
+use crate::domain::model::map::MapDef;
 use crate::domain::model::quantifier::{
     CharacterTransition, CharacterTransitions, CharacterTransitionType, QuantifierResult,
 };
@@ -12,9 +12,13 @@ use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::trigger::Trigger;
-use crate::error::{EngineError, Result};
+use crate::domain::model::utils::added_rooms::{add_room, room_id_named};
+use crate::error::Result;
 #[cfg(feature = "diagnostics")]
-use crate::error::InternalError;
+use crate::error::{EngineError, InternalError};
+
+/// For an answer that names a new place and gives no description.
+const ADDED_ROOM_FALLBACK_DESCRIPTION: &str = "A place you have never seen before.";
 
 #[derive(Debug, Clone, Copy)]
 pub struct GameWorld<'a> {
@@ -53,8 +57,14 @@ pub fn apply(
         .collect();
 
     if !is_event {
-        if let Some(destination) = result.destination.as_deref() {
-            attempt_movement(&mut state, destination, world.map);
+        let destination = result.destination.as_deref().map(str::trim);
+        if let Some(destination) = destination.filter(|destination| !destination.is_empty()) {
+            attempt_movement(
+                &mut state,
+                destination,
+                result.new_room_description.as_deref(),
+                world.map,
+            );
         }
     }
     assert_state_consistency(&state, world.map, world.characters)?;
@@ -96,27 +106,22 @@ fn fired_trigger(state: &SwipeState, world: &GameWorld<'_>) -> Option<EventRecor
         })
 }
 
-fn attempt_movement(state: &mut SwipeState, destination: &str, map: &MapDef) {
-    if let Err(e) = walk(state, map, destination) {
-        tracing::debug!("Semantic walk failed for '{destination}': {e}");
-        let dynamic_room = Room::new_dynamic(destination, "A place you have never seen before.");
-        state.movement.current_room_id = dynamic_room.id.clone();
-        state
-            .movement
-            .dynamic_rooms
-            .insert(dynamic_room.id.clone(), dynamic_room);
-    }
-}
-
-fn walk(state: &mut SwipeState, map: &MapDef, room_id: &str) -> Result<()> {
-    if state.room_by_id(map, room_id).is_none() {
-        return Err(EngineError::Navigation(
-            "You don't see a way to go there.".to_string(),
-        ));
-    }
-
-    state.movement.current_room_id = room_id.to_string();
-    Ok(())
+/// The player walks to the Room the destination names, else to a new added Room. The
+/// description is read only for the new Room.
+fn attempt_movement(
+    state: &mut SwipeState,
+    destination: &str,
+    new_room_description: Option<&str>,
+    map: &MapDef,
+) {
+    let room_id = room_id_named(state, map, destination).unwrap_or_else(|| {
+        let description = new_room_description
+            .map(str::trim)
+            .filter(|description| !description.is_empty())
+            .unwrap_or(ADDED_ROOM_FALLBACK_DESCRIPTION);
+        add_room(state, map, destination, description)
+    });
+    state.movement.current_room_id = room_id;
 }
 
 fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransition]) {
@@ -222,7 +227,7 @@ pub(crate) fn assert_state_consistency(
 fn assert_room_exists(state: &SwipeState, map: &MapDef) -> Result<()> {
     if state.room(map).is_none() {
         return Err(EngineError::Internal(InternalError::new(format!(
-            "current_room_id '{}' not found in map or dynamic_rooms",
+            "current_room_id '{}' not found in map or added_rooms",
             state.movement.current_room_id
         ))));
     }
