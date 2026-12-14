@@ -9,7 +9,7 @@ Build-included. Faster, leaner integration and browser test suites (`tests/http/
 
 ## Notes
 
-- **Charted 2026-12-13** from the [integration and browser test review](../../wiki/test-suite-review-2026-12-13.md) at `chronicler-engine@1ba2812b` (720 declared scenarios, 97.4 % 1:1 with tests; 71,577 LOC of test Rust = 2.80× production `src/`; 49 cold Chromium launches in `browser`).
+- **Charted 2026-12-13** from the [integration and browser test review](../../wiki/reports/test-suite-review-2026-12-13.md) at `chronicler-engine@1ba2812b` (720 declared scenarios, 97.4 % 1:1 with tests; 71,577 LOC of test Rust = 2.80× production `src/`; 49 cold Chromium launches in `browser`).
 - **Build included** (overrides default wayfinder "plan, don't do"): resolved decision tickets graduate into build tickets on this map, and the map closes only after the code, specs, and final benchmark + targeted mutation check pass.
 - **Absorbed one-off issues (closed into this map on 2026-12-13):** [Drain the `requires_migration/` quarantine](../../issues/closed/20-drain-requires-migration-quarantine.md) (into [ticket 06](issues/06-task-drain-requires-migration-quarantine.md)) and [`SettingsTestGuard` guards nothing](../../issues/closed/49-chore-settings-test-guard-guards-nothing.md) (into [ticket 05](issues/05-task-remove-unused-settings-test-guard.md)).
 - **Pruning review rule (owner, 2026-12-13):** Clear rule violations and exact duplicates go straight to build tickets once the spec-to-test contract is settled. Grey-area judgement calls (such as which Tier-3 journeys to keep, or how many `reportAnswer` scenarios stay) get a focused grilling ticket per suite before pruning.
@@ -19,7 +19,7 @@ Build-included. Faster, leaner integration and browser test suites (`tests/http/
   - [What Chronicler could take from AgNesse and Tear](../agnesse-and-tear/map.md): stays separate. Its future decisions on spec style, tag selection, or browser waits should read the spec-to-test contract settled here.
   - [The turn flow](../turn-flow/map.md): actively modifying action-area, status, and failure-display code and tests. Coordinate edits to `tests/browser/stub/failure_display.rs`, `tests/browser/stub/action_controls.rs`, and `tests/http/failure_display.rs` if work runs concurrently.
   - [Run only the tests a change can reach](../../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md): stays a separate pending issue (out of scope here).
-- **Skills & docs:** `/grilling`, `/domain-modeling`, `/simple-after-plan`; `tests/STRATEGY.md`, `docs/diataxis/reference/coding_standards/integration_test_standards.md`, `scripts/validate_feature_spec.py`, `CONTEXT.md`, [integration and browser test review](../../wiki/test-suite-review-2026-12-13.md), [Effort: test quality](../../wiki/efforts/test-quality.md), [Effort: build and test speed](../../wiki/efforts/build-and-test-speed.md).
+- **Skills & docs:** `/grilling`, `/domain-modeling`, `/simple-after-plan`; `tests/STRATEGY.md`, `docs/diataxis/reference/coding_standards/integration_test_standards.md`, `scripts/validate_feature_spec.py`, `CONTEXT.md`, [integration and browser test review](../../wiki/reports/test-suite-review-2026-12-13.md), [Effort: test quality](../../wiki/work-streams/test-quality.md), [Effort: build and test speed](../../wiki/work-streams/build-and-test-speed.md).
 
 ## Decisions so far
 

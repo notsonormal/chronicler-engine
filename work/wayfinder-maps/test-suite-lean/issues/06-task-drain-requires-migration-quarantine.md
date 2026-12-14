@@ -11,7 +11,7 @@ Drain all 66 quarantined tests in `tests/http/requires_migration/` under the spe
 ## Context
 
 - Takes over [Drain the `requires_migration/` quarantine](../../../issues/closed/20-drain-requires-migration-quarantine.md), closed into this map on 2026-12-13.
-- Read [integration and browser test review, 2026-12-13](../../../wiki/test-suite-review-2026-12-13.md) and [`29-requires-migration-vs-specs.md`](../../../_closed/unclebob-quality-tools/assets/29-requires-migration-vs-specs.md) before touching any file.
+- Read [integration and browser test review, 2026-12-13](../../../wiki/reports/test-suite-review-2026-12-13.md) and [`29-requires-migration-vs-specs.md`](../../../_closed/unclebob-quality-tools/assets/29-requires-migration-vs-specs.md) before touching any file.
 - At `chronicler-engine@1ba2812b`, ~53 of the 66 tests (1,966 LOC, 11.8 CPU-test-s) duplicated existing tagged spec tests, and `text_check.rs:28` held the only `sleep` loop in `tests/http/`.
 - Unique coverage to preserve (placed per the rules settled in [ticket 01](01-grilling-spec-to-test-contract.md)):
   1. **Critical XSS check:** `fragment.rs:337` (`test_list_games_fragment_escapes_html`) — the only HTTP test asserting `<script>` escaping of `Game` Display names in `GET /screen?parts=games` (`integration_test_standards.md` §7 forbids deleting without replacement).
