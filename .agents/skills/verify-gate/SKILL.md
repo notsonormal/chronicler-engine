@@ -14,7 +14,7 @@ The gate lets one active Job or Autoplay run hold a Game, plus any earlier Jobs 
 ## When to use it
 
 - A change touches a function that `coverage.toml` lists, or adds a function that reads or writes the busy state of a Game (`BusyRegistry`, `Holder`, `JobEntry`, `TailEntry`).
-- A change alters a gate scenario in `docs/specs/` (`actions.md` 3.x and 6.5, `autoplay.md` 41.x, `browser_dashboard.md` 16.55-16.57, `dashboard.md` 39.x, `games.md` 18.4, 19.x and 20.81, `options.md` 24.5 and 24.31-24.33, `reset.md` 7.3, `rewrite.md` 47.32, 47.42 and 47.43, `story_memory.md` 46.5, 46.18, 46.22, 46.24 and 46.32-46.34, `swipe_switch.md` 36.7).
+- A change alters a gate scenario in `docs/specs/` (`actions.md` 3.x and 6.8, `autoplay.md` 41.x, `browser_dashboard.md` 16.55-16.57, `dashboard.md` 39.x, `games.md` 18.4, 19.x and 20.81, `options.md` 24.5 and 24.31-24.33, `reset.md` 7.3, `rewrite.md` 47.32, 47.42 and 47.43, `story_memory.md` 46.5, 46.18, 46.22, 46.24 and 46.32-46.34, `swipe_switch.md` 36.7).
 - The end of a `build.py` run shows `WARNING verify-gate: the TLA+ model may not match the code`. It names each listed function that differs from its hash in `coverage.toml`, has no hash, or is missing. The warning reads the files on disk, so uncommitted work counts. `python scripts/verify_coverage.py check` prints it alone. The agent that changed a listed function runs this skill, or `/maintain-formal-verification-skill`, before it ends its task. *A change the model does not describe* gives a shorter path.
 - The end of a `build.py` run shows `WARNING verify-gate: N of M diagrams are older than their inputs`, or `the skill has no generated diagram`. Run `check.py`: it checks every config, then writes the diagrams (*The diagrams*). The warning `diagrams.toml cannot be read` names the error in the manifest: fix the manifest first.
 
@@ -126,9 +126,9 @@ Pre-Quantifier writes go through `OwnActive(j)` (`JobWriter::hold_active`), and 
 | Rule | Spec scenarios | Checks | Mutant that breaks it |
 |---|---|---|---|
 | `OneJob` | actions.md 3.5 | At most one active non-tail Job holds a Game at any time | `accept-without-busy-check` |
-| `NoConcurrentNarration` | actions.md 6.5 and options.md 24.31 | Two Jobs never run active narration steps at once, and `send_free` never opens during an active narration pc | `release-send-too-early` |
+| `NoConcurrentNarration` | actions.md 6.8 and options.md 24.31 | Two Jobs never run active narration steps at once, and `send_free` never opens during an active narration pc | `release-send-too-early` |
 | `SendFreeNoFailure` | options.md 24.33 | A plain Job never enters `send_free` while holding a failure line (such as a failed Trigger event Narration) | `release-send-after-event-failure` |
-| `BusyRefusesStory` | actions.md 6.5, screen.md 45.17, rewrite.md 47.32, and story_memory.md 46.18 | Story mutations requiring idle (`edit`, `show_draft`, `switch_swipe`, `delete_last`) and idle-only Job kinds are refused while busy (including `send_free` and tail) | `edit-without-busy-check`, `swipe-switch-without-busy-check`, `show-draft-without-busy-check` |
+| `BusyRefusesStory` | actions.md 6.8, screen.md 45.17, rewrite.md 47.32, and story_memory.md 46.18 | Story mutations requiring idle (`edit`, `show_draft`, `switch_swipe`, `delete_last`) and idle-only Job kinds are refused while busy (including `send_free` and tail) | `edit-without-busy-check`, `swipe-switch-without-busy-check`, `show-draft-without-busy-check` |
 | `StopLeavesIdle` | dashboard.md 39.4, 39.17; options.md 24.5 | Pressing Stop always leaves the Game idle with no failure line and no Options failure | `stop-keeps-the-run`, `idle-stop-keeps-failure-line` |
 | `StopNoFailureLine` | dashboard.md 39.4 | No failure line of a stopped Job survives Stop on an existing Game | `stop-keeps-failure-line` |
 | `StopClearsOptionsFailure` | options.md 24.5 | No Options failure of a stopped Job survives Stop on an existing Game | `stop-keeps-options-failure` |
@@ -139,7 +139,7 @@ Pre-Quantifier writes go through `OwnActive(j)` (`JobWriter::hold_active`), and 
 | `RunHoldsItsGame` | autoplay.md 41.17, 41.27 | An unstopped Autoplay run keeps its holder on its Game between Jobs until it ends | `job-drop-removes-the-run`, `run-end-without-run-check` |
 | `StoppedRunStartsNoJob` | autoplay.md 41.6, 41.26 | A cut Autoplay run never starts another Job | `accept-without-run-check` |
 | `RunRefusesGameSettings` | autoplay.md 41.12 | Saving Game settings never lands while Autoplay holds the Game | `settings-write-during-a-run` |
-| `ActiveJobRefusesGameSettings` | actions.md 6.5 and autoplay.md 41.12 | Saving Game settings never lands while a plain Job runs before Send frees (`!sendFree`), and succeeds once Send is free | `settings-write-during-active-job` |
+| `ActiveJobRefusesGameSettings` | actions.md 6.8 and autoplay.md 41.12 | Saving Game settings never lands while a plain Job runs before Send frees (`!sendFree`), and succeeds once Send is free | `settings-write-during-active-job` |
 | `RunEndReasons` | autoplay.md 41.x; story_memory.md 46.5, 46.22 | Autoplay ends with `"stopped"` only if cut, and `"jobFailed"` only when a narrator call failed | `moved-job-ends-as-failure`, `memory-writer-failure-fails-the-job`, `write-ahead-call-failure-fails-the-job`, `write-ahead-save-failure-fails-the-job`, `write-ahead-read-failure-fails-the-job` |
 | `BudgetBound` | autoplay.md 41.1 | An Autoplay run never exceeds its cycle budget | `budget-checked-too-late` |
 | `RunFailureLineStays` | autoplay.md 41.4, 41.23 | A failed Autoplay run leaves its failure line visible until reset or cleared | `not-accepted-without-failure-line` |

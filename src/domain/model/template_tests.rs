@@ -56,7 +56,6 @@ fn seed_preset(json: &str) -> PromptPreset {
     serde_json::from_str(json).expect("a shipped seed should parse")
 }
 
-/// One field as the assembler builds it for this fixture, macros rendered.
 fn rendered_field(preset: &PromptPreset, vars: &TemplateVars, field: PresetField) -> String {
     preset
         .render_field_parts(&[], Some(vars))
@@ -276,5 +275,15 @@ fn the_if_impersonate_seed_asks_for_one_short_action() {
     assert!(
         !novel_format.contains("under 60 words"),
         "the Novel message is not capped as an Action: {novel_format}"
+    );
+}
+
+#[test]
+fn replace_user_placeholder_leaves_text_unchanged_when_persona_name_is_blank() {
+    let text = "{{user}} steps forward.";
+    assert_eq!(TemplateVars::replace_user_placeholder(text, ""), text);
+    assert_eq!(
+        TemplateVars::replace_user_placeholder(text, "   \t\n "),
+        text
     );
 }

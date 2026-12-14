@@ -742,7 +742,7 @@ A failure with no lead and a refusal with both lines are pinned there too.
 
 #### Scenario 16.73: A refused dialog form reports in the notice and stays open with its draft
 
-The Save of the Game settings answers 409 while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md` and Scenario 6.5 of `docs/specs/actions.md`), so this scenario is the fallback for a lock that starts while the dialog is open.
+The Save of the Game settings answers 409 while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md` and Scenario 6.8 of `docs/specs/actions.md`), so this scenario is the fallback for a lock that starts while the dialog is open.
 
 ```gherkin
 Given the Game settings dialog of a Game is open with a typed name

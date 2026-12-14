@@ -20,6 +20,7 @@ use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
+use crate::domain::model::template::TemplateVars;
 use crate::error::EngineError;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -160,7 +161,6 @@ impl TailEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoplayRunId(u64);
 
-/// The Autoplay loop owns the budget rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoplayProgress {
     pub done: u32,
@@ -690,7 +690,8 @@ impl GameWriter {
             Self::check_accept_slot(holders, game, &request)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let plan = self.plan_and_start(opener, game, story, &request)?;
+            let is_options = matches!(request, JobRequest::Options);
+            let plan = self.plan_and_start(opener, game, story, request)?;
             let mut tail = match holders.remove(&game) {
                 Some(Holder::Job(JobHolder::Active { entry, mut tail })) => {
                     tail.push(entry.into_tail());
@@ -699,7 +700,7 @@ impl GameWriter {
                 Some(Holder::Job(JobHolder::TailOnly(tail))) => tail.into_vec(),
                 _ => Vec::new(),
             };
-            if matches!(request, JobRequest::Options) {
+            if is_options {
                 for entry in &mut tail {
                     entry.can_write_options = false;
                 }
@@ -762,7 +763,7 @@ impl GameWriter {
             }
             Decision::Next(progress, request) => (progress, request),
         };
-        let plan = match self.plan_and_start(opener, game, story, &request) {
+        let plan = match self.plan_and_start(opener, game, story, request) {
             Ok(plan) => plan,
             Err(not_accepted) => return AutoplayAccept::NotAccepted(not_accepted),
         };
@@ -782,11 +783,13 @@ impl GameWriter {
         opener: &TxOpener,
         game: GameId,
         story: StoryEnd,
-        request: &JobRequest,
+        request: JobRequest,
     ) -> Result<JobPlan, NotAccepted> {
-        let plan = JobPlan::for_request(request, story)
+        let row = self.require_game_and_persona(game, opener)?;
+        let request = request.with_user_placeholder_replaced(&row.persona_name);
+        let plan = JobPlan::for_request(&request, story)
             .map_err(|plan_error| self.plan_refused(game, plan_error, opener))?;
-        self.require_records(game, &plan, opener)?;
+        self.require_start_state(game, &plan, opener)?;
         self.accept_in_tx(game, &plan, opener)?;
         Ok(plan)
     }
@@ -998,8 +1001,14 @@ impl GameWriter {
                 Ok(None) => return Err(NotAccepted::NotFound(MissingRecord::Message)),
                 Err(error) => return Err(self.unreadable(game, Record::Message, &error, opener)),
             };
+            let row = match self.storage.get_game(game.0) {
+                Ok(Some(row)) => row,
+                Ok(None) => return Err(self.missing(game, Record::Game, opener)),
+                Err(error) => return Err(self.unreadable(game, Record::Game, &error, opener)),
+            };
+            let text = TemplateVars::replace_user_placeholder(text, &row.persona_name);
             opener
-                .open(game, |tx| tx.set_swipe_text(at, text))
+                .open(game, |tx| tx.set_swipe_text(at, &text))
                 .map_err(|error| self.save_failed(game, &error, opener))
         })
     }
@@ -1111,12 +1120,11 @@ impl GameWriter {
         NotAccepted::Failed(failure)
     }
 
-    fn require_records(
+    fn require_game_and_persona(
         &self,
         game: GameId,
-        plan: &JobPlan,
         opener: &TxOpener,
-    ) -> Result<(), NotAccepted> {
+    ) -> Result<Game, NotAccepted> {
         let row = match self.storage.get_game(game.0) {
             Ok(Some(row)) => row,
             Ok(None) => return Err(self.missing(game, Record::Game, opener)),
@@ -1125,7 +1133,15 @@ impl GameWriter {
         if let Err(error) = self.storage.require_persona(&row.persona_key) {
             return Err(self.unreadable(game, Record::Persona, &error, opener));
         }
+        Ok(row)
+    }
 
+    fn require_start_state(
+        &self,
+        game: GameId,
+        plan: &JobPlan,
+        opener: &TxOpener,
+    ) -> Result<(), NotAccepted> {
         let Some(order) = plan.first_order() else {
             return Ok(());
         };

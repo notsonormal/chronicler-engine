@@ -593,7 +593,7 @@ const MAIN_NARRATION: &str = "The main narration.";
 const EVENT_NARRATION: &str = "The Character greets you warmly.";
 const SECOND_PRESET_TEXT: &str = "SecondPresetMarker";
 
-// [docs/specs/actions.md] SCENARIO: 6.5
+// [docs/specs/actions.md] SCENARIO: 6.8
 #[tokio::test]
 async fn test_mid_job_settings_save_refused_in_active_phase_and_accepted_when_send_free() {
     use chronicler_engine::test_support::TestPromptPreset;
