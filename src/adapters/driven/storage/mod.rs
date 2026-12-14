@@ -23,7 +23,7 @@ pub use core::*;
 pub use transaction::{Tx, TxToken, TxWrite};
 
 #[cfg(feature = "testing")]
-pub use test_support::{TestFailureHandle, TestOverride};
+pub use test_support::{CallPause, TestFailureHandle, TestOverride};
 
 #[cfg(feature = "testing")]
 mod test_support;

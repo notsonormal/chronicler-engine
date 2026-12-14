@@ -3,6 +3,9 @@
 Endpoints:
 - `POST /action`
 - `POST /games/:id/settings`
+- `POST /status/reset-busy`
+- `POST /reset`
+- `POST /games/:id/delete`
 - `GET /screen?parts=header`
 - `GET /screen?parts=failure-banner`
 - `GET /screen?parts=settings`
@@ -19,6 +22,7 @@ Endpoints:
 Given an active Game whose newest Quantifier attempt carries an error message
 When the client GET /screen?parts=failure-banner
 Then the response carries a failure banner naming the Quantifier and its failure effect
+And that Role's banner line carries a dismiss control identifying the Role and that failed call
 And the banner states that role health covers every game
 And the banner's Details disclosure lists each role with the backend and model of its newest attempt
 And a role whose newest attempt succeeded reads as a success
@@ -45,7 +49,8 @@ Then the Connections sub-tab's warning marker stays empty
 Given an active Game whose newest Quantifier attempt carries an error message
 And whose newest Narrator attempt succeeded
 When the client GET /screen?parts=failure-banner
-Then the Details disclosure marks the Quantifier row as degraded
+Then the failure banner carries a dismissible line for the Quantifier and none for the Narrator
+And the Details disclosure marks the Quantifier row as degraded
 And it marks no other row as degraded
 ```
 
@@ -59,7 +64,7 @@ And the response carries no failure banner and no health cell
 And the response carries no out-of-band swap
 When the client GET /screen?parts=settings
 Then the response carries a health cell for each role row, with no out-of-band swap
-And the failed role's cell reports it as Degraded
+And the failed role's cell reports it as Degraded with the failed call timestamp, backend, and model, its raw failure text behind Details, no story effect, and no Clear button
 And the response carries the Connections sub-tab's warning marker, which is present
 When a later attempt for that role succeeds
 And the client GET /screen?parts=settings again
@@ -139,6 +144,10 @@ And the Job ends
 And the client GET /screen?parts=status-display
 Then the status response carries the empty-answer line, not the unreadable-answer line
 And the story log holds no Narration of that Action
+When the client GET /screen?parts=settings
+And the client GET /screen?parts=failure-banner
+Then the Narrator role row reports Degraded with the recorded empty-answer error
+And the failure banner names the Narrator
 ```
 
 #### Scenario 38.10: A contradiction after the text keeps the text and names its own line
@@ -285,4 +294,97 @@ When the call is released and the Job ends
 And the client GET /screen?parts=status-display
 Then the status display answers Ready with no failure line
 And the story log holds neither that Action's Input nor a Narration of that Action
+```
+
+#### Scenario 38.22: A Job panic saves the internal-error failure line, frees the Game, and stores nothing of the Job
+
+```gherkin
+Given a Game whose narrator call panics with an error message
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and "The engine failed with an internal error."
+And the line does not name the Action
+And the panic message is reachable only inside the response's disclosure
+And the Game is idle
+And the story log holds neither that Action's Input nor a Narration of that Action
+
+Given a Game whose Autoplay run reaches a Job whose narrator call panics with an error message
+When the client POST /autoplay with cycles=2
+And the run ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and "The engine failed with an internal error."
+And the panic message is reachable only inside the response's disclosure
+And the Game is idle
+And the story log holds no Message of that panicked Job
+```
+
+#### Scenario 38.23: HTTP 401, 402, 403, and 429 answers from the provider show cause-specific failure lines
+
+```gherkin
+Given a Game whose narrator call receives the HTTP status of one row of the Examples table below
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and the line of that row
+And the line does not say "not sent"
+And the provider's response detail is reachable only inside the response's disclosure
+And the story log holds neither that Action's Input nor a Narration of that Action
+
+Examples:
+| HTTP status | Line |
+| 401 | The API key was refused. Check it in Settings. |
+| 403 | The API key was refused. Check it in Settings. |
+| 402 | The provider reports no credit left. |
+| 429 | Too many requests. Wait a moment and try again. |
+```
+
+#### Scenario 38.24: Unusable or cut Quantifier answers mark the Quantifier Degraded until a usable reading succeeds
+
+```gherkin
+Given a Game with a Character present in the current Room
+And a narrator backend that answers with Narration text
+And a quantifier backend whose first attempt hits the output token limit before finishing and whose second attempt answers either with plain text naming no known Character or by hitting the output token limit again
+When the client POST /action with command="look"
+And the Job ends
+Then the Quantifier was asked twice
+And the status response is Ready
+And the Room and the Characters present are kept
+When the client GET /screen?parts=settings
+And the client GET /screen?parts=failure-banner
+Then the Quantifier role row reports Degraded with an error on that call
+And the failure banner names the Quantifier
+When a later Action runs whose Quantifier returns a valid JSON empty Character list or another usable reading
+Then the Room and the Characters present update to the usable reading and the Quantifier role row returns to Healthy with no failure banner
+```
+
+#### Scenario 38.25: A stopped Job's late answer does not move Role health, while a live tail Job's call does
+
+```gherkin
+Given an active Game with a Healthy Narrator and a running Job whose Narrator call is held
+When the client POST /status/reset-busy, POST /reset, or (after switching away) POST /games/:id/delete
+And the held Narrator call returns an error
+Then the Narrator role row remains Healthy and no failure banner is raised
+Given a running Job in the Options step that moves into the tail when an early Action sends
+When the tail Job's held call finishes with an error
+Then that Role's newest recorded call records the failure
+```
+
+#### Scenario 38.26: Pruning keeps each Role's newest call row so a rare Role stays visible
+
+```gherkin
+Given an app state with a recorded failed call for a rare Role
+When busy Roles record more than the retention limit of newer calls
+Then the rare Role's newest call row remains in storage
+And the failure banner and settings continue to report that rare Role as Degraded until that Role records a succeeding call
+```
+
+#### Scenario 38.27: A failed call record write logs a warning and preserves the Job's original failure line
+
+```gherkin
+Given a running Job whose Narrator call fails or returns empty text
+And storage fails the write of that call's LLM message row
+When the Job ends
+And the client GET /screen?parts=status-display
+Then the status response still carries the Narrator call's original failure line, not a save-record failure
 ```

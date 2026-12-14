@@ -1,7 +1,7 @@
 # Feature Spec: The screen load, request answers and the Game header
 
 Endpoints:
-- `GET /screen?parts=<names>`, `GET /screen?parts=<names>&games_page=<n>` and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
+- `GET /screen?parts=<names>`, `GET /screen?parts=<names>&games_page=<n>`, `GET /screen?parts=<names>&llm_game=<id|all>` and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - every `POST` route
 - the `GET` routes that open a dialog, for a record that is gone: `GET /fragment/games/:id/settings`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`
 - the Game-bound `POST` routes: `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /message/:id/room`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use` and `POST /status/reset-busy`
@@ -187,7 +187,7 @@ These properties hold across every `POST` route and are observable through HTTP.
 Drift indicates a regression even if all scenarios pass.
 
 - **I.1** The answer carries `X-Revision: <server>:<revision>`. `<server>` and `<revision>` are the `server` and the `revision` of `GET /changes` (`docs/specs/changes.md`), read after the handler has ended. A success, a refusal and a failure all carry it. A request that wrote nothing carries the current stamp.
-- **I.2** A Game that a Job or a run holds refuses a write with `409`. The first line of the body is "The Game is busy, so <the words of the route>." and the second line is "Still thinking...". The refusal writes nothing.
+- **I.2** A write that the busy state of a Game refuses answers `409`. Story-changing writes and Autoplay refuse while any Job or Autoplay run holds the Game. `POST /action` and `POST /action/check` refuse while Autoplay or a Job before Send frees holds the Game. `POST /games/:id/settings` refuses while Autoplay, a Draft Job, or a Job before Send frees holds the Game. The first line of the body is "The Game is busy, so <the words of the route>." and the second line is "Still thinking...". The refusal writes nothing.
 - **I.7** A `POST` is refused with `403` before any other check when its `Origin` header is not `http://` or `https://` followed by its `Host` header. It is also refused when `Sec-Fetch-Site` is not `same-origin` or `none`. A request with neither header passes. The refusal reads and writes nothing.
 
 These properties hold across every Game-bound route (the endpoints above) and are observable through HTTP.

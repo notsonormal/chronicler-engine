@@ -24,3 +24,8 @@ Session `01a233a2-6e45-7196-abb8-ac780288f110` (the layout-shift audit) hit it a
 ## More evidence (2026-12-14, `test-suite-lean` coordinator session `01a27189` and its sub-agents)
 
 - Ticket 12 build: `pkill -f "deps/browser-d27"` and then a `pgrep -f … | kill` loop both exited 143, killing the agent's own shell twice while orphan browsers ran.
+
+## More evidence (2026-12-14, `turn-flow` coordinator session `df86d919`, tickets 05+07 `b79d50ad`)
+
+- **known** `b79d50ad` ran a background TLC check (`task-974`, `00:10:56Z`) ending with `; pkill -f "tlc2\.TLC" || true` and ended its turn waiting for completion. After all five diagram configs finished (`00:12:19Z`), `pkill -f "tlc2\.TLC"` matched its own `bash -c` wrapper shell and killed it.
+- **known** The Antigravity harness queued `"Tool execution was canceled"` with `MESSAGE_PRIORITY_LOW`, which did not wake the idle subagent — stranding `b79d50ad` overnight for 17h 15m until the coordinator manually woke it (`df86d919`, `17:28:01Z`). This raises the cost of `pkill -f` from a one-turn retry to an indefinite stall on background tasks.

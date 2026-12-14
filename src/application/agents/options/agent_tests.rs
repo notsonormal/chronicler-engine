@@ -15,6 +15,7 @@ use crate::test_support::{
 };
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::game::GameId;
+use crate::domain::model::llm_message::{CallKind, LlmMessagesFilter};
 
 const SET_A: &str = "<suggestion>Search the desk</suggestion>\
 <suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
@@ -169,10 +170,11 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
         .expect("a parsed answer is an offered set");
 
     let recorded = storage
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("the LLM message read back");
     let call = recorded.last().expect("the call is recorded");
     assert_eq!(call.agent_name, "options");
+    assert_eq!(call.call_kind, Some(CallKind::Options));
     assert!(call.error_message.is_none());
     assert!(sent_user_text(call).contains("<CurrentRoom>"));
 }
@@ -195,9 +197,14 @@ fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
         .expect("the second answer is an offered set");
 
     let mut recorded = storage
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("the LLM message read back");
     recorded.sort_by_key(|call| call.id);
+    assert!(
+        recorded
+            .iter()
+            .all(|call| call.call_kind == Some(CallKind::Options))
+    );
     let errors: Vec<_> = recorded
         .iter()
         .map(|call| call.error_message.as_deref())
@@ -337,6 +344,7 @@ fn test_the_call_settings_reach_the_model_call() {
             .unwrap()
             .clone(),
         game: Some(GameId(7)),
+        job: None,
     };
     let settings = AgentSettings {
         call: call.clone(),

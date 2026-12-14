@@ -189,8 +189,12 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
     );
     let send = fetch_part(&story.app, "send-control").await;
     assert!(
-        send.contains(">Send<") && send.contains(" disabled") && !send.contains("icon-spin"),
-        "Send renders disabled with its own label and no spinner: {send}"
+        send.contains(">Send<")
+            && !send.contains(" disabled")
+            && !send.contains("Generating")
+            && !send.contains("icon-spin")
+            && send.contains(r#"id="stop-btn""#),
+        "Send renders enabled beside Stop with its own label and no spinner: {send}"
     );
     assert_eq!(
         fetch_status_label(&story.app).await,
@@ -198,9 +202,15 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
         "the status display names the write"
     );
     assert_eq!(
-        post_action(&story.app, "wait").await.status(),
+        post_form(
+            &story.app,
+            "/swipe/new",
+            &format!("message={}", narration.id)
+        )
+        .await
+        .status(),
         StatusCode::CONFLICT,
-        "a second Action is refused while the write ahead runs"
+        "story-changing Retry is refused while the write ahead runs"
     );
     hold.release();
     story.settle().await;
@@ -515,5 +525,172 @@ async fn test_a_job_that_ends_with_a_failure_line_writes_nothing_ahead() {
         roles(&calls),
         [Role::Narrator, Role::Quantifier, Role::Trigger],
         "no writer call after the narrator call"
+    );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.33
+#[tokio::test]
+async fn test_a_second_action_accepted_during_write_ahead_lets_entry_land_on_its_saved_swipe() {
+    assert_the_inputs_hold_their_sizes();
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("Mara nods slowly.")
+            .story_memory(scene(SECOND_ENTRY))
+            .optional()
+            .turn("You watch the lantern."),
+    );
+    let hold_wa = story.model.hold(Role::StoryMemory);
+
+    assert!(post_action(&story.app, "look").await.status().is_success());
+    assert!(
+        hold_wa.wait_started(2000),
+        "the first Job reaches its write ahead call"
+    );
+    let first_swipe = story
+        .storage
+        .stories()
+        .tail(story.game)
+        .expect("tail reads")
+        .map(|tail| tail.current_at())
+        .expect("first Narration Swipe exists");
+
+    let hold_second_narrator = story.model.hold(Role::Narrator);
+    let second_resp = post_action(&story.app, "listen").await;
+    assert_eq!(
+        second_resp.status(),
+        StatusCode::OK,
+        "a second Action accepts while the write ahead runs"
+    );
+    assert!(
+        hold_second_narrator.wait_started(1000),
+        "the second Job starts its narrator call"
+    );
+
+    hold_wa.release();
+    assert!(
+        hold_wa.wait_taken(1000),
+        "the held write ahead takes its answer"
+    );
+    let landed = crate::test_utils::wait_for_condition_async(
+        std::time::Duration::from_secs(2),
+        std::time::Duration::from_millis(10),
+        || async {
+            let on_first_swipe = story
+                .storage
+                .stories()
+                .memory_entries_of_swipe(story.game, first_swipe, i64::MAX as u64)
+                .expect("swipe memory entries read");
+            on_first_swipe
+                .iter()
+                .any(|entry| entry.what_happened.contains(FIRST_ENTRY))
+        },
+    )
+    .await;
+    assert!(
+        landed,
+        "timed out waiting for write-ahead entry on first saved Swipe {first_swipe:?}"
+    );
+
+    hold_second_narrator.release();
+    story.settle().await;
+
+    let third_calls = story
+        .calls_of_action(&input_as_long_as_the_stand_in())
+        .await;
+    assert_eq!(
+        roles(&third_calls),
+        [Role::Narrator, Role::Quantifier],
+        "no before-narration writer call runs when the write-ahead entry landed"
+    );
+    let narrator = of_role(&third_calls, Role::Narrator);
+    assert!(
+        narrator.user_prompt().contains(FIRST_ENTRY),
+        "the later Action reads the write-ahead entry from the first Narration's saved Swipe: {}",
+        narrator.user_prompt()
+    );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.34
+#[tokio::test]
+async fn test_overlapping_write_ahead_skips_already_covered_memory_entries() {
+    assert_the_inputs_hold_their_sizes();
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .story_memory(scene(SECOND_ENTRY))
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("Mara nods slowly.")
+            .turn("You watch the lantern."),
+    );
+    let hold_wa = story.model.hold(Role::StoryMemory);
+
+    assert!(post_action(&story.app, "look").await.status().is_success());
+    assert!(
+        hold_wa.wait_started(2000),
+        "the first Job reaches its write ahead call"
+    );
+
+    let second_resp = post_action(&story.app, INPUT_LONGER_THAN_THE_STAND_IN).await;
+    assert_eq!(
+        second_resp.status(),
+        StatusCode::OK,
+        "the second Action is accepted while the write ahead runs"
+    );
+
+    let second_saved = crate::test_utils::wait_for_condition_async(
+        std::time::Duration::from_secs(2),
+        std::time::Duration::from_millis(10),
+        || async {
+            story
+                .storage
+                .stories()
+                .memory_entries(story.game, None)
+                .expect("memory entries read")
+                .entries()
+                .iter()
+                .any(|entry| entry.what_happened.contains(SECOND_ENTRY))
+        },
+    )
+    .await;
+    assert!(
+        second_saved,
+        "timed out waiting for second Job's before-narration entry to save"
+    );
+
+    hold_wa.release();
+    assert!(
+        hold_wa.wait_taken(1000),
+        "the delayed write ahead takes its answer"
+    );
+    story.settle().await;
+
+    let saved = story
+        .storage
+        .stories()
+        .memory_entries(story.game, None)
+        .expect("memory entries read");
+    assert_eq!(
+        saved.entries().len(),
+        1,
+        "overlapping delayed write ahead must not add a duplicate entry: {:?}",
+        saved.entries()
+    );
+    assert!(
+        saved.entries()[0].what_happened.contains(SECOND_ENTRY),
+        "the entry saved by the second Job stays: {:?}",
+        saved.entries()
+    );
+
+    let third_calls = story
+        .calls_of_action(&input_as_long_as_the_stand_in())
+        .await;
+    let narrator = of_role(&third_calls, Role::Narrator);
+    assert!(
+        narrator.user_prompt().contains(SECOND_ENTRY)
+            && !narrator.user_prompt().contains(FIRST_ENTRY),
+        "narrator prompt must contain only the non-duplicated entry: {}",
+        narrator.user_prompt()
     );
 }

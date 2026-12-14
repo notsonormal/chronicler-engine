@@ -742,7 +742,7 @@ A failure with no lead and a refusal with both lines are pinned there too.
 
 #### Scenario 16.73: A refused dialog form reports in the notice and stays open with its draft
 
-The Save of the Game settings answers 409 while an Autoplay run holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md`), so this scenario is the fallback for a run that starts while the dialog is open.
+The Save of the Game settings answers 409 while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md` and Scenario 6.8 of `docs/specs/actions.md`), so this scenario is the fallback for a lock that starts while the dialog is open.
 
 ```gherkin
 Given the Game settings dialog of a Game is open with a typed name
@@ -1007,4 +1007,70 @@ When the player presses Stop, and its answer is held
 And a screen load shows the Game idle with no failure line and no .log-entry[data-pending]
 And the answer of the Stop comes back
 Then the Action input holds "look at the door"
+```
+
+#### Scenario 16.95: A refused second send keeps the pending state of the accepted first send
+
+```gherkin
+Given the dashboard is loaded and idle, and a screen load is held
+When the client clicks Retry and the engine takes it, so #action-status shows "Thinking..."
+And the client clicks Retry again before the screen shows the first answer, and the engine refuses it with 409
+Then #notice shows the refusal report
+And #action-status still shows "Thinking..." and #action-area carries the state "generating"
+When the screen shows the first answer
+Then #action-status is empty
+```
+
+#### Scenario 16.96: A preview send keeps its draft Game when the Action input was emptied
+
+```gherkin
+Given the dashboard shows Game 1
+And the text check returned a preview for a command in the Action input
+When the client empties the Action input
+And the engine switches the active Game to Game 2 and the page shows Game 2
+And the client presses Send Original in the preview
+Then the request carries the header X-Chronicler-Game with the id of Game 1
+And the engine refuses it with 409 and "The active Game changed, so the Action was not sent."
+And #notice shows that line
+And the engine took no Action
+```
+
+#### Scenario 16.97: A Game switch resets the announcement memories, and a cleared failure line announces "Ready"
+
+```gherkin
+Given the dashboard shows Game 1, and its story log and Options dock have loaded
+When the active Game switches to Game 2, whose story log holds another story and whose Options dock holds another set of Options
+Then #narration-announcer and #options-announcer stay empty
+When a new Narration later arrives for Game 2
+Then #narration-announcer announces only that new Narration
+
+Given the dashboard shows a Game whose status display shows a failure line while #status-announcer held "Ready" earlier
+When the failure line clears and #status-display returns to Ready
+Then #status-announcer announces "Ready"
+```
+
+#### Scenario 16.101: Dismissing a Role's failure line hides it across reloads, tab switches, and Game deletes until a newer failed call arrives
+
+```gherkin
+Given the dashboard is loaded with a Role degraded at failed call id N
+When the client activates that Role's dismiss control
+Then that Role's failure line is hidden and the banner hides when no other Role remains visible
+When the client switches tabs, reloads the page, or deletes and resets Games while the newest failure for that Role still has id N
+Then that Role's failure line stays hidden
+When a newer failed call for that Role arrives with id greater than N and the failure banner loads
+Then the banner and that Role's failure line become visible again
+When a second Role is also degraded and only the first Role is dismissed
+Then only the second Role's line remains visible until it is also dismissed or recovers
+```
+
+#### Scenario 16.102: The unreachable banner stays visible without a dismiss control when Role failures are dismissed
+
+```gherkin
+Given the dashboard is loaded with a degraded Role that the client dismissed
+When the engine becomes unreachable
+Then #failure-banner is visible as an alert showing #failure-banner-unreachable
+And #failure-banner-unreachable carries no dismiss control
+And the dismissed Role's failure block stays hidden
+When the engine becomes reachable again
+Then #failure-banner becomes hidden again while the dismissed Role stays hidden
 ```

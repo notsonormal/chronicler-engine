@@ -18,16 +18,28 @@ sync_date = "2026-12-13"
 path = "src/application/generation/gate.rs"
 functions = [
   { name = "BusyRegistry::hold", hash = "d1461a49b8545630" },
+  { name = "NonEmptyTail::contains", hash = "630ec32569e00287" },
+  { name = "Holder::has_active_job", hash = "36144b0fe258cd17" },
+  { name = "Holder::has_job", hash = "75bc353dff7cde33" },
+  { name = "Holder::busy", hash = "8472c8340aa99925" },
+  { name = "JobHolder::remove_job", hash = "f3b52d5fa32e6fb7" },
   { name = "GameWriter::require_idle", hash = "327dacdbd8a63a68" },
-  { name = "GameWriter::accept", hash = "fccd5ce84f846594" },
-  { name = "GameWriter::accept_for_autoplay", hash = "7385bc5383118425" },
+  { name = "GameWriter::allows_during_send_free", hash = "538bf6cd31acb702" },
+  { name = "GameWriter::check_accept_slot", hash = "09adc1734a79c134" },
+  { name = "GameWriter::accept", hash = "5dcb25cb5dc6dfcb" },
+  { name = "GameWriter::accept_for_autoplay", hash = "df23014581fa4cea" },
   { name = "GameWriter::accept_in_autoplay_hold", hash = "8dbcb9d438f5ec9d" },
   { name = "GameWriter::plan_and_start", hash = "69d8340324d401f9" },
   { name = "GameWriter::accept_in_tx", hash = "01701fc4a6f994a2" },
   { name = "GameWriter::not_accepted_with_failure", hash = "479cf5b99856574d" },
   { name = "GameWriter::reserve_for_autoplay", hash = "51cff09f8e2c73e9" },
   { name = "GameWriter::end_autoplay", hash = "47addcbf93b51fce" },
-  { name = "GameWriter::save_game_settings", hash = "81dbb1cd283fdaba" },
+  { name = "GameWriter::status_from_loaded", hash = "8f4c2436920cb805" },
+  { name = "GameWriter::status_from_result", hash = "18a937808f7c2915" },
+  { name = "GameWriter::status", hash = "e7608ed4b8406e2e" },
+  { name = "GameWriter::screen_snapshot", hash = "a7de4e22503c8e24" },
+  { name = "GameWriter::check_presets", hash = "ba64b030e59a4d52" },
+  { name = "GameWriter::save_game_settings", hash = "8978448fed329ab9" },
   { name = "GameWriter::stop", hash = "84f3d0ede4cb6568" },
   { name = "GameWriter::show_draft", hash = "9f950003fa9a34fb" },
   { name = "GameWriter::switch_swipe", hash = "ebcc076cd051d3ef" },
@@ -37,21 +49,26 @@ functions = [
   { name = "GameWriter::clear_failure_and_put_dock", hash = "fa3ce380bb84ec9f" },
   { name = "GameWriter::replace", hash = "b48ed45d28648c7d" },
   { name = "GameWriter::delete", hash = "0f5b7e7add095264" },
+  { name = "GameWriter::is_job_live", hash = "d927fc35262c37e1" },
+  { name = "GameWriter::record_if_job_live", hash = "8a55d1c76c93a380" },
   { name = "JobEntry::of_plan", hash = "8405f885a2cfbaf9" },
-  { name = "JobWriter::hold", hash = "19042e283611ba3c" },
+  { name = "JobEntry::into_tail", hash = "af1b94d1d6032366" },
+  { name = "JobWriter::hold_active", hash = "a6355e4f6a66cd1a" },
+  { name = "JobWriter::hold_any", hash = "fc422883277c54ef" },
+  { name = "JobWriter::release_send", hash = "223df497e9895079" },
   { name = "JobWriter::save_text", hash = "d68cb45ab1d6711b" },
   { name = "JobWriter::save_used_draft", hash = "04b365b87921d49d" },
-  { name = "JobWriter::save", hash = "1f3ba03505d86b9c" },
-  { name = "JobWriter::save_draft", hash = "b4d2ecdbce70f9fe" },
-  { name = "JobWriter::save_state_update", hash = "de0796be4afef56c" },
-  { name = "JobWriter::save_failure", hash = "081d52236b32c01e" },
-  { name = "JobWriter::save_memory_entries", hash = "571e10df88d1f05b" },
-  { name = "JobWriter::save_options", hash = "13d543ccbacb038b" },
-  { name = "JobWriter::step", hash = "3d4667e242b0e753" },
-  { name = "JobWriter::start_generation", hash = "16fe25bd6944ba6a" },
+  { name = "JobWriter::save", hash = "d7120e62034753ee" },
+  { name = "JobWriter::save_draft", hash = "5e0a73c659dbd7b1" },
+  { name = "JobWriter::save_state_update", hash = "27f10c86d8df3444" },
+  { name = "JobWriter::save_failure", hash = "57e320b9bccd8e69" },
+  { name = "JobWriter::save_memory_entries", hash = "7deb8aebf821c76c" },
+  { name = "JobWriter::save_options", hash = "d103fedf89df5677" },
+  { name = "JobWriter::step", hash = "b823cb10a1f070d4" },
+  { name = "JobWriter::start_generation", hash = "f440826f98399d30" },
   { name = "JobWriter::write_new_message", hash = "fe279812218e05b0" },
   { name = "JobWriter::write_new_swipe", hash = "7c9d7e0ea83446b9" },
-  { name = "Drop for JobWriter", hash = "ef27c6fcc4c317db" },
+  { name = "Drop for JobWriter", hash = "ffd8f958219f0e7f" },
 ]
 
 [[files]]
@@ -59,8 +76,8 @@ path = "src/application/pipeline/job.rs"
 functions = [
   { name = "Job::start", hash = "823ba4a5efcfba57" },
   { name = "Job::run_accepted", hash = "1a7afb960127ca4e" },
-  { name = "Job::run_story", hash = "eb7599b6b1802799" },
-  { name = "Job::run", hash = "fd0bfd8e971cc2b9" },
+  { name = "Job::run_story", hash = "2cdad28c08a5c621" },
+  { name = "Job::run", hash = "16c389f71edf91c4" },
   { name = "Job::generate", hash = "bb13a4f48bb11fce" },
   { name = "Job::narrate", hash = "fa9bc11f84ccf2a7" },
   { name = "Job::write_draft", hash = "5dac21811a2adb5a" },
@@ -69,12 +86,12 @@ functions = [
   { name = "Job::write_entries", hash = "b5983fb5cdd7b3cf" },
   { name = "Job::run_writer_calls", hash = "816953db58497e7d" },
   { name = "Job::write_ahead", hash = "e36d382c80f8a52e" },
-  { name = "Job::write_ahead_of_the_next_cut", hash = "c260a76988f30da1" },
+  { name = "Job::write_ahead_of_the_next_cut", hash = "5954cb961e1da762" },
   { name = "Job::save_used_draft", hash = "6126d169d62175c1" },
   { name = "EntriesLand::saves_at_once", hash = "a825311b99ee2341" },
   { name = "Job::run_step", hash = "822d3aebb4bba412" },
   { name = "Job::update_state", hash = "83a8b5a7c6cac44f" },
-  { name = "Job::options_step", hash = "0fe6d1e5a59e09b3" },
+  { name = "Job::options_step", hash = "1c5d75c2e68d71ca" },
   { name = "Job::end", hash = "f624fbdfd788acce" },
 ]
 
@@ -91,11 +108,11 @@ functions = [
 path = "src/application/games/catalogue.rs"
 functions = [
   { name = "GameCatalogue::new", hash = "e44f0747908c7d0d" },
-  { name = "GameCatalogue::create_game", hash = "c8d4baaec1b858bc" },
+  { name = "GameCatalogue::create_game", hash = "803b6d9b266b89a9" },
   { name = "GameCatalogue::delete_game", hash = "bd844895ff0895c4" },
-  { name = "GameCatalogue::reset", hash = "13f664a0cf1ea776" },
+  { name = "GameCatalogue::reset", hash = "35d33d2b5d825914" },
   { name = "GameCatalogue::switch_game", hash = "94a7cc11efa4d679" },
-  { name = "GameCatalogue::save_game_settings", hash = "b5bfffd9c57466eb" },
+  { name = "GameCatalogue::save_game_settings", hash = "147bad8be7c8cab9" },
 ]
 
 [[files]]
@@ -106,6 +123,13 @@ functions = [
   { name = "PointerHold::get", hash = "a9fdbf33defb20d9" },
   { name = "PointerHold::set", hash = "285e33c29f60b9a5" },
   { name = "PointerHold::set_new", hash = "b5fe781fa4632fb8" },
+]
+
+[[files]]
+path = "src/application/games/view_query.rs"
+functions = [
+  { name = "GameViewQuery::status", hash = "c97ff09eecfb8cfe" },
+  { name = "GameViewQuery::screen_snapshot", hash = "af0bea2e45a1dce6" },
 ]
 
 # The rules that break at the code on disk, by config. check.py exits 0 only when each config

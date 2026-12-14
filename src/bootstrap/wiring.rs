@@ -41,7 +41,11 @@ fn provider_from_config(config: &LlmConnection) -> Arc<dyn LlmProvider> {
     }
 }
 
-fn recorder_with_storage(storage: Arc<Storage>, preset_type: PresetType) -> Arc<LlmCallRecorder> {
+fn recorder_with_storage(
+    storage: Arc<Storage>,
+    preset_type: PresetType,
+    game_writer: GameWriter,
+) -> Arc<LlmCallRecorder> {
     let resolver_storage = Arc::clone(&storage);
     let resolve: ProviderResolver = Arc::new(move || {
         let settings = resolver_storage.get_settings()?;
@@ -64,7 +68,7 @@ fn recorder_with_storage(storage: Arc<Storage>, preset_type: PresetType) -> Arc<
     let save_fn: SaveLlmMessageFn =
         Arc::new(move |message: &LlmMessage| storage.save_llm_message(message));
 
-    Arc::new(LlmCallRecorder::with_resolver(resolve, save_fn))
+    Arc::new(LlmCallRecorder::with_resolver(resolve, save_fn).with_game_writer(game_writer))
 }
 
 pub struct WiredApp {
@@ -84,6 +88,7 @@ pub struct WiredApp {
 
 fn build_wired_app(
     storage: Arc<Storage>,
+    game_writer: GameWriter,
     recorder: Arc<LlmCallRecorder>,
     impersonate_recorder: Arc<LlmCallRecorder>,
     agent_runner: AgentRunner,
@@ -98,7 +103,6 @@ fn build_wired_app(
         ConnectionTestService::new(settings_service.clone(), Arc::new(provider_from_config));
     let world_catalogue = WorldCatalogue::new(Arc::clone(&storage));
     let persona_catalogue = PersonaCatalogue::new(Arc::clone(&storage));
-    let game_writer = GameWriter::new(Arc::clone(&storage));
     let game_catalogue = GameCatalogue::new(
         Arc::clone(&storage),
         game_writer.clone(),
@@ -145,10 +149,27 @@ pub fn build_app_graph(
     // defer the error to the first generation.
     settings.check_connection_slots()?;
 
-    let narration_recorder = recorder_with_storage(Arc::clone(&storage), PresetType::System);
-    let quantifier_recorder = recorder_with_storage(Arc::clone(&storage), PresetType::Quantifier);
-    let impersonate_recorder = recorder_with_storage(Arc::clone(&storage), PresetType::Impersonate);
-    let options_recorder = recorder_with_storage(Arc::clone(&storage), PresetType::Options);
+    let game_writer = GameWriter::new(Arc::clone(&storage));
+    let narration_recorder = recorder_with_storage(
+        Arc::clone(&storage),
+        PresetType::System,
+        game_writer.clone(),
+    );
+    let quantifier_recorder = recorder_with_storage(
+        Arc::clone(&storage),
+        PresetType::Quantifier,
+        game_writer.clone(),
+    );
+    let impersonate_recorder = recorder_with_storage(
+        Arc::clone(&storage),
+        PresetType::Impersonate,
+        game_writer.clone(),
+    );
+    let options_recorder = recorder_with_storage(
+        Arc::clone(&storage),
+        PresetType::Options,
+        game_writer.clone(),
+    );
     let agent_runner = AgentRunner::from_configs(
         &settings.agents,
         Arc::clone(&quantifier_recorder),
@@ -156,6 +177,7 @@ pub fn build_app_graph(
     );
     build_wired_app(
         storage,
+        game_writer,
         narration_recorder,
         impersonate_recorder,
         agent_runner,
@@ -171,21 +193,44 @@ pub fn build_app_graph_for_tests(
     initial_game: Option<GameId>,
     seed_dirs: Vec<PathBuf>,
 ) -> Result<WiredApp> {
+    build_app_graph_with_writer(
+        Arc::clone(&storage),
+        GameWriter::new(storage),
+        job_deps_override,
+        initial_game,
+        seed_dirs,
+    )
+}
+
+#[cfg(feature = "testing")]
+pub fn build_app_graph_with_writer(
+    storage: Arc<Storage>,
+    game_writer: GameWriter,
+    job_deps_override: Option<JobDeps>,
+    initial_game: Option<GameId>,
+    seed_dirs: Vec<PathBuf>,
+) -> Result<WiredApp> {
     let settings = storage.get_settings()?;
     let mock_provider: Arc<dyn LlmProvider> = Arc::new(MockBackend::new());
-    let recorder = crate::test_support::make_test_recorder_with_storage(
+    let recorder = crate::test_support::make_test_recorder_with_writer(
         Arc::clone(&mock_provider),
         Arc::clone(&storage),
+        game_writer.clone(),
     );
     let agent_runner = if job_deps_override.is_some() {
         AgentRunner::default()
     } else {
-        let options_recorder = recorder_with_storage(Arc::clone(&storage), PresetType::Options);
+        let options_recorder = recorder_with_storage(
+            Arc::clone(&storage),
+            PresetType::Options,
+            game_writer.clone(),
+        );
         AgentRunner::from_configs(&settings.agents, Arc::clone(&recorder), options_recorder)
     };
 
     let mut wired = build_wired_app(
         storage,
+        game_writer,
         Arc::clone(&recorder),
         recorder,
         agent_runner,

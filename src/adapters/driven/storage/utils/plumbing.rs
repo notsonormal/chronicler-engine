@@ -46,6 +46,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 43,
         apply: split_options_presets_by_mode,
     },
+    MigrationStep {
+        version: 44,
+        apply: add_llm_message_call_kind_column,
+    },
 ];
 
 const _: () = {
@@ -145,6 +149,22 @@ fn drop_llm_message_prompt_columns(conn: &Connection) -> Result<(), EngineError>
             conn.execute_batch(&format!("ALTER TABLE llm_messages DROP COLUMN {column};"))
                 .db_context("Migration 40 (drop_llm_message_prompt_columns) failed")?;
         }
+    }
+    Ok(())
+}
+
+fn add_llm_message_call_kind_column(conn: &Connection) -> Result<(), EngineError> {
+    let has_column: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('llm_messages') WHERE name = 'call_kind'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .db_context("Migration 44 (add_llm_message_call_kind_column) failed")?
+        > 0;
+    if !has_column {
+        conn.execute_batch("ALTER TABLE llm_messages ADD COLUMN call_kind TEXT;")
+            .db_context("Migration 44 (add_llm_message_call_kind_column) failed")?;
     }
     Ok(())
 }

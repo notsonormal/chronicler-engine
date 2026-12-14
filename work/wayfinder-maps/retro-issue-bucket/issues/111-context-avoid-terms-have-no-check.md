@@ -57,3 +57,10 @@ Source: `/retro` 2026-12-13 of `turn-flow` ticket `06`, build `01a26f7c-6548`, d
 - **known** `PendingRowView.placeholder` and `.pending-row-placeholder` also reused the *Avoid* word `"placeholder message"` of `Pending row`.
 - **known** Only `/document-review` and Standards review caught both, forcing a full cross-layer rename and another `/verify-gate` + diagram run.
 - **inferred** Any automated term check under option A should cover **Deprecated Terms** as well as `_Avoid_` lines, and ideally run on `work/` tickets when written.
+
+## More evidence (2026-12-14, `turn-flow` batch build, session `df86d919`)
+
+Source: `/retro` 2026-12-14 of `turn-flow/integration` (`df86d919`, tickets 05+07 `b79d50ad`, final document review `9487806d`, fix commit `b27d30e4`).
+
+- **known** `CONTEXT.md:164,190` lists `_Avoid_: Phase`. `"active-phase"`, `"active phase"`, `"post-Quantifier phase"`, and `"lock phases"` entered `docs/specs/{actions,autoplay,browser_autoplay,browser_dashboard}.md`, `docs/diataxis/{explanation/storage_design,reference/game_flow,reference/frontend/dashboard}.md`, `docs/diataxis/reference/diagrams/config_selection.md`, and `.agents/skills/verify-gate/{SKILL.md,diagrams/scenarios.mjs}`.
+- **known** All of them passed slice reviews and `build.py vale` until final `/document-review` (`9487806d`) caught them, requiring a cross-tree sweep and full diagram regeneration (`b27d30e4`).

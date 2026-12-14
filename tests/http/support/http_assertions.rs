@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 
 use chronicler_engine::adapters::driving::http::AppState;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::ScriptedModel;
 
@@ -12,7 +13,6 @@ use super::http_requests::{post_action, post_on_message, response_body, wait_set
 
 pub const STILL_THINKING: &str = "Still thinking...";
 
-/// A refusal: the refused status, and the answer names the reason.
 pub async fn assert_refused(response: axum::response::Response<axum::body::Body>, reason: &str) {
     let status = response.status();
     let body = response_body(response).await;
@@ -35,16 +35,13 @@ pub fn assert_still_thinking(body: &str) {
 pub fn llm_call_count(state: &AppState, agent_name: &str) -> usize {
     state
         .game_view_query
-        .list_latest_llm_messages(50)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 50)
         .expect("list_latest_llm_messages should succeed")
         .into_iter()
         .filter(|message| message.agent_name == agent_name)
         .count()
 }
 
-/// The selected option is the only server-observable proof that a stored
-/// posture (or mode) reached the rendered form; an unselected select renders
-/// the same shell whatever the stored value is.
 pub fn assert_option_selected(html: &str, value: &str, msg: &str) {
     assert!(
         html.contains(&format!(r#"<option value="{value}" selected"#)),
@@ -253,8 +250,6 @@ pub fn opening_tag_of_id(html: &str, id: &str) -> Option<String> {
     Some(html[start..=end].to_string())
 }
 
-/// The two parts of the action controls, as the client fetches them: the body of
-/// `GET /screen?parts=send-control` and the content of `GET /screen?parts=autoplay-controls`.
 pub struct ActionControls {
     pub send: String,
     pub autoplay: String,

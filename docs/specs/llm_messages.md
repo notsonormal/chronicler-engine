@@ -3,18 +3,19 @@
 Endpoints:
 - `POST /action`
 - `GET /screen?parts=llm-messages`
+- `GET /screen?parts=llm-messages&llm_game=<id|all>`
 - `GET /fragment/llm-messages/:id`
 - `POST /games/:id/delete` (it removes the attempts of the Game)
 - `POST /reset` (it keeps the attempts of the Game)
 
-`GET /screen?parts=llm-messages` answers a header for each of the 50 newest attempts.
-A header holds the Agent, the backend and model, and the time. A header of a failed
+`GET /screen?parts=llm-messages` answers the Game filter dropdown and a header for each of the 50 newest attempts of the selected Game. When `llm_game` is absent or names no existing Game, the filter selects the active Game, or `All Games` when no Game is active. `llm_game=all` selects every retained attempt across all Games, including rows whose Game was deleted.
+A header holds the Agent, the call kind when known, the backend and model, and the time. A header of a failed
 attempt also holds the error mark with a short line of its failure text. A header
 holds no prompt, no response and no Raw JSON.
 
 The Open control of a header loads the record of the attempt into the edit
 dialog (`#edit-dialog-body`) through `GET /fragment/llm-messages/:id`. The record is
-read-only. Its root (`data-dialog-form`) carries the title of the dialog.
+read-only. Its root (`data-dialog-form`) carries the title of the dialog, which includes the call kind when known.
 
 ## Scenarios
 
@@ -66,7 +67,7 @@ Given an active Game with a recorded LLM attempt that holds every field
 And a recorded LLM attempt that failed
 When the client GET /fragment/llm-messages/{id} of the first attempt
 Then the response status is "200 OK"
-And the body is a dialog fragment: its root carries `data-dialog-form`, and it holds the title with the id "edit-dialog-title"
+And the body is a dialog fragment: its root carries `data-dialog-form`, and it holds the title with the id "edit-dialog-title" (naming the Agent, the call kind when known, and the time)
 And the body carries the sent messages, the response, the Raw Request JSON and the Raw Response JSON
 And the body names the backend/model
 And the body holds no form control
@@ -118,8 +119,51 @@ Then GET /screen?parts=llm-messages shows the same attempts
 #### Scenario 33.9: The LLM Messages list shows only the 50 newest attempts
 
 ```gherkin
-Given 60 recorded LLM attempts
+Given an active Game with 60 recorded LLM attempts
 When the client GET /screen?parts=llm-messages
 Then the body holds a header for each of the 50 newest attempts
 And it holds no header for the 10 oldest attempts
+```
+
+#### Scenario 33.10: Every model call records its call kind and shows it on its row
+
+```gherkin
+Given an active Game with a Character whose Trigger fires after a Narration, Options enabled, and a short history window that triggers a story memory write
+When the client runs an Action, an Impersonate Input, an event Narration, a Rewrite, a Quantifier call, an Options call and a story memory call
+Then each recorded attempt carries its call kind: Narration, Impersonate, Event, Quantifier, Options, Story memory or Rewrite
+And GET /screen?parts=llm-messages shows the call kind on each attempt's row
+```
+
+#### Scenario 33.11: The LLM Messages list defaults to the active Game and filters by Game or "All Games"
+
+```gherkin
+Given an active Game, a second saved Game, and an attempt whose Game was deleted
+And a recorded attempt of the active Game and of the second Game
+When the client GET /screen?parts=llm-messages
+Then the Game filter selects the active Game
+And the list shows only the attempt of the active Game
+When the client GET /screen?parts=llm-messages&llm_game={second}
+Then the Game filter selects the second Game
+And the list shows only the attempt of the second Game
+When the client GET /screen?parts=llm-messages&llm_game=all
+Then the Game filter selects "All Games"
+And the list shows the attempts of both saved Games and the attempt whose Game was deleted
+When the client GET /screen?parts=llm-messages&llm_game=999999
+Then the Game filter selects the active Game
+And the list shows only the attempt of the active Game
+
+Given an engine with no active Game and an attempt whose Game was deleted
+When the client GET /screen?parts=llm-messages
+Then the Game filter selects "All Games"
+And the list shows the attempt whose Game was deleted
+```
+
+#### Scenario 33.12: An invalid llm_game query answers 400 and renders nothing
+
+```gherkin
+Given an engine with an active Game
+When the client GET /screen?parts=llm-messages&llm_game=<value> for each of "0", "-1", "two" and ""
+Then each response status is "400 BAD_REQUEST"
+And each body is an error fragment that names llm_game
+And no body holds a template
 ```

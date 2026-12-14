@@ -166,7 +166,7 @@ And the story log shows no room on the Action's Narration message
 Given a Game whose Persona is "Julian" with a non-empty background
 And a narrator call held at the model
 When the client POST /action with command="{{user}} checks {{persona_background}}."
-Then GET /screen?parts=story-log renders the Pending row #pending-row with "Julian checks {{persona_background}}."
+Then GET /screen?parts=story-log renders a pending .log-entry.input row with "Julian checks {{persona_background}}."
 When the narrator call answers and the Game is no longer busy
 Then the saved typed Input's text is "Julian checks {{persona_background}}."
 And the narrator prompt's history holds "Julian checks {{persona_background}}."
@@ -210,12 +210,12 @@ And the story log gained no entry for the failure and still ends in the main Nar
 And the story-log fragment still offers the `.retrigger-btn` control on that Narration
 ```
 
-#### Scenario 2.5: A failed or unparseable quantifier answer still completes the action with the prior Character set
+#### Scenario 2.5: A failed, cut, or unparseable quantifier answer still completes the action with the prior Character set
 
 ```gherkin
 Given a game state with a Character "character_1" in the current room
 And a narrator backend that returns a non-empty narration for any prompt
-And a quantifier backend that either fails every call or answers on both attempts with text that is not a room report and names no known Character
+And a quantifier backend that fails every call, hits the output token limit before finishing, or answers on both attempts with text that is not a room report and names no known Character
 When the client POST /action with command="look"
 And the Game is no longer busy
 Then the generation status is Idle
@@ -327,16 +327,20 @@ And the Game is no longer busy
 Then the story log gained exactly 2 player-input messages
 ```
 
-#### Scenario 6.4: The event Narration's call uses the preset that is active when it runs
+#### Scenario 6.8: A Save of the Game settings is refused before Send frees, and accepted once Send is released
 
 ```gherkin
 Given a Game whose analysis fires a Trigger, so the Job narrates an event after its Narration
 And the Job's narrator call is held
+When the client requests GET /fragment/games/{game_id}/settings and GET /screen?parts=games
+Then Save renders disabled with "A generation or an Autoplay run holds this Game. Stop it to save."
+And the Game row carries `data-settings-held` with no `.run-badge` and no `data-run-held`
 When the client sets the Game's system preset to a second preset
-Then the response status is "200 OK"
-When the Job's model answer arrives
-Then the LLM call record of the event Narration shows the system prompt of the second preset
-And the LLM call record of the Narration shows the system prompt of the preset that was active when the Job started
+Then the response status is 409 carrying "Still thinking..."
+When the Job's narrator, analysis, and event narrator calls answer and the Job enters its post-Quantifier tail while the end-of-Job Options call is held
+Then GET /fragment/games/{game_id}/settings renders Save enabled and GET /screen?parts=games omits `data-settings-held`
+And setting the Game's system preset to the second preset answers "200 OK"
+And the LLM call record of the event Narration shows the system prompt of the preset that was active when the Job started
 ```
 
 ### Slash commands

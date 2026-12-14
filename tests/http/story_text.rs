@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{ModelCall, ScriptedModel, TestData, TestDataBuilder};
 
@@ -20,8 +21,6 @@ const REMOTE_IMAGE: &str = "![A remote image](https://example.com/remote.png)";
 const MODEL_IMAGE: &str = "![A model image](data/images/test/model.png)";
 const MODEL_REMOTE_IMAGE: &str = "![A remote model image](https://example.com/model.png)";
 
-/// A World whose description and opening Narration hold `description_image` and
-/// `opening_images` as image lines between their paragraphs.
 fn world_data(description: &str, opening_images: &[&str]) -> TestData {
     let base = TestDataBuilder::default_test().build();
     let mut scenario = base.world.scenarios[0].clone();
@@ -46,8 +45,7 @@ fn imaged_world() -> TestData {
     )
 }
 
-/// The story log as the player reads it: without the raw text of each entry,
-/// which the edit form holds as an attribute.
+/// Strip `data-raw-text` so assertions inspect only what the player sees.
 async fn shown_story_log(app: &axum::Router) -> String {
     let story_log = fetch_part(app, "story-log").await;
     let mut shown = String::new();
@@ -273,7 +271,7 @@ async fn test_no_image_line_of_the_author_reaches_a_prompt() {
         "the Options prompt reads the opening: {options}"
     );
     let records = storage
-        .list_latest_llm_messages(50)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 50)
         .expect("the LLM messages read back");
     assert!(!records.is_empty(), "the calls are recorded");
     for record in &records {

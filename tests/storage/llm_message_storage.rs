@@ -1,5 +1,5 @@
 use chronicler_engine::domain::model::game::GameId;
-use chronicler_engine::domain::model::llm_message::LlmMessage;
+use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use chronicler_engine::test_support::fixtures::llm_message;
 use chronicler_engine::test_support::{empty_sqlite_storage, seed_game_row, test_new_game, tx_token};
 
@@ -18,7 +18,7 @@ fn storage_keeps_the_1000_newest_llm_messages() {
     }
 
     let kept = storage
-        .list_latest_llm_messages(2_000)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 2_000)
         .expect("the list reads");
 
     assert_eq!(kept.len(), 1_000);
@@ -40,7 +40,9 @@ fn a_call_that_ends_after_its_game_was_deleted_is_kept_without_a_game() {
         })
         .expect("a call of a deleted Game still saves");
 
-    let saved = storage.list_latest_llm_messages(1).expect("the list reads");
+    let saved = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 1)
+        .expect("the list reads");
     assert_eq!(saved.len(), 1);
     assert_eq!(saved[0].game, None);
 }
@@ -68,7 +70,7 @@ fn a_reset_gives_the_llm_messages_of_the_old_game_to_the_new_game() {
         .expect("the unit of the reset commits");
 
     let kept = storage
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("the list reads");
     let games: Vec<Option<GameId>> = kept.iter().map(|message| message.game).collect();
     assert_eq!(
@@ -76,4 +78,37 @@ fn a_reset_gives_the_llm_messages_of_the_old_game_to_the_new_game() {
         vec![Some(new), Some(other)],
         "the reset gives the rows of the old Game to the new Game and leaves the rows of other Games"
     );
+}
+
+#[test]
+fn filtered_listing_returns_only_one_game_or_all_including_deleted_game_rows() {
+    let storage = empty_sqlite_storage();
+    let first = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "First"));
+    let second = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "Second"));
+    for (game, model, call_kind, offset) in [
+        (Some(first), "m-first", Some(CallKind::Narration), -30),
+        (Some(second), "m-second", Some(CallKind::Options), -20),
+        (None, "m-deleted", Some(CallKind::Quantifier), -10),
+    ] {
+        storage
+            .save_llm_message(&LlmMessage {
+                game,
+                call_kind,
+                ..llm_message("narrator", model, None, offset)
+            })
+            .expect("the save lands");
+    }
+
+    let only_first = storage
+        .list_latest_llm_messages(LlmMessagesFilter::Game(first), 50)
+        .expect("filtered read succeeds");
+    assert_eq!(only_first.len(), 1);
+    assert_eq!(only_first[0].model_name, "m-first");
+    assert_eq!(only_first[0].call_kind, Some(CallKind::Narration));
+
+    let all = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 50)
+        .expect("all read succeeds");
+    let models: Vec<&str> = all.iter().map(|m| m.model_name.as_str()).collect();
+    assert_eq!(models, vec!["m-first", "m-second", "m-deleted"]);
 }

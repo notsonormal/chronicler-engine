@@ -11,7 +11,7 @@ use crate::domain::model::agent::{Cast, Role, StoryMemoryHookInput};
 use crate::domain::model::game::GameId;
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::generation_parameters::CallSettings;
-use crate::domain::model::llm_message::LlmMessage;
+use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::settings::DEFAULT_MAX_HISTORY_TOKENS;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
@@ -158,7 +158,7 @@ fn recorded_run(model: ScriptedModel) -> Vec<LlmMessage> {
     let recorder = make_test_recorder_with_storage(Arc::new(model), Arc::clone(&storage));
     let _ = StoryMemoryWriter::new(recorder).run(&input, &settings(), budget());
     let mut recorded = storage
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("the LLM message read back");
     recorded.sort_by_key(|call| call.id);
     recorded
@@ -496,11 +496,12 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
         .expect("a good answer gives entries");
 
     let recorded = storage
-        .list_latest_llm_messages(10)
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("the LLM message read back");
     assert_eq!(recorded.len(), 1);
     let call = &recorded[0];
     assert_eq!(call.agent_name, "memory");
+    assert_eq!(call.call_kind, Some(CallKind::StoryMemory));
     assert!(call.error_message.is_none());
     assert_eq!(call.parsed_response, good);
     assert!(sent_user_text(call).contains("[#13 Narration]"));

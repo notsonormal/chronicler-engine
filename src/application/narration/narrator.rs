@@ -13,6 +13,7 @@ use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::history_cut::LeavingMessages;
+use crate::domain::model::llm_message::CallKind;
 use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::rewrite::DraftOf;
@@ -22,7 +23,7 @@ use crate::domain::model::state::generation_status::{GenerationFailure, Generati
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::tail::Tail;
 use crate::domain::model::world::WorldCard;
-use crate::error::EngineError;
+use crate::error::{EngineError, NarrationFailure};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Narrated {
@@ -97,7 +98,7 @@ impl NarrationLoad {
         }
     }
 
-    /// Truncate to saved messages so an in-memory pending Input never enters the story memory writer.
+    /// Exclude any in-memory pending Input at the end of `reserved.entry_tokens()` from the memory writer.
     pub fn saved_leaving_calls(
         &self,
         reserved: &ReservedCut,
@@ -211,8 +212,7 @@ impl Narrator {
         )
     }
 
-    /// It must come from the same inputs as `narrate`, before the story memory writer
-    /// adds entries.
+    /// Must receive the same `writing`, `values`, `preset`, and `budget` as `narrate` (before memory-writer additions).
     pub fn reserve_cut(
         &self,
         writing: Writing,
@@ -243,29 +243,40 @@ impl Narrator {
             .map_err(|e| GenerationFailure::from_engine_error(&e))?;
 
         tracing::info!("Narration LLM call (agent={})", role.agent_name());
-        let narration_result = self
+        let (narration_result, ()) = self
             .recorder_for(writing.preset_type())
-            .complete(
+            .complete_judged(
                 role.agent_name(),
+                CallKind::from(writing.kind()),
                 &assembled.parts,
                 &CallSettings {
                     max_tokens: assembled.max_tokens,
                     ..call.clone()
                 },
+                |result| {
+                    if result.text.trim().is_empty() {
+                        Err(EngineError::Narration(NarrationFailure::Generation {
+                            stage: "narration",
+                            reason: "empty_text",
+                        }))
+                    } else {
+                        Ok(())
+                    }
+                },
             )
-            .map_err(|e| GenerationFailure::from_engine_error(&e))?;
+            .map_err(|e| match &e {
+                EngineError::Narration(NarrationFailure::Generation {
+                    reason: "empty_text",
+                    ..
+                }) => {
+                    GenerationFailure::new(GenerationFailureKind::EmptyText, "the answer was empty")
+                }
+                _ => GenerationFailure::from_engine_error(&e),
+            })?;
         tracing::info!("Narration complete");
 
-        let text = narration_result.text;
-        if text.trim().is_empty() {
-            return Err(GenerationFailure::new(
-                GenerationFailureKind::EmptyText,
-                "the answer was empty",
-            ));
-        }
-
         Ok(Narrated {
-            text,
+            text: narration_result.text,
             backend_name: narration_result.backend_name,
             model_name: narration_result.model_name,
         })

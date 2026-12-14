@@ -10,6 +10,7 @@ use crate::application::ports::llm_provider::AGENT_STORY_MEMORY;
 use crate::application::prompting::token_budget::{message_tokens, TokenBudget};
 use crate::domain::model::agent::StoryMemoryHookInput;
 use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::llm_message::CallKind;
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::error::EngineError;
@@ -50,9 +51,12 @@ impl BeforeNarrationAgent for StoryMemoryWriter {
             input.oldest(),
             input.newest()
         );
-        self.recorder
-            .complete_and_read(AGENT_STORY_MEMORY, &prompt, &call, |result| {
-                answer.read(result)
-            })
+        self.recorder.complete_and_read(
+            AGENT_STORY_MEMORY,
+            CallKind::StoryMemory,
+            &prompt,
+            &call,
+            |result| answer.read(result),
+        )
     }
 }

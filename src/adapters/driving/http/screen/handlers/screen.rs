@@ -10,6 +10,8 @@ use super::parts::{PartRenderer, ScreenView, REWRITE_PANEL_PART, SCREEN_PARTS};
 use crate::adapters::driving::http::utils::error::{failed_answer, invalid_answer};
 use crate::adapters::driving::http::utils::request_layers::REVISION_HEADER;
 use crate::adapters::driving::http::AppState;
+use crate::domain::model::game::GameId;
+use crate::domain::model::llm_message::LlmMessagesFilter;
 
 const ANSWER_GAME_HEADER: &str = "x-game";
 
@@ -18,6 +20,7 @@ pub struct ScreenQuery {
     parts: Option<String>,
     games_page: Option<String>,
     rewrite_message: Option<String>,
+    llm_game: Option<String>,
 }
 
 fn games_page_named(value: Option<&str>) -> Result<u64, String> {
@@ -40,6 +43,19 @@ fn rewrite_message_named(value: Option<&str>, panel_named: bool) -> Result<Optio
             "The part {REWRITE_PANEL_PART} needs rewrite_message, the id of its Message"
         )),
         None => Ok(None),
+    }
+}
+
+pub fn parse_llm_game_query(value: Option<&str>) -> Result<Option<LlmMessagesFilter>, String> {
+    let Some(value) = value else { return Ok(None) };
+    if value == "all" {
+        return Ok(Some(LlmMessagesFilter::All));
+    }
+    match value.parse::<u64>() {
+        Ok(id) if id >= 1 => Ok(Some(LlmMessagesFilter::Game(GameId(id)))),
+        _ => Err(format!(
+            "llm_game \"{value}\" is not \"all\" or the id of a Game"
+        )),
     }
 }
 
@@ -83,17 +99,22 @@ pub async fn screen_handler(
         Ok(message) => message,
         Err(message) => return invalid_answer(message),
     };
+    let llm_messages_filter = match parse_llm_game_query(query.llm_game.as_deref()) {
+        Ok(filter) => filter,
+        Err(message) => return invalid_answer(message),
+    };
     let stamp = state.game_view_query.revision_snapshot().stamp();
-    // Read `stamp` before `active_game_id()`, `busy_snapshot()`, active `Game`, and rendering so `x-revision` is never newer than the Game or parts (S.1 of screen.md).
+    // Read `stamp` before `active_game_id()` and `screen_snapshot()` so `x-revision` is never newer than the Game or parts (S.1 of screen.md).
     let game = state.game_catalogue.active_game_id();
-    let busy = state.game_view_query.busy_snapshot();
-    let active_game = game.map(|game_id| state.game_catalogue.game(game_id));
+    let snapshot = state.game_view_query.screen_snapshot(game);
     let view = ScreenView {
         game,
-        active_game,
-        busy,
+        active_game: snapshot.active_game,
+        busy: snapshot.busy,
+        status: snapshot.status,
         games_page,
         rewrite_message,
+        llm_messages_filter,
     };
 
     let mut body = String::new();
