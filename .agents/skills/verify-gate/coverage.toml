@@ -21,7 +21,7 @@ functions = [
   { name = "GameWriter::require_idle", hash = "327dacdbd8a63a68" },
   { name = "GameWriter::accept", hash = "fccd5ce84f846594" },
   { name = "GameWriter::accept_for_autoplay", hash = "7385bc5383118425" },
-  { name = "GameWriter::accept_in_autoplay_hold", hash = "68f97099cab3bf2a" },
+  { name = "GameWriter::accept_in_autoplay_hold", hash = "8dbcb9d438f5ec9d" },
   { name = "GameWriter::plan_and_start", hash = "69d8340324d401f9" },
   { name = "GameWriter::accept_in_tx", hash = "01701fc4a6f994a2" },
   { name = "GameWriter::not_accepted_with_failure", hash = "479cf5b99856574d" },
@@ -47,7 +47,7 @@ functions = [
   { name = "JobWriter::save_memory_entries", hash = "571e10df88d1f05b" },
   { name = "JobWriter::save_options", hash = "13d543ccbacb038b" },
   { name = "JobWriter::step", hash = "3d4667e242b0e753" },
-  { name = "JobWriter::start_generation", hash = "10285f89b604c757" },
+  { name = "JobWriter::start_generation", hash = "16fe25bd6944ba6a" },
   { name = "JobWriter::write_new_message", hash = "fe279812218e05b0" },
   { name = "JobWriter::write_new_swipe", hash = "7c9d7e0ea83446b9" },
   { name = "Drop for JobWriter", hash = "ef27c6fcc4c317db" },
@@ -60,8 +60,8 @@ functions = [
   { name = "Job::run_accepted", hash = "1a7afb960127ca4e" },
   { name = "Job::run_story", hash = "eb7599b6b1802799" },
   { name = "Job::run", hash = "fd0bfd8e971cc2b9" },
-  { name = "Job::generate", hash = "79513be23ff771a8" },
-  { name = "Job::narrate", hash = "f2afa3925386c0fe" },
+  { name = "Job::generate", hash = "bb13a4f48bb11fce" },
+  { name = "Job::narrate", hash = "fa9bc11f84ccf2a7" },
   { name = "Job::write_draft", hash = "5dac21811a2adb5a" },
   { name = "Job::narrate_draft", hash = "9411f67ed751819b" },
   { name = "Job::narrate_over_one_cut", hash = "f82472bde7344065" },
@@ -81,7 +81,7 @@ functions = [
 path = "src/application/autoplay/driver.rs"
 functions = [
   { name = "AutoplayRun::start", hash = "3738d27af71a06e0" },
-  { name = "AutoplayRun::run_jobs", hash = "581299fa51f5cd34" },
+  { name = "AutoplayRun::run_jobs", hash = "843fb433170b9895" },
   { name = "AutoplayRun::decide", hash = "9a3b29a731987e3f" },
   { name = "Drop for AutoplayRun", hash = "1c6572fe52222090" },
 ]

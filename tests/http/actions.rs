@@ -1297,8 +1297,7 @@ async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http
     let story_log = fetch_part(&app, "story-log").await;
     let pending = pending_row_of(&story_log).expect("the pending row should be rendered");
     assert_eq!(
-        pending.text.as_deref(),
-        Some("Julian checks {{persona_background}}."),
+        pending.text, "Julian checks {{persona_background}}.",
         "the Pending row must show the Persona's name without expanding other macros"
     );
 

@@ -388,7 +388,7 @@ async fn check_first_load_swap_lands_at_the_logs_bottom(
 const END_ROW_PROBE: &str = r#"((selector) => {
     const log = document.getElementById('story-log');
     const line = log.querySelector(selector);
-    const entries = log.querySelectorAll('.log-entry');
+    const entries = log.querySelectorAll('.log-entry[data-id]');
     const newest = entries[entries.length - 1];
     const view = log.getBoundingClientRect();
     const box = line ? line.getBoundingClientRect() : null;
@@ -497,11 +497,11 @@ async fn check_load_that_adds_the_pending_row_follows_the_bottom(
     fill_command_input(&page, "look at the door").await;
     page.locator("#submit-btn").await.click(None).await.unwrap();
     let followed = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
-        let row = read_end_row(&page, "#pending-row").await;
+        let row = read_end_row(&page, r#".log-entry.input[data-pending="input"]"#).await;
         row.present && row.bottom_gap <= 8.0
     })
     .await;
-    let shown = read_end_row(&page, "#pending-row").await;
+    let shown = read_end_row(&page, r#".log-entry.input[data-pending="input"]"#).await;
     assert!(
         followed,
         "the load must show the pending row with the log at its bottom, present {} gap {} px",
@@ -513,12 +513,12 @@ async fn check_load_that_adds_the_pending_row_follows_the_bottom(
     );
     assert!(
         shown.below_newest,
-        "the pending row stands below the newest entry"
+        "the pending row stands below the newest saved entry"
     );
     assert!(shown.in_view, "the pending row is in view");
     assert_eq!(
         shown.entries, before.entries,
-        "the pending row adds no entry to the log"
+        "the pending row adds no saved entry to the log"
     );
 
     stub.status_handle().set(StubStatus::Idle);

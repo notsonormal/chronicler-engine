@@ -10,7 +10,6 @@ use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
 };
 use crate::application::generation::gate::PendingRow;
-use crate::domain::model::agent::Kind;
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::adapters::driven::text_check::CheckResult;
@@ -180,24 +179,16 @@ impl From<&StoryWindowEntry> for StoryRowView {
 }
 
 #[derive(Debug, Clone)]
-pub struct PendingRowView {
-    pub kind: &'static str,
-    pub text: Option<String>,
-    pub status: &'static str,
+pub struct PendingInputView {
+    pub timestamp: String,
+    pub text: SafeHtml,
 }
 
-impl PendingRowView {
+impl PendingInputView {
     pub fn of(row: &PendingRow) -> Self {
-        let (kind, status) = match row.kind {
-            Kind::Narration => ("narration", "The narrator is writing…"),
-            Kind::Impersonate => ("impersonate", "The narrator is writing your next Action…"),
-            Kind::Event => ("event", "The narrator is writing the event…"),
-            Kind::Draft => ("draft", "The narrator is writing a Draft…"),
-        };
         Self {
-            kind,
-            text: row.text.clone(),
-            status,
+            timestamp: row.timestamp.format("%H:%M").to_string(),
+            text: SafeHtml::new(markdown_to_html(&row.text, ImagesShown::None)),
         }
     }
 }
