@@ -413,6 +413,46 @@ Then the response contains a text-check preview that lists one issue, for "casle
 
 The text check ignores each word of the World, Persona, Character, and Room names, including added Rooms.
 
+#### Scenario 1.21: A typed Input replaces `{{user}}` with the Persona's name on entry and leaves other macros unexpanded
+
+```gherkin
+Given a Game whose Persona is "Julian" with a non-empty background
+And a narrator call held at the model
+When the client POST /action with command="{{user}} checks {{persona_background}}."
+Then GET /screen?parts=story-log renders the Pending row #pending-row with "Julian checks {{persona_background}}."
+When the narrator call answers and the Game settles
+Then the saved Input Message text is "Julian checks {{persona_background}}."
+And the narrator prompt's history holds "Julian checks {{persona_background}}."
+And neither the saved Input nor the prompt expands {{persona_background}}
+```
+
+#### Scenario 1.22: The text check replaces `{{user}}` with the Persona's name before checking
+
+```gherkin
+Given a Game whose Persona is "Thrandil"
+And text check mode is Spell
+When the client POST /action/check with command="{{user}} looks at the casle."
+Then the response holds a text-check preview whose Original and Suggested text start with "Thrandil " and carry no "{{user}}"
+And the preview lists one issue, for "casle"
+When the client POST /action/check with command="{{user}} looks around."
+Then the response is 200 with an empty body and dispatches the Action
+And once settled, the saved Input Message text is "Thrandil looks around."
+```
+
+#### Scenario 1.23: `/guide` and `/impersonate` replace `{{user}}` with the Persona's name while other macros stay filtered
+
+```gherkin
+Given a Game whose Persona is "Julian"
+When the client POST /action with command="/guide {{user}} notices the door."
+And the Game settles
+Then the saved Narration stores the guide direction "Julian notices the door."
+And the narrator prompt holds a <Guide> block with "Julian notices the door." and no "{{user}}"
+When the client POST /action with command="/impersonate {{user}} asks {{system}} to open."
+And the Game settles
+Then the saved Impersonate Input stores the impersonate direction "Julian asks {{system}} to open."
+And the narrator prompt holds a <PlayerInput> block with "Julian asks [FILTERED] to open." and no "{{user}}"
+```
+
 ### Confirm
 
 #### Scenario 1.13: Confirming a preview dispatches the command and answers nothing

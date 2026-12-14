@@ -12,6 +12,7 @@ use crate::application::pipeline::job::Job;
 use crate::domain::model::action::Action;
 use crate::domain::model::game::GameId;
 use crate::domain::model::settings::TextCheckMode;
+use crate::domain::model::template::TemplateVars;
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::templates::TextCheckPreviewTemplate;
 
@@ -74,10 +75,11 @@ pub async fn action_check_handler(
         Ok(names) => names,
         Err(e) => {
             tracing::error!("Failed to read the Game names for text check: {e}");
-            Vec::new()
+            Default::default()
         }
     };
-    let ignored_words = [text_check.ignored_words, game_names].concat();
+    let command = TemplateVars::replace_user_placeholder(&command, &game_names.persona_name);
+    let ignored_words = [text_check.ignored_words, game_names.names].concat();
     let result = state
         .text_checker
         .check(&command, text_check.mode, &ignored_words);

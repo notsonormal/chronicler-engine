@@ -8,7 +8,7 @@ use crate::adapters::driven::storage::{Storage, Tx, TxToken};
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
-use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
+use crate::domain::model::game::{Game, GameId, GameSettingsSave, NewGame};
 use crate::domain::model::agent::Kind;
 use crate::domain::model::generation::{
     DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PendingInput, PlanError, Place,
@@ -20,6 +20,7 @@ use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
+use crate::domain::model::template::TemplateVars;
 use crate::error::EngineError;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -511,9 +512,10 @@ impl GameWriter {
         story: StoryEnd,
         request: &JobRequest,
     ) -> Result<JobPlan, NotAccepted> {
-        let plan = JobPlan::for_request(request, story)
+        let mut plan = JobPlan::for_request(request, story)
             .map_err(|plan_error| self.plan_refused(game, plan_error, opener))?;
-        self.require_records(game, &plan, opener)?;
+        let row = self.require_records(game, &plan, opener)?;
+        plan.replace_user_placeholder(request, &row.persona_name);
         self.accept_in_tx(game, &plan, opener)?;
         Ok(plan)
     }
@@ -666,8 +668,14 @@ impl GameWriter {
                 Ok(None) => return Err(NotAccepted::NotFound(MissingRecord::Message)),
                 Err(error) => return Err(self.unreadable(game, Record::Message, &error, opener)),
             };
+            let row = match self.storage.get_game(game.0) {
+                Ok(Some(row)) => row,
+                Ok(None) => return Err(self.missing(game, Record::Game, opener)),
+                Err(error) => return Err(self.unreadable(game, Record::Game, &error, opener)),
+            };
+            let text = TemplateVars::replace_user_placeholder(text, &row.persona_name);
             opener
-                .open(game, |tx| tx.set_swipe_text(at, text))
+                .open(game, |tx| tx.set_swipe_text(at, &text))
                 .map_err(|error| self.save_failed(game, &error, opener))
         })
     }
@@ -784,7 +792,7 @@ impl GameWriter {
         game: GameId,
         plan: &JobPlan,
         opener: &TxOpener,
-    ) -> Result<(), NotAccepted> {
+    ) -> Result<Game, NotAccepted> {
         let row = match self.storage.get_game(game.0) {
             Ok(Some(row)) => row,
             Ok(None) => return Err(self.missing(game, Record::Game, opener)),
@@ -795,10 +803,10 @@ impl GameWriter {
         }
 
         let Some(order) = plan.first_order() else {
-            return Ok(());
+            return Ok(row);
         };
         match self.storage.stories().swipe_state(game, order.start) {
-            Ok(Some(_)) => Ok(()),
+            Ok(Some(_)) => Ok(row),
             Ok(None) => Err(self.missing(game, Record::StartState, opener)),
             Err(error) => Err(self.unreadable(game, Record::StartState, &error, opener)),
         }

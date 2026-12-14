@@ -6,7 +6,7 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    analysis_report, ScriptedModel, TestAppBuilder, TestDataBuilder, TestCharacter,
+    analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestPersona,
 };
 
 use crate::support::app_wiring::{
@@ -639,4 +639,34 @@ async fn assert_the_swipe_controls_send_through_htmx() {
         "the Next swipe control posts the switch: {first_swipe}"
     );
     assert_buttons_send_through_htmx(&first_swipe);
+}
+
+// [docs/specs/story_log.md] SCENARIO: 8.26
+#[tokio::test]
+async fn test_edit_replaces_user_placeholder_http() {
+    let data = TestDataBuilder::default_test()
+        .persona(TestPersona::named("Julian"))
+        .build();
+    let (app, state) = TestAppBuilder::default_test().data(data).build_with_state();
+    let message_id = story_of(&state).last().expect("opening message").id;
+
+    let resp = post_form(
+        &app,
+        &format!("/history/{message_id}"),
+        "text=%7B%7Buser%7D%7D%20steps%20past%20%7B%7Bpersona_background%7D%7D.",
+    )
+    .await;
+    assert_answers_nothing(resp).await;
+
+    let updated = story_of(&state).pop().expect("updated message");
+    assert_eq!(
+        updated.text(),
+        "Julian steps past {{persona_background}}.",
+        "the saved Swipe text must replace {{user}} and leave other macros unexpanded"
+    );
+    let story_log = fetch_part(&app, "story-log").await;
+    assert!(
+        story_log.contains("Julian steps past {{persona_background}}."),
+        "the rendered story log must show the Persona's name: {story_log}"
+    );
 }

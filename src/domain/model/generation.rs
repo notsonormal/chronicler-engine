@@ -9,6 +9,7 @@ use crate::domain::model::state::message_types::{MessageKind, MessageType, Story
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::EventRecord;
 use crate::domain::model::tail::Tail;
+use crate::domain::model::template::TemplateVars;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Place {
@@ -506,5 +507,47 @@ impl JobPlan {
             place: Place::NewSwipeOnLast,
             start: tail.start_at(),
         })
+    }
+
+    pub fn replace_user_placeholder(&mut self, request: &JobRequest, persona_name: &str) {
+        match (self, request) {
+            (Self::Story(story), JobRequest::Action(_)) => {
+                if let Some(input) = story.input.as_mut() {
+                    *input = TemplateVars::replace_user_placeholder(input, persona_name);
+                }
+            }
+            (Self::Story(story), JobRequest::Guide(_)) => {
+                if let Some(GenerationOrder {
+                    generation: Generation::Narration { guide: Some(guide) },
+                    ..
+                }) = story.first.as_mut()
+                {
+                    *guide = TemplateVars::replace_user_placeholder(guide, persona_name);
+                }
+            }
+            (Self::Story(story), JobRequest::Impersonate(Some(_))) => {
+                if let Some(GenerationOrder {
+                    generation:
+                        Generation::Impersonate {
+                            direction: Some(direction),
+                        },
+                    ..
+                }) = story.first.as_mut()
+                {
+                    *direction = TemplateVars::replace_user_placeholder(direction, persona_name);
+                }
+            }
+            (
+                Self::Draft(draft),
+                JobRequest::Rewrite {
+                    request: Some(_), ..
+                },
+            ) => {
+                if let Some(text) = draft.request.as_mut() {
+                    *text = TemplateVars::replace_user_placeholder(text, persona_name);
+                }
+            }
+            _ => {}
+        }
     }
 }

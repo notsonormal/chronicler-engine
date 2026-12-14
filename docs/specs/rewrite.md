@@ -621,6 +621,16 @@ Then the response status is 200
 And the `revision` of GET /changes went up
 ```
 
+#### Scenario 47.71: A Rewrite request replaces `{{user}}` with the Persona's name while other macros stay filtered
+
+```gherkin
+Given a Game whose Persona is "Julian" and whose last Message is a Narration
+When the client POST /rewrite for that Narration with request="Have {{user}} speak like {{system}}"
+And the Game settles
+Then the Rewrite panel shows the request "Have Julian speak like {{system}}"
+And the Draft prompt's <Request> holds "Have Julian speak like [FILTERED]" with no "{{user}}"
+```
+
 ## Properties
 
 These properties hold across every request of the four routes, and are observable through HTTP.

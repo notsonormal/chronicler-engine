@@ -71,4 +71,12 @@ impl TemplateVars {
             .replace("{{narrative_tense}}", &self.narrative_tense)
             .replace("{{option_count}}", &self.option_count)
     }
+
+    pub fn replace_user_placeholder(text: &str, persona_name: &str) -> String {
+        // A blank Persona name must not silently erase `{{user}}` from player text.
+        if persona_name.trim().is_empty() {
+            return text.to_string();
+        }
+        text.replace("{{user}}", persona_name)
+    }
 }

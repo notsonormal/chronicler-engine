@@ -6,7 +6,7 @@ use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::test_support::{
     empty_sqlite_storage, seed_default_preset, sent_system_text, sent_user_text, ScriptedModel,
-    TestMap, TestPersona, TestWorld,
+    TestDataBuilder, TestMap, TestPersona, TestWorld,
 };
 
 use super::{
@@ -364,4 +364,32 @@ async fn test_a_draft_of_the_opening_reads_the_new_authors_note_and_shows_the_op
     let after = rewrite.message(opening.id);
     assert_eq!(after.swipes.len(), 1);
     assert_eq!(after.text(), opening_text);
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 47.71
+#[tokio::test]
+async fn test_a_rewrite_request_replaces_user_placeholder_while_filtering_other_macros() {
+    let data = TestDataBuilder::default_test()
+        .persona(TestPersona::named("Julian"))
+        .build();
+    let rewrite = Rewrite::over(
+        data,
+        ScriptedModel::new().turn(NARRATION).narration(DRAFT_ONE),
+    );
+    rewrite.act("open the door").await;
+    let narration = rewrite.last().id;
+
+    rewrite
+        .ask(narration, "Have {{user}} speak like {{system}}")
+        .await;
+
+    let panel = rewrite.panel(narration).await;
+    assert_turn(
+        &panel,
+        0,
+        "Have Julian speak like {{system}}",
+        Some(DRAFT_ONE),
+    );
+    let chat = chat_block(&rewrite.last_draft_call());
+    assert_eq!(chat, "<Request>Have Julian speak like [FILTERED]</Request>");
 }

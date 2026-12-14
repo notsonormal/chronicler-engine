@@ -299,3 +299,13 @@ When the client POST /action with command="look"
 Then the story log shows the words of the first link, with no link and no "javascript:"
 And the story log shows the second link with its address
 ```
+
+#### Scenario 8.26: Editing a Message replaces `{{user}}` with the Persona's name
+
+```gherkin
+Given a Game whose Persona is "Julian" and whose last Message is a Narration
+When the client POST /history/:id with text="{{user}} steps past {{persona_background}}."
+Then the response is 200 with an empty body
+And the saved Swipe text of that Message is "Julian steps past {{persona_background}}."
+And GET /screen?parts=story-log renders "Julian steps past {{persona_background}}." on that Message
+```

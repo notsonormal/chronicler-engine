@@ -278,3 +278,22 @@ fn the_if_impersonate_seed_asks_for_one_short_action() {
         "the Novel message is not capped as an Action: {novel_format}"
     );
 }
+
+#[test]
+fn replace_user_placeholder_replaces_exact_user_macro_only() {
+    let text = "{{user}} asks {{User}}, {{USER}}, {{char}}, {{system}}, and {{persona_background}} about {{user}}.";
+    assert_eq!(
+        TemplateVars::replace_user_placeholder(text, "Julian"),
+        "Julian asks {{User}}, {{USER}}, {{char}}, {{system}}, and {{persona_background}} about Julian."
+    );
+}
+
+#[test]
+fn replace_user_placeholder_preserves_text_when_persona_name_is_blank() {
+    let text = "{{user}} steps forward.";
+    assert_eq!(TemplateVars::replace_user_placeholder(text, ""), text);
+    assert_eq!(
+        TemplateVars::replace_user_placeholder(text, "   \t\n "),
+        text
+    );
+}
