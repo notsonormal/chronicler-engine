@@ -302,6 +302,7 @@ impl FromStr for NarrativeTense {
     }
 }
 
+// jscpd:ignore-start standard enum derives and serde attribute match sibling setting enums
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -312,6 +313,7 @@ pub enum ResponseLength {
     Moderate,
     Long,
 }
+// jscpd:ignore-end
 
 impl ResponseLength {
     pub const ALL: [Self; 4] = [Self::Flexible, Self::Short, Self::Moderate, Self::Long];
