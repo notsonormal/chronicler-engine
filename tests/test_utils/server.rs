@@ -3,8 +3,10 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::process::{Child, Command};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::thread::JoinHandle;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::adapters::driven::storage::Storage;
@@ -65,12 +67,18 @@ pub fn registered_server_logs() -> Vec<(u16, ServerLogBuffers)> {
         .collect()
 }
 
+const DRAIN_JOIN_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
+const DRAIN_JOIN_POLL: std::time::Duration = std::time::Duration::from_millis(5);
+
+fn lock_recovered<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// Recovers from a poisoned lock, so one panicking test cannot break a later failure dump.
 pub fn buffer_text(buffer: &Arc<Mutex<Vec<u8>>>) -> String {
-    let bytes = match buffer.lock() {
-        Ok(guard) => guard.clone(),
-        Err(poisoned) => poisoned.into_inner().clone(),
-    };
+    let bytes = lock_recovered(buffer).clone();
     String::from_utf8_lossy(&bytes).to_string()
 }
 
@@ -80,11 +88,107 @@ pub fn tail_lines(text: &str, max_lines: usize) -> String {
     lines[start..].join("\n")
 }
 
-/// The files are never removed; delete `tmp/test_server_logs/` to prune.
+/// Live output for the latest server on `port`; later runs on the same port overwrite it,
+/// while failing runs copy their logs to `tmp/test_server_logs/failures/`.
 fn tee_log_path(port: u16, stream: &str) -> Option<std::path::PathBuf> {
     let dir = std::path::PathBuf::from("tmp/test_server_logs");
     fs::create_dir_all(&dir).ok()?;
     Some(dir.join(format!("{port}_{stream}.log")))
+}
+
+static FAILURE_LOG_SEQ: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Clone)]
+pub struct ServerFailureLogTarget {
+    label: String,
+    preserved_paths: Arc<Mutex<Vec<(String, std::path::PathBuf)>>>,
+}
+
+impl ServerFailureLogTarget {
+    pub fn new(label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            preserved_paths: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    pub fn preserved_notes(&self) -> Vec<String> {
+        lock_recovered(&self.preserved_paths)
+            .iter()
+            .map(|(stream, path)| format!("{stream}: {}", path.display()))
+            .collect()
+    }
+
+    pub fn preserved_paths(&self) -> Vec<std::path::PathBuf> {
+        lock_recovered(&self.preserved_paths)
+            .iter()
+            .map(|(_, path)| path.clone())
+            .collect()
+    }
+
+    fn record(&self, stream: &str, path: std::path::PathBuf) {
+        lock_recovered(&self.preserved_paths).push((stream.to_string(), path));
+    }
+}
+
+fn preserve_failed_server_logs(
+    port: u16,
+    buffers: &ServerLogBuffers,
+    target: Option<&ServerFailureLogTarget>,
+    print_tails: bool,
+) {
+    let dir = std::path::PathBuf::from("tmp/test_server_logs/failures");
+    if let Err(err) = fs::create_dir_all(&dir) {
+        eprintln!("⚠️  Failed to create {}: {err}", dir.display());
+        return;
+    }
+    let timestamp_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    let pid = std::process::id();
+    let seq = FAILURE_LOG_SEQ.fetch_add(1, Ordering::Relaxed);
+    let raw_label = target.map(|t| t.label.as_str()).unwrap_or("test_server");
+    let safe_label: String = raw_label
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(80)
+        .collect();
+    let prefix = format!("{timestamp_ms}_{pid}_{seq}_{safe_label}_port{port}");
+
+    for (stream, buffer) in [("stdout", &buffers.stdout), ("stderr", &buffers.stderr)] {
+        let text = buffer_text(buffer);
+        let path = dir.join(format!("{prefix}_{stream}.log"));
+        match fs::write(&path, text.as_bytes()) {
+            Ok(()) => {
+                eprintln!(
+                    "🧾 Preserved failing server {stream} (port {port}): {}",
+                    path.display()
+                );
+                if print_tails {
+                    let tail = tail_lines(&text, 40);
+                    if !tail.is_empty() {
+                        eprintln!("--- failing server {stream} tail (port {port}) ---\n{tail}");
+                    }
+                }
+                if let Some(target) = target {
+                    target.record(stream, path);
+                }
+            }
+            Err(err) => {
+                eprintln!(
+                    "⚠️  Failed to preserve failing server {stream} (port {port}) at {}: {err}",
+                    path.display()
+                );
+            }
+        }
+    }
 }
 
 /// Written as chunks arrive, so a hung or timed-out test still leaves a log file.
@@ -181,14 +285,21 @@ pub fn kill_existing_server(port: u16) {
 }
 
 type ChildOutputBuffer = Arc<Mutex<Vec<u8>>>;
-type StartServerResult = (Child, ChildOutputBuffer, ChildOutputBuffer);
 
-pub fn start_server_with_env(
+struct SpawnedServer {
+    child: Child,
+    stdout_buf: ChildOutputBuffer,
+    stderr_buf: ChildOutputBuffer,
+    stdout_drain: Option<JoinHandle<()>>,
+    stderr_drain: Option<JoinHandle<()>>,
+}
+
+fn spawn_server_with_env(
     port: u16,
     world: &str,
     persona: &str,
     db_file: &std::path::Path,
-) -> StartServerResult {
+) -> SpawnedServer {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_chronicler_engine"));
     cmd.env("RUST_LOG", "chronicler_engine=debug,tower_http=debug")
         .env("CHRONICLER_LOG_CONSOLE", "1")
@@ -211,26 +322,32 @@ pub fn start_server_with_env(
     let stdout_buf = Arc::new(Mutex::new(Vec::<u8>::new()));
     let stderr_buf = Arc::new(Mutex::new(Vec::<u8>::new()));
 
-    if let Some(mut out) = child.stdout.take() {
+    let stdout_drain = child.stdout.take().map(|mut out| {
         let buf = Arc::clone(&stdout_buf);
         let tee = tee_log_path(port, "stdout");
         // Drains a pipe of the child server, a blocking read outside any runtime.
         #[allow(clippy::disallowed_methods)]
         std::thread::spawn(move || {
             drain_to_buffer_and_tee(&mut out, buf, tee);
-        });
-    }
-    if let Some(mut err) = child.stderr.take() {
+        })
+    });
+    let stderr_drain = child.stderr.take().map(|mut err| {
         let buf = Arc::clone(&stderr_buf);
         let tee = tee_log_path(port, "stderr");
         // Drains a pipe of the child server, a blocking read outside any runtime.
         #[allow(clippy::disallowed_methods)]
         std::thread::spawn(move || {
             drain_to_buffer_and_tee(&mut err, buf, tee);
-        });
-    }
+        })
+    });
 
-    (child, stdout_buf, stderr_buf)
+    SpawnedServer {
+        child,
+        stdout_buf,
+        stderr_buf,
+        stdout_drain,
+        stderr_drain,
+    }
 }
 
 /// Runs before the engine starts: the engine writes Settings only when no row
@@ -497,11 +614,17 @@ pub struct TestServer {
     port: u16,
     _db_dir: tempfile::TempDir,
     log_buffers: ServerLogBuffers,
+    stdout_drain: Option<JoinHandle<()>>,
+    stderr_drain: Option<JoinHandle<()>>,
+    failure_target: Option<ServerFailureLogTarget>,
+    preserve_unless_disarmed: bool,
+    print_tails_on_failure: bool,
+    stopped: bool,
 }
 
 impl TestServer {
     pub async fn with_config(port: u16, world: &str, persona: &str, use_mock: bool) -> Self {
-        Self::start(port, world, persona, use_mock).await
+        Self::start(port, world, persona, use_mock, None).await
     }
 
     pub async fn from_config(
@@ -513,11 +636,17 @@ impl TestServer {
         let config = TestConfig::from_file(config_path)?;
         let port = get_available_port(config.port_range.min, config.port_range.max)?;
         let use_mock = config.get_backend(test_name) == "mock";
-        let server = Self::start(port, world, persona, use_mock).await;
+        let server = Self::start(port, world, persona, use_mock, None).await;
         Ok((server, port))
     }
 
-    async fn start(port: u16, world: &str, persona: &str, use_mock: bool) -> Self {
+    async fn start(
+        port: u16,
+        world: &str,
+        persona: &str,
+        use_mock: bool,
+        failure_target: Option<ServerFailureLogTarget>,
+    ) -> Self {
         if port_in_use(port) {
             kill_existing_server(port);
         }
@@ -526,20 +655,37 @@ impl TestServer {
         if use_mock {
             seed_mock_connections(&db_file);
         }
-        let (mut child, stdout_buf, stderr_buf) =
-            start_server_with_env(port, world, persona, &db_file);
+        let spawned = spawn_server_with_env(port, world, persona, &db_file);
         let log_buffers = ServerLogBuffers {
-            stdout: Arc::clone(&stdout_buf),
-            stderr: Arc::clone(&stderr_buf),
+            stdout: spawned.stdout_buf,
+            stderr: spawned.stderr_buf,
         };
         register_server_logs(port, log_buffers.clone());
+        let preserve_unless_disarmed = failure_target.is_some();
+        let mut server = TestServer {
+            child: spawned.child,
+            port,
+            _db_dir: db_dir,
+            log_buffers,
+            stdout_drain: spawned.stdout_drain,
+            stderr_drain: spawned.stderr_drain,
+            failure_target,
+            preserve_unless_disarmed,
+            print_tails_on_failure: true,
+            stopped: false,
+        };
         let started = wait_for_server(port, SERVER_START_TIMEOUT).await;
         if !started {
+            server.stop_and_drain();
+            server.print_tails_on_failure = false;
             eprintln!(
                 "🛑 Server failed to start on port {port} within {}s. Draining child output for diagnostics:",
                 SERVER_START_TIMEOUT.as_secs()
             );
-            for (label, buffer) in [("stdout", &stdout_buf), ("stderr", &stderr_buf)] {
+            for (label, buffer) in [
+                ("stdout", &server.log_buffers.stdout),
+                ("stderr", &server.log_buffers.stderr),
+            ] {
                 let text = buffer_text(buffer);
                 if text.is_empty() {
                     eprintln!(
@@ -550,35 +696,77 @@ impl TestServer {
                     eprintln!("{text}");
                 }
             }
-            let _ = child.kill();
-            let _ = child.wait();
-            unregister_server_logs(port);
             panic!("Server failed to start on port {port}");
         }
         SERVER_MANAGED.store(true, Ordering::SeqCst);
 
-        TestServer {
-            child,
-            port,
-            _db_dir: db_dir,
-            log_buffers,
-        }
+        server
     }
 
     pub async fn new(port: u16, world: &str, persona: &str) -> Self {
-        Self::start(port, world, persona, false).await
+        Self::start(port, world, persona, false, None).await
     }
 
     pub async fn new_with_mock(port: u16, world: &str, persona: &str) -> Self {
-        Self::start(port, world, persona, true).await
+        Self::start(port, world, persona, true, None).await
     }
+
+    pub async fn new_with_mock_logging_to(
+        port: u16,
+        world: &str,
+        persona: &str,
+        failure_target: ServerFailureLogTarget,
+    ) -> Self {
+        Self::start(port, world, persona, true, Some(failure_target)).await
+    }
+
+    /// Disarms failure-log preservation after the enclosing check completes without error.
+    pub fn mark_passed(&mut self) {
+        self.preserve_unless_disarmed = false;
+    }
+
+    fn stop_and_drain(&mut self) {
+        if self.stopped {
+            return;
+        }
+        self.stopped = true;
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        if let Some(handle) = self.stdout_drain.take() {
+            join_drain_bounded(handle);
+        }
+        if let Some(handle) = self.stderr_drain.take() {
+            join_drain_bounded(handle);
+        }
+    }
+}
+
+fn join_drain_bounded(handle: JoinHandle<()>) {
+    let deadline = std::time::Instant::now() + DRAIN_JOIN_TIMEOUT;
+    while !handle.is_finished() {
+        if std::time::Instant::now() >= deadline {
+            return;
+        }
+        // Sync test teardown waiting briefly for the pipe drain thread to see EOF.
+        #[allow(clippy::disallowed_methods)]
+        std::thread::sleep(DRAIN_JOIN_POLL);
+    }
+    let _ = handle.join();
 }
 
 impl Drop for TestServer {
     fn drop(&mut self) {
         unregister_server_logs(self.port);
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        // Drain before preserving or releasing the port lock so the next server cannot race the tee file.
+        self.stop_and_drain();
+        if std::thread::panicking() || self.preserve_unless_disarmed {
+            preserve_failed_server_logs(
+                self.port,
+                &self.log_buffers,
+                self.failure_target.as_ref(),
+                self.print_tails_on_failure,
+            );
+        }
         // A later `kill_existing_server` must not SIGTERM the pid this drop just terminated.
         let _ = take_port_pid(self.port);
         SERVER_MANAGED.store(false, Ordering::SeqCst);
