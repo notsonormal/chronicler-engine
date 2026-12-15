@@ -1,7 +1,7 @@
 # Show that a Role change saved, and explain an in-use Connection's Delete before the click
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

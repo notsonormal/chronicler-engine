@@ -1,7 +1,7 @@
 # Name the /impersonate status and the Story memory Role by their glossary words
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

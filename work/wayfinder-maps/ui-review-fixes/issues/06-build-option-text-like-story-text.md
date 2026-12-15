@@ -1,7 +1,7 @@
 # Render Option text like story text, and start the Options label with a capital
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
