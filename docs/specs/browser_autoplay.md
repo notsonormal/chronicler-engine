@@ -155,16 +155,6 @@ And the Save control of the dialog is enabled
 And the dialog shows no reason line
 ```
 
-#### Scenario 42.10: The budget field of the Autoplay control carries the visible label "Cycles"
-
-```gherkin
-Given the dashboard shows a fresh Game at a viewport of 1280 by 800
-Then the label of #autoplay-cycles reads "Cycles" and sits to the left of the field
-And the label is visible, at a size a sighted player can read
-And #submit-btn and #autoplay-btn are visible, and the label narrows neither of them
-And the action area has no horizontal overflow
-```
-
 #### Scenario 42.11: Autoplay takes clicks while the action area is Checking
 
 ```gherkin

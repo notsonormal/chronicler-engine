@@ -1,15 +1,9 @@
-use std::sync::Arc;
-
 use axum::http::StatusCode;
 
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
-use chronicler_engine::domain::model::state::message_types::MessageType;
-use chronicler_engine::test_support::ScriptedModel;
 
-use super::app_wiring::app_with_model;
-use super::http_fixtures::story_of;
-use super::http_requests::{post_action, post_on_message, response_body, wait_settled};
+use super::http_requests::response_body;
 
 pub const STILL_THINKING: &str = "Still thinking...";
 
@@ -30,8 +24,6 @@ pub fn assert_still_thinking(body: &str) {
     );
 }
 
-/// Read through the forensics seam, so a test pins what the Game recorded, not the
-/// fake's own call log.
 pub fn llm_call_count(state: &AppState, agent_name: &str) -> usize {
     state
         .game_view_query
@@ -109,9 +101,7 @@ pub fn pending_row_of(story_log: &str) -> Option<PendingInputHtml> {
     None
 }
 
-/// The words of the story memory line when it is the last element of the story log,
-/// after its last entry, and `None` otherwise. Inside an entry, the line would be
-/// followed by the closing tag of that entry.
+/// Requires a single trailing `</div>` so a line nested inside a `.log-entry` does not match.
 pub fn story_memory_line_of(story_log: &str) -> Option<String> {
     let after_last_entry = story_log
         .rfind(r#"class="log-entry"#)
@@ -180,7 +170,6 @@ fn visible_text(markup: &str) -> String {
     text
 }
 
-/// Only a button with no visible text depends on its `aria-label` for a name.
 pub fn icon_buttons_without_matching_name(html: &str) -> Vec<String> {
     const CLOSE: &str = "</button>";
     let mut offenders = Vec::new();
@@ -328,36 +317,6 @@ fn assert_stop_posts_the_stop(stop: &str, label: &str) {
     );
 }
 
-pub async fn assert_a_stale_message_is_refused(uri: &str, sentence: &str) {
-    let model = Arc::new(ScriptedModel::new().turn("You look around."));
-    let (app, state) = app_with_model(Arc::clone(&model));
-    assert!(post_action(&app, "look").await.status().is_success());
-    assert!(wait_settled(&state, 2000).await, "the Job settles");
-    let story = || {
-        story_of(&state)
-            .iter()
-            .map(|message| (message.id, message.swipes.len()))
-            .collect::<Vec<_>>()
-    };
-    let before = story();
-    let input = story_of(&state)
-        .iter()
-        .find(|message| message.message_type == MessageType::Input)
-        .expect("the story holds the Input")
-        .id;
-
-    let response = post_on_message(&app, uri, input).await;
-
-    assert_eq!(response.status(), StatusCode::CONFLICT, "POST {uri}");
-    let body = response_body(response).await;
-    assert!(body.contains(sentence), "POST {uri}: {body}");
-    assert!(
-        body.contains("The page showed a Message that is no longer the last one."),
-        "POST {uri}: {body}"
-    );
-    assert_eq!(story(), before, "the refused request wrote nothing");
-}
-
 pub fn button_tags_with_class(html: &str, class: &str) -> Vec<String> {
     html.split("<button")
         .skip(1)
@@ -367,7 +326,6 @@ pub fn button_tags_with_class(html: &str, class: &str) -> Vec<String> {
         .collect()
 }
 
-/// The Edit, Delete, Previous swipe, Retry, Rewrite and Room buttons of a story log, by kind.
 pub fn story_changing_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let swipe_buttons = |label: &str| -> Vec<String> {
         button_tags_with_class(story_log, "swipe-btn")

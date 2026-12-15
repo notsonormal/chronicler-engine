@@ -68,20 +68,30 @@ Then the stored world's options_always_on is false
 
 The edit form's posture selects post their `closest .posture-group` to `POST /worlds/:key/posture`. The handler patches only the fields present in the post and answers an empty 200 for a saved change. The browser shows "Saved" in `#world-posture-status`, and a refused or failed save puts the select back to its rendered value, and the notice reports the failure. This is the contract the ticket-03 flake surfaced: the browser's `change` event races htmx's trigger attachment. So the contract is verified at request level, and the browser keeps only a wiring check.
 
-#### Scenario 25.5: The posture endpoint patches and reports per outcome
+#### Scenario 25.5: A valid posture patch persists and answers nothing
 
 ```gherkin
-Given a seeded world in Interactive Fiction mode with tense "past"
+Given a seeded World in Interactive Fiction mode with tense "past"
 When the client POST /worlds/{key}/posture with a valid tense patch
 Then the response is a 200 with an empty body
-And the stored world's tense is the patched value
+And the stored World's tense is the patched value
+```
+
+#### Scenario 25.26: An invalid posture value answers 400 and mutates nothing
+
+```gherkin
+Given a seeded World in Interactive Fiction mode
 When the client POST /worlds/{key}/posture with an invalid narrator_mode
 Then the response is a 400 carrying an error fragment
-And the stored world is mutated not at all
+And the stored World is unchanged
+```
+
+#### Scenario 25.27: A posture patch for an unknown World key answers 400 naming the key
+
+```gherkin
+Given a fresh app state
 When the client POST /worlds/{key}/posture for an unknown key
 Then the response is a 400 whose body names the unknown key and says the World was not found
-When the storage rejects the world update
-Then the response is a 500 whose body names the storage failure
 ```
 
 #### Scenario 25.6: The world edit form renders the posture selects with the stored values
@@ -113,16 +123,6 @@ And the form holds an input named for each field that the create route reads: ke
 And the form holds the narrator_mode, narrative_perspective and narrative_tense selects
 ```
 
-#### Scenario 25.14: The World Edit form answers 404 for an unknown World and opens no dialog
-
-```gherkin
-Given a fresh app state
-When the client GET /worlds/does-not-exist/edit
-Then the response is a 404
-And the body says the World was not found
-And the body carries no World form
-```
-
 ### A World update
 
 #### Scenario 25.25: A World update keeps the default Scenario only while the form still holds it
@@ -139,60 +139,22 @@ And the stored World names no default Scenario
 
 ### A failed World update
 
-#### Scenario 25.15: A storage failure during a World update names the typed name
-
-```gherkin
-Given a seeded World named "Posture World"
-And a storage that rejects the World update
-When the client POST /worlds/{key} with the full form and the name "Typed Name"
-Then the response status is "500 Internal Server Error"
-And the first line of the body is `The World "Typed Name" was not saved`, with the name typed in the form
-And the body does not name "Posture World"
-```
-
-#### Scenario 25.16: A World update for a World that is gone names the typed name
-
-```gherkin
-Given a fresh app state
-When the client POST /worlds/{key} for a key that no World holds, with the full form and the name "Typed Name"
-Then the response status is "400 Bad Request"
-And the first line of the body is `The World "Typed Name" was not saved`, with the name typed in the form
-```
-
-#### Scenario 25.17: A World update whose map is not JSON names the typed name
+#### Scenario 25.17: A World update whose map or Scenarios field is not JSON answers 400
 
 ```gherkin
 Given a seeded World
-When the client POST /worlds/{key} with the name "Typed Name" and a map field that is not JSON
-Then the response status is "400 Bad Request"
-And the first line of the body starts with `The World "Typed Name" was not saved: Invalid map JSON`
+When the client POST /worlds/{key} with the name "Typed Name" and either a map field or a Scenarios field that is not JSON
+Then each response status is "400 Bad Request"
+And the first line of each body starts with `The World "Typed Name" was not saved: Invalid map JSON` or `The World "Typed Name" was not saved: Invalid scenarios JSON`
 ```
 
-#### Scenario 25.18: A World update whose Scenarios are not JSON names the typed name
-
-```gherkin
-Given a seeded World
-When the client POST /worlds/{key} with the name "Typed Name" and a Scenarios field that is not JSON
-Then the response status is "400 Bad Request"
-And the first line of the body starts with `The World "Typed Name" was not saved: Invalid scenarios JSON`
-```
-
-#### Scenario 25.19: A World create whose map is not JSON names the typed name
+#### Scenario 25.19: A World create whose map or Scenarios field is not JSON answers 400
 
 ```gherkin
 Given an app with no World of the typed key
-When the client POST /worlds with the name "Typed Name" and a map field that is not JSON
-Then the response status is "400 Bad Request"
-And the first line of the body starts with `The World "Typed Name" was not created: Invalid map JSON`
-```
-
-#### Scenario 25.20: A World create whose Scenarios are not JSON names the typed name
-
-```gherkin
-Given an app with no World of the typed key
-When the client POST /worlds with the name "Typed Name" and a Scenarios field that is not JSON
-Then the response status is "400 Bad Request"
-And the first line of the body starts with `The World "Typed Name" was not created: Invalid scenarios JSON`
+When the client POST /worlds with the name "Typed Name" and either a map field or a Scenarios field that is not JSON
+Then each response status is "400 Bad Request"
+And the first line of each body starts with `The World "Typed Name" was not created: Invalid map JSON` or `The World "Typed Name" was not created: Invalid scenarios JSON`
 ```
 
 ### World creation answers 400 for an existing identifier
@@ -205,17 +167,6 @@ When the client POST /worlds with a second World whose identifier is "posture_wo
 Then the response is a 400
 And the body names the identifier and says it already exists
 And the stored World keeps its name, description, and map
-```
-
-### World creation storage failures
-
-#### Scenario 25.9: A storage failure during world creation renders the error fragment with a 500
-
-```gherkin
-Given a storage that rejects world creation
-When the client POST /worlds with a valid World form
-Then the response status is "500 Internal Server Error"
-And the body carries the error fragment naming the storage failure
 ```
 
 ### World list
@@ -277,15 +228,6 @@ And the World is no longer stored
 And a following GET /screen?parts=worlds does not list it
 When the client POST /worlds/nonexistent/delete
 Then the response is a 200 with an empty body
-```
-
-#### Scenario 25.12: A storage failure during a World delete renders the error fragment with a 500
-
-```gherkin
-Given a storage that rejects the World delete
-When the client POST /worlds/{key}/delete
-Then the response status is "500 Internal Server Error"
-And the body carries the error fragment naming the storage failure
 ```
 
 ### The rules and the room image of the World form

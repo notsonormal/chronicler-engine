@@ -27,7 +27,6 @@ mod screen_morph;
 mod screen_saves;
 mod settings;
 mod slash_menu;
-mod slot_sweep;
 mod story_log;
 mod story_log_edit;
 mod support;

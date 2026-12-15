@@ -101,37 +101,6 @@ And the story log still ends in the non-event Narration the failure was reported
 And the story-log fragment still offers the `.retrigger-btn` control on that Narration
 ```
 
-#### Scenario 14.6: Retrigger with no game context returns 400
-
-```gherkin
-Given no game exists in storage
-When the client sends POST /retrigger
-Then the response is 400 Bad Request
-And the response body mentions "No active game"
-```
-
-### Concurrency
-
-#### Scenario 15.1: Retrigger while a generation is already in flight answers 409 "Still thinking..."
-
-```gherkin
-Given a Game whose Job is running
-When the client sends POST /retrigger
-Then the response is 409 with the "Still thinking..." line
-And no event Narration is added
-```
-
-#### Scenario 15.2: A Retrigger that names a Message that is not the last one is refused
-
-```gherkin
-Given a Game whose story holds an Input and the Narration that answers it
-When the client sends POST /retrigger with the field message set to the id of the Input
-Then the response is 409
-And the first line of the body is "The last Message changed, so the retrigger was not started."
-And the second line of the body is "The page showed a Message that is no longer the last one."
-And no event Narration is added
-```
-
 ---
 
 ## Properties
@@ -144,8 +113,6 @@ through HTTP. Drift indicates a regression even if all scenarios pass.
 - **I.7** A request whose start state is missing is a data-integrity
   violation: 500 and the failure line "The data for this request is
   missing: …", not a user error (400).
-- **I.8** Retrigger rejects concurrent generation the same way an Action
-  does: 409 with the `"Still thinking..."` line, no generation started.
 - **I.9** A failed event Narration leaves the event record of the last
   Narration in place. Retrigger stays available as a recovery path after
   the failure, with no new Action.

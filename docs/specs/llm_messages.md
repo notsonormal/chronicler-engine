@@ -76,15 +76,6 @@ When the client GET /fragment/llm-messages/{id} of the failed attempt
 Then the body carries the failure text and no response
 ```
 
-#### Scenario 33.5: The record route answers a 404 for an id that holds no record
-
-```gherkin
-Given an active Game with a recorded LLM attempt
-When the client GET /fragment/llm-messages/{id} with an id that no attempt holds
-Then the response status is "404 Not Found"
-And the body is an error fragment that says "LLM message not found"
-```
-
 #### Scenario 33.6: The record route shows the messages of the request payload, each with its role
 
 ```gherkin

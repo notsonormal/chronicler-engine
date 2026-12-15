@@ -1,11 +1,3 @@
-//! `ScriptedModel`: the strict, holdable LLM port fake for tier-1 tests.
-//!
-//! A call the test did not script fails the test: the fake answers it with an
-//! error, records it in its stray-call list, and panics when it drops with one
-//! on record. A scripted reply that no call used fails the test too, when the
-//! fake drops.
-//!
-//! `MockBackend` is the lenient runtime provider of `LlmBackendType::Mock`.
 #![allow(clippy::expect_used)]
 
 use std::collections::HashMap;
@@ -23,8 +15,7 @@ use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::error::{EngineError, LlmFailure, NarrationFailure};
 
-/// The words a stray call's failure carries, so an endpoint that cannot reach
-/// the fake (a support helper holding only the app) can still spot one.
+/// Lets a support helper holding only the app spot a stray call without reaching the fake.
 pub const STRAY_CALL_MARKER: &str = "did not script";
 
 fn role_of_agent_name(agent_name: &str) -> Option<Role> {
@@ -184,7 +175,6 @@ impl ScriptedModel {
         self.push(role, Reply::Panic(message.into()));
         self
     }
-
     #[must_use]
     pub fn optional(self) -> Self {
         {
@@ -219,6 +209,21 @@ impl ScriptedModel {
     pub fn calls(&self) -> Vec<ModelCall> {
         let inner = self.inner.lock().expect("scripted model call log lock");
         inner.calls.clone()
+    }
+
+    pub fn reset_script(&self, next: Self) {
+        assert!(
+            self.hold
+                .lock()
+                .expect("scripted model hold lock")
+                .is_none(),
+            "ScriptedModel: release any hold before resetting the script"
+        );
+        self.assert_no_unscripted_calls();
+        self.assert_no_unused_replies();
+        let next_inner =
+            std::mem::take(&mut *next.inner.lock().expect("scripted model script lock"));
+        *self.inner.lock().expect("scripted model script lock") = next_inner;
     }
 
     pub fn assert_no_unscripted_calls(&self) {
@@ -398,8 +403,7 @@ impl Drop for ScriptedModel {
 struct HoldSync {
     started: bool,
     released: bool,
-    /// Whether the released call has taken its scripted answer, so a test can
-    /// order two held calls: the call released first takes the first answer.
+    /// Set after `next_reply` pops the answer, so a test can order two held calls.
     taken: bool,
 }
 
@@ -424,8 +428,7 @@ pub struct ModelHold {
 }
 
 impl ModelHold {
-    /// Blocks the calling thread, because the held call runs on the blocking pool and
-    /// never on a runtime worker. `false` on timeout.
+    /// Safe to block the calling thread because the held call runs on the blocking pool, not a runtime worker.
     pub fn wait_started(&self, timeout_ms: u64) -> bool {
         let sync = self.state.sync.lock().expect("scripted model hold lock");
         let (sync, _) = self
@@ -473,8 +476,6 @@ impl Drop for ModelHold {
     }
 }
 
-/// A parsed report is a High-confidence analysis, so the Job reports no
-/// uncertain-detection notice.
 pub fn analysis_report(characters_present: &[&str], movement_destination: Option<&str>) -> String {
     let characters = characters_present
         .iter()

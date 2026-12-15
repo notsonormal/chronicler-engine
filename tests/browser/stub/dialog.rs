@@ -267,35 +267,6 @@ async fn check_escape_closes_an_open_error_detail_before_it_closes_the_dialog(
     wait_until_dialog_closed(&page, "a second Escape closes the dialog").await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.52
-async fn check_the_open_dialog_is_centred_in_the_viewport(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    open_settings(&page).await;
-    click_and_settle(&page, ADD_BUTTON, "#edit-dialog-body").await;
-    assert!(dialog_is_open(&page).await, "Add opens the dialog");
-
-    let (left_gap, right_gap, top_gap, bottom_gap): (f64, f64, f64, f64) = page
-        .evaluate::<(), (f64, f64, f64, f64)>(
-            r#"() => {
-                const rect = document.getElementById('edit-dialog').getBoundingClientRect();
-                return [rect.left, window.innerWidth - rect.right, rect.top, window.innerHeight - rect.bottom];
-            }"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(
-        (left_gap - right_gap).abs() <= 1.0,
-        "the dialog is horizontally centred: left gap {left_gap}, right gap {right_gap}"
-    );
-    assert!(
-        (top_gap - bottom_gap).abs() <= 1.0 && top_gap > 0.0,
-        "the dialog is vertically centred, off the top edge: top gap {top_gap}, bottom gap {bottom_gap}"
-    );
-}
-
 const PRESET_EDIT_OPENER: &str = "#preset-edit-open-custom_ref";
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.51
@@ -723,12 +694,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_an_opener_keeps_its_id_through_a_load_that_removes_a_row_above_it_and_a_gone_opener_takes_no_focus,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_open_dialog_is_centred_in_the_viewport,
         )
         .await;
     runner

@@ -8,19 +8,102 @@ use tower::util::ServiceExt;
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::utils::answer_words::ANSWER_WORDS;
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::settings::TextCheckMode;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::error::{EngineError, InternalError};
 use chronicler_engine::test_support::{
     active_game_of, empty_sqlite_storage, ScriptedModel, TestAppBuilder, TestMap, TestPromptPreset,
 };
 
-use crate::screen::{game_bound_rows, GAME_BOUND_READS, GAME_HEADER, STALE_GAME_LINE};
-use crate::support::app_wiring::{app_with_model, two_game_app};
-use crate::support::http_fixtures::{game_settings_body, rename_body, story_of, world_form_body};
-use crate::support::http_requests::{
-    fetch_answer, get_with_headers, post_action, post_form, post_form_with_headers, response_body,
-    wait_for_jobs, wait_settled,
+use crate::screen::{
+    assert_busy_routes_match_router, game_bound_rows, job_busy_rows, run_under_paused_autoplay,
+    GAME_BOUND_READS, GAME_HEADER, STALE_GAME_LINE,
 };
+use crate::support::app_wiring::{app_with_model, two_game_app};
+use crate::support::http_fixtures::{rename_body, story_of, world_form_body};
+use crate::support::http_requests::{
+    fetch_answer, fetch_part, get_with_headers, post_action, post_form, post_form_with_headers,
+    response_body, wait_settled,
+};
+use crate::support::router_routes::is_dialog_get_route;
+
+fn missing_item_post_rows() -> Vec<(&'static str, String, &'static str)> {
+    vec![
+        (
+            "/worlds/no_such_world",
+            world_form("Typed World"),
+            "The World &quot;Typed World&quot; was not saved: World &#x27;no_such_world&#x27; not found.",
+        ),
+        (
+            "/connections/no-such/edit",
+            "conn_name=Typed&conn_provider=mock&conn_model=m&conn_api_key=&conn_base_url="
+                .to_string(),
+            "The Connection &quot;Typed&quot; was not saved: Connection not found.",
+        ),
+        (
+            "/connections/no-such/delete",
+            String::new(),
+            "The Connection was not deleted: Connection not found.",
+        ),
+        (
+            "/prompt-presets/does-not-exist",
+            "name=Updated&instructions=Updated.&preset_type=system".to_string(),
+            "The preset &quot;Updated&quot; was not saved: Preset not found.",
+        ),
+        (
+            "/prompt-presets/does-not-exist/delete",
+            String::new(),
+            "The preset was not deleted: Preset not found.",
+        ),
+        (
+            "/prompt-presets/does-not-exist/duplicate",
+            String::new(),
+            "The preset was not duplicated: Preset not found.",
+        ),
+        (
+            "/prompt-presets/does-not-exist/activate",
+            String::new(),
+            "The preset was not activated: Preset not found.",
+        ),
+    ]
+}
+
+const MISSING_OPENER_ROWS: &[(&str, &str)] = &[
+    (
+        "/fragment/games/999999/settings",
+        "The form was not opened: Game not found.",
+    ),
+    (
+        "/fragment/prompt-presets/no-such-preset/edit",
+        "The form was not opened: Preset not found.",
+    ),
+    (
+        "/fragment/prompt-presets/no-such-preset/view",
+        "The form was not opened: Preset not found.",
+    ),
+    (
+        "/worlds/no-such-world/edit",
+        "The form was not opened: World &#x27;no-such-world&#x27; not found.",
+    ),
+    (
+        "/fragment/connections/no-such-conn/edit",
+        "The form was not opened: Connection not found.",
+    ),
+    (
+        "/fragment/llm-messages/999999",
+        "The form was not opened: LLM message not found.",
+    ),
+];
+
+const LAST_MESSAGE_FORM_CASES: &[(&str, &str, &str)] = &[
+    ("/history/delete", "", "The Message was not deleted."),
+    ("/swipe/new", "", "The Retry was not started."),
+    ("/retrigger", "", "The retrigger was not started."),
+    ("/rewrite", "request=Shorter", "The Draft was not started."),
+    ("/rewrite/new-draft", "", "The Draft was not started."),
+    ("/rewrite/show", "draft=1", "The Draft was not shown."),
+    ("/rewrite/use", "draft=1", "The Draft was not used."),
+];
 
 async fn send(
     app: &axum::Router,
@@ -67,27 +150,40 @@ async fn test_each_kind_of_failed_request_answers_its_status_and_one_body() {
         StatusCode::BAD_REQUEST,
         "an invalid value"
     );
+    assert!(invalid_value.headers().get("HX-Reswap").is_none());
     error_text_of("an invalid value", &response_body(invalid_value).await);
 
-    let gone_by_post = post_form(&app, "/history/999999", "text=Changed.").await;
-    assert_eq!(
-        gone_by_post.status(),
-        StatusCode::BAD_REQUEST,
-        "a POST that names a gone Message"
-    );
-    let text = error_text_of("a gone Message", &response_body(gone_by_post).await);
-    assert!(text.contains("Message not found"), "{text}");
-
-    for uri in [
-        "/fragment/games/999999/settings",
-        "/fragment/prompt-presets/no-such-preset/edit",
-        "/fragment/prompt-presets/no-such-preset/view",
-    ] {
-        let (status, body) = fetch_answer(&app, uri).await;
+    let missing_posts = [("/history/999999", "text=Changed.".to_string())]
+        .into_iter()
+        .chain(
+            missing_item_post_rows()
+                .into_iter()
+                .map(|(uri, body, _)| (uri, body)),
+        );
+    for (uri, body) in missing_posts {
+        let missing_target = post_form(&app, uri, &body).await;
         assert_eq!(
-            status,
+            missing_target.status(),
+            StatusCode::BAD_REQUEST,
+            "POST {uri}: missing target"
+        );
+        assert!(missing_target.headers().get("HX-Reswap").is_none());
+        error_text_of(uri, &response_body(missing_target).await);
+    }
+
+    for (uri, _) in MISSING_OPENER_ROWS {
+        let request = Request::builder().uri(*uri).body(Body::empty()).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(
+            response.status(),
             StatusCode::NOT_FOUND,
             "GET {uri}: an opener for a gone record"
+        );
+        assert!(response.headers().get("HX-Reswap").is_none());
+        let body = response_body(response).await;
+        assert!(
+            !body.contains("<form"),
+            "GET {uri}: a missing record renders no form: {body}"
         );
         error_text_of(uri, &body);
     }
@@ -96,6 +192,7 @@ async fn test_each_kind_of_failed_request_answers_its_status_and_one_body() {
     let refused =
         post_form_with_headers(&app, "/reset", "", &[(GAME_HEADER, stale.as_str())]).await;
     assert_eq!(refused.status(), StatusCode::CONFLICT, "a refusal");
+    assert!(refused.headers().get("HX-Reswap").is_none());
     let text = error_text_of("a refusal", &response_body(refused).await);
     assert!(text.contains("The active Game changed"), "{text}");
 
@@ -106,6 +203,7 @@ async fn test_each_kind_of_failed_request_answers_its_status_and_one_body() {
         StatusCode::BAD_REQUEST,
         "a World that still has Games"
     );
+    assert!(state_refusal.headers().get("HX-Reswap").is_none());
     let text = error_text_of("a World with Games", &response_body(state_refusal).await);
     assert!(text.contains("Cannot delete world with 1 game"), "{text}");
 
@@ -115,8 +213,8 @@ async fn test_each_kind_of_failed_request_answers_its_status_and_one_body() {
         .storage(Arc::new(failing_storage))
         .build_with_state();
     failures.set(
-        chronicler_engine::adapters::driven::storage::StorageCall::SavePreset,
-        chronicler_engine::adapters::driven::storage::TestOverride::internal("preset save failure"),
+        StorageCall::SavePreset,
+        TestOverride::internal("preset save failure"),
     );
     let failed = post_form(
         &failing_app,
@@ -129,6 +227,7 @@ async fn test_each_kind_of_failed_request_answers_its_status_and_one_body() {
         StatusCode::INTERNAL_SERVER_ERROR,
         "an engine failure"
     );
+    assert!(failed.headers().get("HX-Reswap").is_none());
     let text = error_text_of("an engine failure", &response_body(failed).await);
     assert!(text.contains("preset save failure"), "{text}");
 }
@@ -140,7 +239,7 @@ pub(crate) fn error_lines_of(label: &str, body: &str) -> Vec<String> {
         .collect()
 }
 
-fn words_of(route: &str) -> String {
+pub(crate) fn words_of(route: &str) -> String {
     let row = ANSWER_WORDS
         .iter()
         .find(|row| row.route == route)
@@ -153,9 +252,7 @@ fn words_of(route: &str) -> String {
 async fn test_a_refusal_names_what_was_not_done() {
     assert_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_route().await;
     assert_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_refuses().await;
-    assert_a_busy_refusal_names_what_was_not_done_on_the_game_settings_save_during_an_autoplay_run(
-    )
-    .await;
+    assert_a_busy_refusal_names_what_was_not_done_during_an_autoplay_run().await;
 }
 
 async fn assert_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_route() {
@@ -190,64 +287,16 @@ async fn assert_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_
 }
 
 async fn assert_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_refuses() {
+    assert_busy_routes_match_router();
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
     let hold = model.hold(Role::Narrator);
     let (busy_app, busy_state) = app_with_model(Arc::clone(&model));
     assert!(post_action(&busy_app, "look").await.status().is_success());
     assert!(hold.wait_started(1000), "the Job reaches its narrator call");
     let busy_message = story_of(&busy_state).last().expect("a story").id;
-    let busy_named = format!("message={busy_message}");
-    let rewrite_named = format!("{busy_named}&request=Shorter");
-    let draft_named = format!("{busy_named}&draft=1");
-    let busy_rows = [
-        ("/action", "/action".to_string(), "command=listen"),
-        (
-            "/action/check",
-            "/action/check".to_string(),
-            "command=/options",
-        ),
-        ("/autoplay", "/autoplay".to_string(), "cycles=1"),
-        ("/swipe/new", "/swipe/new".to_string(), busy_named.as_str()),
-        ("/retrigger", "/retrigger".to_string(), busy_named.as_str()),
-        (
-            "/history/:id",
-            format!("/history/{busy_message}"),
-            "text=Edited",
-        ),
-        (
-            "/history/delete",
-            "/history/delete".to_string(),
-            busy_named.as_str(),
-        ),
-        (
-            "/message/:id/swipe/:index",
-            format!("/message/{busy_message}/swipe/0"),
-            "",
-        ),
-        (
-            "/message/:id/room",
-            format!("/message/{busy_message}/room"),
-            "room_id=room_1",
-        ),
-        ("/rewrite", "/rewrite".to_string(), rewrite_named.as_str()),
-        (
-            "/rewrite/new-draft",
-            "/rewrite/new-draft".to_string(),
-            busy_named.as_str(),
-        ),
-        (
-            "/rewrite/show",
-            "/rewrite/show".to_string(),
-            draft_named.as_str(),
-        ),
-        (
-            "/rewrite/use",
-            "/rewrite/use".to_string(),
-            draft_named.as_str(),
-        ),
-    ];
-    for (route, uri, body) in busy_rows {
-        let response = post_form(&busy_app, &uri, body).await;
+    let missing_message = busy_message + 999;
+    for (route, uri, body) in job_busy_rows(busy_message, missing_message) {
+        let response = post_form(&busy_app, &uri, &body).await;
         assert_eq!(response.status(), StatusCode::CONFLICT, "busy {route}");
         assert_eq!(
             error_lines_of(route, &response_body(response).await),
@@ -262,48 +311,26 @@ async fn assert_a_busy_refusal_names_what_was_not_done_on_each_route_that_a_job_
     assert!(wait_settled(&busy_state, 2000).await, "the held Job ends");
 }
 
-async fn assert_a_busy_refusal_names_what_was_not_done_on_the_game_settings_save_during_an_autoplay_run()
- {
-    let (run_app, run_state, _storage, _second) = two_game_app();
-    let game = active_game_of(&run_state);
-    let pause = run_state.job_deps.pause.hold(game);
-    assert!(
-        post_form(&run_app, "/autoplay", "cycles=2")
-            .await
-            .status()
-            .is_success()
-    );
-    assert!(
-        pause.wait_paused(5000),
-        "the run reaches its pause before its first Job"
-    );
-    let before = run_state
-        .game_catalogue
-        .active_game()
-        .expect("the Game reads back")
-        .expect("the active Game exists");
-    let save = post_form(
-        &run_app,
-        &format!("/games/{}/settings", game.0),
-        &game_settings_body("Renamed", &before.settings),
-    )
+async fn assert_a_busy_refusal_names_what_was_not_done_during_an_autoplay_run() {
+    run_under_paused_autoplay(|run_app, rows| async move {
+        for (route, uri, body) in rows {
+            let save = post_form(&run_app, &uri, &body).await;
+            assert_eq!(
+                save.status(),
+                StatusCode::CONFLICT,
+                "{route} while the run holds the Game"
+            );
+            assert_eq!(
+                error_lines_of(route, &response_body(save).await),
+                [
+                    format!("The Game is busy, so {}.", words_of(route)),
+                    "Still thinking...".to_string()
+                ],
+                "{route} while the run holds the Game"
+            );
+        }
+    })
     .await;
-    assert_eq!(
-        save.status(),
-        StatusCode::CONFLICT,
-        "the Save while the run holds the Game"
-    );
-    assert_eq!(
-        error_lines_of("/games/:id/settings", &response_body(save).await),
-        [
-            "The Game is busy, so the Game settings were not saved.".to_string(),
-            "Still thinking...".to_string()
-        ],
-        "the Save while the run holds the Game"
-    );
-    post_form(&run_app, "/status/reset-busy", "").await;
-    pause.release();
-    assert!(wait_for_jobs(&run_state, 5000).await, "the run ends");
 }
 
 // [docs/specs/screen.md] SCENARIO: 45.19
@@ -349,38 +376,149 @@ async fn test_the_first_line_of_a_failed_answer_says_what_was_not_done() {
         "a Message request names no item"
     );
 
-    let (status, body) = fetch_answer(&app, "/fragment/games/999999/settings").await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(
-        error_lines_of("an opener", &body),
-        ["The form was not opened: Game not found."]
-    );
+    for (uri, body, expected) in missing_item_post_rows() {
+        let missing = post_form(&app, uri, &body).await;
+        assert_eq!(missing.status(), StatusCode::BAD_REQUEST, "POST {uri}");
+        let lines = error_lines_of(uri, &response_body(missing).await);
+        assert_eq!(lines, [expected], "POST {uri}");
+    }
+
+    for (uri, expected) in MISSING_OPENER_ROWS {
+        let (status, body) = fetch_answer(&app, uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "GET {uri}");
+        assert_eq!(error_lines_of(uri, &body), [*expected], "GET {uri}");
+    }
 
     let (failing_storage, failures) =
         chronicler_engine::test_support::empty_sqlite_storage().with_test_failures();
+    let failing_storage = Arc::new(failing_storage);
     let (failing_app, _state) = TestAppBuilder::default_test()
-        .storage(Arc::new(failing_storage))
+        .storage(Arc::clone(&failing_storage))
         .build_with_state();
-    failures.set(
-        chronicler_engine::adapters::driven::storage::StorageCall::SavePreset,
-        chronicler_engine::adapters::driven::storage::TestOverride::internal("preset save failure"),
-    );
-    let failed = post_form(
-        &failing_app,
-        "/prompt-presets",
-        "name=Fail+%3Cb%3E&instructions=Will+fail.&preset_type=system",
-    )
-    .await;
-    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    let lines = error_lines_of("a failure", &response_body(failed).await);
-    assert_eq!(
-        lines[0], "The preset &quot;Fail &lt;b&gt;&quot; was not saved.",
-        "a failure says what was not done, with the item as escaped text"
-    );
+    failing_storage
+        .save_preset(&TestPromptPreset::system("stored_preset", "Stored Preset"))
+        .expect("seed preset");
+    failing_storage
+        .seed_world(
+            &WorldCard {
+                key: "stored_world".to_string(),
+                name: "Stored World".to_string(),
+                ..WorldCard::default()
+            },
+            &TestMap::single_room("start"),
+        )
+        .expect("seed world");
     assert!(
-        lines[1].contains("preset save failure"),
-        "the engine's text is the second line: {lines:?}"
+        post_form(
+            &failing_app,
+            "/connections/add",
+            "conn_name=Stored+Conn&conn_provider=mock&conn_model=m&conn_api_key=&conn_base_url=",
+        )
+        .await
+        .status()
+        .is_success()
     );
+    let settings_panel = fetch_part(&failing_app, "settings").await;
+    let stored_conn_id = settings_panel
+        .split(r#"hx-get="/fragment/connections/"#)
+        .filter_map(|rest| rest.split("/edit").next())
+        .find(|id| id.starts_with("conn-"))
+        .expect("seeded Stored Conn id");
+
+    failures.set(
+        StorageCall::SavePreset,
+        TestOverride::internal("preset save failure"),
+    );
+    for (uri, body, expected_line, stored_name) in [
+        (
+            "/prompt-presets",
+            "name=Fail+%3Cb%3E&instructions=Will+fail.&preset_type=system".to_string(),
+            "The preset &quot;Fail &lt;b&gt;&quot; was not saved.",
+            None,
+        ),
+        (
+            "/prompt-presets/stored_preset",
+            "name=Fail+%3Cb%3E&instructions=Updated.&preset_type=system".to_string(),
+            "The preset &quot;Fail &lt;b&gt;&quot; was not saved.",
+            Some("Stored Preset"),
+        ),
+    ] {
+        let failed = post_form(&failing_app, uri, &body).await;
+        assert_eq!(
+            failed.status(),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "POST {uri}"
+        );
+        let lines = error_lines_of(uri, &response_body(failed).await);
+        assert_eq!(lines[0], expected_line, "POST {uri}");
+        if let Some(stored) = stored_name {
+            assert!(!lines[0].contains(stored), "POST {uri}: {lines:?}");
+        }
+        assert!(
+            lines[1].contains("preset save failure"),
+            "POST {uri}: {lines:?}"
+        );
+    }
+    failures.clear_all();
+
+    failures.set(
+        StorageCall::CreateWorld,
+        TestOverride::internal("world create failure"),
+    );
+    let created_world = world_form_with_key("fresh_key", "Fail <b>");
+    let failed_world_create = post_form(&failing_app, "/worlds", &created_world).await;
+    assert_eq!(
+        failed_world_create.status(),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    let lines = error_lines_of("/worlds", &response_body(failed_world_create).await);
+    assert_eq!(
+        lines[0],
+        "The World &quot;Fail &lt;b&gt;&quot; was not created."
+    );
+    failures.clear_all();
+
+    failures.set(
+        StorageCall::UpdateWorld,
+        TestOverride::internal("world save failure"),
+    );
+    let updated_world = world_form_with_key("stored_world", "Fail <b>");
+    let failed_world_update = post_form(&failing_app, "/worlds/stored_world", &updated_world).await;
+    assert_eq!(
+        failed_world_update.status(),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    let lines = error_lines_of("/worlds/:key", &response_body(failed_world_update).await);
+    assert_eq!(
+        lines[0],
+        "The World &quot;Fail &lt;b&gt;&quot; was not saved."
+    );
+    assert!(!lines[0].contains("Stored World"), "{lines:?}");
+    failures.clear_all();
+
+    for (uri, stored_name) in [
+        ("/connections/add".to_string(), None),
+        (
+            format!("/connections/{stored_conn_id}/edit"),
+            Some("Stored Conn"),
+        ),
+    ] {
+        let failed_conn = post_form(
+            &failing_app,
+            &uri,
+            "conn_name=Fail+%3Cb%3E&conn_provider=bogus_provider&conn_model=m&conn_api_key=&conn_base_url=",
+        )
+        .await;
+        assert_eq!(failed_conn.status(), StatusCode::BAD_REQUEST, "POST {uri}");
+        let lines = error_lines_of(&uri, &response_body(failed_conn).await);
+        assert!(
+            lines[0].starts_with("The Connection &quot;Fail &lt;b&gt;&quot; was not saved:"),
+            "POST {uri}: {lines:?}"
+        );
+        if let Some(stored) = stored_name {
+            assert!(!lines[0].contains(stored), "POST {uri}: {lines:?}");
+        }
+    }
 
     let rejected = post_form(&app, "/games/abc/settings", "display_name=Renamed").await;
     assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
@@ -404,24 +542,15 @@ async fn test_a_request_that_names_no_last_message_is_invalid_on_each_route_that
     assert!(wait_settled(&state, 2000).await, "the Job settles");
     let before = story_of(&state).len();
 
-    for (uri, sentence) in [
-        (
-            "/history/delete",
-            "The Message was not deleted: The request names no Message.",
-        ),
-        (
-            "/swipe/new",
-            "The Retry was not started: The request names no Message.",
-        ),
-        (
-            "/retrigger",
-            "The retrigger was not started: The request names no Message.",
-        ),
-    ] {
-        let response = post_form(&app, uri, "").await;
+    for (uri, body, sentence) in LAST_MESSAGE_FORM_CASES {
+        let prefix = sentence
+            .strip_suffix('.')
+            .expect("pinned route sentence ends with a period");
+        let expected = format!("{prefix}: The request names no Message.");
+        let response = post_form(&app, uri, body).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "POST {uri}");
         let body = response_body(response).await;
-        assert_eq!(error_lines_of(uri, &body), [sentence], "POST {uri}");
+        assert_eq!(error_lines_of(uri, &body), [expected], "POST {uri}");
     }
     assert_eq!(story_of(&state).len(), before, "the refusals wrote nothing");
 }
@@ -618,7 +747,7 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
 ];
 
 fn takes_get(route: &str) -> bool {
-    route.starts_with("/fragment/") || route == "/worlds/:key/edit" || route == "/debug/is_busy"
+    is_dialog_get_route(route) || route == "/debug/is_busy"
 }
 
 // [docs/specs/screen.md] SCENARIO: 45.21
@@ -674,18 +803,23 @@ struct HoldCase<'a> {
     call: StorageCall,
 }
 
-fn world_form(name: &str) -> String {
+fn world_form_with_key(key: &str, name: &str) -> String {
     let world = WorldCard {
-        key: "test".to_string(),
+        key: key.to_string(),
         name: name.to_string(),
         ..WorldCard::default()
     };
     world_form_body(&world, &TestMap::single_room("start"))
 }
 
+fn world_form(name: &str) -> String {
+    world_form_with_key("test", name)
+}
+
 // [docs/specs/screen.md] SCENARIO: 45.22
 #[tokio::test]
 async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
+    let world_create = world_form_with_key("fresh_world", "Typed");
     let world_update = world_form("Typed");
     let cases = [
         HoldCase {
@@ -710,6 +844,20 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             call: StorageCall::GetPreset,
         },
         HoldCase {
+            label: "the preset edit",
+            method: Method::POST,
+            uri: "/prompt-presets/seed_ref",
+            form: "name=Changed&instructions=Updated.&preset_type=system",
+            call: StorageCall::SavePreset,
+        },
+        HoldCase {
+            label: "the preset Delete",
+            method: Method::POST,
+            uri: "/prompt-presets/seed_ref/delete",
+            form: "",
+            call: StorageCall::DeletePreset,
+        },
+        HoldCase {
             label: "the preset Duplicate",
             method: Method::POST,
             uri: "/prompt-presets/seed_ref/duplicate",
@@ -731,18 +879,39 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             call: StorageCall::GetGame,
         },
         HoldCase {
-            label: "the Game settings opener",
+            label: "the Game settings opener, game",
             method: Method::GET,
             uri: "/fragment/games/1/settings",
             form: "",
             call: StorageCall::GetGame,
         },
         HoldCase {
-            label: "the New Game opener",
+            label: "the Game settings opener, presets",
+            method: Method::GET,
+            uri: "/fragment/games/1/settings",
+            form: "",
+            call: StorageCall::ListPresets,
+        },
+        HoldCase {
+            label: "the New Game opener, worlds",
             method: Method::GET,
             uri: "/fragment/games/new",
             form: "",
             call: StorageCall::ListWorlds,
+        },
+        HoldCase {
+            label: "the New Game opener, presets",
+            method: Method::GET,
+            uri: "/fragment/games/new",
+            form: "",
+            call: StorageCall::ListPresets,
+        },
+        HoldCase {
+            label: "the World create",
+            method: Method::POST,
+            uri: "/worlds",
+            form: &world_create,
+            call: StorageCall::CreateWorld,
         },
         HoldCase {
             label: "the World Edit opener",
@@ -766,6 +935,13 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             call: StorageCall::UpdateWorld,
         },
         HoldCase {
+            label: "the World delete",
+            method: Method::POST,
+            uri: "/worlds/test/delete",
+            form: "",
+            call: StorageCall::DeleteWorld,
+        },
+        HoldCase {
             label: "the World posture, read",
             method: Method::POST,
             uri: "/worlds/test/posture",
@@ -779,17 +955,26 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             form: "narrative_tense=present",
             call: StorageCall::UpdateWorld,
         },
+        HoldCase {
+            label: "the connection delete",
+            method: Method::POST,
+            uri: "/connections/openrouter-euryale/delete",
+            form: "",
+            call: StorageCall::UpdateSettings,
+        },
     ];
 
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let storage = Arc::new(storage);
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    storage
+        .save_preset(&TestPromptPreset::system("seed_ref", "Seed"))
+        .expect("seed a preset");
+
     for case in cases {
-        let (storage, failures) = empty_sqlite_storage().with_test_failures();
-        let storage = Arc::new(storage);
-        let (app, _state) = TestAppBuilder::default_test()
-            .storage(Arc::clone(&storage))
-            .build_with_state();
-        storage
-            .save_preset(&TestPromptPreset::system("seed_ref", "Seed"))
-            .expect("seed a preset");
+        failures.clear_all();
         failures.set(case.call, TestOverride::internal("planted failure"));
 
         let response = send(&app, case.method.clone(), case.uri, case.form).await;
@@ -799,7 +984,18 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             "{}: the engine failed",
             case.label
         );
-        let lines = error_lines_of(case.label, &response_body(response).await);
+        assert!(
+            response.headers().get("HX-Reswap").is_none(),
+            "{}: no HX-Reswap on failure",
+            case.label
+        );
+        let raw_body = response_body(response).await;
+        assert!(
+            !raw_body.contains("text-check-card") && !raw_body.contains("preset-card"),
+            "{}: no card markup on failure: {raw_body}",
+            case.label
+        );
+        let lines = error_lines_of(case.label, &raw_body);
         assert_eq!(
             lines.get(1).map(String::as_str),
             Some(planted_text("planted failure").as_str()),
@@ -807,6 +1003,18 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             case.label
         );
     }
+
+    failures.clear_all();
+    assert_eq!(
+        state.settings().expect("read settings").text_check.mode,
+        TextCheckMode::Disabled,
+        "a failed text-check save keeps the stored mode unchanged"
+    );
+    let presets = fetch_part(&app, "prompt-presets").await;
+    assert!(
+        presets.contains("Seed") && !presets.contains("Changed"),
+        "failed edit and delete kept the Seed preset untouched: {presets}"
+    );
 }
 
 // [docs/specs/screen.md] SCENARIO: 45.23
@@ -815,19 +1023,20 @@ async fn test_a_message_that_is_not_a_number_answers_422_with_the_words_of_its_r
     let (app, state, _storage, _second) = two_game_app();
     let before = story_of(&state).len();
 
-    for (uri, sentence) in [
-        ("/history/delete", "The Message was not deleted."),
-        ("/swipe/new", "The Retry was not started."),
-        ("/retrigger", "The retrigger was not started."),
-    ] {
-        let response = post_form(&app, uri, "message=latest").await;
+    for (uri, extra, sentence) in LAST_MESSAGE_FORM_CASES {
+        let body = if extra.is_empty() {
+            "message=latest".to_string()
+        } else {
+            format!("message=latest&{extra}")
+        };
+        let response = post_form(&app, uri, &body).await;
         assert_eq!(
             response.status(),
             StatusCode::UNPROCESSABLE_ENTITY,
             "POST {uri} with a message that is not a number"
         );
         let lines = error_lines_of(uri, &response_body(response).await);
-        assert_eq!(lines[0], sentence, "the words of {uri}");
+        assert_eq!(lines[0], *sentence, "the words of {uri}");
         assert!(
             lines.len() == 2 && lines[1].contains("form body"),
             "the second line holds the text of the rejection: {lines:?}"
@@ -891,5 +1100,144 @@ async fn test_a_long_rejection_reaches_the_second_line_whole() {
     assert!(
         lines.len() == 2 && lines[1].contains(&letters),
         "the second line holds the whole text of the rejection: {lines:?}"
+    );
+}
+
+// [docs/specs/screen.md] SCENARIO: 45.28
+#[tokio::test]
+async fn test_a_stale_or_deleted_message_is_refused_on_each_last_message_route() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("First narration.")
+            .narration("Draft one.")
+            .turn("Second narration."),
+    );
+    let (app, state) = app_with_model(Arc::clone(&model));
+    let game = active_game_of(&state);
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await, "first Job settles");
+    let old = story_of(&state).last().expect("first narration").id;
+    assert!(
+        post_form(
+            &app,
+            "/rewrite",
+            &format!("message={old}&request=Make+it+longer"),
+        )
+        .await
+        .status()
+        .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await, "draft Job settles");
+    let draft = state
+        .game_view_query
+        .rewrite_panel(game, old)
+        .expect("panel reads")
+        .expect("Message exists")
+        .chat
+        .requests[0]
+        .drafts[0]
+        .id;
+
+    assert!(post_action(&app, "wait").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await, "second Job settles");
+    let deleted = story_of(&state).last().expect("second narration").id;
+    assert_eq!(
+        post_form(&app, "/history/delete", &format!("message={deleted}"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    let story_before = story_of(&state);
+    let chat_before = state
+        .game_view_query
+        .rewrite_panel(game, old)
+        .expect("panel reads")
+        .expect("Message exists")
+        .chat
+        .requests
+        .len();
+
+    for message in [old, deleted] {
+        for (route, uri, body) in [
+            (
+                "/history/delete",
+                "/history/delete".to_string(),
+                format!("message={message}"),
+            ),
+            (
+                "/swipe/new",
+                "/swipe/new".to_string(),
+                format!("message={message}"),
+            ),
+            (
+                "/retrigger",
+                "/retrigger".to_string(),
+                format!("message={message}"),
+            ),
+            (
+                "/message/:id/swipe/:index",
+                format!("/message/{message}/swipe/0"),
+                String::new(),
+            ),
+            (
+                "/message/:id/room",
+                format!("/message/{message}/room"),
+                "room_id=room_1".to_string(),
+            ),
+            (
+                "/rewrite",
+                "/rewrite".to_string(),
+                format!("message={message}&request=Shorter"),
+            ),
+            (
+                "/rewrite/new-draft",
+                "/rewrite/new-draft".to_string(),
+                format!("message={message}"),
+            ),
+            (
+                "/rewrite/show",
+                "/rewrite/show".to_string(),
+                format!("message={message}&draft={draft}"),
+            ),
+            (
+                "/rewrite/use",
+                "/rewrite/use".to_string(),
+                format!("message={message}&draft={draft}"),
+            ),
+        ] {
+            let refused = post_form(&app, &uri, &body).await;
+            assert_eq!(
+                refused.status(),
+                StatusCode::CONFLICT,
+                "POST {uri} on {message}"
+            );
+            assert_eq!(
+                error_lines_of(route, &response_body(refused).await),
+                [
+                    format!("The last Message changed, so {}.", words_of(route)),
+                    "The page showed a Message that is no longer the last one.".to_string(),
+                ],
+                "POST {uri} on {message}"
+            );
+        }
+    }
+    assert_eq!(
+        story_of(&state),
+        story_before,
+        "stale or deleted Message refusals keep the story log unchanged"
+    );
+    assert_eq!(
+        state
+            .game_view_query
+            .rewrite_panel(game, old)
+            .expect("panel reads")
+            .expect("Message exists")
+            .chat
+            .requests
+            .len(),
+        chat_before,
+        "stale or deleted Message refusals add no rewrite request"
     );
 }

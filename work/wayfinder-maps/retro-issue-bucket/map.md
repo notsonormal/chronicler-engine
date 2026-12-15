@@ -206,3 +206,7 @@ All are grilling (HITL) and unblocked. Each ticket names its source session in i
 - [180 — Unused `pub fn` items and un-gated test-only wrappers in `src/` pass `clippy` silently](./issues/180-unused-pub-fn-in-src-passes-clippy.md)
 - [181 — `verify_coverage.py record --function` self-stamps without a `VerifyGate.tla` diff go unaudited](./issues/181-unaudited-verify-coverage-record-self-stamps.md)
 - [182 — No guardrail stops tier-1 HTTP tests from reading `Storage` directly](./issues/182-tier-1-http-tests-read-storage-directly-unchecked.md)
+- [184 — Deleted spec scenario IDs cited in `.agents/skills/` go unchecked by validators](./issues/184-deleted-spec-scenarios-in-skills-unchecked.md)
+- [185 — Retired scenario numbers can be reused silently because `validate_feature_spec.py` checks only live specs](./issues/185-retired-scenario-numbers-reused-silently.md)
+- [186 — `build.py --test-timings` is gate-only and rejects single-tier steps like `browser`](./issues/186-build-py-test-timings-rejects-single-tier-steps.md)
+- [187 — `implement-batch` Step 6 runs the final full gate before syncing a moved `main`](./issues/187-implement-batch-step-6-runs-gate-before-syncing-main.md)

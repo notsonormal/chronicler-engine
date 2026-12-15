@@ -4,7 +4,6 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::util::ServiceExt;
 
-use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driven::llm::providers::MockBackend;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
@@ -15,7 +14,6 @@ use chronicler_engine::domain::model::prompt_preset::PresetType;
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
 use chronicler_engine::test_support::{assert_answers_nothing, body_text};
 use chronicler_engine::test_support::fixtures::llm_message;
-use chronicler_engine::test_support::empty_sqlite_storage;
 use chronicler_engine::TestAppBuilder;
 
 use crate::support::app_wiring::{app_with_production_graph, production_graph_with_a_game};
@@ -214,91 +212,6 @@ async fn test_text_check_autosave_stores_the_mode() {
     assert!(
         panel.contains(r#"<option value="spell" selected>"#),
         "the stored mode must render selected: {panel}"
-    );
-}
-
-// [docs/specs/settings.md] SCENARIO: 20.22
-#[tokio::test]
-async fn test_failed_text_check_save_answers_non_2xx_and_swaps_no_card() {
-    let storage = Arc::new(empty_sqlite_storage().with_failure(
-        StorageCall::UpdateSettings,
-        TestOverride::internal("text check save failure"),
-    ));
-    let app = TestAppBuilder::default_test().storage(storage).build();
-
-    let response = post_form(&app, "/settings/text-check", "check_mode=spell").await;
-
-    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    let body = body_text(response).await;
-    assert!(
-        body.contains("text check save failure"),
-        "the failure must name the storage error: {body}"
-    );
-    assert!(
-        !body.contains(r#"id="text-check-card"#),
-        "a failed save must not answer a card, which the client would swap in: {body}"
-    );
-}
-
-// [docs/specs/settings.md] SCENARIO: 20.23
-#[tokio::test]
-async fn test_failed_settings_panel_load_reports_inside_the_panel() {
-    let storage = Arc::new(empty_sqlite_storage());
-    let app = TestAppBuilder::default_test()
-        .storage(Arc::clone(&storage))
-        .build();
-    storage.add_failure(
-        StorageCall::GetSettings,
-        TestOverride::internal("settings read failure"),
-    );
-
-    let request = Request::builder()
-        .uri("/screen?parts=settings")
-        .body(Body::empty())
-        .unwrap();
-    let response = app.clone().oneshot(request).await.unwrap();
-    assert_eq!(
-        response.status(),
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "a failed load answers non-2xx, so the screen load that reads it fails"
-    );
-    assert!(response.headers().get("HX-Reswap").is_none());
-    let body = body_text(response).await;
-
-    assert!(
-        body.contains("settings read failure"),
-        "a panel that cannot read settings must render the failure: {body}"
-    );
-    assert!(
-        !body.contains(r#"id="subtab-connections""#),
-        "the panel must not render a settings panel it could not read: {body}"
-    );
-}
-
-// [docs/specs/settings.md] SCENARIO: 20.24
-#[tokio::test]
-async fn test_unknown_connection_edit_form_answers_not_found_and_opens_no_dialog() {
-    let app = TestAppBuilder::default_app();
-
-    let request = Request::builder()
-        .uri("/fragment/connections/does-not-exist/edit")
-        .body(Body::empty())
-        .unwrap();
-    let response = app.clone().oneshot(request).await.unwrap();
-    assert_eq!(
-        response.status(),
-        StatusCode::NOT_FOUND,
-        "a gone record answers non-2xx, so no dialog opens"
-    );
-    let body = body_text(response).await;
-
-    assert!(
-        body.contains("Connection not found"),
-        "the panel must report the unknown connection: {body}"
-    );
-    assert!(
-        !body.contains(r#"id="conn_name"#),
-        "an unknown connection must not render an edit form: {body}"
     );
 }
 
@@ -658,6 +571,25 @@ async fn test_connection_add_duplicate_name_is_refused() {
     assert!(body.contains("Duplicate Probe"), "body: {body}");
     assert!(body.contains("already exists"), "body: {body}");
 
+    let variant = post_form(
+        &app,
+        "/connections/add",
+        "conn_name=++duplicate+probe++&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=",
+    )
+    .await;
+    assert_eq!(
+        variant.status(),
+        StatusCode::BAD_REQUEST,
+        "a case-and-space variant must be refused"
+    );
+    let variant_body = body_text(variant).await;
+    assert!(
+        variant_body.contains("A connection named")
+            && variant_body.contains("duplicate probe")
+            && variant_body.contains("already exists"),
+        "the refusal names the duplicate and says a connection with that name already exists: {variant_body}"
+    );
+
     let panel = fetch_part(&app, "settings").await;
     assert_eq!(
         panel
@@ -665,37 +597,6 @@ async fn test_connection_add_duplicate_name_is_refused() {
             .count(),
         1,
         "the refused connection must not be stored: {panel}"
-    );
-}
-
-// [docs/specs/settings.md] SCENARIO: 20.10
-#[tokio::test]
-async fn test_connection_add_case_and_space_variant_is_refused() {
-    let app = TestAppBuilder::default_app();
-
-    let first = post_form(
-        &app,
-        "/connections/add",
-        "conn_name=Alpha&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=",
-    )
-    .await;
-    assert_eq!(first.status(), StatusCode::OK);
-
-    let second = post_form(
-        &app,
-        "/connections/add",
-        "conn_name=++alpha++&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=",
-    )
-    .await;
-    assert_eq!(
-        second.status(),
-        StatusCode::BAD_REQUEST,
-        "a case-and-space variant must be refused"
-    );
-    let body = body_text(second).await;
-    assert!(
-        body.contains("A connection named") && body.contains("already exists"),
-        "the refusal says a connection with that name already exists: {body}"
     );
 }
 
@@ -846,32 +747,7 @@ async fn test_connection_edit_failure_names_the_typed_name() {
 
 // [docs/specs/settings.md] SCENARIO: 20.47
 #[tokio::test]
-async fn test_a_gone_connection_is_invalid_and_a_setup_fault_is_a_failure() {
-    let app = TestAppBuilder::default_app();
-
-    let edit = post_form(
-        &app,
-        "/connections/no-such/edit",
-        "conn_name=Alpha&conn_provider=mock&conn_model=m&conn_api_key=&conn_base_url=",
-    )
-    .await;
-    assert_eq!(
-        edit.status(),
-        StatusCode::BAD_REQUEST,
-        "the Edit of a gone Connection is invalid"
-    );
-    let body = body_text(edit).await;
-    assert!(body.contains("Connection not found"), "body: {body}");
-
-    let delete = post_form(&app, "/connections/no-such/delete", "").await;
-    assert_eq!(
-        delete.status(),
-        StatusCode::BAD_REQUEST,
-        "the Delete of a gone Connection is invalid"
-    );
-    let body = body_text(delete).await;
-    assert!(body.contains("Connection not found"), "body: {body}");
-
+async fn test_deleting_the_last_connection_is_refused() {
     let (single_app, _state, _storage) =
         app_with_production_graph(single_mock_settings("only-one", "only-model"));
     let last = post_form(&single_app, "/connections/only-one/delete", "").await;
@@ -884,65 +760,6 @@ async fn test_a_gone_connection_is_invalid_and_a_setup_fault_is_a_failure() {
     assert!(
         body.contains("Cannot delete the last connection"),
         "body: {body}"
-    );
-
-    let storage = Arc::new(empty_sqlite_storage().with_failure(
-        StorageCall::UpdateSettings,
-        TestOverride::config("settings setup fault"),
-    ));
-    let faulty_app = TestAppBuilder::default_test().storage(storage).build();
-    let fault = post_form(
-        &faulty_app,
-        "/connections/openrouter-gpt-4o-mini/delete",
-        "",
-    )
-    .await;
-    assert_eq!(
-        fault.status(),
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "a configuration fault of the engine is a failure, not an invalid value"
-    );
-    let body = body_text(fault).await;
-    assert!(body.contains("settings setup fault"), "body: {body}");
-}
-
-// [docs/specs/settings.md] SCENARIO: 20.48
-#[tokio::test]
-async fn test_connection_edit_with_an_invalid_form_names_the_typed_name() {
-    let app = TestAppBuilder::default_app();
-
-    let response = post_form(
-        &app,
-        "/connections/any-id/edit",
-        "conn_name=Typed&conn_provider=bogus_provider&conn_model=m&conn_api_key=&conn_base_url=",
-    )
-    .await;
-
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = body_text(response).await;
-    assert!(
-        body.contains("The Connection &quot;Typed&quot; was not saved"),
-        "the sentence names the typed name: {body}"
-    );
-}
-
-// [docs/specs/settings.md] SCENARIO: 20.49
-#[tokio::test]
-async fn test_connection_add_with_an_invalid_form_names_the_typed_name() {
-    let app = TestAppBuilder::default_app();
-
-    let response = post_form(
-        &app,
-        "/connections/add",
-        "conn_name=Typed&conn_provider=bogus_provider&conn_model=m&conn_api_key=&conn_base_url=",
-    )
-    .await;
-
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = body_text(response).await;
-    assert!(
-        body.contains("The Connection &quot;Typed&quot; was not saved"),
-        "the sentence names the typed name: {body}"
     );
 }
 

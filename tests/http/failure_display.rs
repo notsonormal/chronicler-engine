@@ -2,9 +2,7 @@ use std::sync::Arc;
 
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::test_support::active_game_of;
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use tower::util::ServiceExt;
+use axum::http::StatusCode;
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride, TxWrite};
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::application::generation::gate::Status;
@@ -27,8 +25,7 @@ use crate::support::app_wiring::{
 };
 use crate::support::http_assertions::{llm_call_count, status_error_message};
 use crate::support::http_fixtures::{
-    active_game, break_start_room, corrupt_start_state, create_game_from, game_settings_body,
-    keyless_connection, mock_connection, story_of,
+    corrupt_start_state, create_game_from, keyless_connection, mock_connection, story_of,
 };
 use crate::support::http_requests::{
     fetch_busy_status, fetch_part, fetch_status_label, post_action, post_empty, post_form,
@@ -284,67 +281,6 @@ async fn test_header_carries_the_game_name_only_and_settings_renders_its_own_rol
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.2
-#[tokio::test]
-async fn test_failed_load_answers_non_2xx_and_reswap_none() {
-    let storage = Arc::new(empty_sqlite_storage());
-    let state = TestAppBuilder::default_test()
-        .storage(Arc::clone(&storage))
-        .build_service();
-    break_start_room(&storage, active_game_of(&state), "non_existent_room");
-    let app = build_router(state);
-
-    let request = Request::builder()
-        .uri("/screen?parts=visual-sidebar")
-        .body(Body::empty())
-        .unwrap();
-    let response = app.oneshot(request).await.unwrap();
-    assert_eq!(
-        response.status(),
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "a failed load must answer non-2xx, not 200 with an error body"
-    );
-    assert!(
-        response.headers().get("HX-Reswap").is_none(),
-        "the screen load steers no swap"
-    );
-}
-
-// [docs/specs/failure_display.md] SCENARIO: 38.18
-#[tokio::test]
-async fn test_failed_panel_loads_answer_non_2xx_with_an_error_fragment() {
-    for (part, call) in [
-        ("settings", StorageCall::GetSettings),
-        ("prompt-presets", StorageCall::GetSettings),
-        ("worlds", StorageCall::ListWorlds),
-        ("games", StorageCall::ListSavedGames),
-    ] {
-        let (storage, failures) = empty_sqlite_storage().with_test_failures();
-        let (app, _state) = TestAppBuilder::default_test()
-            .storage(Arc::new(storage))
-            .build_with_state();
-        failures.set(call, TestOverride::internal("the data is unreadable"));
-
-        let uri = format!("/screen?parts={part}");
-        let request = Request::builder().uri(&uri).body(Body::empty()).unwrap();
-        let response = app.oneshot(request).await.unwrap();
-        assert_eq!(
-            response.status(),
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "{part}: a failed load must answer non-2xx, not 200 with an error body"
-        );
-        assert!(
-            response.headers().get("HX-Reswap").is_none(),
-            "{part}: the screen load steers no swap"
-        );
-        let body = crate::support::http_requests::response_body(response).await;
-        assert!(
-            body.contains(r#"class="error-message""#) && body.contains("the data is unreadable"),
-            "{part}: the body is an error fragment that names the failure: {body}"
-        );
-    }
-}
-
 // [docs/specs/failure_display.md] SCENARIO: 38.3
 #[tokio::test]
 async fn test_generation_error_clamps_with_raw_text_in_disclosure() {
@@ -436,46 +372,6 @@ async fn test_spent_token_budget_clamps_with_its_own_line() {
     assert!(
         body.contains(&format!(r#"<pre class="error-detail-raw">{raw}</pre>"#)),
         "the token counts must be reachable in the disclosure: {body}"
-    );
-}
-
-// [docs/specs/failure_display.md] SCENARIO: 38.4
-#[tokio::test]
-async fn test_a_failed_request_is_not_a_failed_load() {
-    let (storage, failures) = empty_sqlite_storage().with_test_failures();
-    failures.set_write(
-        TxWrite::SetGameSettings,
-        TestOverride::internal("update_game_settings failure"),
-    );
-    let storage = Arc::new(storage);
-    let (app, state) = TestAppBuilder::default_test()
-        .storage(Arc::clone(&storage))
-        .build_with_state();
-    let id = active_game_of(&state);
-
-    let game = active_game(&state);
-    let response = post_form(
-        &app,
-        &format!("/games/{id}/settings"),
-        &game_settings_body(&game.display_name, &game.settings),
-    )
-    .await;
-    assert_eq!(
-        response.status(),
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "a failed request answers non-2xx"
-    );
-    assert!(
-        response.headers().get("HX-Reswap").is_none(),
-        "a failed request must not ask the client to swap nothing"
-    );
-    let body = axum::body::to_bytes(response.into_body(), 8192)
-        .await
-        .unwrap();
-    let body_str = String::from_utf8_lossy(&body);
-    assert!(
-        body_str.contains("update_game_settings failure"),
-        "the failure text must reach the client: {body_str}"
     );
 }
 

@@ -260,16 +260,6 @@ Then the response is not 500 INTERNAL_SERVER_ERROR
 And within 2 s, the generation status is no longer Generating
 ```
 
-#### Scenario 3.4: An Action is refused while the Game is busy
-
-```gherkin
-Given a Game whose Job is running, held inside its narrator call
-When a client POST /action with command="listen"
-Then the response is 409 carrying the "Still thinking..." line
-And the story log gained no player-input message for "listen"
-And the story log gained no Narration message for "listen"
-```
-
 #### Scenario 3.5: Two clients POST the same Action at the same moment and one Action is accepted
 
 ```gherkin

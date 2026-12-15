@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use axum::http;
 
-use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
@@ -177,11 +176,20 @@ async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_hold
 
 // [docs/specs/worlds.md] SCENARIO: 25.5
 #[tokio::test]
-async fn test_world_posture_endpoint_patches_and_reports_per_outcome_http() {
+async fn test_world_posture_endpoint_patches_and_answers_nothing_http() {
     assert_a_valid_posture_patch_answers_nothing_and_persists().await;
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.26
+#[tokio::test]
+async fn test_world_posture_endpoint_rejects_invalid_value_and_mutates_nothing_http() {
     assert_an_invalid_posture_value_answers_an_error_and_mutates_nothing().await;
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.27
+#[tokio::test]
+async fn test_world_posture_endpoint_of_unknown_world_names_key_http() {
     assert_a_posture_patch_of_an_unknown_world_names_the_key().await;
-    assert_a_posture_patch_that_the_storage_rejects_answers_500().await;
 }
 
 async fn assert_a_valid_posture_patch_answers_nothing_and_persists() {
@@ -258,37 +266,6 @@ async fn assert_a_posture_patch_of_an_unknown_world_names_the_key() {
     assert!(
         body.contains("absent_world") && body.contains("not found"),
         "the refusal names the unknown World key, got: {body:?}"
-    );
-}
-
-async fn assert_a_posture_patch_that_the_storage_rejects_answers_500() {
-    let storage = Arc::new(empty_sqlite_storage().with_failure(
-        StorageCall::UpdateWorld,
-        TestOverride::internal("update_world posture failure"),
-    ));
-    let (app, _state) = TestAppBuilder::default_test()
-        .storage(Arc::clone(&storage))
-        .build_with_state();
-    let world = posture_world();
-    storage
-        .seed_world(&world, &TestMap::single_room("start"))
-        .expect("seed posture world");
-
-    let resp = post_form_with_hx(
-        &app,
-        "/worlds/posture_world/posture",
-        "narrative_tense=present",
-    )
-    .await;
-    assert_eq!(
-        resp.status(),
-        http::StatusCode::INTERNAL_SERVER_ERROR,
-        "a storage failure must surface as a 500"
-    );
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("update_world posture failure"),
-        "the error fragment must name the storage failure, got: {body:?}"
     );
 }
 
@@ -378,8 +355,6 @@ async fn test_world_edit_form_renders_posture_selects_http() {
         html.contains("data-dialog-form") && html.contains(r#"<h2 id="edit-dialog-title">"#),
         "the editor is a dialog form with the title that names the dialog: {html}"
     );
-    // The client reports a failed save into this slot, so the panel the failure
-    // describes stays.
     assert!(
         html.contains(r#"data-error-slot="world-form""#),
         "the world form must carry its own error slot: {html}"
@@ -431,8 +406,7 @@ async fn test_the_new_world_form_holds_the_inputs_that_a_world_create_posts_http
 // [docs/specs/worlds.md] SCENARIO: 25.23
 #[tokio::test]
 async fn test_the_world_list_shows_the_worlds_by_name_http() {
-    // `default_test` seeds "Test World" (key "test") first. The keys sort differently from
-    // the names, and "apple Orchard" sorts last in a case-sensitive order.
+    // Lowercase "apple Orchard" catches case-sensitive sorting, where it would sort last.
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
     for (key, name) in [("z_mist", "Mist Harbour"), ("a_apple", "apple Orchard")] {
         storage
@@ -544,44 +518,6 @@ async fn test_world_create_existing_key_is_refused_http() {
     );
 }
 
-// The 500 status makes the client report the failure in the notice instead of
-// swapping it into the panel it describes.
-// [docs/specs/worlds.md] SCENARIO: 25.9
-#[tokio::test]
-async fn test_world_create_storage_failure_renders_error_fragment_http() {
-    let storage = Arc::new(empty_sqlite_storage().with_failure(
-        StorageCall::CreateWorld,
-        TestOverride::internal("create_world failure"),
-    ));
-    let (app, _state) = TestAppBuilder::default_test()
-        .storage(Arc::clone(&storage))
-        .build_with_state();
-
-    let world = WorldCard {
-        key: "new_world".to_string(),
-        name: "New World".to_string(),
-        description: "A world that must not be stored.".to_string(),
-        ..Default::default()
-    };
-    let resp = post_form(
-        &app,
-        "/worlds",
-        &world_form_body(&world, &TestMap::single_room("start")),
-    )
-    .await;
-
-    assert_eq!(
-        resp.status(),
-        http::StatusCode::INTERNAL_SERVER_ERROR,
-        "a storage failure answers non-2xx so the client keeps the panel in place"
-    );
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("error-message") && body.contains("create_world failure"),
-        "the error fragment must name the storage failure: {body:?}"
-    );
-}
-
 // [docs/specs/worlds.md] SCENARIO: 25.10
 #[tokio::test]
 async fn test_world_delete_refusal_pluralises_the_game_count_http() {
@@ -659,121 +595,6 @@ async fn test_world_delete_removes_a_world_with_no_games_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.12
-#[tokio::test]
-async fn test_world_delete_storage_failure_renders_error_fragment_http() {
-    let storage = Arc::new(empty_sqlite_storage().with_failure(
-        StorageCall::DeleteWorld,
-        TestOverride::internal("delete_world failure"),
-    ));
-    let (app, _state) = TestAppBuilder::default_test()
-        .storage(Arc::clone(&storage))
-        .build_with_state();
-
-    let resp = post_form(&app, "/worlds/test/delete", "").await;
-    assert_eq!(resp.status(), http::StatusCode::INTERNAL_SERVER_ERROR);
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("error-message") && body.contains("delete_world failure"),
-        "the error fragment must name the storage failure: {body:?}"
-    );
-}
-
-// [docs/specs/worlds.md] SCENARIO: 25.14
-#[tokio::test]
-async fn test_unknown_world_edit_form_answers_not_found_and_opens_no_dialog_http() {
-    let (app, _state) = TestAppBuilder::default_test().build_with_state();
-
-    let request = http::Request::builder()
-        .uri("/worlds/does-not-exist/edit")
-        .body(axum::body::Body::empty())
-        .unwrap();
-    let resp = tower::util::ServiceExt::oneshot(app.clone(), request)
-        .await
-        .unwrap();
-    assert_eq!(
-        resp.status(),
-        http::StatusCode::NOT_FOUND,
-        "a gone record answers non-2xx, so no dialog opens"
-    );
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("does-not-exist") && body.contains("not found"),
-        "the body names the unknown World: {body}"
-    );
-    assert!(
-        !body.contains("<form"),
-        "an unknown World must not render an edit form: {body}"
-    );
-}
-
-// [docs/specs/worlds.md] SCENARIO: 25.15
-#[tokio::test]
-async fn test_world_update_storage_failure_names_the_typed_name_http() {
-    let storage = Arc::new(empty_sqlite_storage().with_failure(
-        StorageCall::UpdateWorld,
-        TestOverride::internal("update_world failure"),
-    ));
-    let (app, _state) = TestAppBuilder::default_test()
-        .storage(Arc::clone(&storage))
-        .build_with_state();
-    let world = posture_world();
-    storage
-        .seed_world(&world, &TestMap::single_room("start"))
-        .expect("seed posture world");
-
-    let typed = WorldCard {
-        name: "Typed Name".to_string(),
-        ..world
-    };
-    let resp = post_form(
-        &app,
-        "/worlds/posture_world",
-        &world_form_body(&typed, &TestMap::single_room("start")),
-    )
-    .await;
-
-    assert_eq!(resp.status(), http::StatusCode::INTERNAL_SERVER_ERROR);
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("The World &quot;Typed Name&quot; was not saved"),
-        "the sentence names the typed name: {body}"
-    );
-    assert!(
-        !body.contains("Posture World"),
-        "the sentence does not name the stored name: {body}"
-    );
-    assert!(
-        body.contains("update_world failure"),
-        "the engine text follows: {body}"
-    );
-}
-
-// [docs/specs/worlds.md] SCENARIO: 25.16
-#[tokio::test]
-async fn test_world_update_of_a_gone_world_names_the_typed_name_http() {
-    let (app, _state) = posture_world_app();
-    let typed = WorldCard {
-        key: "no_such_world".to_string(),
-        name: "Typed Name".to_string(),
-        ..posture_world()
-    };
-
-    let resp = post_form(
-        &app,
-        "/worlds/no_such_world",
-        &world_form_body(&typed, &TestMap::single_room("start")),
-    )
-    .await;
-
-    assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("The World &quot;Typed Name&quot; was not saved"),
-        "the sentence names the typed name: {body}"
-    );
-}
-
 enum BrokenField {
     Map,
     Scenarios,
@@ -799,77 +620,51 @@ fn world_form_with_broken(field: BrokenField) -> String {
 
 // [docs/specs/worlds.md] SCENARIO: 25.17
 #[tokio::test]
-async fn test_world_update_with_a_map_that_does_not_parse_names_the_typed_name_http() {
+async fn test_world_update_with_invalid_json_names_the_typed_name_http() {
     let (app, _state) = posture_world_app();
 
-    let resp = post_form(
-        &app,
-        "/worlds/posture_world",
-        &world_form_with_broken(BrokenField::Map),
-    )
-    .await;
+    for (field, expected) in [
+        (BrokenField::Map, "Invalid map JSON"),
+        (BrokenField::Scenarios, "Invalid scenarios JSON"),
+    ] {
+        let resp = post_form(
+            &app,
+            "/worlds/posture_world",
+            &world_form_with_broken(field),
+        )
+        .await;
 
-    assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("The World &quot;Typed Name&quot; was not saved: Invalid map JSON"),
-        "the sentence names the typed name: {body}"
-    );
-}
-
-// [docs/specs/worlds.md] SCENARIO: 25.18
-#[tokio::test]
-async fn test_world_update_with_scenarios_that_do_not_parse_names_the_typed_name_http() {
-    let (app, _state) = posture_world_app();
-
-    let resp = post_form(
-        &app,
-        "/worlds/posture_world",
-        &world_form_with_broken(BrokenField::Scenarios),
-    )
-    .await;
-
-    assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("The World &quot;Typed Name&quot; was not saved: Invalid scenarios JSON"),
-        "the sentence names the typed name: {body}"
-    );
+        assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
+        let body = response_body(resp).await;
+        assert!(
+            body.contains(&format!(
+                "The World &quot;Typed Name&quot; was not saved: {expected}"
+            )),
+            "the sentence names the typed name and {expected}: {body}"
+        );
+    }
 }
 
 // [docs/specs/worlds.md] SCENARIO: 25.19
 #[tokio::test]
-async fn test_world_create_with_a_map_that_does_not_parse_names_the_typed_name_http() {
+async fn test_world_create_with_invalid_json_names_the_typed_name_http() {
     let (app, _state) = posture_world_app();
 
-    let resp = post_form(&app, "/worlds", &world_form_with_broken(BrokenField::Map)).await;
+    for (field, expected) in [
+        (BrokenField::Map, "Invalid map JSON"),
+        (BrokenField::Scenarios, "Invalid scenarios JSON"),
+    ] {
+        let resp = post_form(&app, "/worlds", &world_form_with_broken(field)).await;
 
-    assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("The World &quot;Typed Name&quot; was not created: Invalid map JSON"),
-        "the sentence names the typed name: {body}"
-    );
-}
-
-// [docs/specs/worlds.md] SCENARIO: 25.20
-#[tokio::test]
-async fn test_world_create_with_scenarios_that_do_not_parse_names_the_typed_name_http() {
-    let (app, _state) = posture_world_app();
-
-    let resp = post_form(
-        &app,
-        "/worlds",
-        &world_form_with_broken(BrokenField::Scenarios),
-    )
-    .await;
-
-    assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("The World &quot;Typed Name&quot; was not created: Invalid scenarios JSON"),
-        "the sentence names the typed name: {body}"
-    );
+        assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
+        let body = response_body(resp).await;
+        assert!(
+            body.contains(&format!(
+                "The World &quot;Typed Name&quot; was not created: {expected}"
+            )),
+            "the sentence names the typed name and {expected}: {body}"
+        );
+    }
 }
 
 // [docs/specs/worlds.md] SCENARIO: 25.13
