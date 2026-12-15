@@ -14,7 +14,7 @@ The audit wrote checks that pass today. They live only in its patches, so nothin
 
 - The patches were written at `d0c84fc1` and call `plan_cut`, which is now `reserve_cut`.
 - The audit put its tests in new files such as `invariants_audit_tests.rs`. The guardrails reject a new unit test file outside `tests/STRATEGY.md`'s rule, and `response_tests.rs` and `load_tests.rs` are on the legacy list that only shrinks. So each property needs a place that the rule allows.
-- Kani needs its own toolchain (`kani` 0.68.0, nightly-2026-08-21) and up to 3.7 GB of memory per harness. Proofs take 20 to 600 s each. A decision is needed: run them in the gate, in a separate `build.py` step, or not at all. They must not hold the machine-wide build slot for long (see [retro-issue-bucket issue 129](../../wayfinder-maps/retro-issue-bucket/issues/129-build-slot-has-no-order.md)).
+- Kani needs its own toolchain (`kani` 0.68.0, nightly-2026-08-21) and up to 3.7 GB of memory per harness. Proofs take 20 to 600 s each. A decision is needed: run them in the gate, in a separate `build.py` step, or not at all. They must not hold the machine-wide build slot for long (see [retro-issue-bucket issue 129](../../wayfinder-maps/retro-issue-bucket/map.md#decisions-so-far)).
 - The proptest seeds that fail go to `proptest-regressions/` at the root, which git does not ignore, and to `tests/storage/*.proptest-regressions`, which `.gitignore:223` hides. Decide whether the seeds are kept.
 
 ## Done when

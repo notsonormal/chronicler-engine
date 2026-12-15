@@ -18,5 +18,5 @@ The permission policy refuses the destructive git commands again, and each refus
 
 These records cover nearby ground. They do not decide this ticket.
 
-- [The `grep * . *` denial costs a turn because its reason starts with the problem](../../retro-issue-bucket/issues/109-grep-denial-reason-names-no-fix-first.md): how a denial reason should read.
+- [The `grep * . *` denial costs a turn because its reason starts with the problem](../../retro-issue-bucket/map.md#wont-do): how a denial reason should read.
 - [Commit approval as a list of commands](36-commit-approval-as-a-command-list.md).

@@ -14,7 +14,7 @@ On 2026-12-06 the owner raised three concerns: mutation runs are slow, a mutatio
 Known on 2026-12-06, from `cargo.log` of three runs under `~/.local/state/chronicler-mutants/runs/` (`20261205-014601-all`, `20261205-110132-all`, `20261205-210944-all`):
 
 - Per mutant: the build (`nextest run --no-run`, a small rebuild plus links of five test binaries) has a median of 13–19 s. The test run has a median of 10–12 s.
-- Waits for the slot were 15–25 % of a run. The run takes the slot once per cargo call, so twice per mutant, and other builds take turns with it ([retro 129](../../wayfinder-maps/retro-issue-bucket/issues/129-build-slot-has-no-order.md)).
+- Waits for the slot were 15–25 % of a run. The run takes the slot once per cargo call, so twice per mutant, and other builds take turns with it ([retro 129](../../wayfinder-maps/retro-issue-bucket/map.md#decisions-so-far)).
 - The cgroup limit is 8 GiB, `memory.peak` reached it, and `oom_kill` stood at 26 (8 in `ENVIRONMENT.md` on 2026-10-02). The single slot does not prevent out-of-memory kills.
 - `.cargo/config.toml` sets no linker. `mold` and `lld` are not installed.
 

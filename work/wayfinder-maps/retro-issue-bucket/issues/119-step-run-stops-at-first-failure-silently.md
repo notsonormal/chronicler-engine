@@ -26,3 +26,7 @@ Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the 
 
 - **known** In the tests-first step the agent wrote four failing tests and ran `test-pattern "agents::" --test-target lib`. The run stopped at the first of them (`logs/build_20261122_235254_1330238.log`). The agent then ran `python build.py --help | grep fail` and ran again with `--no-fail-fast` to see all four red. Cost: one extra run (about 14 s) and one lookup.
 - **inferred** A tests-first step wants every new test red, which the fail-fast default (`build.py:243-248`, "a step run asks whether the code is still red") does not give.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [Build: `build.py` says what failed, and `clippy` runs Vale](188-build-build-py-says-what-failed.md) builds it.

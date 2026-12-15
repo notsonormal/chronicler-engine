@@ -14,5 +14,5 @@ A rule in `tests/STRATEGY.md`: before an agent adds a test, it looks for the jou
 
 These records cover nearby ground. They do not decide this ticket.
 
-- [New tests land in legacy-list files](../../retro-issue-bucket/issues/98-new-tests-in-legacy-files.md).
+- [New tests land in legacy-list files](../../retro-issue-bucket/map.md#wont-do).
 - [The overlap with session problems](../assets/overlap-session-problems.md), group 9.

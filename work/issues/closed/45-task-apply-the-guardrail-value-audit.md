@@ -4,7 +4,7 @@ Source: [issue 44](../closed/44-task-guardrail-value-audit.md) and [its audit](.
 
 ## Why
 
-The guardrails step takes 25–35 s. Nearly all of that time is repeated `syn` parsing: one test process per check, about 5,200 parses per run ([the slow-tests note](../assets/44-guardrail-value-audit/slow-tests.md)). Because the step is slow, `clippy` does not run it, so a guardrail failure shows only in the full gate ([retro-issue-bucket ticket 101](../../wayfinder-maps/retro-issue-bucket/issues/101-free-fn-guardrail-only-in-the-full-gate.md)). Some rules never fired, some repeat clippy, and some belong in a tool that already runs.
+The guardrails step takes 25–35 s. Nearly all of that time is repeated `syn` parsing: one test process per check, about 5,200 parses per run ([the slow-tests note](../assets/44-guardrail-value-audit/slow-tests.md)). Because the step is slow, `clippy` does not run it, so a guardrail failure shows only in the full gate ([retro-issue-bucket ticket 101](../../wayfinder-maps/retro-issue-bucket/map.md#decisions-so-far)). Some rules never fired, some repeat clippy, and some belong in a tool that already runs.
 
 ## The rule before each delete or move
 

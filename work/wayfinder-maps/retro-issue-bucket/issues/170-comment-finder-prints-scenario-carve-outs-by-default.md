@@ -17,3 +17,7 @@ Should `.agents/skills/chronicler-comment-fixer/scripts/comment_finder.py` skip 
 ## More evidence (2026-12-14, `test-suite-lean` coordinator session `01a27189` and its sub-agents)
 
 - `comment_finder.py --branch main` on `test-suite-lean/integration`: 70 files, 1,050 lines, 252 of them `SCENARIO:` tags. The parent and its sub-agents wrote `tmp/comments-before.txt` and `tmp/ctx.py` to filter them.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [Build: the comment finder reads Python, spec tags and `.mjs` correctly](189-build-comment-finder-fixes.md) builds it.

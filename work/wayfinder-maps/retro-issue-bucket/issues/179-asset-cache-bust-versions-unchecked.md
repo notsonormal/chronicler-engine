@@ -21,3 +21,7 @@ Source: `/retro` 2026-12-14 of the `turn-flow` batch build (`df86d919`), tickets
 - **A.** Stamp short content hashes (`?v=<sha256-8>`) in `assets/index.html` via `scripts/precommit_regenerate.py` (or `build.py`), and add a guardrail in `tests/infrastructure/guardrails/screen.rs` verifying each `?v=` hash matches its on-disk asset.
 - **B.** Compute and inject asset hashes at server startup when serving `index.html` (no tracked `?v=` churn or merge conflicts).
 - **C.** Keep manual integers and rely on review.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [The browser checks each asset for changes, so `index.html` needs no version numbers](../../../issues/ready/92-feature-assets-revalidate-instead-of-version-numbers.md) builds it.

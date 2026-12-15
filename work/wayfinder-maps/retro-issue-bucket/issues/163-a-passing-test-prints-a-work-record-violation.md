@@ -28,3 +28,7 @@ Recommended: A, a one-file edit.
 ## Recurrence (2026-12-13, session `01a26f72`)
 
 - **known** `python build.py py-tests` printed `work/wiki/page.md:1: BROKEN_RECORD_LINK: nowhere.md` and `1 work-record violation(s).` during a passing run, and the coordinator recorded it in session notes as a pre-existing work-record violation until reading this ticket revealed it came from `test_validate_work_records.py`.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [Build: `build.py` says what failed, and `clippy` runs Vale](188-build-build-py-says-what-failed.md) builds it.
