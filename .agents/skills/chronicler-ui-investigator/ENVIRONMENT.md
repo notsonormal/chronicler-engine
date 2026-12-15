@@ -105,11 +105,14 @@ would have to propagate into every spawned subagent process.
 | `/tmp/chrome-launch.log` | Chrome stdout/stderr; dbus errors here are noise |
 
 The launcher and its config are machine-scoped, not repo files. `scripts/cdp.mjs`
-is a vendored copy of the `pi-chrome-cdp` skill script, kept at a project-relative
-path so the packaged skill's literal `scripts/cdp.mjs` commands resolve from the
-repo root and so any `bash`-capable session or agent can drive it. The package also
-ships its own copy at
-`~/.pi/agent/npm/node_modules/pi-chrome-cdp/skills/chrome-cdp/scripts/cdp.mjs`.
+is a locally patched copy of the `pi-chrome-cdp` skill script (for example,
+`click` and `loadall` focus elements with `{ preventScroll: true }` before
+clicking, and CLI setup runs only when executed directly), kept at a
+project-relative path so the packaged skill's literal `scripts/cdp.mjs` commands
+resolve from the repo root and so any `bash`-capable session or agent can drive
+it. Do not overwrite it from the package copy at
+`~/.pi/agent/npm/node_modules/pi-chrome-cdp/skills/chrome-cdp/scripts/cdp.mjs`
+without keeping those patches.
 
 ## Headed mode is unavailable
 
