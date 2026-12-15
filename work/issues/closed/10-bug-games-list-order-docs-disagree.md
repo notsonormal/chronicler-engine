@@ -19,3 +19,7 @@ No wrong behaviour today. A new Message raises the `games` number (`changes.rs:1
 
 - `changes.md:33` and the comment at `changes.rs:180` give the real order, or the raise of `games` on a new Message is removed if nothing else needs it.
 - Apply ticket 04 decides whether the list and the boot pick must use one rule (behaviour question there). This ticket fixes only the false texts.
+
+## Comments
+
+- 2026-12-15 (owner decision): closed. The two false texts are gone. The refactor `92e4d77c` (2026-12-13) replaced the per-kind counters with one revision. `docs/specs/changes.md` has no such line, and `changes.rs` no longer holds `kinds_of_write`. `list_games` still orders by `updated_at DESC, id DESC`, and `startup.md` says the boot pick uses the same order.

@@ -43,6 +43,13 @@ Build-included. Faster, leaner integration and browser test suites (`tests/http/
 
 - **Browser pruning build:** apply the answers of [Decide which browser scenarios to cut or re-tier](issues/11-grilling-browser-suite-pruning.md). Graduates when that grilling resolves.
 - **Final outside check (benchmark + targeted mutation run):** measure `python build.py integration`, `browser`, and full-gate wall time against `1ba2812b`, and run `python build.py mutants` on modules touched by deleted or merged tests to confirm surviving mutants did not increase. Graduates once the build tickets are on the map.
+- **Deletion ideas of the ambition audit (2026-12-15, owner decision, merged from [issue 42](../../issues/closed/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md), now closed).** The audit of 2026-11-28 listed five ideas that it did not try ([report](../../issues/assets/ambition-audit-2026-11-28/02-delete-half/report.md), [inventory](../../issues/assets/ambition-audit-2026-11-28/02-delete-half/inventory.md)). The line estimates are the audit's. Status at `cb364e75`:
+  - **Idea 1, remove repeated test set-up** in the other test files, as `B-dedup-actions.patch` did for `tests/http/actions.rs` (the audit estimates 4,200 to 5,900 lines, low risk). It overlaps [ticket 09](issues/09-task-http-shared-rule-cleanup.md) and [ticket 11](issues/11-grilling-browser-suite-pruning.md). Check the remaining repeats after those two, and do not make a separate ticket before then. Each test keeps its name and its scenario tag.
+  - **Idea 2, pair the 53 tests of `tests/http/requires_migration/`: stale.** [Ticket 06](issues/06-task-drain-requires-migration-quarantine.md) deleted the folder (`e7693dc3`).
+  - **Idea 3, collapse abstractions with one implementation: open, a guess.** The three Agent traits still exist (`src/application/agents/trait_def.rs`), and each has one impl. A change there is not a test change. It needs its own issue if the owner wants it.
+  - **Idea 4, remove `Storage::save_settings`: stale.** It is at `src/adapters/driven/storage/settings.rs:95`. It is no longer dead in production code: `src/test_support/test_app_builder.rs:201` and many tests call it as a test-seeding helper. Removing it saves no lines.
+  - **Idea 5, choose one HTML system for the dashboard** (25 Askama templates against HTML built with `format!`): a design decision with unknown size. It is outside this map.
+  - Without owner decisions, the audit reached about 5,000 to 7,000 deleted lines, 6 to 8 % of the Rust code. The sibling [issue 33](../../issues/closed/33-chore-land-the-ambition-audit-deletions.md) is closed too.
 
 ## Out of scope
 

@@ -63,7 +63,7 @@ At midnight she closes Book Three. The engine binds it: a file with chapter titl
 
 #### What is different from today
 
-- **The whole story can be read.** Today the dashboard shows only the newest 50 entries of a Game (known, `work/issues/pending/19-story-scroll-back.md`).
+- **The whole story can be read.** Today the dashboard shows only the newest 50 entries of a Game (known, `work/issues/closed/19-story-scroll-back.md`).
 - **The history is an object with views.** Today the engine writes memory entries, and no screen shows them (known, `work/issues/pending/61-feature-build-memory-view.md`). Here the Chronicle has chapters, a timeline, a file for each Character, a list of promises, and a list of places.
 - **The history can be asked.** This does not exist today.
 - **A story has Books and an edition to keep.** I found no export in `src/` (known, a search for "export", "epub" and "download" at `f9f24752` found only a hint about an environment variable).

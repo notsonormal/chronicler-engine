@@ -39,3 +39,4 @@ Three findings survived, and issues 24, 25 and 26 record them. Severity is not w
 ## Comments
 
 The five claims above share one failure. Each was concluded from reading code. None was tested by making the rule fire. Two of them are cheap to test, and the test changes the answer.
+- 2026-12-15 (owner decision): closed. This is a note, and no code or decision follows from it. The information stays in this file, under `closed/`. The audit of 2026-12-15 re-checked claims 2 and 4, and both still hold as written. Issues 24 and 25 are closed, and [issue 26](../ready/26-chore-dead-entries-in-the-guardrail-registers.md) is ready.

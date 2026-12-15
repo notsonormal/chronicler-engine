@@ -13,3 +13,7 @@ On 2026-11-29 the main `target/` held five such folders that had been idle for 1
 - `remove_worktrees.py --prune-targets` (or the full gate, which runs it) also weighs each folder directly under the main checkout's `target/` other than `debug/`, `nextest/` and `tmp/`, with the same idle and live-process rules it uses for a worktree's target folder.
 - A test shows that an idle named folder is pruned, and that a folder in use or younger than the age limit is kept.
 - `ENVIRONMENT.md` says that a named target folder is pruned when idle, so a probe database in it is not kept.
+
+## Comments
+
+- 2026-12-15 (owner decision): closed. Superseded by issue [48](../closed/48-task-build-output-and-worktrees-outside-the-checkout.md) (`5527e684`). Build output now lives outside every checkout, under `~/.cache/chronicler-targets/`, and `ENVIRONMENT.md` says so. No `target/` exists in the main checkout. `scripts/remove_worktrees.py` prunes the target folders of the cache and keeps at most 8 of the non-main ones (`d7784623`).

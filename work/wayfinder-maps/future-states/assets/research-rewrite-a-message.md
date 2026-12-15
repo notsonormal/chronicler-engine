@@ -283,7 +283,7 @@ unmaintained since 2025-09-02 (known. The last commit is `019f5f53` of that day)
 
 ## Also in
 
-- [Issue 77](../../../issues/pending/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md):
+- [Issue 77](../../../issues/closed/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md):
   an agent that corrects a Narration after it is written. It runs by itself and fixes one fault. It
   needs the same write path as a rewrite that the player asks for. It does not decide this ticket.
 

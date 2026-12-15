@@ -29,3 +29,7 @@ What the dashboard can scroll back to is not what the prompt holds (owner). The 
 ## See also
 
 - [Plan: How the player reads earlier Messages of a long story](23-story-log-earlier-messages-investigation-plan.md): the other one-off issue about the older Messages of a long story.
+
+## Comments
+
+- 2026-12-15 (owner decision): closed. Taken over by the map [The story log reaches the whole story](../../wayfinder-maps/story-log/map.md), whose tickets hold the open questions. The audit of 2026-12-15 found the limit still true: `STORY_WINDOW_SIZE` is 50 in `src/application/games/view_query.rs`. The map's links to this issue point to `closed/`.

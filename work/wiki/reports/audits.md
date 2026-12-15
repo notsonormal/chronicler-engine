@@ -54,7 +54,7 @@ The audits rarely cite each other. Each problem below was found by two or more a
 ### 2.3. A World update writes the World row and the map row with no transaction
 
 - Found by: the state-machine sweep, the invariant audit (storage-04), and the ambition audit, which wrote a failing test and a fix as a patch.
-- Went to: [issue 08](../../issues/pending/08-bug-world-update-writes-the-map-outside-the-transaction.md) and [invariant ticket 07](../../wayfinder-maps/invariant-audit/issues/07-task-all-or-nothing-world-edit-and-reset.md). Both records describe the same defect.
+- Went to: [issue 08](../../issues/closed/08-bug-world-update-writes-the-map-outside-the-transaction.md) and [invariant ticket 07](../../wayfinder-maps/invariant-audit/issues/07-task-all-or-nothing-world-edit-and-reset.md). Both records describe the same defect.
 - On 2026-12-06: both were open. The ambition audit's fixes for issues 08, 09, and 15 existed only as patches in its evidence folder.
 
 ### 2.4. The four one-line fixes of the invariant audit
@@ -76,7 +76,7 @@ The audits rarely cite each other. Each problem below was found by two or more a
 ### 2.6. The guardrail exemption lists held dead entries
 
 - Found by: the guardrail correctness audit, the comment audit, the nuance audit (N32), and the uncomplect audit (U28). The comment audit found a TODO over `PATH_EXEMPT_PATHS` in `free_fn.rs`, and 2 of its 5 paths no longer existed. N32 found that a stale entry fails one list and not another.
-- Went to: [issue 26](../../issues/pending/26-chore-dead-entries-in-the-guardrail-registers.md), [uncomplect ticket 12](../../wayfinder-maps/uncomplect-audit/issues/12-task-small-findings-batch.md), and [comment ticket 01](../../wayfinder-maps/comment-audit/issues/01-task-fix-the-four-bad-comments.md).
+- Went to: [issue 26](../../issues/ready/26-chore-dead-entries-in-the-guardrail-registers.md), [uncomplect ticket 12](../../wayfinder-maps/uncomplect-audit/issues/12-task-small-findings-batch.md), and [comment ticket 01](../../wayfinder-maps/comment-audit/issues/01-task-fix-the-four-bad-comments.md).
 - On 2026-12-06: all three were open.
 
 ### 2.7. Old stored data stays readable, against the rule "no backward compatibility"
@@ -167,9 +167,9 @@ This work had a decision, or needed none, and nobody had started it on 2026-12-0
 - **Comment audit.** Ticket 01 fixes four comments, and other commits had already fixed two of them. Research ticket 03 has no blocker.
 - **Nuance audit.** The repeat probes, tickets 06 and 07, have no blocker. Ticket 06 asks: "Before any change: which form do fresh agents take at each of the 14 high sites today?"
 - **One-off issues.** 24 pending issues came from audits.
-  - From the state-machine sweep: [05](../../issues/closed/05-bug-added-room-id-from-whole-seconds.md), [06](../../issues/pending/06-bug-overflow-guard-asks-for-a-one-token-answer.md), [08](../../issues/pending/08-bug-world-update-writes-the-map-outside-the-transaction.md), [09](../../issues/pending/09-bug-a-world-without-its-map-stops-the-seeding.md), [10](../../issues/pending/10-bug-games-list-order-docs-disagree.md), [11](../../issues/closed/11-bug-preview-send-loses-its-draft-game.md), [15](../../issues/closed/15-bug-a-refused-accept-on-a-deleted-game-raises-its-counters.md), [16](../../issues/closed/16-bug-world-posture-and-detail-saves-can-overwrite-each-other.md), [17](../../issues/closed/17-bug-dashboard-doc-omits-forget-points-priority-and-client-state.md), and [18](../../issues/closed/18-bug-a-refused-request-ends-the-pending-state-of-an-accepted-send.md).
-  - From the guardrail correctness audit: [24](../../issues/closed/24-bug-guardrail-severity-is-not-wired-to-behaviour.md), [26](../../issues/pending/26-chore-dead-entries-in-the-guardrail-registers.md), and [27](../../issues/pending/27-note-guardrail-audit-claims-that-did-not-hold.md).
-  - From the ambition audit: [30](../../issues/pending/30-feature-stream-the-narration-to-the-screen.md), [33](../../issues/pending/33-chore-land-the-ambition-audit-deletions.md), [34](../../issues/pending/34-bug-the-lib-tests-need-dev-dependencies-that-windows-does-not-get.md), [37](../../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md), [39](../../issues/closed/39-question-release-send-when-the-narration-is-saved.md), [40](../../issues/pending/40-chore-keep-the-audit-properties-and-proofs-as-regular-checks.md), and [42](../../issues/pending/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md).
+  - From the state-machine sweep: [05](../../issues/closed/05-bug-added-room-id-from-whole-seconds.md), [06](../../issues/closed/06-bug-overflow-guard-asks-for-a-one-token-answer.md), [08](../../issues/closed/08-bug-world-update-writes-the-map-outside-the-transaction.md), [09](../../issues/closed/09-bug-a-world-without-its-map-stops-the-seeding.md), [10](../../issues/closed/10-bug-games-list-order-docs-disagree.md), [11](../../issues/closed/11-bug-preview-send-loses-its-draft-game.md), [15](../../issues/closed/15-bug-a-refused-accept-on-a-deleted-game-raises-its-counters.md), [16](../../issues/closed/16-bug-world-posture-and-detail-saves-can-overwrite-each-other.md), [17](../../issues/closed/17-bug-dashboard-doc-omits-forget-points-priority-and-client-state.md), and [18](../../issues/closed/18-bug-a-refused-request-ends-the-pending-state-of-an-accepted-send.md).
+  - From the guardrail correctness audit: [24](../../issues/closed/24-bug-guardrail-severity-is-not-wired-to-behaviour.md), [26](../../issues/ready/26-chore-dead-entries-in-the-guardrail-registers.md), and [27](../../issues/closed/27-note-guardrail-audit-claims-that-did-not-hold.md).
+  - From the ambition audit: [30](../../issues/pending/30-feature-stream-the-narration-to-the-screen.md), [33](../../issues/closed/33-chore-land-the-ambition-audit-deletions.md), [34](../../issues/pending/34-bug-the-lib-tests-need-dev-dependencies-that-windows-does-not-get.md), [37](../../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md), [39](../../issues/closed/39-question-release-send-when-the-narration-is-saved.md), [40](../../issues/pending/40-chore-keep-the-audit-properties-and-proofs-as-regular-checks.md), and [42](../../issues/closed/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md).
   - From the agent-text audit: [49](../../issues/closed/49-chore-settings-test-guard-guards-nothing.md), [50](../../issues/closed/50-chore-no-test-that-autoplay-takes-clicks-while-checking-or-preview.md), [51](../../issues/closed/51-chore-the-posture-tests-do-not-check-the-request-the-browser-sends.md), and [52](../../issues/pending/52-chore-the-domain-code-reads-the-clock.md).
 
 ### 3.3. Records that were wrong or missing on 2026-12-06
@@ -362,9 +362,9 @@ Each entry has the same fields: When, Question, Method, Found, Outcome, On 2026-
 - **Found.** Three findings held:
   - Nothing reads the warning severities ([issue 24](../../issues/closed/24-bug-guardrail-severity-is-not-wired-to-behaviour.md)).
   - Two doc rules disagree about a test file anchor ([issue 25](../../issues/closed/25-bug-two-doc-rules-disagree-about-a-test-file-anchor.md)).
-  - Two exemption entries are dead ([issue 26](../../issues/pending/26-chore-dead-entries-in-the-guardrail-registers.md)).
+  - Two exemption entries are dead ([issue 26](../../issues/ready/26-chore-dead-entries-in-the-guardrail-registers.md)).
 
-  Five claims did not hold ([issue 27](../../issues/pending/27-note-guardrail-audit-claims-that-did-not-hold.md)). All five came from reading code without making the rule fire.
+  Five claims did not hold ([issue 27](../../issues/closed/27-note-guardrail-audit-claims-that-did-not-hold.md)). All five came from reading code without making the rule fire.
 
 #### Guardrail value audit
 

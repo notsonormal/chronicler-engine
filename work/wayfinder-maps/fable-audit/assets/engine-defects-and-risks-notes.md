@@ -51,7 +51,7 @@ Things that pass 2 looked at and dropped:
 - **A failed gate.** 15 of 64 full gates failed in the build history. A failed gate during development is the gate at work. Only a test that fails and passes on one tree is a fault, and one test does that (section 6 of the report).
 - **A blank Settings screenshot.** One screenshot of the Settings tab was empty. The page had its content at that moment (`innerText` of 1,112 characters), and the next screenshot was correct. It was a fault of the capture.
 - **Two tabs with two Games.** The owner has a ticket for it (`work/issues/pending/01-per-tab-games.md`).
-- **The scroll-back past 50 entries.** The owner has a seed for it (`work/issues/pending/19-story-scroll-back.md`). Finding 13 is a different fault of the same window.
+- **The scroll-back past 50 entries.** The owner has a seed for it (`work/issues/closed/19-story-scroll-back.md`). Finding 13 is a different fault of the same window.
 
 ## Numbers
 

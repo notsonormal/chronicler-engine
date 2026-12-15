@@ -20,13 +20,13 @@ The owner answered the questions of this audit on 2026-11-29. Each finding went 
 | Stream the Narration to the screen | [issue 30](../../pending/30-feature-stream-the-narration-to-the-screen.md) |
 | One shared HTTP client | [fable-audit ticket 06](../../../wayfinder-maps/fable-audit/issues/06-task-engine-fixes-second-group.md), Comments |
 | The story memory writer after the response (owner decision) | [long-term memory ticket 21](../../../_closed/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md) |
-| The deletion patches of track 02 | [issue 33](../../pending/33-chore-land-the-ambition-audit-deletions.md) |
+| The deletion patches of track 02 | [issue 33](../../closed/33-chore-land-the-ambition-audit-deletions.md) |
 | The Windows dev-dependency gap | [issue 34](../../pending/34-bug-the-lib-tests-need-dev-dependencies-that-windows-does-not-get.md) |
 | Owner decisions on issues 07, 12, 13 and 14 | [issue 07](../../closed/07-bug-times-met-counts-every-entry.md), [issue 12](../../closed/12-bug-failed-job-with-no-failure-line.md), [issue 13](../../closed/13-question-accept-keeps-the-options-failure.md), [issue 14](../../closed/14-bug-trigger-choice-follows-hash-order.md) |
 | B7, a Character present twice | [invariant-audit ticket 17](../../../wayfinder-maps/invariant-audit/issues/17-task-a-character-named-twice-is-present-twice.md) |
 | D3b, a marker left after one clean pass | [invariant-audit ticket 18](../../../wayfinder-maps/invariant-audit/issues/18-task-one-clean-pass-leaves-a-turn-marker.md) |
 | C6 and C8, one long Message passes the writer call limit | [invariant-audit ticket 19](../../../wayfinder-maps/invariant-audit/issues/19-task-one-long-message-passes-the-writer-call-limit.md) |
-| The 16,000-character limit on typed Input (owner decision), and D1, D1b and D2 | [invariant-audit ticket 04](../../../wayfinder-maps/invariant-audit/issues/04-task-size-limits-of-agent-calls.md) and [issue 06](../../pending/06-bug-overflow-guard-asks-for-a-one-token-answer.md), Comments |
+| The 16,000-character limit on typed Input (owner decision), and D1, D1b and D2 | [invariant-audit ticket 04](../../../wayfinder-maps/invariant-audit/issues/04-task-size-limits-of-agent-calls.md) and [issue 06](../../closed/06-bug-overflow-guard-asks-for-a-one-token-answer.md), Comments |
 | G1, G2, F7, issue 08 | invariant-audit tickets [11](../../../wayfinder-maps/invariant-audit/issues/11-grilling-story-record-writes.md), [02](../../../wayfinder-maps/invariant-audit/issues/02-grilling-runtime-world-validation.md), [05](../../../wayfinder-maps/invariant-audit/issues/05-task-read-the-active-game-once.md) and [07](../../../wayfinder-maps/invariant-audit/issues/07-task-all-or-nothing-world-edit-and-reset.md), Comments |
 | G3, and the sanitizer table test | fable-audit tickets [02](../../../wayfinder-maps/fable-audit/issues/02-task-engine-fixes.md) and [07](../../../wayfinder-maps/fable-audit/issues/07-task-pin-what-the-mutation-run-missed.md), Comments |
 | The failing tests and fixes of issues 05, 08, 09 and 15 | Those issues, Comments |
@@ -37,7 +37,7 @@ The owner answered the questions of this audit on 2026-11-29. Each finding went 
 | Release Send when the Narration is saved | [issue 39](../../closed/39-question-release-send-when-the-narration-is-saved.md) |
 | The passing properties and the Kani proofs | [issue 40](../../pending/40-chore-keep-the-audit-properties-and-proofs-as-regular-checks.md) |
 | The probe database ran a draft of migration step 35 | [issue 41](../../closed/41-bug-the-probe-database-ran-a-draft-of-migration-step-35.md) |
-| The deletion ideas that the audit did not try | [issue 42](../../pending/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md) |
+| The deletion ideas that the audit did not try | [issue 42](../../closed/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md) |
 
 Not filed: the test reduction (the owner put it off on 2026-11-29), the build slot queue (already [retro-issue-bucket issue 129](../../../wayfinder-maps/retro-issue-bucket/issues/129-build-slot-has-no-order.md)), the test machinery in the binary (decided on 2026-10-20), and a crate split or Cranelift (declined on 2026-10-16, platform-choice ticket 07). Two speed ideas were left out on purpose: one browser page per test runner, because it gives up the isolation of the browser tests for a guessed saving of 20 to 25 % of that tier, and `clippy --lib` for a change in `src/` only, a guessed 10 s per run.
 

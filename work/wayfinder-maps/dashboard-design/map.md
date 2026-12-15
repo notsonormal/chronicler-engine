@@ -71,4 +71,4 @@ All six tabs of the dashboard follow one chosen direction and one `DESIGN.md`. E
 
 - **The layout of the prompts** (review, 2026-11-01): [Layout trials](../../_closed/layout-trials/map.md) owns it. "Layout" in this map means the layout of the screen only.
 - **The phone layout** (owner, charting): a later effort. Inside this map, the phone is a rule only (Notes).
-- **The literal `</br>` in a Narration** (owner, review): a fault of the text handling, not a design decision. The plan is `work/issues/pending/21-narration-line-break-tags.md`. The probe DB fixture keeps the old tag in Swipe 300, so a critique on the fixture still sees it.
+- **The literal `</br>` in a Narration** (owner, review): a fault of the text handling, not a design decision. The plan is `work/issues/ready/21-narration-line-break-tags.md`. The probe DB fixture keeps the old tag in Swipe 300, so a critique on the fixture still sees it.
