@@ -144,7 +144,7 @@ port file. Nothing in the test harness reads `DevToolsActivePort`.
 The one real interaction is resources. A running Chrome holding the dashboard
 measures roughly **1978 MB resident across 24 processes**. The gate runs three
 browser tests at once, and browser runs queue for the machine-wide browser slot.
-This Chrome is outside that slot, so it adds to the container's 8 GiB limit. That
+This Chrome is outside that slot, so it adds to the machine's memory limit (`ENVIRONMENT.md` § Machines). That
 is the reason to stop Chrome when you are done with it rather than leaving it up
 indefinitely:
 

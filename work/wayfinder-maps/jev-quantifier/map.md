@@ -21,6 +21,7 @@ The engine has a Connection for decision models, and the Quantifier uses Jev for
 
 - [Research the decision-model API](issues/01-research-the-decision-model-api.md) — no single API: three wire shapes; Jev is one model among several; a decision Connection needs a provider profile, a wire shape, a model id and pin policy, cost reading and a retry policy; System One first covers OpenCode Go. Report: [decision-model-api.md](assets/decision-model-api.md).
 - [Label a second Quantifier case set](issues/02-label-a-second-quantifier-case-set.md) — `quantifier-jev-second`: 84 labelled cases (55 clear, 29 ambiguous; 33 stay, 19 to a map Room, 32 off the map) from other stories than `quantifier-issue73`; the stored answers of today's Quantifier get movement right in 42 of 55 clear cases (selection saw those answers).
+- [Measure the Quantifier questions on both case sets](issues/03-measure-the-quantifier-questions.md) — pooled over both sets, Jev's movement ties the shipped Quantifier (91.0 % against 91.7 %; the order flips per set), so ticket 12's 12-point lead does not hold against today's preset. Jev's Characters present are 5.9–8.0 points worse (91–93 % against 99.3 %), and naming both sides in the question does not help. Jev answers in about 0.25 s against 3.28 s, at about a third of the cost. Report: [quantifier-questions.md](assets/quantifier-questions.md).
 
 ## Not yet specified
 
