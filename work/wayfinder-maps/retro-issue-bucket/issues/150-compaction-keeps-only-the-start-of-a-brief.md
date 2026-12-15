@@ -47,3 +47,28 @@ Source: `/retro` 2026-12-07 of the chief-of-staff session `01a24b6a` (Game manag
 - **known** The run was compacted 9 times (258 `fetch_content` and 128 `get_search_content` calls). Each summary's Session Goal kept only the opening goal line.
 - **known** The first report came back as a chat message only. No asset, no resolved ticket, no commit, and no cost for the live calls it made. The coordinator had to send it back.
 - **inferred** The `researcher` role (`.pi/agents/researcher.md`) has no `write` or `edit` tool, so writing the asset also needed a `bash` heredoc. That may add to the drop, but the compaction alone explains it.
+
+## Investigation and trial (2026-12-15, coordinator `01a27761`)
+
+Files: [`assets/150-compaction-trial/`](../assets/150-compaction-trial/). `mechanism.md` maps the code with `file:line` quotes, `impact.md` counts the sessions (made by `scan_impact.py`), `kit/` holds the trial briefs and the grader, `grades.txt` the result, and `prototype-extension/` the throwaway code. The run folders and the session file list are evidence in `~/.local/share/chronicler-evidence/retro-issue-bucket/150-compaction-trial/`.
+
+- **known** The mechanism (`mechanism.md`). pi-inline-subagents sends the brief as the child's first user message (`child.ts:335-336`); only the role text goes to the system prompt (`child.ts:385`). After a compaction, pi keeps the last ~20k tokens of messages (`keepRecentTokens` default) and replaces the rest with blackhole's summary. The summary cuts every user message at 256 non-stop words, a constant with no setting. Pi's own default compactor keeps no verbatim brief either. The `scout`, `reviewer`, `researcher`, `strong-reviewer` and judge roles had no `recall` tool, so the summary's "use `recall`" advice did not apply to them.
+- **known** The scale (`impact.md`, 2026-11-15 to 2026-12-15). 52 of 515 sub-agents compacted; `strong-implementer` 26 of 83. 43 of the 52 briefs were over 256 words, and the first summary kept a median 43 % of the brief's characters. 25 of the 52 called `recall` or re-read a brief file after the compaction. About 70 % of the tool output before a compaction was whole-file dumps (`cat`, `sed`, `head`, `tail`) or `read`.
+- **known** The primer failure of 2026-12-10 is already fixed: since `agent-extensions@8b7e93c` (2026-12-11) a child does not load pi-session-search (`skip.ts`).
+- **known** The trial. One reading-and-report brief (563 non-stop words; the cut falls before its Method and Output sections), `implementer` (deepseek-v4.1-flash), each run compacted once at 204k–209k tokens. Three arms of three runs: `control` (today), `pin` (a `context` handler puts the full brief back right after each compaction summary), `front` (option A: the four end steps in a MUST DO list in the first 150 words).
+
+| Arm | All four end steps | Detailed report rules | How the steps survived |
+|---|---|---|---|
+| pin | 3 of 3 | 3 of 3 | the brief was put back; no `recall` |
+| control | 2 of 3 | 2 of 3 | two runs called `recall` and found the brief; `control4` did not, and ended with none of the end steps and no warning |
+| front | 2 of 3 | 0 of 3 | the MUST DO list survived; the rules after it did not (`front3` added extra headings) |
+
+  A first control run, `control1`, was discarded: it found the trial's own brief template in `tmp/` and read it back. The kit was moved out of the repository and the run replaced by `control4`.
+- **inferred** Options A, B, C and E are habits: A needs the coordinator to write every brief a special way, B and C need the sub-agent to notice the cut. `control4` shows that the sub-agent does not always notice. D is the right idea at the wrong layer: the extension that sends the brief can keep it, without a fork of blackhole. E stays useful on its own, because it delays compaction.
+- **guessed** Not tested: `strong-implementer`, the roles without `recall`, other tasks. Three runs per arm show a large difference only.
+
+## Decision (owner, 2026-12-15)
+
+1. pi-inline-subagents puts each child's full task back right after the newest compaction summary, through pi's `context` event, in children only. It changes nothing before the first compaction. Shipped in `agent-extensions` v0.1.10 (`6cadb99`).
+2. The roles that list their tools get `recall`: `scout`, `reviewer`, `researcher`, `strong-reviewer` and the five judges.
+3. Options A, B, C and E are not adopted.
