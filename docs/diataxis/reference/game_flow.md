@@ -14,10 +14,11 @@ The TLA+ model of the gate, `.agents/skills/verify-gate/model/`, holds the order
 A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Rewrite and the use of a Draft start a Job. An Autoplay run starts plain Jobs one after the other, and it owns the budget and the cycles.
 
 - A Job runs on the Game that its request named, and every write of the Job names that Game.
-- A Job runs at most two generations: the Narration, and the event Narration of a fired Trigger. Then it runs at most one Options run.
-- Last, a Job that saved a text with no failure line runs the **write ahead**. The write ahead keeps the Game busy, so the story controls wait until it ends.
+- A Job runs at most two generations: the Narration, and the event Narration of a fired Trigger. When Options or **write ahead** follow cleanly after the Quantifier and any fired event, a plain Narration Job frees Send for that tail work. Story-mutating requests and Autoplay runs wait until all active and tail work ends.
+- Late Options (or an Options failure) of an earlier Job never overwrite the dock after a newer Narration saves a newer Swipe or a newer `/options` starts (the Options dock tail fence).
+- Last, a Job that saved a text with no failure line runs the **write ahead**. An in-flight write-ahead entry still lands on its saved Swipe even when Send has been freed and a newer Job starts.
 - A part that fails ends the Job. A failed state writer is the exception: the Job keeps that part of the previous state and continues. Every transaction that landed before the failure stays.
-- A failed Job saves a **failure line**, and the line stays until the player acts.
+- A failed active Job saves a **failure line**, and the line stays until the player acts.
 - A **Draft Job** writes a Draft of the last Message, and no Message, Swipe or Swipe state. It reads the story as a Retry of that Message does.
 - The use of a Draft runs as a Retry whose text is given: the text save, then the parts after it.
 
@@ -25,11 +26,11 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Re
 
 ## The Gate
 
-`GameWriter` in `application/generation/gate.rs` owns the busy-state registry. The registry maps each busy Game to its **holder**: a plain Job or an Autoplay run. A Game has at most one holder. The **job entry** of the holder names the running Job, its `Step` and its pending row. The holder lives in memory only, so every Game is idle after a start.
+`GameWriter` in `application/generation/gate.rs` owns the busy-state registry. The registry maps each busy Game to its **holder**: a plain Job holder (an optional active **job entry** plus any superseded tail Jobs) or an Autoplay run. A Game has at most one holder. The holder lives in memory only, so every Game is idle after a start.
 
-The **writer rule** makes `GameWriter` the only code that opens a transaction. A running Job writes through its own `JobWriter`. The **id check** of each `JobWriter` save compares the Job's id with the job entry of the holder. A stop, a reset and a delete remove the holder, so the id check refuses the later saves of that Job. Each hold of the registry covers one check and its transactions, and it ends before an LLM call starts.
+The **writer rule** makes `GameWriter` the only code that opens a transaction. `GameWriter::save_game_settings` validates preset selections under the hold alongside Narrator Mode. It refuses while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. `JobWriter` enforces the **id check** against active-only slots for pre-Quantifier and failure writes, and active-or-tail slots for memory entries and fenced Options. A stop, reset, or delete removes the whole holder, so later saves of both active and tail Jobs fail. `LlmCallRecorder` also drops late LLM message rows for stopped, reset, or deleted Jobs, while live tail Jobs keep recording Role health. Each hold covers one check and its transactions, and ends before an LLM call starts.
 
-`GameViewQuery` exposes the busy state of the registry and the failure line from storage, and holds the status rule for debug reads.
+`GameWriter::status` and `GameWriter::screen_snapshot` read the registry holder and the Game row inside one hold of the registry. When an active Job ended with a failure line while an earlier tail Job remains, status surfaces the failure line immediately.
 
 ## The Active Game
 
@@ -71,7 +72,7 @@ Each Swipe holds one **Swipe state**. The **current state** is the Swipe state o
 
 - The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives the start state and the current state.
 - The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
-- Only the Job or the create that makes a Swipe writes its Swipe state. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
+- A Job or a Game create writes each Swipe's state. While the Game is idle, the player can also change the Room on the active Swipe of the last Message. A player-chosen Room carries onto the start state of a Retry or Rewrite of that Message. A new Message starts in that Room and clears the player-chosen mark. A Quantifier move sets the new Room and clears that mark. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
 - A Retry adds a Swipe to the last Message, from the start state of that Message. Only a Message that the model wrote has a Retry.
 - The **memory entries** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. A Draft Job saves its entries on the active Swipe of the last Message. A Swipe made from a Draft starts with a copy of the entries of the Swipe it came from. A call reads the memory entries of the active Swipes of the Messages before its place. So a swipe switch or a delete changes them with the Swipe.
 
@@ -82,6 +83,8 @@ One transaction creates a Game with its dock record and its opening Narration. A
 ## The Game Rules
 
 `game_rules::apply` holds the game rules: movement, the Characters present and the Triggers. The Job calls it once per generation. `game_rules::apply` returns the new Swipe state and the event record of a fired Trigger. A destination names a Room by its id, else by a loose spelling of a Room's name or id (`name_key` in `added_rooms.rs`). Map Rooms come before added Rooms. A destination that names no Room becomes an added Room. The Quantifier gives the added Room its name, and its description when the answer gives one. A later destination that names an added Room moves the player there again.
+
+`add_room` in `added_rooms.rs` makes every added Room, for the Quantifier and for the player. The id is `added_` and the words of the name joined by `_`, with `_2`, `_3` and so on on a clash. The player's Room form always makes a new Room, even when the name matches one. The player chose "new" and wrote a description for it. Stored Games keep the ids they have, such as `dynamic_1700000000`, and the Swipe state keeps its rooms under the stored key `dynamic_rooms`.
 
 ### Trigger Evaluation
 

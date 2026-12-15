@@ -59,12 +59,98 @@ function reportSlotOf(elt, outcome) {
   return panelSlotOf(elt) || (outcome === "invalid" ? formSlotOf(elt) : null);
 }
 
+const DISMISSED_ROLE_FAILURES_KEY = "chronicle.dismissedRoleFailures";
+let dismissedRoleFailuresFallback = {};
+
+function readDismissedRoleFailures() {
+  try {
+    const raw = window.localStorage.getItem(DISMISSED_ROLE_FAILURES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (_error) {
+    return { ...dismissedRoleFailuresFallback };
+  }
+}
+
+function writeDismissedRoleFailures(map) {
+  dismissedRoleFailuresFallback = { ...map };
+  try {
+    window.localStorage.setItem(DISMISSED_ROLE_FAILURES_KEY, JSON.stringify(map));
+  } catch (_error) {}
+}
+
+function parsePositiveId(value) {
+  if (value === null || value === undefined || typeof value === "boolean") return null;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const num = Number(trimmed);
+    return Number.isSafeInteger(num) && num > 0 ? num : null;
+  }
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  return null;
+}
+
+function dismissedFailureIdFor(dismissed, role) {
+  if (!role || !Object.prototype.hasOwnProperty.call(dismissed, role)) return null;
+  return parsePositiveId(dismissed[role]);
+}
+
+function isRoleFailureDismissed(dismissed, role, idValue) {
+  const watermark = dismissedFailureIdFor(dismissed, role);
+  if (watermark === null) return false;
+  const currentId = parsePositiveId(idValue);
+  if (currentId === null) return false;
+  return currentId <= watermark;
+}
+
+function dismissRoleFailure(role, idValue) {
+  if (!role) return;
+  const id = parsePositiveId(idValue);
+  if (id === null) return;
+  const dismissed = readDismissedRoleFailures();
+  const prev = dismissedFailureIdFor(dismissed, role);
+  dismissed[role] = prev === null ? id : Math.max(prev, id);
+  writeDismissedRoleFailures(dismissed);
+  refreshFailureBanner();
+}
+
+function syncDegradedBannerVisibility(degraded) {
+  if (!degraded) return false;
+  const disclosure = degraded.querySelector(".error-disclosure");
+  if (!disclosure) return false;
+  const roleLines = Array.from(degraded.querySelectorAll(".failure-banner-role"));
+  if (roleLines.length === 0) {
+    disclosure.hidden = false;
+    return true;
+  }
+  const dismissed = readDismissedRoleFailures();
+  let anyVisible = false;
+  for (const line of roleLines) {
+    const hidden = isRoleFailureDismissed(
+      dismissed,
+      line.dataset.role,
+      line.dataset.failureId,
+    );
+    line.hidden = hidden;
+    if (!hidden) anyVisible = true;
+  }
+  disclosure.hidden = !anyVisible;
+  if (!anyVisible) {
+    closeErrorPopover(document.getElementById("failure-banner-popover"));
+  }
+  return anyVisible;
+}
+
 function refreshFailureBanner() {
   const banner = document.getElementById("failure-banner");
   const degraded = document.getElementById("failure-banner-degraded");
   const unreachable = document.getElementById("failure-banner-unreachable");
   if (!banner) return;
-  const degradedUp = !!degraded && degraded.innerHTML.trim() !== "";
+  const degradedUp = syncDegradedBannerVisibility(degraded);
   const unreachableUp = !!unreachable && unreachable.innerHTML.trim() !== "";
   banner.hidden = !(degradedUp || unreachableUp);
   banner.classList.toggle("unreachable", unreachableUp);
@@ -160,26 +246,34 @@ function clearNotice() {
   fireScreenEvent("notice:changed", { summary: "" });
 }
 
-// htmx dispatches `htmx:afterRequest` to the body before it runs the handler of the
-// control, so the sender is still in the page when a network error arrives.
-function reportAnswer(event) {
-  const answer = requestAnswer(event);
-  if (answer.outcome === "none") {
+function reportAnswer(element, xhr) {
+  const status = xhr ? xhr.status : 0;
+  const outcome = outcomeOfStatus(status);
+  if (outcome === "none") {
     markUnreachable();
     return;
   }
   clearUnreachable();
-  if (answer.outcome === "done") return;
-  const text = plainResponseText(event.detail.xhr.responseText);
+  if (outcome === "done") return;
+  const text = plainResponseText(xhr.responseText);
   const [sentence, ...engineLines] = text.split("\n");
-  const summary = sentence.trim() || "The server answered " + answer.status + ".";
+  const summary = sentence.trim() || "The server answered " + status + ".";
   const detail = engineLines.join("\n").trim();
-  const slot = reportSlotOf(event.detail.elt, answer.outcome);
+  const slot = element && element.isConnected ? reportSlotOf(element, outcome) : null;
   if (slot) renderInlineError(slot, summary, detail);
   else showNotice(summary, detail, "request");
 }
 
-document.body.addEventListener("htmx:afterRequest", reportAnswer);
+// A detached form never bubbles htmx:afterRequest, so XHR loadend reports late answers.
+document.body.addEventListener("htmx:beforeSend", function (evt) {
+  const detail = evt.detail;
+  const xhr = detail && detail.xhr;
+  if (!xhr) return;
+  const element = detail.elt;
+  xhr.addEventListener("loadend", function () {
+    reportAnswer(element, xhr);
+  });
+});
 
 document.body.addEventListener("htmx:beforeRequest", function (evt) {
   clearNotice();
@@ -188,13 +282,27 @@ document.body.addEventListener("htmx:beforeRequest", function (evt) {
 
 document.addEventListener("click", function (evt) {
   const target = evt.target;
-  if (!(target instanceof Element) || !target.closest("[data-close-notice]")) return;
+  if (!(target instanceof Element)) return;
+  const dismiss = target.closest("[data-dismiss-role]");
+  if (dismiss) {
+    const banner = document.getElementById("failure-banner");
+    const wasFocused = banner && banner.contains(document.activeElement);
+    dismissRoleFailure(dismiss.dataset.dismissRole, dismiss.dataset.dismissId);
+    if (wasFocused) {
+      const next = document.querySelector(".failure-banner-role:not([hidden]) .failure-banner-dismiss");
+      const fallback = next || document.getElementById("main-content");
+      if (fallback) fallback.focus();
+    }
+    return;
+  }
+  if (!target.closest("[data-close-notice]")) return;
   clearNotice();
   const main = document.getElementById("main-content");
   if (main) main.focus();
 });
 
 document.addEventListener("screen:loaded", refreshFailureBanner);
+document.addEventListener("DOMContentLoaded", refreshFailureBanner);
 
 function closeErrorPopover(popover) {
   if (!popover) return;

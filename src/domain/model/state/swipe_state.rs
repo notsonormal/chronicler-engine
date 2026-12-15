@@ -8,7 +8,10 @@ use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::trigger::Encounters;
-use super::movement::MovementState;
+use crate::domain::model::utils::added_rooms::add_room;
+use super::movement::{
+    ChosenRoom, MovementState, RoomChoice, ROOM_DESCRIPTION_MAX_CHARS, ROOM_NAME_MAX_CHARS,
+};
 use super::scene_state::SceneState;
 use super::event_record::EventRecord;
 
@@ -33,10 +36,7 @@ impl SwipeState {
         starting_room: &str,
     ) -> Self {
         let mut state = Self {
-            movement: MovementState {
-                current_room_id: starting_room.to_string(),
-                added_rooms: HashMap::new(),
-            },
+            movement: MovementState::at(starting_room),
             scene: SceneState::default(),
             encounters: Encounters::default(),
             event_record: None,
@@ -54,6 +54,53 @@ impl SwipeState {
     pub fn room_by_id<'a>(&'a self, map: &'a MapDef, room_id: &str) -> Option<&'a Room> {
         map.get_room_by_id(room_id)
             .or_else(|| self.movement.added_rooms.get(room_id))
+    }
+
+    pub fn apply_room_choice(
+        &mut self,
+        map: &MapDef,
+        choice: RoomChoice,
+    ) -> std::result::Result<(), String> {
+        match choice {
+            RoomChoice::Existing { room_id } => {
+                let room_id = room_id.trim();
+                if room_id.is_empty() || self.room_by_id(map, room_id).is_none() {
+                    return Err("Room not found".to_string());
+                }
+                self.movement.current_room_id = room_id.to_string();
+            }
+            RoomChoice::New { name, description } => {
+                let name = name.trim();
+                if name.is_empty() {
+                    return Err("Room name cannot be empty".to_string());
+                }
+                if name.chars().count() > ROOM_NAME_MAX_CHARS {
+                    return Err(format!(
+                        "Room name must be {ROOM_NAME_MAX_CHARS} characters or fewer"
+                    ));
+                }
+                let description = description.trim();
+                if description.chars().count() > ROOM_DESCRIPTION_MAX_CHARS {
+                    return Err(format!(
+                        "Room description must be {ROOM_DESCRIPTION_MAX_CHARS} characters or fewer"
+                    ));
+                }
+                let room_id = add_room(self, map, name, description);
+                self.movement.current_room_id = room_id;
+            }
+        }
+        self.movement.player_chosen_room = true;
+        Ok(())
+    }
+
+    pub fn apply_chosen_room(&mut self, chosen: &ChosenRoom) {
+        if let Some(room) = &chosen.added_room {
+            self.movement
+                .added_rooms
+                .insert(chosen.room_id.clone(), room.clone());
+        }
+        self.movement.current_room_id = chosen.room_id.clone();
+        self.movement.player_chosen_room = true;
     }
 
     pub fn init_scenario_characters(

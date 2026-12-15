@@ -14,10 +14,9 @@ use chronicler_engine::domain::model::map::MapDef;
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, configured_runner, empty_sqlite_storage, make_test_job_deps,
-    test_connection, make_test_recorder_with_storage, seed_game_row, test_new_game, ScriptedModel,
-    seed_default_preset, TestAppBuilder, TestData, TestDataBuilder, TestMap, TestCharacter,
-    TestPersona, TestWorld,
+    active_game_of, analysis_report, configured_runner, empty_sqlite_storage, seed_default_preset,
+    seed_game_row, test_connection, test_new_game, ScriptedModel, TestAppBuilder, TestCharacter,
+    TestData, TestDataBuilder, TestMap, TestPersona, TestWorld,
 };
 
 use crate::support::http_fixtures::{
@@ -46,7 +45,7 @@ pub fn app_with_script(
 pub fn app_with_script_and_agents(
     model: impl Into<Arc<ScriptedModel>>,
     settings: AppSettings,
-    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner,
+    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner + 'static,
 ) -> (axum::Router, AppState, Arc<Storage>) {
     app_with_model_and_storage(
         Arc::new(empty_sqlite_storage()),
@@ -60,7 +59,7 @@ pub fn app_with_model_and_storage(
     storage: Arc<Storage>,
     model: Arc<ScriptedModel>,
     settings: AppSettings,
-    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner,
+    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner + 'static,
 ) -> (axum::Router, AppState, Arc<Storage>) {
     app_over_data(
         TestDataBuilder::default_test().build(),
@@ -89,14 +88,12 @@ fn app_over_data(
     storage: Arc<Storage>,
     model: Arc<ScriptedModel>,
     settings: AppSettings,
-    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner,
+    agents: impl FnOnce(Arc<LlmCallRecorder>) -> AgentRunner + 'static,
 ) -> (axum::Router, AppState, Arc<Storage>) {
-    let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
-    let runner = agents(Arc::clone(&recorder));
-    let job_deps = make_test_job_deps(Arc::clone(&storage), recorder, runner);
     let (app, state) = TestAppBuilder::with_data(data)
         .storage(Arc::clone(&storage))
-        .job_deps(job_deps)
+        .model(model)
+        .agents(agents)
         .settings(settings)
         .build_with_state();
     (app, state, storage)
@@ -118,8 +115,6 @@ pub fn app_with_production_graph(settings: AppSettings) -> (axum::Router, AppSta
     app_with_production_graph_over(Arc::new(empty_sqlite_storage()), settings)
 }
 
-/// Every dependency comes from `storage` too, so a test can create a Game through the
-/// route.
 pub fn app_with_production_graph_over(
     storage: Arc<Storage>,
     settings: AppSettings,
@@ -172,9 +167,7 @@ pub fn app_with_a_triggered_character(
         .build_with_state()
 }
 
-/// A Game whose `/impersonate` fired a Trigger and whose event Narration failed, so
-/// the Impersonate Input holds the event record. The model holds no reply for a
-/// Retrigger.
+/// Scripts no Retrigger reply (unlike `app_ready_to_retrigger_after_a_failed_event`).
 pub async fn app_after_an_impersonate_with_a_failed_event() -> (axum::Router, AppState) {
     impersonated_app_with_a_failed_event(false).await
 }
@@ -237,8 +230,8 @@ pub fn long_story_app(window: Option<u32>) -> (axum::Router, AppState, Arc<Stora
 
 /// A story this long passes the history space of this window, so its next Action
 /// cuts the history and calls the story memory writer before the narrator call.
-const CUTTING_WINDOW: u32 = 8192;
-const CUTTING_PADDING: usize = 300;
+pub const CUTTING_WINDOW: u32 = 8192;
+pub const CUTTING_PADDING: usize = 300;
 
 pub fn story_at_a_cut_app(
     model: Arc<ScriptedModel>,
@@ -345,8 +338,7 @@ pub fn story_near_a_cut_app(
     padded_story_app_over(model, connection, data, storage, 180)
 }
 
-/// An app over the seeded storage, which holds the active Game plus a second
-/// saved Game the caller acts on. The returned id is the second Game's.
+/// The returned `u64` is the inactive second Game's id.
 pub fn two_game_app() -> (axum::Router, AppState, Arc<Storage>, u64) {
     let (storage, _world_key, persona_key, _initial_game_id) = seeded_storage_with_initial_game();
     let (app, state) = TestAppBuilder::default_test()

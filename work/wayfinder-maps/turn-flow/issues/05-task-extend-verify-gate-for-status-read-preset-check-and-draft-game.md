@@ -1,7 +1,7 @@
 # Extend `verify-gate` with the status read, the preset check and the draft Game
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 06
 
 ## Question
@@ -31,3 +31,18 @@ Close three races that share state with `VerifyGate.tla`, and model each one in 
 ## Comments
 
 - 2026-12-13 (coordinator, resolving [ticket 02](02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md)): the blocker moves from ticket 02 to [Build the atomic turn save, the pending row and single-Job Stop](06-task-atomic-turn-save-pending-row-and-single-job-stop.md), which makes the first `/verify-gate` pass. This ticket pairs with [Release Send early and lock Game settings mid-Job](07-task-early-send-release-and-mid-job-settings-lock.md) for the second pass, so `VerifyGate.tla` and its diagrams change once for B1, B12, G5, the `send_free` phase and the mid-Job settings lock.
+
+## Answer
+
+Built on branch `turn-flow/05-07-early-send-verify-gate` paired with [Release Send early and lock Game settings mid-Job](07-task-early-send-release-and-mid-job-settings-lock.md):
+
+1. **B1 (single-hold status read).** Added `GameWriter::status`, `GameWriter::screen_snapshot`, `GameWriter::status_from_loaded`, and `GameWriter::status_from_result` (`src/application/generation/gate.rs`), wired `GameViewQuery::screen_snapshot` (`src/application/games/view_query.rs`) into live `GET /screen` (`src/adapters/driving/http/screen/handlers/screen.rs` and `parts.rs`), and ensured a tail-only holder surfaces `games.failure` before returning tail status. Keeps `Status::Idle` on restart when idle without a failure line (N2).
+2. **B12 (preset check inside hold).** Moved `GameWriter::check_presets` inside `GameWriter::save_game_settings` hold (`src/application/generation/gate.rs`), removing the split pre-hold read from `GameCatalogue::save_game_settings` (`src/application/games/catalogue.rs`).
+3. **G5 & Pure TLA+ (`VerifyGate.tla` / `SKILL.md`).** Modelled `shownGame` and `draftGame` against `active` (`NamedGameMatchesActive`), B1 (`StatusReadConsistent`), B12 (`ConfigCheckMatchesWrite`), `send_free` (`NoConcurrentNarration`, `SendFreeNoFailure`), tail fence (`DockMatchesCurrentSwipe`, `NextJobKeepsHolder`), and mid-Job Game settings lock (`ActiveJobRefusesGameSettings`). Stripped all comments from `.agents/skills/verify-gate/model/VerifyGate.tla`, replaced verbatim spec quotes in `.agents/skills/verify-gate/SKILL.md` with scenario IDs and one-line invariant descriptions, and stated the `.tla` vs `SKILL.md` split.
+
+Pre-fix reproductions & verification:
+
+- **Pre-fix B1 & B12 reproductions** (`logs/build_20261213_225112_285627.log`): verified all three tests failed before fixes (`test_status_read_never_returns_idle_during_failed_to_busy_transition`, `test_save_game_settings_preset_check_does_not_race_with_mode_switch_and_delete`, `test_save_game_settings_refuses_autoplay_before_checking_presets`).
+- **Specs & tests:** `docs/specs/dashboard.md` Scenarios 39.25, 39.26 (`tests/http/races.rs`), `docs/specs/games.md` Scenario 20.81 (`tests/http/races.rs`), `docs/specs/autoplay.md` Scenario 41.30 (`tests/http/races.rs`), and `docs/specs/browser_dashboard.md` Scenarios 16.55–16.57 (`tests/browser/stub/game_header.rs`).
+- **`/verify-gate`:** all 8 configs hold (`delete-race`, `drafts`, `games-run`, `games`, `jobs`, `run-and-jobs`, `runs`, `two-runs`), 46/46 mutants caught (including `two-step-status-read`, `status-masks-failed-behind-tail`, `preset-check-outside-hold`, and `request-without-active-game-check`), all 21 diagrams regenerated in `docs/diataxis/reference/diagrams/` (including updated `failure_line_and_options_failure.md` and new `config_selection.md`), and `python3 scripts/verify_coverage.py check` exited 0 with zero warnings.
+- **Full `python3 build.py` gate** (`logs/build_20261214_184728_759620.log`, exit code 0): `260/260` guardrails, `1033/1033` integration tests (2 LLM tests skipped), `47/47` browser tests, formatting, `http_routes.md`, clippy, spec-coverage, docstrings, validate-docs, validate-work-records, Vale, and duplicates all passed.

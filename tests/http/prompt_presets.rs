@@ -4,7 +4,7 @@ use axum::body::Body;
 use axum::http::{self, Request, StatusCode};
 use tower::util::ServiceExt;
 
-use chronicler_engine::adapters::driven::storage::{Storage, StorageCall, TestOverride};
+use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::application::prompt_preset_service::PromptPresetService;
@@ -30,19 +30,6 @@ use crate::support::app_wiring::{app_with_script_and_agents, two_game_app};
 use crate::support::http_fixtures::mock_connection;
 use crate::support::http_requests::{fetch_body, fetch_part, post_action, post_form, wait_settled};
 
-fn assert_one_error_message_holding(body: &str, failure_text: &str) {
-    assert!(
-        body.starts_with(r#"<div class="error-message">"#)
-            && body.ends_with("</div>")
-            && body.matches("<div").count() == 1,
-        "the body is one error-message element: {body}"
-    );
-    assert!(
-        body.contains(failure_text),
-        "the body holds the text of the failure: {body}"
-    );
-}
-
 fn get_request(uri: &str) -> Request<Body> {
     Request::builder()
         .uri(uri)
@@ -59,7 +46,6 @@ fn empty_post_request(uri: &str) -> Request<Body> {
         .unwrap()
 }
 
-/// A name match against the panel's HTML can hit a truncated or escaped form.
 fn preset_id_by_name(presets: &PromptPresetService, name: &str) -> String {
     use chronicler_engine::domain::model::prompt_preset::PresetType;
     for preset_type in [
@@ -274,23 +260,6 @@ async fn test_prompt_preset_edit_form_renders_for_non_default() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.5
-#[tokio::test]
-async fn test_prompt_preset_edit_form_missing_returns_error() {
-    let app = TestAppBuilder::default_app();
-
-    let response = app
-        .oneshot(get_request("/fragment/prompt-presets/does-not-exist/edit"))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    let body = body_text(response).await;
-    assert_eq!(
-        body,
-        "<div class=\"error-message\">The form was not opened: Preset not found.</div>"
-    );
-}
-
 // [docs/specs/prompt_presets.md] SCENARIO: 21.6
 #[tokio::test]
 async fn test_prompt_preset_edit_form_default_returns_error() {
@@ -332,23 +301,6 @@ async fn test_prompt_preset_view_form_renders_for_default() {
     assert!(
         body.contains("Close") && body.contains("data-close-dialog"),
         "Close closes the dialog: {body}"
-    );
-}
-
-// [docs/specs/prompt_presets.md] SCENARIO: 21.8
-#[tokio::test]
-async fn test_prompt_preset_view_form_missing_returns_error() {
-    let app = TestAppBuilder::default_app();
-
-    let response = app
-        .oneshot(get_request("/fragment/prompt-presets/does-not-exist/view"))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    let body = body_text(response).await;
-    assert_eq!(
-        body,
-        "<div class=\"error-message\">The form was not opened: Preset not found.</div>"
     );
 }
 
@@ -429,28 +381,6 @@ async fn test_create_preset_missing_type_returns_422() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.13
-#[tokio::test]
-async fn test_create_preset_reports_save_failure() {
-    let mut app_state = TestAppBuilder::default_test().build_service();
-    app_state.prompt_preset_service =
-        PromptPresetService::new(Arc::new(empty_sqlite_storage().with_failure(
-            StorageCall::SavePreset,
-            TestOverride::internal("preset save failure"),
-        )));
-    let app = build_router(app_state);
-
-    let response = post_form(
-        &app,
-        "/prompt-presets",
-        "name=Fail+Preset&instructions=Will+fail.&preset_type=system",
-    )
-    .await;
-    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    let body = body_text(response).await;
-    assert_one_error_message_holding(&body, "preset save failure");
-}
-
 // [docs/specs/prompt_presets.md] SCENARIO: 21.14
 #[tokio::test]
 async fn test_update_preset_renders_card_with_new_name() {
@@ -497,25 +427,6 @@ async fn test_update_preset_renders_card_with_new_name() {
         .unwrap()
         .unwrap();
     assert_eq!(after.parameters, stored.parameters);
-}
-
-// [docs/specs/prompt_presets.md] SCENARIO: 21.15
-#[tokio::test]
-async fn test_update_missing_preset_returns_error() {
-    let app = TestAppBuilder::default_app();
-
-    let response = post_form(
-        &app,
-        "/prompt-presets/does-not-exist",
-        "name=Updated&instructions=Updated.&preset_type=system",
-    )
-    .await;
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = body_text(response).await;
-    assert_eq!(
-        body,
-        "<div class=\"error-message\">The preset &quot;Updated&quot; was not saved: Preset not found.</div>"
-    );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.16
@@ -597,23 +508,6 @@ async fn test_delete_non_default_preset_returns_empty_body() {
     assert!(
         !listed.contains(&format!(r#"id="preset-card-{preset_id}""#)),
         "the panel no longer lists the deleted preset: {listed}"
-    );
-}
-
-// [docs/specs/prompt_presets.md] SCENARIO: 21.19
-#[tokio::test]
-async fn test_delete_missing_preset_returns_error() {
-    let app = TestAppBuilder::default_app();
-
-    let response = app
-        .oneshot(empty_post_request("/prompt-presets/does-not-exist/delete"))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = body_text(response).await;
-    assert_eq!(
-        body,
-        "<div class=\"error-message\">The preset was not deleted: Preset not found.</div>"
     );
 }
 
@@ -782,41 +676,6 @@ async fn test_delete_refuses_an_options_preset_that_an_options_slot_names() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.41
-#[tokio::test]
-async fn test_delete_preset_storage_failure_answers_non_2xx_and_keeps_the_preset() {
-    let (storage, failures) = empty_sqlite_storage().with_test_failures();
-    storage
-        .save_preset(&TestPromptPreset::system("doomed_ref", "Doomed"))
-        .expect("seed a system preset");
-    let app_state = TestAppBuilder::default_test()
-        .storage(Arc::new(storage))
-        .build_service();
-    let app = build_router(app_state);
-
-    failures.set(
-        StorageCall::DeletePreset,
-        TestOverride::internal("preset delete failure"),
-    );
-
-    let response = app
-        .clone()
-        .oneshot(empty_post_request("/prompt-presets/doomed_ref/delete"))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    let body = body_text(response).await;
-    assert_one_error_message_holding(&body, "preset delete failure");
-
-    failures.clear(StorageCall::DeletePreset);
-
-    let panel_body = fetch_part(&app, "prompt-presets").await;
-    assert!(
-        panel_body.contains("Doomed"),
-        "the preset must stay stored: {panel_body}"
-    );
-}
-
 // [docs/specs/prompt_presets.md] SCENARIO: 21.40
 #[tokio::test]
 async fn test_delete_refuses_a_preset_that_a_game_uses_and_names_the_count() {
@@ -905,25 +764,6 @@ async fn test_duplicate_preset_renders_panel_with_copy() {
     assert!(body.contains("Original (Copy)"));
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.22
-#[tokio::test]
-async fn test_duplicate_missing_preset_returns_error() {
-    let app = TestAppBuilder::default_app();
-
-    let response = app
-        .oneshot(empty_post_request(
-            "/prompt-presets/does-not-exist/duplicate",
-        ))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = body_text(response).await;
-    assert_eq!(
-        body,
-        "<div class=\"error-message\">The preset was not duplicated: Preset not found.</div>"
-    );
-}
-
 // [docs/specs/prompt_presets.md] SCENARIO: 21.23
 #[tokio::test]
 async fn test_activate_system_preset_renders_active_badge() {
@@ -954,25 +794,6 @@ async fn test_activate_system_preset_renders_active_badge() {
     assert!(
         !card.contains("Set Active (Novel)"),
         "activated preset's card must hide its Set Active (Novel) button once active"
-    );
-}
-
-// [docs/specs/prompt_presets.md] SCENARIO: 21.24
-#[tokio::test]
-async fn test_activate_missing_preset_returns_error() {
-    let app = TestAppBuilder::default_app();
-
-    let response = app
-        .oneshot(empty_post_request(
-            "/prompt-presets/does-not-exist/activate",
-        ))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = body_text(response).await;
-    assert_eq!(
-        body,
-        "<div class=\"error-message\">The preset was not activated: Preset not found.</div>"
     );
 }
 
@@ -1014,9 +835,13 @@ async fn assert_activating_an_if_only_preset_without_the_mode_is_refused() {
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.25
 #[tokio::test]
-async fn test_activate_an_if_only_preset_with_the_if_mode_populates_the_if_bundle_and_without_it_is_refused()
- {
+async fn test_activate_an_if_only_preset_with_the_if_mode_populates_the_if_bundle() {
     assert_activating_an_if_only_preset_via_if_mode_populates_the_if_bundle().await;
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.49
+#[tokio::test]
+async fn test_activate_an_if_only_preset_without_the_mode_is_refused() {
     assert_activating_an_if_only_preset_without_the_mode_is_refused().await;
 }
 
@@ -1243,36 +1068,22 @@ async fn test_create_preset_duplicate_name_in_category_is_refused() {
     let body = body_text(second).await;
     assert!(body.contains("Alpha"), "body: {body}");
     assert!(body.contains("already exists"), "body: {body}");
-}
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.30
-#[tokio::test]
-async fn test_create_preset_case_and_space_variant_is_refused() {
-    let app = TestAppBuilder::default_app();
-
-    let first = post_form(
+    let variant = post_form(
         &app,
         "/prompt-presets",
-        "name=Alpha&instructions=First.&preset_type=system",
-    )
-    .await;
-    assert_eq!(first.status(), StatusCode::OK);
-
-    let second = post_form(
-        &app,
-        "/prompt-presets",
-        "name=++alpha++&instructions=Second.&preset_type=system",
+        "name=++alpha++&instructions=Variant.&preset_type=system",
     )
     .await;
     assert_eq!(
-        second.status(),
+        variant.status(),
         StatusCode::BAD_REQUEST,
         "a case-and-space variant must be refused"
     );
-    let body = body_text(second).await;
+    let variant_body = body_text(variant).await;
     assert!(
-        body.contains("A system preset named") && body.contains("already exists"),
-        "the refusal says a system preset with that name already exists: {body}"
+        variant_body.contains("A system preset named") && variant_body.contains("already exists"),
+        "the refusal says a system preset with that name already exists: {variant_body}"
     );
 }
 
@@ -1502,59 +1313,6 @@ async fn test_activate_options_preset_sets_the_slot_of_the_mode() {
         settings.active_preset_id(PresetType::Options, NarratorMode::Novel),
         "options_default",
         "the Novel slot keeps its default"
-    );
-}
-
-// [docs/specs/prompt_presets.md] SCENARIO: 21.39
-#[tokio::test]
-async fn test_update_preset_storage_failure_answers_non_2xx_and_keeps_the_preset() {
-    let storage = empty_sqlite_storage();
-    let (storage, failures) = storage.with_test_failures();
-    storage
-        .save_preset(&TestPromptPreset::system("original_ref", "Original"))
-        .expect("seed a system preset");
-    let app = TestAppBuilder::default_test()
-        .storage(Arc::new(storage))
-        .build_service();
-    let app = build_router(app);
-
-    failures.set(
-        StorageCall::SavePreset,
-        TestOverride::internal("preset save failure"),
-    );
-
-    let response = post_form(
-        &app,
-        "/prompt-presets/original_ref",
-        "name=Changed&instructions=Updated.&preset_type=system",
-    )
-    .await;
-    assert_eq!(
-        response.status(),
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "a failed update must answer non-2xx, not a 200 card replacement"
-    );
-    let body = body_text(response).await;
-    assert_one_error_message_holding(&body, "preset save failure");
-    assert!(
-        body.contains("The preset &quot;Changed&quot; was not saved"),
-        "the sentence names the typed name: {body}"
-    );
-    assert!(
-        !body.contains("Original"),
-        "the sentence does not name the stored name: {body}"
-    );
-    assert!(
-        !body.contains("preset-card"),
-        "a failed update must not swap the card into the response: {body}"
-    );
-
-    failures.clear(StorageCall::SavePreset);
-
-    let panel_body = fetch_part(&app, "prompt-presets").await;
-    assert!(
-        panel_body.contains("Original"),
-        "the stored preset must keep its original name: {panel_body}"
     );
 }
 

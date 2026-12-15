@@ -8,8 +8,9 @@ use crate::adapters::driven::storage::{Storage, Tx, TxToken};
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
-use crate::domain::model::game::{Game, GameId, GameSettingsSave, NewGame};
+use crate::domain::model::game::{Game, GameId, GameSettings, GameSettingsSave, NewGame};
 use crate::domain::model::agent::Kind;
+pub use crate::domain::model::generation::PendingRow;
 use crate::domain::model::generation::{
     DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PendingInput, PlanError, Place,
     StoryEnd,
@@ -18,6 +19,7 @@ use crate::domain::model::message::{Message, Swipe, SwipeAt};
 use crate::domain::model::rewrite::{RewriteChat, UsedDraft};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
+use crate::domain::model::state::movement::RoomChoice;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
 use crate::domain::model::template::TemplateVars;
@@ -132,6 +134,30 @@ impl JobEntry {
             false => Busy::Job(self.progress.clone()),
         }
     }
+
+    fn into_tail(self) -> TailEntry {
+        TailEntry {
+            id: self.id,
+            step: self.progress.step,
+            can_write_options: true,
+        }
+    }
+}
+
+struct TailEntry {
+    id: u64,
+    step: Step,
+    can_write_options: bool,
+}
+
+impl TailEntry {
+    fn busy(&self) -> Busy {
+        Busy::Job(JobProgress {
+            step: self.step.clone(),
+            pending: None,
+            send_free: true,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,9 +175,83 @@ impl AutoplayProgress {
     }
 }
 
+struct NonEmptyTail {
+    older: Vec<TailEntry>,
+    newest: TailEntry,
+}
+
+impl NonEmptyTail {
+    fn from_vec(mut entries: Vec<TailEntry>) -> Option<Self> {
+        let newest = entries.pop()?;
+        Some(Self {
+            older: entries,
+            newest,
+        })
+    }
+
+    fn into_vec(mut self) -> Vec<TailEntry> {
+        self.older.push(self.newest);
+        self.older
+    }
+
+    fn find_mut(&mut self, id: u64) -> Option<&mut TailEntry> {
+        if self.newest.id == id {
+            Some(&mut self.newest)
+        } else {
+            self.older.iter_mut().find(|entry| entry.id == id)
+        }
+    }
+
+    fn contains(&self, id: u64) -> bool {
+        self.newest.id == id || self.older.iter().any(|entry| entry.id == id)
+    }
+
+    fn retain_excluding(&mut self, id: u64) -> bool {
+        if self.newest.id == id {
+            let Some(previous) = self.older.pop() else {
+                return false;
+            };
+            self.newest = previous;
+        } else {
+            self.older.retain(|entry| entry.id != id);
+        }
+        true
+    }
+}
+
+enum JobHolder {
+    /// An active Job owns the Game, possibly with older Jobs finishing in the tail.
+    Active {
+        entry: JobEntry,
+        tail: Vec<TailEntry>,
+    },
+    /// No active Job remains, while at least one earlier Job still finishes in the tail.
+    TailOnly(NonEmptyTail),
+}
+
+impl JobHolder {
+    /// Returns `true` when removing `id` leaves no Jobs in the holder.
+    fn remove_job(&mut self, id: u64) -> bool {
+        match self {
+            Self::Active { entry, tail } if entry.id == id => {
+                let Some(non_empty) = NonEmptyTail::from_vec(std::mem::take(tail)) else {
+                    return true;
+                };
+                *self = Self::TailOnly(non_empty);
+                false
+            }
+            Self::Active { tail, .. } => {
+                tail.retain(|entry| entry.id != id);
+                false
+            }
+            Self::TailOnly(tail) => !tail.retain_excluding(id),
+        }
+    }
+}
+
 enum Holder {
-    /// Holds the Game for one plain Job, until that Job ends.
-    Job(JobEntry),
+    /// Holds the Game for a plain Job, plus any earlier Jobs finishing post-Quantifier work.
+    Job(JobHolder),
     /// An Autoplay run holds the Game from its start to its end, also between two
     /// of its Jobs. `job` is the Job entry of the run's running Job.
     Autoplay {
@@ -161,28 +261,76 @@ enum Holder {
     },
 }
 
+/// [TRIVIAL_ENUM]
+enum JobSlotMut<'a> {
+    Active(&'a mut JobEntry),
+    Tail(&'a mut TailEntry),
+}
+
 impl Holder {
-    fn job(&self) -> Option<&JobEntry> {
+    fn active_job(&self) -> Option<&JobEntry> {
         match self {
-            Self::Job(entry) => Some(entry),
+            Self::Job(JobHolder::Active { entry, .. }) => Some(entry),
+            Self::Job(JobHolder::TailOnly(_)) => None,
             Self::Autoplay { job, .. } => job.as_ref(),
         }
     }
 
-    fn job_mut(&mut self) -> Option<&mut JobEntry> {
+    fn active_job_mut(&mut self) -> Option<&mut JobEntry> {
         match self {
-            Self::Job(entry) => Some(entry),
+            Self::Job(JobHolder::Active { entry, .. }) => Some(entry),
+            Self::Job(JobHolder::TailOnly(_)) => None,
             Self::Autoplay { job, .. } => job.as_mut(),
         }
+    }
+
+    fn slot_mut(&mut self, id: u64) -> Option<JobSlotMut<'_>> {
+        match self {
+            Self::Job(JobHolder::Active { entry, tail }) => {
+                if entry.id == id {
+                    return Some(JobSlotMut::Active(entry));
+                }
+                tail.iter_mut()
+                    .find(|entry| entry.id == id)
+                    .map(JobSlotMut::Tail)
+            }
+            Self::Job(JobHolder::TailOnly(tail)) => tail.find_mut(id).map(JobSlotMut::Tail),
+            Self::Autoplay { job, .. } => job
+                .as_mut()
+                .filter(|entry| entry.id == id)
+                .map(JobSlotMut::Active),
+        }
+    }
+
+    fn has_active_job(&self) -> bool {
+        matches!(
+            self,
+            Self::Autoplay { .. } | Self::Job(JobHolder::Active { .. })
+        )
     }
 
     fn is_autoplay_run(&self, id: AutoplayRunId) -> bool {
         matches!(self, Self::Autoplay { run, .. } if *run == id)
     }
 
+    fn has_job(&self, id: u64) -> bool {
+        match self {
+            Self::Job(JobHolder::Active { entry, tail }) => {
+                entry.id == id || tail.iter().any(|entry| entry.id == id)
+            }
+            Self::Job(JobHolder::TailOnly(tail)) => tail.contains(id),
+            Self::Autoplay { job, .. } => job.as_ref().is_some_and(|entry| entry.id == id),
+        }
+    }
+
+    fn locks_game_settings(&self) -> bool {
+        self.busy().locks_game_settings()
+    }
+
     fn busy(&self) -> Busy {
         match self {
-            Self::Job(entry) => entry.busy(),
+            Self::Job(JobHolder::Active { entry, .. }) => entry.busy(),
+            Self::Job(JobHolder::TailOnly(tail)) => tail.newest.busy(),
             Self::Autoplay { progress, job, .. } => Busy::Autoplay {
                 progress: *progress,
                 job: job.as_ref().map(|entry| entry.progress.clone()),
@@ -258,31 +406,22 @@ impl TxOpener {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct PendingRow {
-    pub kind: Kind,
-    pub text: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct JobProgress {
     pub step: Step,
     pub pending: Option<PendingRow>,
+    pub send_free: bool,
 }
 
 impl JobProgress {
     fn of_plan(plan: &JobPlan) -> Self {
         let pending = match plan {
-            JobPlan::Story(story) if story.draft.is_none() => {
-                story.first.as_ref().map(|order| PendingRow {
-                    kind: order.kind(),
-                    text: story.input.clone(),
-                })
-            }
+            JobPlan::Story(story) if story.draft.is_none() => story.input.clone(),
             JobPlan::Story(_) | JobPlan::Draft(_) => None,
         };
         Self {
             step: plan.first_step(),
             pending,
+            send_free: false,
         }
     }
 }
@@ -321,21 +460,19 @@ impl Busy {
         matches!(self, Self::Autoplay { .. })
     }
 
+    pub fn is_send_free(&self) -> bool {
+        matches!(self, Self::Job(job) if job.send_free)
+    }
+
+    pub fn locks_game_settings(&self) -> bool {
+        !self.is_send_free()
+    }
+
     pub fn writes_story_memory(&self) -> bool {
         matches!(
             self.step(),
             Some(Step::WritingStoryMemory | Step::WritingAhead)
         )
-    }
-
-    /// The write ahead runs after the Job's text is on screen, where an enabled control
-    /// would only meet a busy refusal (autoplay.md 41.18).
-    pub fn story_is_view_only(&self) -> bool {
-        self.is_autoplay() || self.writes_ahead()
-    }
-
-    pub fn writes_ahead(&self) -> bool {
-        matches!(self.step(), Some(Step::WritingAhead))
     }
 }
 
@@ -353,6 +490,10 @@ impl BusySnapshot {
         self.of(game).is_some()
     }
 
+    pub fn is_send_locked(&self, game: Option<GameId>) -> bool {
+        self.of(game).is_some_and(|busy| !busy.is_send_free())
+    }
+
     pub fn autoplay_holds(&self, game_id: GameId) -> bool {
         self.games.get(&game_id).is_some_and(Busy::is_autoplay)
     }
@@ -368,7 +509,7 @@ pub enum Decision {
 
 pub enum AutoplayAccept {
     /// The Job runs, and the holder keeps this progress.
-    Accepted(AcceptedJob, AutoplayProgress),
+    Accepted(Box<AcceptedJob>, AutoplayProgress),
     /// The loop decided to finish: the holder is gone.
     Finished(AutoplayProgress),
     /// The holder of the Game is gone or holds another run's id: a stop, a reset or
@@ -393,6 +534,21 @@ pub struct GameWriter {
     next_autoplay_run_id: Arc<AtomicU64>,
 }
 
+pub enum Status {
+    /// A Job runs or an Autoplay run holds the Game.
+    Busy(Busy),
+    /// The Game holds a failure line.
+    Failed(GenerationFailure),
+    /// Nothing runs and no line stands.
+    Idle,
+}
+
+pub struct ScreenSnapshot {
+    pub busy: BusySnapshot,
+    pub active_game: Option<Result<Option<Game>, ApplicationError>>,
+    pub status: Result<Status, GenerationFailure>,
+}
+
 impl GameWriter {
     pub fn new(storage: Arc<Storage>) -> Self {
         Self {
@@ -403,6 +559,35 @@ impl GameWriter {
         }
     }
 
+    /// Unchanged preset ids skip validation under the same Mode so stale/deleted presets still
+    /// save, while a Mode change checks every preset.
+    pub(crate) fn check_presets(
+        &self,
+        base: &GameSettings,
+        chosen: &GameSettings,
+    ) -> Result<(), ApplicationError> {
+        let mode = chosen.narrator_mode;
+        let mode_changed = mode != base.narrator_mode;
+        for ((_, new_id), (_, base_id)) in
+            chosen.presets.slots().into_iter().zip(base.presets.slots())
+        {
+            if new_id == base_id && !mode_changed {
+                continue;
+            }
+            let preset = self.storage.get_preset(new_id)?.ok_or_else(|| {
+                ApplicationError::not_found(MissingRecord::Preset(Some(new_id.to_string())))
+            })?;
+            if !preset.allows(mode) {
+                return Err(ApplicationError::invalid(format!(
+                    "Preset not allowed for {} mode: {}",
+                    mode.as_str(),
+                    preset.name
+                )));
+            }
+        }
+        Ok(())
+    }
+
     fn next_job_id(&self) -> u64 {
         self.next_job_id
             .fetch_add(1, Ordering::SeqCst)
@@ -411,6 +596,32 @@ impl GameWriter {
 
     fn hold<T>(&self, f: impl FnOnce(&mut Holders, &TxOpener) -> T) -> T {
         self.busy.hold(&self.storage, f)
+    }
+
+    pub fn is_job_live(&self, game: GameId, job_id: u64) -> bool {
+        self.hold(|holders, _| {
+            holders
+                .get(&game)
+                .is_some_and(|holder| holder.has_job(job_id))
+        })
+    }
+
+    pub fn record_if_job_live(
+        &self,
+        game: GameId,
+        job_id: u64,
+        save: impl FnOnce() -> Result<(), EngineError>,
+    ) -> Result<(), EngineError> {
+        self.hold(|holders, _| {
+            if holders
+                .get(&game)
+                .is_some_and(|holder| holder.has_job(job_id))
+            {
+                save()
+            } else {
+                Ok(())
+            }
+        })
     }
 
     fn next_autoplay_run_id(&self) -> AutoplayRunId {
@@ -429,13 +640,63 @@ impl GameWriter {
         Ok(())
     }
 
+    fn allows_during_send_free(request: &JobRequest) -> bool {
+        matches!(
+            request,
+            JobRequest::Action(_)
+                | JobRequest::Guide(_)
+                | JobRequest::Impersonate(_)
+                | JobRequest::Options
+        )
+    }
+
+    fn check_accept_slot(
+        holders: &Holders,
+        game: GameId,
+        request: &JobRequest,
+    ) -> Result<(), NotAccepted> {
+        match holders.get(&game) {
+            None => Ok(()),
+            Some(Holder::Job(job_holder))
+                if Self::allows_during_send_free(request)
+                    && match job_holder {
+                        JobHolder::Active { entry, .. } => entry.progress.send_free,
+                        JobHolder::TailOnly(_) => true,
+                    } =>
+            {
+                Ok(())
+            }
+            Some(_) => Err(NotAccepted::StillThinking),
+        }
+    }
+
     pub fn accept(&self, game: GameId, request: JobRequest) -> Result<AcceptedJob, NotAccepted> {
         self.hold(|holders, opener| {
-            Self::require_idle(holders, game)?;
+            Self::check_accept_slot(holders, game, &request)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
+            let is_options = matches!(request, JobRequest::Options);
             let plan = self.plan_and_start(opener, game, story, request)?;
-            holders.insert(game, Holder::Job(JobEntry::of_plan(job_id, &plan)));
+            let mut tail = match holders.remove(&game) {
+                Some(Holder::Job(JobHolder::Active { entry, mut tail })) => {
+                    tail.push(entry.into_tail());
+                    tail
+                }
+                Some(Holder::Job(JobHolder::TailOnly(tail))) => tail.into_vec(),
+                _ => Vec::new(),
+            };
+            if is_options {
+                for entry in &mut tail {
+                    entry.can_write_options = false;
+                }
+            }
+            holders.insert(
+                game,
+                Holder::Job(JobHolder::Active {
+                    entry: JobEntry::of_plan(job_id, &plan),
+                    tail,
+                }),
+            );
             Ok(self.accepted(game, job_id, plan))
         })
     }
@@ -451,7 +712,7 @@ impl GameWriter {
             let between_jobs = holders
                 .get(&game)
                 .filter(|holder| holder.is_autoplay_run(run))
-                .map(|holder| holder.job().is_none());
+                .map(|holder| holder.active_job().is_none());
             match between_jobs {
                 None => return AutoplayAccept::Ended,
                 // The loop asks for its next Job only after its last Job ended, so this is a
@@ -499,11 +760,9 @@ impl GameWriter {
                 job: Some(JobEntry::of_plan(job_id, &plan)),
             },
         );
-        AutoplayAccept::Accepted(self.accepted(game, job_id, plan), progress)
+        AutoplayAccept::Accepted(Box::new(self.accepted(game, job_id, plan)), progress)
     }
 
-    /// The caller inserts the entry only after this returns, so a refused accept leaves
-    /// the Game idle.
     fn plan_and_start(
         &self,
         opener: &TxOpener,
@@ -570,15 +829,44 @@ impl GameWriter {
         });
     }
 
+    fn status_from_loaded(holder: Option<&Holder>, row: Option<&Game>) -> Status {
+        if let Some(holder) = holder.filter(|holder| holder.has_active_job()) {
+            return Status::Busy(holder.busy());
+        }
+        if let Some(failure) = row.and_then(|game| game.failure.as_ref()) {
+            return Status::Failed(failure.clone());
+        }
+        match holder {
+            Some(holder) => Status::Busy(holder.busy()),
+            None => Status::Idle,
+        }
+    }
+
+    pub fn status(&self, game: GameId) -> Result<Status, EngineError> {
+        self.hold(|holders, _opener| {
+            let holder = holders.get(&game);
+            if let Some(active) = holder.filter(|holder| holder.has_active_job()) {
+                return Ok(Status::Busy(active.busy()));
+            }
+            let row = self.storage.get_game(game.0)?;
+            Ok(Self::status_from_loaded(holder, row.as_ref()))
+        })
+    }
+
     pub fn save_game_settings(
         &self,
         game: GameId,
         save: &GameSettingsSave,
     ) -> Result<(), ApplicationError> {
         self.hold(|holders, opener| {
-            if matches!(holders.get(&game), Some(Holder::Autoplay { .. })) {
+            if holders.get(&game).is_some_and(Holder::locks_game_settings) {
                 return Err(ApplicationError::NotAccepted(NotAccepted::StillThinking));
             }
+            let current = self
+                .storage
+                .get_game(game.0)?
+                .ok_or_else(|| ApplicationError::not_found(MissingRecord::Game))?;
+            self.check_presets(&current.settings, &save.settings)?;
             opener.open(game, |tx| tx.set_game_settings(save))?;
             Ok(())
         })
@@ -588,10 +876,41 @@ impl GameWriter {
         self.hold(|holders, _opener| holders.get(&game).map(Holder::busy))
     }
 
-    pub fn busy_snapshot(&self) -> BusySnapshot {
-        BusySnapshot {
-            games: self.hold(|holders, _opener| BusyRegistry::busy_of_each(holders)),
+    fn status_from_result(
+        holder: Option<&Holder>,
+        loaded: &Result<Option<Game>, EngineError>,
+    ) -> Result<Status, GenerationFailure> {
+        if let Some(active) = holder.filter(|holder| holder.has_active_job()) {
+            return Ok(Status::Busy(active.busy()));
         }
+        match loaded {
+            Ok(game_row) => Ok(Self::status_from_loaded(holder, game_row.as_ref())),
+            Err(error) => {
+                tracing::error!("render_status_display: {error}");
+                Err(GenerationFailure::unreadable(Record::Game, error))
+            }
+        }
+    }
+
+    pub fn screen_snapshot(&self, game: Option<GameId>) -> ScreenSnapshot {
+        self.hold(|holders, _opener| {
+            let busy = BusySnapshot {
+                games: BusyRegistry::busy_of_each(holders),
+            };
+            let row = game.map(|game_id| self.storage.get_game(game_id.0));
+            let status = match (game, row.as_ref()) {
+                (Some(game_id), Some(loaded)) => {
+                    Self::status_from_result(holders.get(&game_id), loaded)
+                }
+                _ => Ok(Status::Idle),
+            };
+            let active_game = row.map(|result| result.map_err(ApplicationError::from));
+            ScreenSnapshot {
+                busy,
+                active_game,
+                status,
+            }
+        })
     }
 
     pub fn stop(&self, game: GameId) -> Result<(), EngineError> {
@@ -675,6 +994,44 @@ impl GameWriter {
             let text = TemplateVars::replace_user_placeholder(text, &row.persona_name);
             opener
                 .open(game, |tx| tx.set_swipe_text(at, &text))
+                .map_err(|error| self.save_failed(game, &error, opener))
+        })
+    }
+
+    pub fn set_room(
+        &self,
+        game: GameId,
+        message: u64,
+        choice: RoomChoice,
+    ) -> Result<(), NotAccepted> {
+        self.hold(|holders, opener| {
+            Self::require_idle(holders, game)?;
+            let tail = self.tail_or_not_accepted(game, opener)?;
+            let last = tail.ok_or_else(|| {
+                NotAccepted::BadRequest("No message to change the Room on".to_string())
+            })?;
+            if last.last.id != message {
+                return Err(NotAccepted::LastMessageChanged);
+            }
+            let row = match self.storage.get_game(game.0) {
+                Ok(Some(row)) => row,
+                Ok(None) => return Err(self.missing(game, Record::Game, opener)),
+                Err(error) => return Err(self.unreadable(game, Record::Game, &error, opener)),
+            };
+            let world = match self.storage.require_world(&row.world_key) {
+                Ok(world) => world,
+                Err(error) => return Err(self.unreadable(game, Record::World, &error, opener)),
+            };
+            let mut state = last
+                .current_state()
+                .cloned()
+                .ok_or_else(|| self.missing(game, Record::CurrentState, opener))?;
+            state
+                .apply_room_choice(&world.map, choice)
+                .map_err(NotAccepted::BadRequest)?;
+            let at = last.current_at();
+            opener
+                .open(game, |tx| tx.set_swipe_state(at, &state))
                 .map_err(|error| self.save_failed(game, &error, opener))
         })
     }
@@ -836,8 +1193,6 @@ impl GameWriter {
         })
     }
 
-    /// The tail and the chat are read in one hold, so the chat is the one of the last
-    /// Message.
     fn chat_or_not_accepted(
         &self,
         game: GameId,
@@ -856,8 +1211,6 @@ impl GameWriter {
         tx.put_dock(record)
     }
 
-    /// A new request of a Draft Job joins the chat in the accept's transaction, so a
-    /// refused accept saves no request.
     fn accept_in_tx(
         &self,
         game: GameId,
@@ -922,17 +1275,48 @@ impl JobWriter {
         self.id
     }
 
-    fn hold<T>(
+    fn hold_active<T>(
         &self,
         f: impl FnOnce(&mut JobEntry, &TxOpener) -> Result<T, JobFailure>,
     ) -> Result<T, JobFailure> {
         let (game, id) = (self.game, self.id);
-        self.writer.hold(
-            |holders, opener| match holders.get_mut(&game).and_then(Holder::job_mut) {
+        self.writer.hold(|holders, opener| {
+            match holders.get_mut(&game).and_then(Holder::active_job_mut) {
                 Some(entry) if entry.id == id => f(entry, opener),
                 _ => Err(JobFailure::EntryMoved),
-            },
-        )
+            }
+        })
+    }
+
+    fn hold_any<T>(
+        &self,
+        f: impl FnOnce(JobSlotMut<'_>, &TxOpener) -> Result<T, JobFailure>,
+    ) -> Result<T, JobFailure> {
+        let (game, id) = (self.game, self.id);
+        self.writer.hold(|holders, opener| {
+            match holders
+                .get_mut(&game)
+                .and_then(|holder| holder.slot_mut(id))
+            {
+                Some(slot) => f(slot, opener),
+                None => Err(JobFailure::EntryMoved),
+            }
+        })
+    }
+
+    pub fn release_send(&self) -> Result<(), JobFailure> {
+        let (game, id) = (self.game, self.id);
+        self.writer
+            .hold(|holders, _opener| match holders.get_mut(&game) {
+                Some(Holder::Job(JobHolder::Active { entry, .. })) if entry.id == id => {
+                    entry.progress.send_free = true;
+                    Ok(())
+                }
+                Some(Holder::Autoplay {
+                    job: Some(entry), ..
+                }) if entry.id == id => Ok(()),
+                _ => Err(JobFailure::EntryMoved),
+            })
     }
 
     fn in_tx<T>(
@@ -962,8 +1346,7 @@ impl JobWriter {
         )
     }
 
-    /// The order is the Retry of the last Message that the Draft rewrote, so the Draft
-    /// becomes a new Swipe of that Message.
+    /// `order` must be a Retry of the rewritten Message.
     pub fn save_used_draft(
         &self,
         order: &GenerationOrder,
@@ -993,7 +1376,7 @@ impl JobWriter {
         tail: &Tail,
         memory: SwipeMemory<'_>,
     ) -> Result<SavedText, JobFailure> {
-        self.hold(|entry, opener| {
+        self.hold_active(|entry, opener| {
             let empties_the_dock = order.kind().saves_a_narration();
             let NewSwipe {
                 message_type,
@@ -1024,15 +1407,34 @@ impl JobWriter {
         at: SwipeAt,
         entries: &[MemoryEntry],
     ) -> Result<(), JobFailure> {
-        self.hold(|_entry, opener| {
+        self.hold_any(|_slot, opener| {
+            let covered = self
+                .writer
+                .storage
+                .stories()
+                .memory_entries(self.game, None)
+                .map_err(|error| JobFailure::Line(GenerationFailure::save_failed(&error)))?;
+            let uncovered: Vec<MemoryEntry> = entries
+                .iter()
+                .filter(|entry| {
+                    !covered
+                        .entries()
+                        .iter()
+                        .any(|existing| existing.from <= entry.to && existing.to >= entry.from)
+                })
+                .cloned()
+                .collect();
+            if uncovered.is_empty() {
+                return Ok(());
+            }
             Self::in_tx(opener, self.game, |tx| {
-                tx.insert_memory_entries(at, entries)
+                tx.insert_memory_entries(at, &uncovered)
             })
         })
     }
 
     pub fn save_draft(&self, message: u64, text: &str) -> Result<(), JobFailure> {
-        self.hold(|_entry, opener| {
+        self.hold_active(|_entry, opener| {
             Self::in_tx(opener, self.game, |tx| {
                 tx.add_draft(message, text).map(|_| ())
             })
@@ -1040,7 +1442,7 @@ impl JobWriter {
     }
 
     pub fn save_state_update(&self, saved: SavedText, state: SwipeState) -> Result<(), JobFailure> {
-        self.hold(|_entry, opener| {
+        self.hold_active(|_entry, opener| {
             opener
                 .open(self.game, |tx| tx.set_swipe_state(saved.at, &state))
                 .map_err(|error| GenerationFailure::contradiction(error.to_string()).into())
@@ -1048,42 +1450,67 @@ impl JobWriter {
     }
 
     pub fn save_failure(&self, failure: GenerationFailure) -> Result<(), JobFailure> {
-        self.hold(|_entry, opener| {
+        self.hold_active(|_entry, opener| {
             Self::in_tx(opener, self.game, |tx| tx.set_game_failure(Some(&failure)))
         })
     }
 
-    /// A failed run keeps the offered set; after a Narration the text save has already
-    /// emptied it.
-    pub fn save_options(&self, result: OptionsResult) -> Result<(), JobFailure> {
-        self.hold(|_entry, opener| match result {
-            OptionsResult::Offered(offered) => Self::in_tx(opener, self.game, |tx| {
-                tx.put_dock(&DockRecord {
-                    offered,
-                    failure: None,
-                })
-            }),
-            OptionsResult::Unavailable { reason, raw } => Self::in_tx(opener, self.game, |tx| {
-                tx.put_options_failure(&OptionsFailure { reason, raw })
-            }),
+    /// Late Options from a tail Job never overwrite a newer Swipe's dock.
+    pub fn save_options(
+        &self,
+        target_at: SwipeAt,
+        result: OptionsResult,
+    ) -> Result<(), JobFailure> {
+        self.hold_any(|slot, opener| {
+            if matches!(slot, JobSlotMut::Tail(tail) if !tail.can_write_options) {
+                return Ok(());
+            }
+            let current_at = self
+                .writer
+                .storage
+                .stories()
+                .tail(self.game)
+                .map_err(|error| GenerationFailure::unreadable(Record::Story, &error))?
+                .map(|tail| tail.current_at());
+            if current_at != Some(target_at) {
+                return Ok(());
+            }
+            match result {
+                OptionsResult::Offered(offered) => Self::in_tx(opener, self.game, |tx| {
+                    tx.put_dock(&DockRecord {
+                        offered,
+                        failure: None,
+                    })
+                }),
+                OptionsResult::Unavailable { reason, raw } => {
+                    Self::in_tx(opener, self.game, |tx| {
+                        tx.put_options_failure(&OptionsFailure { reason, raw })
+                    })
+                }
+            }
         })
     }
 
     pub fn step(&self, step: Step) -> Result<(), JobFailure> {
-        self.hold(|entry, _opener| {
-            entry.progress.step = step;
+        self.hold_any(|slot, _opener| {
+            match slot {
+                JobSlotMut::Active(entry) => entry.progress.step = step,
+                JobSlotMut::Tail(tail) => tail.step = step,
+            }
             Ok(())
         })
     }
 
-    pub fn start_generation(&self, kind: Kind, input: Option<&str>) -> Result<(), JobFailure> {
-        self.hold(|entry, _opener| {
+    pub fn start_generation(
+        &self,
+        kind: Kind,
+        input: Option<&PendingRow>,
+    ) -> Result<(), JobFailure> {
+        self.hold_active(|entry, _opener| {
             entry.progress = JobProgress {
                 step: kind.step(),
-                pending: Some(PendingRow {
-                    kind,
-                    text: input.map(str::to_string),
-                }),
+                pending: input.cloned(),
+                send_free: entry.progress.send_free,
             };
             Ok(())
         })
@@ -1126,9 +1553,6 @@ impl JobWriter {
         Ok(at)
     }
 
-    /// The memory entries land in the unit of their Swipe, so a failed text save loses
-    /// both. The mark of a used Draft lands there too, so a failed save leaves the Draft
-    /// unused.
     fn write_swipe(tx: &mut Tx<'_>, at: SwipeAt, new: &NewText<'_>) -> Result<(), EngineError> {
         tx.insert_swipe(at, new.swipe)?;
         match new.memory {
@@ -1161,20 +1585,19 @@ struct NewText<'a> {
 impl Drop for JobWriter {
     fn drop(&mut self) {
         let (game, id) = (self.game, self.id);
-        self.writer.hold(|holders, _opener| {
-            let ours = holders
-                .get(&game)
-                .and_then(Holder::job)
-                .is_some_and(|entry| entry.id == id);
-            if !ours {
-                return;
-            }
-            match holders.get_mut(&game) {
-                Some(Holder::Autoplay { job, .. }) => *job = None,
-                _ => {
-                    holders.remove(&game);
+        self.writer
+            .hold(|holders, _opener| match holders.get_mut(&game) {
+                Some(Holder::Autoplay { job, .. }) => {
+                    if job.as_ref().is_some_and(|entry| entry.id == id) {
+                        *job = None;
+                    }
                 }
-            }
-        });
+                Some(Holder::Job(job_holder)) => {
+                    if job_holder.remove_job(id) {
+                        holders.remove(&game);
+                    }
+                }
+                None => {}
+            });
     }
 }

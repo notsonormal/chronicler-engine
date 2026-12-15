@@ -60,17 +60,17 @@ The server renders every control that sends a request and every place for a repo
 
 ### Cannot act has more than one source
 
-The server renders `disabled` for what the engine knows: a busy Game, a view-only Game. The Games pager uses `aria-disabled`, so it keeps focus through a load. CSS shows a request in flight as busy. The story-log edit lock, with its click guard, stops Edit and the swipe controls, because only the browser knows the edit.
+The server renders `disabled` for what the engine knows: a busy Game, a view-only Game. The Games pager uses `aria-disabled`, so it keeps focus through a load. CSS shows a request in flight as busy. The story-log edit lock, with its click guard, stops Edit and the last Message's control row, because only the browser knows the edit.
 
 No script writes `disabled`, so each load corrects every control and no failure leaves one disabled. The Action input and the cycle budget stay enabled during their request, so focus stays in the input. The Rewrite request form lives in the shell outside its part. A script sets `aria-disabled` and `readOnly` on its controls while the panel reports busy.
 
-The Save of an open Game settings form is the exception: no load reaches the dialog, so a script follows the `data-run-held` marker of its Game.
+The Save of an open Game settings form is the exception: no load reaches the dialog, so a script follows the `data-settings-held` marker of its Game.
 
 The cost is that the busy state of a request is CSS only. Assistive technology gets no signal. The page drops a second submit of the same form, and the engine refuses a second send.
 
 ### The write of the story memory shows beside the story
 
-The write ahead runs after the new text is on screen, and the Game stays busy until it ends. The player waits for nothing, so the write should be visible but not distracting. A muted line under the newest entry shows it where the player reads, and the status display shows it as it shows every step. Send keeps its label, "Continue" or "Send", disabled, because the player is not waiting for a generation. The story log renders its story-changing controls disabled, because an enabled Retry under fresh text would only meet a busy refusal. The line follows the busy state like every other control, so it needs no record of its own.
+The write ahead runs after the new text is on screen, and the Game stays busy until it ends. The player waits for nothing, so the write should be visible but not distracting. A muted line under the newest entry shows it where the player reads, and the status display shows it as it shows every step. After a Narration Job releases Send, Send stays enabled with its "Send" label beside Stop because the player is not waiting for a generation. The story log still renders its story-changing controls disabled because an enabled Retry under fresh text would only meet a busy refusal. The line follows the busy state like every other control, so it needs no record of its own.
 
 The cost is a second kind of element in the story log, beside the Message entries.
 

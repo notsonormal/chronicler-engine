@@ -78,7 +78,7 @@ pub(crate) fn add_room(
     }
     state.movement.added_rooms.insert(
         id.clone(),
-        Room::new_added(id.clone(), name.trim(), description),
+        Room::added(id.clone(), name.trim(), description),
     );
     id
 }

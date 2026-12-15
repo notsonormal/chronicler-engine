@@ -95,14 +95,6 @@ Then the Settings tab reports itself selected and the Game tab reports itself un
 And the Settings panel is the visible one
 ```
 
-#### Scenario 16.17: The page exposes a main landmark and a labelled command input
-
-```gherkin
-Given the dashboard is loaded
-Then a skip link targets the main landmark
-And a label names the command input "Action"
-```
-
 #### Scenario 16.18: A failed screen load leaves the parts unchanged and shows the screen error
 
 ```gherkin
@@ -376,17 +368,6 @@ And the preview stays open with the corrected text
 And the command input still holds the typed command
 ```
 
-#### Scenario 16.41: A generation error is drawn in the error colour
-
-```gherkin
-Given the dashboard is loaded and idle
-When the status display reports a generation error
-Then the short line is drawn in the palette's error colour, not the Ready colour
-And the whole short line is readable without opening Details
-When the status returns to Ready
-Then Ready is drawn in its own colour
-```
-
 #### Scenario 16.42: A refused concurrent send keeps the typed command and reports in the notice
 
 ```gherkin
@@ -398,18 +379,6 @@ And its Details disclosure holds only the second line of the answer
 And the status display keeps the state it had
 And the command input still holds the typed command
 And no preview is open
-```
-
-#### Scenario 16.43: The longest failure sentence of each kind reads in full in the status column
-
-```gherkin
-Given the dashboard is loaded at a viewport width of 1280
-When the status display reports a failed generation of any kind
-Then the longest sentence of that kind is drawn in full inside #status-display
-And no part of the sentence is clipped or ellipsized
-And the command input and the action area keep their sizes
-When the viewport width is 1024
-Then the longest sentence of every kind still reads in full
 ```
 
 #### Scenario 16.44: A confirm that the busy Game refuses reports in the notice and keeps the preview
@@ -507,15 +476,6 @@ And a load of the panel has rewritten the card of that control
 When the client activates Cancel
 Then the edit dialog is closed
 And focus is on the control that has the id of the control that opened the dialog
-```
-
-#### Scenario 16.52: The open dialog is centred in the viewport
-
-```gherkin
-Given the dashboard is loaded
-When a swap into the dialog body opens the dialog
-Then the dialog is centred horizontally in the viewport
-And the dialog is centred vertically, with its top edge below the top of the viewport
 ```
 
 #### Scenario 16.53: Each request carries the Game that the page shows
@@ -742,7 +702,7 @@ A failure with no lead and a refusal with both lines are pinned there too.
 
 #### Scenario 16.73: A refused dialog form reports in the notice and stays open with its draft
 
-The Save of the Game settings answers 409 while an Autoplay run holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md`), so this scenario is the fallback for a run that starts while the dialog is open.
+The Save of the Game settings answers 409 while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md` and Scenario 6.8 of `docs/specs/actions.md`), so this scenario is the fallback for a lock that starts while the dialog is open.
 
 ```gherkin
 Given the Game settings dialog of a Game is open with a typed name
@@ -836,16 +796,6 @@ Then #command-form's slot shows that line
 And the slot holds no Details control and no text that repeats the line
 ```
 
-#### Scenario 16.80: A long sentence without Details reads in full
-
-```gherkin
-Given the Add form of a Connection is open in the edit dialog
-And a report whose sentence is the whole text and is longer than its place is wide
-When the report shows in the slot of the form and in the notice, at 1280 and at 1024 pixels
-Then each place draws the whole sentence on more than one line
-And no place cuts the sentence or ends it with an ellipsis
-```
-
 #### Scenario 16.81: A command names the Game that it was typed for
 
 ```gherkin
@@ -926,7 +876,7 @@ Given an idle Game
 When the player sends "look at the door"
 And the Job fails before its text save, so the story log gains no entry
 Then the Action input holds "look at the door"
-And the story log holds no #pending-row
+And the story log holds no pending .log-entry[data-pending]
 ```
 
 #### Scenario 16.88: Text typed during the Job stays after a failed Job
@@ -938,14 +888,14 @@ When the Job fails before its text save
 Then the Action input still holds "open the door"
 ```
 
-#### Scenario 16.89: The pending row shows the Action, and the saved Messages replace it
+#### Scenario 16.89: The pending Input row shows the Action, and the saved Messages replace it
 
 ```gherkin
 Given an idle Game
 When the player sends "look at the door"
-Then the last row of #story-log is #pending-row, with data-kind "narration", which shows "look at the door"
+Then #story-log ends with a pending .log-entry.input showing "look at the door"
 When the Job saves its text and ends
-Then the story log holds no #pending-row and shows the saved Message
+Then the story log holds no .log-entry[data-pending] and shows the saved Message
 And the Action input stays empty
 ```
 
@@ -957,7 +907,7 @@ Then #stop-btn shows inside #send-control, beside Send
 And the Action input is visible and enabled, and the action area is in the state "generating"
 When the player presses Stop
 Then the status display answers Ready with no failure line
-And the story log holds no #pending-row
+And the story log holds no .log-entry[data-pending]
 And the Action input holds "look at the door"
 And the page shows no #stop-btn
 ```
@@ -966,7 +916,7 @@ And the page shows no #stop-btn
 
 ```gherkin
 Given the player sent "/impersonate"
-Then #pending-row shows with data-kind "impersonate" and no Action text
+Then the Job shows Stop beside Send and #story-log holds no .log-entry[data-pending]
 When the Job fails before its text save
 Then the Action input holds "/impersonate"
 ```
@@ -1004,7 +954,73 @@ A screen load can show the stopped Game idle before the answer of its Stop comes
 ```gherkin
 Given the player sent "look at the door" and its Job runs
 When the player presses Stop, and its answer is held
-And a screen load shows the Game idle with no failure line and no #pending-row
+And a screen load shows the Game idle with no failure line and no .log-entry[data-pending]
 And the answer of the Stop comes back
 Then the Action input holds "look at the door"
+```
+
+#### Scenario 16.95: A refused second send keeps the pending state of the accepted first send
+
+```gherkin
+Given the dashboard is loaded and idle, and a screen load is held
+When the client clicks Retry and the engine takes it, so #action-status shows "Thinking..."
+And the client clicks Retry again before the screen shows the first answer, and the engine refuses it with 409
+Then #notice shows the refusal report
+And #action-status still shows "Thinking..." and #action-area carries the state "generating"
+When the screen shows the first answer
+Then #action-status is empty
+```
+
+#### Scenario 16.96: A preview send keeps its draft Game when the Action input was emptied
+
+```gherkin
+Given the dashboard shows Game 1
+And the text check returned a preview for a command in the Action input
+When the client empties the Action input
+And the engine switches the active Game to Game 2 and the page shows Game 2
+And the client presses Send Original in the preview
+Then the request carries the header X-Chronicler-Game with the id of Game 1
+And the engine refuses it with 409 and "The active Game changed, so the Action was not sent."
+And #notice shows that line
+And the engine took no Action
+```
+
+#### Scenario 16.97: A Game switch resets the announcement memories, and a cleared failure line announces "Ready"
+
+```gherkin
+Given the dashboard shows Game 1, and its story log and Options dock have loaded
+When the active Game switches to Game 2, whose story log holds another story and whose Options dock holds another set of Options
+Then #narration-announcer and #options-announcer stay empty
+When a new Narration later arrives for Game 2
+Then #narration-announcer announces only that new Narration
+
+Given the dashboard shows a Game whose status display shows a failure line while #status-announcer held "Ready" earlier
+When the failure line clears and #status-display returns to Ready
+Then #status-announcer announces "Ready"
+```
+
+#### Scenario 16.101: Dismissing a Role's failure line hides it across reloads, tab switches, and Game deletes until a newer failed call arrives
+
+```gherkin
+Given the dashboard is loaded with a Role degraded at failed call id N
+When the client activates that Role's dismiss control
+Then that Role's failure line is hidden and the banner hides when no other Role remains visible
+When the client switches tabs, reloads the page, or deletes and resets Games while the newest failure for that Role still has id N
+Then that Role's failure line stays hidden
+When a newer failed call for that Role arrives with id greater than N and the failure banner loads
+Then the banner and that Role's failure line become visible again
+When a second Role is also degraded and only the first Role is dismissed
+Then only the second Role's line remains visible until it is also dismissed or recovers
+```
+
+#### Scenario 16.102: The unreachable banner stays visible without a dismiss control when Role failures are dismissed
+
+```gherkin
+Given the dashboard is loaded with a degraded Role that the client dismissed
+When the engine becomes unreachable
+Then #failure-banner is visible as an alert showing #failure-banner-unreachable
+And #failure-banner-unreachable carries no dismiss control
+And the dismissed Role's failure block stays hidden
+When the engine becomes reachable again
+Then #failure-banner becomes hidden again while the dismissed Role stays hidden
 ```

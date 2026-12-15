@@ -3,7 +3,7 @@
 use crate::domain::model::agent::Role;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
-use crate::domain::model::llm_message::LlmMessage;
+use crate::domain::model::llm_message::{CallKind, LlmMessage};
 use crate::domain::model::prompt_part::PromptPart;
 use crate::error::{EngineError, LlmFailure};
 
@@ -56,7 +56,7 @@ impl LlmCallResult {
         .into()
     }
 
-    pub fn to_message(&self, game: Option<GameId>) -> LlmMessage {
+    pub fn to_message(&self, game: Option<GameId>, call_kind: CallKind) -> LlmMessage {
         LlmMessage {
             id: 0,
             agent_name: self.agent_name.clone(),
@@ -68,6 +68,7 @@ impl LlmCallResult {
             error_message: None,
             created_at: chrono::Utc::now(),
             game,
+            call_kind: Some(call_kind),
         }
     }
 }

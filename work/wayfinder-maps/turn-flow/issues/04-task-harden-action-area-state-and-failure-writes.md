@@ -1,7 +1,7 @@
 # Harden the action-area state and the failure-line writes
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: 06
 
 ## Question
@@ -32,3 +32,20 @@ Done when every item meets the "Done when" of its issue, and the answer lists th
 ## Comments
 
 - 2026-12-13 (coordinator, resolving [ticket 02](02-grilling-turn-lifecycle-atomic-save-stop-and-early-send.md)): the blocker moves from ticket 02 to [Build the atomic turn save, the pending row and single-Job Stop](06-task-atomic-turn-save-pending-row-and-single-job-stop.md). Ticket 02 is resolved, and this ticket builds on the action-area changes of ticket 06: the Action restore, the pending row, single-Job Stop and the empty-Send label.
+
+## Answer
+
+Implemented all 8 items on branch `turn-flow/04-action-area`:
+
+1. **G1 pure action-area reducer** (`assets/dashboard-action-area.js`): replaced `sendPending` / `checkInFlight` flags with an explicit reducer (`reduceActionArea`) over `{ checking, pending, preview }` where `pending` is a count, `deriveActionState` derives `data-state`, and `applyActionState` writes the attribute. Every writer goes through `moveActionArea`. Spec: `Scenario 16.95` (`docs/specs/browser_dashboard.md`); browser test: `check_a_refused_second_send_keeps_the_pending_state_of_the_first` (`tests/browser/stub/action_controls.rs`).
+2. **Preview send keeps `data-draft-game`** (`assets/dashboard-action-area.js`): `#action-preview` records `data-draft-game` from the Action request's Game when preview opens and keeps it until `clearActionPreview()` runs on preview close/send or a non-preview answer. Spec: `Scenario 16.96` (`docs/specs/browser_dashboard.md`); browser test: `check_a_preview_send_keeps_its_draft_game_when_the_action_input_was_emptied` (`tests/browser/stub/game_header.rs`).
+3. **`Tx::set_game_failure` fails on 0 rows** (`src/adapters/driven/storage/transaction.rs`): extracted `Tx::require_game_row_affected` shared by `Tx::set_game_failure` and `Tx::set_game_settings` so 0 rows returns `EngineError::GameNotFound`. Storage test: `a_write_of_the_failure_line_or_settings_on_a_removed_game_fails_and_leaves_the_revision` (`tests/storage/changes.rs`); gate unit test: `test_refused_accept_on_a_deleted_game_leaves_the_revision` (`src/application/generation/gate_tests.rs`).
+4. **Autoplay takes clicks while Checking or Preview**: Spec `Scenarios 42.11 and 42.14` (`docs/specs/browser_autoplay.md`); browser tests `check_autoplay_takes_clicks_while_checking` and `check_autoplay_takes_clicks_while_preview` (`tests/browser/stub/autoplay.rs`).
+5. **Frontend dashboard documentation** (`docs/diataxis/reference/frontend/dashboard.md`, aligned with `docs/specs/browser_screen.md`): documented all five stamp-clear events, the action-area priority order, and the client-side state summary.
+6. **G4 & G8 XHR-held in-flight state and detached dialog errors** (`assets/dashboard-screen.js`, `assets/dashboard-errors.js`, `assets/dashboard-rewrite.js`, `assets/index.html`): moved `holdInFlight` / `endRequest` and `reportAnswer(element, xhr)` to `htmx:beforeSend` + XHR `loadend` so closing a dialog with Escape still releases the hold, runs `forgetScreenStamp` / `askNow`, and reports failed saves in `#notice`; updated `assets/dashboard-rewrite.js` to sync on `htmx:beforeSend` + XHR `loadend`. Spec: `Scenario 44.51` (`docs/specs/browser_screen.md`); browser test: `check_a_dialog_save_that_fails_after_escape_releases_its_hold_and_reports_in_the_notice` (`tests/browser/stub/screen_saves.rs`).
+7. **G11 `"Saved"` clears on next save start** (`assets/dashboard-saves.js`): tracks per-flag version tokens captured on XHR start (`htmx:beforeRequest`) via `WeakMap` and bumps versions in `beforeRequest` and `clearPostureStatus` with no timer. Spec: `Scenario 40.6` (`docs/specs/browser_settings.md`); browser test: `check_the_saved_line_clears_when_the_next_save_starts` (`tests/browser/stub/settings.rs`).
+8. **G15 live-region reset on Game switch and `"Ready"` on cleared failure line** (`assets/dashboard-action-area.js`): `screen:loaded` resets announcement memories on `<html data-game>` change; `announceStatusDisplay` clears `announcedStatusLabel` and `#status-announcer` while `.error-disclosure` is shown so clearing a failure line announces `"Ready"`. Spec: `Scenario 16.97` (`docs/specs/browser_dashboard.md`); browser test: `check_game_switch_resets_announcement_memories_and_cleared_failure_announces_ready` (`tests/browser/stub/announcements.rs`).
+
+Verification:
+- `python scripts/verify_coverage.py check`: passed (`every listed function matches its recorded hash, and every diagram is current`; `gate.rs` and `job.rs` untouched).
+- Full gate `python build.py`: passed (`RC=0`, `logs/build_20261213_231520_355270.log`) — formatting, `http_routes.md`, JSON data, clippy, test structure, spec coverage, Python docstrings, markdown docs, work-record links, Vale (`0` errors in 62 files), duplicate code, `260` guardrail tests, `1,025` integration tests (`2` LLM tests skipped as standard outside `--llm-only`), and `47` browser tests.

@@ -130,31 +130,32 @@ function releaseInFlight(node) {
   else requestsInFlight.delete(node);
 }
 
-document.body.addEventListener("htmx:beforeRequest", function (evt) {
-  const element = evt.detail && evt.detail.elt;
-  if (element) holdInFlight(element);
-});
-
-// The end of a request leaves the screen stale in a way that the revision may not
-// show: a load that skipped the control of the request recorded the stamp, and a
-// request that wrote nothing moves no revision.
-function endRequest(evt) {
-  const element = evt.detail && evt.detail.elt;
+function endRequest(element, config) {
   if (element && requestsInFlight.has(element)) releaseInFlight(element);
-  const config = evt.detail && evt.detail.requestConfig;
   if (!config || config.verb !== "get") forgetScreenStamp();
   askNow();
 }
 
-document.body.addEventListener("htmx:afterRequest", endRequest);
-document.body.addEventListener("htmx:onLoadError", endRequest);
+// A detached control never bubbles htmx:afterRequest, so XHR loadend releases its hold and refreshes the screen.
+document.body.addEventListener("htmx:beforeSend", function (evt) {
+  const detail = evt.detail;
+  const element = detail && detail.elt;
+  const xhr = detail && detail.xhr;
+  const config = detail && detail.requestConfig;
+  if (element) holdInFlight(element);
+  if (xhr) {
+    xhr.addEventListener("loadend", function () {
+      endRequest(element, config);
+    });
+  } else {
+    endRequest(element, config);
+  }
+});
 
 function requestIsInFlight(node) {
   return !!node && node.nodeType === 1 && requestsInFlight.has(node);
 }
 
-// A load skips the entry in edit, and the skip counts as current: the engine's
-// render of the entry is not wanted until the edit ends.
 function isBeingEdited(node) {
   return !!node && node.nodeType === 1 && node.hasAttribute("data-editing");
 }
@@ -283,11 +284,11 @@ function clearScreenError() {
   if (place && place.dataset.source === "screen") clearNotice();
 }
 
-// An answer that arrives after a tab change or a click on Previous or Next is
-// dropped, and that change has already asked again.
+// Safe to drop stale answers here because tab, page, and Game filter changes each trigger a fresh ask.
 async function loadScreen() {
   const section = visibleSection();
   const gamesPage = screenRoot.dataset.gamesPage;
+  const llmGame = screenRoot.dataset.llmGame;
   const parts = visibleParts();
   const names = parts.map((part) => part.dataset.part);
   const number = (loadsStarted += 1);
@@ -295,13 +296,19 @@ async function loadScreen() {
     "parts=" +
     names.join(",") +
     (gamesPage ? "&games_page=" + gamesPage : "") +
+    (llmGame ? "&llm_game=" + encodeURIComponent(llmGame) : "") +
     partQuery(parts);
   const answer = await readGoodAnswer("GET /screen", (signal) =>
     fetch("/screen?" + query, { cache: "no-store", signal: signal }),
   );
   if (!answer) return;
   const { response, body } = answer;
-  if (visibleSection() !== section || screenRoot.dataset.gamesPage !== gamesPage) return;
+  if (
+    visibleSection() !== section ||
+    screenRoot.dataset.gamesPage !== gamesPage ||
+    screenRoot.dataset.llmGame !== llmGame
+  )
+    return;
   try {
     morphParts(parts, body, response, number);
   } catch (error) {
@@ -328,12 +335,21 @@ function morphParts(parts, body, response, loadNumber) {
     htmx.process(part);
   });
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
-  screenRoot.dataset.game = response.headers.get("X-Game") || "";
+  const previousGame = screenRoot.dataset.game;
+  const nextGame = response.headers.get("X-Game") || "";
+  const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
+  const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
+  if (activeGameChanged) delete screenRoot.dataset.llmGame;
+  screenRoot.dataset.game = nextGame;
   const stamp = response.headers.get("X-Revision");
   if (stamp) screenRoot.dataset.revision = stamp;
   clearScreenError();
   fireScreenEvent("screen:loaded", { parts: names });
   resolveScreenWaiters(loadNumber);
+  if (hadLlmFilter && names.includes("llm-messages")) {
+    forgetScreenStamp();
+    askNow();
+  }
 }
 
 async function runAsk() {
@@ -415,6 +431,28 @@ document.addEventListener("click", function (event) {
   askNow();
 });
 
+document.addEventListener("change", function (event) {
+  const filter = event.target.closest("#llm-messages-game-filter");
+  if (!filter) return;
+  screenRoot.dataset.llmGame = filter.value;
+  forgetScreenStamp();
+  askNow();
+});
+
+document.addEventListener("screen:loaded", function (event) {
+  if (!event.detail.parts.includes("llm-messages")) return;
+  const filter = document.getElementById("llm-messages-game-filter");
+  if (!filter) return;
+  const chosen = screenRoot.dataset.llmGame;
+  if (chosen && Array.from(filter.options).some((opt) => opt.value === chosen)) {
+    filter.value = chosen;
+  } else {
+    delete screenRoot.dataset.llmGame;
+    const serverSelected = filter.querySelector("option[selected]");
+    if (serverSelected) filter.value = serverSelected.value;
+  }
+});
+
 function leaveSection(section) {
   if (!section) return;
   const cleared = [];
@@ -429,9 +467,7 @@ function leaveSection(section) {
 // The engine refuses a request from a page that shows a Game that is no longer
 // active, so every request that is not a read names its Game, and a draft names the
 // Game of the screen when the draft began.
-// The preview forms sit outside #command-form, but they send the same draft.
 function draftOfRequest(element) {
-  if (element.closest("#action-preview")) return document.getElementById("command-form");
   return element.closest("[data-draft-game]");
 }
 

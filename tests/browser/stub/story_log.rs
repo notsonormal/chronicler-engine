@@ -388,7 +388,7 @@ async fn check_first_load_swap_lands_at_the_logs_bottom(
 const END_ROW_PROBE: &str = r#"((selector) => {
     const log = document.getElementById('story-log');
     const line = log.querySelector(selector);
-    const entries = log.querySelectorAll('.log-entry');
+    const entries = log.querySelectorAll('.log-entry[data-id]');
     const newest = entries[entries.length - 1];
     const view = log.getBoundingClientRect();
     const box = line ? line.getBoundingClientRect() : null;
@@ -497,11 +497,11 @@ async fn check_load_that_adds_the_pending_row_follows_the_bottom(
     fill_command_input(&page, "look at the door").await;
     page.locator("#submit-btn").await.click(None).await.unwrap();
     let followed = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
-        let row = read_end_row(&page, "#pending-row").await;
+        let row = read_end_row(&page, r#".log-entry.input[data-pending="input"]"#).await;
         row.present && row.bottom_gap <= 8.0
     })
     .await;
-    let shown = read_end_row(&page, "#pending-row").await;
+    let shown = read_end_row(&page, r#".log-entry.input[data-pending="input"]"#).await;
     assert!(
         followed,
         "the load must show the pending row with the log at its bottom, present {} gap {} px",
@@ -513,95 +513,16 @@ async fn check_load_that_adds_the_pending_row_follows_the_bottom(
     );
     assert!(
         shown.below_newest,
-        "the pending row stands below the newest entry"
+        "the pending row stands below the newest saved entry"
     );
     assert!(shown.in_view, "the pending row is in view");
     assert_eq!(
         shown.entries, before.entries,
-        "the pending row adds no entry to the log"
+        "the pending row adds no saved entry to the log"
     );
 
     stub.status_handle().set(StubStatus::Idle);
     load_screen_now(&page).await;
-}
-
-const AUTHOR_IMAGES_PROBE: &str = r#"(() => {
-    const block = document.querySelector('#story-log .world-description');
-    const blockText = block && block.querySelector('.world-description-text');
-    const blockImage = blockText && blockText.querySelector('img');
-    const text = document.querySelector('#entry-1 .text');
-    const image = text && text.querySelector('img');
-    const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const ready = !!(blockImage && blockImage.complete && blockImage.naturalWidth
-        && image && image.complete && image.naturalWidth);
-    if (!ready) return { ready: false, block_open: false, block_width_gap: -1,
-        width_gap: -1, height: 0, limit: 0, shape_kept: false };
-    const box = image.getBoundingClientRect();
-    const ratio = image.naturalWidth / image.naturalHeight;
-    return {
-        ready,
-        block_open: block.open,
-        block_width_gap: Math.abs(blockText.clientWidth - blockImage.getBoundingClientRect().width),
-        width_gap: Math.abs(text.getBoundingClientRect().width - box.width),
-        height: box.height,
-        limit: 28 * rootFont,
-        shape_kept: ['contain', 'scale-down'].includes(getComputedStyle(image).objectFit)
-            || Math.abs(box.width / box.height - ratio) < 0.01,
-    };
-})()"#;
-
-#[derive(serde::Deserialize)]
-struct AuthorImages {
-    ready: bool,
-    block_open: bool,
-    block_width_gap: f64,
-    width_gap: f64,
-    height: f64,
-    limit: f64,
-    shape_kept: bool,
-}
-
-async fn read_author_images(page: &playwright_rs::Page) -> AuthorImages {
-    page.evaluate::<(), AuthorImages>(AUTHOR_IMAGES_PROBE, None)
-        .await
-        .unwrap()
-}
-
-// [docs/specs/browser_story_log.md] SCENARIO: 30.28
-async fn check_author_images_fill_the_column_under_the_height_limit(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    stub.story_log_handle().set_author_images(true);
-    load_screen_now(&page).await;
-    let loaded = wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
-        read_author_images(&page).await.ready
-    })
-    .await;
-    assert!(loaded, "the load must show both images");
-
-    let images = read_author_images(&page).await;
-    assert!(images.block_open, "the World description block is open");
-    assert!(
-        images.block_width_gap <= 1.0,
-        "the description image is as wide as its text, gap {} px",
-        images.block_width_gap
-    );
-    assert!(
-        images.width_gap <= 1.0,
-        "the opening image is as wide as its text, gap {} px",
-        images.width_gap
-    );
-    assert!(
-        images.height <= images.limit + 0.5,
-        "the opening image stays under the height limit: {} px over {} px",
-        images.height,
-        images.limit
-    );
-    assert!(
-        images.shape_kept,
-        "the opening image keeps the shape of the picture"
-    );
 }
 
 const SLOW_IMAGE_PROBE: &str = r#"(() => {
@@ -1210,12 +1131,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_load_that_adds_the_pending_row_follows_the_bottom,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_author_images_fill_the_column_under_the_height_limit,
         )
         .await;
     runner

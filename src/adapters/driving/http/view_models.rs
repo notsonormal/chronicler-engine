@@ -3,14 +3,14 @@
 use std::fmt;
 
 use crate::domain::model::dock::OptionsFailure;
+use crate::domain::model::game::GameId;
 use crate::domain::model::llm_backend::LlmBackendType;
-use crate::domain::model::llm_message::LlmMessage;
+use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
 };
 use crate::application::generation::gate::PendingRow;
-use crate::domain::model::agent::Kind;
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::adapters::driven::text_check::CheckResult;
@@ -29,15 +29,12 @@ impl SafeHtml {
 
 impl askama::filters::HtmlSafe for SafeHtml {}
 
-/// `SelectOptionsTemplate` renders it so Askama escapes every value; the
-/// constructors here are the single source for which options each select offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectOptionView {
     pub value: String,
     pub label: String,
     pub selected: bool,
-    /// Shown under the select that holds the option; only the Game settings mode select
-    /// has one.
+    /// Shown below the select; populated only for `narrator_modes`.
     pub description: Option<String>,
 }
 
@@ -117,6 +114,41 @@ impl SelectOptionView {
             ReasoningEffort::Max => "Max",
         }
     }
+
+    pub fn llm_message_games(
+        games: &[(GameId, &str)],
+        active_game: Option<GameId>,
+        filter: LlmMessagesFilter,
+    ) -> Vec<Self> {
+        let mut options = vec![Self {
+            value: "all".to_string(),
+            label: "All Games".to_string(),
+            selected: filter == LlmMessagesFilter::All,
+            description: None,
+        }];
+        if let Some((id, name)) =
+            active_game.and_then(|active| games.iter().find(|(id, _)| *id == active))
+        {
+            options.push(Self {
+                value: id.to_string(),
+                label: format!("{name} (active)"),
+                selected: filter == LlmMessagesFilter::Game(*id),
+                description: None,
+            });
+        }
+        for (id, name) in games {
+            if Some(*id) == active_game {
+                continue;
+            }
+            options.push(Self {
+                value: id.to_string(),
+                label: (*name).to_string(),
+                selected: filter == LlmMessagesFilter::Game(*id),
+                description: None,
+            });
+        }
+        options
+    }
 }
 
 impl fmt::Display for SafeHtml {
@@ -180,24 +212,16 @@ impl From<&StoryWindowEntry> for StoryRowView {
 }
 
 #[derive(Debug, Clone)]
-pub struct PendingRowView {
-    pub kind: &'static str,
-    pub text: Option<String>,
-    pub status: &'static str,
+pub struct PendingInputView {
+    pub timestamp: String,
+    pub text: SafeHtml,
 }
 
-impl PendingRowView {
+impl PendingInputView {
     pub fn of(row: &PendingRow) -> Self {
-        let (kind, status) = match row.kind {
-            Kind::Narration => ("narration", "The narrator is writing…"),
-            Kind::Impersonate => ("impersonate", "The narrator is writing your next Action…"),
-            Kind::Event => ("event", "The narrator is writing the event…"),
-            Kind::Draft => ("draft", "The narrator is writing a Draft…"),
-        };
         Self {
-            kind,
-            text: row.text.clone(),
-            status,
+            timestamp: row.timestamp.format("%H:%M").to_string(),
+            text: SafeHtml::new(markdown_to_html(&row.text, ImagesShown::None)),
         }
     }
 }
@@ -225,6 +249,7 @@ impl PreviewIssueView {
 pub struct LlmMessageRowView {
     pub id: i64,
     pub agent_name: String,
+    pub call_kind: Option<&'static str>,
     pub backend_name: String,
     pub model_name: String,
     pub timestamp: String,
@@ -236,6 +261,7 @@ impl From<&LlmMessage> for LlmMessageRowView {
         Self {
             id: msg.id,
             agent_name: msg.agent_name.clone(),
+            call_kind: msg.call_kind.map(CallKind::label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
             timestamp: msg.created_at.format("%H:%M:%S").to_string(),
@@ -247,6 +273,7 @@ impl From<&LlmMessage> for LlmMessageRowView {
 #[derive(Debug, Clone)]
 pub struct LlmMessageRecordView {
     pub agent_name: String,
+    pub call_kind: Option<&'static str>,
     pub backend_name: String,
     pub model_name: String,
     pub timestamp: String,
@@ -290,6 +317,7 @@ impl From<&LlmMessage> for LlmMessageRecordView {
         };
         Self {
             agent_name: msg.agent_name.clone(),
+            call_kind: msg.call_kind.map(CallKind::label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
             timestamp: msg.created_at.format("%H:%M:%S").to_string(),

@@ -496,8 +496,9 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
 // [docs/specs/actions.md] SCENARIO: 2.5
 #[tokio::test]
 async fn test_quantifier_failure_completes_action_and_keeps_characters_http() {
-    // The quantifier retries once, so a failed analysis fails twice and an
-    // unparseable answer is read twice.
+    // The quantifier retries once, so a failed analysis fails twice, an
+    // unparseable answer is read twice, and a cut answer runs both attempts
+    // before keeping the scene.
     let failed_twice = ScriptedModel::new()
         .narration("The innkeeper glances your way.")
         .failed(Role::Quantifier)
@@ -506,7 +507,11 @@ async fn test_quantifier_failure_completes_action_and_keeps_characters_http() {
         .narration("The innkeeper glances your way.")
         .after_narration("There is no room report in this answer.")
         .after_narration("There is no room report in this answer.");
-    for model in [failed_twice, unparseable_twice] {
+    let cut_twice = ScriptedModel::new()
+        .narration("The innkeeper glances your way.")
+        .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#)
+        .cut_off(Role::Quantifier, r#"{"characters_present": ["character_1""#);
+    for model in [failed_twice, unparseable_twice, cut_twice] {
         assert_quantifier_failure_keeps_characters(Arc::new(model)).await;
     }
 }
@@ -1133,7 +1138,7 @@ async fn test_a_destination_that_spells_an_added_room_moves_the_player_into_it_h
                 .after_narration(analysis_report(&[], Some("the misty glade!"))),
         ))
         .build_with_state();
-    let seeded_room = Room::new_added(
+    let seeded_room = Room::added(
         "added_misty_glade".to_string(),
         "Misty Glade",
         "A glade the player visited before.",
@@ -1160,7 +1165,7 @@ async fn test_a_destination_that_spells_an_added_room_moves_the_player_into_it_h
         .game_view_query
         .get_debug_state(active_game_of(&state))
         .expect("get_debug_state should succeed");
-    assert_eq!(debug.added_rooms, vec![seeded_room.id.clone()]);
+    assert_eq!(debug.dynamic_rooms, vec![seeded_room.id.clone()]);
     assert_eq!(
         room_header_of(&state, last_narration_id(&state)).as_deref(),
         Some("Misty Glade"),
@@ -1387,8 +1392,7 @@ async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http
     let story_log = fetch_part(&app, "story-log").await;
     let pending = pending_row_of(&story_log).expect("the pending row should be rendered");
     assert_eq!(
-        pending.text.as_deref(),
-        Some("Julian checks {{persona_background}}."),
+        pending.text, "Julian checks {{persona_background}}.",
         "the Pending row must show the Persona's name without expanding other macros"
     );
 

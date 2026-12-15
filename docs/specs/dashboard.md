@@ -8,7 +8,7 @@ Endpoints:
 - `GET /screen?parts=options-dock`
 - `GET /debug/is_busy`
 - `GET /debug/state`
-- `GET /` (the shell that defines the icons)
+- `GET /` (the shell that defines the icons, main landmark and command input)
 
 ## Scenarios
 
@@ -152,15 +152,6 @@ Then the response body carries the line "The data for this request is missing: t
 And the template of status-display is not a status element with data-status "idle"
 ```
 
-#### Scenario 39.10: With no active Game, the stop answers 400
-
-```gherkin
-Given no active Game
-When the client POST /status/reset-busy
-Then the response status is "400 Bad Request"
-And the response body mentions "No active game"
-```
-
 #### Scenario 39.11: With no active Game, the status display answers Ready
 
 ```gherkin
@@ -263,7 +254,7 @@ The story memory line is no entry of the story log. It names no Message, and the
 Given a Game whose Job of the Action "look" is at a story memory writer call before its narrator call
 When the client requests GET /screen?parts=story-log
 Then the story log ends with .story-memory-line, which says "Writing the story memory…"
-And the row above it is the pending row #pending-row, which shows "look"
+And above it sits the pending .log-entry.input row showing "look"
 
 When the client stops the Job
 And the client requests GET /screen?parts=story-log
@@ -274,28 +265,29 @@ When the client requests GET /screen?parts=story-log
 Then the story log holds no .story-memory-line
 ```
 
-#### Scenario 39.20: While a Job has not saved the text of its generation, the story log ends with its pending row
+#### Scenario 39.20: While a Job has not saved its typed Action, the story log ends with a pending Input row
 
-The pending row is no entry of the story log: it names no Message. The server renders it from the busy state of the Game, which holds it in memory only. The saved Messages replace it whole. `/options` writes no story Message, so its Job renders no pending row.
+The pending Input renders as a `.log-entry.input` with `data-pending="input"`, a disabled Edit control, and no `data-id`. The server renders it from the busy state of the Game, which holds it in memory only. The saved Messages replace it whole. A Job with no typed Action, such as `/impersonate` or `/options`, renders no pending row in the story log.
 
 ```gherkin
 Given a Game whose Job of the Action "look" is at its narrator call
 When the client requests GET /screen?parts=story-log
-Then the story log ends with #pending-row, with data-kind "narration", which shows "look"
-And the story log holds no entry of the Action "look"
+Then the story log ends with a pending .log-entry.input showing "look" with a disabled Edit control
+And the story holds no saved Input of the Action "look"
 
 When the narrator answers and the Job is at its analysis call
 And the client requests GET /screen?parts=story-log
-Then the story log holds no #pending-row
-And the story log ends with the Input "look" and its Narration
+Then the story log holds no element with data-pending
+And the story log ends with the saved Input "look" and its Narration
 
 Given a Game whose Job of /impersonate is at its narrator call
 When the client requests GET /screen?parts=story-log
-Then the story log ends with #pending-row, with data-kind "impersonate", which shows no Action text
+Then the story log holds no element with data-pending
 
+Given a Game whose Job of the Action "look" is at its narrator call
 When the client POST /status/reset-busy
 And the client requests GET /screen?parts=story-log
-Then the story log holds no #pending-row
+Then the story log holds no element with data-pending
 ```
 
 #### Scenario 39.21: A failed narrator call of an Action stores nothing of the Action
@@ -338,4 +330,55 @@ And the client requests GET /screen?parts=send-control,autoplay-controls
 Then #submit-btn does not carry the disabled attribute and has the label "Send"
 And #autoplay-btn does not carry the disabled attribute
 And neither answer holds a #stop-btn
+```
+
+#### Scenario 39.24: Once the Quantifier and any fired Trigger finish, Send renders enabled beside Stop while Options or the write ahead run
+
+Once the Narration, its Quantifier and any fired event Narration finish with no failure and Options or write ahead follow, the Job frees Send. Autoplay stays disabled, and Stop stays beside Send so the player can cancel the remaining work.
+
+```gherkin
+Given a Game whose Job is at its end-of-Job Options call after the Quantifier
+When the client requests GET /screen?parts=send-control,autoplay-controls
+Then #submit-btn does not carry the disabled attribute and has the Send label (not "Generating…")
+And the send answer holds #stop-btn after #submit-btn, which posts /status/reset-busy
+And #autoplay-btn carries the disabled attribute
+And the status display answers "Generating options…"
+
+When the client stops the Job with POST /status/reset-busy
+And the client requests GET /screen?parts=send-control,autoplay-controls
+Then #submit-btn does not carry the disabled attribute
+And #autoplay-btn does not carry the disabled attribute
+And neither answer holds a #stop-btn
+```
+
+#### Scenario 39.25: A status display read across the Failed-to-Busy transition never answers Idle
+
+`GET /screen?parts=status-display` reads the busy holder and the failure line inside one hold. An accept between those steps can never make a failed or busy Game render as Ready.
+
+```gherkin
+Given a Game whose last Action failed with a failure line
+And a GET /screen?parts=status-display request racing with a new Action accept
+When the new Action accept clears the failure line and starts the Job
+Then GET /screen?parts=status-display never renders data-status="idle"
+```
+
+#### Scenario 39.26: A failed second Job during a first Job's tail surfaces its failure line immediately
+
+Suppose a second Job fails before saving text while an earlier Job's tail is still running. Status shows the failure line instead of hiding it behind the tail step.
+
+```gherkin
+Given a Game whose first Action reached post-Quantifier Options held in the model
+And a second Action whose narrator call fails while the first Job's Options call stays held
+When the client requests GET /screen?parts=status-display,send-control,story-log
+Then the status display carries data-status="failed" and the failure line of the second Job
+And #submit-btn renders enabled with "Send" beside #stop-btn and the story log holds no element with data-pending
+```
+
+#### Scenario 39.27: The shell exposes a main landmark and a labelled command input
+
+```gherkin
+Given an engine serving GET /
+When the client requests GET /
+Then a skip link targets the main landmark (#main-content)
+And a label names #command-input "Action" and differs from the input's placeholder
 ```

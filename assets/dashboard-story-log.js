@@ -160,7 +160,7 @@ function onSwipeSwitched(event) {
 // The Delete control lives on the last entry, so the swap replaces the node that had
 // focus. The entry that becomes the last one carries the equivalent controls.
 function focusAfterLogDelete() {
-  const entries = document.querySelectorAll("#story-log .log-entry");
+  const entries = document.querySelectorAll("#story-log .log-entry[data-id]");
   const lastEntry = entries.length ? entries[entries.length - 1] : null;
   const landing =
     (lastEntry && lastEntry.querySelector(".edit-btn")) ||
@@ -186,16 +186,16 @@ function storyLogIsAtBottom(log) {
   );
 }
 
-function storyLogEntryCount(log) {
-  return log.querySelectorAll(".log-entry").length;
+function storyLogSavedEntryCount(log) {
+  return log.querySelectorAll(".log-entry[data-id]").length;
 }
 
 function storyLogShowsMemoryLine(log) {
   return !!log.querySelector(".story-memory-line");
 }
 
-function storyLogShowsPendingRow(log) {
-  return !!log.querySelector("#pending-row");
+function storyLogPendingEntryCount(log) {
+  return log.querySelectorAll(".log-entry[data-pending]").length;
 }
 
 function storyLogCanScroll(log) {
@@ -265,9 +265,9 @@ document.addEventListener("screen:beforemorph", function (evt) {
   if (!log || !evt.detail.parts.includes("story-log")) return;
   storyLogSwapStart = {
     atBottom: storyLogIsAtBottom(log),
-    entries: storyLogEntryCount(log),
+    savedEntries: storyLogSavedEntryCount(log),
     memoryLine: storyLogShowsMemoryLine(log),
-    pendingRow: storyLogShowsPendingRow(log),
+    pendingEntries: storyLogPendingEntryCount(log),
   };
 });
 
@@ -277,10 +277,10 @@ document.addEventListener("screen:loaded", function (evt) {
   const log = storyLogRoot();
   if (!start || !log || !evt.detail.parts.includes("story-log")) return;
   if (editState !== null) return;
-  const addsEntry = storyLogEntryCount(log) > start.entries;
+  const addsSavedEntry = storyLogSavedEntryCount(log) > start.savedEntries;
   const addsMemoryLine = !start.memoryLine && storyLogShowsMemoryLine(log);
-  const addsPendingRow = !start.pendingRow && storyLogShowsPendingRow(log);
-  if (start.atBottom && (addsEntry || addsMemoryLine || addsPendingRow)) {
+  const addsPendingEntry = storyLogPendingEntryCount(log) > start.pendingEntries;
+  if (start.atBottom && (addsSavedEntry || addsMemoryLine || addsPendingEntry)) {
     followStoryLogBottom(log);
     return;
   }

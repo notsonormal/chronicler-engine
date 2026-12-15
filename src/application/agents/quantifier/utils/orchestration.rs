@@ -7,6 +7,7 @@ use crate::domain::model::agent::{AgentSettings, HookInput};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::utils::added_rooms::added_rooms_in_id_order;
+use crate::domain::model::llm_message::CallKind;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::error::EngineError;
@@ -83,9 +84,13 @@ pub(crate) fn quantify_room_with_llm_call(
         .map(|character| character.id.clone())
         .collect();
 
-    let reading = recorder.complete_and_read(AGENT_QUANTIFIER, &prompt, call, |answer| {
-        read_room_report(answer, &known_ids)
-    });
+    let reading = recorder.complete_and_read(
+        AGENT_QUANTIFIER,
+        CallKind::Quantifier,
+        &prompt,
+        call,
+        |answer| read_room_report(answer, &known_ids),
+    );
     match reading {
         Ok(result) => {
             tracing::info!(

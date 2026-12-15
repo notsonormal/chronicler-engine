@@ -57,7 +57,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 Build the bundle both sub-agents read: `python scripts/prepare_review_bundle.py --ref <fixed-point>`. If the work is uncommitted (the fixed point is `HEAD`), use `--uncommitted` instead. Build the bundle after the last edit, and rebuild it if anything changes before the reviewers start. The script prints the run directory; pass that path to each sub-agent, with the file names its generated `README.md` lists. The bundle gives both reviewers the same fixed diff, even if the tree changes while they work.
 
-Delegate both reviews at the same time, each to a `reviewer` subagent.
+Delegate both reviews at the same time, each to a `strong-reviewer` subagent.
 
 **Standards sub-agent prompt** — include:
 

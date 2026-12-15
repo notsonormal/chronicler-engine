@@ -15,7 +15,11 @@ use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::test_support::fixtures::{TestCharacter, TestPersona, TestSwipeState};
 use crate::test_support::quantifier::{make_character, make_room};
-use crate::test_support::{analysis_report, make_test_recorder, ScriptedModel};
+use crate::adapters::driven::storage::Storage;
+use crate::domain::model::llm_message::LlmMessagesFilter;
+use crate::test_support::{
+    analysis_report, make_test_recorder, make_test_recorder_with_storage, ScriptedModel,
+};
 
 use super::orchestration::{determine_characters_present, quantify_room_with_llm_call};
 
@@ -287,7 +291,7 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
         .into_iter()
         .map(|id| {
             let name = id.trim_start_matches("added_").replace('_', " ");
-            (id.to_string(), Room::new_added(id.to_string(), &name, "d"))
+            (id.to_string(), Room::added(id.to_string(), &name, "d"))
         })
         .collect();
     let world = WorldView {
@@ -326,5 +330,96 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
     assert_eq!(
         ids,
         [room.id.as_str(), "added_a_chandlery", "added_b_cellar"]
+    );
+}
+
+#[test]
+fn test_cut_quantifier_retries_then_degrades_and_empty_json_list_stays_valid() {
+    let room = make_room();
+    let carla = make_character("carla", "Carla");
+    let gabriella = make_character("gabriella", "Gabriella");
+    let all_characters = vec![carla, gabriella];
+    let previous_characters = vec![all_characters[0].clone(), all_characters[1].clone()];
+    let history: Vec<StoryRow> = vec![];
+    let context = QuantifierPromptContext {
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &previous_characters,
+            recent_history: &history,
+            persona: &TestPersona::standard(),
+        },
+        all_known_characters: &all_characters,
+        all_rooms: &[],
+        latest_message: "I look around.",
+        quantifier_prompt_override: None,
+    };
+
+    let storage = Arc::new(Storage::new_in_memory());
+    let retry_model = Arc::new(
+        ScriptedModel::new()
+            .cut_off(Role::Quantifier, r#"{"characters_present": ["carla", "gab"#)
+            .after_narration(analysis_report(&["carla", "gabriella"], None)),
+    );
+    let retry_recorder =
+        make_test_recorder_with_storage(Arc::clone(&retry_model) as _, Arc::clone(&storage));
+    let recovered =
+        quantify_room_with_llm_call(&context, retry_recorder.as_ref(), &CallSettings::default());
+    assert_eq!(
+        recovered.characters.character_ids,
+        vec!["carla", "gabriella"]
+    );
+    assert_eq!(retry_model.calls().len(), 2);
+    assert!(
+        storage
+            .newest_llm_message_of_role(Role::Quantifier)
+            .expect("query succeeds")
+            .expect("row recorded")
+            .error_message
+            .is_none()
+    );
+
+    let fail_model = Arc::new(
+        ScriptedModel::new()
+            .cut_off(Role::Quantifier, r#"{"characters_present": ["carla"#)
+            .cut_off(Role::Quantifier, r#"{"characters_present": ["gabri"#)
+            .after_narration(r#"{"characters_present": []}"#),
+    );
+    let fail_recorder =
+        make_test_recorder_with_storage(Arc::clone(&fail_model) as _, Arc::clone(&storage));
+    let failed =
+        quantify_room_with_llm_call(&context, fail_recorder.as_ref(), &CallSettings::default());
+    assert_eq!(failed.characters.confidence, QuantifierConfidence::Low);
+    assert!(failed.characters.character_ids.is_empty());
+    let degraded_row = storage
+        .newest_llm_message_of_role(Role::Quantifier)
+        .expect("query succeeds")
+        .expect("degraded row recorded");
+    assert!(
+        degraded_row
+            .error_message
+            .as_deref()
+            .is_some_and(|e| e.contains("size limit")),
+        "expected AnswerTooLong recorded, got: {degraded_row:?}"
+    );
+
+    let cleared =
+        quantify_room_with_llm_call(&context, fail_recorder.as_ref(), &CallSettings::default());
+    assert!(cleared.characters.character_ids.is_empty());
+    assert_eq!(cleared.characters.confidence, QuantifierConfidence::High);
+    assert!(
+        storage
+            .newest_llm_message_of_role(Role::Quantifier)
+            .expect("query succeeds")
+            .expect("recovered row recorded")
+            .error_message
+            .is_none(),
+        "a valid JSON empty Character list must record a healthy call"
+    );
+    assert_eq!(
+        storage
+            .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+            .expect("list reads")
+            .len(),
+        5
     );
 }

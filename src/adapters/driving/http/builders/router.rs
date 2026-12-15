@@ -34,6 +34,10 @@ fn game_bound_routes() -> Router<AppState> {
                 "/message/:id/swipe/:index",
                 post(chat_window::handlers::switch_swipe_handler),
             )
+            .route(
+                "/message/:id/room",
+                post(chat_window::handlers::set_room_handler),
+            )
             .route("/retrigger", post(chat_window::handlers::retrigger_handler))
             .route("/reset", post(chat_window::handlers::reset_handler))
             .route("/action", post(action::handlers::action_handler))
@@ -110,6 +114,10 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/fragment/llm-messages/:id",
             get(layout::handlers::llm_message_record_fragment),
+        )
+        .route(
+            "/fragment/message/:id/room",
+            get(chat_window::handlers::room_form_handler),
         )
         .route("/games", post(games::handlers::create_game_handler))
         .route(

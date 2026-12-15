@@ -50,10 +50,7 @@ fn swipe_in(room_id: &str) -> SwipeState {
 fn swipe_with(room_id: &str, present: Vec<CharacterCard>, log: Encounters) -> SwipeState {
     SwipeState {
         event_record: None,
-        movement: MovementState {
-            current_room_id: room_id.to_string(),
-            added_rooms: HashMap::new(),
-        },
+        movement: MovementState::at(room_id),
         scene: SceneState {
             characters_present: present,
         },
@@ -355,7 +352,7 @@ fn test_the_step_uses_a_room_the_rules_added() {
     let added_id = "added_secret_cave".to_string();
     swipe.movement.added_rooms.insert(
         added_id.clone(),
-        Room::new_added(added_id.clone(), "Secret Cave", "Dark and damp."),
+        Room::added(added_id.clone(), "Secret Cave", "Dark and damp."),
     );
 
     rule_step(&mut swipe, &quantifier(&[], Some(&added_id)), &deps).unwrap();

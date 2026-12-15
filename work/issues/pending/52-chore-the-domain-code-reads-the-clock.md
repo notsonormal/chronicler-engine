@@ -1,6 +1,6 @@
 # The domain code reads the clock
 
-Source: the agent-text audit, 2026-12-04 ([results](../assets/agent-text-audit-2026-12-04/RESULTS.md)). Two trial runs fixed [issue 05](05-bug-added-room-id-from-whole-seconds.md) at the call site, and left the clock read in the Room constructor. Their tests depend on the clock.
+Source: the agent-text audit, 2026-12-04 ([results](../assets/agent-text-audit-2026-12-04/RESULTS.md)). Two trial runs fixed [issue 05](../closed/05-bug-added-room-id-from-whole-seconds.md) at the call site, and left the clock read in the Room constructor. Their tests depend on the clock.
 
 ## The defect
 

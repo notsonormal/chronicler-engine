@@ -1,0 +1,16 @@
+# Work stream: dashboard UI
+
+Goal: a dashboard that shows the player what the engine did, in the glossary's words, and that follows one design direction.
+
+## Where the work lives
+
+- Open map: [Fixes from the UI review of 2026-12-14](../../wayfinder-maps/ui-review-fixes/map.md) (build-included; charted 2026-12-14). Its asset `assets/review-2026-12-14/report.md` is the review report, with the shots it cites.
+- Open map: [Dashboard design](../../wayfinder-maps/dashboard-design/map.md) (charted 2026-11-01). It owns the look, the visual sidebar, the phone notes and the app-wide confirm boxes.
+- Open map: [Rewrite a Message](../../wayfinder-maps/rewrite/map.md). All four tickets are resolved. It waits on the owner's use of the panel.
+- Pending issues taken over by the UI review fixes map on 2026-12-14: [16](../../issues/pending/16-bug-world-posture-and-detail-saves-can-overwrite-each-other.md) and [51](../../issues/pending/51-chore-the-posture-tests-do-not-check-the-request-the-browser-sends.md).
+
+## Key context
+
+- **2026-12-14 UI review:** a play-through of `main` at `chronicler-engine@88427bbc` from a detached worktree, with about 25 real turns. It found no broken feature and no console error. It found four P2 findings: the screen does not follow new content in three places, and the Prompt Presets tab says "Active" for a preset the Game does not use. It also found several P3 findings.
+- **Charting decisions (owner, 2026-12-14):** discovery and build stay in the UI review fixes map, on one branch `ui-review-fixes/integration`, with one merge approval at the end. The look, the phone layout and the confirm boxes went to Dashboard design.
+- **Correction (charting, 2026-12-14):** the cut-off third Character portrait at 1280 px first looked like a bug. As of `chronicler-engine@9cd3f6c9`, `check_character_portraits_horizontal_layout` in `tests/browser/stub/layout.rs` asserts the one-row strip, so the finding went to Dashboard design ticket 08.

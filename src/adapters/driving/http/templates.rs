@@ -3,13 +3,13 @@
 use askama::Template;
 
 use crate::application::generation::gate::Busy;
-use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::game::GameId;
+use crate::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 use crate::domain::model::story_window::StoryWindow;
 use crate::adapters::driven::text_check::CheckResult;
 use crate::adapters::driving::http::view_models::{
-    LlmMessageRecordView, LlmMessageRowView, OptionsDockViewModel, PendingRowView,
-    PreviewIssueView, SafeHtml, StoryRowView, VisualSidebarViewModel,
+    LlmMessageRecordView, LlmMessageRowView, OptionsDockViewModel, PendingInputView,
+    PreviewIssueView, SafeHtml, SelectOptionView, StoryRowView, VisualSidebarViewModel,
 };
 use crate::adapters::driving::http::utils::view_models::{markdown_to_html, ImagesShown};
 
@@ -17,16 +17,17 @@ use crate::adapters::driving::http::utils::view_models::{markdown_to_html, Image
 // it when a new entry arrives.
 #[derive(Template)]
 #[template(
-    source = r##"{% macro disabled(on) %}{% if on %} disabled{% endif %}{% endmacro %}{% if world_description.is_some() %}<details class="world-description" id="world-description-{{ game_id }}" open data-keep="open"><summary>About this World</summary><div class="world-description-text">{{ world_description.as_ref().unwrap() }}</div></details>{% endif %}{% for entry in entries %}<div class="log-entry {{ entry.log_type }}{% if entry.room_header.is_some() %} location{% endif %}" id="entry-{{ entry.id }}" data-id="{{ entry.id }}" data-raw-text="{{ entry.raw_text | escape }}"><div class="message-header"><div class="message-info">{% if entry.room_header.is_some() %}<span class="location-header">{{ entry.room_header.as_ref().unwrap() }}</span><span class="location-timestamp">- {{ entry.timestamp }}</span>{% elif entry.event_header.is_some() %}<span class="event-header">{{ entry.event_header.as_ref().unwrap() }}</span><span class="event-timestamp">- {{ entry.timestamp }}</span>{% else %}<span class="timestamp">{{ entry.timestamp }}</span>{% endif %}</div><div class="message-actions">{% if loop.last && entries.len() > 1 %}<button class="action-btn delete-btn" hx-post="/history/delete" hx-vals='{"message": {{ entry.id }}}' hx-swap="none" hx-confirm="Delete this message?" hx-on::after-request="onMessageDeleted(event)" title="Delete" aria-label="Delete"{{ disabled(view_only) }}><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>{% endif %}{% if loop.last && entry.show_retrigger %}<button class="action-btn retrigger-btn" hx-post="/retrigger" hx-vals='{"message": {{ entry.id }}}' hx-swap="none" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)" title="Retrigger Event" aria-label="Retrigger Event"{{ disabled(view_only) }}><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg></button>{% endif %}<button class="action-btn edit-btn" id="edit-entry-{{ entry.id }}" onclick="showEditForm({{ entry.id }})" title="Edit" aria-label="Edit"{{ disabled(view_only) }}><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button><div class="edit-actions"><button class="save-btn" hx-post="/history/{{ entry.id }}" hx-include="#edit-textarea" hx-swap="none" hx-sync="this:drop" hx-on::after-request="onEditSaved(event)" title="Save" aria-label="Save"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></button><button class="cancel-btn" onclick="cancelEdit()" title="Cancel" aria-label="Cancel"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button><div class="inline-error-slot" data-error-slot="edit-{{ entry.id }}" hidden></div></div></div></div><span class="text">{{ entry.text }}</span>{% if loop.last && (entry.log_type == "narration" || entry.log_type == "input") %}<div class="swipe-controls">{% if entry.has_retry || entry.swipe_count > 1 %}<button class="action-btn swipe-btn" {% if entry.prev_swipe_index.is_none() || view_only %}disabled{% else %}hx-post="/message/{{ entry.id }}/swipe/{{ entry.prev_swipe_index.unwrap() }}" hx-swap="none" hx-on::after-request="onSwipeSwitched(event)"{% endif %} title="Previous swipe" aria-label="Previous swipe"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><span class="swipe-counter">{{ entry.active_swipe_index + 1 }} / {{ entry.swipe_count }}</span>{% if entry.next_swipe_index.is_some() %}<button class="action-btn swipe-btn" hx-post="/message/{{ entry.id }}/swipe/{{ entry.next_swipe_index.unwrap() }}" hx-swap="none" hx-on::after-request="onSwipeSwitched(event)" title="Next swipe" aria-label="Next swipe"{{ disabled(view_only) }}><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>{% elif entry.has_retry %}<button class="action-btn swipe-btn" hx-post="/swipe/new" hx-vals='{"message": {{ entry.id }}}' hx-swap="none" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)" title="Retry" aria-label="Retry"{{ disabled(view_only) }}><svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>{% else %}<button class="action-btn swipe-btn" disabled title="Next swipe" aria-label="Next swipe"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>{% endif %}{% endif %}<button type="button" class="action-btn rewrite-btn" onclick="openRewrite({{ entry.id }})" title="Rewrite" aria-label="Rewrite"{{ disabled(view_only) }}><svg class="icon" aria-hidden="true"><use href="#i-wand-sparkles"/></svg><span class="rewrite-btn-label">Rewrite</span></button></div>{% endif %}</div>{% endfor %}{% if pending_row.is_some() %}{% let pending = pending_row.as_ref().unwrap() %}<div class="pending-row" id="pending-row" data-kind="{{ pending.kind }}" aria-busy="true">{% if pending.text.is_some() %}<span class="pending-row-text">{{ pending.text.as_ref().unwrap() }}</span>{% endif %}<span class="pending-row-status">{{ pending.status }}</span></div>{% endif %}{% if writes_story_memory %}<div class="story-memory-line"><svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"/></svg> Writing the story memory…</div>{% endif %}"##,
+    source = r##"{% macro disabled(on) %}{% if on %} disabled{% endif %}{% endmacro %}{% if world_description.is_some() %}<details class="world-description" id="world-description-{{ game_id }}" open data-keep="open"><summary>About this World</summary><div class="world-description-text">{{ world_description.as_ref().unwrap() }}</div></details>{% endif %}{% for entry in entries %}<div class="log-entry {{ entry.log_type }}{% if entry.room_header.is_some() %} location{% endif %}" id="entry-{{ entry.id }}" data-id="{{ entry.id }}" data-raw-text="{{ entry.raw_text | escape }}"><div class="message-header"><div class="message-info">{% if entry.room_header.is_some() %}<span class="location-header">{{ entry.room_header.as_ref().unwrap() }}</span><span class="location-timestamp">- {{ entry.timestamp }}</span>{% elif entry.event_header.is_some() %}<span class="event-header">{{ entry.event_header.as_ref().unwrap() }}</span><span class="event-timestamp">- {{ entry.timestamp }}</span>{% else %}<span class="timestamp">{{ entry.timestamp }}</span>{% endif %}</div><div class="message-actions">{% if loop.last && entries.len() > 1 %}<button class="action-btn delete-btn" hx-post="/history/delete" hx-vals='{"message": {{ entry.id }}}' hx-swap="none" hx-confirm="Delete this message?" hx-on::after-request="onMessageDeleted(event)" title="Delete" aria-label="Delete"{{ disabled(is_busy) }}><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>{% endif %}{% if loop.last && entry.show_retrigger %}<button class="action-btn retrigger-btn" hx-post="/retrigger" hx-vals='{"message": {{ entry.id }}}' hx-swap="none" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)" title="Retrigger Event" aria-label="Retrigger Event"{{ disabled(is_busy) }}><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg></button>{% endif %}<button class="action-btn edit-btn" id="edit-entry-{{ entry.id }}" onclick="showEditForm({{ entry.id }})" title="Edit" aria-label="Edit"{{ disabled(is_busy) }}><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button><div class="edit-actions"><button class="save-btn" hx-post="/history/{{ entry.id }}" hx-include="#edit-textarea" hx-swap="none" hx-sync="this:drop" hx-on::after-request="onEditSaved(event)" title="Save" aria-label="Save"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></button><button class="cancel-btn" onclick="cancelEdit()" title="Cancel" aria-label="Cancel"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button><div class="inline-error-slot" data-error-slot="edit-{{ entry.id }}" hidden></div></div></div></div><span class="text">{{ entry.text }}</span>{% if loop.last && (entry.log_type == "narration" || entry.log_type == "input") %}<div class="swipe-controls">{% if entry.has_retry || entry.swipe_count > 1 %}<button class="action-btn swipe-btn" {% if entry.prev_swipe_index.is_none() || is_busy %}disabled{% else %}hx-post="/message/{{ entry.id }}/swipe/{{ entry.prev_swipe_index.unwrap() }}" hx-swap="none" hx-on::after-request="onSwipeSwitched(event)"{% endif %} title="Previous swipe" aria-label="Previous swipe"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><span class="swipe-counter">{{ entry.active_swipe_index + 1 }} / {{ entry.swipe_count }}</span>{% if entry.next_swipe_index.is_some() %}<button class="action-btn swipe-btn" hx-post="/message/{{ entry.id }}/swipe/{{ entry.next_swipe_index.unwrap() }}" hx-swap="none" hx-on::after-request="onSwipeSwitched(event)" title="Next swipe" aria-label="Next swipe"{{ disabled(is_busy) }}><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>{% elif entry.has_retry %}<button class="action-btn swipe-btn" hx-post="/swipe/new" hx-vals='{"message": {{ entry.id }}}' hx-swap="none" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)" title="Retry" aria-label="Retry"{{ disabled(is_busy) }}><svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>{% else %}<button class="action-btn swipe-btn" disabled title="Next swipe" aria-label="Next swipe"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>{% endif %}{% endif %}<button type="button" class="action-btn rewrite-btn" onclick="openRewrite({{ entry.id }})" title="Rewrite" aria-label="Rewrite"{{ disabled(is_busy) }}><svg class="icon" aria-hidden="true"><use href="#i-wand-sparkles"/></svg><span class="rewrite-btn-label">Rewrite</span></button>{% if let Some(room_name) = current_room_name %}<button type="button" class="action-btn room-btn" id="room-btn-{{ entry.id }}" hx-get="/fragment/message/{{ entry.id }}/room" hx-target="#edit-dialog-body" hx-swap="innerHTML" title="Change Room" aria-label="Change Room: {{ room_name }}"{{ disabled(is_busy) }}><svg class="icon" aria-hidden="true"><use href="#i-map-pin"/></svg><span class="room-btn-label">{{ room_name }}</span></button>{% endif %}</div>{% endif %}</div>{% endfor %}{% if pending_input.is_some() %}{% let pending = pending_input.as_ref().unwrap() %}<div class="log-entry input" data-pending="input"><div class="message-header"><div class="message-info"><span class="timestamp">{{ pending.timestamp }}</span></div><div class="message-actions"><button class="action-btn edit-btn" title="Edit" aria-label="Edit" disabled><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button></div></div><span class="text">{{ pending.text }}</span></div>{% endif %}{% if writes_story_memory %}<div class="story-memory-line"><svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"/></svg> Writing the story memory…</div>{% endif %}"##,
     ext = "html"
 )]
 pub struct NarrationLogTemplate {
     pub game_id: u64,
     pub world_description: Option<SafeHtml>,
+    pub current_room_name: Option<String>,
     pub entries: Vec<StoryRowView>,
-    pub view_only: bool,
+    pub is_busy: bool,
     pub writes_story_memory: bool,
-    pub pending_row: Option<PendingRowView>,
+    pub pending_input: Option<PendingInputView>,
 }
 
 impl NarrationLogTemplate {
@@ -43,10 +44,11 @@ impl NarrationLogTemplate {
                 .world_description
                 .as_deref()
                 .map(|description| SafeHtml::new(markdown_to_html(description, ImagesShown::All))),
+            current_room_name: window.current_room_name.clone(),
             entries: views,
-            view_only: busy.is_some_and(Busy::story_is_view_only),
+            is_busy: busy.is_some(),
             writes_story_memory: busy.is_some_and(Busy::writes_story_memory),
-            pending_row: busy.and_then(Busy::pending_row).map(PendingRowView::of),
+            pending_input: busy.and_then(Busy::pending_row).map(PendingInputView::of),
         }
     }
 }
@@ -132,11 +134,18 @@ impl TextCheckPreviewTemplate {
 
 #[derive(Template)]
 #[template(
-    source = r##"<div class="llm-message-list" id="llm-message-list">
+    source = r##"<div class="llm-messages-toolbar">
+    <label class="llm-messages-filter-label" for="llm-messages-game-filter">Game</label>
+    <select id="llm-messages-game-filter" class="llm-messages-game-filter" name="llm_game" data-screen-filter>
+        {% for option in game_options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+    </select>
+</div>
+<div class="llm-message-list" id="llm-message-list">
 {% for msg in messages %}
 <div class="llm-message-card" id="llm-msg-{{ msg.id }}">
     <div class="llm-message-header">
         <span class="llm-message-agent">{{ msg.agent_name }}</span>
+        {% if let Some(call_kind) = msg.call_kind %}<span class="llm-message-kind">{{ call_kind }}</span>{% endif %}
         <span class="llm-message-model">{{ msg.backend_name }} / {{ msg.model_name }}</span>
         <span class="llm-message-time">{{ msg.timestamp }}</span>
         {% if msg.error_summary.is_some() %}<span class="llm-message-error">ERROR</span>{% endif %}
@@ -154,12 +163,19 @@ impl TextCheckPreviewTemplate {
     ext = "html"
 )]
 pub struct LlmMessagesTemplate {
+    pub game_options: Vec<SelectOptionView>,
     pub messages: Vec<LlmMessageRowView>,
 }
 
 impl LlmMessagesTemplate {
-    pub fn new(messages: &[LlmMessage]) -> Self {
+    pub fn new(
+        messages: &[LlmMessage],
+        games: &[(GameId, &str)],
+        active_game: Option<GameId>,
+        filter: LlmMessagesFilter,
+    ) -> Self {
         Self {
+            game_options: SelectOptionView::llm_message_games(games, active_game, filter),
             messages: messages.iter().map(LlmMessageRowView::from).collect(),
         }
     }
@@ -168,7 +184,7 @@ impl LlmMessagesTemplate {
 #[derive(Template)]
 #[template(
     source = r##"<div class="llm-message-record" data-dialog-form>
-    <h2 id="edit-dialog-title">{{ record.agent_name }} · {{ record.timestamp }}</h2>
+    <h2 id="edit-dialog-title">{{ record.agent_name }}{% if let Some(call_kind) = record.call_kind %} ({{ call_kind }}){% endif %} · {{ record.timestamp }}</h2>
     <p class="llm-message-record-model">{{ record.backend_name }} / {{ record.model_name }}</p>
     {% if record.error_message.is_some() %}
     <div class="llm-message-failure">

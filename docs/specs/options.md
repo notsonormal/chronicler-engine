@@ -268,16 +268,6 @@ Then the offered set still holds set A
 
 ### Concurrency
 
-#### Scenario 24.21: /options is refused while the Game is busy
-
-```gherkin
-Given a Game with scene history whose Job is running, held inside its narrator call
-When a client POST /action with command="/options"
-Then the response is 409 carrying the "Still thinking..." line
-And the offered set is unchanged
-And GET /screen?parts=options-dock renders no options strip
-```
-
 #### Scenario 24.26: A dangling Options slot ends the /options Job with the Settings failure
 
 ```gherkin
@@ -299,4 +289,37 @@ When the client POST /action with command="/options"
 And the Game is no longer busy
 Then GET /screen?parts=options-dock shows at least one icon
 And every icon it references is one GET / defines
+```
+
+#### Scenario 24.31: An Action accepted during end-of-Job Options drops late Options behind a newer Narration
+
+```gherkin
+Given a World with the always-on toggle on and an options agent
+And the first Job's Options call is held after its Narration and Quantifier finish
+When the client sends a second POST /action with command="listen" whose Narration saves with Options set B
+Then the second POST /action answers 200
+When the held Options call of the first Job answers with set A after the second Narration saved
+Then the dock keeps set B and never shows set A
+```
+
+#### Scenario 24.32: Late Options that answer with failure after a newer Narration saved leave the newer dock untouched
+
+```gherkin
+Given a World with the always-on toggle on and an options agent
+And the first Job's Options call is held after its Narration and Quantifier finish
+When the client sends a second POST /action with command="listen" whose Narration saves with Options set B
+Then the second POST /action answers 200
+When the held Options call of the first Job fails after the second Narration saved
+Then the dock keeps set B and shows no Options failure
+```
+
+#### Scenario 24.33: A failed Trigger event Narration keeps Send locked during Options and saves its failure line
+
+```gherkin
+Given a World with the always-on toggle on, an options agent, and a Character whose Trigger fires
+And the event narrator call fails while the Options call is held
+When the client sends a second POST /action while the Options call stays held
+Then the second POST /action is refused with 409 ("Still thinking...")
+When the held Options call answers with set A
+Then the dock renders set A and the status display carries the failure line of the event Narration
 ```

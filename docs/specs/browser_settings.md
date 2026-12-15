@@ -66,3 +66,24 @@ When the client presses Escape
 Then the edit dialog is closed
 And the Test control has keyboard focus
 ```
+
+#### Scenario 40.6: The Saved line clears as soon as the next save on that control starts
+
+```gherkin
+Given the dashboard is loaded on the Text Check sub-tab
+And #text-check-status shows the text "Saved" from a previous save
+When the client changes the Check Mode select while the next save request is held
+Then #text-check-status clears its "Saved" line while the request is in flight
+When the engine answers 200 and the screen shows the answer
+Then #text-check-status shows the text "Saved" again
+```
+
+#### Scenario 40.7: A degraded Settings role row shows the failed call time, backend, and model without story wording or a Clear control
+
+```gherkin
+Given the dashboard is loaded on the Connections sub-tab with a degraded Role
+Then that Role's row shows Degraded with the failed call timestamp, backend, and model
+And the row holds no story-effect wording such as no narration was written or keeping the Room
+And the row carries no Clear Degraded control
+And opening its Details control shows the raw error
+```

@@ -30,8 +30,8 @@ use crate::domain::model::agent::{
 use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
-    DraftOrder, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput, Place,
-    StoryPlan,
+    DraftOrder, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput,
+    PendingRow, Place, StoryPlan,
 };
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::message::SwipeAt;
@@ -39,7 +39,9 @@ use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::domain::model::rewrite::UsedDraft;
 use crate::domain::model::settings::AppSettings;
-use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
+use crate::domain::model::state::generation_status::{
+    GenerationFailure, GenerationFailureKind, Record, Step,
+};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
@@ -73,7 +75,6 @@ struct CallPlan {
     budget: TokenBudget,
 }
 
-/// What one narrator call of a step writes, with what the call reads besides the story.
 #[derive(Clone, Copy)]
 struct NarratorCall<'a> {
     writing: Writing<'a>,
@@ -111,10 +112,9 @@ impl EntriesLand {
     }
 }
 
-/// Where the text of a generation comes from.
 enum TextSource {
     /// The narrator writes it. The request's Input, if any, saves with its Narration.
-    Narrator { input: Option<String> },
+    Narrator { input: Option<PendingRow> },
     /// The player uses this Draft as the text.
     UsedDraft(UsedDraft),
 }
@@ -200,10 +200,10 @@ impl Job {
         span.record("step", tracing::field::debug(plan.first_step()));
     }
 
-    /// Every transaction that landed before a failed step stays. The write ahead runs
-    /// last, so a failure line shows at once and the plan reads the story the Job leaves.
+    /// Earlier step transactions remain committed if a later step fails; write-ahead runs
+    /// last so an earlier failure lands before any write-ahead calls.
     fn run(&self, plan: JobPlan) -> JobEnd {
-        match plan {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match plan {
             JobPlan::Story(plan) => self.run_story(plan),
             JobPlan::Draft(order) => {
                 let failure = self
@@ -211,6 +211,20 @@ impl Job {
                     .err()
                     .map(|error| error.of_generation(Kind::Draft));
                 self.end(failure)
+            }
+        })) {
+            Ok(end) => end,
+            Err(payload) => {
+                let message = Self::panic_message(&*payload);
+                tracing::error!(
+                    job = self.writer.job_id(),
+                    game = %self.writer.game(),
+                    "job panicked: {message}"
+                );
+                self.end(Some(JobFailure::Line(GenerationFailure::new(
+                    GenerationFailureKind::Other,
+                    message,
+                ))))
             }
         }
     }
@@ -238,10 +252,41 @@ impl Job {
             }
         }
         let entry_moved = matches!(failure, Some(JobFailure::EntryMoved));
+        let runs_options = options.follows(saved.narration, entry_moved);
+        let runs_write_ahead = failure.is_none() && saved.last.is_some();
+        if failure.is_none() && saved.narration && (runs_options || runs_write_ahead) {
+            if let Err(JobFailure::EntryMoved) = self.writer.release_send() {
+                failure = Some(JobFailure::EntryMoved);
+            }
+        }
+        if saved.last.is_some() {
+            if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.run_tail_steps(options, &saved, &mut failure);
+            })) {
+                let message = Self::panic_message(&*payload);
+                tracing::error!(
+                    job = self.writer.job_id(),
+                    game = %self.writer.game(),
+                    "post-narration job work panicked: {message}"
+                );
+            }
+        } else {
+            self.run_tail_steps(options, &saved, &mut failure);
+        }
+        self.end(failure)
+    }
+
+    fn run_tail_steps(
+        &self,
+        options: OptionsRun,
+        saved: &SavedTexts,
+        failure: &mut Option<JobFailure>,
+    ) {
+        let entry_moved = matches!(failure, Some(JobFailure::EntryMoved));
         if options.follows(saved.narration, entry_moved) {
             if let Err(error) = self.options_step(options) {
                 match failure {
-                    None => failure = Some(error),
+                    None => *failure = Some(error),
                     Some(_) => tracing::warn!(
                         "job {}: the Options run after a failed step ended: {error:?}",
                         self.writer.job_id()
@@ -249,10 +294,9 @@ impl Job {
                 }
             }
         }
-        if let (None, Some(at)) = (&failure, saved.last) {
-            failure = self.write_ahead(at).err();
+        if let (None, Some(at)) = (&*failure, saved.last) {
+            *failure = self.write_ahead(at).err();
         }
-        self.end(failure)
     }
 
     /// A used Draft is the text already, so its steps before the save run under the step of
@@ -270,14 +314,14 @@ impl Job {
         };
 
         if let TextSource::Narrator { input } = &source {
-            self.writer.start_generation(kind, input.as_deref())?;
+            self.writer.start_generation(kind, input.as_ref())?;
         }
         self.run_step(step.clone(), Some(kind), || self.room_check(order))?;
 
         let (saved, text) = match source {
             TextSource::Narrator { input } => {
                 let narrated = self.run_step(step.clone(), Some(kind), || {
-                    self.narrate(order, input.as_deref())
+                    self.narrate(order, input.as_ref())
                 })?;
                 let text = narrated.text.clone();
                 let saved = self.run_step(step, Some(kind), || self.save_text(order, narrated))?;
@@ -304,7 +348,6 @@ impl Job {
         })
     }
 
-    /// The Options run belongs to no generation, so it names no kind.
     #[instrument(
         skip(self, run),
         fields(game = %self.writer.game(), job = self.writer.job_id(), kind = ?kind, step = ?step)
@@ -328,12 +371,10 @@ impl Job {
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))
     }
 
-    /// Rule 7 keeps the story memory writer inside this step, and one reserved cut serves
-    /// both the writer and the narrator.
     fn narrate(
         &self,
         order: &GenerationOrder,
-        input: Option<&str>,
+        input: Option<&PendingRow>,
     ) -> Result<NarratedText, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
@@ -342,7 +383,7 @@ impl Job {
             self.preset_and_plan(&settings, &game.settings.presets, writing.preset_type())?;
         let load = self.load_narration(order, &game.settings)?;
         let pending = match input {
-            Some(text) => Some(PendingInput::new(text, &self.start_state(order)?)),
+            Some(row) => Some(PendingInput::new(row, &self.start_state(order)?)),
             None => None,
         };
         let pending_row = pending
@@ -351,7 +392,7 @@ impl Job {
         let history = load.history_with_input(pending_row.as_ref());
         let planned = NarrationValues {
             history: &history,
-            ..load.values(input)
+            ..load.values(input.map(|row| row.text.as_str()))
         };
         let narrator_call = NarratorCall {
             writing,
@@ -372,8 +413,6 @@ impl Job {
         })
     }
 
-    /// A Draft is a Retry of the Message whose text the Job saves only in the chat: no
-    /// Quantifier, no Options and no write ahead follow it.
     fn write_draft(&self, order: &DraftOrder) -> Result<(), JobFailure> {
         let step = Kind::Draft.step();
         self.run_step(step.clone(), Some(Kind::Draft), || {
@@ -387,10 +426,7 @@ impl Job {
         })
     }
 
-    /// The prompt is the one of a Retry, so the memory entries are those of the Messages
-    /// before the last one. The entries that the last Message's active Swipe holds over
-    /// those Messages join them. The writer's entries save at once in that Swipe, as no
-    /// Swipe follows the Draft.
+    /// Drafts create no new Swipe, so reuse and persist story memory entries directly on the rewritten Swipe.
     fn narrate_draft(&self, order: &DraftOrder) -> Result<String, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
@@ -427,8 +463,7 @@ impl Job {
         Ok(drafted.text)
     }
 
-    /// The cut is reserved once, before the story memory writer call, so the writer and
-    /// the narrator see one cut. The writer's entries join the ones the narrator shows.
+    /// Reserve the cut once before the memory writer runs so added entries do not shift the cut before narration.
     fn narrate_over_one_cut(
         &self,
         narrator_call: &NarratorCall,
@@ -584,6 +619,9 @@ impl Job {
 
     fn write_ahead_of_the_next_cut(&self, at: SwipeAt) -> Result<(), JobFailure> {
         let tail = self.tail()?;
+        if tail.current_at() != at {
+            return Ok(());
+        }
         let candidates = NextCall::candidates(&tail);
         let Some(first) = candidates.first() else {
             return Ok(());
@@ -618,7 +656,7 @@ impl Job {
             .iter()
             .map(|next| plan_the_cut(*next))
             .collect::<Result<Vec<_>, _>>()?;
-        // A tie goes to the first candidate.
+        // `min_by_key(Reverse)` breaks ties toward the first candidate.
         let Some(reserved) = plans
             .into_iter()
             .min_by_key(|plan| Reverse(plan.cut().kept_from()))
@@ -646,6 +684,7 @@ impl Job {
             settings: CallSettings {
                 max_tokens,
                 game: Some(self.writer.game()),
+                job: Some(self.writer.job_id()),
                 ..CallSettings::default()
             },
             budget: TokenBudget {
@@ -676,8 +715,7 @@ impl Job {
         self.writer.save_used_draft(order, draft, &start, &tail)
     }
 
-    /// The Quantifier must not see the new text, so its window ends at the Message
-    /// the text save made.
+    /// Exclude the newly saved Message from `story` (the Quantifier reads it via `HookInput::text`).
     fn analyse(
         &self,
         order: &GenerationOrder,
@@ -697,8 +735,6 @@ impl Job {
         Ok(self.agent_runner.after_narration(&hook_input, &settings))
     }
 
-    /// The rules start from the state of the text save. For an event, that state
-    /// already marks the one-shot Trigger fired.
     fn update_state(
         &self,
         order: &GenerationOrder,
@@ -724,6 +760,7 @@ impl Job {
             let settings = self.hook_settings(PresetType::Options)?;
             let bundle = self.world_bundle()?;
             let tail = self.tail()?;
+            let target_at = tail.current_at();
             let current = tail
                 .current_state()
                 .ok_or_else(|| GenerationFailure::missing(Record::CurrentState))?;
@@ -746,7 +783,7 @@ impl Job {
                     raw: error.to_string(),
                 },
             };
-            self.writer.save_options(outcome)
+            self.writer.save_options(target_at, outcome)
         })
     }
 
@@ -852,7 +889,11 @@ impl Job {
     }
 
     fn start_state(&self, order: &GenerationOrder) -> Result<SwipeState, JobFailure> {
-        self.swipe_state_of(order.start, Record::StartState)
+        let mut state = self.swipe_state_of(order.start, Record::StartState)?;
+        if let Some(chosen) = &order.chosen_room {
+            state.apply_chosen_room(chosen);
+        }
+        Ok(state)
     }
 
     fn swipe_state_of(&self, at: SwipeAt, record: Record) -> Result<SwipeState, JobFailure> {
@@ -862,7 +903,6 @@ impl Job {
         )
     }
 
-    /// The caller passes the presets of the Game row it read, so one step reads one row.
     fn preset_and_plan(
         &self,
         settings: &AppSettings,
@@ -890,8 +930,10 @@ impl Job {
                 .max_tokens
                 .unwrap_or_else(|| connection.default_max_tokens_for(preset_type)),
         );
+        let mut settings = CallSettings::of(&preset.parameters, max_tokens, self.writer.game());
+        settings.job = Some(self.writer.job_id());
         Ok(CallPlan {
-            settings: CallSettings::of(&preset.parameters, max_tokens, self.writer.game()),
+            settings,
             budget: TokenBudget {
                 max_context_tokens: connection.resolve_max_context_tokens(),
                 max_history_tokens: connection.resolve_max_history_tokens(),
@@ -917,5 +959,18 @@ impl Job {
             narrative_perspective: game.settings.narrative_perspective,
             narrative_tense: game.settings.narrative_tense,
         })
+    }
+
+    fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+        if let Some(msg) = payload.downcast_ref::<&str>() {
+            if !msg.trim().is_empty() {
+                return (*msg).to_string();
+            }
+        } else if let Some(msg) = payload.downcast_ref::<String>() {
+            if !msg.trim().is_empty() {
+                return msg.clone();
+            }
+        }
+        "job panicked".to_string()
     }
 }

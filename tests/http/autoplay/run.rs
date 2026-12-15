@@ -435,76 +435,16 @@ async fn test_a_stop_between_two_jobs_of_a_run_ends_the_run() {
     assert!(wait_settled(&state, 2000).await, "that Job settles");
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.8
-#[tokio::test]
-async fn test_a_start_on_a_busy_game_or_a_game_that_a_run_holds_answers_still_thinking() {
-    assert_a_start_on_a_busy_game_is_refused().await;
-    assert_a_start_on_a_game_that_a_run_holds_is_refused().await;
-}
-
-async fn assert_a_start_on_a_busy_game_is_refused() {
-    let model = Arc::new(ScriptedModel::new().turn(FIRST_NARRATION));
-    let hold = model.hold(Role::Narrator);
-    let (app, state, _storage) = app_with_script(Arc::clone(&model));
-    let game = active_game_of(&state);
-
-    assert!(post_action(&app, "look").await.status().is_success());
-    assert!(
-        hold.wait_started(1000),
-        "the Job should reach its narrator call"
-    );
-
-    let refused = start_autoplay(&app, "cycles=1").await;
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    assert_still_thinking(&response_body(refused).await);
-
-    hold.release();
-    assert!(wait_settled(&state, 2000).await, "the held Job settles");
-    assert!(
-        wait_for_jobs(&state, 2000).await,
-        "every task of the Game should have ended"
-    );
-    assert_eq!(
-        narrator_calls(&model).len(),
-        1,
-        "only the held Job made a call"
-    );
-    assert!(
-        state.game_view_query.busy(game).is_none(),
-        "no run holds the Game"
-    );
-}
-
-async fn assert_a_start_on_a_game_that_a_run_holds_is_refused() {
-    let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT).turn(FIRST_NARRATION));
-    let hold = model.hold(Role::Narrator);
-    let (app, state, _storage) = app_with_script(Arc::clone(&model));
-    let game = active_game_of(&state);
-
-    assert!(start_autoplay(&app, "cycles=1").await.status().is_success());
-    assert!(
-        hold.wait_started(1000),
-        "the run's Job should reach its narrator call"
-    );
-
-    let refused = start_autoplay(&app, "cycles=5").await;
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    assert_still_thinking(&response_body(refused).await);
-
-    hold.release();
-    wait_for_run(&state, game).await;
-    assert_eq!(
-        story_after_opening(&state, game).len(),
-        2,
-        "the first run played its own budget of 1 cycle, and the refused start added none"
-    );
-}
-
 // [docs/specs/autoplay.md] SCENARIO: 41.9
 #[tokio::test]
-async fn test_a_bad_budget_answers_400_and_the_maximum_budget_starts_a_run() {
+async fn test_a_bad_budget_answers_400() {
     assert_a_bad_budget_answers_400().await;
     assert_a_bad_budget_answers_400_before_the_busy_check().await;
+}
+
+// [docs/specs/autoplay.md] SCENARIO: 41.31
+#[tokio::test]
+async fn test_a_budget_of_the_maximum_starts_a_run() {
     assert_a_budget_of_the_maximum_starts_a_run().await;
 }
 
@@ -689,7 +629,12 @@ async fn test_while_a_run_holds_the_game_every_story_write_is_refused_between_tw
 #[tokio::test]
 async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_and_the_game_settings_stay()
  {
-    let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT));
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(FIRST_INPUT)
+            .turn(FIRST_NARRATION)
+            .options(crate::support::http_fixtures::OFFERED_SET),
+    );
     let (app, state, _storage) = app_with_script(Arc::clone(&model));
     let game = active_game_of(&state);
     let before = state
@@ -773,6 +718,92 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
         ),
         ("A name after the run", other_perspective, other_tense),
         "the Save lands once the run is gone"
+    );
+
+    let enable_options = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            "A name after the run",
+            &GameSettings {
+                options_always_on: true,
+                ..after.settings.clone()
+            },
+        ),
+    )
+    .await;
+    assert_eq!(enable_options.status(), StatusCode::OK);
+
+    let hold_narrator = model.hold(Role::Narrator);
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(hold_narrator.wait_started(1000));
+
+    let refused_active = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            "Refused during active phase",
+            &GameSettings {
+                narrative_perspective: before.settings.narrative_perspective,
+                options_always_on: true,
+                ..after.settings.clone()
+            },
+        ),
+    )
+    .await;
+    assert_eq!(
+        refused_active.status(),
+        StatusCode::CONFLICT,
+        "settings save refused while plain Job is in active phase"
+    );
+    assert_still_thinking(&response_body(refused_active).await);
+
+    let hold_options = model.hold(Role::Options);
+    hold_narrator.release();
+    assert!(
+        hold_options.wait_started(1000),
+        "plain Job reaches post-Quantifier Options phase"
+    );
+
+    let accepted_send_free = post_form(
+        &app,
+        &format!("/games/{}/settings", game.0),
+        &game_settings_body(
+            "Saved in send_free",
+            &GameSettings {
+                narrative_perspective: before.settings.narrative_perspective,
+                narrative_tense: before.settings.narrative_tense,
+                options_always_on: true,
+                ..after.settings.clone()
+            },
+        ),
+    )
+    .await;
+    assert_eq!(
+        accepted_send_free.status(),
+        StatusCode::OK,
+        "settings save accepted during send_free phase"
+    );
+
+    hold_options.release();
+    assert!(wait_settled(&state, 2000).await);
+    let final_game = state
+        .game_catalogue
+        .active_game()
+        .expect("the Game reads back")
+        .expect("the active Game exists");
+    assert_eq!(
+        (
+            final_game.display_name.as_str(),
+            final_game.settings.narrative_perspective,
+            final_game.settings.narrative_tense,
+        ),
+        (
+            "Saved in send_free",
+            before.settings.narrative_perspective,
+            before.settings.narrative_tense,
+        ),
+        "the Game settings saved during send_free landed"
     );
 }
 

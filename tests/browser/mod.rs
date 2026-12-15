@@ -10,6 +10,7 @@ mod games;
 mod options;
 mod prompt_presets;
 mod rewrite;
+mod room;
 mod runners;
 mod stub;
 mod support;

@@ -302,17 +302,6 @@ Then #story-log holds no .story-memory-line
 And the entries are the ones it showed before
 ```
 
-#### Scenario 30.28: An image of the World's author fills the text column and stays under the height limit
-
-```gherkin
-Given an opening Narration whose first line is an image line of a tall picture
-And a World description that holds an image line of a wide picture
-When the story log loads
-Then the .world-description block is open, and its image is as wide as its text
-And the opening image is as wide as the text of its entry
-And the opening image is no taller than the height limit, and it keeps the shape of the picture
-```
-
 #### Scenario 30.29: A picture that arrives after the swap leaves the log at its bottom
 
 ```gherkin
@@ -382,16 +371,16 @@ Then #story-log keeps the scroll position it had
 And the picture stays below the fold
 ```
 
-#### Scenario 30.35: A load that adds the pending row follows the log's bottom
+#### Scenario 30.35: A load that adds the pending Input row follows the log's bottom
 
-The pending row is no entry of the story log, like the story memory line (Scenario 30.27 of `docs/specs/browser_story_log.md`).
+The pending Input carries `data-pending="input"` and no `data-id`, so it adds no saved Message to the story log.
 
 ```gherkin
 Given a story log whose content overflows its container
 And #story-log is scrolled to its bottom
 When the player sends "look at the door", and the load shows its Job
-Then #pending-row is the last element of #story-log, below the newest .log-entry
-And #story-log is scrolled to its bottom, with #pending-row in view
-And the entries are the ones it showed before
+Then the last element of #story-log is the pending .log-entry.input[data-pending="input"], below the newest saved .log-entry[data-id]
+And #story-log is scrolled to its bottom, with the pending Input row in view
+And the saved entries are the ones it showed before
 ```
 

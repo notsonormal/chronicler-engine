@@ -19,7 +19,7 @@ fn migrated_from_version_43(conn: &Connection) {
 }
 
 #[test]
-fn test_migration_44_refreshes_the_built_in_quantifier_default_and_keeps_custom_parameters() {
+fn test_migration_45_refreshes_the_built_in_quantifier_default_and_keeps_custom_parameters() {
     let conn = Connection::open_in_memory().unwrap();
     migrated_from_version_43(&conn);
     insert_preset(&conn, "quantifier_default", "Old Name", "quantifier", true);
@@ -45,7 +45,7 @@ fn test_migration_44_refreshes_the_built_in_quantifier_default_and_keeps_custom_
 }
 
 #[test]
-fn test_migration_44_leaves_a_quantifier_preset_the_player_changed_alone() {
+fn test_migration_45_leaves_a_quantifier_preset_the_player_changed_alone() {
     let conn = Connection::open_in_memory().unwrap();
     migrated_from_version_43(&conn);
     insert_preset(
@@ -72,7 +72,7 @@ fn test_migration_44_leaves_a_quantifier_preset_the_player_changed_alone() {
 }
 
 #[test]
-fn test_migration_44_does_not_seed_a_database_without_the_quantifier_default() {
+fn test_migration_45_does_not_seed_a_database_without_the_quantifier_default() {
     let conn = Connection::open_in_memory().unwrap();
     migrated_from_version_43(&conn);
 

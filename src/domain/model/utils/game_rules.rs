@@ -57,12 +57,16 @@ pub fn apply(
     if !is_event {
         let destination = result.destination.as_deref().map(str::trim);
         if let Some(destination) = destination.filter(|destination| !destination.is_empty()) {
+            let room_before = state.movement.current_room_id.clone();
             attempt_movement(
                 &mut state,
                 destination,
                 result.new_room_description.as_deref(),
                 world.map,
             );
+            if state.movement.current_room_id != room_before {
+                state.movement.player_chosen_room = false;
+            }
         }
     }
     assert_state_consistency(&state, world.map, world.characters)?;
@@ -138,9 +142,8 @@ fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransi
     }
 }
 
-/// The results follow the Characters in the order of their id, then the Triggers of each
-/// Character in file order, so one state fires the same Trigger on every read of the World.
-/// Each result carries the Trigger's index on its Character's Trigger list.
+/// Iterates Characters by id and Triggers in file order so `fired_trigger` picks
+/// deterministically across `HashMap` reads.
 fn evaluate_triggers(
     state: &SwipeState,
     characters: &HashMap<String, CharacterCard>,

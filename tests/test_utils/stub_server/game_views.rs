@@ -28,12 +28,16 @@ pub(super) fn header_html(games: &StubGames) -> String {
 }
 
 pub(super) fn games_html(games: &StubGames, requested_page: u64) -> String {
-    let row = |id: u64, display_name: &str| GameRowView {
-        id,
-        display_name: display_name.to_string(),
-        world_name: STUB_WORLD_NAME.to_string(),
-        persona_name: STUB_PERSONA_NAME.to_string(),
-        run_held: games.run_held == Some(id),
+    let row = |id: u64, display_name: &str| {
+        let run_held = games.run_held == Some(id);
+        GameRowView {
+            id,
+            display_name: display_name.to_string(),
+            world_name: STUB_WORLD_NAME.to_string(),
+            persona_name: STUB_PERSONA_NAME.to_string(),
+            run_held,
+            settings_held: run_held,
+        }
     };
     let total = games.saved.len() as u64;
     let page = SavedGamesPage::clamp_page(requested_page, total);
@@ -102,10 +106,6 @@ fn new_game_personas() -> Vec<PersonaChoiceView> {
     ]
 }
 
-/// The presets that the Game settings form lists. Beside the defaults of each Narrator
-/// Mode, each select has presets that allow both Narrator Modes, and the System,
-/// Quantifier and Impersonate selects have one preset that only one Narrator Mode allows.
-/// Interactive Fiction has its own System, Quantifier, Impersonate and Options presets.
 fn game_settings_libraries() -> PresetLibraries {
     use NarratorMode::{InteractiveFiction, Novel};
     let preset =

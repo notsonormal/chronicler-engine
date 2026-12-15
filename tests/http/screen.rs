@@ -8,15 +8,20 @@ use tower::util::ServiceExt;
 
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
-use chronicler_engine::test_support::{active_game_of, ScriptedModel, TestAppBuilder};
+use chronicler_engine::test_support::{
+    active_game_of, empty_sqlite_storage, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+    TestWorld,
+};
 
-use crate::answer_words::error_lines_of;
+use crate::answer_words::{error_lines_of, words_of};
 use crate::support::app_wiring::{app_with_model, two_game_app};
 use crate::support::http_assertions::assert_still_thinking;
-use crate::support::http_fixtures::{rename_body, story_of};
+use crate::support::http_fixtures::{game_settings_body, rename_body, story_of};
 use crate::support::http_requests::{
-    get_with_headers, post_action, post_form, post_form_with_headers, response_body, wait_settled,
+    post_action, post_form, post_form_with_headers, response_body, wait_for_jobs, wait_settled,
+    get_with_headers,
 };
+use crate::support::router_routes::router_routes_of_method;
 
 pub(crate) const GAME_HEADER: &str = "x-chronicler-game";
 const REVISION_HEADER: &str = "x-revision";
@@ -62,21 +67,6 @@ fn revision_header_of(response: &axum::response::Response<Body>, label: &str) ->
     stamp
 }
 
-fn post_routes_of_router() -> BTreeSet<String> {
-    let source = include_str!("../../src/adapters/driving/http/builders/router.rs");
-    source
-        .split(".route(")
-        .skip(1)
-        .filter_map(|call| {
-            let mut parts = call.splitn(3, '"');
-            parts.next()?;
-            let path = parts.next()?;
-            let rest = parts.next()?.trim_start_matches(',').trim_start();
-            rest.starts_with("post(").then(|| path.to_string())
-        })
-        .collect()
-}
-
 fn game_bound_routes_of_router() -> BTreeSet<&'static str> {
     let source = include_str!("../../src/adapters/driving/http/builders/router.rs");
     let start = source
@@ -109,6 +99,11 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             "/message/:id/swipe/:index",
             format!("/message/{message}/swipe/0"),
             String::new(),
+        ),
+        (
+            "/message/:id/room",
+            format!("/message/{message}/room"),
+            "room_id=room_1".into(),
         ),
         (
             "/history/:id",
@@ -279,7 +274,7 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
     hold.release();
     assert!(wait_settled(&busy_state, 2000).await, "the held Job ends");
 
-    let every_post_route = post_routes_of_router();
+    let every_post_route = router_routes_of_method("post(");
     assert!(
         every_post_route.len() > 30,
         "the router scan finds the POST routes: {every_post_route:?}"
@@ -334,44 +329,317 @@ async fn test_the_revision_stamp_of_an_answer_is_the_stamp_after_its_write() {
     );
 }
 
+const JOB_BUSY_ROUTES: [&str; 13] = [
+    "/action",
+    "/action/check",
+    "/autoplay",
+    "/swipe/new",
+    "/retrigger",
+    "/history/:id",
+    "/history/delete",
+    "/message/:id/swipe/:index",
+    "/message/:id/room",
+    "/rewrite",
+    "/rewrite/new-draft",
+    "/rewrite/show",
+    "/rewrite/use",
+];
+
+const SEND_LOCKED_SETTINGS_ROUTES: [&str; 1] = ["/games/:id/settings"];
+
+const NON_BUSY_POST_ROUTES: [&str; 22] = [
+    "/reset",
+    "/status/reset-busy",
+    "/games",
+    "/games/:id/switch",
+    "/games/:id/delete",
+    "/worlds",
+    "/worlds/:key",
+    "/worlds/:key/posture",
+    "/worlds/:key/delete",
+    "/connections/add",
+    "/connections/test",
+    "/connections/:id/test",
+    "/connections/:id/edit",
+    "/connections/:id/delete",
+    "/connections/set-narrator",
+    "/connections/set-quantifier",
+    "/settings/text-check",
+    "/prompt-presets",
+    "/prompt-presets/:id",
+    "/prompt-presets/:id/delete",
+    "/prompt-presets/:id/duplicate",
+    "/prompt-presets/:id/activate",
+];
+
+pub(crate) fn assert_busy_routes_match_router() {
+    let mut classified = BTreeSet::new();
+    for route in JOB_BUSY_ROUTES
+        .into_iter()
+        .chain(SEND_LOCKED_SETTINGS_ROUTES)
+        .chain(NON_BUSY_POST_ROUTES)
+    {
+        assert!(
+            classified.insert(route.to_string()),
+            "POST {route} appears more than once in the busy classification table"
+        );
+    }
+    assert_eq!(
+        classified,
+        router_routes_of_method("post("),
+        "every POST route in the router must be classified as Job-busy, Send-locked settings, or non-busy"
+    );
+}
+
+pub(crate) fn job_busy_rows(opening: u64, missing: u64) -> Vec<(&'static str, String, String)> {
+    let opening_named = format!("message={opening}");
+    let missing_named = format!("message={missing}");
+    let rows = vec![
+        (
+            "/action",
+            "/action".to_string(),
+            "command=/options".to_string(),
+        ),
+        (
+            "/action/check",
+            "/action/check".to_string(),
+            "command=/options".to_string(),
+        ),
+        ("/autoplay", "/autoplay".to_string(), "cycles=1".to_string()),
+        (
+            "/swipe/new",
+            "/swipe/new".to_string(),
+            missing_named.clone(),
+        ),
+        (
+            "/retrigger",
+            "/retrigger".to_string(),
+            opening_named.clone(),
+        ),
+        (
+            "/history/:id",
+            format!("/history/{missing}"),
+            "text=Edited".to_string(),
+        ),
+        (
+            "/history/delete",
+            "/history/delete".to_string(),
+            missing_named,
+        ),
+        (
+            "/message/:id/swipe/:index",
+            format!("/message/{opening}/swipe/2"),
+            String::new(),
+        ),
+        (
+            "/message/:id/room",
+            format!("/message/{opening}/room"),
+            "room_id=no_such_room".to_string(),
+        ),
+        (
+            "/rewrite",
+            "/rewrite".to_string(),
+            format!("{opening_named}&request="),
+        ),
+        (
+            "/rewrite/new-draft",
+            "/rewrite/new-draft".to_string(),
+            opening_named.clone(),
+        ),
+        (
+            "/rewrite/show",
+            "/rewrite/show".to_string(),
+            format!("{opening_named}&draft=1"),
+        ),
+        (
+            "/rewrite/use",
+            "/rewrite/use".to_string(),
+            format!("{opening_named}&draft=1"),
+        ),
+    ];
+    let table_routes: BTreeSet<&str> = rows.iter().map(|(route, _, _)| *route).collect();
+    assert_eq!(
+        table_routes,
+        JOB_BUSY_ROUTES.into_iter().collect::<BTreeSet<_>>(),
+        "job_busy_rows covers every Job-refused write route"
+    );
+    rows
+}
+
+pub(crate) async fn run_under_paused_autoplay<F, Fut>(check: F)
+where
+    F: FnOnce(axum::Router, Vec<(&'static str, String, String)>) -> Fut,
+    Fut: std::future::Future<Output = ()>,
+{
+    let (run_app, run_state, _storage, _second) = two_game_app();
+    let game = active_game_of(&run_state);
+    let pause = run_state.job_deps.pause.hold(game);
+    assert!(
+        post_form(&run_app, "/autoplay", "cycles=2")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        pause.wait_paused(5000),
+        "the run pauses before its first Job"
+    );
+    let game_before = run_state
+        .game_catalogue
+        .active_game()
+        .expect("the Game reads back")
+        .expect("the active Game exists");
+    let rows = vec![
+        ("/autoplay", "/autoplay".to_string(), "cycles=1".to_string()),
+        (
+            "/games/:id/settings",
+            format!("/games/{}/settings", game.0),
+            game_settings_body("Renamed", &game_before.settings),
+        ),
+    ];
+    let expected_extra: BTreeSet<&str> = SEND_LOCKED_SETTINGS_ROUTES.into_iter().collect();
+    let actual_extra: BTreeSet<&str> = rows
+        .iter()
+        .map(|(route, _, _)| *route)
+        .filter(|route| *route != "/autoplay")
+        .collect();
+    assert_eq!(actual_extra, expected_extra);
+
+    check(run_app.clone(), rows).await;
+    post_form(&run_app, "/status/reset-busy", "").await;
+    pause.release();
+    assert!(wait_for_jobs(&run_state, 5000).await, "the run ends");
+}
+
+fn minimal_world_data() -> chronicler_engine::test_support::TestData {
+    TestDataBuilder::default_test()
+        .world(TestWorld::minimal())
+        .map(TestMap::single_room("start"))
+        .build()
+}
+
 // [docs/specs/screen.md] SCENARIO: 45.3
 #[tokio::test]
 async fn test_a_busy_refusal_answers_409_with_the_wait_line_and_writes_nothing() {
+    assert_busy_routes_match_router();
+
+    let (idle_app, idle_state) = TestAppBuilder::default_test()
+        .data(minimal_world_data())
+        .model(Arc::new(ScriptedModel::new()))
+        .build_with_state();
+    let idle_opening = story_of(&idle_state)[0].id;
+    let idle_missing = idle_opening + 999;
+    for (route, uri, body) in job_busy_rows(idle_opening, idle_missing) {
+        if route == "/autoplay" {
+            continue;
+        }
+        let response = post_form(&idle_app, &uri, &body).await;
+        assert!(
+            !response.status().is_success(),
+            "idle POST {route} must fail a later check with this body"
+        );
+        let text = response_body(response).await;
+        assert!(
+            !text.contains("Still thinking..."),
+            "idle POST {route} must fail a non-busy check, got: {text}"
+        );
+    }
+
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
     let hold = model.hold(Role::Narrator);
-    let (app, state) = app_with_model(Arc::clone(&model));
+    let (app, state) = TestAppBuilder::default_test()
+        .data(minimal_world_data())
+        .model(Arc::clone(&model))
+        .build_with_state();
+    let opening = story_of(&state)[0].id;
+    let missing = opening + 999;
+
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(hold.wait_started(1000), "the Job reaches its narrator call");
     let before = stamp_of_changes(&app).await;
+    let story_before = story_of(&state);
 
-    let refused = post_action(&app, "listen").await;
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    assert_eq!(revision_header_of(&refused, "the busy refusal"), before);
-    let body = response_body(refused).await;
-    assert_still_thinking(&body);
-    assert_eq!(
-        error_lines_of("the busy refusal", &body),
-        [
-            "The Game is busy, so the Action was not sent.",
-            "Still thinking..."
-        ],
-        "the first line says what was not done, the second is the engine's line"
-    );
-    assert!(
-        !body.contains("<span"),
-        "the refusal carries no status markup: {body}"
-    );
-    assert_eq!(
-        stamp_of_changes(&app).await,
-        before,
-        "the refusal wrote nothing"
-    );
+    for (route, uri, body) in job_busy_rows(opening, missing) {
+        let refused = post_form(&app, &uri, &body).await;
+        assert_eq!(refused.status(), StatusCode::CONFLICT, "busy {route}");
+        assert_eq!(
+            revision_header_of(&refused, route),
+            before,
+            "busy {route}: X-Revision stays at the current stamp"
+        );
+        let text = response_body(refused).await;
+        assert_still_thinking(&text);
+        assert_eq!(
+            error_lines_of(route, &text),
+            [
+                format!("The Game is busy, so {}.", words_of(route)),
+                "Still thinking...".to_string()
+            ],
+            "busy {route}: the first line says what was not done, the second is the engine's line"
+        );
+        assert!(
+            !text.contains("<span"),
+            "busy {route}: the refusal carries no status markup: {text}"
+        );
+        assert_eq!(
+            stamp_of_changes(&app).await,
+            before,
+            "busy {route}: the refusal wrote nothing"
+        );
+        assert_eq!(
+            story_of(&state),
+            story_before,
+            "busy {route}: the story stayed untouched"
+        );
+    }
 
     hold.release();
     assert!(wait_settled(&state, 2000).await, "the held Job ends");
+    assert_eq!(
+        story_of(&state).len(),
+        story_before.len() + 2,
+        "only the held Job's Input and Narration landed"
+    );
+    assert!(
+        model.calls().iter().all(|call| call.role != Role::Options),
+        "no refused /options generated a call"
+    );
+
+    run_under_paused_autoplay(|run_app, rows| async move {
+        let run_before = stamp_of_changes(&run_app).await;
+        for (route, uri, body) in rows {
+            let refused = post_form(&run_app, &uri, &body).await;
+            assert_eq!(
+                refused.status(),
+                StatusCode::CONFLICT,
+                "autoplay busy {route}"
+            );
+            assert_eq!(
+                revision_header_of(&refused, route),
+                run_before,
+                "autoplay busy {route}: X-Revision"
+            );
+            let text = response_body(refused).await;
+            assert_still_thinking(&text);
+            assert_eq!(
+                error_lines_of(route, &text),
+                [
+                    format!("The Game is busy, so {}.", words_of(route)),
+                    "Still thinking...".to_string()
+                ],
+                "autoplay busy {route}"
+            );
+            assert!(!text.contains("<span"), "autoplay busy {route}: no markup");
+            assert_eq!(
+                stamp_of_changes(&run_app).await,
+                run_before,
+                "autoplay busy {route}: wrote nothing"
+            );
+        }
+    })
+    .await;
 }
 
-/// The Game-bound `GET` routes: a read of the active Game that the Game layer also checks.
 pub(crate) const GAME_BOUND_READS: [&str; 1] = ["/debug/is_busy"];
 
 pub(crate) fn game_bound_rows(message: u64) -> Vec<(&'static str, String, String)> {
@@ -389,6 +657,11 @@ pub(crate) fn game_bound_rows(message: u64) -> Vec<(&'static str, String, String
             "/message/:id/swipe/:index",
             &format!("/message/{message}/swipe/0"),
             "",
+        ),
+        row(
+            "/message/:id/room",
+            &format!("/message/{message}/room"),
+            "room_id=room_1",
         ),
         row(
             "/history/:id",
@@ -418,7 +691,7 @@ async fn test_a_stale_game_header_is_refused_on_each_game_bound_route() {
     let stale = second.to_string();
 
     let rows = game_bound_rows(message);
-    assert_eq!(rows.len(), 14, "the router has 14 Game-bound POST routes");
+    assert_eq!(rows.len(), 15, "the router has 15 Game-bound POST routes");
     let post_rows = rows
         .iter()
         .map(|(route, _, _)| *route)
@@ -576,4 +849,51 @@ async fn test_a_header_that_names_no_game_is_refused_and_a_read_ignores_the_head
         StatusCode::CONFLICT,
         "a header names a Game and no Game is active"
     );
+}
+
+// [docs/specs/screen.md] SCENARIO: 45.29
+#[tokio::test]
+async fn test_every_game_bound_route_answers_400_with_no_active_game() {
+    let app = TestAppBuilder::default_test()
+        .storage(Arc::new(empty_sqlite_storage()))
+        .skip_seeding(true)
+        .build();
+
+    let rows = game_bound_rows(1);
+    assert_eq!(
+        rows.iter()
+            .map(|(route, _, _)| *route)
+            .chain(GAME_BOUND_READS)
+            .collect::<BTreeSet<_>>(),
+        game_bound_routes_of_router(),
+        "every Game-bound route is tested with no active Game"
+    );
+
+    for (route, uri, body) in rows {
+        let response = post_form(&app, &uri, &body).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "POST {route} with no active Game"
+        );
+        revision_header_of(&response, route);
+        let text = response_body(response).await;
+        assert!(
+            text.contains("No active game"),
+            "POST {route}: the refusal names the missing Game, got: {text}"
+        );
+    }
+    for route in GAME_BOUND_READS {
+        let response = get_with_headers(&app, route, &[]).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "GET {route} with no active Game"
+        );
+        let text = response_body(response).await;
+        assert!(
+            text.contains("No active game"),
+            "GET {route}: the refusal names the missing Game, got: {text}"
+        );
+    }
 }

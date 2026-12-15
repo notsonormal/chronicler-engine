@@ -10,15 +10,19 @@ use crate::adapters::driving::http::settings::handlers::render_settings_panel;
 use crate::adapters::driving::http::worlds::handlers::render_worlds_panel;
 use crate::adapters::driving::http::AppState;
 use crate::application::errors::ApplicationError;
-use crate::application::generation::gate::BusySnapshot;
+use crate::application::generation::gate::{BusySnapshot, Status};
 use crate::domain::model::game::{Game, GameId};
+use crate::domain::model::llm_message::LlmMessagesFilter;
+use crate::domain::model::state::generation_status::GenerationFailure;
 
 pub struct ScreenView {
     pub game: Option<GameId>,
     pub active_game: Option<Result<Option<Game>, ApplicationError>>,
     pub busy: BusySnapshot,
+    pub status: Result<Status, GenerationFailure>,
     pub games_page: u64,
     pub rewrite_message: Option<u64>,
+    pub llm_messages_filter: Option<LlmMessagesFilter>,
 }
 
 pub type PartRenderer = fn(&AppState, &ScreenView) -> Result<String, String>;
@@ -97,7 +101,7 @@ fn render_options_dock_part(state: &AppState, view: &ScreenView) -> Result<Strin
         || Ok(String::new()),
         |game_id| {
             state
-                .render_options_dock(game_id, view.busy.is_busy(Some(game_id)))
+                .render_options_dock(game_id, view.busy.is_send_locked(Some(game_id)))
                 .map_err(|e| e.to_string())
         },
     )
@@ -112,10 +116,7 @@ fn render_autoplay_controls_part(_state: &AppState, view: &ScreenView) -> Result
 }
 
 fn render_status_display_part(_state: &AppState, view: &ScreenView) -> Result<String, String> {
-    Ok(render_status_display(
-        view.active_game.as_ref(),
-        view.busy.of(view.game),
-    ))
+    Ok(render_status_display(&view.status))
 }
 
 fn render_settings_part(state: &AppState, _view: &ScreenView) -> Result<String, String> {
@@ -140,6 +141,8 @@ fn render_games_part(state: &AppState, view: &ScreenView) -> Result<String, Stri
     )
 }
 
-fn render_llm_messages_part(state: &AppState, _view: &ScreenView) -> Result<String, String> {
-    state.render_llm_messages().map_err(|e| e.to_string())
+fn render_llm_messages_part(state: &AppState, view: &ScreenView) -> Result<String, String> {
+    state
+        .render_llm_messages(view.game, view.llm_messages_filter)
+        .map_err(|e| e.to_string())
 }

@@ -2,6 +2,7 @@
 
 use crate::domain::model::message::{Maker, Message, SwipeAt};
 use crate::domain::model::state::message_types::{MessageKind, MessageType};
+use crate::domain::model::state::movement::ChosenRoom;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::EventRecord;
 
@@ -54,7 +55,19 @@ impl Tail {
             .unwrap_or(0)
     }
 
-    /// The event record a Retrigger repeats (R-65).
+    pub fn chosen_room(&self) -> Option<ChosenRoom> {
+        let state = self.current_state()?;
+        if !state.movement.player_chosen_room {
+            return None;
+        }
+        let room_id = state.movement.current_room_id.clone();
+        let added_room = state.movement.added_rooms.get(&room_id).cloned();
+        Some(ChosenRoom {
+            room_id,
+            added_room,
+        })
+    }
+
     pub fn retrigger_record(&self) -> Option<&EventRecord> {
         let kind_allows = matches!(
             self.last.kind,
@@ -74,7 +87,6 @@ impl Tail {
         self.last.message_type == MessageType::Input
     }
 
-    /// The story keeps its last Message.
     pub fn can_delete(&self) -> bool {
         self.count > 1
     }

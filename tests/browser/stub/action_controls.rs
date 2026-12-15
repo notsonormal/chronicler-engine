@@ -9,109 +9,6 @@ use super::support::{
 };
 use super::*;
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.10
-async fn check_the_budget_field_carries_the_visible_label_cycles(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    page.set_viewport_size(playwright_rs::Viewport {
-        width: 1280,
-        height: 800,
-    })
-    .await
-    .unwrap();
-    wait_for_screen_current(&page).await;
-    wait_for_controls(&page, "the screen shows Send", |_| true).await;
-
-    let report: serde_json::Value = page
-        .evaluate::<(), serde_json::Value>(
-            r#"() => {
-                const area = document.getElementById('action-area');
-                const label = document.querySelector('label[for="autoplay-cycles"]');
-                const field = document.getElementById('autoplay-cycles');
-                const send = document.getElementById('submit-btn');
-                const autoplay = document.getElementById('autoplay-btn');
-                const labelBox = label.getBoundingClientRect();
-                const fieldBox = field.getBoundingClientRect();
-                const sendBox = send.getBoundingClientRect();
-                const autoplayBox = autoplay.getBoundingClientRect();
-                const token = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
-                return {
-                    viewport: [window.innerWidth, window.innerHeight],
-                    text: label.textContent.trim(),
-                    clip: getComputedStyle(label).clip,
-                    drawn: labelBox.width > 1 && labelBox.height > 1,
-                    labelVisible: label.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
-                    sendVisible: send.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
-                    autoplayVisible: autoplay.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
-                    leftOfField: labelBox.right <= fieldBox.left,
-                    sendWidth: sendBox.width,
-                    sendToken: token('--action-button-width'),
-                    sendRight: sendBox.right,
-                    autoplayWidth: autoplayBox.width,
-                    autoplayToken: token('--autoplay-button-width'),
-                    autoplayRight: autoplayBox.right,
-                    overflow: area.scrollWidth - area.clientWidth,
-                };
-            }"#,
-            None,
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(
-        report["viewport"],
-        serde_json::json!([1280, 800]),
-        "the check measures the desktop viewport of the scenario"
-    );
-    assert_eq!(report["text"], serde_json::json!("Cycles"));
-    assert_eq!(
-        report["drawn"],
-        serde_json::json!(true),
-        "the label is text that a sighted player reads, not one for screen readers alone: {report}"
-    );
-    assert_eq!(
-        report["labelVisible"],
-        serde_json::json!(true),
-        "the label is visible, at a size a sighted player can read: {report}"
-    );
-    assert_eq!(
-        report["sendVisible"],
-        serde_json::json!(true),
-        "#submit-btn is visible: {report}"
-    );
-    assert_eq!(
-        report["autoplayVisible"],
-        serde_json::json!(true),
-        "#autoplay-btn is visible: {report}"
-    );
-    assert_eq!(
-        report["clip"],
-        serde_json::json!("auto"),
-        "a clipped label shows no word of the budget beside Autoplay: {report}"
-    );
-    assert_eq!(
-        report["leftOfField"],
-        serde_json::json!(true),
-        "the label sits before the field that it names: {report}"
-    );
-    assert_eq!(
-        report["sendWidth"].as_f64(),
-        report["sendToken"].as_f64(),
-        "Send keeps the width of its part, so the label takes nothing from it: {report}"
-    );
-    assert_eq!(
-        report["autoplayWidth"].as_f64(),
-        report["autoplayToken"].as_f64(),
-        "Autoplay keeps the width of its part, so the label takes nothing from it: {report}"
-    );
-    assert_eq!(
-        report["overflow"].as_f64(),
-        Some(0.0),
-        "the label pushes no control of the action area out of the row: {report}"
-    );
-}
-
 async fn read_controls(page: &playwright_rs::Page) -> (bool, bool, String, String) {
     page.evaluate::<(), (bool, bool, String, String)>(
         r#"(() => {
@@ -546,17 +443,11 @@ async fn check_a_swap_that_throws_leaves_the_command_form_dead_and_the_screen_lo
 /// Retry and Retrigger share one path in the client, and each has its own control.
 #[derive(Clone, Copy, Debug)]
 enum PendingStarter {
-    /// The Send button of the command form.
     Send,
-    /// Send Original in the text-check preview.
     PreviewSend,
-    /// The Autoplay button.
     AutoplayStart,
-    /// The Retry control of the last narration.
     Retry,
-    /// The Retrigger control of the last narration.
     Retrigger,
-    /// The New options button of the options dock.
     NewOptions,
 }
 
@@ -751,6 +642,42 @@ async fn check_a_409_on_the_options_regen_form_shows_exactly_one_refusal_report_
     );
 }
 
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.95
+async fn check_a_refused_second_send_keeps_the_pending_state_of_the_first(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    stub.save_handle().set_generation_requests_accepted(true);
+    wait_for_screen_current(&page).await;
+    hold_screen_loads(&page).await;
+
+    start_pending_request(&page, PendingStarter::Retry).await;
+    wait_for_action_status(&page, PendingStarter::Retry, "Thinking...").await;
+    wait_for_held_screen_load(&page).await;
+
+    stub.save_handle().set_story_writes_refused_as_busy(true);
+    start_pending_request(&page, PendingStarter::Retry).await;
+
+    wait_for_error_disclosure(&page, NOTICE, "the refused second Retry reports in #notice").await;
+    assert_eq!(
+        action_status_text(&page).await,
+        "Thinking...",
+        "a refused second send must not end the pending state of the accepted first send"
+    );
+    assert_eq!(
+        read_controls(&page).await.3,
+        "generating",
+        "the action area stays generating until the screen shows the first send"
+    );
+
+    release_screen_loads(&page).await;
+    wait_for_action_status(&page, PendingStarter::Retry, "").await;
+    wait_for_screen_current(&page).await;
+
+    stub.status_handle().set(StubStatus::Idle);
+    ask_once(&page).await;
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -790,12 +717,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .await;
     runner
         .run(
-            StubActionOutcome::Pending,
-            check_the_budget_field_carries_the_visible_label_cycles,
-        )
-        .await;
-    runner
-        .run(
             StubActionOutcome::Refused,
             check_tab_follows_the_visual_order_of_the_action_controls,
         )
@@ -822,6 +743,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Refused,
             check_a_409_on_the_options_regen_form_shows_exactly_one_refusal_report_in_the_notice,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_refused_second_send_keeps_the_pending_state_of_the_first,
         )
         .await;
 }

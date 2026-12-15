@@ -39,7 +39,7 @@ struct Shape {
 const LONG: Shape = Shape {
     window: 8192,
     history: None,
-    padding: 2_000,
+    padding: 450,
 };
 /// A history space of 6,000 tokens in a wide window: the cut of this story drops between
 /// 4,000 and 6,000 tokens of Messages, so it makes two writer calls of at most 4,000 tokens,
@@ -123,7 +123,6 @@ impl StoryApp {
         }
     }
 
-    /// The new Messages number on from the story, so each Message keeps a text of its own.
     fn pad(&self) {
         let from = story_of(&self.state).len();
         pad_story(&self.storage, self.game, from, NEXT_CUT_PADDING);
@@ -170,7 +169,6 @@ impl StoryApp {
     }
 }
 
-/// A story of 2,000 Messages takes a large part of a second to read, so a test reads it once.
 struct StoryRead {
     messages: Vec<Message>,
 }
@@ -195,7 +193,6 @@ impl StoryRead {
             .collect()
     }
 
-    /// The engine's own count, as `HistoryCut` takes it from the text of the Message.
     fn cut_tokens(&self, id: u64) -> usize {
         estimate_tokens(self.message(id).text()) + MESSAGE_OVERHEAD_TOKENS
     }

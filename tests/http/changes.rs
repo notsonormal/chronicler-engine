@@ -172,45 +172,44 @@ async fn test_a_read_leaves_the_revision() {
 #[tokio::test]
 async fn test_a_committed_save_raises_the_revision() {
     let map = TestMap::single_room("start");
+    let (app, state, storage, second) = two_game_app();
+    storage
+        .seed_world(&probe_world(), &map)
+        .expect("seed the probe World");
+    let initial = active_game_of(&state);
+    let stored = storage
+        .require_game(initial.0)
+        .expect("the Game reads back");
+    let create_body = create_game_body(
+        &stored.world_key,
+        &stored.persona_key,
+        "",
+        &world_game_settings(&state, &stored.world_key),
+    );
+    let world_update_body = world_form_body(&probe_world(), &map);
+
     for row in [
         "create",
+        "story edit",
+        "reset",
         "settings",
         "switch",
         "delete",
-        "reset",
         "connection",
         "text check",
         "preset create",
         "preset activate",
         "world update",
         "world delete",
-        "story edit",
     ] {
-        let (app, state, storage, second) = two_game_app();
-        storage
-            .seed_world(&probe_world(), &map)
-            .expect("seed the probe World");
-        let active = active_game_of(&state);
         let (uri, body) = match row {
-            "create" => {
-                let stored = storage.require_game(active.0).expect("the Game reads back");
-                (
-                    "/games".to_string(),
-                    create_game_body(
-                        &stored.world_key,
-                        &stored.persona_key,
-                        "",
-                        &world_game_settings(&state, &stored.world_key),
-                    ),
-                )
-            }
+            "create" => ("/games".to_string(), create_body.clone()),
             "settings" => (
                 format!("/games/{second}/settings"),
                 rename_body(&state, second, "Renamed"),
             ),
             "switch" => (format!("/games/{second}/switch"), String::new()),
-            "delete" => (format!("/games/{second}/delete"), String::new()),
-            "reset" => ("/reset".to_string(), String::new()),
+            "delete" => (format!("/games/{initial}/delete"), String::new()),
             "connection" => (
                 "/connections/add".to_string(),
                 connection_form("Alpha", "alpha-model"),
@@ -227,19 +226,18 @@ async fn test_a_committed_save_raises_the_revision() {
                 "/prompt-presets/system_default/activate".to_string(),
                 String::new(),
             ),
-            "world update" => (
-                "/worlds/probe_world".to_string(),
-                world_form_body(&probe_world(), &map),
-            ),
+            "world update" => ("/worlds/probe_world".to_string(), world_update_body.clone()),
             "world delete" => ("/worlds/probe_world/delete".to_string(), String::new()),
-            _ => {
-                append_narrations(&storage, active, 1, |_| "A second Narration.".to_string());
+            "story edit" => {
+                let current = active_game_of(&state);
+                append_narrations(&storage, current, 1, |_| "A second Narration.".to_string());
                 let last = story_of(&state).pop().expect("the story holds a Message");
                 (
                     format!("/history/{}", last.id),
                     "text=An+edited+text".to_string(),
                 )
             }
+            _ => ("/reset".to_string(), String::new()),
         };
 
         let before = revision_of(&app).await;
@@ -261,6 +259,18 @@ enum FailingWrite {
 // [docs/specs/changes.md] SCENARIO: 43.5
 #[tokio::test]
 async fn test_a_save_that_fails_leaves_the_revision() {
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let storage = Arc::new(storage);
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    let active = active_game_of(&state).0;
+    let created_world = WorldCard {
+        key: "created_world".to_string(),
+        name: "Created World".to_string(),
+        ..probe_world()
+    };
+
     for row in [
         "rename",
         "text check",
@@ -269,17 +279,7 @@ async fn test_a_save_that_fails_leaves_the_revision() {
         "world create",
         "world delete",
     ] {
-        let (storage, failures) = empty_sqlite_storage().with_test_failures();
-        let storage = Arc::new(storage);
-        let (app, state) = TestAppBuilder::default_test()
-            .storage(Arc::clone(&storage))
-            .build_with_state();
-        let active = active_game_of(&state).0;
-        let created_world = WorldCard {
-            key: "created_world".to_string(),
-            name: "Created World".to_string(),
-            ..probe_world()
-        };
+        failures.clear_all();
         let (call, uri, body) = match row {
             "rename" => (
                 FailingWrite::Tx(TxWrite::SetGameSettings),

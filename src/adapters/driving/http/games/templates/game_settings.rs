@@ -23,8 +23,7 @@ pub struct PresetOptionView {
 }
 
 impl PresetOptionView {
-    /// A preset that `mode` does not allow is hidden unless it is selected, so the form
-    /// never drops the Game's own choice.
+    /// Keep a disallowed preset visible when selected so the form preserves the Game's stored choice.
     pub fn mode_tagged(
         presets: &[PromptPreset],
         mode: NarratorMode,
@@ -46,8 +45,7 @@ impl PresetOptionView {
         Self::with_missing_first(options, selected_id, mode.as_str())
     }
 
-    /// A selected id that no preset has still renders, so the form never sends an empty
-    /// preset.
+    /// Synthesize a `(missing)` option for an unknown `selected_id` so the form never sends an empty preset.
     fn with_missing_first(mut options: Vec<Self>, selected_id: &str, modes: &str) -> Vec<Self> {
         if !options.iter().any(|option| option.selected) {
             options.insert(
@@ -172,7 +170,7 @@ pub enum GameSettingsFormKind {
         display_name: String,
         world_name: String,
         persona_name: String,
-        /// An Autoplay run holds the Game, so the Save is disabled.
+        /// True when an active-phase Job, a Draft Job, or an Autoplay run holds the Game.
         held: bool,
     },
 }
@@ -295,7 +293,7 @@ pub enum GameSettingsFormKind {
         {% when GameSettingsFormKind::Edit with { held, .. } %}
         {# The dialog is outside every part, so a load cannot re-render it: the line stays in the
            markup for the script that shows it again when a run starts while the dialog is open. #}
-        <p class="game-settings-held" id="game-settings-held"{% if !held %} hidden{% endif %}>An Autoplay run is playing this Game. Stop it to save.</p>
+        <p class="game-settings-held" id="game-settings-held"{% if !held %} hidden{% endif %}>A generation or an Autoplay run holds this Game. Stop it to save.</p>
         <div class="form-actions">
             <button type="submit" class="btn-primary"{% if held %} disabled aria-describedby="game-settings-held"{% endif %}>Save</button>
             <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>

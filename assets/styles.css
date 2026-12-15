@@ -269,7 +269,6 @@ body {
     height: var(--header-height);
 }
 
-/* The header keeps one line at every width: its bar has a fixed height. The Game name gives way first. */
 .game-title {
     color: var(--color-text-muted);
     margin-right: var(--spacing-md);
@@ -437,23 +436,6 @@ body {
 
 .log-entry.input .text {
     color: var(--color-text-primary);
-}
-
-.pending-row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-xs);
-    padding: var(--spacing-sm) 0;
-}
-
-.pending-row-text {
-    color: var(--color-text-primary);
-}
-
-.pending-row-status {
-    font-size: var(--font-size-small);
-    font-style: italic;
-    color: var(--color-text-muted);
 }
 
 .story-memory-line {
@@ -689,7 +671,6 @@ body {
     padding: 8px var(--spacing-md);
     cursor: pointer;
     height: var(--input-height);
-    /* The label must not wrap when it grows to "Generating…". */
     width: 100%;
     white-space: nowrap;
     font-family: inherit;
@@ -744,8 +725,7 @@ body {
     min-width: 0;
 }
 
-/* The number beside Autoplay counts Cycles, and the field says so without a tooltip:
-   short muted text, so the row keeps its size at 1280px. */
+/* Fits the 1280px action row without hiding the Cycles label behind a tooltip. */
 #autoplay-form .cycles-label {
     font-size: var(--font-size-small);
     color: var(--color-text-muted);
@@ -828,7 +808,6 @@ body {
 
 .status {
     font-size: var(--font-size-small);
-    /* "Autoplay: cycle 9/10" must not change width when the cycle number changes. */
     font-variant-numeric: tabular-nums;
     margin-left: auto;
     min-width: 100px;
@@ -847,8 +826,6 @@ body {
     color: var(--color-accent-red);
 }
 
-/* The failure answer is a bare element with no class, so the display takes its
-   colour from its content. */
 #status-display:has([data-status="failed"]) {
     color: var(--color-accent-red);
 }
@@ -1344,6 +1321,7 @@ body {
 .settings-panel input,
 .settings-panel select,
 .settings-panel textarea,
+.llm-messages-panel select,
 #edit-dialog input,
 #edit-dialog select,
 #edit-dialog textarea {
@@ -1359,6 +1337,7 @@ body {
 .settings-panel input:focus,
 .settings-panel select:focus,
 .settings-panel textarea:focus,
+.llm-messages-panel select:focus,
 #edit-dialog input:focus,
 #edit-dialog select:focus,
 #edit-dialog textarea:focus {
@@ -1389,6 +1368,44 @@ body {
     gap: var(--spacing-sm);
     padding: 6px var(--spacing-md);
     min-height: 30px;
+}
+
+.failure-banner .error-disclosure[hidden],
+.failure-banner-role[hidden] {
+    display: none;
+}
+
+.failure-banner .error-disclosure-message {
+    white-space: normal;
+}
+
+.failure-banner-lines {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+}
+
+.failure-banner-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.failure-banner-dismiss {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
+    color: inherit;
+    cursor: pointer;
+}
+
+.failure-banner-dismiss:hover {
+    background: rgba(255, 255, 255, 0.14);
 }
 
 .failure-banner.unreachable {
@@ -1698,8 +1715,6 @@ body {
     color: var(--color-accent-red);
 }
 
-/* The story-log script sets the root attribute, and a load keeps it until the edit
-   ends and the saved entry shows. */
 #story-log[data-editing-entry] .edit-btn,
 #story-log[data-editing-entry] .swipe-controls .action-btn {
     opacity: 0.3;
@@ -1707,8 +1722,7 @@ body {
     pointer-events: none;
 }
 
-/* A Job or an Autoplay run holds the Game, so the engine refuses the save. Save
-   only looks disabled: a click or a key press still reaches the engine. */
+/* Visual-only disabled state: clicks still reach the engine rather than blocking the hover tooltip or key presses. */
 body:has(#status-display [data-status="thinking"], #status-display [data-status="autoplay"]) .save-btn {
     position: relative;
     opacity: 0.4;
@@ -1973,8 +1987,6 @@ input[type="checkbox"]:focus {
     background: rgba(0, 0, 0, 0.6);
 }
 
-/* The dialog is the scroll box of every form it holds, so this rule sits on the dialog and not
-   on one form: a form taller than the dialog keeps its action row in view. */
 #edit-dialog .form-actions {
     position: sticky;
     bottom: 0;
@@ -1995,9 +2007,6 @@ input[type="checkbox"]:focus {
     background: inherit;
 }
 
-/* The Rewrite panel takes the place of the picture sidebar, and the story log and the
-   panel share the width of the Game tab in half. A basis of 50% on the border box
-   splits the width alike although the story log has the wider padding. */
 .main-container:has(> #rewrite-panel:not([hidden])) > .visual-sidebar {
     display: none;
 }
@@ -2138,7 +2147,6 @@ input[type="checkbox"]:focus {
     line-height: 1.5;
 }
 
-/* The swap keys off the toggle's `aria-pressed`, which a load keeps. */
 .rewrite-changes,
 .rewrite-draft:has(.rewrite-diff-toggle[aria-pressed="true"]) .rewrite-draft-text {
     display: none;
@@ -2258,7 +2266,6 @@ input[type="checkbox"]:focus {
     font-style: italic;
 }
 
-/* A gone Message has nothing to ask for, so the panel shows only the gone line. */
 .rewrite-panel:has(.rewrite-gone) :is(.rewrite-composer, .rewrite-refusal) {
     display: none;
 }
@@ -2329,6 +2336,35 @@ input[type="checkbox"]:focus {
     color: var(--color-accent-cyan);
     font-family: inherit;
     font-size: var(--font-size-small);
+}
+
+.action-btn.room-btn {
+    width: auto;
+    max-width: min(240px, 100%);
+    gap: 4px;
+    padding: 0 var(--spacing-sm);
+    border-color: var(--color-border-light);
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: var(--font-size-small);
+}
+
+.action-btn.room-btn .room-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.room-dialog-form .room-description {
+    margin: var(--spacing-xs) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+    line-height: 1.45;
+}
+
+.room-dialog-form .room-new-fields[hidden],
+.room-dialog-form .room-description[hidden] {
+    display: none;
 }
 
 @media (max-width: 768px) {
@@ -2418,6 +2454,23 @@ input[type="checkbox"]:focus {
     padding: var(--spacing-md);
 }
 
+.llm-messages-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-md);
+}
+
+.llm-messages-filter-label {
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.llm-messages-game-filter {
+    min-width: 220px;
+}
+
 .llm-message-list {
     display: flex;
     flex-direction: column;
@@ -2445,6 +2498,14 @@ input[type="checkbox"]:focus {
     font-size: var(--font-size-small);
     text-transform: uppercase;
     min-width: 80px;
+}
+
+.llm-message-kind {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-secondary);
+    padding: 1px 6px;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
 }
 
 .llm-message-model {
@@ -2499,8 +2560,6 @@ input[type="checkbox"]:focus {
     text-transform: uppercase;
 }
 
-/* A provider's error body is arbitrary text, so it wraps rather than running past
-   the card's clipped edge. */
 .llm-message-failure-text {
     background: var(--color-bg-primary);
     border: 1px solid var(--color-border);
@@ -2523,8 +2582,6 @@ input[type="checkbox"]:focus {
     margin-bottom: var(--spacing-md);
 }
 
-/* The disclosure blocks end the record, so their trailing gaps would read as an
-   empty region above the Close control. */
 .llm-message-prompts .llm-message-prompt-details:last-child,
 .llm-message-raw details:last-child {
     margin-bottom: 0;
@@ -2746,6 +2803,7 @@ input[type="checkbox"]:focus {
 
 .swipe-controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 8px;

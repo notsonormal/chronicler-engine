@@ -39,4 +39,4 @@ Source: `/retro` 2026-11-29, the chief-of-staff session of [issue 45](../../../i
 ## Recurrence (2026-12-07, Game management ticket 09, builder `01a24d90-09e8`)
 
 - **known** Ticket 09 went to one `strong-implementer`: the menu, the tab change, the keyboard rules, specs and tests on three tiers, a mutation for each value, and three screenshots. It ran 40 minutes and 191 turns, and was compacted twice (23:00 and 23:10).
-- **known** The compaction cut the brief after its first 256 words, so the builder lost the proof steps and the report format. [150](150-compaction-keeps-only-the-start-of-a-brief.md) has the mechanism and the evidence.
+- **known** The compaction cut the brief after its first 256 words, so the builder lost the proof steps and the report format. Ticket 150 has the mechanism and the evidence; it closed on 2026-12-15 (map Decisions so far, [`assets/150-compaction-trial/`](../assets/150-compaction-trial/)).

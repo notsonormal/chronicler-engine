@@ -218,7 +218,6 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
         let loaded = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
             page.evaluate::<String, bool>(
                 r#"(tab) => {
-                    // A closed part (`hidden`) is not asked for, so it stays empty.
                     const parts = document.querySelectorAll('#' + tab + '-tab [data-part]:not([hidden])');
                     return parts.length > 0 && Array.from(parts).every((part) => part.childNodes.length > 0);
                 }"#,
@@ -235,7 +234,9 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
                 r#"(tab) => {
                     const controls = 'input:not([type=hidden]):not([type=button]):not([type=submit]), textarea, select';
                     const savesOnChange = (control) =>
-                        control.matches('[hx-trigger="change"]') || !!control.closest('form[hx-trigger="change"]');
+                        control.matches('[hx-trigger="change"]') ||
+                        control.matches('[data-screen-filter]') ||
+                        !!control.closest('form[hx-trigger="change"]');
                     return Array.from(document.querySelectorAll('#' + tab + '-tab [data-part]'))
                         .flatMap((part) => Array.from(part.querySelectorAll(controls)))
                         .filter((control) => !savesOnChange(control))

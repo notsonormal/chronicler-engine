@@ -8,9 +8,9 @@ The start button, and `#stop-btn` during an Autoplay run, are one part of the sc
 
 The start button takes clicks while the action area is Checking or shows a preview, because the Game is idle then. The budget field is enabled while a plain Job runs.
 
-While an Autoplay run holds the Game, the Game is view-only. The status display shows the progress of the run, and the action area offers `#stop-btn` in place of the command form and the Autoplay control. The story-changing controls of the story log are disabled. The Game settings dialog of the Game opens, but its Save control is disabled and the dialog says why. Reading, scrolling and switching to another Game stay open.
+While an Autoplay run holds the Game, the Game is view-only. The status display shows the progress of the run, and the action area offers `#stop-btn` in place of the command form and the Autoplay control. The story-changing controls of the story log are disabled. The Game settings dialog of the Game opens, with Save disabled and a held reason. Save is also disabled during a Draft Job or a plain Job before Send frees, and unlocks when Send frees. Reading, scrolling and switching to another Game stay open.
 
-The Games panel marks the Game while a run holds it. An open dialog follows that mark: the panel loads when the run ends or starts, and the dialog enables or disables its Save with it.
+The Games panel marks a held Game with `data-run-held` during Autoplay and `data-settings-held` whenever Game settings are locked. An open dialog follows `data-settings-held`: the panel loads when the lock starts or ends, and the dialog updates Save with it.
 
 ## Scenarios
 
@@ -50,7 +50,7 @@ And a run that holds the Game, and its first Job waits for the model
 Then the Edit, Delete and Retry controls of the story log are disabled
 When the client opens the Games tab and presses the Settings control of the active Game
 Then the Save control of the Game settings dialog is disabled
-And the dialog shows "An Autoplay run is playing this Game. Stop it to save."
+And the dialog shows "A generation or an Autoplay run holds this Game. Stop it to save."
 When the client presses Cancel
 
 When the client goes back to the Game tab and presses #stop-btn
@@ -128,7 +128,7 @@ And the command input and #submit-btn are enabled
 
 ```gherkin
 Given a run holds the Game, so #game-row-1 carries `data-run-held`
-And the client opened the Games tab and the Settings control of the active Game, so the Save control is disabled and the dialog shows "An Autoplay run is playing this Game. Stop it to save."
+And the client opened the Games tab and the Settings control of the active Game, so the Save control is disabled and the dialog shows "A generation or an Autoplay run holds this Game. Stop it to save."
 When the client types a Display name
 And the run ends, so the revision moves and the page asks
 Then the Games panel loads, and no row carries `data-run-held`
@@ -147,7 +147,7 @@ And a run starts, so the revision moves and the page asks
 Then the Games panel loads, and #game-row-1 carries `data-run-held`
 And the dialog is open with the same Game settings form, and its Display name field keeps the typed name
 And the Save control of the dialog is disabled
-And the dialog shows "An Autoplay run is playing this Game. Stop it to save."
+And the dialog shows "A generation or an Autoplay run holds this Game. Stop it to save."
 
 When a run holds another saved Game, so `#game-row-2` carries `data-run-held` and `#game-row-1` does not
 Then the Games panel loads
@@ -155,12 +155,23 @@ And the Save control of the dialog is enabled
 And the dialog shows no reason line
 ```
 
-#### Scenario 42.10: The budget field of the Autoplay control carries the visible label "Cycles"
+#### Scenario 42.11: Autoplay takes clicks while the action area is Checking
 
 ```gherkin
-Given the dashboard shows a fresh Game at a viewport of 1280 by 800
-Then the label of #autoplay-cycles reads "Cycles" and sits to the left of the field
-And the label is visible, at a size a sighted player can read
-And #submit-btn and #autoplay-btn are visible, and the label narrows neither of them
-And the action area has no horizontal overflow
+Given the dashboard is loaded and idle, and the engine holds the request that checks a command
+When the client submits a command
+Then #action-area carries the state "checking"
+And #autoplay-btn is enabled and takes clicks
+```
+
+#### Scenario 42.14: Autoplay takes clicks while the action area shows a preview
+
+```gherkin
+Given the text check returns a preview for a command
+When the client submits the command
+Then #action-area carries the state "preview"
+When the client presses #autoplay-btn
+Then the engine starts an Autoplay run
+And #action-area carries the state "autoplay"
+And the preview stays in the page
 ```

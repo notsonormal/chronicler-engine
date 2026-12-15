@@ -1,29 +1,40 @@
-// The DOM carries every action-area state except an in-flight check and a send
-// that the status display has not shown yet.
-let checkInFlight = false;
+let actionAreaState = {
+  checking: false,
+  pending: 0,
+  preview: false,
+};
 
-// The action area's own state between an accepted request and the screen that
-// shows its effect: the status display is a part, which the action area reads and
-// never writes.
-let sendPending = false;
-
-function renderActionStatus() {
-  const own = document.getElementById("action-status");
-  if (!own) return;
-  own.innerHTML = sendPending
-    ? '<span class="status thinking">Thinking...</span>'
-    : "";
-}
-
-function beginPending() {
-  sendPending = true;
-  renderActionStatus();
+function reduceActionArea(state, event) {
+  switch (event.type) {
+    case "checkStarted":
+      return { checking: true, pending: state.pending, preview: state.preview };
+    case "checkFailed":
+      return { checking: false, pending: state.pending, preview: state.preview };
+    case "checkDone":
+      return {
+        checking: false,
+        pending: event.preview ? state.pending : state.pending + 1,
+        preview: event.preview,
+      };
+    case "previewSendDone":
+      return { checking: state.checking, pending: state.pending + 1, preview: false };
+    case "previewClosed":
+      return { checking: state.checking, pending: state.pending, preview: false };
+    case "pendingStarted":
+      return { checking: state.checking, pending: state.pending + 1, preview: state.preview };
+    case "pendingEnded":
+      return {
+        checking: state.checking,
+        pending: Math.max(0, state.pending - 1),
+        preview: state.preview,
+      };
+    default:
+      return state;
+  }
 }
 
 function endPending() {
-  sendPending = false;
-  renderActionStatus();
-  syncActionState();
+  moveActionArea({ type: "pendingEnded" });
   giveBackAnUnsavedAction();
 }
 
@@ -32,7 +43,7 @@ const unsavedActions = new Map();
 function lastStoryEntryId() {
   const log = document.getElementById("story-log");
   if (!log) return null;
-  const entries = log.querySelectorAll(".log-entry");
+  const entries = log.querySelectorAll(".log-entry[data-id]");
   return entries.length === 0 ? null : entries[entries.length - 1].dataset.id;
 }
 
@@ -70,8 +81,11 @@ function giveBackAnUnsavedAction() {
   const game = screenRoot.dataset.game || "";
   const action = unsavedActions.get(game);
   if (!action || action.stopInFlight) return;
-  if (sendPending || statusIsGenerating() || statusIsAutoplay()) return;
-  if (!document.getElementById("story-log") || document.getElementById("pending-row")) {
+  if (actionAreaState.pending > 0 || statusIsGenerating() || statusIsAutoplay()) return;
+  if (
+    !document.getElementById("story-log") ||
+    document.querySelector("#story-log .log-entry[data-pending]")
+  ) {
     return;
   }
   unsavedActions.delete(game);
@@ -87,11 +101,6 @@ function endPendingWhenScreenShows(stamp) {
   afterScreenShows(stamp).then(endPending);
 }
 
-function beginPendingUntilScreenShows(stamp) {
-  beginPending();
-  endPendingWhenScreenShows(stamp);
-}
-
 function statusShows(state) {
   const statusDisplay = document.getElementById("status-display");
   return !!(
@@ -99,8 +108,13 @@ function statusShows(state) {
   );
 }
 
+function submitIsDisabled() {
+  const submit = document.getElementById("submit-btn");
+  return !!(submit && submit.disabled);
+}
+
 function statusIsGenerating() {
-  return statusShows("thinking");
+  return statusShows("thinking") && submitIsDisabled();
 }
 
 function statusIsAutoplay() {
@@ -108,7 +122,7 @@ function statusIsAutoplay() {
 }
 
 function actionIsGenerating() {
-  return sendPending || statusIsGenerating();
+  return actionAreaState.pending > 0 || statusIsGenerating();
 }
 
 function previewIsOpen() {
@@ -116,19 +130,27 @@ function previewIsOpen() {
   return !!(preview && preview.firstElementChild !== null);
 }
 
-function deriveActionState() {
-  if (checkInFlight) return "checking";
-  if (statusIsAutoplay()) return "autoplay";
-  if (actionIsGenerating()) return "generating";
-  if (previewIsOpen()) return "preview";
+function deriveActionState(state, status) {
+  if (state.checking) return "checking";
+  if (status.autoplay) return "autoplay";
+  if (state.pending > 0 || status.generating) return "generating";
+  if (state.preview) return "preview";
   return "idle";
 }
 
-// The server renders the disabled state of every control, so no script writes
-// `disabled`.
 function applyActionState(state) {
   const area = document.getElementById("action-area");
-  if (area) area.dataset.state = state;
+  if (area) {
+    area.dataset.state = deriveActionState(state, {
+      autoplay: statusIsAutoplay(),
+      generating: statusIsGenerating(),
+    });
+  }
+  const own = document.getElementById("action-status");
+  if (own) {
+    own.innerHTML =
+      state.pending > 0 ? '<span class="status thinking">Thinking...</span>' : "";
+  }
 }
 
 function focusCorrectedTextarea() {
@@ -144,14 +166,19 @@ function focusCommandInput() {
 let previewWasOpen = false;
 
 function syncActionState() {
-  applyActionState(deriveActionState());
-  const open = previewIsOpen();
+  applyActionState(actionAreaState);
+  const open = actionAreaState.preview;
   if (open && !previewWasOpen) {
     focusCorrectedTextarea();
   } else if (!open && previewWasOpen) {
     focusCommandInput();
   }
   previewWasOpen = open;
+}
+
+function moveActionArea(event) {
+  actionAreaState = reduceActionArea(actionAreaState, event);
+  syncActionState();
 }
 
 function writeLiveRegion(id, text) {
@@ -166,7 +193,10 @@ let announcedStatusLabel = "Ready";
 
 function announceStatusDisplay() {
   const statusDisplay = document.getElementById("status-display");
-  if (!statusDisplay || statusDisplay.querySelector(".error-disclosure")) {
+  if (!statusDisplay) return;
+  if (statusDisplay.querySelector(".error-disclosure")) {
+    announcedStatusLabel = "";
+    writeLiveRegion("status-announcer", "");
     return;
   }
   const label = statusDisplay.textContent.trim();
@@ -197,7 +227,7 @@ let announcedEntryIds = null;
 function announceNewNarration() {
   const log = document.getElementById("story-log");
   if (!log) return;
-  const entries = Array.from(log.querySelectorAll(".log-entry"));
+  const entries = Array.from(log.querySelectorAll(".log-entry[data-id]"));
   const ids = entries.map((entry) => entry.dataset.id);
   if (announcedEntryIds === null) {
     announcedEntryIds = new Set(ids);
@@ -247,12 +277,28 @@ function announceOptions() {
   );
 }
 
+let announcedGame = null;
+
+function resetAnnouncementMemories() {
+  announcedStatusLabel = "Ready";
+  announcedEntryIds = null;
+  announcedOptions = null;
+  writeLiveRegion("status-announcer", "");
+  writeLiveRegion("status-error-announcer", "");
+  writeLiveRegion("narration-announcer", "");
+  writeLiveRegion("options-announcer", "");
+}
+
 function updateToThinking() {
-  beginPending();
-  syncActionState();
+  moveActionArea({ type: "pendingStarted" });
 }
 
 document.addEventListener("screen:loaded", function (evt) {
+  const currentGame = screenRoot.dataset.game || "";
+  if (announcedGame !== currentGame) {
+    announcedGame = currentGame;
+    resetAnnouncementMemories();
+  }
   const parts = evt.detail.parts;
   if (parts.includes("status-display")) applyStatusDisplay();
   else syncActionState();
@@ -263,13 +309,18 @@ document.addEventListener("screen:loaded", function (evt) {
   if (parts.includes("options-dock")) announceOptions();
 });
 
+let checkDraftGame = "";
+
 function onCommandBeforeRequest() {
-  checkInFlight = true;
-  syncActionState();
+  const form = document.getElementById("command-form");
+  checkDraftGame =
+    (form && form.getAttribute("data-draft-game")) ||
+    screenRoot.dataset.game ||
+    "";
+  moveActionArea({ type: "checkStarted" });
 }
 
-// The input clears only if it still holds the text that was sent: the player can
-// type the next action before the screen shows the last one.
+// The player can type the next action before the screen shows the last one.
 function clearCommandInputAfterScreenShows(stamp, sentText) {
   afterScreenShows(stamp).then(() => {
     const input = commandInput();
@@ -302,14 +353,19 @@ function startNewCommandDraft() {
   syncCommandDraft();
 }
 
-// A `409` of a request of the Action input is a busy Game or a Game that is no
-// longer active. The draft then takes the Game that the screen shows once it
-// shows the answer.
-function retakeDraftGameWhenScreenShows(stamp) {
+function clearActionPreview() {
+  const preview = document.getElementById("action-preview");
+  if (!preview) return;
+  preview.innerHTML = "";
+  preview.removeAttribute("data-draft-game");
+}
+
+// A `409` means the Game is busy or inactive, so rebind the draft once the screen reflects that answer.
+function retakeDraftGameWhenScreenShows(stamp, targetId) {
   afterScreenShows(stamp).then(() => {
-    const form = document.getElementById("command-form");
-    if (form && form.hasAttribute("data-draft-game")) {
-      form.setAttribute("data-draft-game", screenRoot.dataset.game || "");
+    const element = document.getElementById(targetId);
+    if (element && element.hasAttribute("data-draft-game")) {
+      element.setAttribute("data-draft-game", screenRoot.dataset.game || "");
     }
   });
 }
@@ -318,28 +374,35 @@ document.addEventListener("input", function (event) {
   if (event.target === commandInput()) syncCommandDraft();
 });
 
-// A swap that throws skips the after-request event of the form, so the check is
-// over here: the area must not stay in the state "checking".
+// A swap that throws skips the form's after-request event, which would strand the area in "checking".
 function onCommandLoadError() {
-  checkInFlight = false;
-  syncActionState();
+  moveActionArea({ type: "checkFailed" });
 }
 
 function onCommandAfterRequest(event) {
-  checkInFlight = false;
   const answer = requestAnswer(event);
-  if (answer.outcome === "refused") retakeDraftGameWhenScreenShows(answer.stamp);
-  if (answer.outcome === "done" && !previewIsOpen()) {
+  if (answer.outcome === "refused") {
+    retakeDraftGameWhenScreenShows(answer.stamp, "command-form");
+  }
+  if (answer.outcome !== "done") {
+    moveActionArea({ type: "checkFailed" });
+    return;
+  }
+  const preview = previewIsOpen();
+  const previewNode = document.getElementById("action-preview");
+  if (preview && previewNode) {
+    previewNode.setAttribute("data-draft-game", checkDraftGame);
+  } else {
+    clearActionPreview();
     const sentText = event.detail.requestConfig.parameters.command;
     rememberUnsavedAction(event, sentText);
     clearCommandInputAfterScreenShows(answer.stamp, sentText);
-    beginPendingUntilScreenShows(answer.stamp);
+    endPendingWhenScreenShows(answer.stamp);
   }
-  syncActionState();
+  moveActionArea({ type: "checkDone", preview: preview });
 }
 
-// The player can type on while a preview send is in flight, so the send consumes
-// the text that the input held when the request began.
+// The player can type on while a preview send is in flight, so snapshot the input before send.
 let previewSentText = "";
 
 function onPreviewBeforeRequest() {
@@ -349,19 +412,22 @@ function onPreviewBeforeRequest() {
 
 function onPreviewSendAfterRequest(event) {
   const answer = requestAnswer(event);
-  if (answer.outcome === "refused") retakeDraftGameWhenScreenShows(answer.stamp);
+  if (answer.outcome === "refused") {
+    retakeDraftGameWhenScreenShows(answer.stamp, "action-preview");
+  }
   if (answer.outcome !== "done") return;
   rememberUnsavedAction(event, previewSentText);
   clearCommandInputAfterScreenShows(answer.stamp, previewSentText);
-  beginPendingUntilScreenShows(answer.stamp);
-  closeActionPreview();
+  clearActionPreview();
+  moveActionArea({ type: "previewSendDone" });
+  endPendingWhenScreenShows(answer.stamp);
 }
 
 function onAutoplayAfterRequest(event) {
   const answer = requestAnswer(event);
   if (answer.outcome !== "done") return;
-  beginPendingUntilScreenShows(answer.stamp);
-  syncActionState();
+  moveActionArea({ type: "pendingStarted" });
+  endPendingWhenScreenShows(answer.stamp);
 }
 
 function endPendingAfterRequest(event) {
@@ -371,14 +437,13 @@ function endPendingAfterRequest(event) {
 }
 
 function closeActionPreview() {
-  const preview = document.getElementById("action-preview");
-  if (preview) preview.innerHTML = "";
-  syncActionState();
+  clearActionPreview();
+  moveActionArea({ type: "previewClosed" });
 }
 
 function useOption(btn) {
   const input = commandInput();
-  if (!input || checkInFlight || actionIsGenerating()) return;
+  if (!input || actionAreaState.checking || actionIsGenerating()) return;
   input.value = btn.textContent;
   startNewCommandDraft();
   document.getElementById("command-form").requestSubmit();
@@ -386,7 +451,7 @@ function useOption(btn) {
 
 function editOption(btn) {
   const input = commandInput();
-  if (!input || checkInFlight) return;
+  if (!input || actionAreaState.checking) return;
   const optionBtn = btn.closest(".option-item").querySelector(".option-btn");
   input.value = optionBtn.textContent;
   startNewCommandDraft();

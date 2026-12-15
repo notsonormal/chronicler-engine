@@ -4,18 +4,16 @@
 # `without` takes rules out of the config of the mutant, so that a rule behind another
 # rule can show. `python3 check.py --mutants` runs them all. A mutant that breaks none
 # of its rules shows a rule that cannot fail: the rule or the model is wrong.
-#
-# A `fix` mutant is the other way around: it mirrors a fix of a known finding, and its
-# config must then hold.
 
 [[mutant]]
 name = "accept-without-busy-check"
-code = "GameWriter::accept with no require_idle"
+code = "GameWriter::accept with no busy check"
 config = "jobs"
-breaks = ["OneJob", "BusyRefusesStory"]
+breaks = ["OneJob", "NoConcurrentNarration", "BusyRefusesStory"]
 old = '''
   /\ nextJob \in JobIds
-  /\ holder[g].kind = "none"                         \* `require_idle`'''
+  /\ \/ holder[g].kind = "none"
+     \/ (holder[g].kind = "job" /\ (holder[g].job = NoJob \/ holder[g].sendFree) /\ SendFreeAllows(k))'''
 new = '''
   /\ nextJob \in JobIds'''
 
@@ -27,11 +25,15 @@ breaks = ["BusyRefusesStory"]
 old = '''
 YouEditAMessage(g) ==
   /\ "story" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
   /\ g \in exists
-  /\ holder[g].kind = "none"                         \* `require_idle`'''
+  /\ holder[g].kind = "none"'''
 new = '''
 YouEditAMessage(g) ==
   /\ "story" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
   /\ g \in exists'''
 
 [[mutant]]
@@ -42,11 +44,15 @@ breaks = ["BusyRefusesStory"]
 old = '''
 YouSwitchOrDeleteASwipe(g) ==
   /\ "story" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
   /\ g \in exists
-  /\ holder[g].kind = "none"                         \* `require_idle`'''
+  /\ holder[g].kind = "none"'''
 new = '''
 YouSwitchOrDeleteASwipe(g) ==
   /\ "story" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
   /\ g \in exists'''
 
 [[mutant]]
@@ -57,10 +63,12 @@ breaks = ["SwipeClearsFailures"]
 old = '''
   /\ failLine' = [failLine EXCEPT ![g] = 0]
   /\ optFail' = [optFail EXCEPT ![g] = 0]
-  /\ UNCHANGED <<exists, fresh, active, pointerBy, holder, last,'''
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
+  /\ UNCHANGED <<exists, fresh, active,'''
 new = '''
   /\ optFail' = [optFail EXCEPT ![g] = 0]
-  /\ UNCHANGED <<failLine, exists, fresh, active, pointerBy, holder, last,'''
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
+  /\ UNCHANGED <<failLine, exists, fresh, active,'''
 
 [[mutant]]
 name = "swipe-switch-keeps-options-failure"
@@ -70,18 +78,24 @@ breaks = ["SwipeClearsFailures"]
 old = '''
   /\ failLine' = [failLine EXCEPT ![g] = 0]
   /\ optFail' = [optFail EXCEPT ![g] = 0]
-  /\ UNCHANGED <<exists, fresh, active, pointerBy, holder, last,'''
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
+  /\ UNCHANGED <<exists, fresh, active,'''
 new = '''
   /\ failLine' = [failLine EXCEPT ![g] = 0]
-  /\ UNCHANGED <<optFail, exists, fresh, active, pointerBy, holder, last,'''
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
+  /\ UNCHANGED <<optFail, exists, fresh, active,'''
 
 [[mutant]]
 name = "job-writer-without-id-check"
-code = "JobWriter::hold checks only that the Game is busy, not the job id"
+code = "JobWriter::hold_active writes with no job id check"
 config = "jobs"
 breaks = ["StoppedJobWritesNothing"]
-old = '''Own(j) == holder[job[j].g].job = j'''
-new = '''Own(j) == TRUE'''
+old = '''
+OwnActive(j) ==
+  /\ holder[job[j].g].kind \in {"job", "run"}
+  /\ holder[job[j].g].job = j'''
+new = '''
+OwnActive(j) == TRUE'''
 
 [[mutant]]
 name = "stop-keeps-failure-line"
@@ -92,13 +106,17 @@ old = '''
   /\ holder' = [holder EXCEPT ![g] = Idle]
   /\ failLine' = [failLine EXCEPT ![g] = 0]
   /\ optFail' = [optFail EXCEPT ![g] = 0]
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
   /\ CutOf(g)
-  /\ UNCHANGED <<exists, fresh, active, pointerBy, last,'''
+  /\ wrongGame' = (wrongGame \/ g # active)
+  /\ UNCHANGED <<exists, fresh, active, shownGame, draftGame, pointerBy, last,'''
 new = '''
   /\ holder' = [holder EXCEPT ![g] = Idle]
   /\ optFail' = [optFail EXCEPT ![g] = 0]
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
   /\ CutOf(g)
-  /\ UNCHANGED <<failLine, exists, fresh, active, pointerBy, last,'''
+  /\ wrongGame' = (wrongGame \/ g # active)
+  /\ UNCHANGED <<failLine, exists, fresh, active, shownGame, draftGame, pointerBy, last,'''
 
 [[mutant]]
 name = "stop-keeps-options-failure"
@@ -108,12 +126,16 @@ breaks = ["StopClearsOptionsFailure", "StopLeavesIdle"]
 old = '''
   /\ failLine' = [failLine EXCEPT ![g] = 0]
   /\ optFail' = [optFail EXCEPT ![g] = 0]
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
   /\ CutOf(g)
-  /\ UNCHANGED <<exists, fresh, active, pointerBy, last,'''
+  /\ wrongGame' = (wrongGame \/ g # active)
+  /\ UNCHANGED <<exists, fresh, active, shownGame, draftGame, pointerBy, last,'''
 new = '''
   /\ failLine' = [failLine EXCEPT ![g] = 0]
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
   /\ CutOf(g)
-  /\ UNCHANGED <<optFail, exists, fresh, active, pointerBy, last,'''
+  /\ wrongGame' = (wrongGame \/ g # active)
+  /\ UNCHANGED <<optFail, exists, fresh, active, shownGame, draftGame, pointerBy, last,'''
 
 [[mutant]]
 name = "idle-stop-keeps-failure-line"
@@ -124,14 +146,18 @@ old = '''
   /\ holder' = [holder EXCEPT ![g] = Idle]
   /\ failLine' = [failLine EXCEPT ![g] = 0]
   /\ optFail' = [optFail EXCEPT ![g] = 0]
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
   /\ CutOf(g)
-  /\ UNCHANGED <<exists, fresh, active, pointerBy, last,'''
+  /\ wrongGame' = (wrongGame \/ g # active)
+  /\ UNCHANGED <<exists, fresh, active, shownGame, draftGame, pointerBy, last,'''
 new = '''
   /\ holder' = [holder EXCEPT ![g] = Idle]
   /\ failLine' = IF holder[g].kind = "none" THEN failLine ELSE [failLine EXCEPT ![g] = 0]
   /\ optFail' = [optFail EXCEPT ![g] = 0]
+  /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
   /\ CutOf(g)
-  /\ UNCHANGED <<exists, fresh, active, pointerBy, last,'''
+  /\ wrongGame' = (wrongGame \/ g # active)
+  /\ UNCHANGED <<exists, fresh, active, shownGame, draftGame, pointerBy, last,'''
 
 [[mutant]]
 name = "stop-keeps-the-run"
@@ -139,11 +165,17 @@ code = "GameWriter::stop removes the Job of a run, but keeps the run holder"
 config = "runs"
 breaks = ["StopLeavesIdle"]
 old = '''
+YouPressStop(g) ==
   /\ "stop" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
   /\ g \in exists
   /\ holder' = [holder EXCEPT ![g] = Idle]'''
 new = '''
+YouPressStop(g) ==
   /\ "stop" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
   /\ g \in exists
   /\ holder' = [holder EXCEPT ![g] = IF @.kind = "run" THEN [@ EXCEPT !.job = NoJob] ELSE Idle]'''
 
@@ -155,9 +187,11 @@ breaks = ["StoppedJobWritesNothing"]
 old = '''
        /\ exists' = (exists \cup {n}) \ {g}
        /\ holder' = [holder EXCEPT ![g] = Idle]
+       /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
        /\ CutOf(g)'''
 new = '''
        /\ exists' = (exists \cup {n}) \ {g}
+       /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
        /\ UNCHANGED <<holder, cut, cutRuns>>'''
 
 [[mutant]]
@@ -165,16 +199,22 @@ name = "job-drop-without-id-check"
 code = "Drop for JobWriter removes the holder with no job id check"
 config = "jobs"
 breaks = ["NextJobKeepsHolder"]
-old = '''holder' = IF holder[g].job = j'''
-new = '''holder' = IF TRUE'''
+old = '''
+              [] holder[g].kind = "job" /\ holder[g].job = j ->'''
+new = '''
+              [] holder[g].kind = "job" ->'''
 
 [[mutant]]
 name = "job-drop-removes-the-run"
 code = "Drop for JobWriter removes the holder of a run too"
 config = "runs"
 breaks = ["RunHoldsItsGame"]
-old = '''IF @.kind = "run" THEN [@ EXCEPT !.job = NoJob] ELSE Idle]'''
-new = '''Idle]'''
+old = '''
+            CASE holder[g].kind = "run" /\ holder[g].job = j ->
+                   [holder EXCEPT ![g] = [@ EXCEPT !.job = NoJob]]'''
+new = '''
+            CASE holder[g].kind = "run" /\ holder[g].job = j ->
+                   [holder EXCEPT ![g] = Idle]'''
 
 [[mutant]]
 name = "accept-without-run-check"
@@ -207,14 +247,31 @@ new = '''h2 == holder'''
 
 [[mutant]]
 name = "settings-write-during-a-run"
-code = "GameWriter::save_game_settings refuses nothing"
+code = "GameWriter::save_game_settings allows writes while an Autoplay run holds the Game"
 config = "runs"
 breaks = ["RunRefusesGameSettings"]
 old = '''
-  /\ holder[g].kind # "run"
-'''
+SettingsLocked(g) ==
+  \/ holder[g].kind = "run"
+  \/ (holder[g].kind = "job" /\ ~holder[g].sendFree)'''
 new = '''
-'''
+SettingsLocked(g) ==
+  \/ FALSE
+  \/ (holder[g].kind = "job" /\ ~holder[g].sendFree)'''
+
+[[mutant]]
+name = "settings-write-during-active-job"
+code = "GameWriter::save_game_settings allows writes during a Job active phase"
+config = "jobs"
+breaks = ["ActiveJobRefusesGameSettings"]
+old = '''
+SettingsLocked(g) ==
+  \/ holder[g].kind = "run"
+  \/ (holder[g].kind = "job" /\ ~holder[g].sendFree)'''
+new = '''
+SettingsLocked(g) ==
+  \/ holder[g].kind = "run"
+  \/ FALSE'''
 
 [[mutant]]
 name = "budget-checked-too-late"
@@ -222,18 +279,30 @@ code = "AutoplayAccept::Finished only at done > budget"
 config = "runs"
 breaks = ["BudgetBound"]
 old = '''
-       [] ours /\ readOk /\ d >= Budget ->            \* `AutoplayAccept::Finished`'''
+       [] ours /\ readOk /\ d >= Budget ->
+            /\ holder' = [holder EXCEPT ![g] = Idle]
+            /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
+            /\ run' = [run EXCEPT ![r].pc = "end", ![r].end = "budget", ![r].done = d]
+            /\ UNCHANGED <<failLine, job, nextJob, badAccept>>
+       [] ours /\ readOk /\ d < Budget ->'''
 new = '''
        [] ours /\ readOk /\ d = Budget ->
             /\ j \in JobIds
+            /\ failLine' = [failLine EXCEPT ![g] = 0]
+            /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
             /\ holder' = [holder EXCEPT ![g] = [@ EXCEPT !.job = j, !.done = d]]
             /\ job' = [job EXCEPT ![j] =
                          [NoJobState EXCEPT !.g = g, !.run = r, !.pc = "start", !.opt = "after",
                             !.kind = IF last[g] = "input" THEN "continue" ELSE "impersonate"]]
             /\ nextJob' = nextJob + 1
             /\ run' = [run EXCEPT ![r].pc = "job", ![r].done = d, ![r].job = j]
-            /\ UNCHANGED <<failLine, badAccept>>
-       [] ours /\ readOk /\ d > Budget ->'''
+            /\ badAccept' = (badAccept \/ r \in cutRuns)
+       [] ours /\ readOk /\ d > Budget ->
+            /\ holder' = [holder EXCEPT ![g] = Idle]
+            /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
+            /\ run' = [run EXCEPT ![r].pc = "end", ![r].end = "budget", ![r].done = d]
+            /\ UNCHANGED <<failLine, job, nextJob, badAccept>>
+       [] ours /\ readOk /\ d < Budget ->'''
 
 [[mutant]]
 name = "moved-job-ends-as-failure"
@@ -249,8 +318,12 @@ code = "Job::narrate_over_one_cut turns a failed writer call into a failure of t
 config = "runs"
 breaks = ["RunEndReasons"]
 old = '''
-  /\ job' = [job EXCEPT ![j].pc = "memstep"]          \* the earlier memory entries stay'''
+TheMemoryWriterFails(j) ==
+  /\ job[j].pc = "memory"
+  /\ job' = [job EXCEPT ![j].pc = "memstep"]'''
 new = '''
+TheMemoryWriterFails(j) ==
+  /\ job[j].pc = "memory"
   /\ job' = [job EXCEPT ![j].pc = "afterGens", ![j].fail = "line", ![j].lineBy = "memory"]'''
 
 [[mutant]]
@@ -259,10 +332,14 @@ code = "GameWriter::accept_for_autoplay ends the run with no failure line"
 config = "runs"
 breaks = ["RunFailureLineStays"]
 old = '''
+       [] ours /\ ~readOk ->
             /\ failLine' = [failLine EXCEPT ![g] = -1]
+            /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
             /\ holder' = [holder EXCEPT ![g] = Idle]'''
 new = '''
+       [] ours /\ ~readOk ->
             /\ UNCHANGED failLine
+            /\ statusAns' = [statusAns EXCEPT ![g] = "none"]
             /\ holder' = [holder EXCEPT ![g] = Idle]'''
 
 [[mutant]]
@@ -316,7 +393,7 @@ breaks = ["StoppedJobWritesNothing"]
 old = '''
   /\ job[j].pc = "aheadsave"
   /\ more \in BOOLEAN
-  /\ IF Own(j)'''
+  /\ IF OwnAny(j)'''
 new = '''
   /\ job[j].pc = "aheadsave"
   /\ more \in BOOLEAN
@@ -341,10 +418,10 @@ config = "runs"
 breaks = ["RunEndReasons"]
 old = '''
   /\ job[j].pc = "aheadsave"
-  /\ IF Own(j) THEN job' = [job EXCEPT ![j].pc = "drop"] ELSE Moved(j)'''
+  /\ IF OwnAny(j) THEN job' = [job EXCEPT ![j].pc = "drop"] ELSE Moved(j)'''
 new = '''
   /\ job[j].pc = "aheadsave"
-  /\ IF Own(j) THEN job' = [job EXCEPT ![j].pc = "endfail", ![j].fail = "line", ![j].lineBy = "memory"]
+  /\ IF OwnAny(j) THEN job' = [job EXCEPT ![j].pc = "endfail", ![j].fail = "line", ![j].lineBy = "memory"]
      ELSE Moved(j)'''
 
 [[mutant]]
@@ -353,10 +430,10 @@ code = "Job::write_ahead passes on the failure line of a failed read or plan"
 config = "runs"
 breaks = ["RunEndReasons"]
 old = '''
-  /\ IF ~calls
+  /\ IF ~calls \/ job[j].textStale
        THEN job' = [job EXCEPT ![j].pc = "drop"]'''
 new = '''
-  /\ IF ~calls
+  /\ IF ~calls \/ job[j].textStale
        THEN job' = [job EXCEPT ![j].pc = "endfail", ![j].fail = "line", ![j].lineBy = "memory"]'''
 
 [[mutant]]
@@ -373,17 +450,23 @@ new = '''
 
 [[mutant]]
 name = "action-saved-at-the-start"
-code = "Job::generate saves the typed Action (the old JobWriter::save_input) before the narrator call"
+code = "Job::generate saves the typed Action before the narrator call"
 config = "jobs"
 breaks = ["ActionSavedWhole"]
 old = '''
-  /\ IF Own(j)
+AJobStartsAGeneration(j, cuts) ==
+  /\ job[j].pc = "start"
+  /\ cuts \in BOOLEAN
+  /\ IF OwnActive(j)
        THEN job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE CallPc(j)]
        ELSE Moved(j)
-  /\ UNCHANGED <<holder, failLine, optFail, last, nextJob>>
+  /\ UNCHANGED <<holder, failLine, optFail, last, statusAns, nextJob>>
   /\ JobSide /\ GhostsSame'''
 new = '''
-  /\ IF Own(j)
+AJobStartsAGeneration(j, cuts) ==
+  /\ job[j].pc = "start"
+  /\ cuts \in BOOLEAN
+  /\ IF OwnActive(j)
        THEN /\ IF job[j].kind = "action" /\ job[j].gen = "first"
                  THEN /\ last' = [last EXCEPT ![job[j].g] = "input"]
                       /\ Wrote(j)
@@ -391,9 +474,10 @@ new = '''
             /\ job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE CallPc(j)]
        ELSE /\ Moved(j)
             /\ UNCHANGED <<last, late>>
-  /\ UNCHANGED <<holder, failLine, optFail, nextJob>>
+  /\ UNCHANGED <<holder, failLine, optFail, statusAns, nextJob>>
   /\ JobSide
-  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, badAccept, deletedActive>>'''
+  /\ UNCHANGED <<cut, cutRuns, storyBusy, settingsRun, settingsActive, badAccept, deletedActive,
+                 badStatus, badConfig, wrongGame, staleOpt>>'''
 
 [[mutant]]
 name = "show-draft-without-busy-check"
@@ -403,11 +487,15 @@ breaks = ["BusyRefusesStory"]
 old = '''
 YouShowADraft(g) ==
   /\ "story" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
   /\ g \in exists
-  /\ holder[g].kind = "none"                         \* `require_idle`'''
+  /\ holder[g].kind = "none"'''
 new = '''
 YouShowADraft(g) ==
   /\ "story" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
   /\ g \in exists'''
 
 [[mutant]]
@@ -417,20 +505,20 @@ config = "drafts"
 breaks = ["StoppedJobWritesNothing"]
 old = '''
   /\ job[j].pc = "draftsave"
-  /\ IF Own(j)'''
+  /\ IF OwnActive(j)'''
 new = '''
   /\ job[j].pc = "draftsave"
   /\ IF TRUE'''
 
 [[mutant]]
 name = "draft-memory-save-without-id-check"
-code = "JobWriter::save_memory_entries of a Draft Job (EntriesLand::InRewrittenSwipe) writes with no job id check"
+code = "JobWriter::save_memory_entries of a Draft Job writes with no job id check"
 config = "drafts"
 breaks = ["StoppedJobWritesNothing"]
 old = '''
   /\ job[j].pc = "memsave"
   /\ more \in BOOLEAN
-  /\ IF Own(j)'''
+  /\ IF OwnActive(j)'''
 new = '''
   /\ job[j].pc = "memsave"
   /\ more \in BOOLEAN
@@ -442,9 +530,15 @@ code = "JobWriter::save_used_draft writes with no job id check"
 config = "drafts"
 breaks = ["StoppedJobWritesNothing"]
 old = '''
+TheUsedDraftIsSaved(j) ==
+  /\ job[j].pc = "usesave"
+  /\ LET g == job[j].g
          savesNarr == last[g] = "narr"
-     IN IF Own(j)'''
+     IN IF OwnActive(j)'''
 new = '''
+TheUsedDraftIsSaved(j) ==
+  /\ job[j].pc = "usesave"
+  /\ LET g == job[j].g
          savesNarr == last[g] = "narr"
      IN IF TRUE'''
 
@@ -454,6 +548,211 @@ code = "GameWriter::accept_in_tx saves no request of a Draft Job"
 config = "drafts"
 breaks = ["DraftJobKeepsRequest"]
 old = '''
-                  !.asked = (k = "draft")]]'''
+                      !.asked = (k = "draft")]'''
 new = '''
-                  !.asked = FALSE]]'''
+                      !.asked = FALSE]'''
+
+[[mutant]]
+name = "two-step-status-read"
+code = "Status read reads busy state and games.failure outside one hold (B1)"
+config = "jobs"
+breaks = ["StatusReadConsistent"]
+old = '''
+YouReadStatus(g) ==
+  /\ "status" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
+  /\ g \in exists
+  /\ pending.status.g = 0
+  /\ LET hasActive == holder[g].kind = "run" \/ (holder[g].kind = "job" /\ holder[g].job # NoJob)
+         ans == CASE hasActive -> "busy"
+                  [] failLine[g] # 0 -> "failed"
+                  [] holder[g].kind # "none" -> "busy"
+                  [] OTHER -> "idle"
+         mustFail == ~hasActive /\ failLine[g] # 0
+     IN /\ statusAns' = [statusAns EXCEPT ![g] = ans]
+        /\ badStatus' = (badStatus \/ ((holder[g].kind # "none" \/ failLine[g] # 0) /\ ans = "idle")
+                                   \/ (mustFail /\ ans # "failed"))
+  /\ UNCHANGED <<exists, fresh, active, shownGame, draftGame, pointerBy, holder, failLine, optFail,
+                 last, gameMode, nextJob, nextRun, job, run, pending, cut, cutRuns,
+                 late, storyBusy, settingsRun, settingsActive, badAccept, deletedActive, badConfig,
+                 wrongGame, staleOpt>>'''
+new = '''
+YouReadStatus(g) ==
+  /\ "status" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
+  /\ g \in exists
+  /\ pending.status.g = 0
+  /\ IF holder[g].kind # "none"
+       THEN /\ statusAns' = [statusAns EXCEPT ![g] = "busy"]
+            /\ UNCHANGED pending
+       ELSE /\ pending' = [pending EXCEPT !.status = [g |-> g, hadFail |-> failLine[g] # 0]]
+            /\ UNCHANGED statusAns
+  /\ UNCHANGED <<exists, fresh, active, shownGame, draftGame, pointerBy, holder, failLine, optFail,
+                 last, gameMode, nextJob, nextRun, job, run, cut, cutRuns,
+                 late, storyBusy, settingsRun, settingsActive, badAccept, deletedActive, badStatus,
+                 badConfig, wrongGame, staleOpt>>'''
+
+[[mutant]]
+name = "status-masks-failed-behind-tail"
+code = "Status read returns busy from tail-only holder before checking games.failure"
+config = "jobs"
+breaks = ["StatusReadConsistent"]
+old = '''
+         ans == CASE hasActive -> "busy"
+                  [] failLine[g] # 0 -> "failed"
+                  [] holder[g].kind # "none" -> "busy"
+                  [] OTHER -> "idle"'''
+new = '''
+         ans == CASE holder[g].kind # "none" -> "busy"
+                  [] failLine[g] # 0 -> "failed"
+                  [] OTHER -> "idle"'''
+
+[[mutant]]
+name = "preset-check-outside-hold"
+code = "GameCatalogue::save_game_settings checks presets before entering GameWriter::save_game_settings hold (B12)"
+config = "jobs"
+breaks = ["ConfigCheckMatchesWrite"]
+old = '''
+YouSaveTheGameSettings(g, m) ==
+  /\ "settings" \in Env
+  /\ g \in exists
+  /\ m \in Modes
+  /\ pending.cfg.g = 0
+  /\ ~SettingsLocked(g)
+  /\ LET modeRead == gameMode[g] IN
+       /\ gameMode' = [gameMode EXCEPT ![g] = m]
+       /\ badConfig' = (badConfig \/ modeRead # gameMode[g])
+       /\ settingsRun' = (settingsRun \/ holder[g].kind = "run")
+       /\ settingsActive' = (settingsActive \/ (holder[g].kind = "job" /\ ~holder[g].sendFree))
+  /\ UNCHANGED <<exists, fresh, active, shownGame, draftGame, pointerBy, holder, failLine, optFail,
+                 last, statusAns, nextJob, nextRun, job, run, pending, cut, cutRuns,
+                 late, storyBusy, badAccept, deletedActive, badStatus, wrongGame, staleOpt>>'''
+new = '''
+YouSaveTheGameSettings(g, m) ==
+  /\ "settings" \in Env
+  /\ g \in exists
+  /\ m \in Modes
+  /\ \/ /\ pending.cfg.g = 0
+        /\ pending' = [pending EXCEPT !.cfg = [g |-> g, modeRead |-> gameMode[g], newMode |-> m]]
+        /\ UNCHANGED <<gameMode, settingsRun, settingsActive, badConfig>>
+     \/ /\ ~SettingsLocked(g)
+        /\ gameMode' = [gameMode EXCEPT ![g] = m]
+        /\ UNCHANGED <<pending, settingsRun, settingsActive, badConfig>>
+  /\ UNCHANGED <<exists, fresh, active, shownGame, draftGame, pointerBy, holder, failLine, optFail,
+                 last, statusAns, nextJob, nextRun, job, run, cut, cutRuns, late,
+                 storyBusy, badAccept, deletedActive, badStatus, wrongGame, staleOpt>>'''
+
+[[mutant]]
+name = "request-without-active-game-check"
+code = "HTTP handler ignores named game check against active and applies request to active (G5)"
+config = "games"
+breaks = ["NamedGameMatchesActive"]
+old = '''
+  /\ "plain" \in Env
+  /\ g \in ClientNamed
+  /\ g = active
+  /\ g \in exists
+  /\ k \in PlainKinds
+  /\ nextJob \in JobIds
+  /\ \/ holder[g].kind = "none"
+     \/ (holder[g].kind = "job" /\ (holder[g].job = NoJob \/ holder[g].sendFree) /\ SendFreeAllows(k))
+  /\ LET tgt == g
+         prevActive == IF holder[tgt].kind = "job" THEN holder[tgt].job ELSE NoJob
+         prevTail == IF holder[tgt].kind = "job" THEN holder[tgt].tail ELSE {}
+         newTail == IF prevActive # NoJob THEN prevTail \cup {prevActive} ELSE prevTail
+         clearTailOpt == (k = "options")
+         newRec == [NoJobState EXCEPT !.g = tgt, !.kind = k,
+                      !.pc = CASE k = "options" -> "optstart"
+                               [] k = "use" -> "usesave"
+                               [] OTHER -> "start",
+                      !.opt = CASE k = "options" -> "ondemand"
+                                [] k = "draft" -> "none"
+                                [] OTHER -> "after",
+                      !.asked = (k = "draft")]
+     IN /\ storyBusy' = (storyBusy \/ ~(holder[tgt].kind = "none" \/ (holder[tgt].kind = "job" /\ (holder[tgt].job = NoJob \/ holder[tgt].sendFree) /\ SendFreeAllows(k))))
+        /\ wrongGame' = (wrongGame \/ tgt # active \/ tgt # g)'''
+new = '''
+  /\ "plain" \in Env
+  /\ g \in ClientNamed
+  /\ active \in exists
+  /\ k \in PlainKinds
+  /\ nextJob \in JobIds
+  /\ \/ holder[active].kind = "none"
+     \/ (holder[active].kind = "job" /\ (holder[active].job = NoJob \/ holder[active].sendFree) /\ SendFreeAllows(k))
+  /\ LET tgt == active
+         prevActive == IF holder[tgt].kind = "job" THEN holder[tgt].job ELSE NoJob
+         prevTail == IF holder[tgt].kind = "job" THEN holder[tgt].tail ELSE {}
+         newTail == IF prevActive # NoJob THEN prevTail \cup {prevActive} ELSE prevTail
+         clearTailOpt == (k = "options")
+         newRec == [NoJobState EXCEPT !.g = tgt, !.kind = k,
+                      !.pc = CASE k = "options" -> "optstart"
+                               [] k = "use" -> "usesave"
+                               [] OTHER -> "start",
+                      !.opt = CASE k = "options" -> "ondemand"
+                                [] k = "draft" -> "none"
+                                [] OTHER -> "after",
+                      !.asked = (k = "draft")]
+     IN /\ storyBusy' = (storyBusy \/ ~(holder[tgt].kind = "none" \/ (holder[tgt].kind = "job" /\ (holder[tgt].job = NoJob \/ holder[tgt].sendFree) /\ SendFreeAllows(k))))
+        /\ wrongGame' = (wrongGame \/ tgt # active \/ tgt # g)'''
+
+[[mutant]]
+name = "release-send-too-early"
+code = "Job frees Send before Narrator saves and Quantifier finishes"
+config = "jobs"
+breaks = ["NoConcurrentNarration"]
+old = '''
+  /\ IF OwnActive(j)
+       THEN job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE CallPc(j)]
+       ELSE Moved(j)
+  /\ UNCHANGED <<holder, failLine, optFail, last, statusAns, nextJob>>'''
+new = '''
+  /\ IF OwnActive(j)
+       THEN /\ job' = [job EXCEPT ![j].pc = IF cuts THEN "memory" ELSE CallPc(j)]
+            /\ holder' = [holder EXCEPT ![job[j].g] =
+                            IF @.kind = "job" /\ @.job = j THEN [@ EXCEPT !.sendFree = TRUE] ELSE @]
+       ELSE /\ Moved(j)
+            /\ UNCHANGED holder
+  /\ UNCHANGED <<failLine, optFail, last, statusAns, nextJob>>'''
+
+[[mutant]]
+name = "options-without-tail-fence"
+code = "JobWriter::save_options does not check tail.current_at() == target_at"
+config = "jobs"
+breaks = ["DockMatchesCurrentSwipe"]
+old = '''
+         fenced == (~job[j].canOpt \/ job[j].optStale)'''
+new = '''
+         fenced == ~job[j].canOpt'''
+
+[[mutant]]
+name = "options-without-canopt-check"
+code = "JobWriter::save_options skips can_write_options check for tail Jobs"
+config = "jobs"
+breaks = ["DockMatchesCurrentSwipe"]
+old = '''
+         fenced == (~job[j].canOpt \/ job[j].optStale)'''
+new = '''
+         fenced == job[j].optStale'''
+
+[[mutant]]
+name = "write-ahead-dropped-when-send-accepts"
+code = "GameWriter::accept overwrites the holder instead of moving send_free Job into tail"
+config = "jobs"
+without = ["OneJob"]
+breaks = ["NextJobKeepsHolder"]
+old = '''
+         newTail == IF prevActive # NoJob THEN prevTail \cup {prevActive} ELSE prevTail'''
+new = '''
+         newTail == prevTail'''
+
+[[mutant]]
+name = "release-send-after-event-failure"
+code = "Job::run_story calls release_send even when a Trigger event Narration failed"
+config = "jobs"
+breaks = ["SendFreeNoFailure"]
+old = '''
+ShouldReleaseSend(j) == job[j].fail = "none" /\ job[j].narr /\ (CanRunOptions(j) \/ CanWriteAhead(j))'''
+new = '''
+ShouldReleaseSend(j) == job[j].narr /\ (CanRunOptions(j) \/ CanWriteAhead(j))'''

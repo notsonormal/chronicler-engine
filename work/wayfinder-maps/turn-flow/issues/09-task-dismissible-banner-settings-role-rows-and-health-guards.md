@@ -1,7 +1,7 @@
 # Build the dismissible banner, the Settings role rows and the Role health guards
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -29,3 +29,30 @@ Build answers 1 to 5, 7, 8 and 9 of [Decide the boundary between Role health and
 1. Each item above is built, with its spec scenario and its test, and no migration is added.
 2. `python build.py test-pattern` for each new test, `python build.py integration`, `python build.py browser` and `python build.py validate-docs` pass, and the answer lists them.
 3. A line goes on [Engine fixes, second group](../../fable-audit/issues/06-task-engine-fixes-second-group.md) and on [Judge an empty answer once, before the record](../../uncomplect-audit/issues/06-task-judge-an-empty-answer-once.md) naming what this ticket built.
+
+## Answer
+
+Implemented items 1 to 7 without adding any database migration:
+
+1. **Dismissible failure banner** (`src/application/games/view_query.rs`, `src/adapters/driving/http/builders/headers.rs`, `assets/dashboard-errors.js`, `assets/styles.css`, `assets/index.html`):
+   - Added `id` and `created_at` to `RoleHealth` from `Storage::newest_llm_message_of_role`.
+   - `failure_banner_html` renders one `.failure-banner-role` element per degraded Role carrying `data-role`, `data-failure-id`, `data-keep="hidden"`, and a `.failure-banner-dismiss` button inside `<div class="error-disclosure" data-keep="hidden">`.
+   - `assets/dashboard-errors.js` parses positive integer ids strictly via `parsePositiveId` and tracks per-Role watermarks in `localStorage` (`"chronicle.dismissedRoleFailures"`), keeping dismissed Roles (`id <= watermark`) hidden across reloads, tab switches, Game switches, Game deletes, and Game resets while reappearing for any newer failed call id (`Styles` + `dashboard-errors.js` cache-busters bumped). `#failure-banner-unreachable` keeps its live alert behavior and has no dismiss control.
+2. **Settings role rows** (`src/adapters/driving/http/builders/headers.rs`):
+   - Decoupled `role_health_cell` from `role_failure_sentence`. Degraded Settings cells display `Degraded` and `"Last call failed at <YYYY-MM-DD HH:MM:SS UTC> — <backend> <model>"` with the raw error behind Details, no story-effect text, and no Clear button. Connection tests remain separate from `llm_messages`.
+3. **Unusable or cut Quantifier answer** (`src/application/agents/quantifier/utils/parser.rs`, `src/application/llm_recorder.rs`):
+   - `read_room_report` rejects `answer.stopped_at_limit` with `LlmFailure::AnswerTooLong` before parsing, alongside existing `Low`-confidence refusal, so a cut answer triggers retry #2 and failed attempts record `error_message` via `LlmCallRecorder::complete_judged` (`CallKind::Quantifier`). Valid JSON answers with empty `characters_present` remain `High` confidence and clear the banner; Room and Characters present are kept and status remains `"Ready"`. Left the Options Agent half of `fable-audit` ticket 06 untouched.
+4. **Empty Narration** (`src/application/narration/narrator.rs`, `src/application/llm_recorder.rs`):
+   - Made `LlmCallRecorder::complete_judged` `pub` and judged empty post-sanitized output (`result.text.trim().is_empty()`) inside `Narrator::narrate` before saving `llm_messages` (`NarrationFailure::Generation { stage: "narration", reason: "empty_text" }` mapped back to `GenerationFailureKind::EmptyText`). Narrator reads Degraded while the turn keeps Scenario 38.9's `EmptyText` line. Left `MemoryEntriesAnswer::read`, `complete_checked`, and `EmptyResponse`/`EmptyText` merging to `uncomplect-audit` ticket 06.
+5. **Rare Role pruning** (`src/adapters/driven/storage/llm_messages.rs`, `docs/diataxis/reference/storage.md`):
+   - Updated the 1,000-row prune SQL in `Storage::save_llm_message` to order deterministically (`ORDER BY created_at DESC, id DESC LIMIT ?1`) and retain `id IN (SELECT MAX(id) FROM llm_messages GROUP BY agent_name)`.
+6. **Stopped Job liveness guard** (`src/domain/model/generation_parameters.rs`, `src/application/pipeline/job.rs`, `src/application/generation/gate.rs`, `src/application/llm_recorder.rs`, `src/bootstrap/wiring.rs`, `src/test_support/`, `.agents/skills/verify-gate/`):
+   - Chose to **drop the late `llm_messages` save** via `GameWriter::record_if_job_live` rather than storing a dead/skipped marker column (preserves no-migration constraint cleanly while keeping diagnostic history strictly accurate for active/tail turns). `CallSettings` carries `job`, `Holder::has_job` (`NonEmptyTail::contains`) treats both active and write-ahead/Options tail Jobs as live and stopped/reset/deleted Jobs as dead, and `GameWriter::record_if_job_live` holds `BusyRegistry` across both the liveness check and `save_llm_message` to serialize cleanly with `stop`/`replace`/`delete`. `LlmCallRecorder::complete_and_read` also skips attempt #2 when `!self.is_job_live(settings)`. Registered `NonEmptyTail::contains`, `Holder::has_job`, `GameWriter::is_job_live`, and `GameWriter::record_if_job_live` in `.agents/skills/verify-gate/coverage.toml` (hashes recorded via `verify_coverage.py record`) and documented in `.agents/skills/verify-gate/SKILL.md` §"The model leaves out" and `docs/diataxis/reference/game_flow.md`.
+7. **Failed record write** (`src/application/llm_recorder.rs`):
+   - `LlmCallRecorder::complete_judged` logs `tracing::warn!` and returns the original provider or verdict error if `save_fn` fails.
+
+### Specs, Docs, Cross-Map Notes, and Verification
+- Specs & Diátaxis updated: `docs/specs/{actions.md,browser_dashboard.md,browser_settings.md,failure_display.md,settings.md}` (`2.5`, `16.101`, `16.102`, `20.16`, `38.1`, `38.6`, `38.9`, `38.20`, `38.24`–`38.27`, `40.7`); `docs/diataxis/reference/{frontend/dashboard.md,game_flow.md,storage.md}`.
+- Tests updated/added: `llm_recorder_tests::complete_and_read_skips_save_and_retry_when_job_is_not_live`, `narrator_tests::test_empty_narration_records_failed_call_and_returns_empty_text`, `quantifier::utils::parser_tests::test_read_room_report_refuses_stopped_at_limit_before_parsing`, `quantifier::utils::orchestration_tests::test_cut_quantifier_retries_then_degrades_and_empty_json_list_stays_valid`, `http::settings` (`20.16`), `http::actions` (`2.5`), `http::failure_display` (`38.1`, `38.6`, `38.9`, `38.20`, `38.24`–`38.27`), `browser::stub::failure_display` (`16.101`, `16.102`), `browser::stub::settings` (`40.7`).
+- Added coordination lines to `work/wayfinder-maps/fable-audit/issues/06-task-engine-fixes-second-group.md` and `work/wayfinder-maps/uncomplect-audit/issues/06-task-judge-an-empty-answer-once.md`.
+- Full gate (`python build.py`): exit `0` (`logs/build_20261214_200330_1046767.log`) — `261` guardrail tests passed, `1052` integration tests passed (`2` LLM tests skipped), `47` browser tests passed; `python scripts/verify_coverage.py check` exited `0` with zero warnings.

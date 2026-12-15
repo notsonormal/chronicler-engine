@@ -27,3 +27,13 @@ fn test_spent_token_budget_is_its_own_kind() {
         GenerationFailureKind::TokenBudgetSpent
     );
 }
+
+#[test]
+fn test_other_http_status_codes_map_to_unreachable() {
+    let failure = GenerationFailure::from_engine_error(&EngineError::Llm(LlmFailure::Http {
+        status: 500,
+        body: "HTTP 500 error".to_string(),
+    }));
+    assert_eq!(failure.kind, GenerationFailureKind::Unreachable);
+    assert_eq!(failure.line(), "The language model could not be reached.");
+}

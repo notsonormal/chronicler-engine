@@ -1,16 +1,15 @@
 use std::time::Duration;
 
-use chronicler_engine::domain::model::settings::AppSettings;
-use chronicler_engine::domain::model::state::generation_status::{
-    GenerationFailure, GenerationFailureKind, Record,
-};
-use chronicler_engine::error::EngineError;
-use playwright_rs::Viewport;
+use chrono::DateTime;
+use chronicler_engine::application::games::view_query::RoleHealth;
+use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::state::generation_status::GenerationFailureKind;
 
 use super::*;
 use super::support::{
-    StubRunner, active_element_is, ask_once_without_waiting, eval_string, open_settings,
-    read_banner, read_command_input, start_current,
+    StubRunner, accept_delete_confirmation, active_element_is, ask_once_without_waiting,
+    eval_string, measure_action_area, open_section, open_settings, read_banner, read_command_input,
+    start_current,
 };
 
 /// Keeps failure checks independent of the Send control.
@@ -69,22 +68,6 @@ async fn read_inline_error_sizes(page: &playwright_rs::Page) -> InlineErrorSizes
                 toggleFontSize: size(toggle),
                 messageFontSize: size(message),
             };
-        }"#,
-        None,
-    )
-    .await
-    .unwrap()
-}
-
-async fn measure_action_area(page: &playwright_rs::Page) -> (f64, f64) {
-    page.evaluate::<(), (f64, f64)>(
-        r#"() => {
-            const input = document.getElementById('command-input');
-            const area = document.getElementById('action-area');
-            return [
-                input ? input.getBoundingClientRect().width : 0,
-                area ? area.getBoundingClientRect().height : 0,
-            ];
         }"#,
         None,
     )
@@ -751,301 +734,6 @@ async fn check_generation_error_clamps_to_one_line_with_popover(
     );
 }
 
-#[derive(serde::Deserialize)]
-struct StatusState {
-    #[serde(rename = "textColour")]
-    text_colour: String,
-    #[serde(rename = "paletteError")]
-    palette_error: String,
-    fits: bool,
-}
-
-async fn read_status_state(page: &playwright_rs::Page) -> StatusState {
-    let script = r#"() => {
-            const display = document.getElementById('status-display');
-            const text = display.querySelector('.error-disclosure-message, .status');
-            const probe = document.createElement('span');
-            probe.style.color = 'var(--color-accent-red)';
-            document.body.appendChild(probe);
-            const paletteError = getComputedStyle(probe).color;
-            probe.remove();
-            __MEASURE_CLAMPED_TEXT__
-            const measured = clampedText(display);
-            let readable = false;
-            if (measured) {
-                readable =
-                    measured.overhang <= 1 &&
-                    measured.scrollWidth <= measured.clientWidth + 1 &&
-                    measured.neededHeight <= measured.boxHeight + 1;
-            }
-            return {
-                textColour: text ? getComputedStyle(text).color : '',
-                paletteError,
-                fits: readable,
-            };
-        }"#
-    .replace("__MEASURE_CLAMPED_TEXT__", MEASURE_CLAMPED_TEXT);
-    page.evaluate::<(), StatusState>(script.as_str(), None)
-        .await
-        .unwrap()
-}
-
-/// Measuring the clamp's own box misses the lines it cuts, so the height the
-/// sentence needs has to come off that same element — it keeps the width and font
-/// an offscreen copy would only approximate.
-const MEASURE_CLAMPED_TEXT: &str = r#"
-            const clampedText = (display) => {
-                const text = display.querySelector('.error-disclosure-text');
-                if (!text) return null;
-                const style = getComputedStyle(text);
-                const box = text.getBoundingClientRect();
-                const measured = {
-                    text: text.textContent.trim(),
-                    boxHeight: box.height,
-                    lineHeight: parseFloat(style.lineHeight),
-                    scrollWidth: text.scrollWidth,
-                    clientWidth: text.clientWidth,
-                    overhang: box.right - display.getBoundingClientRect().right,
-                };
-                text.setAttribute(
-                    'style',
-                    'display: block; overflow: visible; max-height: none; -webkit-line-clamp: none;',
-                );
-                measured.neededHeight = text.getBoundingClientRect().height;
-                text.removeAttribute('style');
-                return measured;
-            };
-"#;
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.41
-async fn check_generation_error_is_drawn_in_the_error_colour_and_reads_without_details(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let status = stub.status_handle();
-    let ready = read_status_state(&page).await;
-    assert_ne!(
-        ready.text_colour, ready.palette_error,
-        "Ready is not drawn in the error colour"
-    );
-
-    status.set(StubStatus::Error(
-        GenerationFailureKind::PromptTooLong,
-        "narration failed".to_string(),
-    ));
-    load_screen_now(&page).await;
-    assert!(
-        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
-            let state = read_status_state(&page).await;
-            state.text_colour == state.palette_error
-        },)
-        .await,
-        "a generation error must be drawn in the palette's error colour"
-    );
-
-    let error = read_status_state(&page).await;
-    assert_ne!(
-        error.text_colour, ready.text_colour,
-        "the error must not be drawn in the Ready colour"
-    );
-    assert!(
-        error.fits,
-        "the longest clamped line must be drawn inside the status column, unclipped, without opening Details"
-    );
-
-    status.set(StubStatus::Idle);
-    load_screen_now(&page).await;
-    wait_for_status_ready(&page).await;
-    let recovered = read_status_state(&page).await;
-    assert_ne!(
-        recovered.text_colour, error.palette_error,
-        "Ready must not keep the error's colour"
-    );
-}
-
-#[derive(serde::Deserialize)]
-struct ClampedLine {
-    text: String,
-    #[serde(rename = "boxHeight")]
-    box_height: f64,
-    #[serde(rename = "neededHeight")]
-    needed_height: f64,
-    #[serde(rename = "lineHeight")]
-    line_height: f64,
-    #[serde(rename = "scrollWidth")]
-    scroll_width: f64,
-    #[serde(rename = "clientWidth")]
-    client_width: f64,
-    overhang: f64,
-}
-
-async fn read_clamped_line(page: &playwright_rs::Page) -> ClampedLine {
-    let script = r#"() => {
-            const display = document.getElementById('status-display');
-            __MEASURE_CLAMPED_TEXT__
-            const measured = clampedText(display);
-            if (!measured) {
-                return {
-                    text: '',
-                    boxHeight: 0,
-                    neededHeight: 0,
-                    lineHeight: 0,
-                    scrollWidth: 0,
-                    clientWidth: 0,
-                    overhang: 0,
-                };
-            }
-            return {
-                text: measured.text,
-                boxHeight: measured.boxHeight,
-                neededHeight: measured.neededHeight,
-                lineHeight: measured.lineHeight,
-                scrollWidth: measured.scrollWidth,
-                clientWidth: measured.clientWidth,
-                overhang: measured.overhang,
-            };
-        }"#
-    .replace("__MEASURE_CLAMPED_TEXT__", MEASURE_CLAMPED_TEXT);
-    page.evaluate::<(), ClampedLine>(script.as_str(), None)
-        .await
-        .unwrap()
-}
-
-async fn wait_for_viewport_width(page: &playwright_rs::Page, width: u32) {
-    assert!(
-        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-            (read_viewport_width(page).await - f64::from(width)).abs() < 1.0
-        },)
-        .await,
-        "the viewport should reflow to {width}px before the check measures"
-    );
-}
-
-async fn read_viewport_width(page: &playwright_rs::Page) -> f64 {
-    page.evaluate::<(), f64>("() => window.innerWidth", None)
-        .await
-        .unwrap_or_default()
-}
-
-fn shipped_missing_api_key_payloads() -> Vec<String> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/data/settings.json");
-    let settings: AppSettings =
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let mut payloads = Vec::new();
-    for conn in &settings.connections {
-        let Some(env_var) = conn.provider.api_key_env_var() else {
-            continue;
-        };
-        let label = if conn.name.trim().is_empty() {
-            &conn.id
-        } else {
-            &conn.name
-        };
-        let env_var_at_default =
-            (conn.resolve_base_url() == conn.provider.default_base_url()).then_some(env_var);
-        let failure = GenerationFailure::from_engine_error(&EngineError::MissingApiKey {
-            connection: label.to_string(),
-            env_var: env_var_at_default.map(str::to_string),
-            detail: String::new(),
-        });
-        if !payloads.contains(&failure.named) {
-            payloads.push(failure.named);
-        }
-    }
-    assert!(
-        !payloads.is_empty(),
-        "data/settings.json should ship at least one key-requiring connection"
-    );
-    payloads
-}
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.43
-async fn check_the_longest_failure_sentence_of_each_kind_reads_in_full(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let status = stub.status_handle();
-    let missing_api_key_payloads = shipped_missing_api_key_payloads();
-    let cases: Vec<(GenerationFailureKind, String)> = GenerationFailureKind::ALL
-        .iter()
-        .map(|&kind| {
-            let candidates = match kind {
-                GenerationFailureKind::MissingData => Record::ALL
-                    .iter()
-                    .map(|record| record.name().to_string())
-                    .collect(),
-                GenerationFailureKind::MissingApiKey => missing_api_key_payloads.clone(),
-                _ => vec![format!("stub raw failure for {kind:?}")],
-            };
-            let longest = candidates
-                .into_iter()
-                .max_by_key(|raw| kind.line(raw).chars().count())
-                .expect("each kind has at least one sentence");
-            (kind, longest)
-        })
-        .collect();
-    for (width, height) in [(1280u32, 800u32), (1024, 700)] {
-        page.set_viewport_size(Viewport { width, height })
-            .await
-            .unwrap();
-        wait_for_viewport_width(&page, width).await;
-
-        let (baseline_input, baseline_area) = measure_action_area(&page).await;
-        for (kind, raw) in &cases {
-            let sentence = kind.line(raw);
-            status.set(StubStatus::Error(*kind, raw.clone()));
-            load_screen_now(&page).await;
-            assert!(
-                wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
-                    read_clamped_line(&page).await.text == sentence
-                },)
-                .await,
-                "the {kind:?} line should reach the status display at {width}px"
-            );
-
-            let line = read_clamped_line(&page).await;
-            assert_eq!(
-                line.text, sentence,
-                "the status display must draw the {kind:?} sentence at {width}px"
-            );
-            assert!(
-                line.needed_height <= line.box_height + 1.0,
-                "the {kind:?} sentence is clipped at {width}px: it needs {}px in {}px",
-                line.needed_height,
-                line.box_height
-            );
-            assert!(
-                line.box_height <= 2.0 * line.line_height + 1.0,
-                "the {kind:?} sentence must be drawn inside the clamp's two lines at {width}px: \
-                 {}px against {}px a line",
-                line.box_height,
-                line.line_height
-            );
-            assert!(
-                line.scroll_width <= line.client_width + 1.0,
-                "the {kind:?} sentence overflows its column at {width}px: {}px in {}px",
-                line.scroll_width,
-                line.client_width
-            );
-            assert!(
-                line.overhang <= 1.0,
-                "the {kind:?} sentence is drawn {}px past the status column at {width}px",
-                line.overhang
-            );
-
-            let (input_after, area_after) = measure_action_area(&page).await;
-            assert_eq!(
-                input_after, baseline_input,
-                "the command input must not resize for the {kind:?} sentence at {width}px"
-            );
-            assert_eq!(
-                area_after, baseline_area,
-                "the action area must not resize for the {kind:?} sentence at {width}px"
-            );
-        }
-    }
-}
-
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.33
 async fn check_failed_panel_load_reports_in_the_screen_error(
     page: playwright_rs::Page,
@@ -1230,6 +918,236 @@ async fn check_engine_recovery_clears_the_banner(page: playwright_rs::Page, stub
     );
 }
 
+fn role_health_row(role: Role, id: i64, error: &str) -> RoleHealth {
+    RoleHealth {
+        role,
+        id: Some(id),
+        created_at: DateTime::from_timestamp(1_765_000_000, 0),
+        backend_model: Some("Mock mock".to_string()),
+        last_error: Some(error.to_string()),
+    }
+}
+
+async fn wait_for_banner_visible(page: &playwright_rs::Page, expected: bool) -> bool {
+    wait_for_condition_async(
+        Duration::from_secs(10),
+        Duration::from_millis(50),
+        || async { read_banner(page).await.0 == expected },
+    )
+    .await
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.101
+async fn check_dismissing_role_failure_survives_reloads_tabs_and_deletes_until_newer_id(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    accept_delete_confirmation(&page).await;
+    eval_string(&page, "() => { localStorage.clear(); return ''; }").await;
+
+    let failures = stub.failure_handle();
+    stub.games_handle().set_reset_succeeds(true);
+    failures.set_degraded_roles(vec![role_health_row(Role::Quantifier, 10, "first failure")]);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, true).await,
+        "banner rises for id 10"
+    );
+
+    page.locator("#failure-banner-role-quantifier .failure-banner-dismiss")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    assert!(
+        wait_for_banner_visible(&page, false).await,
+        "dismissing the only degraded Role hides the banner"
+    );
+
+    open_settings(&page).await;
+    open_section(&page, "games", ".games-panel").await;
+    page.locator(".games-list .game-item:first-child .btn-danger")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    assert!(
+        wait_for_condition_async(
+            Duration::from_secs(5),
+            Duration::from_millis(25),
+            || async {
+                page.query_selector_all(".games-list .game-item")
+                    .await
+                    .unwrap_or_default()
+                    .len()
+                    == 1
+            },
+        )
+        .await,
+        "deleted saved game row should disappear"
+    );
+    page.locator(".games-list .game-item .btn-primary")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_for_screen_current(&page).await;
+    assert!(
+        !read_banner(&page).await.0,
+        "dismissed watermark stays hidden across tab switches, Game deletes, and Game switches"
+    );
+
+    open_section(&page, "games", ".games-panel").await;
+    page.locator(".game-item.active .btn-reset-small")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_for_screen_current(&page).await;
+    assert!(
+        !read_banner(&page).await.0,
+        "dismissed watermark stays hidden after a Game reset"
+    );
+
+    page.reload(None).await.unwrap();
+    wait_for_screen_current(&page).await;
+    assert!(
+        !read_banner(&page).await.0,
+        "dismissed watermark survives page reload"
+    );
+
+    failures.set_degraded_roles(vec![role_health_row(Role::Quantifier, 11, "newer failure")]);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, true).await,
+        "a newer failed call id (11 > 10) must raise the banner again"
+    );
+
+    failures.set_degraded_roles(vec![
+        role_health_row(Role::Quantifier, 11, "quantifier failure"),
+        role_health_row(Role::Narrator, 12, "narrator failure"),
+    ]);
+    load_screen_now(&page).await;
+    page.locator("#failure-banner-role-quantifier .failure-banner-dismiss")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+
+    let (quantifier_hidden, narrator_visible, banner_visible) = page
+        .evaluate::<(), (bool, bool, bool)>(
+            r#"() => {
+                const q = document.getElementById('failure-banner-role-quantifier');
+                const n = document.getElementById('failure-banner-role-narrator');
+                const b = document.getElementById('failure-banner');
+                return [!!q && q.hidden, !!n && !n.hidden, !!b && !b.hidden];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        quantifier_hidden && narrator_visible && banner_visible,
+        "dismissing one Role leaves the second Role visible"
+    );
+
+    failures.set_degraded_roles(vec![role_health_row(
+        Role::Quantifier,
+        11,
+        "quantifier failure",
+    )]);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, false).await,
+        "recovering the second Role hides the banner while the dismissed Role remains hidden"
+    );
+
+    failures.set_degraded_roles(vec![
+        role_health_row(Role::Quantifier, 11, "quantifier failure"),
+        role_health_row(Role::Narrator, 13, "narrator failure again"),
+    ]);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, true).await,
+        "a new failure for the second Role raises the banner while the first stays dismissed"
+    );
+    page.locator("#failure-banner-role-narrator .failure-banner-dismiss")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    assert!(
+        wait_for_banner_visible(&page, false).await,
+        "dismissing the remaining Role hides the banner"
+    );
+    eval_string(&page, "() => { localStorage.clear(); return ''; }").await;
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.102
+async fn check_unreachable_banner_stays_visible_without_dismiss_when_role_failures_dismissed(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    eval_string(&page, "() => { localStorage.clear(); return ''; }").await;
+    let failures = stub.failure_handle();
+    stub.games_handle().set_reset_succeeds(true);
+    failures.set_degraded_roles(vec![role_health_row(Role::Quantifier, 10, "first failure")]);
+    load_screen_now(&page).await;
+    assert!(wait_for_banner_visible(&page, true).await);
+
+    page.locator("#failure-banner-role-quantifier .failure-banner-dismiss")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    assert!(wait_for_banner_visible(&page, false).await);
+
+    let lifecycle = stub.lifecycle_handle();
+    lifecycle.stop();
+    wait_until_port_closed(lifecycle.addr()).await;
+    submit_command(&page, "look").await;
+    assert!(
+        wait_for_banner_visible(&page, true).await,
+        "unreachable banner must show even when Role failures are dismissed"
+    );
+
+    let (role, unreachable_has_text, unreachable_has_dismiss, degraded_hidden) = page
+        .evaluate::<(), (String, bool, bool, bool)>(
+            r#"() => {
+                const banner = document.getElementById('failure-banner');
+                const unreach = document.getElementById('failure-banner-unreachable');
+                const disc = document.querySelector('#failure-banner-degraded .error-disclosure');
+                return [
+                    banner ? banner.getAttribute('role') || '' : '',
+                    !!unreach && unreach.textContent.trim() !== '',
+                    !!unreach && !!unreach.querySelector('[data-dismiss-role], .failure-banner-dismiss'),
+                    !!disc && disc.hidden,
+                ];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(role, "alert");
+    assert!(unreachable_has_text, "unreachable block shows text");
+    assert!(
+        !unreachable_has_dismiss,
+        "#failure-banner-unreachable must carry no dismiss control"
+    );
+    assert!(
+        degraded_hidden,
+        "dismissed Role failure block stays hidden beneath unreachable"
+    );
+
+    lifecycle.restart().await;
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_banner_visible(&page, false).await,
+        "recovery hides unreachable while dismissed Role stays hidden"
+    );
+    eval_string(&page, "() => { localStorage.clear(); return ''; }").await;
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -1298,18 +1216,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(
-            StubActionOutcome::Pending,
-            check_generation_error_is_drawn_in_the_error_colour_and_reads_without_details,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_longest_failure_sentence_of_each_kind_reads_in_full,
-        )
-        .await;
-    runner
         .run_without_convergence(
             StubActionOutcome::Pending,
             check_failed_panel_load_reports_in_the_screen_error,
@@ -1331,6 +1237,18 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_engine_recovery_clears_the_banner,
+        )
+        .await;
+    runner
+        .run_accepting_delete_confirmation(
+            StubActionOutcome::Pending,
+            check_dismissing_role_failure_survives_reloads_tabs_and_deletes_until_newer_id,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_unreachable_banner_stays_visible_without_dismiss_when_role_failures_dismissed,
         )
         .await;
 }

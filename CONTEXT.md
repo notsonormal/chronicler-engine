@@ -33,7 +33,8 @@ A part of a World: the starting state of a new Game. It has its starting Room, i
 _Avoid_: Campaign, module
 
 **Room**:
-A place on the map of a World. A Game can add Rooms that the map of its World does not have.
+A place on the map of a World.
+A Game can add Rooms that the map of its World does not have. The Quantifier adds one when the Persona goes to a new place, and the player can add one by hand. An added Room has a name and a description, and its id is `added_` and the words of its name.
 _Avoid_: Location, area
 
 ### Persona and Characters

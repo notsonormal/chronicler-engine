@@ -47,8 +47,9 @@ use chronicler_engine::application::generation::gate::{
     AutoplayProgress, Busy, JobProgress, PendingRow,
 };
 use chronicler_engine::application::games::view_query::RoleHealth;
-use chronicler_engine::domain::model::agent::{Kind, Role};
-use chronicler_engine::domain::model::llm_message::LlmMessage;
+use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use chronicler_engine::domain::model::message::Maker;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, NarratorMode};
@@ -82,6 +83,8 @@ fn stub_roles(degraded: bool) -> Vec<RoleHealth> {
     if degraded {
         vec![RoleHealth {
             role: Role::Quantifier,
+            id: Some(1),
+            created_at: chrono::DateTime::from_timestamp(1_765_000_000, 0),
             backend_model: Some("Mock mock".to_string()),
             last_error: Some("Characters present kept".to_string()),
         }]
@@ -90,8 +93,8 @@ fn stub_roles(degraded: bool) -> Vec<RoleHealth> {
     }
 }
 
-fn failure_banner_html_for(degraded: bool) -> String {
-    failure_banner_html(&stub_roles(degraded))
+fn failure_banner_html_for(roles: &[RoleHealth]) -> String {
+    failure_banner_html(roles)
 }
 
 const NARRATIVE_TEXT: &str = "Welcome to the Test World, Test Player! This is a simple scenario for testing the starting scenarios feature. Feel free to explore and test the game engine.\n\nThe tavern around you is warm and inviting. Wooden beams stretch across the ceiling, and a crackling fire in the hearth casts dancing shadows on the walls. The smell of fresh bread and mulled cider fills the air.\n\nBehind the bar, the bartender wipes down a mug and glances your way. \"First time in the Test Realm?\" he asks with a knowing smile. \"Don't worry, everyone here is friendly. Mostly.\"\n\nA merchant in the corner adjusts her pack and catches your eye. \"If you're heading north to the village square, mind the cobblestones. They get slippery after dark,\" she advises.\n\nYou take a moment to gather your bearings. The road ahead promises adventure, but for now, the warmth of the tavern offers a brief respite.";
@@ -120,6 +123,7 @@ fn story_log_html(
         entries: window,
         retrigger_allowed: true,
         world_description,
+        current_room_name: Some("Test Tavern".to_string()),
     };
     NarrationLogTemplate::new(&window, GameId(1), busy)
         .render()
@@ -159,24 +163,60 @@ fn canned_llm_messages(count: usize) -> Vec<LlmMessage> {
             parsed_response: "canned narration".to_string(),
             error_message: None,
             created_at: Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, id as u32).unwrap(),
-            game: None,
+            game: Some(GameId(1)),
+            call_kind: Some(CallKind::Narration),
         })
         .collect()
 }
 
-fn llm_messages_html(count: usize) -> String {
+fn all_stub_llm_messages(state: &StubState) -> Vec<LlmMessage> {
+    let count = state
+        .llm_message_count
+        .load(std::sync::atomic::Ordering::SeqCst);
+    let mut messages = canned_llm_messages(count);
+    let extra = state
+        .llm_extra_messages
+        .lock()
+        .expect("stub llm extra messages lock poisoned");
+    messages.extend(extra.iter().cloned());
+    messages
+}
+
+fn llm_messages_html(state: &StubState, llm_messages_filter: Option<LlmMessagesFilter>) -> String {
     use askama::Template;
     use chronicler_engine::adapters::driving::http::templates::LlmMessagesTemplate;
 
-    LlmMessagesTemplate::new(&canned_llm_messages(count))
+    let active_game = state
+        .changes
+        .lock()
+        .expect("stub changes lock poisoned")
+        .game
+        .map(GameId);
+    let games = state.games.lock().expect("stub games lock poisoned");
+    let mut game_choices: Vec<(GameId, &str)> = vec![(GameId(1), games.active_name.as_str())];
+    for (id, name) in &games.saved {
+        game_choices.push((GameId(*id), name.as_str()));
+    }
+    let filter = LlmMessagesFilter::resolve(llm_messages_filter, active_game, |id| {
+        game_choices.iter().any(|(known_id, _)| *known_id == id)
+    });
+    let filtered: Vec<LlmMessage> = all_stub_llm_messages(state)
+        .into_iter()
+        .filter(|message| match filter {
+            LlmMessagesFilter::All => true,
+            LlmMessagesFilter::Game(id) => message.game == Some(id),
+        })
+        .collect();
+
+    LlmMessagesTemplate::new(&filtered, &game_choices, active_game, filter)
         .render()
         .expect("render LLM messages")
 }
 
-fn settings_html(settings: &AppSettings, degraded: bool) -> String {
+fn settings_html(settings: &AppSettings, roles: &[RoleHealth]) -> String {
     use askama::Template;
 
-    SettingsTemplate::from_settings(settings, &stub_roles(degraded))
+    SettingsTemplate::from_settings(settings, roles)
         .render()
         .expect("render settings")
 }
@@ -469,8 +509,9 @@ struct StubState {
     generation_requests_accepted: std::sync::atomic::AtomicBool,
     request_layers: StubRequestLayers,
     delete_succeeds: std::sync::atomic::AtomicBool,
+    reset_succeeds: std::sync::atomic::AtomicBool,
     deleted: std::sync::atomic::AtomicBool,
-    header_degraded: std::sync::atomic::AtomicBool,
+    degraded_roles: std::sync::Mutex<Vec<RoleHealth>>,
     asks_and_loads_failing: std::sync::atomic::AtomicBool,
     asks_held: std::sync::atomic::AtomicBool,
     screen_loads_held: std::sync::atomic::AtomicBool,
@@ -490,6 +531,7 @@ struct StubState {
     presets: std::sync::Mutex<StubPresets>,
     worlds: std::sync::Mutex<StubWorlds>,
     llm_message_count: std::sync::atomic::AtomicUsize,
+    llm_extra_messages: std::sync::Mutex<Vec<LlmMessage>>,
     llm_records_pruned: std::sync::atomic::AtomicBool,
 }
 
@@ -593,8 +635,9 @@ impl StubServer {
             generation_requests_accepted: std::sync::atomic::AtomicBool::new(false),
             request_layers: StubRequestLayers::default(),
             delete_succeeds: std::sync::atomic::AtomicBool::new(false),
+            reset_succeeds: std::sync::atomic::AtomicBool::new(false),
             deleted: std::sync::atomic::AtomicBool::new(false),
-            header_degraded: std::sync::atomic::AtomicBool::new(false),
+            degraded_roles: std::sync::Mutex::new(Vec::new()),
             asks_and_loads_failing: std::sync::atomic::AtomicBool::new(false),
             asks_held: std::sync::atomic::AtomicBool::new(false),
             screen_loads_held: std::sync::atomic::AtomicBool::new(false),
@@ -614,6 +657,7 @@ impl StubServer {
             presets: std::sync::Mutex::new(StubPresets::new()),
             worlds: std::sync::Mutex::new(StubWorlds::new()),
             llm_message_count: std::sync::atomic::AtomicUsize::new(1),
+            llm_extra_messages: std::sync::Mutex::new(Vec::new()),
             llm_records_pruned: std::sync::atomic::AtomicBool::new(false),
         });
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
@@ -808,10 +852,7 @@ fn stub_router(state: Arc<StubState>) -> Router {
         )
         .route("/games/:id/switch", post(switch_game))
         .route("/history/:id", post(save_message))
-        .route(
-            "/reset",
-            post(|| async { failed_answer("Stub reset failure") }),
-        )
+        .route("/reset", post(reset_game))
         .route("/worlds/:key/delete", post(delete_world))
         .route("/history/delete", post(delete_message))
         .route("/swipe/new", post(retry_swipe))
@@ -860,6 +901,7 @@ fn stub_router(state: Arc<StubState>) -> Router {
             "/fragment/games/:id/settings",
             get(game_settings_form_fragment),
         )
+        .route("/fragment/message/:id/room", get(room_form_fragment))
         .route(SLOW_IMAGE_ROUTE, get(slow_image))
         .nest_service("/assets", tower_http::services::ServeDir::new("assets"))
         .nest_service("/data", tower_http::services::ServeDir::new("data"))
@@ -904,8 +946,50 @@ async fn switch_game(
     (StatusCode::OK, "").into_response()
 }
 
+async fn reset_game(State(state): State<Arc<StubState>>) -> Response<Body> {
+    if !state
+        .reset_succeeds
+        .load(std::sync::atomic::Ordering::SeqCst)
+    {
+        return failed_answer("Stub reset failure");
+    }
+    state.bump();
+    (StatusCode::OK, "").into_response()
+}
+
 async fn new_game_form_fragment() -> Html<String> {
     Html(new_game_form_html())
+}
+
+async fn room_form_fragment(
+    axum::extract::Path(message_id): axum::extract::Path<u64>,
+) -> Html<String> {
+    use askama::Template;
+    use chronicler_engine::adapters::driving::http::chat_window::room_template::RoomDialogTemplate;
+    use chronicler_engine::application::games::view_query::{RoomPicker, RoomPickerItem};
+
+    let picker = RoomPicker {
+        message_id,
+        current_room_id: "tavern".to_string(),
+        map_rooms: vec![
+            RoomPickerItem {
+                id: "tavern".to_string(),
+                name: "Test Tavern".to_string(),
+                description: "Warm hearth and oak benches.".to_string(),
+            },
+            RoomPickerItem {
+                id: "library".to_string(),
+                name: "Library & Study".to_string(),
+                description: "Tall mahogany shelves and quiet lamplight.".to_string(),
+            },
+        ],
+        added_rooms: Vec::new(),
+    };
+    Html(
+        RoomDialogTemplate::from_picker(picker)
+            .render()
+            .expect("render room dialog"),
+    )
 }
 
 async fn game_settings_form_fragment(
@@ -938,11 +1022,11 @@ async fn game_settings_form_fragment(
     }
 }
 
-async fn llm_messages_fragment(State(state): State<Arc<StubState>>) -> Html<String> {
-    let count = state
-        .llm_message_count
-        .load(std::sync::atomic::Ordering::SeqCst);
-    Html(llm_messages_html(count))
+async fn llm_messages_fragment(
+    State(state): State<Arc<StubState>>,
+    llm_messages_filter: Option<LlmMessagesFilter>,
+) -> Html<String> {
+    Html(llm_messages_html(&state, llm_messages_filter))
 }
 
 async fn llm_message_record_fragment(
@@ -953,8 +1037,7 @@ async fn llm_message_record_fragment(
     use chronicler_engine::adapters::driving::http::templates::LlmMessageRecordTemplate;
     use std::sync::atomic::Ordering::SeqCst;
 
-    let count = state.llm_message_count.load(SeqCst);
-    let record = canned_llm_messages(count)
+    let record = all_stub_llm_messages(&state)
         .into_iter()
         .find(|message| message.id == id)
         .filter(|_| !state.llm_records_pruned.load(SeqCst));
@@ -1248,14 +1331,20 @@ async fn paced_answer(answer: Response<Body>, pace: ScreenAnswerPace) -> Respons
 }
 
 async fn failure_banner_fragment(State(state): State<Arc<StubState>>) -> Html<String> {
-    use std::sync::atomic::Ordering::SeqCst;
-    Html(failure_banner_html_for(state.header_degraded.load(SeqCst)))
+    let roles = state
+        .degraded_roles
+        .lock()
+        .expect("stub degraded roles lock poisoned");
+    Html(failure_banner_html_for(&roles))
 }
 
 async fn settings_fragment(State(state): State<Arc<StubState>>) -> Html<String> {
-    use std::sync::atomic::Ordering::SeqCst;
     let settings = state.settings.lock().expect("stub settings lock poisoned");
-    Html(settings_html(&settings, state.header_degraded.load(SeqCst)))
+    let roles = state
+        .degraded_roles
+        .lock()
+        .expect("stub degraded roles lock poisoned");
+    Html(settings_html(&settings, &roles))
 }
 
 async fn set_quantifier(
@@ -1435,7 +1524,12 @@ async fn index() -> impl IntoResponse {
     )
 }
 
-async fn screen_part_html(state: &Arc<StubState>, name: &str, games_page: u64) -> Option<String> {
+async fn screen_part_html(
+    state: &Arc<StubState>,
+    name: &str,
+    games_page: u64,
+    llm_messages_filter: Option<LlmMessagesFilter>,
+) -> Option<String> {
     let state = || State(Arc::clone(state));
     Some(match name {
         "header" => header_html(&state().0.games.lock().expect("stub games lock poisoned")),
@@ -1454,7 +1548,7 @@ async fn screen_part_html(state: &Arc<StubState>, name: &str, games_page: u64) -
             &state().0.games.lock().expect("stub games lock poisoned"),
             games_page,
         ),
-        "llm-messages" => llm_messages_fragment(state()).await.0,
+        "llm-messages" => llm_messages_fragment(state(), llm_messages_filter).await.0,
         _ => return None,
     })
 }
@@ -1471,6 +1565,13 @@ async fn screen_answer(
         .get("games_page")
         .and_then(|page| page.parse().ok())
         .unwrap_or(1);
+    let llm_messages_filter =
+        match chronicler_engine::adapters::driving::http::screen::handlers::parse_llm_game_query(
+            query.get("llm_game").map(String::as_str),
+        ) {
+            Ok(filter) => filter,
+            Err(message) => return invalid_answer(message),
+        };
     let (stamp, game) = {
         let changes = state.changes.lock().expect("stub changes lock poisoned");
         (changes.snapshot.stamp(), changes.game)
@@ -1482,7 +1583,8 @@ async fn screen_answer(
         .push(names.clone());
     let mut body = String::new();
     for name in &names {
-        let Some(html) = screen_part_html(&state, name, games_page).await else {
+        let Some(html) = screen_part_html(&state, name, games_page, llm_messages_filter).await
+        else {
             return (StatusCode::BAD_REQUEST, format!("unknown part {name}")).into_response();
         };
         body.push_str(&format!("<template data-part=\"{name}\">{html}</template>"));
@@ -1545,15 +1647,12 @@ fn dispatched(state: &StubState) -> Response<Body> {
 }
 
 fn dispatched_action(state: &StubState, command: &str) -> Response<Body> {
-    let (kind, text) = if command.starts_with("/impersonate") {
-        (Kind::Impersonate, None)
-    } else if command.trim().is_empty() || command.starts_with('/') {
-        (Kind::Narration, None)
+    let status = if command.trim().is_empty() || command.starts_with('/') {
+        StubStatus::Step(Step::Narrating)
     } else {
-        (Kind::Narration, Some(command.to_string()))
+        StubStatus::Pending(PendingRow::new(command))
     };
-    *state.status.lock().expect("stub status lock poisoned") =
-        StubStatus::Pending(PendingRow { kind, text });
+    *state.status.lock().expect("stub status lock poisoned") = status;
     state.bump();
     (StatusCode::OK, "").into_response()
 }
@@ -1565,18 +1664,21 @@ fn action_failure(command: &str) -> Response<Body> {
 fn busy_of(status: &StubStatus) -> Option<Busy> {
     match status.clone() {
         StubStatus::Step(step) => Some(Busy::Job(JobProgress {
-            step,
+            step: step.clone(),
             pending: None,
+            send_free: matches!(step, Step::Options | Step::WritingAhead),
         })),
         StubStatus::Pending(row) => Some(Busy::Job(JobProgress {
             step: Step::Narrating,
             pending: Some(row),
+            send_free: false,
         })),
         StubStatus::Autoplay { done, budget, step } => Some(Busy::Autoplay {
             progress: AutoplayProgress { done, budget },
             job: step.map(|step| JobProgress {
                 step,
                 pending: None,
+                send_free: false,
             }),
         }),
         StubStatus::Idle | StubStatus::Error(..) => None,

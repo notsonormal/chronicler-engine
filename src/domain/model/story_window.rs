@@ -11,20 +11,19 @@ pub struct StoryWindow {
     /// with its template variables filled. It is absent when the opening has left
     /// the window, and when the description is empty.
     pub world_description: Option<String>,
+    /// The Room name of the last Message's active Swipe, shown on its Room button even
+    /// when the entry has no Room heading of its own.
+    pub current_room_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryWindowEntry {
     pub row: StoryRow,
-    /// The room name the entry shows above its text.
     pub room_header: Option<String>,
 }
 
 impl StoryWindow {
-    /// The room name each entry shows, from the room name of each entry's active Swipe
-    /// state, oldest first. An entry shows its name when it differs from the name of the
-    /// entry before it, and the oldest entry always shows its name. An entry with no
-    /// room name shows nothing, so the next entry with a name shows it.
+    /// Expects `room_names` oldest first; a `None` entry resets the run so the next named entry shows its header.
     pub fn room_headers(room_names: &[Option<String>]) -> Vec<Option<String>> {
         let mut before: Option<&String> = None;
         room_names

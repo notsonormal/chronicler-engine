@@ -9,7 +9,7 @@ fn state_with_added(rooms: &[(&str, &str)]) -> SwipeState {
         state
             .movement
             .added_rooms
-            .insert(id.to_string(), Room::new_added(id.to_string(), name, "d"));
+            .insert(id.to_string(), Room::added(id.to_string(), name, "d"));
     }
     state
 }

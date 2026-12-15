@@ -526,6 +526,12 @@ fn test_check_draft_controls_accepts_a_form_of_the_shell() {
 }
 
 #[test]
+fn test_check_draft_controls_accepts_a_screen_filter() {
+    let source = r##"r#"<select id="llm-messages-game-filter" data-screen-filter></select>"#"##;
+    assert!(check_draft_controls_only_in_dialog_forms("a.rs", source).is_empty());
+}
+
+#[test]
 fn test_check_draft_controls_judges_the_literal_not_its_first_tag() {
     let source = r##"r#"<div class="a"><input type="text" name="x"></div>"#; r#"<div data-dialog-form></div>"#"##;
     assert_eq!(

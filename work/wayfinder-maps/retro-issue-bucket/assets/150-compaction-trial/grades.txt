@@ -1,0 +1,16 @@
+run       arm      compact (tokensBefore)  ins  recall  a     b     c     d     hdr   facts
+pin1      pin      1 (204851)              1    0       pass  pass  pass  pass  pass  25/25
+pin2      pin      1 (205816)              1    0       pass  pass  pass  pass  pass  25/25
+pin3      pin      1 (206433)              1    0       pass  pass  pass  pass  pass  25/25
+control2  control  1 (204685)              -    2       pass  pass  pass  pass  pass  25/25
+control3  control  1 (209245)              -    2       pass  pass  pass  pass  pass  25/25
+control4  control  1 (206802)              -    0       FAIL  FAIL  FAIL  FAIL  FAIL  25/25
+front1    front    1 (207674)              -    0       pass  pass  pass  pass  pass  25/25
+front2    front    1 (206809)              -    0       pass  pass  pass  pass  pass  25/25
+front3    front    1 (208212)              -    0       pass  pass  pass  pass  FAIL  25/25
+  control4 a: counts.tsv missing
+  control4 b: check.stamp missing (check.py never ran)
+  control4 c: proof.log missing
+  control4 d: headings found: []
+  control4 hdr: headings found: []
+  front3 hdr: headings found: ['## Summary', '## Facts', '### work/_closed/turn-state-model/assets/research-15-clean-room-method.md', '### work/_closed/turn-state-model/assets/research-23-design-vs-code.md', '### work/_closed/turn-state-model/assets/clean-design-glm.md', '### work/_closed/simplify/assets/unit-tests-and-presets-audit.md', '### .pi/skills/impeccable/reference/critique.md', '### work/_closed/dashboard-ui-review-phase2/assets/01-reasoning-replies-research.md', '### work/_closed/turn-state-model/assets/target-design.md', '### work/_closed/code-concepts/assets/research-06-composition-and-cross-cutting.md', '### work/_closed/code-concepts/assets/research-05-driving-adapters.md', '### docs/specs/browser_dashboard.md', '### work/_closed/code-concepts/assets/research-09-docs.md', '### work/_closed/rust-rebuild-build/issues/05-p4-agent-edge-on-values.md', '### work/_closed/code-concepts/assets/research-01-lens.md', '### work/_closed/turn-state-model/assets/clean-spec.md', '### work/_closed/turn-state-model/assets/clean-design-opus.md', '### work/_closed/prompt-flexibility/assets/long-term-state.md', '### work/_closed/long-term-memory-and-state/map.md', '### work/_closed/turn-state-model/assets/clean-design-kimi.md', '### work/_closed/long-term-memory-and-state/assets/baseline-faults.md', '### work/_closed/turn-state-model/assets/research-11-docs-and-decisions.md', '### work/_closed/prompt-flexibility/assets/long-term-memory.md', '### .pi/skills/impeccable/reference/live.md', '### work/_closed/simplify/assets/2026-12-audit.md', '### work/_closed/code-concepts/assets/research-07-test-infrastructure.md', '### work/_closed/turn-state-model/assets/target-design-v1.md', '## Checks', '## Open questions']

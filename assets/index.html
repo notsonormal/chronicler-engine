@@ -6,7 +6,7 @@
     <title>Chronicler Engine</title>
     <script src="/assets/htmx.min.js?v=1"></script>
     <script src="/assets/idiomorph-ext.min.js?v=1"></script>
-    <link rel="stylesheet" href="/assets/styles.css?v=30" />
+    <link rel="stylesheet" href="/assets/styles.css?v=32" />
     <link rel="stylesheet" href="/assets/worlds.css?v=8" />
     <link rel="stylesheet" href="/assets/games.css?v=11" />
   </head>
@@ -75,6 +75,10 @@
         <path d="m4 16 6-12 5.115 10.23" />
         <path d="M6 12h8" />
       </symbol>
+      <symbol id="i-map-pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+        <circle cx="12" cy="10" r="3" />
+      </symbol>
       <symbol id="i-triangle-alert" viewBox="0 0 24 24">
         <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
         <path d="M12 9v4" />
@@ -93,7 +97,7 @@
       ></div>
       <div id="failure-banner-unreachable" class="failure-banner-unreachable"></div>
     </div>
-    <!-- The notice place, outside the parts: a report here leaves the parts' content alone. -->
+    <!-- Outside [data-part] so screen loads do not clear request notices. -->
     <div id="notice" class="notice" role="alert" hidden>
       <div class="notice-report" data-error-slot="notice" data-report></div>
       <button type="button" class="notice-close" data-close-notice aria-label="Close the notice">
@@ -119,8 +123,7 @@
           data-part="story-log"
         ></div>
         <div class="visual-sidebar" data-part="visual-sidebar"></div>
-        <!-- The part loads only while it names its Message in data-rewrite-message;
-             the request form sits outside it, so a load keeps what the player types. -->
+        <!-- #rewrite-form sits outside [data-part] so screen loads preserve what the player types. -->
         <aside
           id="rewrite-panel"
           class="rewrite-panel"
@@ -206,7 +209,6 @@
           <div class="inline-error-slot" data-error-slot="autoplay" hidden></div>
         </form>
         <div id="autoplay-controls" data-part="autoplay-controls"></div>
-        <!-- The action area's own state; the live status display owns #status-display. -->
         <div class="status thinking" id="action-status"></div>
         <div
           class="status"
@@ -267,15 +269,16 @@
     </dialog>
 
 
-    <script src="/assets/dashboard-errors.js?v=18"></script>
-    <script src="/assets/dashboard-screen.js?v=13"></script>
-    <script src="/assets/dashboard-saves.js?v=5"></script>
-    <script src="/assets/dashboard-action-area.js?v=18"></script>
-    <script src="/assets/dashboard-story-log.js?v=18"></script>
+    <script src="/assets/dashboard-errors.js?v=20"></script>
+    <script src="/assets/dashboard-screen.js?v=14"></script>
+    <script src="/assets/dashboard-saves.js?v=6"></script>
+    <script src="/assets/dashboard-action-area.js?v=20"></script>
+    <script src="/assets/dashboard-story-log.js?v=19"></script>
     <script src="/assets/dashboard-slash-menu.js?v=1"></script>
     <script src="/assets/dashboard-panels.js?v=11"></script>
     <script src="/assets/dashboard-dialog.js?v=15"></script>
-    <script src="/assets/dashboard-game-settings.js?v=4"></script>
-    <script src="/assets/dashboard-rewrite.js?v=1"></script>
+    <script src="/assets/dashboard-game-settings.js?v=5"></script>
+    <script src="/assets/dashboard-rewrite.js?v=2"></script>
+    <script src="/assets/dashboard-room.js?v=1"></script>
   </body>
 </html>

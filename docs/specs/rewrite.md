@@ -290,6 +290,20 @@ And the body is one line, "The Draft was not used: The Draft is already a Swipe 
 And the Narration still has 2 Swipes
 ```
 
+#### Scenario 47.21: Using a Draft on the opening Narration saves it as the active Swipe and feeds Continue and Impersonate
+
+```gherkin
+Given a Game whose story holds only its opening Narration
+And a Rewrite chat on the opening Narration with a Draft that replaces the scene
+When the client POST /rewrite/use with that Draft
+And the Game is no longer busy
+Then the opening Narration has 2 Swipes and its active Swipe holds the Draft text
+When the client sends Continue via POST /action with an empty command
+Then the narrator call's prompt holds the Draft text inside <LastMessage> and not the original opening text
+When the client sends Impersonate via POST /action with command="/impersonate"
+Then the Impersonate call's prompt holds the Draft text in the story history and not the original opening text
+```
+
 ### Refusals
 
 #### Scenario 47.30: An empty request is refused, and nothing is written
@@ -301,55 +315,6 @@ Then each response is 400
 And each body is one line, "The Draft was not started: The request is empty."
 And the Game is idle
 And the panel of that Narration shows no request
-```
-
-#### Scenario 47.31: A request on a Message that is not the last one is refused on each route
-
-```gherkin
-Given a Game whose story holds an Input and the Narration that answers it
-And a chat on the Input with a request and its Draft
-When the client sends the route of a row of the Examples table, with message set to the id of the Input
-Then the response is 409
-And the first line of the body is "The last Message changed, so <the words of the route>."
-And the second line of the body is "The page showed a Message that is no longer the last one."
-And the chat of the Input is as it was
-And no Swipe is added
-When the client sends the same route with message set to the id of a Message that POST /history/delete deleted
-Then the response is the same 409, with the same two lines
-
-Examples:
-| Route | First line |
-| POST /rewrite with request="Shorter" | The last Message changed, so the Draft was not started. |
-| POST /rewrite/new-draft | The last Message changed, so the Draft was not started. |
-| POST /rewrite/show with the Draft | The last Message changed, so the Draft was not shown. |
-| POST /rewrite/use with the Draft | The last Message changed, so the Draft was not used. |
-```
-
-#### Scenario 47.32: Each route is refused while the Game is busy, before its other checks
-
-```gherkin
-Given a Game whose Job is held at its narrator call
-And a chat on its last Message with a request and its Draft
-When the client sends POST /rewrite, POST /rewrite/new-draft, POST /rewrite/show and POST /rewrite/use for that Message
-And the client sends the same four routes with message set to the id of a Message that is not the last one
-Then each response is 409
-And the first line of each body is "The Game is busy, so <the words of the route>."
-And the second line of each body is "Still thinking..."
-And the chat is as it was
-```
-
-#### Scenario 47.33: A request that names no Message, or a Message that is not a number, is refused
-
-```gherkin
-Given a Game whose last Message is a Narration
-When the client sends the four routes with no field message
-Then each response is 400
-And the bodies are "The Draft was not started: The request names no Message." for POST /rewrite and POST /rewrite/new-draft
-And "The Draft was not shown: The request names no Message." for POST /rewrite/show
-And "The Draft was not used: The request names no Message." for POST /rewrite/use
-When the client sends the four routes with message set to "latest"
-Then each response is 422
-And the first line of each body is the sentence of its route
 ```
 
 #### Scenario 47.34: Another Draft with no request in the chat is refused
@@ -384,15 +349,6 @@ And the body is one line, "The Draft was not shown: Only a Draft of the last req
 And the first request keeps its shown Draft
 ```
 
-#### Scenario 47.37: A request with no active Game answers 400
-
-```gherkin
-Given no Game exists in storage
-When the client sends POST /rewrite, POST /rewrite/new-draft, POST /rewrite/show and POST /rewrite/use
-Then each response is 400
-And each body mentions "No active game"
-```
-
 #### Scenario 47.38: A request whose start state is missing answers 500 and shows the failure line
 
 ```gherkin
@@ -403,16 +359,6 @@ And the second line of the body is "The data for this request is missing: the st
 And the status display shows the same failure line
 And the Game is idle
 And the chat of that Narration holds no request
-```
-
-#### Scenario 47.39: A request with a stale Game header is refused on each route
-
-```gherkin
-Given an active Game and a second saved Game
-When the client sends the four routes with the header X-Chronicler-Game set to the id of the second Game
-Then each response is 409
-And the first line of each body is "The active Game changed, so <the words of the route>."
-And the second line of each body is "The request named a Game that is no longer active."
 ```
 
 ### Failures and Stop

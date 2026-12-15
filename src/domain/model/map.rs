@@ -51,9 +51,9 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn new_added(id: String, name: &str, description: &str) -> Self {
+    pub fn added(id: impl Into<String>, name: &str, description: &str) -> Self {
         Self {
-            id,
+            id: id.into(),
             name: name.to_string(),
             description: description.to_string(),
             exits: HashMap::new(),
