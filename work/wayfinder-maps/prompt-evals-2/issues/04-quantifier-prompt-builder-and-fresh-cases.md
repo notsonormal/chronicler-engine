@@ -1,7 +1,7 @@
 # Move the Quantifier prompt builder into the repo and record fresh Quantifier cases
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
