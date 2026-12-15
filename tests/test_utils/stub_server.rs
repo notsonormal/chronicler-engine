@@ -278,7 +278,7 @@ fn default_preset(
 
 struct StubPresets {
     custom: Vec<PromptPreset>,
-    active_system: String,
+    novel_default_system: String,
     copies: u32,
 }
 
@@ -289,17 +289,17 @@ impl StubPresets {
                 custom_preset("custom_ref", "My Custom Prompt"),
                 custom_preset("custom_two", "Second Custom Prompt"),
             ],
-            active_system: "system_default".to_string(),
+            novel_default_system: "system_default".to_string(),
             copies: 0,
         }
     }
 
     fn settings(&self) -> AppSettings {
         let mut settings = AppSettings::default();
-        settings.set_active_preset(
+        settings.set_mode_default(
             PresetType::System,
             NarratorMode::Novel,
-            self.active_system.clone(),
+            self.novel_default_system.clone(),
         );
         settings
     }
@@ -359,6 +359,7 @@ fn presets_html(presets: &StubPresets) -> String {
         impersonate_presets: presets.impersonate_presets(),
         options_presets: Vec::new(),
         settings: presets.settings(),
+        active_game_presets: None,
     }
     .render()
     .expect("render the Prompt Presets panel")
@@ -841,7 +842,7 @@ fn stub_router(state: Arc<StubState>) -> Router {
             post(|| async { failed_answer("preset save failure") }),
         )
         .route("/prompt-presets/:id/delete", post(delete_preset))
-        .route("/prompt-presets/:id/activate", post(activate_preset))
+        .route("/prompt-presets/:id/mode-default", post(set_mode_default))
         .route("/prompt-presets/:id/duplicate", post(duplicate_preset))
         .route("/worlds", post(save_world))
         .route("/worlds/:key", post(save_world))
@@ -1841,21 +1842,21 @@ async fn delete_preset(
 }
 
 #[derive(serde::Deserialize)]
-struct ActivateQuery {
+struct ModeDefaultQuery {
     mode: Option<String>,
 }
 
-async fn activate_preset(
+async fn set_mode_default(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
-    axum::extract::Query(query): axum::extract::Query<ActivateQuery>,
+    axum::extract::Query(query): axum::extract::Query<ModeDefaultQuery>,
 ) -> Response<Body> {
     if query.mode.as_deref().unwrap_or("novel") == "novel" {
         state
             .presets
             .lock()
             .expect("stub presets lock poisoned")
-            .active_system = id;
+            .novel_default_system = id;
     }
     state.bump();
     (StatusCode::OK, "").into_response()

@@ -2705,8 +2705,12 @@ input[type="checkbox"]:focus {
     border-left: 3px solid var(--color-accent-cyan);
 }
 
-.preset-card.active {
+.preset-card.mode-default {
     border-color: var(--color-accent-ok);
+}
+
+.preset-card.used {
+    border-color: var(--color-accent-green-bright);
 }
 
 .preset-card .card-header {
@@ -2742,6 +2746,12 @@ input[type="checkbox"]:focus {
     background: var(--color-tint-ok);
     border-color: var(--color-accent-ok);
     color: var(--color-accent-ok);
+}
+
+.preset-card .badge.used {
+    background: color-mix(in srgb, var(--color-accent-green-bright) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent-green-bright) 40%, transparent);
+    color: var(--color-accent-green-bright);
 }
 
 .preset-card .preset-preview {

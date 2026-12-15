@@ -248,7 +248,7 @@ Given an engine with an active Game and a second saved Game
 When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 
-When the client sends a POST for a record that does not exist to /history/:id, /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate, and /prompt-presets/:id/activate
+When the client sends a POST for a record that does not exist to /history/:id, /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate, and /prompt-presets/:id/mode-default
 Then each response is a 400
 
 When the client GET /fragment/games/:id/settings, GET /fragment/prompt-presets/:id/edit, GET /fragment/prompt-presets/:id/view, GET /worlds/:key/edit, GET /fragment/connections/:id/edit and GET /fragment/llm-messages/:id for a record that does not exist
@@ -307,7 +307,7 @@ When the client POST /history/:id for a Message that does not exist
 Then the first line of the body is "The edit was not saved: Message not found."
 And the sentence names no item
 
-When the client sends a missing-target POST to /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate and /prompt-presets/:id/activate
+When the client sends a missing-target POST to /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate and /prompt-presets/:id/mode-default
 Then the first line of each body says what was not done and names the missing record
 
 When the client sends GET for a missing record to /fragment/games/:id/settings, /fragment/prompt-presets/:id/edit, /fragment/prompt-presets/:id/view, /worlds/:key/edit, /fragment/connections/:id/edit and /fragment/llm-messages/:id
@@ -346,7 +346,7 @@ And the body is one line, the sentence of that route: for example "The Game sett
 
 ```gherkin
 Given an engine whose storage fails one call at a time
-When the client sends the text-check save, the LLM record opener, the Preset view opener, the Preset edit, the Preset delete, the Preset duplicate, the Preset activate, the reset, the Game settings opener (reading the Game and reading the presets), the New Game opener (reading the Worlds and reading the presets), the World create, the World edit opener, the World update, the World delete, the World posture save and the Connection delete, each with the call that it needs failing
+When the client sends the text-check save, the LLM record opener, the Preset view opener, the Preset edit, the Preset delete, the Preset duplicate, the Preset Mode default, the reset, the Game settings opener (reading the Game and reading the presets), the New Game opener (reading the Worlds and reading the presets), the World create, the World edit opener, the World update, the World delete, the World posture save and the Connection delete, each with the call that it needs failing
 Then each response is a 500
 And each response carries no HX-Reswap
 And the second line of each body is the text of the engine error and nothing more

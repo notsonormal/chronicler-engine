@@ -227,8 +227,8 @@ pub fn build_router(app_state: AppState) -> Router {
             post(prompt_presets::handlers::duplicate_preset_handler),
         )
         .route(
-            "/prompt-presets/:id/activate",
-            post(prompt_presets::handlers::activate_preset_handler),
+            "/prompt-presets/:id/mode-default",
+            post(prompt_presets::handlers::set_mode_default_handler),
         )
         .nest_service("/assets", ServeDir::new("assets"))
         .nest_service(

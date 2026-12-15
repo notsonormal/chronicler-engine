@@ -1,7 +1,7 @@
 # Name a Mode's starting presets "Mode default", and show the presets the active Game uses
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 02
 
 ## Question
@@ -19,3 +19,12 @@ The decision and its exact words are in the answer of [Decide what the Prompt Pr
 - **The glossary.** Add the **Mode default** entry from the answer of ticket 02 to `CONTEXT.md`, in the same commit as the copy.
 
 Done when the tab shows the new words and badges, the specs and tests match, and `python build.py` passes, including `browser`.
+
+## Answer
+
+Resolved on `ui-review-fixes/08-mode-default`.
+
+- **Copy and badges.** Built-in cards carry the badge `"Built-in"` (while built-in preset names remain `"Default"`). Mode default cards carry `"Novel default"` or `"Interactive Fiction default"` with the tooltip `"New Novel Games, and Games switched to Novel, start with this preset."` (and the `"Interactive Fiction"` equivalent), and non-default-slot allowed cards show `"Make Novel default"` / `"Make Interactive Fiction default"`. Cards whose preset the active Game uses carry `"Used by this Game"` (none when no Game is active).
+- **Route and symbols.** Renamed `/prompt-presets/:id/activate` to `/prompt-presets/:id/mode-default`, `activate_preset_handler` to `set_mode_default_handler`, `ActivateQuery` to `ModeDefaultQuery`, and `AppSettings::active_preset_id`/`set_active_preset` to `mode_default_preset_id`/`set_mode_default`. Updated `ANSWER_WORDS` (`"was not made Mode default"`) and regenerated `docs/diataxis/reference/frontend/http_routes.md`. Stored database columns and JSON bundle keys keep their names with no migration.
+- **Tab reload.** `render_prompt_presets_part` passes `view.active_game` into `render_prompt_presets_panel`. Opening the Prompt Presets tab clears the screen stamp and fetches `/screen`, and Game settings saves and active Game switches bump the engine revision so an open Prompt Presets tab reloads via `/changes` -> `/screen`.
+- **Glossary, specs, and tests.** Added **Mode default** (with `_Avoid_: Active preset`) to `CONTEXT.md`. Updated `docs/specs/prompt_presets.md`, `docs/specs/browser_prompt_presets.md`, `docs/specs/changes.md`, `docs/specs/screen.md`, `docs/specs/games.md`, `docs/specs/reset.md`, `docs/diataxis/reference/narrative/prompt_system.md`, and added HTTP Scenario 21.50 and browser Scenario 28.7.

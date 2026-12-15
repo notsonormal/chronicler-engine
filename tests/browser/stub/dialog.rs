@@ -289,15 +289,15 @@ async fn check_closing_the_dialog_focuses_the_opener_by_its_id_after_a_load_rewr
         .unwrap();
     click_and_settle(&page, PRESET_EDIT_OPENER, "#edit-dialog-body").await;
     assert!(dialog_is_open(&page).await, "Edit opens the dialog");
-    let activate_buttons = r#"() => document.querySelectorAll('#preset-card-custom_ref button[hx-post*="/activate"]').length"#;
+    let mode_default_buttons = r#"() => document.querySelectorAll('#preset-card-custom_ref button[hx-post*="/mode-default"]').length"#;
     let before = page
-        .evaluate::<(), usize>(activate_buttons, None)
+        .evaluate::<(), usize>(mode_default_buttons, None)
         .await
         .unwrap();
 
     let loads = changes.loads("prompt-presets");
     page.evaluate::<(), ()>(
-        "() => { fetch('/prompt-presets/custom_ref/activate?mode=novel', { method: 'POST' }); }",
+        "() => { fetch('/prompt-presets/custom_ref/mode-default?mode=novel', { method: 'POST' }); }",
         None,
     )
     .await
@@ -305,7 +305,7 @@ async fn check_closing_the_dialog_focuses_the_opener_by_its_id_after_a_load_rewr
     let rewritten = wait_for_condition_async(DIALOG_WAIT, POLL_INTERVAL, || async {
         changes.loads("prompt-presets") > loads
             && page
-                .evaluate::<(), usize>(activate_buttons, None)
+                .evaluate::<(), usize>(mode_default_buttons, None)
                 .await
                 .is_ok_and(|now| now < before)
     })
