@@ -27,10 +27,11 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 
 <!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
+- [Research: what makes a story or World work for LLM play](issues/01-research-what-makes-a-world-work.md) — the guides agree on a live situation, a pressure, secrets, a small cast with wants of their own, and short positive text; places are keyword facts, not maps, so Room size is Chronicler's own question; a draft checklist of 13 criteria; both current Worlds fail on pressure and Triggers.
+
 ## Not yet specified
 
-- **The criteria for a World that works.** A checklist to judge a World or a source against. It waits for the research.
-- **Where sources come from and how to pick one.** Novels, text adventures, visual novels, games, sets of cards. What makes one source easier to adapt than another (a contained place and period, a small cast, an open situation rather than a fixed plot).
+- **Where sources come from and how to pick one.** It waits for the checklist and the owner's taste in stories. Novels, text adventures, visual novels, games, sets of cards. What makes one source easier to adapt than another (a contained place and period, a small cast, an open situation rather than a fixed plot).
 - **How to distil a source into a World.** A repeatable process, and a template for the World, its Scenarios, Characters and Triggers.
 - **How fine Rooms should be.** How many Rooms a World needs, whether Regions should mean something (a mall, a house, a city), and whether a mapless World is needed after all.
 - **How to tell that a World is fun.** Playing by hand, Autoplay, or both, and what to look for.

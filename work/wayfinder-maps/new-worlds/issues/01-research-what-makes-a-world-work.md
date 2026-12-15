@@ -1,7 +1,7 @@
 # Research: what makes a story or World work for LLM play
 
 Type: research (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -34,3 +34,20 @@ What do the people who make and play LLM roleplay and adventure content say make
 - The two current Worlds against the checklist.
 - Open questions for the owner.
 - Sources, each with its URL and the date read.
+
+## Answer
+
+Eighteen community guides and docs were read on 2026-12-15; chub.ai itself could not be fetched, because its pages need JavaScript. The repo was read at `62bd9625`.
+
+- **What makes play work (known, the guides agree).** A clear situation, a direction, a live pressure and something to discover. An opening that recaps backstory is weak. Each Character needs wants of its own, not only service to the Persona.
+- **Cast size (known).** Models lose track of who is who beyond about two companions in one scene.
+- **Adapting fiction (known).** Name the source, write only the gaps and the changes from canon, and never paste wiki text. The model's knowledge helps, but it can pull toward canon or fan versions. Test what the model knows first.
+- **Places (known).** The community keeps places as short facts tied to keywords, not as maps with exits. No guide sets a Room count. So how fine Rooms should be is Chronicler's own question.
+- **Where guides disagree (known).** Context size, how much fixed plot is good, and what belongs in a scenario field.
+- **Draft checklist (recommendation).** Thirteen criteria, from "the premise fits in two sentences" to "the source can be distilled".
+- **The two Worlds (inferred).** Death Flag passes on its premise and fails on its opening, its Rooms and its Triggers (it has none). Redmist Estate passes on Character writing and fails on pressure: no goal, no opponent, no clock, and one Trigger, a greeting.
+- **Ten open questions for the owner**, among them where pressure lives (prose or Triggers), the cast size the engine can carry, whether short voice examples from a source count as lifting, and what a Region is for.
+
+The coordinator checked three key quotes against their pages (pixi, LLMAdventurersGuide, Sukino-Findings) and the Trigger counts against `data/`.
+
+[the pack](../assets/research-what-makes-a-world-work.md)
