@@ -1625,6 +1625,12 @@ async fn test_prompt_preset_dialogs_show_response_length_for_system_presets_only
     system_preset.response_length = Some(ResponseLength::Moderate);
     storage.save_preset(&system_preset).unwrap();
     storage
+        .save_preset(&TestPromptPreset::system_default(
+            "system_default",
+            "Default Test System",
+        ))
+        .unwrap();
+    storage
         .save_preset(&TestPromptPreset::quantifier("quant_edit", "Quant Edit"))
         .unwrap();
     storage
@@ -1700,6 +1706,12 @@ async fn test_prompt_preset_dialogs_show_response_length_for_system_presets_only
         sys_view.contains("Response Length")
             && sys_view.contains(ResponseLength::Moderate.display_label()),
         "System View form displays Response Length label: {sys_view}"
+    );
+    let default_view = fetch_body(&app, "/fragment/prompt-presets/system_default/view").await;
+    assert!(
+        default_view.contains("Response Length")
+            && default_view.contains(ResponseLength::Flexible.display_label()),
+        "Default System View form displays Flexible Response Length: {default_view}"
     );
 }
 

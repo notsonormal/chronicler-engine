@@ -99,15 +99,6 @@ pub(super) fn insert_built_in_default_when_defaults_exist(
     })?;
     let now = chrono::Utc::now().to_rfc3339();
 
-    let has_response_length: bool = conn
-        .query_row(
-            "SELECT COUNT(*) FROM pragma_table_info('prompt_presets') WHERE name = 'response_length'",
-            [],
-            |row| row.get::<_, i64>(0),
-        )
-        .db_context("A migration checks prompt_presets columns")?
-        > 0;
-
     let allowed_modes = allowed_modes_json(&seed.id, &seed.allowed_modes, migration_label)?;
     let preset_type = seed.preset_type.as_str();
     let response_length = seed.response_length.map(|length| length.as_str());
@@ -124,7 +115,7 @@ pub(super) fn insert_built_in_default_when_defaults_exist(
         &parameters,
         &seed.option_count,
     ];
-    let (extra_col, extra_val) = if has_response_length {
+    let (extra_col, extra_val) = if response_length.is_some() {
         params.push(&response_length);
         (", response_length", ", ?12")
     } else {
@@ -295,14 +286,13 @@ pub(super) mod test_support {
     }
 
     pub(in super::super) fn stored_preset(conn: &Connection, id: &str) -> Option<StoredPreset> {
-        let has_response_length: bool = conn
-            .query_row(
-                "SELECT COUNT(*) FROM pragma_table_info('prompt_presets') WHERE name = 'response_length'",
-                [],
-                |row| row.get::<_, i64>(0),
-            )
-            .unwrap()
-            > 0;
+        let has_response_length = super::super::plumbing::has_column(
+            conn,
+            "prompt_presets",
+            "response_length",
+            "test stored_preset checks response_length",
+        )
+        .unwrap();
         let query = if has_response_length {
             "SELECT name, preset_type, role, instructions, writing_style, output_format,
                     is_default, allowed_modes, parameters, option_count, response_length

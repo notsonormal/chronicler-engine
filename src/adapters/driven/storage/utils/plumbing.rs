@@ -147,17 +147,30 @@ fn create_rewrite_chats(conn: &Connection) -> Result<(), EngineError> {
     Ok(())
 }
 
+pub(super) fn has_column(
+    conn: &Connection,
+    table: &str,
+    column: &str,
+    context: &'static str,
+) -> Result<bool, EngineError> {
+    Ok(conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
+            [table, column],
+            |row| row.get::<_, i64>(0),
+        )
+        .db_context(context)?
+        > 0)
+}
+
 fn drop_llm_message_prompt_columns(conn: &Connection) -> Result<(), EngineError> {
     for column in ["system_prompt", "user_prompt"] {
-        let has_column: bool = conn
-            .query_row(
-                "SELECT COUNT(*) FROM pragma_table_info('llm_messages') WHERE name = ?",
-                [column],
-                |row| row.get::<_, i64>(0),
-            )
-            .db_context("Migration 40 (drop_llm_message_prompt_columns) failed")?
-            > 0;
-        if has_column {
+        if has_column(
+            conn,
+            "llm_messages",
+            column,
+            "Migration 40 (drop_llm_message_prompt_columns) failed",
+        )? {
             conn.execute_batch(&format!("ALTER TABLE llm_messages DROP COLUMN {column};"))
                 .db_context("Migration 40 (drop_llm_message_prompt_columns) failed")?;
         }
@@ -166,15 +179,12 @@ fn drop_llm_message_prompt_columns(conn: &Connection) -> Result<(), EngineError>
 }
 
 fn add_llm_message_call_kind_column(conn: &Connection) -> Result<(), EngineError> {
-    let has_column: bool = conn
-        .query_row(
-            "SELECT COUNT(*) FROM pragma_table_info('llm_messages') WHERE name = 'call_kind'",
-            [],
-            |row| row.get::<_, i64>(0),
-        )
-        .db_context("Migration 44 (add_llm_message_call_kind_column) failed")?
-        > 0;
-    if !has_column {
+    if !has_column(
+        conn,
+        "llm_messages",
+        "call_kind",
+        "Migration 44 (add_llm_message_call_kind_column) failed",
+    )? {
         conn.execute_batch("ALTER TABLE llm_messages ADD COLUMN call_kind TEXT;")
             .db_context("Migration 44 (add_llm_message_call_kind_column) failed")?;
     }
@@ -187,15 +197,12 @@ const MIGRATION_46_REFRESH: SeedRefreshLabels = SeedRefreshLabels {
 };
 
 fn add_prompt_preset_response_length(conn: &Connection) -> Result<(), EngineError> {
-    let has_column: bool = conn
-        .query_row(
-            "SELECT COUNT(*) FROM pragma_table_info('prompt_presets') WHERE name = 'response_length'",
-            [],
-            |row| row.get::<_, i64>(0),
-        )
-        .db_context("Migration 46 (add_prompt_preset_response_length) failed")?
-        > 0;
-    if !has_column {
+    if !has_column(
+        conn,
+        "prompt_presets",
+        "response_length",
+        "Migration 46 (add_prompt_preset_response_length) failed",
+    )? {
         conn.execute_batch("ALTER TABLE prompt_presets ADD COLUMN response_length TEXT;")
             .db_context("Migration 46 (add_prompt_preset_response_length) failed")?;
     }

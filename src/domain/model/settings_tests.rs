@@ -369,6 +369,10 @@ fn response_length_roundtrips_from_str_and_falls_back_on_unknown() {
         ResponseLength::Flexible
     );
     assert_eq!(
+        ResponseLength::Flexible.prompt_text(),
+        "flexible, based on the current scene. During a conversation, keep it concise (under 150 words) to allow back-and-forth. For scene transitions, travel, or plot developments, build content (above 150 words), but allow the player to react."
+    );
+    assert_eq!(
         ResponseLength::Short.prompt_text(),
         "Keep your response length under 150 words."
     );

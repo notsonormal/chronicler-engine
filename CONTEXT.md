@@ -106,6 +106,9 @@ _Avoid_: Suggestions, quick actions, auto-inputs
 Which of two stances the narrator takes in a Game: Novel or Interactive Fiction. In Novel the player writes what the Persona does and says, and in Interactive Fiction the narrator writes it from the player's short Actions.
 _Avoid_: Style, tone, personality, narrator persona
 
+**Response Length**:
+The System Prompt Preset's narration length rule (`Flexible`, `Short`, `Moderate`, or `Long`), distinct from the output token limit (`max_tokens`).
+
 ### Autoplay and the busy state
 
 **Autoplay run**:

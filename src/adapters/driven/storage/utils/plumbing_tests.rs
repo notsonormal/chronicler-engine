@@ -141,13 +141,7 @@ const STEPS_AFTER_THE_BASE: &[MigrationStep] = &[
 ];
 
 fn has_column(conn: &Connection, table: &str, column: &str) -> bool {
-    conn.query_row(
-        "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
-        [table, column],
-        |row| row.get::<_, i64>(0),
-    )
-    .unwrap()
-        > 0
+    super::plumbing::has_column(conn, table, column, "test has_column").unwrap()
 }
 
 #[test]
