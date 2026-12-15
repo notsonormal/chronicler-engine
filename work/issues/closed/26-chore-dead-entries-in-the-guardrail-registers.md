@@ -38,3 +38,4 @@ The free-fn list is worse. Its three live entries are exactly the files that hol
 ## Comments
 
 - 2026-12-15 (owner decision): ready for an agent. The audit of 2026-12-15 found both registers still stale: `application/generation/slot.rs` and `application/pipeline/spawn.rs` still sit in `PATH_EXEMPT_PATHS` with no file, and `clippy.toml` still holds a block with no key. The `parking_lot` line was added to Done when, because the closing of issue 33 left it with no owner. It can ride with uncomplect-audit ticket 12.
+- 2026-12-15: closed by `afd5aeb9`. The two dead paths are gone from `PATH_EXEMPT_PATHS`, and `guardrails_free_fn_exempt_paths_exist` fails when an entry names no file under `src/`. The empty `clippy.toml` block and the unused `parking_lot` dependency are removed.
