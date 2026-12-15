@@ -56,6 +56,36 @@ async fn test_busy_status_answers_from_live_registry() {
 
     let model = Arc::new(
         ScriptedModel::new()
+            .narration("I look around.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let hold = model.hold(Role::Narrator);
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model))
+        .build_with_state();
+    assert!(
+        post_action(&app, "/impersonate")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        hold.wait_started(1000),
+        "the held narrator call should reach the model"
+    );
+    assert_eq!(
+        fetch_busy_status(&app).await,
+        r#"<span class="status thinking" data-status="thinking">Writing an Impersonate Input…</span>"#,
+        "an Impersonate Job at its narrator call names the Impersonate Input"
+    );
+    hold.release();
+    assert!(
+        wait_settled(&state, 1000).await,
+        "the released Job should complete"
+    );
+
+    let model = Arc::new(
+        ScriptedModel::new()
             .narration("You look around.")
             .after_narration(analysis_report(&[], None)),
     );

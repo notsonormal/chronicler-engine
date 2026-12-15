@@ -55,7 +55,8 @@ Then the response status is "200 OK"
 And the body does not hold an element with the class "llm-messages-panel"
 And each attempt's card has the id "llm-msg-{id}"
 And each card's Open control loads `/fragment/llm-messages/{id}` into `#edit-dialog-body`
-And each header names the Agent and the backend/model
+And each header names the Role by its glossary name ("Narrator", "Quantifier", "Options", "Trigger" or "Story memory") and the backend/model
+And the header and the Open control's label of an attempt that the engine stored under the name "memory" say "Story memory"
 And the failed attempt's header carries the error mark
 And the body holds no sent messages, no response, no Raw JSON and no `details` element
 ```
@@ -67,7 +68,7 @@ Given an active Game with a recorded LLM attempt that holds every field
 And a recorded LLM attempt that failed
 When the client GET /fragment/llm-messages/{id} of the first attempt
 Then the response status is "200 OK"
-And the body is a dialog fragment: its root carries `data-dialog-form`, and it holds the title with the id "edit-dialog-title" (naming the Agent, the call kind when known, and the time)
+And the body is a dialog fragment: its root carries `data-dialog-form`, and it holds the title with the id "edit-dialog-title" (naming the Role by its glossary name, the call kind when known, and the time; "Story memory" for an attempt stored under the name "memory")
 And the body carries the sent messages, the response, the Raw Request JSON and the Raw Response JSON
 And the body names the backend/model
 And the body holds no form control

@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use crate::adapters::driving::http::builders::headers::role_name_shown;
 use crate::domain::model::dock::OptionsFailure;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_backend::LlmBackendType;
@@ -15,7 +16,9 @@ use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::adapters::driven::text_check::CheckResult;
 use crate::adapters::driving::http::utils::template_helpers::truncated_preview;
-use crate::adapters::driving::http::utils::view_models::{markdown_to_html, ImagesShown};
+use crate::adapters::driving::http::utils::view_models::{
+    markdown_to_html, markdown_to_inline_html, ImagesShown,
+};
 
 #[derive(Debug, Clone)]
 pub struct SafeHtml(String);
@@ -248,7 +251,7 @@ impl PreviewIssueView {
 #[derive(Debug, Clone)]
 pub struct LlmMessageRowView {
     pub id: i64,
-    pub agent_name: String,
+    pub role_name: String,
     pub call_kind: Option<&'static str>,
     pub backend_name: String,
     pub model_name: String,
@@ -260,7 +263,7 @@ impl From<&LlmMessage> for LlmMessageRowView {
     fn from(msg: &LlmMessage) -> Self {
         Self {
             id: msg.id,
-            agent_name: msg.agent_name.clone(),
+            role_name: role_name_shown(&msg.agent_name),
             call_kind: msg.call_kind.map(CallKind::label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
@@ -272,7 +275,7 @@ impl From<&LlmMessage> for LlmMessageRowView {
 
 #[derive(Debug, Clone)]
 pub struct LlmMessageRecordView {
-    pub agent_name: String,
+    pub role_name: String,
     pub call_kind: Option<&'static str>,
     pub backend_name: String,
     pub model_name: String,
@@ -316,7 +319,7 @@ impl From<&LlmMessage> for LlmMessageRecordView {
                 .unwrap_or_else(|| trimmed.to_string())
         };
         Self {
-            agent_name: msg.agent_name.clone(),
+            role_name: role_name_shown(&msg.agent_name),
             call_kind: msg.call_kind.map(CallKind::label),
             backend_name: msg.backend_name.clone(),
             model_name: msg.model_name.clone(),
@@ -332,9 +335,26 @@ impl From<&LlmMessage> for LlmMessageRecordView {
 
 #[derive(Debug, Clone)]
 pub struct OptionsDockViewModel {
-    pub options: Vec<String>,
+    pub options: Vec<OptionView>,
     pub is_busy: bool,
     pub failure: Option<OptionsFailureView>,
+}
+
+/// One Option on a button: the text as story text shows it, and the raw text that
+/// the Action takes when the player uses or edits the Option.
+#[derive(Debug, Clone)]
+pub struct OptionView {
+    pub text: SafeHtml,
+    pub raw_text: String,
+}
+
+impl OptionView {
+    fn new(raw_text: String) -> Self {
+        Self {
+            text: SafeHtml::new(markdown_to_inline_html(&raw_text)),
+            raw_text,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -346,7 +366,7 @@ pub struct OptionsFailureView {
 impl OptionsDockViewModel {
     pub fn new(options: Vec<String>, is_busy: bool, failure: Option<OptionsFailure>) -> Self {
         Self {
-            options,
+            options: options.into_iter().map(OptionView::new).collect(),
             is_busy,
             failure: failure.map(|failure| OptionsFailureView {
                 reason: failure.reason,

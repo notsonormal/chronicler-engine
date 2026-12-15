@@ -45,6 +45,11 @@ impl Role {
             Role::StoryMemory => "memory",
         }
     }
+
+    /// The Role that a stored `agent_name` names, if any.
+    pub fn from_agent_name(name: &str) -> Option<Role> {
+        Role::ALL.into_iter().find(|role| role.agent_name() == name)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,7 +69,8 @@ impl Kind {
         match self {
             Self::Event => Step::GeneratingEvent,
             Self::Draft => Step::WritingDraft,
-            Self::Narration | Self::Impersonate => Step::Narrating,
+            Self::Narration => Step::Narrating,
+            Self::Impersonate => Step::WritingImpersonateInput,
         }
     }
 

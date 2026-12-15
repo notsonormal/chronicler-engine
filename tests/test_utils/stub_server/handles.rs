@@ -535,6 +535,15 @@ impl StubActionHandle {
             .action_requests
             .load(std::sync::atomic::Ordering::SeqCst)
     }
+
+    /// The `command` field of the newest `/action/check` request, as the browser sent it.
+    pub fn last_command(&self) -> String {
+        self.state
+            .last_command
+            .lock()
+            .expect("stub last command lock poisoned")
+            .clone()
+    }
 }
 
 impl StubRetriggerHandle {

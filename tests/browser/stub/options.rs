@@ -69,11 +69,15 @@ async fn check_options_dock_edit_fills_without_submitting(
     wait_for_element_children(&page, "#options-dock .option-item", 3).await;
     let option_text: String = page
         .evaluate::<(), String>(
-            r#"(() => document.querySelector('#options-dock .option-btn').textContent)()"#,
+            r#"(() => document.querySelector('#options-dock .option-btn').dataset.rawText)()"#,
             None,
         )
         .await
         .unwrap();
+    assert!(
+        option_text.contains("*Mrs. R.*"),
+        "the first option carries its Markdown marks: {option_text}"
+    );
 
     let entries_before = page
         .locator("#story-log .log-entry")
@@ -115,7 +119,10 @@ async fn check_options_dock_edit_fills_without_submitting(
         )
         .await
         .unwrap();
-    assert_eq!(input_value, option_text, "Edit must fill the option text");
+    assert_eq!(
+        input_value, option_text,
+        "Edit must fill the raw option text, with its Markdown marks"
+    );
 
     let entries_after = page
         .locator("#story-log .log-entry")
@@ -129,7 +136,35 @@ async fn check_options_dock_edit_fills_without_submitting(
     );
 }
 
+// [docs/specs/browser_options.md] SCENARIO: 26.7
+async fn check_options_use_click_sends_the_raw_option_text(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let actions = stub.action_handle();
+    wait_for_element_children(&page, "#options-dock .option-item", 3).await;
+
+    click_and_settle(
+        &page,
+        "#options-dock .option-btn >> nth=0",
+        "#status-display",
+    )
+    .await;
+
+    assert_eq!(
+        actions.last_command(),
+        "Ask the bartender about *Mrs. R.* of the Test Realm",
+        "the Action is the raw text of the option, not the text that the button shows"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_options_use_click_sends_the_raw_option_text,
+        )
+        .await;
     runner
         .run(
             StubActionOutcome::Pending,

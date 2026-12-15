@@ -20,6 +20,44 @@ impl ImagesShown {
 /// where it stood alone on its line. A link to an address that is not a web address
 /// keeps only its words, because a `javascript:` link runs in the dashboard on a click.
 pub(crate) fn markdown_to_html(text: &str, images: ImagesShown) -> String {
+    let mut html_output = String::new();
+    html::push_html(&mut html_output, sanitized_events(text, images).into_iter());
+    html_output
+}
+
+/// The text as the one line that a button can hold. Emphasis, strong text, strikethrough,
+/// code and the curly-quote tags stay. A link gives way to its words and an image leaves
+/// nothing. A block end, a hard break and a rule each become one space.
+pub(crate) fn markdown_to_inline_html(text: &str) -> String {
+    let mut events: Vec<Event<'static>> = Vec::new();
+    let mut ends_with_separator = false;
+    for event in sanitized_events(text, ImagesShown::None) {
+        let separator = match &event {
+            Event::Start(Tag::Emphasis | Tag::Strong | Tag::Strikethrough)
+            | Event::End(TagEnd::Emphasis | TagEnd::Strong | TagEnd::Strikethrough)
+            | Event::Text(_)
+            | Event::Code(_)
+            | Event::SoftBreak
+            | Event::InlineHtml(_) => {
+                ends_with_separator = false;
+                events.push(event);
+                continue;
+            }
+            Event::End(TagEnd::Link) => false,
+            Event::End(_) | Event::HardBreak | Event::Rule => true,
+            _ => false,
+        };
+        if separator && !ends_with_separator {
+            events.push(Event::Text(" ".into()));
+            ends_with_separator = true;
+        }
+    }
+    let mut html_output = String::new();
+    html::push_html(&mut html_output, events.into_iter());
+    html_output.trim().to_string()
+}
+
+fn sanitized_events(text: &str, images: ImagesShown) -> Vec<Event<'static>> {
     let mut image_shown: Option<bool> = None;
     let mut links_kept: Vec<bool> = Vec::new();
     let mut events: Vec<Event<'static>> = Vec::new();
@@ -66,9 +104,7 @@ pub(crate) fn markdown_to_html(text: &str, images: ImagesShown) -> String {
             (_, None) => events.extend(sanitize_markdown_event(event)),
         }
     }
-    let mut html_output = String::new();
-    html::push_html(&mut html_output, events.into_iter());
-    html_output
+    events
 }
 
 fn is_web_address(address: &str) -> bool {

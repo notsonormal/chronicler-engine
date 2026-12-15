@@ -1,4 +1,6 @@
-use crate::adapters::driving::http::utils::view_models::{markdown_to_html, ImagesShown};
+use crate::adapters::driving::http::utils::view_models::{
+    markdown_to_html, markdown_to_inline_html, ImagesShown,
+};
 
 #[test]
 fn markdown_to_html_escapes_raw_html_but_renders_curly_quote_tags() {
@@ -92,5 +94,38 @@ fn a_link_or_a_picture_in_raw_html_of_the_model_shows_as_text() {
     assert!(
         out.contains("&lt;a href=") && out.contains("&lt;img src="),
         "{out}"
+    );
+}
+
+#[test]
+fn inline_markdown_keeps_the_marks_and_drops_every_block_and_link() {
+    assert_eq!(
+        markdown_to_inline_html("Ask *Mrs. R.* and **Dr. T.** about `x`"),
+        "Ask <em>Mrs. R.</em> and <strong>Dr. T.</strong> about <code>x</code>"
+    );
+    let words = |html: String| html.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert_eq!(
+        words(markdown_to_inline_html(
+            "Read [the ledger](https://example.com/a) ![map](map.png) now"
+        )),
+        "Read the ledger now"
+    );
+    assert_eq!(
+        words(markdown_to_inline_html("One,  \ntwo")),
+        "One, two",
+        "a hard break is a space"
+    );
+    assert_eq!(
+        markdown_to_inline_html("# Title\n\n- one\n- two\n\n> quoted"),
+        "Title one two quoted"
+    );
+    assert_eq!(markdown_to_inline_html("One.\n\nTwo."), "One. Two.");
+}
+
+#[test]
+fn inline_markdown_escapes_raw_html_and_renders_curly_quote_tags() {
+    assert_eq!(
+        markdown_to_inline_html("<b>x</b> \u{201C}quote\u{201D}"),
+        "&lt;b&gt;x&lt;/b&gt; <q>quote</q>"
     );
 }
