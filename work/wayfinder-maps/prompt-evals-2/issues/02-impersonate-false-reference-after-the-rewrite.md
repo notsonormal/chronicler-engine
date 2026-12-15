@@ -1,7 +1,7 @@
 # Measure the Impersonate false references
 
 Type: research (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
