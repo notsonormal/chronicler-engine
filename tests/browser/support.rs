@@ -23,17 +23,31 @@ impl FullStackRunner {
         let name = check_name(&check);
         let browser = &self.browser;
         let mut used_page = None;
-        self.reports
+        let failure_target = ServerFailureLogTarget::new(&name);
+        let server_target = failure_target.clone();
+        let passed = self
+            .reports
             .record(name, async {
                 let port = get_config_port(CONFIG_PATH).expect("Failed to get config port");
-                let _server = TestServer::new_with_mock(port, TEST_WORLD, TEST_PERSONA).await;
+                let mut server = TestServer::new_with_mock_logging_to(
+                    port,
+                    TEST_WORLD,
+                    TEST_PERSONA,
+                    server_target,
+                )
+                .await;
                 let page = used_page
                     .insert(browser.open_full_stack_page(port).await)
                     .clone();
                 check(page.clone(), port).await;
                 assert_screen_converged(&page).await;
+                server.mark_passed();
             })
             .await;
+        if !passed {
+            self.reports
+                .attach_failure_notes(failure_target.preserved_notes());
+        }
         if let Some(page) = used_page {
             let _ = page.close().await;
         }

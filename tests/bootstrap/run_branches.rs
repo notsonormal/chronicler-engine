@@ -1,4 +1,5 @@
 use std::net::{IpAddr, Ipv4Addr};
+use std::panic::AssertUnwindSafe;
 use std::path::Path;
 
 use chronicler_engine::adapters::driven::storage::db::DbPool;
@@ -6,8 +7,12 @@ use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::bootstrap::run;
 use chronicler_engine::error::EngineError;
 use chronicler_engine::utils::cli::{scan_worlds, Args, ENGINE_DATA_DIR};
+use futures_util::future::FutureExt;
 
-use crate::test_utils::server::{get_available_port, get_config_port, TestServer};
+use crate::test_utils::check_reports::CheckReports;
+use crate::test_utils::server::{
+    get_available_port, get_config_port, ServerFailureLogTarget, TestServer,
+};
 use crate::test_utils::{CONFIG_PATH, TEST_PERSONA, TEST_SEED_DIR, TEST_WORLD};
 
 fn args_with_own_db(world: &str, persona: &str, port: u16) -> (Args, tempfile::TempDir) {
@@ -156,4 +161,116 @@ async fn test_engine_output_teed_to_file() {
         "tee should contain the engine boot line, tail: {}",
         content.lines().last().unwrap_or("")
     );
+}
+
+#[tokio::test]
+async fn test_failing_check_preserves_server_log_across_port_reuse() {
+    // Allocate outside 3010..=3050 so concurrent bootstrap tests cannot claim this port between runs.
+    let port = get_available_port(3060, 3099).expect("Failed to get isolated test port");
+    let mut reports = CheckReports::new("Bootstrap");
+    let target = ServerFailureLogTarget::new("simulated_failing_check");
+    let server_target = target.clone();
+
+    let passed = reports
+        .record("simulated_failing_check".to_string(), async {
+            let _server =
+                TestServer::new_with_mock_logging_to(port, TEST_WORLD, TEST_PERSONA, server_target)
+                    .await;
+            let resp = reqwest::Client::new()
+                .get(format!(
+                    "http://127.0.0.1:{port}/?probe=failing_check_unique_marker"
+                ))
+                .send()
+                .await
+                .expect("probe request to failing server should succeed");
+            assert!(resp.status().is_success());
+            panic!("simulated check failure");
+        })
+        .await;
+    assert!(!passed, "the simulated check must fail");
+    reports.attach_failure_notes(target.preserved_notes());
+
+    let preserved_paths = target.preserved_paths();
+    assert_eq!(
+        preserved_paths.len(),
+        2,
+        "expected both stdout and stderr logs to be preserved, got {preserved_paths:?}"
+    );
+
+    let reused_port = get_available_port(port, port)
+        .expect("port lock must be released after the failing TestServer drops");
+    assert_eq!(reused_port, port);
+    let passing_target = ServerFailureLogTarget::new("passing_check");
+    let mut second_server = TestServer::new_with_mock_logging_to(
+        port,
+        TEST_WORLD,
+        TEST_PERSONA,
+        passing_target.clone(),
+    )
+    .await;
+
+    let live_stdout_path = format!("tmp/test_server_logs/{port}_stdout.log");
+    let live_stdout = std::fs::read_to_string(&live_stdout_path)
+        .unwrap_or_else(|e| panic!("second server tee missing at {live_stdout_path}: {e}"));
+    assert!(
+        live_stdout.contains("HTMX Dashboard running"),
+        "live tee should reflect the second server"
+    );
+    assert!(
+        !live_stdout.contains("failing_check_unique_marker"),
+        "port reuse must overwrite the live tee file"
+    );
+
+    second_server.mark_passed();
+    drop(second_server);
+    assert!(
+        passing_target.preserved_paths().is_empty(),
+        "passing check marked via mark_passed must not write failure logs"
+    );
+
+    let preserved_stdout_path = preserved_paths
+        .iter()
+        .find(|path| path.to_string_lossy().ends_with("_stdout.log"))
+        .expect("preserved stdout log path");
+    let preserved_stdout = std::fs::read_to_string(preserved_stdout_path).unwrap_or_else(|e| {
+        panic!(
+            "preserved failure stdout missing at {}: {e}",
+            preserved_stdout_path.display()
+        )
+    });
+    assert!(
+        preserved_stdout.contains("HTMX Dashboard running")
+            && preserved_stdout.contains("failing_check_unique_marker"),
+        "preserved failure log must retain the failing server trace, got: {preserved_stdout}"
+    );
+    let preserved_stderr_path = preserved_paths
+        .iter()
+        .find(|path| path.to_string_lossy().ends_with("_stderr.log"))
+        .expect("preserved stderr log path");
+    assert!(
+        preserved_stderr_path.is_file(),
+        "preserved stderr log must exist at {}",
+        preserved_stderr_path.display()
+    );
+
+    let finish_err = AssertUnwindSafe(reports.finish(async {}))
+        .catch_unwind()
+        .await
+        .expect_err("CheckReports::finish must panic when a check failed");
+    let panic_msg = if let Some(s) = finish_err.downcast_ref::<String>() {
+        s.as_str()
+    } else if let Some(s) = finish_err.downcast_ref::<&str>() {
+        s
+    } else {
+        ""
+    };
+    assert!(
+        panic_msg.contains("simulated_failing_check")
+            && panic_msg.contains(&preserved_stdout_path.display().to_string()),
+        "finish panic should name the failing check and preserved log path, got: {panic_msg}"
+    );
+
+    for path in preserved_paths {
+        let _ = std::fs::remove_file(path);
+    }
 }

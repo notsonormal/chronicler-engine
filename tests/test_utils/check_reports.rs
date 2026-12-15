@@ -8,6 +8,7 @@ struct CheckReport {
     name: String,
     duration: Duration,
     passed: bool,
+    failure_notes: Vec<String>,
 }
 
 pub struct CheckReports {
@@ -33,8 +34,17 @@ impl CheckReports {
             name,
             duration: start.elapsed(),
             passed,
+            failure_notes: Vec::new(),
         });
         passed
+    }
+
+    pub fn attach_failure_notes(&mut self, notes: Vec<String>) {
+        if let Some(last) = self.reports.last_mut() {
+            if !last.passed {
+                last.failure_notes.extend(notes);
+            }
+        }
     }
 
     /// Panics only after `shutdown` has run, so nothing `shutdown` closes outlives the test.
@@ -56,15 +66,24 @@ impl CheckReports {
                 report.duration.as_secs_f64(),
                 report.name
             );
+            for note in &report.failure_notes {
+                eprintln!("               {note}");
+            }
         }
         let total: f64 = self.reports.iter().map(|r| r.duration.as_secs_f64()).sum();
         eprintln!("  {total:>7.3}s  total (shared browser)");
 
-        let failed: Vec<&str> = self
+        let failed: Vec<String> = self
             .reports
             .iter()
             .filter(|report| !report.passed)
-            .map(|report| report.name.as_str())
+            .map(|report| {
+                if report.failure_notes.is_empty() {
+                    report.name.clone()
+                } else {
+                    format!("{} ({})", report.name, report.failure_notes.join(", "))
+                }
+            })
             .collect();
         if failed.is_empty() {
             None
@@ -73,7 +92,7 @@ impl CheckReports {
                 "{} {} check(s) failed: {}",
                 failed.len(),
                 self.tier.to_lowercase(),
-                failed.join(", ")
+                failed.join("; ")
             ))
         }
     }
