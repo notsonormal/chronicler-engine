@@ -128,8 +128,8 @@ const button = {
 const cdp = makeFakeCdp(() => ({
   querySelector() {
     calls += 1;
-    // Calls 1 (exists) and 2 (click) see the button; call 3 (next exists) sees null.
-    return calls <= 2 ? button : null;
+    // Call 1 sees the button and clicks it; call 2 sees null and stops.
+    return calls === 1 ? button : null;
   },
 }));
 const output = await loadAllStr(cdp, 'sid-1', '#more', 0);

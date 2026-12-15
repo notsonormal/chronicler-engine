@@ -450,10 +450,6 @@ async function loadAllStr(cdp, sid, selector, intervalMs = 1500) {
   let clicks = 0;
   const deadline = Date.now() + 5 * 60 * 1000; // 5-minute hard cap
   while (Date.now() < deadline) {
-    const exists = await evalStr(cdp, sid,
-      `!!document.querySelector(${JSON.stringify(selector)})`
-    );
-    if (exists !== 'true') break;
     const result = await evalStr(cdp, sid, buildClickExpression(selector));
     if (!result || !JSON.parse(result).ok) break;
     clicks++;

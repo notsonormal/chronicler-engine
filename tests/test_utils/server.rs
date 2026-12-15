@@ -45,23 +45,15 @@ fn server_log_registry() -> &'static Mutex<HashMap<u16, ServerLogBuffers>> {
 }
 
 fn register_server_logs(port: u16, buffers: ServerLogBuffers) {
-    server_log_registry()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .insert(port, buffers);
+    lock_recovered(server_log_registry()).insert(port, buffers);
 }
 
 fn unregister_server_logs(port: u16) {
-    server_log_registry()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .remove(&port);
+    lock_recovered(server_log_registry()).remove(&port);
 }
 
 pub fn registered_server_logs() -> Vec<(u16, ServerLogBuffers)> {
-    server_log_registry()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    lock_recovered(server_log_registry())
         .iter()
         .map(|(port, buffers)| (*port, buffers.clone()))
         .collect()
@@ -99,12 +91,12 @@ fn tee_log_path(port: u16, stream: &str) -> Option<std::path::PathBuf> {
 static FAILURE_LOG_SEQ: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone)]
-pub struct ServerFailureLogTarget {
+pub struct PreservedServerLogs {
     label: String,
     preserved_paths: Arc<Mutex<Vec<(String, std::path::PathBuf)>>>,
 }
 
-impl ServerFailureLogTarget {
+impl PreservedServerLogs {
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
@@ -134,7 +126,7 @@ impl ServerFailureLogTarget {
 fn preserve_failed_server_logs(
     port: u16,
     buffers: &ServerLogBuffers,
-    target: Option<&ServerFailureLogTarget>,
+    target: Option<&PreservedServerLogs>,
     print_tails: bool,
 ) {
     let dir = std::path::PathBuf::from("tmp/test_server_logs/failures");
@@ -616,7 +608,7 @@ pub struct TestServer {
     log_buffers: ServerLogBuffers,
     stdout_drain: Option<JoinHandle<()>>,
     stderr_drain: Option<JoinHandle<()>>,
-    failure_target: Option<ServerFailureLogTarget>,
+    failure_target: Option<PreservedServerLogs>,
     preserve_unless_disarmed: bool,
     print_tails_on_failure: bool,
     stopped: bool,
@@ -645,7 +637,7 @@ impl TestServer {
         world: &str,
         persona: &str,
         use_mock: bool,
-        failure_target: Option<ServerFailureLogTarget>,
+        failure_target: Option<PreservedServerLogs>,
     ) -> Self {
         if port_in_use(port) {
             kill_existing_server(port);
@@ -711,17 +703,16 @@ impl TestServer {
         Self::start(port, world, persona, true, None).await
     }
 
-    pub async fn new_with_mock_logging_to(
+    pub async fn new_with_mock_preserving_logs(
         port: u16,
         world: &str,
         persona: &str,
-        failure_target: ServerFailureLogTarget,
+        failure_target: PreservedServerLogs,
     ) -> Self {
         Self::start(port, world, persona, true, Some(failure_target)).await
     }
 
-    /// Disarms failure-log preservation after the enclosing check completes without error.
-    pub fn mark_passed(&mut self) {
+    pub fn disarm_failure_log_preservation(&mut self) {
         self.preserve_unless_disarmed = false;
     }
 

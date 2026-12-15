@@ -10,9 +10,7 @@ use chronicler_engine::utils::cli::{scan_worlds, Args, ENGINE_DATA_DIR};
 use futures_util::future::FutureExt;
 
 use crate::test_utils::check_reports::CheckReports;
-use crate::test_utils::server::{
-    get_available_port, get_config_port, ServerFailureLogTarget, TestServer,
-};
+use crate::test_utils::server::{get_available_port, get_config_port, PreservedServerLogs, TestServer};
 use crate::test_utils::{CONFIG_PATH, TEST_PERSONA, TEST_SEED_DIR, TEST_WORLD};
 
 fn args_with_own_db(world: &str, persona: &str, port: u16) -> (Args, tempfile::TempDir) {
@@ -165,17 +163,20 @@ async fn test_engine_output_teed_to_file() {
 
 #[tokio::test]
 async fn test_failing_check_preserves_server_log_across_port_reuse() {
-    // Allocate outside 3010..=3050 so concurrent bootstrap tests cannot claim this port between runs.
-    let port = get_available_port(3060, 3099).expect("Failed to get isolated test port");
+    let port = get_config_port("tests/test_config.json").expect("Failed to get config port");
     let mut reports = CheckReports::new("Bootstrap");
-    let target = ServerFailureLogTarget::new("simulated_failing_check");
+    let target = PreservedServerLogs::new("simulated_failing_check");
     let server_target = target.clone();
 
     let passed = reports
         .record("simulated_failing_check".to_string(), async {
-            let _server =
-                TestServer::new_with_mock_logging_to(port, TEST_WORLD, TEST_PERSONA, server_target)
-                    .await;
+            let _server = TestServer::new_with_mock_preserving_logs(
+                port,
+                TEST_WORLD,
+                TEST_PERSONA,
+                server_target,
+            )
+            .await;
             let resp = reqwest::Client::new()
                 .get(format!(
                     "http://127.0.0.1:{port}/?probe=failing_check_unique_marker"
@@ -200,8 +201,8 @@ async fn test_failing_check_preserves_server_log_across_port_reuse() {
     let reused_port = get_available_port(port, port)
         .expect("port lock must be released after the failing TestServer drops");
     assert_eq!(reused_port, port);
-    let passing_target = ServerFailureLogTarget::new("passing_check");
-    let mut second_server = TestServer::new_with_mock_logging_to(
+    let passing_target = PreservedServerLogs::new("passing_check");
+    let mut second_server = TestServer::new_with_mock_preserving_logs(
         port,
         TEST_WORLD,
         TEST_PERSONA,
@@ -221,11 +222,11 @@ async fn test_failing_check_preserves_server_log_across_port_reuse() {
         "port reuse must overwrite the live tee file"
     );
 
-    second_server.mark_passed();
+    second_server.disarm_failure_log_preservation();
     drop(second_server);
     assert!(
         passing_target.preserved_paths().is_empty(),
-        "passing check marked via mark_passed must not write failure logs"
+        "passing check disarmed via disarm_failure_log_preservation must not write failure logs"
     );
 
     let preserved_stdout_path = preserved_paths
