@@ -69,7 +69,6 @@ def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
 
 
 def default_compile_nice_prefix(testcase) -> str:
-    """Clear any ambient nice override for the test and return the default compile prefix."""
     patcher = mock.patch.dict(build.os.environ, {}, clear=False)
     patcher.start()
     testcase.addCleanup(patcher.stop)
@@ -80,12 +79,6 @@ def default_compile_nice_prefix(testcase) -> str:
 
 
 def fake_subprocess(stdout="", stderr="", rc=0, junit=None, junit_path=None, build_answer=None, calls=None):
-    """The answer of a nextest step's build (``cargo nextest list``) is ``build_answer``, a
-    ``CompletedProcess``-like (rc, stdout, stderr) triple; by default a green build that prints the
-    binaries metadata. Every other command gets ``stdout``, ``stderr`` and ``rc``; a command run with
-    its streams merged gets both in its stdout, as the real ``subprocess.run`` gives it. ``calls``
-    collects each command."""
-
     def run(cmd, **kwargs):
         if calls is not None:
             calls.append(cmd)
@@ -107,8 +100,6 @@ def junit_path(profile="default") -> Path:
 
 
 def run_main(run_gate=None, baselines=None, staleness=(), **overrides):
-    """``staleness`` is the lines of the verify-coverage warning, or an exception to raise.
-    Returns (printed lines, log text, exit code, exec argv)."""
     staleness_answer = {"side_effect": staleness} if isinstance(staleness, Exception) else {"return_value": list(staleness)}
     printed = []
     memlog = _MemLog()

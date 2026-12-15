@@ -243,7 +243,6 @@ def _held_places(slot: Slot, capacity: int) -> list[tuple[int, Path]]:
 
 
 def _describe_held_place(place: Path) -> tuple[str, str]:
-    """(the holder, a note when the recorded holder is stale)."""
     holder = _describe_holder(place)
     info = _read_holder_info(place)
     if holder and info is not None and not _pid_is_alive(info.get("pid")):
@@ -358,7 +357,7 @@ def _live_tickets_ahead(ticket: machine_slot_line.Ticket | None) -> int:
 
 
 class _PlacesUnavailable(Exception):
-    """The places cannot be opened or locked, so the step runs without the slot (fail open)."""
+    pass
 
 
 def _take_free_place(fds: list[int]) -> int | None:
@@ -390,7 +389,6 @@ def _acquire(
     ticket: machine_slot_line.Ticket | None,
     echo: Callable[[str], None],
 ) -> int | None:
-    """The index of the place taken, or None after the wait limit."""
     limit = slot.wait_limit()
     start = time.monotonic()
     next_status = 0.0
@@ -431,7 +429,6 @@ def _open_places(places: list[Path]) -> list[int]:
 
 @contextlib.contextmanager
 def hold(slot: Slot, label: str, echo: Callable[[str], None] = print) -> Iterator[bool]:
-    """Yields whether this process holds a place; False when it runs without the slot."""
     if not _enabled(slot):
         yield False
         return

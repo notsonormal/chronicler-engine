@@ -44,7 +44,6 @@ with machine_slot.hold(machine_slot.{slot}, {label!r}, lambda m: None) as got:
 
 
 def isolate_slots(testcase: unittest.TestCase, tmp: Path, machine: str = "minipc") -> Path:
-    """Points every slot at a lock in ``tmp``, pins the machine profile, and clears slot settings; returns the build slot's lock."""
     env = {slot.lock_env: str(tmp / f"{slot.name}-slot.lock") for slot in machine_slot.SLOTS}
     env[machine_profile.MACHINE_ENV] = machine
     patcher = mock.patch.dict(os.environ, env)
@@ -74,8 +73,6 @@ class IsHeavyTests(unittest.TestCase):
 
 
 class WaiterSpawning:
-    """Needs ``self.slot``, ``self.lock`` and ``self.tmp``; spawns processes that hold the slot or wait for it in line."""
-
     def _line(self) -> list[dict]:
         return machine_slot_line.waiters(self.slot.line_dir())
 
@@ -86,7 +83,6 @@ class WaiterSpawning:
             time.sleep(0.02)
 
     def _spawn_holder(self, label: str = "holder-label", slot: machine_slot.Slot | None = None) -> subprocess.Popen:
-        """The holder holds a place when this returns."""
         script = _HOLDER.format(scripts=str(SCRIPTS), slot=(slot or self.slot).name.upper(), label=label)
         proc = subprocess.Popen(
             [sys.executable, "-c", script],
@@ -101,7 +97,7 @@ class WaiterSpawning:
     def _spawn_waiter(
         self, label: str, record: Path, hold_secs: float = 0.2, poll_secs: float = 0.05
     ) -> subprocess.Popen:
-        """The waiter is in line when this returns, so waiters spawned one after another ask in order."""
+        """Serializes line entry so consecutive spawns cannot race out of order."""
         joined = len(self._line())
         script = _WAITER.format(
             scripts=str(SCRIPTS),
@@ -252,7 +248,7 @@ class SlotTests(WaiterSpawning, unittest.TestCase):
             os.environ[self.slot.wait_env] = "1.2"
             with mock.patch.object(machine_slot, "POLL_SECS", 0.05):
                 with machine_slot.hold(self.slot, "waiter", self.messages.append) as got:
-                    self.assertFalse(got)  # wait limit passed, ran without the slot
+                    self.assertFalse(got)
         finally:
             proc.kill()
         joined = "\n".join(self.messages)
@@ -276,7 +272,7 @@ class SlotTests(WaiterSpawning, unittest.TestCase):
         os.environ[self.slot.wait_env] = "10"
 
         def holder_exits_during_the_first_wait(_secs):
-            proc.terminate()  # only reached after the waiter found the slot taken
+            proc.terminate()
             proc.wait()
 
         with mock.patch.object(machine_slot.time, "sleep", side_effect=holder_exits_during_the_first_wait):
