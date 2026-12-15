@@ -1,7 +1,7 @@
 # Find why novel second person still drifts in a whole Game
 
 Type: research (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
