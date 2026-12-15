@@ -65,3 +65,4 @@ The Impeccable critique of the Game tab found a literal `</br>` in the story log
 ## Comments
 
 - 2026-12-15 (owner decision): ready for an agent. The Branch section is removed. It said this plan waits for the merge of `prompt-flexibility`, and that branch is merged: `origin/prompt-flexibility` is an ancestor of `main`. Make the change on a short branch from `main`. The owner approves the commit. The audit of 2026-12-15 found that `sanitize_llm_output` (`src/application/prompting/sanitize.rs`) still has no line-break-tag rule. Issue 93 (XML speaker tags) is in the same function, so consider one pass with it.
+- 2026-12-15: Closed by commit 0ded5f9a. The eight `narrator-cleanup-*` cases were removed from `narrator_tests.rs` on main, so the two `line_break_tag` cases sit beside `sanitize_llm_output` in `src/application/prompting/sanitize_tests.rs`.
