@@ -324,8 +324,7 @@ pub async fn select_option_and_await_saved(
     );
 }
 
-/// Closes the edit dialog without awaiting an htmx settle on it (for Cancel
-/// or a form submit that answers empty and closes on its own).
+/// For Cancel or an empty-response submit, which close the dialog without an htmx settle.
 pub async fn click_and_close_dialog(page: &playwright_rs::Page, selector: &str) {
     page.locator(selector)
         .await
@@ -564,8 +563,6 @@ pub async fn capture_failure_state(page: &playwright_rs::Page, test_name: &str) 
         Err(e) => println!("⚠️  Failed to get page content: {e}"),
     }
 
-    // Locks recover from poisoning so one panicking test cannot break
-    // another test's diagnostics.
     let logs = registered_server_logs();
     if logs.is_empty() {
         println!("⚠️  No engine logs registered (server already dropped?)");

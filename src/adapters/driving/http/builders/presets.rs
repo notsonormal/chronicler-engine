@@ -143,7 +143,6 @@ pub fn preset_edit_form_html(preset: &PromptPreset, preset_type: &str) -> String
     })
 }
 
-/// `preview` arrives pre-truncated: newlines flattened, a cut marked with an ellipsis.
 #[derive(Template)]
 #[template(
     source = r##"<div class="preset-card{% if preset.is_default %} default{% endif %}{% if !self.mode_default_badges.is_empty() %} mode-default{% endif %}{% if self.used_by_game %} used{% endif %}" id="preset-card-{{ preset.id }}"><div class="card-header"><span class="card-title">{{ preset.name }}</span><div class="card-badges">{% if preset.is_default %}<span class="badge">Built-in</span>{% endif %}{% for badge in self.mode_default_badges %}<span class="badge primary" title="{{ badge.tooltip }}">{{ badge.label }}</span>{% endfor %}{% if self.used_by_game %}<span class="badge used">Used by this Game</span>{% endif %}</div></div><div class="card-details preset-preview">{{ preview }}</div><div class="card-actions">{% for button in self.mode_default_buttons %}<button hx-post="/prompt-presets/{{ preset.id }}/mode-default{{ button.mode_query }}" hx-swap="none" class="btn-primary">{{ button.label }}</button>{% endfor %}{% if preset.is_default %}<button id="preset-view-open-{{ preset.id }}" hx-get="/fragment/prompt-presets/{{ preset.id }}/view" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">View</button>{% else %}<button id="preset-edit-open-{{ preset.id }}" hx-get="/fragment/prompt-presets/{{ preset.id }}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Edit</button><button hx-post="/prompt-presets/{{ preset.id }}/delete" hx-confirm="Delete this preset?" hx-swap="none" class="btn-danger">Delete</button>{% endif %}<button hx-post="/prompt-presets/{{ preset.id }}/duplicate" hx-swap="none" class="btn-cyan">Duplicate</button></div></div>"##,
@@ -162,7 +161,6 @@ pub struct ModeDefaultBadge {
     pub tooltip: String,
 }
 
-/// `mode_query` is `?mode=<narrator mode>`.
 pub struct ModeDefaultButton {
     pub label: String,
     pub mode_query: String,

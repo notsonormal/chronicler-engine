@@ -126,8 +126,6 @@ pub fn room_header_of(state: &AppState, message: u64) -> Option<String> {
 pub const OFFERED_SET: &str = "<suggestion>Search the desk</suggestion>\
 <suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
 
-/// Returns `(storage, world_key, persona_key, initial_game_id)` for a world, map,
-/// persona, and one game row.
 pub fn seeded_storage_with_initial_game() -> (Arc<Storage>, String, String, i64) {
     let storage = Arc::new(empty_sqlite_storage());
 
@@ -157,8 +155,6 @@ pub fn seeded_storage_with_initial_game() -> (Arc<Storage>, String, String, i64)
     )
 }
 
-/// A World whose key and name are independent, so a test can make the key order differ from
-/// the name order.
 pub fn world_with_key(key: &str, name: &str) -> WorldCard {
     WorldCard {
         key: key.to_string(),
@@ -167,8 +163,6 @@ pub fn world_with_key(key: &str, name: &str) -> WorldCard {
     }
 }
 
-/// A Persona whose key and name are independent, so a test can make the key order differ from
-/// the name order.
 pub fn persona_with_key(key: &str, name: &str) -> PersonaCard {
     PersonaCard {
         key: key.to_string(),
@@ -367,8 +361,6 @@ pub fn break_start_room(storage: &Storage, game: GameId, room: &str) {
 const FIRST_TEXT: &str = "Carla greets {{user}} at the gates.";
 const SECOND_TEXT: &str = "Giles leads {{user}} into the hall.";
 
-/// Two Scenarios that start in different Rooms with different Characters, so a test can name
-/// the Scenario its opening shows.
 pub fn two_scenario_data(default_scenario_id: Option<&str>) -> TestData {
     let world = WorldCard {
         scenarios: vec![

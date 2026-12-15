@@ -46,7 +46,6 @@ impl Role {
         }
     }
 
-    /// The Role that a stored `agent_name` names, if any.
     pub fn from_agent_name(name: &str) -> Option<Role> {
         Role::ALL.into_iter().find(|role| role.agent_name() == name)
     }
@@ -81,8 +80,7 @@ impl Kind {
         }
     }
 
-    /// Whether a generation of this kind saves a Narration: the text save empties
-    /// the dock and the Options run may follow it. An Input save does neither.
+    /// A Narration save empties the dock and may start an Options run; an Input save does neither.
     pub fn saves_a_narration(self) -> bool {
         matches!(self, Self::Narration | Self::Event)
     }
@@ -174,7 +172,7 @@ pub struct AgentSettings {
     pub preset: Option<String>,
     pub call: CallSettings,
     pub option_count: Option<u32>,
-    /// The Game's Author's Note. Only the Options Agent shows it.
+    /// Only the Options Agent shows it.
     pub authors_note: String,
     /// The Game's Perspective and Tense, for the template variables of the Options call.
     pub narrative_perspective: NarrativePerspective,

@@ -475,7 +475,6 @@ async fn test_turning_off_options_in_the_game_settings_stops_the_options_call_ht
     assert!(!dock.contains("options-strip"), "{dock}");
 }
 
-// Set B is next in the mock response queue: a new Options run would overwrite set A with it.
 // [docs/specs/options.md] SCENARIO: 24.15
 #[tokio::test]
 async fn test_impersonate_keeps_offered_set_http() {
@@ -1010,7 +1009,6 @@ async fn test_options_work_in_if_mode_http() {
     assert!(dock.contains("Search the desk"), "{dock}");
 }
 
-// Set B is next in the mock response queue: a new Options run would overwrite set A with it.
 // [docs/specs/options.md] SCENARIO: 24.19
 #[tokio::test]
 async fn test_mode_switch_keeps_offered_set_http() {

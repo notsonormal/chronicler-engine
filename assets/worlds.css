@@ -22,8 +22,6 @@
     gap: var(--spacing-sm);
 }
 
-/* Every world card uses one layout: the head line holds the name, the game count
-   and the actions, and the description wraps below it, whatever its length. */
 .world-item {
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
@@ -99,7 +97,6 @@
     color: var(--color-text-muted);
 }
 
-/* Overrides the form's column direction so the checkbox sits beside its text. */
 .world-form-container .checkbox-label {
     flex-direction: row;
     align-items: center;

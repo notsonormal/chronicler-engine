@@ -29,7 +29,7 @@ function clearRewriteRefusal() {
   clearInlineError(panelSlotOf(rewritePanel()));
 }
 
-// Clear the old Message's chat immediately, and drop the stamp so an unchanged server revision still loads the new Message.
+// Drop the stamp so an unchanged server revision still loads the new Message.
 function showRewriteOf(message) {
   const panel = rewritePanel();
   const part = rewritePart();

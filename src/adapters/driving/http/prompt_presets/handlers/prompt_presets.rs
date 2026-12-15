@@ -280,10 +280,8 @@ pub async fn set_mode_default_handler(
     let preset = require_preset_or_invalid!(app_state.prompt_preset_service, &id);
     let name = item_named(&preset.name);
 
-    // An absent or invalid `?mode=` falls back to Novel.
     let preset_type = preset.preset_type;
     let mode = NarratorMode::parse_or_default(query.mode.as_deref().unwrap_or("novel"));
-    // Answer `400` before any write so a rejected change leaves settings untouched.
     if !preset.allows(mode) {
         return answer_for_error(
             ApplicationError::invalid(format!("Preset not allowed for {} mode", mode.as_str())),

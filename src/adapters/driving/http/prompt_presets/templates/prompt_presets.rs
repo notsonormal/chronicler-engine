@@ -91,7 +91,6 @@ impl PromptPresetsTemplate {
     }
 }
 
-/// The Quantifier preset has no Writing Style.
 #[derive(Template)]
 #[template(
     source = r##"

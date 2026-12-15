@@ -24,7 +24,6 @@ use crate::adapters::driving::http::utils::view_models::{
 pub struct SafeHtml(String);
 
 impl SafeHtml {
-    /// The caller has already escaped the markup: Askama renders it verbatim.
     pub(crate) fn new(html: String) -> Self {
         Self(html)
     }
@@ -37,7 +36,6 @@ pub struct SelectOptionView {
     pub value: String,
     pub label: String,
     pub selected: bool,
-    /// Shown below the select; populated only for `narrator_modes`.
     pub description: Option<String>,
 }
 
@@ -340,8 +338,6 @@ pub struct OptionsDockViewModel {
     pub failure: Option<OptionsFailureView>,
 }
 
-/// One Option on a button: the text as story text shows it, and the raw text that
-/// the Action takes when the player uses or edits the Option.
 #[derive(Debug, Clone)]
 pub struct OptionView {
     pub text: SafeHtml,

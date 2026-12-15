@@ -25,9 +25,7 @@ pub(crate) fn markdown_to_html(text: &str, images: ImagesShown) -> String {
     html_output
 }
 
-/// The text as the one line that a button can hold. Emphasis, strong text, strikethrough,
-/// code and the curly-quote tags stay. A link gives way to its words and an image leaves
-/// nothing. A block end, a hard break and a rule each become one space.
+/// Flattens block breaks to spaces so the text fits on the one line a button can hold.
 pub(crate) fn markdown_to_inline_html(text: &str) -> String {
     let mut events: Vec<Event<'static>> = Vec::new();
     let mut ends_with_separator = false;
