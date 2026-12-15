@@ -54,11 +54,13 @@ And the model holds the Draft call
 When the client types "Make it longer" in #rewrite-request and presses Enter
 Then the panel shows the request "Make it longer"
 And .rewrite-pending under it says "Writing a Draft…"
+And the request is in view
 And #status-display says "Writing a Draft…"
 And #rewrite-request and every Use control of the panel show as disabled
 And the Stop control of #send-control is enabled
 When the Draft answer arrives
 Then the panel shows the Draft under the request, and no .rewrite-pending
+And the request and the start of the Draft are in view
 And #rewrite-request is empty and enabled
 And #status-display reads "Ready"
 ```
