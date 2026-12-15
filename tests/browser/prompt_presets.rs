@@ -132,6 +132,21 @@ async fn card_html(page: &playwright_rs::Page, selector: &str) -> String {
         .unwrap_or_default()
 }
 
+async fn submit_game_settings_and_await_dialog_close(page: &playwright_rs::Page, label: &str) {
+    page.locator("#edit-dialog .game-settings-form button[type=submit]")
+        .await
+        .click(None) // settle-guard-exempt: Save swaps nothing; wait closes the dialog.
+        .await
+        .unwrap();
+    let closed = wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
+            .await
+            .unwrap_or(false)
+    })
+    .await;
+    assert!(closed, "{label} must close the dialog");
+}
+
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 28.7
 async fn check_used_by_this_game_badges_and_reload_on_game_changes(
     page: playwright_rs::Page,
@@ -171,18 +186,7 @@ async fn check_used_by_this_game_badges_and_reload_on_game_changes(
 
     open_games_tab(&page).await;
     click_and_settle(&page, "#game-new-open", "#edit-dialog-body").await;
-    page.locator("#edit-dialog .game-settings-form button[type=submit]")
-        .await
-        .click(None) // settle-guard-exempt: New Game Save swaps nothing; wait closes the dialog and switches to Game tab.
-        .await
-        .unwrap();
-    let new_closed = wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
-        page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
-            .await
-            .unwrap_or(false)
-    })
-    .await;
-    assert!(new_closed, "Start New Game must close the dialog");
+    submit_game_settings_and_await_dialog_close(&page, "Start New Game").await;
 
     open_games_tab(&page).await;
     let first_game_id = page
@@ -216,19 +220,7 @@ async fn check_used_by_this_game_badges_and_reload_on_game_changes(
     )
     .await
     .unwrap();
-    page.locator("#edit-dialog .game-settings-form button[type=submit]")
-        .await
-        .click(None) // settle-guard-exempt: Game settings Save swaps nothing; wait closes the dialog.
-        .await
-        .unwrap();
-    let settings_closed =
-        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
-            page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
-                .await
-                .unwrap_or(false)
-        })
-        .await;
-    assert!(settings_closed, "Game settings Save must close the dialog");
+    submit_game_settings_and_await_dialog_close(&page, "Game settings Save").await;
 
     open_prompt_presets_tab(&page).await;
     wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;

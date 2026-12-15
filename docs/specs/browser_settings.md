@@ -101,7 +101,7 @@ And the engine answers 200
 Then #role-saved-narrator shows the text "Saved"
 ```
 
-#### Scenario 40.10: Moving a Role updates the Delete controls of the Connections it leaves and joins
+#### Scenario 40.9: Moving a Role updates the Delete controls of the Connections it leaves and joins
 
 ```gherkin
 Given the dashboard is loaded on the Connections sub-tab

@@ -9,7 +9,7 @@ Endpoints:
 - `POST /reset` (it keeps the attempts of the Game)
 
 `GET /screen?parts=llm-messages` answers the Game filter dropdown and a header for each of the 50 newest attempts of the selected Game. When `llm_game` is absent or names no existing Game, the filter selects the active Game, or `All Games` when no Game is active. `llm_game=all` selects every retained attempt across all Games, including rows whose Game was deleted.
-A header holds the Agent, the call kind when known, the backend and model, and the time. A header of a failed
+A header holds the Role, the call kind when known, the backend and model, and the time. A header of a failed
 attempt also holds the error mark with a short line of its failure text. A header
 holds no prompt, no response and no Raw JSON.
 

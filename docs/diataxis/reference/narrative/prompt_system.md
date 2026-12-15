@@ -89,7 +89,7 @@ The assembler passes `<PlayerInput>` and `<Request>` through `sanitize_for_promp
 
 ## Context Templates
 
-The template engine substitutes template variables — the player persona's fields, the Game's Perspective and Tense, and the option count — into author-controlled text at render time. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the Perspective and Tense are always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
+The template engine substitutes template variables into author-controlled text at render time: the player persona's fields, the Game's Perspective and Tense, and the option count. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the Perspective and Tense are always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
 
 ## Prompt Presets
 

@@ -269,6 +269,11 @@ pub async fn open_prompt_presets_tab(page: &playwright_rs::Page) {
     open_tab(page, "prompt-presets", ".prompt-presets-panel").await;
 }
 
+pub async fn open_settings_tab(page: &playwright_rs::Page) {
+    open_tab(page, "settings", ".settings-panel").await;
+    wait_until_visible(page, "#subtab-connections", Duration::from_secs(5)).await;
+}
+
 /// The engine seeds two worlds, so an unscoped Edit selector hits Playwright
 /// strict mode; scoping by the world name also stays order-independent.
 pub async fn open_world_edit(page: &playwright_rs::Page) {
@@ -319,7 +324,8 @@ pub async fn select_option_and_await_saved(
     );
 }
 
-/// Closing sends no request, so no htmx settle follows.
+/// Closes the edit dialog without awaiting an htmx settle on it (for Cancel
+/// or a form submit that answers empty and closes on its own).
 pub async fn click_and_close_dialog(page: &playwright_rs::Page, selector: &str) {
     page.locator(selector)
         .await

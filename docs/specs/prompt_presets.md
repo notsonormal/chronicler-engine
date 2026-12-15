@@ -33,7 +33,7 @@ form that holds the typed input. The change reaches the screen when the panel lo
 #### Scenario 21.1: Panel renders the full surface
 
 ```gherkin
-Given a fresh app state seeded with at least one default system preset and one default quantifier preset
+Given a fresh app state seeded with at least one built-in system preset and one built-in quantifier preset
 When the client GET /screen?parts=prompt-presets
 Then the response is 200
 And the response body repeats no `prompt-presets-panel` root of its own
@@ -82,10 +82,10 @@ And the response body is `<div class="error-message">The form was not opened: In
 
 ### GET /fragment/prompt-presets/{id}/edit — edit form
 
-#### Scenario 21.4: Edit form returns a populated form for a non-default preset
+#### Scenario 21.4: Edit form returns a populated form for a custom preset
 
 ```gherkin
-Given a fresh app state with a seeded non-default system preset named "Editable"
+Given a fresh app state with a seeded custom system preset named "Editable"
 When the client GET /fragment/prompt-presets/{id}/edit for that preset's id
 Then the response is 200
 And the response body contains a `preset-form edit-form` root that is a dialog form (`data-dialog-form`), with the title `edit-dialog-title` "Edit {name}"
@@ -97,10 +97,10 @@ And the body contains a "Save" button
 And the body contains a "Cancel" button that closes the dialog
 ```
 
-#### Scenario 21.6: Edit form for a default preset answers 400
+#### Scenario 21.6: Edit form for a built-in preset answers 400
 
 ```gherkin
-Given a fresh app state with a seeded default system preset
+Given a fresh app state with a seeded built-in system preset
 When the client GET /fragment/prompt-presets/{default_id}/edit
 Then the response is a 400
 And the response body is `<div class="error-message">The form was not opened: Cannot edit default presets.</div>`
@@ -111,7 +111,7 @@ And the response body is `<div class="error-message">The form was not opened: Ca
 #### Scenario 21.7: View form returns a read-only form
 
 ```gherkin
-Given a fresh app state with a seeded default system preset named "Viewer"
+Given a fresh app state with a seeded built-in system preset named "Viewer"
 When the client GET /fragment/prompt-presets/{id}/view for that preset's id
 Then the response is 200
 And the response body contains a `preset-form view-form` root that is a dialog form (`data-dialog-form`), with the title `edit-dialog-title` "View {name}"
@@ -131,7 +131,7 @@ Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets contains the preset name "My System Prompt"
 And the body contains the preview text "You are a test narrator."
 And the body contains a "Make Novel default" button for the new preset (it is not a Mode default)
-And the body contains an "Edit" button for the new preset (it is not default)
+And the body contains an "Edit" button for the new preset (it is custom)
 ```
 
 #### Scenario 21.10: Create a quantifier preset → the panel shows the new preset
@@ -168,7 +168,7 @@ And a following GET /screen?parts=prompt-presets does not list "Missing Type"
 #### Scenario 21.14: Update a preset → the card shows the new name
 
 ```gherkin
-Given a fresh app state with a seeded non-default system preset named "Before"
+Given a fresh app state with a seeded custom system preset named "Before"
 When the client POST /prompt-presets/{id} with name="After" and instructions="Updated text." and preset_type="system"
 Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets lists the card of that preset with the new name "After"
@@ -180,16 +180,16 @@ And it preserves the stored generation parameters (the form omitted them)
 #### Scenario 21.16: Update ignores the form's preset_type and keeps the stored type
 
 ```gherkin
-Given a fresh app state with a seeded non-default system preset
+Given a fresh app state with a seeded custom system preset
 When the client POST /prompt-presets/{id} with name="Updated" and instructions="Updated." and preset_type="quantifier"
 Then the response is a 200 with an empty body
 And the stored preset still has preset_type "system" and name "Updated"
 ```
 
-#### Scenario 21.17: Update a default preset returns an error fragment
+#### Scenario 21.17: Update a built-in preset returns an error fragment
 
 ```gherkin
-Given a fresh app state with a seeded default system preset
+Given a fresh app state with a seeded built-in system preset
 When the client POST /prompt-presets/{default_id} with name="Changed" and instructions="Changed." and preset_type="system"
 Then the response is a 400
 And the response body is `<div class="error-message">The preset "Changed" was not saved: Cannot edit default presets.</div>`, with the name typed in the form
@@ -200,17 +200,17 @@ And the response body is `<div class="error-message">The preset "Changed" was no
 #### Scenario 21.18: Delete a preset → empty body, and the panel no longer lists it
 
 ```gherkin
-Given a fresh app state with a seeded non-default system preset
+Given a fresh app state with a seeded custom system preset
 When the client POST /prompt-presets/{id}/delete
 Then the response is 200
 And the response body is empty
 And a following GET /screen?parts=prompt-presets does not list the preset
 ```
 
-#### Scenario 21.20: Delete a default preset returns an error fragment
+#### Scenario 21.20: Delete a built-in preset returns an error fragment
 
 ```gherkin
-Given a fresh app state with a seeded default system preset
+Given a fresh app state with a seeded built-in system preset
 When the client POST /prompt-presets/{default_id}/delete
 Then the response is a 400
 And the response body is `<div class="error-message">The preset &quot;Default Test System&quot; was not deleted: Cannot delete default presets.</div>`
@@ -221,12 +221,12 @@ And the response body is `<div class="error-message">The preset &quot;Default Te
 A bundle names a preset in its system, Quantifier, Impersonate or Options slot. Each slot protects its preset.
 
 ```gherkin
-Given a fresh app state with a non-default system preset referenced as the Interactive Fiction bundle's system default
+Given a fresh app state with a custom system preset referenced as the Interactive Fiction bundle's system default
 When the client POST /prompt-presets/{id}/delete
 Then the response is a 400
 And the response body contains "Preset is a mode default; change the default before deleting"
 And the preset is not deleted
-Given the same app state with a non-default Quantifier or Impersonate preset referenced only by the Novel bundle's slot of its kind
+Given the same app state with a custom Quantifier or Impersonate preset referenced only by the Novel bundle's slot of its kind
 When the client POST /prompt-presets/{id}/delete
 Then the response is a 400
 And the response body contains "Preset is a mode default; change the default before deleting"
@@ -236,7 +236,7 @@ And the preset is not deleted
 #### Scenario 21.38: Delete a preset that an Options slot of a bundle names answers 400
 
 ```gherkin
-Given a fresh app state with a non-default Options preset that is the Options slot of the Interactive Fiction bundle
+Given a fresh app state with a custom Options preset that is the Options slot of the Interactive Fiction bundle
 When the client POST /prompt-presets/{id}/delete
 Then the response is a 400
 And the response body contains "Preset is a mode default; change the default before deleting"
@@ -246,7 +246,7 @@ And the preset is not deleted
 #### Scenario 21.40: Delete a preset that a Game uses answers 400 with the count of Games
 
 ```gherkin
-Given a fresh app state with a non-default system preset
+Given a fresh app state with a custom system preset
 And one Game whose system preset is that preset
 When the client POST /prompt-presets/{id}/delete
 Then the response is a 400
@@ -263,7 +263,7 @@ And the preset is not deleted
 #### Scenario 21.21: Duplicate a preset → the panel shows the copy
 
 ```gherkin
-Given a fresh app state with a seeded non-default system preset named "Original"
+Given a fresh app state with a seeded custom system preset named "Original"
 When the client POST /prompt-presets/{id}/duplicate
 Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets contains the copy name "Original (Copy)"
@@ -395,9 +395,9 @@ And the preset named "Beta" is unchanged
 
 ### Options prompts
 
-Each Mode's Mode defaults hold an Options slot, like the slots of the
-other three types. A new Game takes its Options preset
-from the bundle of its Mode.
+Each Mode's bundle holds an Options slot, like the slots of the
+other three types. A new Game, or a Game that switches Narrator Mode, takes its Options preset
+from the bundle of that Mode.
 
 The panel's Options section works like the Impersonate section. A card shows
 a Mode default badge for each Mode whose slot names it. It offers a "Make <Mode> default"

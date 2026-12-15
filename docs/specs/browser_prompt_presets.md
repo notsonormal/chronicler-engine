@@ -86,7 +86,7 @@ And the client opens the Prompt Presets tab
 Then the copy's card carries "Used by this Game" and "Make Novel default"
 And the Novel default's card carries "Novel default" and no "Used by this Game"
 When the page reloads and the client opens the Prompt Presets tab
-Then the copy's card still carries "Used by this Game" and the Novel default's card carries none
+Then the copy's card still carries "Used by this Game" and the Novel default's card carries no "Used by this Game"
 When the active Game switches while the Prompt Presets tab stays open
 Then the Prompt Presets tab reloads and moves "Used by this Game" to the new active Game's preset
 ```

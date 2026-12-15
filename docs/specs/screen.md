@@ -423,7 +423,7 @@ And each body holds "No active game"
 #### Scenario 45.30: Each form with its own slot or report-slot panel renders one slot, and no other element holds a slot
 
 ```gherkin
-Given an engine with an active Game, story entries, saved Connections, default and custom presets, Worlds, saved Games and an LLM message
+Given an engine with an active Game, story entries, saved Connections, built-in and custom presets, Worlds, saved Games and an LLM message
 When the client requests GET /, every part of GET /screen?parts=<name>, and each dialog opener
 Then every form of the edit dialog, #command-form and #autoplay-form holds one error slot as a direct child
 And every panel with data-report-slot holds, as a direct child, the one error slot that it names
@@ -435,7 +435,7 @@ And no other element holds an error slot
 #### Scenario 45.31: Each control that opens the dialog renders a unique id
 
 ```gherkin
-Given an engine with saved Connections, default and custom presets, Worlds, saved Games and LLM messages
+Given an engine with saved Connections, built-in and custom presets, Worlds, saved Games and LLM messages
 When the client requests each part of GET /screen?parts=<name>
 Then each control that targets #edit-dialog-body in a tab part has a non-empty id
 And no two such controls share an id
