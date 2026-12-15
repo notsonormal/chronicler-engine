@@ -44,6 +44,8 @@ A session or a measurement from the other machine names that machine's paths. Re
   its lock live, and the docstring of `scripts/mutation_runs.py` says where the results live.
 - **Evidence of the work records:** `~/.local/share/chronicler-evidence/`, one folder per map or
   one-off issue. The docstring of `scripts/evidence.py` says when the gate removes a folder.
+  `wsl` and `minipc` copy this folder to each other every hour while `wsl` runs. The newer file
+  wins, and a delete is not copied, so the gate on each machine removes expired folders by itself.
 
 ## Why the build works this way
 
