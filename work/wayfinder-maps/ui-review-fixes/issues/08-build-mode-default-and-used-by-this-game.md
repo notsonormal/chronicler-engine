@@ -1,7 +1,7 @@
 # Name a Mode's starting presets "Mode default", and show the presets the active Game uses
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 02
 
 ## Question

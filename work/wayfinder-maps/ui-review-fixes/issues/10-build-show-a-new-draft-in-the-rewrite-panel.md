@@ -1,7 +1,7 @@
 # Show a new Draft in the Rewrite panel
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
