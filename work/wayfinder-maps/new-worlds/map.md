@@ -5,7 +5,7 @@ Status: open
 
 ## Destination
 
-A written way to choose and build Worlds that are fun to play in Chronicler. It says what makes a World work, where a good source story comes from, how to pick one, and how to distil it into a World. At least one new World is built that way and played, as the check that the way works. (Draft: the owner has not yet confirmed this Destination.)
+A written way to choose and build Worlds that are fun to play in Chronicler. It says what makes a World work, where a good source story comes from, how to pick one, and how to distil it into a World. At least one new World is built that way and played, as the check that the way works. (Owner confirmed, 2026-12-15.)
 
 ## Notes
 
