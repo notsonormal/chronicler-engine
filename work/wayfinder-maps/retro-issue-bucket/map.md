@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 194. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 198. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -211,6 +211,10 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 
 Each ticket names its source session in its Context. Source evidence for 23: [`assets/reflect-2026-10-07/`](./assets/reflect-2026-10-07/README.md). Verdicts: [`audit.md`](./audit.md) and [`audit-2026-12-15.md`](./audit-2026-12-15.md).
 
+- [195 — `scripts/vale_lint.py --fix` passes `--mode=auto`, which the installed Vale rejects](./issues/195-build-vale-fix-passes-an-unknown-flag.md)
+- [196 — A passing `py-tests` run still prints script paths, request lines and `ResourceWarning`s](./issues/196-build-passing-py-tests-still-print-noise.md)
+- [197 — The prerequisites in `build.py` and `README.md` disagree with each other and with the gate](./issues/197-build-prerequisites-text-disagrees-with-the-gate.md)
+- [198 — `/implement-batch` leaves a slice's gate red on the map links, and its branch cleanup fails](./issues/198-build-implement-batch-skill-misses-two-steps.md)
 - [23 — Make the mutation check unconditional for state-repair tests and fixtures](./issues/23-unconditional-mutation-check.md)
 - [90 — `pkill -f` kills the shell that runs it](./issues/90-pkill-f-kills-its-own-shell.md)
 - [100 — The review bundle takes the whole tree, also the files of another session](./issues/100-review-bundle-takes-the-whole-tree.md)
