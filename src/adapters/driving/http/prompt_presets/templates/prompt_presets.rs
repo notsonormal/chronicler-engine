@@ -4,6 +4,7 @@ use askama::Template;
 
 use crate::adapters::driving::http::builders::presets::preset_card_view;
 use crate::adapters::driving::http::view_models::SafeHtml;
+use crate::domain::model::game::PresetSelection;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::AppSettings;
 
@@ -42,7 +43,7 @@ use crate::domain::model::settings::AppSettings;
 
     <div class="preset-section">
         <h2>Options Prompts</h2>
-        <p class="preset-section-desc">These prompts guide the options LLM that generates the Options to pick from. Activating one sets the default of a Narrator Mode for new Games; a Game that chose its own Options preset keeps it.</p>
+        <p class="preset-section-desc">These prompts guide the options LLM that generates the Options to pick from. Making one a Mode default sets the starting preset for new Games and Mode switches; a Game that chose its own Options preset keeps it.</p>
         {% for card in self.options_cards() %}
         {{ card }}
         {% endfor %}
@@ -57,33 +58,36 @@ pub struct PromptPresetsTemplate {
     pub quantifier_presets: Vec<PromptPreset>,
     pub impersonate_presets: Vec<PromptPreset>,
     pub options_presets: Vec<PromptPreset>,
-    /// The card partial owns the active-slot lookup, so the template needs the
+    /// The card partial owns the mode-default lookup, so the template needs the
     /// settings the panel was rendered from rather than a pre-resolved ids list.
     pub settings: AppSettings,
+    pub active_game_presets: Option<PresetSelection>,
 }
 
 impl PromptPresetsTemplate {
-    fn cards(presets: &[PromptPreset], settings: &AppSettings) -> Vec<SafeHtml> {
+    fn cards(&self, presets: &[PromptPreset]) -> Vec<SafeHtml> {
         presets
             .iter()
-            .map(|preset| preset_card_view(preset, settings))
+            .map(|preset| {
+                preset_card_view(preset, &self.settings, self.active_game_presets.as_ref())
+            })
             .collect()
     }
 
     pub fn system_cards(&self) -> Vec<SafeHtml> {
-        Self::cards(&self.system_presets, &self.settings)
+        self.cards(&self.system_presets)
     }
 
     pub fn quantifier_cards(&self) -> Vec<SafeHtml> {
-        Self::cards(&self.quantifier_presets, &self.settings)
+        self.cards(&self.quantifier_presets)
     }
 
     pub fn impersonate_cards(&self) -> Vec<SafeHtml> {
-        Self::cards(&self.impersonate_presets, &self.settings)
+        self.cards(&self.impersonate_presets)
     }
 
     pub fn options_cards(&self) -> Vec<SafeHtml> {
-        Self::cards(&self.options_presets, &self.settings)
+        self.cards(&self.options_presets)
     }
 }
 

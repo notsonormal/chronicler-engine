@@ -567,14 +567,14 @@ impl Default for AppSettings {
 }
 
 impl AppSettings {
-    pub fn active_preset_id(&self, preset_type: PresetType, mode: NarratorMode) -> String {
+    pub fn mode_default_preset_id(&self, preset_type: PresetType, mode: NarratorMode) -> String {
         self.mode_preset_registry
             .bundle_for(mode)
             .slot(preset_type)
             .to_string()
     }
 
-    pub fn set_active_preset(&mut self, preset_type: PresetType, mode: NarratorMode, id: String) {
+    pub fn set_mode_default(&mut self, preset_type: PresetType, mode: NarratorMode, id: String) {
         let mut bundle = self.mode_preset_registry.bundle_for(mode);
         *bundle.slot_mut(preset_type) = id;
         self.mode_preset_registry.set_bundle(bundle);

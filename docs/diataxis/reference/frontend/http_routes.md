@@ -98,7 +98,7 @@ Generated from `src/adapters/driving/http/builders/router.rs` — re-run `python
 | POST | `/prompt-presets/:id` | `update_preset_handler` |
 | POST | `/prompt-presets/:id/delete` | `delete_preset_handler` |
 | POST | `/prompt-presets/:id/duplicate` | `duplicate_preset_handler` |
-| POST | `/prompt-presets/:id/activate` | `activate_preset_handler` |
+| POST | `/prompt-presets/:id/mode-default` | `set_mode_default_handler` |
 
 ## Unknown areas
 

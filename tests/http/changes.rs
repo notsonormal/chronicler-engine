@@ -198,7 +198,7 @@ async fn test_a_committed_save_raises_the_revision() {
         "connection",
         "text check",
         "preset create",
-        "preset activate",
+        "preset mode default",
         "world update",
         "world delete",
     ] {
@@ -222,8 +222,8 @@ async fn test_a_committed_save_raises_the_revision() {
                 "/prompt-presets".to_string(),
                 "name=Probe&instructions=Probe.&preset_type=system".to_string(),
             ),
-            "preset activate" => (
-                "/prompt-presets/system_default/activate".to_string(),
+            "preset mode default" => (
+                "/prompt-presets/system_default/mode-default".to_string(),
                 String::new(),
             ),
             "world update" => ("/worlds/probe_world".to_string(), world_update_body.clone()),
@@ -275,7 +275,7 @@ async fn test_a_save_that_fails_leaves_the_revision() {
         "rename",
         "text check",
         "preset create",
-        "preset activate",
+        "preset mode default",
         "world create",
         "world delete",
     ] {
@@ -296,9 +296,9 @@ async fn test_a_save_that_fails_leaves_the_revision() {
                 "/prompt-presets".to_string(),
                 "name=Probe&instructions=Probe.&preset_type=system".to_string(),
             ),
-            "preset activate" => (
+            "preset mode default" => (
                 FailingWrite::Call(StorageCall::UpdateSettings),
-                "/prompt-presets/system_default/activate".to_string(),
+                "/prompt-presets/system_default/mode-default".to_string(),
                 String::new(),
             ),
             "world create" => (

@@ -188,8 +188,8 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             String::new(),
         ),
         (
-            "/prompt-presets/:id/activate",
-            "/prompt-presets/no-such/activate".into(),
+            "/prompt-presets/:id/mode-default",
+            "/prompt-presets/no-such/mode-default".into(),
             String::new(),
         ),
         (
@@ -369,7 +369,7 @@ const NON_BUSY_POST_ROUTES: [&str; 22] = [
     "/prompt-presets/:id",
     "/prompt-presets/:id/delete",
     "/prompt-presets/:id/duplicate",
-    "/prompt-presets/:id/activate",
+    "/prompt-presets/:id/mode-default",
 ];
 
 pub(crate) fn assert_busy_routes_match_router() {

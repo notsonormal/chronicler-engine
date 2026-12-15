@@ -32,7 +32,7 @@ fn test_seed_game_data_scans_personas_dir() {
 
 fn settings_with_novel_options_preset(id: &str) -> crate::domain::model::settings::AppSettings {
     let mut settings = crate::domain::model::settings::AppSettings::default();
-    settings.set_active_preset(PresetType::Options, NarratorMode::Novel, id.into());
+    settings.set_mode_default(PresetType::Options, NarratorMode::Novel, id.into());
     settings
 }
 
@@ -53,7 +53,7 @@ fn test_seed_settings_writes_the_file_into_an_empty_row() {
 
     let loaded = storage.get_settings().expect("get settings");
     assert_eq!(
-        loaded.active_preset_id(PresetType::Options, NarratorMode::Novel),
+        loaded.mode_default_preset_id(PresetType::Options, NarratorMode::Novel),
         "seeded from file"
     );
 }
@@ -106,7 +106,7 @@ fn test_seed_settings_does_not_overwrite_an_edited_row() {
 
     let loaded = storage.get_settings().expect("get settings");
     assert_eq!(
-        loaded.active_preset_id(PresetType::Options, NarratorMode::Novel),
+        loaded.mode_default_preset_id(PresetType::Options, NarratorMode::Novel),
         "edited in the dashboard",
         "the seed must not clobber an edited row"
     );

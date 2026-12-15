@@ -227,9 +227,9 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
         "was not duplicated",
     ),
     RouteWords::new(
-        "/prompt-presets/:id/activate",
+        "/prompt-presets/:id/mode-default",
         "preset",
-        "was not activated",
+        "was not made Mode default",
     ),
     RouteWords::new("/fragment/games/new", "form", "was not opened"),
     RouteWords::new("/fragment/games/:id/settings", "form", "was not opened"),

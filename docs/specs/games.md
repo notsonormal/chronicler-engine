@@ -54,7 +54,7 @@ And the response body is empty
 And the new Game is the active Game
 And its Display name is "The Long Road"
 And its Narrator Mode is Interactive Fiction, its Perspective "third" and its Tense "present"
-And its four active presets are the four chosen presets
+And its four presets are the four chosen presets
 And its "Generate options after each narration" setting is on
 And its Author's Note is "Nobody in this world can lie."
 ```
@@ -254,7 +254,7 @@ And the response body is empty
 And the response has no "HX-Refresh" header
 And the Game's Display name is "Night Watch" and its stable name is unchanged
 And its Narrator Mode is Interactive Fiction, its Perspective "second" and its Tense "present"
-And its four active presets are the four chosen presets
+And its four presets are the four chosen presets
 And its "Generate options after each narration" setting is on
 And its Author's Note is "Harry Potter with guns."
 And a GET /screen?parts=header renders "Night Watch" as the game name
@@ -340,7 +340,7 @@ When the client POST /games/{game_id}/settings with narrator_mode="interactive_f
 Then the response status is "200 OK"
 And the Game's Narrator Mode is Interactive Fiction
 And its Perspective is "third", not the default Perspective of Interactive Fiction
-And its four active presets are the four sent presets, not the presets of the Interactive Fiction mode
+And its four presets are the four sent presets, not the presets of the Interactive Fiction mode
 And its Author's Note is "  {{user}} cannot lie.\n  ", with its spaces and its template variable as sent
 When the client POST /games/{game_id}/settings with the same values and no authors_note field
 Then the response status is "200 OK"

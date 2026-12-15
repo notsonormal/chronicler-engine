@@ -6,7 +6,7 @@ use super::*;
 /// only a browser shows the same chain through real clicks.
 ///
 /// The layout seeds no non-default preset, and a default card renders View with no
-/// `Set Active` buttons, so the seed goes in through `seed_system_preset`.
+/// `Make Novel default` button, so the seed goes in through `seed_system_preset`.
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 28.1
 async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page, port: u16) {
     let seed_name = "Wiring Guard Preset";
@@ -42,8 +42,8 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
         .await
         .unwrap_or_default();
     assert!(
-        copy_html_before.contains("Set Active (Novel)")
-            && !copy_html_before.contains("Set Active (Interactive Fiction)"),
+        copy_html_before.contains("Make Novel default")
+            && !copy_html_before.contains("Make Interactive Fiction default"),
         "the duplicated copy must start with only the Novel mode enabled, got: {copy_html_before}"
     );
 
@@ -79,9 +79,9 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
         .await
         .unwrap_or_default();
     assert!(
-        saved_card_html.contains("Set Active (Novel)")
-            && saved_card_html.contains("Set Active (Interactive Fiction)"),
-        "the saved copy must offer both activation buttons after a reload \
+        saved_card_html.contains("Make Novel default")
+            && saved_card_html.contains("Make Interactive Fiction default"),
+        "the saved copy must offer both Mode default buttons after a reload \
                  (both mode flags persisted), got: {saved_card_html}"
     );
 }
@@ -124,11 +124,166 @@ async fn check_preset_edit_moves_focus_into_the_form(page: playwright_rs::Page, 
     );
 }
 
+async fn card_html(page: &playwright_rs::Page, selector: &str) -> String {
+    page.locator(selector)
+        .await
+        .inner_html()
+        .await
+        .unwrap_or_default()
+}
+
+// [docs/specs/browser_prompt_presets.md] SCENARIO: 28.7
+async fn check_used_by_this_game_badges_and_reload_on_game_changes(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    open_prompt_presets_tab(&page).await;
+    wait_until_visible(
+        &page,
+        "#preset-card-system_default",
+        Duration::from_millis(5000),
+    )
+    .await;
+    click_and_settle(
+        &page,
+        "#preset-card-system_default button:has-text('Duplicate')",
+        ".prompt-presets-panel",
+    )
+    .await;
+
+    let copy_card = preset_card_selector("Default (Copy)");
+    wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
+
+    let default_initial = card_html(&page, "#preset-card-system_default").await;
+    assert!(
+        default_initial.contains(r#"<span class="badge">Built-in</span>"#)
+            && default_initial.contains(
+                r#"title="New Novel Games, and Games switched to Novel, start with this preset.">Novel default</span>"#
+            )
+            && default_initial.contains("Used by this Game"),
+        "initial Novel default must carry Built-in, Novel default with tooltip, and Used by this Game: {default_initial}"
+    );
+    let copy_initial = card_html(&page, &copy_card).await;
+    assert!(
+        copy_initial.contains("Make Novel default") && !copy_initial.contains("Used by this Game"),
+        "initial copy must carry Make Novel default and no Used by this Game: {copy_initial}"
+    );
+
+    open_games_tab(&page).await;
+    click_and_settle(&page, "#game-new-open", "#edit-dialog-body").await;
+    page.locator("#edit-dialog .game-settings-form button[type=submit]")
+        .await
+        .click(None) // settle-guard-exempt: New Game Save swaps nothing; wait closes the dialog and switches to Game tab.
+        .await
+        .unwrap();
+    let new_closed = wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
+            .await
+            .unwrap_or(false)
+    })
+    .await;
+    assert!(new_closed, "Start New Game must close the dialog");
+
+    open_games_tab(&page).await;
+    let first_game_id = page
+        .evaluate::<(), String>(
+            "() => document.querySelector('.game-item:not(.active) form[action*=\"/switch\"], .game-item:not(.active) button[hx-post*=\"/switch\"]')?.getAttribute('hx-post')?.match(/\\/games\\/(\\d+)\\/switch/)?.[1] || ''",
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        !first_game_id.is_empty(),
+        "a saved Game switch route exists"
+    );
+
+    click_and_settle(
+        &page,
+        r#".game-item.active [id^="game-settings-open-"]"#,
+        "#edit-dialog-body",
+    )
+    .await;
+    page.evaluate::<(), ()>(
+        r#"() => {
+            const form = document.querySelector('#edit-dialog .game-settings-form form');
+            const advanced = form.querySelector('details.game-settings-advanced');
+            if (!advanced.open) advanced.querySelector('summary').click(); // settle-guard-exempt: summary carries no hx attribute.
+            const select = form.elements.system_preset_id;
+            const option = Array.from(select.options).find((o) => o.textContent.trim() === 'Default (Copy)');
+            select.value = option.value;
+        }"#,
+        None,
+    )
+    .await
+    .unwrap();
+    page.locator("#edit-dialog .game-settings-form button[type=submit]")
+        .await
+        .click(None) // settle-guard-exempt: Game settings Save swaps nothing; wait closes the dialog.
+        .await
+        .unwrap();
+    let settings_closed =
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            page.evaluate::<(), bool>("() => !document.getElementById('edit-dialog').open", None)
+                .await
+                .unwrap_or(false)
+        })
+        .await;
+    assert!(settings_closed, "Game settings Save must close the dialog");
+
+    open_prompt_presets_tab(&page).await;
+    wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
+    let copy_used = card_html(&page, &copy_card).await;
+    assert!(
+        copy_used.contains("Used by this Game") && copy_used.contains("Make Novel default"),
+        "copy used by active Game must carry Used by this Game and Make Novel default: {copy_used}"
+    );
+    let default_unused = card_html(&page, "#preset-card-system_default").await;
+    assert!(
+        default_unused.contains("Novel default") && !default_unused.contains("Used by this Game"),
+        "Mode default not used by active Game must drop Used by this Game: {default_unused}"
+    );
+
+    page.reload(None)
+        .await
+        .expect("reload after saving Game settings");
+    await_panel_ready(&page, ".prompt-presets-panel")
+        .await
+        .expect_settled("prompt-presets");
+    wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
+    let copy_reloaded = card_html(&page, &copy_card).await;
+    let default_reloaded = card_html(&page, "#preset-card-system_default").await;
+    assert!(
+        copy_reloaded.contains("Used by this Game")
+            && !default_reloaded.contains("Used by this Game"),
+        "Used by this Game badges must persist across reload: copy={copy_reloaded} default={default_reloaded}"
+    );
+
+    page.evaluate::<String, ()>(
+        "(id) => { fetch(`/games/${id}/switch`, { method: 'POST' }); }",
+        Some(&first_game_id),
+    )
+    .await
+    .unwrap();
+    let switched = wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+        let default_now = card_html(&page, "#preset-card-system_default").await;
+        let copy_now = card_html(&page, &copy_card).await;
+        default_now.contains("Used by this Game") && !copy_now.contains("Used by this Game")
+    })
+    .await;
+    assert!(
+        switched,
+        "switching active Game while Prompt Presets tab is open must reload and update Used by this Game badges"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
     runner
         .run(check_preset_duplicate_edit_save_click_chain)
         .await;
     runner
         .run(check_preset_edit_moves_focus_into_the_form)
+        .await;
+    runner
+        .run(check_used_by_this_game_badges_and_reload_on_game_changes)
         .await;
 }
