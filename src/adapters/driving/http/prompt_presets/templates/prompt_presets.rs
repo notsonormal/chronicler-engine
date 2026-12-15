@@ -58,8 +58,6 @@ pub struct PromptPresetsTemplate {
     pub quantifier_presets: Vec<PromptPreset>,
     pub impersonate_presets: Vec<PromptPreset>,
     pub options_presets: Vec<PromptPreset>,
-    /// The card partial owns the active-slot lookup, so the template needs the
-    /// settings the panel was rendered from rather than a pre-resolved ids list.
     pub settings: AppSettings,
 }
 
@@ -88,7 +86,6 @@ impl PromptPresetsTemplate {
     }
 }
 
-/// The Quantifier preset has no Writing Style, and only System presets have Response Length.
 #[derive(Template)]
 #[template(
     source = r##"

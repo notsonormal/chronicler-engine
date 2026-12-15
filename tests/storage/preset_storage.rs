@@ -31,8 +31,6 @@ fn test_sqlite_list_presets_ordered_by_updated_at_desc() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
     let storage = Storage::new_sqlite(pool.clone());
 
-    // Explicit timestamps in the stored format (RFC 3339), inserted oldest
-    // last, so only the query's `ORDER BY updated_at DESC` can order them.
     let ordered = [
         ("oldest", Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap()),
         ("middle", Utc.with_ymd_and_hms(2026, 1, 2, 0, 0, 0).unwrap()),

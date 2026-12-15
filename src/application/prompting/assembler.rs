@@ -27,8 +27,6 @@ use crate::domain::model::rewrite::{ChatLine, DraftOf};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssembledPrompt {
-    /// The system part first, then the user part with the blocks before the
-    /// history, then one part for each history entry.
     pub parts: Vec<PromptPart>,
     pub max_tokens: u32,
 }
@@ -36,7 +34,6 @@ pub struct AssembledPrompt {
 #[derive(Debug, Clone)]
 pub struct PromptContext<'a> {
     pub world: &'a WorldCard,
-    /// Resolved game-first, with the world's posture as the fallback.
     pub narrative_perspective: NarrativePerspective,
     pub narrative_tense: NarrativeTense,
     pub room: &'a Room,
@@ -45,23 +42,18 @@ pub struct PromptContext<'a> {
     pub user_message: &'a str,
     pub history: &'a [StoryRow],
     pub template_vars: TemplateVars,
-    /// Transient: never persisted; rendered as the final prompt layer.
     pub guide: Option<String>,
     /// Drops the player-character layer; the impersonate preset supplies the voice.
     pub impersonate: bool,
-    /// Oldest first.
     pub memory_entries: &'a MemoryEntries,
     pub authors_note: &'a str,
-    /// Set for a Draft call: it closes the prompt in place of the Player Input and the
-    /// Guide.
     pub rewrite: Option<RewriteBlock<'a>>,
 }
 
 #[derive(Default)]
 pub struct PromptAssembler;
 
-/// Reserved from the same inputs as the call that renders with it, before the story
-/// memory writer adds entries.
+/// Must come from the same prompt inputs as the `assemble` call, except `memory_entries`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReservedCut {
     cut: HistoryCut,
@@ -216,9 +208,7 @@ const HISTORY_OPEN: &str = "<ConversationHistory>\n";
 const HISTORY_CLOSE: &str = "\n</ConversationHistory>";
 const LAST_MESSAGE_OPEN: &str = "<LastMessage>\n";
 const LAST_MESSAGE_CLOSE: &str = "\n</LastMessage>";
-/// The user parts that exist whatever the history: the first one with the blocks
-/// before the history, and a closing one with the blocks after it. The closing
-/// part counts as a new part, the worst case, though it can join the last entry.
+/// Before-history user part plus worst-case separate after-history part (which joins a trailing user entry).
 const FIXED_USER_PARTS: usize = 2;
 
 impl<'a> LayerRenderer<'a> {
@@ -340,8 +330,6 @@ impl<'a> LayerRenderer<'a> {
             + FIXED_USER_PARTS * MESSAGE_OVERHEAD_TOKENS
     }
 
-    /// The blocks after the history join the last history entry when it is a user
-    /// message, so that two user messages never follow each other.
     fn render_prompt(
         &self,
         system: &str,
@@ -369,6 +357,7 @@ impl<'a> LayerRenderer<'a> {
         if after.is_empty() {
             return parts;
         }
+        // Avoids two consecutive user messages.
         match parts.last_mut() {
             Some(last) if last.role == PromptRole::User => {
                 last.text = format!("{}\n\n{after}", last.text);
@@ -510,8 +499,7 @@ impl<'a> LayerRenderer<'a> {
                 output.push_str(&self.template_vars.render(&character.sheet.personality));
                 output.push('\n');
                 if !character.sheet.scenario.is_empty() {
-                    // The card field's own name, not the glossary's Scenario
-                    // (the start of a Game): the label is text for the model.
+                    // Card field label for the model, distinct from the glossary's Scenario.
                     output.push_str("Scenario: ");
                     output.push_str(&self.template_vars.render(&character.sheet.scenario));
                     output.push('\n');
@@ -596,8 +584,7 @@ impl<'a> LayerRenderer<'a> {
         render_non_blank_layer("<PlayerInput>", "", &sanitized, "</PlayerInput>")
     }
 
-    /// The wording is fixed in code, as the Guide's is. Only the request is player text,
-    /// so only it is sanitized.
+    /// Only `ChatLine::Request` is player text, so only it is sanitized.
     fn render_rewrite_layer(&self, rewrite: &RewriteBlock) -> String {
         let message = match rewrite.of {
             DraftOf::Narration => "a Narration",

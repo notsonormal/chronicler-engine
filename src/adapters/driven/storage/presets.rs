@@ -47,10 +47,7 @@ impl Storage {
         })
     }
 
-    /// Runs inside the same backend acquisition as the write in `save_preset`,
-    /// so check-and-write is one step and two concurrent creates cannot both
-    /// pass. The check is a scan, not a `UNIQUE` constraint, so a legacy
-    /// database that already holds duplicates still opens.
+    /// Uses a scan rather than a `UNIQUE` constraint so legacy databases with duplicates still open.
     fn ensure_preset_name_available(
         backend: &Backend,
         preset: &PromptPreset,

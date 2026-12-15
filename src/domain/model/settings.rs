@@ -30,7 +30,6 @@ pub enum NarratorMode {
 }
 
 impl NarratorMode {
-    /// The dashboard lists these in this order.
     pub const ALL: [Self; 2] = [Self::Novel, Self::InteractiveFiction];
 
     pub fn as_str(&self) -> &'static str {
@@ -103,7 +102,6 @@ pub enum ReasoningEffort {
 }
 
 impl ReasoningEffort {
-    /// The connection form offers these in this order.
     pub const ALL: [Self; 7] = [
         Self::Off,
         Self::Minimal,
@@ -304,7 +302,6 @@ impl FromStr for NarrativeTense {
     }
 }
 
-/// Narration length rule selected on a System preset.
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -407,16 +404,12 @@ pub struct LlmConnection {
 
 const DEFAULT_RESPONSE_WINDOW_PART: u32 = 4;
 
-/// The response length of a Narration, an Impersonate Input or an event Narration whose preset sets
-/// none. Reasoning counts against it, and `2,048` tokens could be spent on reasoning alone at
-/// reasoning effort low, so this matches `DEFAULT_AGENT_MAX_TOKENS` to leave room for both
-/// reasoning and the answer. It also takes room from the history space.
+/// Reasoning counts against `max_tokens` (up to `2,048` tokens at low effort), so this matches
+/// `DEFAULT_AGENT_MAX_TOKENS` to leave room for the answer while still sharing the history space.
 pub const DEFAULT_MAX_TOKENS: u32 = 6_144;
 
-/// The response length of a Quantifier or Options call whose preset sets none. Reasoning counts
-/// against it: at reasoning effort low the largest such completion that finished was 4,395 tokens,
-/// 4,270 of them reasoning, and that plus 25 %, rounded up to a multiple of 1,024, is this value.
-/// These calls hold no history space.
+/// Reasoning counts against `max_tokens`: the largest low-effort completion that finished was
+/// 4,395 tokens (4,270 reasoning), plus 25 % rounded up to a 1,024 multiple.
 pub const DEFAULT_AGENT_MAX_TOKENS: u32 = 6_144;
 
 pub const DEFAULT_MAX_HISTORY_TOKENS: u32 = 65536;

@@ -2,18 +2,11 @@ use std::time::Duration;
 
 use super::*;
 
-/// The request chain is covered at HTTP (`docs/specs/prompt_presets.md` Scenario 21.27);
-/// only a browser shows the same chain through real clicks.
-///
-/// The layout seeds no non-default preset, and a default card renders View with no
-/// `Set Active` buttons, so the seed goes in through `seed_system_preset`.
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 28.1
 async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page, port: u16) {
     let seed_name = "Wiring Guard Preset";
     seed_system_preset(port, seed_name, "Seed instructions for the preset guard.").await;
 
-    // Reload so the first load of the tab shows the new card;
-    // `open_prompt_presets_tab` awaits that load.
     page.reload(None)
         .await
         .expect("reload after seeding a preset");
@@ -22,19 +15,13 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
     let seed_card = preset_card_selector(seed_name);
     wait_until_visible(&page, &seed_card, Duration::from_millis(5000)).await;
 
-    // Duplicate answers nothing: the presets number moves, and the
-    // panel loads the copy.
     let duplicate_selector = format!("{seed_card} button:has-text('Duplicate')");
     click_and_settle(&page, &duplicate_selector, ".prompt-presets-panel").await;
 
-    // The copy is named "<source> (Copy)" and is non-default, so it
-    // renders Edit.
     let copy_name = format!("{seed_name} (Copy)");
     let copy_card = preset_card_selector(&copy_name);
     wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
 
-    // A copy that already held both modes would pass the post-save check for the wrong
-    // reason.
     let copy_html_before: String = page
         .locator(&copy_card)
         .await
@@ -49,8 +36,6 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
 
     open_preset_editor(&page, &copy_card).await;
 
-    // The copy carries Novel only, so ticking IF proves the save added a mode rather
-    // than re-rendered one.
     let edit_form = "#edit-dialog .edit-form";
     page.locator(&format!(r#"{edit_form} input[name="allowed_mode_if"]"#))
         .await
@@ -59,19 +44,14 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
         .expect("tick the IF mode flag");
 
     let save_selector = format!("{edit_form} button:has-text('Save')");
-    // Save answers nothing: the dialog closes, and the panel loads the card.
     click_and_settle(&page, &save_selector, ".prompt-presets-panel").await;
 
-    // Reload before asserting: a fragment edit that only re-rendered
-    // client-side would pass an assertion made in the same document.
     page.reload(None)
         .await
         .expect("reload after saving the preset");
     open_prompt_presets_tab(&page).await;
 
     wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
-    // `inner_html()` honours the Playwright `:has()`/`:text-is()` selector, which
-    // native `querySelector` cannot parse.
     let saved_card_html: String = page
         .locator(&copy_card)
         .await

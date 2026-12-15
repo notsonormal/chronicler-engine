@@ -34,7 +34,6 @@ pub struct SelectOptionView {
     pub value: String,
     pub label: String,
     pub selected: bool,
-    /// Shown below the select; populated only for `narrator_modes`.
     pub description: Option<String>,
 }
 
