@@ -13,7 +13,6 @@ Two machines build this repo, each with its own checkout. Your global `AGENTS.md
 | Checkout | `/workspace/chronicler-engine` | `~/projects/chronicler-engine` |
 | CPU | 3-CPU quota, 4-thread Ryzen 3 3200U | 8 threads of an i9-12900K |
 | Memory | 8 GiB container limit | 16 GB maximum, shared with Windows |
-| Free disk (2026-12-15) | 54 GB, shared with the host | 908 GB |
 
 A session or a measurement from the other machine names that machine's paths. Read it as the same project in another folder. Every measurement in this file dated before 2026-12-15 is from `minipc`.
 
