@@ -147,7 +147,7 @@ Ideas: V-21, V-22, V-23, V-24, V-34, V-46.
 - [Statechart models map](../../../_closed/statechart-models/map.md) — closed — **Same idea** (V-21, V-22, V-23): `VerifyGate.tla` with 15 spec-quoted rules, 24 mutants, coverage by function, and a warning in the gate when a covered function changes.
 - [State machines next map](../../../_closed/state-machines-next/map.md) — open — **Same idea** (V-46): the map lists 53 machines and asks which one earns a model, a model test, a diagram or nothing (`map.md:12`).
 - [The first TLC run of `/statechart` has no bound](../../retro-issue-bucket/issues/107-statechart-first-run-has-no-bound.md) — open — **Related problem** (V-34): the search has no bound, which is the state-explosion question.
-- [The gate-model hash changes when only a comment changes](../../retro-issue-bucket/issues/127-gate-hash-changes-on-a-comment.md) — open — **Related problem** (V-24): keeping the model and the code in step is the record's subject.
+- The gate-model hash changes when only a comment changes (ticket 127) — open — **Related problem** (V-24): keeping the model and the code in step is the record's subject.
 
 ## 15. Modelling techniques
 

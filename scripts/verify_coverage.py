@@ -23,8 +23,10 @@ A function is keyed as ``coverage.toml`` names it: ``Type::fn`` for a function o
 trait impl block (``Drop for JobWriter``), and ``fn`` for a free function. The hashed text of a
 function runs from the start of the line that holds the ``fn`` keyword to the closing brace of
 its body. The hashed text of a trait impl block runs from the start of its ``impl`` line. Attributes
-and doc comments above it are not part of it. Comments, strings and char literals are blanked
-before the brace count, so a brace inside one cannot move the bounds.
+and doc comments above it are not part of it. Comments inside the hashed text are blanked before
+hashing, and whitespace outside strings and char literals is collapsed to one space, so a
+comment-only edit keeps the hash; strings and code count. Comments, strings and char literals are
+also blanked before the brace count, so a brace inside one cannot move the bounds.
 
 Usage::
 
@@ -39,6 +41,7 @@ import hashlib
 import re
 import sys
 import tomllib
+from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -80,7 +83,8 @@ class SkillStatus(NamedTuple):
 
 
 def hash_text(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:HASH_LENGTH]
+    """A hash of the function or trait impl block text that ignores its comments."""
+    return hashlib.sha256(_comment_free_text(text).encode("utf-8")).hexdigest()[:HASH_LENGTH]
 
 
 def _char_literal_end(src: str, i: int) -> int:
@@ -93,16 +97,9 @@ def _char_literal_end(src: str, i: int) -> int:
     return 0
 
 
-def blank_literals(src: str) -> str:
-    """The result has the length of the source, and each newline stays, so an index of one is an index of the other."""
-    out = list(src)
+def _comment_and_literal_spans(src: str) -> Iterator[tuple[str, int, int]]:
+    """Yield each comment and literal in order; the gaps between them are code."""
     n = len(src)
-
-    def blank(a: int, b: int) -> None:
-        for k in range(a, b):
-            if out[k] != "\n":
-                out[k] = " "
-
     i = 0
     while i < n:
         c = src[i]
@@ -110,7 +107,7 @@ def blank_literals(src: str) -> str:
         if src.startswith("//", i):
             j = src.find("\n", i)
             j = n if j < 0 else j
-            blank(i, j)
+            yield "comment", i, j
             i = j
         elif src.startswith("/*", i):
             depth, j = 1, i + 2
@@ -121,26 +118,64 @@ def blank_literals(src: str) -> str:
                     depth, j = depth - 1, j + 2
                 else:
                     j += 1
-            blank(i, j)
+            yield "comment", i, j
             i = j
         elif raw:
             close = '"' + raw.group(1)
             j = src.find(close, raw.end())
             j = n if j < 0 else j + len(close)
-            blank(i, j)
+            yield "literal", i, j
             i = j
         elif c == '"':
             j = i + 1
             while j < n and src[j] != '"':
                 j += 2 if src[j] == "\\" else 1
             j = min(j + 1, n)
-            blank(i, j)
+            yield "literal", i, j
             i = j
         elif c == "'" and (j := _char_literal_end(src, i)):
-            blank(i, j)
+            yield "literal", i, j
             i = j
         else:
             i += 1
+
+
+def blank_literals(src: str) -> str:
+    """The result has the length of the source, and each newline stays, so an index of one is an index of the other."""
+    out = list(src)
+    for _, start, end in _comment_and_literal_spans(src):
+        for k in range(start, end):
+            if out[k] != "\n":
+                out[k] = " "
+    return "".join(out)
+
+
+def _comment_free_text(src: str) -> str:
+    """The source without comments; whitespace outside literals collapses to one space so a comment-only edit leaves the text unchanged."""
+    out: list[str] = []
+    pending_space = False
+    pos = 0
+
+    def add_code(text: str) -> None:
+        nonlocal pending_space
+        for ch in text:
+            if ch.isspace():
+                pending_space = pending_space or bool(out)
+            else:
+                if pending_space:
+                    out.append(" ")
+                    pending_space = False
+                out.append(ch)
+
+    for kind, start, end in _comment_and_literal_spans(src):
+        add_code(src[pos:start])
+        if kind == "literal":
+            if pending_space:
+                out.append(" ")
+                pending_space = False
+            out.append(src[start:end])
+        pos = end
+    add_code(src[pos:])
     return "".join(out)
 
 
