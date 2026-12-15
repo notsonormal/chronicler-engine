@@ -18,6 +18,7 @@ from unittest import mock
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
+import machine_profile  # noqa: E402
 import machine_slot  # noqa: E402
 import machine_slot_line  # noqa: E402
 
@@ -42,9 +43,10 @@ with machine_slot.hold(machine_slot.{slot}, {label!r}, lambda m: None) as got:
 """
 
 
-def isolate_slots(testcase: unittest.TestCase, tmp: Path) -> Path:
-    """Points every slot at a lock in ``tmp`` and clears their settings; returns the build slot's lock."""
+def isolate_slots(testcase: unittest.TestCase, tmp: Path, machine: str = "minipc") -> Path:
+    """Points every slot at a lock in ``tmp``, pins the machine profile, and clears slot settings; returns the build slot's lock."""
     env = {slot.lock_env: str(tmp / f"{slot.name}-slot.lock") for slot in machine_slot.SLOTS}
+    env[machine_profile.MACHINE_ENV] = machine
     patcher = mock.patch.dict(os.environ, env)
     patcher.start()
     testcase.addCleanup(patcher.stop)
@@ -623,6 +625,36 @@ class PlacesStatusTests(unittest.TestCase):
         self.assertEqual(lines[0], "Build slot: free.")
         self.assertIn("Browser slot: held by 'browser run'", lines[1])
         self.assertEqual(lines[2:], ["Build slot: free."])
+
+
+@unittest.skipIf(machine_slot.fcntl is None, "the slot needs fcntl")
+class MachineProfileSlotTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        isolate_slots(self, Path(self.tmp.name), machine="wsl")
+
+    def test_wsl_profile_sets_build_capacity_to_three_and_browser_to_one(self):
+        self.assertEqual(machine_slot.BUILD.capacity(), 3)
+        self.assertEqual(machine_slot.BROWSER.capacity(), 1)
+
+        build_out: list[str] = []
+        browser_out: list[str] = []
+        self.assertEqual(machine_slot.slot_status(machine_slot.BUILD, build_out.append), 0)
+        self.assertEqual(machine_slot.slot_status(machine_slot.BROWSER, browser_out.append), 0)
+        self.assertEqual(build_out, ["Build slot: 0 of 3 places held."])
+        self.assertEqual(browser_out, ["Browser slot: free."])
+
+    def test_capacity_env_overrides_wsl_profile_and_invalid_falls_back_to_profile(self):
+        os.environ[machine_slot.BUILD.capacity_env] = "1"
+        self.assertEqual(machine_slot.BUILD.capacity(), 1)
+        out: list[str] = []
+        self.assertEqual(machine_slot.slot_status(machine_slot.BUILD, out.append), 0)
+        self.assertEqual(out, ["Build slot: free."])
+
+        for bad in ("", "many"):
+            os.environ[machine_slot.BUILD.capacity_env] = bad
+            self.assertEqual(machine_slot.BUILD.capacity(), 3, repr(bad))
 
 
 if __name__ == "__main__":

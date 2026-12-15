@@ -13,6 +13,8 @@ Two machines build this repo, each with its own checkout. Your global `AGENTS.md
 | Checkout | `/workspace/chronicler-engine` | `~/projects/chronicler-engine` |
 | CPU | 3-CPU quota, 4-thread Ryzen 3 3200U | 8 threads of an i9-12900K |
 | Memory | 8 GiB container limit | 16 GB maximum, shared with Windows |
+| Build slot | 1 place | 3 places |
+| Browser slot | 1 place | 1 place |
 
 A session or a measurement from the other machine names that machine's paths. Read it as the same project in another folder. Every measurement in this file dated before 2026-12-15 is from `minipc`.
 
@@ -35,6 +37,9 @@ A session or a measurement from the other machine names that machine's paths. Re
   WSL takes memory from Windows when Linux uses it, and `autoMemoryReclaim=gradual` returns idle
   page cache. Windows programs share the same 32 GB, so a full limit slows the desktop.
 - **Host load:** Windows programs share the CPU, so wall times vary with desktop use.
+- **Slots:** `scripts/machine_profile.py` gives `wsl` 3 build places and 1 browser place by
+  default. `CHRONICLER_BUILD_SLOT_CAPACITY` and `CHRONICLER_BROWSER_SLOT_CAPACITY` override those
+  counts per process.
 
 ## Where things live
 
@@ -51,13 +56,19 @@ A session or a measurement from the other machine names that machine's paths. Re
 
 Each script's docstring has its details. These are the reasons and measurements the code can't show.
 
-- **Build slot** (`scripts/machine_slot.py`): one cargo compile runs at a time, because overlapping
-  builds exceed the memory limit. Check both machine-wide slots with
-  `python scripts/machine_slot.py --status`. A build that gave up waiting
-  (`CHRONICLER_BUILD_SLOT_WAIT`), or that runs with the slot disabled, holds no flock. So `--status`
-  reports free while it compiles. Each slot serves its waiters in the order in which they asked
-  (`scripts/machine_slot_line.py`). Without the order, a mutation run, which takes the build slot
-  again for each mutant, could keep a waiting build out.
+- **Build slot** (`scripts/machine_slot.py`): `scripts/machine_profile.py` sets the default slot
+  places per machine (`minipc` gets 1 build and 1 browser, and `wsl` gets 3 build and 1 browser).
+  On `minipc`, only one cargo compile runs at a time, because overlapping builds exceed the 8 GiB
+  memory cap. Check both machine-wide slots with `python scripts/machine_slot.py --status`. A build
+  that gave up waiting (`CHRONICLER_BUILD_SLOT_WAIT`), or that runs with the slot disabled, holds no
+  flock. So `--status` reports free while it compiles.
+
+  Each slot serves its waiters in the order in which they asked (`scripts/machine_slot_line.py`).
+  Without the order, a mutation run, which takes the build slot again for each mutant, could keep a
+  waiting build out. `scripts/machine_profile.py` checks `CHRONICLER_MACHINE`, then
+  `~/.config/chronicler-engine/machine`, then WSL auto-detection (`WSL_DISTRO_NAME` or a `microsoft`
+  kernel release). Unrecognized or missing inputs fall back to `minipc`. Each process can still
+  override the profile with `CHRONICLER_BUILD_SLOT_CAPACITY` or `CHRONICLER_BROWSER_SLOT_CAPACITY`.
 - **Test runs outside the build slot** (`scripts/nextest_reuse.py`): a nextest step of `build.py`
   holds the build slot for its build only. So does the test run of a mutant. The coverage step
   (`cargo llvm-cov nextest`) holds it for its whole run, because cargo couples its build and run.

@@ -57,6 +57,7 @@ class CargoShimTests(unittest.TestCase):
         self.cargo_log = self.dir / mutation.CARGO_LOG_FILE
         env = {
             machine_slot.BUILD.lock_env: str(lock),
+            "CHRONICLER_MACHINE": "minipc",
             mutation.REAL_CARGO_ENV: str(fake),
             mutation.CARGO_LOG_ENV: str(self.cargo_log),
             mutation.BINARIES_METADATA_ENV: str(self.metadata),

@@ -57,6 +57,7 @@ def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
         {
             build.machine_slot.BUILD.lock_env: str(Path(tmp.name) / "slot.lock"),
             build.machine_slot.BROWSER.lock_env: str(Path(tmp.name) / "browser-slot.lock"),
+            "CHRONICLER_MACHINE": "minipc",
             build.target_dir.ROOT_ENV: str(Path(tmp.name) / "targets"),
         },
     )

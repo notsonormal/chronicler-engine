@@ -2,10 +2,11 @@
 
 Each slot has its own lock files, holder records, waiting line and settings:
 
-- ``build``: one cargo compile at a time, because overlapping builds overrun the container's memory
-  cap. A run of test binaries that are already built takes no build slot, because it needs a small
-  part of a build's memory (``ENVIRONMENT.md``). So a nextest step of ``build.py`` and a mutant of a
-  mutation run hold it for their build only (``scripts/nextest_reuse.py``). The coverage step
+- ``build``: cargo compiles across checkouts. The machine profile (``scripts/machine_profile.py``) sets
+  the default places (``minipc``: 1, because overlapping builds overrun the container's memory cap;
+  ``wsl``: 3). A run of test binaries that are already built takes no build slot, because it needs a
+  small part of a build's memory (``ENVIRONMENT.md``). So a nextest step of ``build.py`` and a mutant
+  of a mutation run hold it for their build only (``scripts/nextest_reuse.py``). The coverage step
   (``cargo llvm-cov nextest``) holds it for its whole run.
 - ``browser``: a test run that executes the browser test binary. One such run starts an engine
   server and a Chromium for each of 3 tests at once and uses all 3 CPUs, so two at once push the
@@ -44,7 +45,9 @@ Settings, one set per slot, with the prefix ``CHRONICLER_BUILD_SLOT`` or ``CHRON
 - ``<prefix>=0`` disables the slot.
 - ``<prefix>_WAIT`` is the wait limit in seconds (default 1800, per step). After it, the step warns
   and runs without the slot. A lock error also runs the step without the slot (fail open).
-- ``<prefix>_CAPACITY`` is the number of places (default 1).
+- ``<prefix>_CAPACITY`` is the number of places (overrides the per-machine default from
+  ``scripts/machine_profile.py``: ``minipc`` has 1 build and 1 browser; ``wsl`` has 3 build and 1
+  browser).
 - ``<prefix>_LOCK`` is the path of place 1. The tests use it to keep off the real slot.
 - ``<prefix>_HELD`` is set while this process holds the slot, so a child does not wait on its parent.
 
@@ -72,11 +75,11 @@ try:
 except ImportError:  # Windows has no fcntl; the slots are a no-op there.
     fcntl = None
 
-import machine_slot_line  # noqa: E402  (scripts/ is on sys.path)
+import machine_profile  # noqa: E402  (scripts/ is on sys.path)
+import machine_slot_line  # noqa: E402
 from target_seed import probe_shared_lock  # noqa: E402
 
 DEFAULT_WAIT_SECS = 1800.0
-DEFAULT_CAPACITY = 1
 POLL_SECS = 0.5
 STATUS_EVERY_SECS = 30.0
 
@@ -120,10 +123,14 @@ class Slot:
         return Path(tempfile.gettempdir()) / f"chronicler-engine-{self.name}-slot-{os.getuid()}.lock"
 
     def capacity(self) -> int:
+        default = machine_profile.resolve_profile().slot_capacity(self.name)
+        raw = os.environ.get(self.capacity_env, "").strip()
+        if not raw:
+            return default
         try:
-            return max(1, int(os.environ.get(self.capacity_env, DEFAULT_CAPACITY)))
+            return max(1, int(raw))
         except ValueError:
-            return DEFAULT_CAPACITY
+            return default
 
     def wait_limit(self) -> float:
         try:
