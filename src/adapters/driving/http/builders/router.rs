@@ -1,10 +1,13 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
 use axum::{
-    Router, middleware,
+    Router,
+    http::{HeaderValue, header},
+    middleware,
     routing::{get, post},
 };
 use tower_http::services::ServeDir;
+use tower_http::set_header::SetResponseHeader;
 
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::action;
@@ -72,6 +75,15 @@ fn game_bound_routes() -> Router<AppState> {
                 "/debug/is_busy",
                 get(debug::handlers::debug_is_busy_handler),
             ),
+    )
+}
+
+fn asset_service() -> SetResponseHeader<ServeDir, HeaderValue> {
+    // Revalidate on each page load so `assets/index.html` needs no version query.
+    SetResponseHeader::overriding(
+        ServeDir::new("assets"),
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-cache"),
     )
 }
 
@@ -226,13 +238,13 @@ pub fn build_router(app_state: AppState) -> Router {
             "/prompt-presets/:id/mode-default",
             post(prompt_presets::handlers::set_mode_default_handler),
         )
-        .nest_service("/assets", ServeDir::new("assets"))
+        .nest_service("/assets", asset_service())
         .nest_service(
             "/data",
             data_files::data_service(app_state.seed_dirs.clone()),
         );
     let routes = data_files::mount_seed_image_routes(routes, &app_state.seed_dirs)
-        .fallback_service(ServeDir::new("assets"));
+        .fallback_service(asset_service());
     with_request_layers(routes, &app_state)
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(app_state)

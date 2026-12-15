@@ -1,6 +1,6 @@
 ---
 name: chronicler-comment-fixer
-description: Remove AI-slop and restating comments from repo Rust, Python, JavaScript, HTML and CSS files.
+description: Remove AI-slop and restating comments from repo Rust, Python, JavaScript/TypeScript, HTML and CSS files.
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,7 @@ Pick the finder mode that matches the request. Its output is the scope. The pass
 # Mode 1: Uncommitted and untracked files (most common, after coding)
 python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --uncommitted
 
-# Mode 2: Full codebase scan: Rust, Python, JavaScript, HTML and CSS (skips *.min.js)
+# Mode 2: Full codebase scan: Rust, Python, JavaScript (.js, .mjs, .ts), HTML and CSS (skips *.min.js)
 python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --all
 
 # Mode 3: Specific file or glob
@@ -28,7 +28,7 @@ python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --branc
 python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --branch develop
 ```
 
-The script prints `path:line - comment_text`. A line with a change word (`renamed`, `became`, `stays`, `no longer`, `used to`, `was changed`) ends in `[change-word: ...]`; judge each flagged line against `CODING_STANDARDS.md` (comments never reference the task).
+The script prints `path:line - comment_text`. A line with a change word (`renamed`, `became`, `stays`, `no longer`, `used to`, `was changed`) ends in `[change-word: ...]`; judge each flagged line against `CODING_STANDARDS.md` (comments never reference the task). Spec tag lines of the form `// [docs/specs/<spec>.md] SCENARIO: N.N` are not listed; the header counts them as `Skipped SCENARIO: N`.
 
 ## 2. Classify every line, then act
 
@@ -47,6 +47,8 @@ Re-run the finder with the same mode and confirm the count dropped by at least D
 - **`.rs`:** `python build.py clippy` (catches orphaned doc comments, formatting, and the Rust and asset guardrails).
 - **`.py`:** `python build.py docstrings` and `python build.py py-tests` (pass the matching dotted test module names when clear, else run the whole `py-tests` step).
 - **`assets/*.js` or `assets/*.html` (when no `.rs` changed):** `python build.py guardrails`.
+- **`.ts` under `.pi/extensions/`:** `python build.py pi-tests`.
+- **Other `.mjs` or `.ts`:** the finder re-run is the only check.
 - **`.css` only:** the finder re-run is the only check.
 
 # The KEEP test
@@ -103,13 +105,16 @@ Delete a comment that defines the code by what it is not, or disclaims what the 
 
 # Carve-outs
 
-Five comment classes are machine-enforced. Keep them:
+Eight comment classes are machine-enforced. Keep them:
 
 - DOC anchors: `//! [DOC: ...]`.
-- Semantic enum-variant docs. The `check_enum_variant_docs` guardrail requires them, and `/// [TRIVIAL_ENUM]` above the enum opts out. `/// This variant represents the cancelled state.` is slop; `/// Generation cancelled by user; partial artifacts discarded.` is the semantic form.
+- Semantic enum-variant docs in `src/` only. The `check_enum_variant_docs` guardrail (`tests/infrastructure/guardrails/enums.rs`) requires them, and `/// [TRIVIAL_ENUM]` above the enum opts out. `/// This variant represents the cancelled state.` is slop; `/// Generation cancelled by user; partial artifacts discarded.` is the semantic form.
 - Feature-spec tags: `// [docs/specs/<spec>.md] SCENARIO: N.N`.
 - Python module docstrings under `scripts/`. `scripts/check_python_docstrings.py` requires them.
 - Guardrail rule text: the first `///` line of each `pub fn check_*` in `tests/infrastructure/guardrails/`. `check_guardrail_checks_documented` requires it.
+- Sleep reasons (src): a `//` comment on the line above each `sleep(` call in `src/**/*_tests.rs`. The `sleep has a reason (src)` rule uses `check_sleep_has_reason`.
+- Sleep reasons (tests): a `//` comment on the line above each `sleep(` call in `tests/`, except `tests/llm/` and `tests/test_utils/`. The `sleep has a reason (tests)` rule uses `check_sleep_has_reason`.
+- Deny rationales: a `//` comment on the line above each lint in the `#![deny(...)]` block of `src/lib.rs`. The `guardrails_clippy_denies_have_rationales` rule uses `check_clippy_deny_rationales`.
 
 The anchor rules live in `tests/infrastructure/guardrails/structure.rs` and `scripts/validate_docs.py`. Do not restate them here.
 

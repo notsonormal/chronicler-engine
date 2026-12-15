@@ -6,7 +6,11 @@ test; ``nextest_cancelled.stderr`` from a ``--fail-fast`` run; ``cargo_check_err
 ``cargo check --all-targets`` with one error in two targets and a warning;
 ``cargo_clippy_error.json`` from ``cargo clippy -- -D warnings``; ``fmt_list.txt`` from
 ``cargo fmt --check -- -l``; ``vale_error_then_warning.txt`` from ``vale --config=.vale.ini``
-with one error and, in a later file, one warning.
+with one error and, in a later file, one warning; ``vale_error_with_match.txt`` from
+``python scripts/vale_lint.py --quiet`` and ``vale_json_errors.json`` from ``vale --output=JSON``
+on a throwaway sentence, with its path rewritten to ``/work/docs/narrator_mode.md``;
+``nextest_stress.stderr`` and ``nextest_stress_failed.stderr`` from
+``cargo nextest run --stress-count 3`` on a throwaway crate.
 """
 
 from __future__ import annotations
@@ -46,7 +50,11 @@ class SummaryTests(unittest.TestCase):
 
     def test_cancelled_run_names_the_tests_it_never_reached(self):
         counts = build_report.parse_summary(fixture("nextest_cancelled.stderr"))
-        self.assertEqual(counts.line, "nextest: 1 passed, 1 failed, 1 skipped, 3 not run")
+        self.assertEqual(
+            counts.line,
+            "nextest: 1 passed, 1 failed, 1 skipped, 3 not run"
+            " (add --no-fail-fast to run them)",
+        )
         # The tier is the 5 selected tests and the 1 ignored one, however far the run got.
         self.assertEqual(counts.size, 6)
 
@@ -69,6 +77,21 @@ class SummaryTests(unittest.TestCase):
 
     def test_output_without_a_summary_has_no_counts(self):
         self.assertIsNone(build_report.parse_summary("error: could not compile `probe`\n"))
+
+
+class StressSummaryTests(unittest.TestCase):
+    def test_a_passing_repeat_names_the_runs_passed_of_the_total(self):
+        runs = build_report.parse_stress_summary(fixture("nextest_stress.stderr"))
+        self.assertEqual(runs, build_report.StressRuns(passed=3, failed=0, completed=3, total=3))
+        self.assertEqual(runs.line, "repeat: 3 of 3 runs passed")
+
+    def test_a_repeat_that_stops_on_failure_names_the_total(self):
+        runs = build_report.parse_stress_summary(fixture("nextest_stress_failed.stderr"))
+        self.assertEqual(runs, build_report.StressRuns(passed=0, failed=1, completed=1, total=3))
+        self.assertEqual(runs.line, "repeat: 0 of 3 runs passed")
+
+    def test_output_without_a_stress_summary_has_no_runs(self):
+        self.assertIsNone(build_report.parse_stress_summary("     Summary [ 1s] 1 test run: 1 passed\n"))
 
 
 class LeakTests(unittest.TestCase):
@@ -107,10 +130,13 @@ class JunitTests(unittest.TestCase):
         self.assertGreater(times["probe t::times_out"], 1.0)
         self.assertIn("probe::leak leaks_a_child", times)
 
-    def test_a_browser_check_line_is_attributed_to_its_runner(self):
+    def test_browser_check_timings_are_attributed_to_their_runner(self):
         self.assertEqual(
             self.report.browser_checks,
-            [(0.902, "probe stubs::run_checks", "check_x", "OK")],
+            [
+                (0.902, "probe stubs::run_checks", "check_x", "OK"),
+                (0.5, "probe stubs::run_checks", "check_y", "FAIL"),
+            ],
         )
 
     def test_a_failure_with_only_a_header_line_keeps_the_header(self):
@@ -204,6 +230,59 @@ class ValeFailureLinesTests(unittest.TestCase):
         lines = self.read(f"\n /work/docs/a.md\n{alerts}\n✖ 12 errors, 0 warnings\n")
         self.assertEqual(len(lines), 12)
         self.assertEqual(lines[10:], ["... 2 more errors, see the log", "✖ 12 errors, 0 warnings"])
+
+    def test_a_match_line_puts_the_flagged_text_with_the_file_and_line(self):
+        lines = self.read(fixture("vale_error_with_match.txt"))
+        self.assertEqual(
+            lines,
+            [
+                "docs/narrator_mode.md:31:26 error STE 6.3: this sentence has more than 25 words."
+                " Split it.  Chronicler.SentenceLength  match: This",
+                "✖ 1 error, 1 warning and 0 suggestions in 62 files.",
+            ],
+        )
+
+    def test_a_long_rule_message_is_trimmed_to_keep_the_match(self):
+        text = (
+            "\n /work/docs/a.md\n"
+            f" 1:1  error  {'x' * 300}  Rule\n"
+            "    match: flagged text\n"
+            "\n✖ 1 error, 0 warnings\n"
+        )
+        lines = self.read(text)
+        self.assertIn("match: flagged text", lines[0])
+        self.assertLessEqual(len(lines[0]), build_report.MESSAGE_LIMIT)
+
+
+class UnittestFailureLinesTests(unittest.TestCase):
+    def test_fail_and_error_lines_are_kept_once_in_order(self):
+        text = (
+            "..FAIL\n"
+            "FAIL: test_x (scripts.tests.test_a.Case.test_x)\n"
+            "====\n"
+            "ERROR: test_y (scripts.tests.test_a.Case.test_y)\n"
+            "----\n"
+            "Ran 3 tests\n\n"
+            "FAILED (failures=1, errors=1)\n"
+        )
+        self.assertEqual(
+            build_report.unittest_failure_lines(text),
+            [
+                "FAIL: test_x (scripts.tests.test_a.Case.test_x)",
+                "ERROR: test_y (scripts.tests.test_a.Case.test_y)",
+            ],
+        )
+
+
+class NextestErrorLinesTests(unittest.TestCase):
+    def test_only_error_lines_are_kept(self):
+        text = (
+            "warning: something else\n"
+            "error: no tests to run\n"
+            "error: no tests to run\n"
+            "     Summary [ 0.010s] 0 tests run: 0 passed, 0 failed, 1 skipped\n"
+        )
+        self.assertEqual(build_report.nextest_error_lines(text), ["error: no tests to run"])
 
 
 class TailTests(unittest.TestCase):
