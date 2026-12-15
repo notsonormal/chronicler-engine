@@ -67,7 +67,6 @@ Generated from `src/adapters/driving/http/builders/router.rs` — re-run `python
 |--------|------|---------|
 | POST | `/worlds` | `create_world_handler` |
 | POST | `/worlds/:key` | `update_world_handler` |
-| POST | `/worlds/:key/posture` | `update_world_posture_handler` |
 | GET | `/fragment/worlds/new` | `new_world_form_handler` |
 | GET | `/worlds/:key/edit` | `edit_world_form_handler` |
 | POST | `/worlds/:key/delete` | `delete_world_handler` |

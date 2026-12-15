@@ -346,7 +346,7 @@ And the body is one line, the sentence of that route: for example "The Game sett
 
 ```gherkin
 Given an engine whose storage fails one call at a time
-When the client sends the text-check save, the LLM record opener, the Preset view opener, the Preset edit, the Preset delete, the Preset duplicate, the Preset Mode default, the reset, the Game settings opener (reading the Game and reading the presets), the New Game opener (reading the Worlds and reading the presets), the World create, the World edit opener, the World update, the World delete, the World posture save and the Connection delete, each with the call that it needs failing
+When the client sends the text-check save, the LLM record opener, the Preset view opener, the Preset edit, the Preset delete, the Preset duplicate, the Preset Mode default, the reset, the Game settings opener (reading the Game and reading the presets), the New Game opener (reading the Worlds and reading the presets), the World create, the World edit opener, the World update, the World delete and the Connection delete, each with the call that it needs failing
 Then each response is a 500
 And each response carries no HX-Reswap
 And the second line of each body is the text of the engine error and nothing more

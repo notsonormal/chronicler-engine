@@ -97,7 +97,7 @@ fn test_world_card_deserializes_missing_top_level_starting_room_id() {
 }
 
 #[test]
-fn a_manifest_without_its_posture_keys_reads_the_novel_defaults() {
+fn a_manifest_without_mode_perspective_and_tense_reads_the_novel_defaults() {
     use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 
     let manifest: WorldManifest = serde_json::from_str(

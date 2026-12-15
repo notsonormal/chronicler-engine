@@ -610,11 +610,6 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     ("/worlds", "/worlds", "The World was not created."),
     ("/worlds/:key", "/worlds/test", "The World was not saved."),
     (
-        "/worlds/:key/posture",
-        "/worlds/test/posture",
-        "The posture was not saved.",
-    ),
-    (
         "/worlds/:key/delete",
         "/worlds/test/delete",
         "The World was not deleted.",
@@ -940,20 +935,6 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             uri: "/worlds/test/delete",
             form: "",
             call: StorageCall::DeleteWorld,
-        },
-        HoldCase {
-            label: "the World posture, read",
-            method: Method::POST,
-            uri: "/worlds/test/posture",
-            form: "narrative_tense=present",
-            call: StorageCall::GetWorld,
-        },
-        HoldCase {
-            label: "the World posture, write",
-            method: Method::POST,
-            uri: "/worlds/test/posture",
-            form: "narrative_tense=present",
-            call: StorageCall::UpdateWorld,
         },
         HoldCase {
             label: "the connection delete",

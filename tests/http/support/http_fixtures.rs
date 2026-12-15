@@ -251,8 +251,8 @@ pub fn rename_body(state: &AppState, game_id: u64, display_name: &str) -> String
     game_settings_body(display_name, &game.settings)
 }
 
-/// Posture fields and the options toggle are appended by callers, so each
-/// test controls exactly which fields the form carries.
+/// Sends every World field except `options_always_on`, which callers append
+/// when checked.
 pub fn world_form_body(world: &WorldCard, map: &MapDef) -> String {
     let map_json = serde_json::to_string(map).expect("map serializes");
     let scenarios_json = serde_json::to_string(&world.scenarios).expect("scenarios serialize");
@@ -263,6 +263,15 @@ pub fn world_form_body(world: &WorldCard, map: &MapDef) -> String {
         ("global_rules", world.global_rules.join("\n")),
         ("map_json", map_json),
         ("scenarios_json", scenarios_json),
+        ("narrator_mode", world.narrator_mode.as_str().to_string()),
+        (
+            "narrative_perspective",
+            world.narrative_perspective.as_str().to_string(),
+        ),
+        (
+            "narrative_tense",
+            world.narrative_tense.as_str().to_string(),
+        ),
     ];
     serde_urlencoded::to_string(pairs).expect("world form body serializes")
 }

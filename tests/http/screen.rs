@@ -122,11 +122,6 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             String::new(),
         ),
         (
-            "/worlds/:key/posture",
-            "/worlds/no-such-world/posture".into(),
-            String::new(),
-        ),
-        (
             "/worlds/:key/delete",
             "/worlds/no-such-world/delete".into(),
             String::new(),
@@ -347,7 +342,7 @@ const JOB_BUSY_ROUTES: [&str; 13] = [
 
 const SEND_LOCKED_SETTINGS_ROUTES: [&str; 1] = ["/games/:id/settings"];
 
-const NON_BUSY_POST_ROUTES: [&str; 22] = [
+const NON_BUSY_POST_ROUTES: [&str; 21] = [
     "/reset",
     "/status/reset-busy",
     "/games",
@@ -355,7 +350,6 @@ const NON_BUSY_POST_ROUTES: [&str; 22] = [
     "/games/:id/delete",
     "/worlds",
     "/worlds/:key",
-    "/worlds/:key/posture",
     "/worlds/:key/delete",
     "/connections/add",
     "/connections/test",

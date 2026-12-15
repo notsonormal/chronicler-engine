@@ -66,25 +66,10 @@ impl WorldsPanelTemplate {
 #[derive(Template)]
 #[template(
     source = r##"
-{% macro posture_selects(narrator_options, perspective_options, tense_options, auto_save_key) %}<label>Narrator Mode:
-                <select name="narrator_mode"{% if let Some(key) = auto_save_key %} hx-post="/worlds/{{ key }}/posture" hx-trigger="change" hx-include="closest .posture-group" hx-swap="none" data-saved-flag="world-posture-status"{% endif %}>
-                    {{ narrator_options }}
-                </select>
-            </label>
-            <label>Perspective:
-                <select name="narrative_perspective"{% if let Some(key) = auto_save_key %} hx-post="/worlds/{{ key }}/posture" hx-trigger="change" hx-include="closest .posture-group" hx-swap="none" data-saved-flag="world-posture-status"{% endif %}>
-                    {{ perspective_options }}
-                </select>
-            </label>
-            <label>Tense:
-                <select name="narrative_tense"{% if let Some(key) = auto_save_key %} hx-post="/worlds/{{ key }}/posture" hx-trigger="change" hx-include="closest .posture-group" hx-swap="none" data-saved-flag="world-posture-status"{% endif %}>
-                    {{ tense_options }}
-                </select>
-            </label>{% endmacro %}
 <div class="world-form-container" id="world-form-container" data-dialog-form>
     <h2 id="edit-dialog-title">{% if is_edit %}Edit World{% else %}Create New World{% endif %}</h2>
 
-    <form hx-post="{{ form_action }}" hx-swap="none" enctype="application/x-www-form-urlencoded"{% if is_edit %} hx-on::before-request="clearPostureStatus()"{% endif %}>
+    <form hx-post="{{ form_action }}" hx-swap="none" enctype="application/x-www-form-urlencoded">
         <label>Key: <input type="text" name="key" value="{{ key }}" {% if is_readonly %}readonly{% endif %} required /></label>
 
         <label>Name: <input type="text" name="name" value="{{ name }}" required /></label>
@@ -95,12 +80,22 @@ impl WorldsPanelTemplate {
 
         <label>Default Room Image: <input type="text" name="default_room_image" value="{{ default_room_image }}" /></label>
 
-        {% if !is_edit %}
-        <fieldset class="posture-group">
-            <legend>Posture</legend>
-            {{ posture_selects(narrator_options, perspective_options, tense_options, auto_save_key) }}
-        </fieldset>
-        {% endif %}
+        <label>Narrator Mode:
+            <select name="narrator_mode" aria-describedby="world-mode-perspective-tense-hint">
+                {{ narrator_options }}
+            </select>
+        </label>
+        <label>Perspective:
+            <select name="narrative_perspective" aria-describedby="world-mode-perspective-tense-hint">
+                {{ perspective_options }}
+            </select>
+        </label>
+        <label>Tense:
+            <select name="narrative_tense" aria-describedby="world-mode-perspective-tense-hint">
+                {{ tense_options }}
+            </select>
+        </label>
+        <p class="form-field-hint" id="world-mode-perspective-tense-hint">New Games in this World start with this Narrator Mode, Perspective and Tense.</p>
 
         <div class="form-group">
             <label class="checkbox-label"><input type="checkbox" name="options_always_on" value="true" {% if options_always_on %}checked{% endif %} /> Generate options after each narration</label>
@@ -114,23 +109,12 @@ impl WorldsPanelTemplate {
             <textarea name="scenarios_json" class="json-editor" placeholder="{{ scenarios_placeholder }}">{{ scenarios_json }}</textarea>
         </label>
 
+        <div class="inline-error-slot" data-error-slot="world-form" hidden></div>
         <div class="form-actions">
             <button type="submit" class="btn-primary">{{ submit_text }}</button>
             <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
         </div>
-        <div class="inline-error-slot" data-error-slot="world-form" hidden></div>
-        {% if is_edit %}
-        <p class="form-scope-note">Cancel applies to the details fields only. Posture saves automatically.</p>
-        {% endif %}
     </form>
-
-    {% if is_edit %}
-    <fieldset class="posture-group" id="world-posture-group">
-        <legend>Posture — saves automatically</legend>
-        {{ posture_selects(narrator_options, perspective_options, tense_options, auto_save_key) }}
-        <span id="world-posture-status" class="posture-status saved-flag"></span>
-    </fieldset>
-    {% endif %}
 </div>
 "##,
     ext = "html"
@@ -147,8 +131,6 @@ pub struct WorldFormTemplate {
     pub narrator_options: SafeHtml,
     pub perspective_options: SafeHtml,
     pub tense_options: SafeHtml,
-    /// The key whose posture the selects save on change; `None` on the create form.
-    pub auto_save_key: Option<String>,
     pub options_always_on: bool,
     pub form_action: String,
     pub is_readonly: bool,
@@ -203,7 +185,6 @@ impl WorldFormTemplate {
                 w.narrative_perspective,
             )),
             tense_options: select_options_html(SelectOptionView::tenses(w.narrative_tense)),
-            auto_save_key: is_edit.then(|| w.key.clone()),
             options_always_on: w.options_always_on,
             form_action: if is_edit {
                 format!("/worlds/{}", w.key)
