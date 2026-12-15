@@ -90,7 +90,7 @@ SCOPES = frozenset({"answer", "story"})
 VERDICT_KEYS = ("fault", "score", "probability", "detail", "invalid")
 MEASURED_KEYS = ("fault", "score", "probability")
 CHECKER_FIELDS = ("CRITERION", "KINDS", "SCOPE", "check", "JUDGE")
-JUDGES_REPORT = "work/wayfinder-maps/prompt-evals/assets/judges.md"
+JUDGES_REPORT = "work/_closed/prompt-evals/assets/judges.md"
 
 
 class ScoreRefused(EvalError):
