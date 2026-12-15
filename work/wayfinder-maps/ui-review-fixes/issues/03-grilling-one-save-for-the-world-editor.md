@@ -1,7 +1,7 @@
 # Decide whether the World editor saves with one Save, like the Game settings dialog
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -20,3 +20,13 @@ Source: the [review report](../assets/review-2026-12-14/report.md), finding "The
 - **Questions.** One Save, or two rules with clearer copy? If one Save: does a Cancel undo all fields, and what happens to `/worlds/:key/posture`, scenario 29.2 and the `clearPostureStatus` script (`assets/dashboard-saves.js`)? What does the Create dialog do (it already saves with the form)?
 
 Done when the owner has chosen, and the answer names the build ticket and what happens to issues 16 and 51 (closed into the build ticket, or kept).
+
+## Answer
+
+The owner accepted all four proposals (2026-12-15).
+
+1. **One Save.** Narrator Mode, Perspective and Tense move into the Edit World form and save with "Update World". Cancel discards every change. The auto-save route `/worlds/:key/posture`, its handler, its Saved flag, the World part of `clearPostureStatus` and the note "Cancel applies to the details fields only…" go. The three fields set only the starting values of new Games in the World; existing Games keep their own settings (inferred from `GameSettingsDefaults::of_world`). Rejected: two save rules with a new name (it leaves the race of issue 16), and auto-save for every field (the map and rules are large JSON text).
+2. **No group heading.** The three fields sit as plain fields, as in the Game settings dialog, in both the Edit World and the Create World dialogs. One hint under them reads: "New Games in this World start with this Narrator Mode, Perspective and Tense." Rejected: a heading "New Game defaults" or "Narration".
+3. **The word "posture" leaves the code and the specs too** (agent's decision: the owner does not see it). The code and specs name the three fields directly.
+4. **One build ticket:** [Save the World editor with one Save](09-build-one-save-for-the-world-editor.md). It closes the pending issues [The World detail save and the World posture save can overwrite each other](../../../issues/pending/16-bug-world-posture-and-detail-saves-can-overwrite-each-other.md) (one write path removes the race) and [The posture tests do not check the request the browser sends](../../../issues/pending/51-chore-the-posture-tests-do-not-check-the-request-the-browser-sends.md) (its last open part, scenario 29.2, goes with the auto-save; the new scenario checks the request of "Update World").
+
