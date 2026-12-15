@@ -87,6 +87,8 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **115 — retro findings are sorted by their fix (2026-12-15).** `simple-after-plan` step 6: a check, a script or a correction to wrong text becomes a `build` ticket, and a judgement call becomes a `grilling` ticket. A "remember to check X" rule or a slip is not filed. `chief-of-staff` files its retro candidates the same way.
 - **155 and 173 — work records are committed before a worktree is made (2026-12-15).** `AGENTS.md` lets a commit on `main` that touches only `work/` and stages each path by name go without approval. `implement-batch` step 2 commits the batch's work records before it makes the integration worktree.
 - **194 — comment cleanup runs once per effort, not per slice (2026-12-15).** Option A: removed "cleans its own comments" from Slice mode step 1 of `.agents/skills/simple-after-plan/SKILL.md` and stated in Slice mode step 5 that `/chronicler-comment-fixer` and the retro both run once per effort. The ticket file is deleted.
+- **192 — failing `TestServer` logs survive port reuse (2026-12-15).** `TestServer` keeps bounded live tees (`tmp/test_server_logs/{port}_{stream}.log`) on passing runs, stops/drains with a bounded wait before releasing the port lock, and preserves both streams under `tmp/test_server_logs/failures/` on panic or undisarmed drop in `FullStackRunner`, attaching paths to `CheckReports`. Pinned in `tests/bootstrap/run_branches.rs`. The ticket file is deleted.
+- **193 — `scripts/cdp.mjs click` focuses elements before clicking (2026-12-15).** `buildClickExpression` (shared by `clickStr` and `loadAllStr`) calls `el.focus({ preventScroll: true })` before `el.click()`, CLI init runs only under `isMainModule()`, and `scripts/tests/test_cdp.py` pins the behaviour. `.agents/skills/chronicler-ui-investigator/ENVIRONMENT.md` notes the local patch. The ticket file is deleted.
 
 ## Won't do
 
@@ -233,5 +235,3 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [171 — A sub-agent that starts background sub-agents loses its final report](./issues/171-a-sub-agent-with-children-loses-its-final-report.md)
 - [180 — Unused `pub fn` items and un-gated test-only wrappers in `src/` pass `clippy` silently](./issues/180-unused-pub-fn-in-src-passes-clippy.md)
 - [184 — Deleted spec scenario IDs cited in .agents/skills/ go unchecked by validators](./issues/184-deleted-spec-scenarios-in-skills-unchecked.md)
-- [192 — Port reuse overwrites failing TestServer logs before a browser batch finishes](./issues/192-build-preserve-failing-test-server-logs.md)
-- [193 — `scripts/cdp.mjs click` does not focus input elements before clicking](./issues/193-build-cdp-mjs-click-focuses-inputs.md)
