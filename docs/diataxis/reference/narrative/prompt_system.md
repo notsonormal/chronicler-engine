@@ -89,7 +89,7 @@ The assembler passes `<PlayerInput>` and `<Request>` through `sanitize_for_promp
 
 ## Context Templates
 
-The template engine substitutes template variables — the player persona's fields, the game's posture and the option count — into author-controlled text at render time. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the posture is always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
+The template engine fills placeholders in author-controlled text at render time. The placeholders hold the player persona's fields, the game's posture, the System preset's response length instruction and the option count. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the posture is always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
 
 ## Prompt Presets
 
@@ -100,6 +100,8 @@ A preset carries its generation parameters: the response length (`max_tokens`), 
 A Connection can set a ceiling on the response length (`max_tokens_ceiling`). A call asks for the response length of its preset, or the default of its preset type when the preset sets none (`PresetType::default_max_tokens`). It never asks for more than the ceiling. The story memory writer has no preset and asks for `MEMORY_WRITER_MAX_TOKENS`. When the free space in the context window is smaller, a call of the narrator or of the story memory writer asks for less.
 
 An Options preset can set `option_count`, the number of Options. The count must be at least 1, and no other preset type can set it. The count fills the `{{option_count}}` placeholder and caps the Options that the parser keeps. An Options preset with no count uses `DEFAULT_OPTION_COUNT`.
+
+A System preset can set `response_length`, the narration length rule, and no other preset type can set it. It fills the `{{response_length}}` placeholder in the preset's text and defaults to `Flexible` when unset.
 
 ## Document References
 

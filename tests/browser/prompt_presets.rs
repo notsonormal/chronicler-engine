@@ -124,11 +124,62 @@ async fn check_preset_edit_moves_focus_into_the_form(page: playwright_rs::Page, 
     );
 }
 
+// [docs/specs/browser_prompt_presets.md] SCENARIO: 28.7
+async fn check_preset_duplicate_edit_response_length_persists(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    open_prompt_presets_tab(&page).await;
+
+    let default_card = "#preset-card-system_default";
+    wait_until_visible(&page, default_card, Duration::from_millis(5000)).await;
+
+    let duplicate_selector = format!("{default_card} button:has-text('Duplicate')");
+    click_and_settle(&page, &duplicate_selector, ".prompt-presets-panel").await;
+
+    let copy_card = preset_card_selector("Default (Copy)");
+    wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
+
+    open_preset_editor(&page, &copy_card).await;
+
+    let edit_form = "#edit-dialog .edit-form";
+    page.locator(&format!(r#"{edit_form} select[name="response_length"]"#))
+        .await
+        .select_option("short", None) // settle-guard-exempt: the response_length select carries no hx attribute — the form posts only via the settle-gated Save click.
+        .await
+        .expect("select short response length");
+
+    let save_selector = format!("{edit_form} button:has-text('Save')");
+    click_and_settle(&page, &save_selector, ".prompt-presets-panel").await;
+
+    page.reload(None)
+        .await
+        .expect("reload after saving response length");
+    open_prompt_presets_tab(&page).await;
+    wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
+
+    open_preset_editor(&page, &copy_card).await;
+    let selected = page
+        .evaluate::<(), String>(
+            r#"() => document.querySelector('#edit-dialog .edit-form select[name="response_length"]').value"#,
+            None,
+        )
+        .await
+        .expect("read selected response_length");
+    assert_eq!(
+        selected, "short",
+        "the saved response_length must persist across a page reload"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
     runner
         .run(check_preset_duplicate_edit_save_click_chain)
         .await;
     runner
         .run(check_preset_edit_moves_focus_into_the_form)
+        .await;
+    runner
+        .run(check_preset_duplicate_edit_response_length_persists)
         .await;
 }

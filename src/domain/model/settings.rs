@@ -304,6 +304,74 @@ impl FromStr for NarrativeTense {
     }
 }
 
+/// Narration length rule selected on a System preset.
+/// [TRIVIAL_ENUM]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ResponseLength {
+    #[default]
+    Flexible,
+    Short,
+    Moderate,
+    Long,
+}
+
+impl ResponseLength {
+    pub const ALL: [Self; 4] = [Self::Flexible, Self::Short, Self::Moderate, Self::Long];
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Flexible => "flexible",
+            Self::Short => "short",
+            Self::Moderate => "moderate",
+            Self::Long => "long",
+        }
+    }
+
+    pub fn display_label(&self) -> &'static str {
+        match self {
+            Self::Flexible => "Flexible",
+            Self::Short => "Short (under 150 words)",
+            Self::Moderate => "Moderate (150–300 words)",
+            Self::Long => "Long (above 300 words)",
+        }
+    }
+
+    pub fn prompt_text(&self) -> &'static str {
+        match self {
+            Self::Flexible => {
+                "flexible, based on the current scene. During a conversation, keep it concise \
+                 (under 150 words) to allow back-and-forth. For scene transitions, travel, or \
+                 plot developments, build content (above 150 words), but allow the player to react."
+            }
+            Self::Short => "Keep your response length under 150 words.",
+            Self::Moderate => "Keep your response length between 150–300 words.",
+            Self::Long => "Keep your response length above 300 words.",
+        }
+    }
+
+    pub fn parse_or_default(s: &str) -> Self {
+        Self::from_str(s).unwrap_or_else(|e| {
+            tracing::warn!("Invalid response length '{s}', falling back to Flexible: {e}");
+            Self::Flexible
+        })
+    }
+}
+
+impl FromStr for ResponseLength {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "flexible" => Ok(Self::Flexible),
+            "short" => Ok(Self::Short),
+            "moderate" => Ok(Self::Moderate),
+            "long" => Ok(Self::Long),
+            _ => Err(format!("Unknown response length: {s}")),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TextCheckSettings {
     pub mode: TextCheckMode,

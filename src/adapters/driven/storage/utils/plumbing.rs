@@ -2,6 +2,9 @@
 
 use rusqlite::Connection;
 
+use super::built_in_default_seeds::{
+    SYSTEM_DEFAULT_SEEDS, SeedRefreshLabels, update_built_in_default_seeds,
+};
 use super::interactive_fiction_impersonate_migration::rewrite_default_presets_and_add_interactive_fiction_impersonate;
 use super::options_mode_split_migration::split_options_presets_by_mode;
 use super::refresh_quantifier_default_migration::refresh_quantifier_default;
@@ -54,6 +57,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep {
         version: 45,
         apply: refresh_quantifier_default,
+    },
+    MigrationStep {
+        version: 46,
+        apply: add_prompt_preset_response_length,
     },
 ];
 
@@ -172,4 +179,25 @@ fn add_llm_message_call_kind_column(conn: &Connection) -> Result<(), EngineError
             .db_context("Migration 44 (add_llm_message_call_kind_column) failed")?;
     }
     Ok(())
+}
+
+const MIGRATION_46_REFRESH: SeedRefreshLabels = SeedRefreshLabels {
+    migration: "Migration 46 (add_prompt_preset_response_length)",
+    update_context: "Migration 46 (add_prompt_preset_response_length) updates a System default",
+};
+
+fn add_prompt_preset_response_length(conn: &Connection) -> Result<(), EngineError> {
+    let has_column: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('prompt_presets') WHERE name = 'response_length'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .db_context("Migration 46 (add_prompt_preset_response_length) failed")?
+        > 0;
+    if !has_column {
+        conn.execute_batch("ALTER TABLE prompt_presets ADD COLUMN response_length TEXT;")
+            .db_context("Migration 46 (add_prompt_preset_response_length) failed")?;
+    }
+    update_built_in_default_seeds(conn, SYSTEM_DEFAULT_SEEDS, MIGRATION_46_REFRESH)
 }

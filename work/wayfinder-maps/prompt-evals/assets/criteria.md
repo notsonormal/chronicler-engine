@@ -54,7 +54,7 @@ Length is not a criterion of the normal trials (owner, 2026-12-11). A separate l
 - **Long:** "above 300 words"
 - **Chapter** ("chapter long, between 4000 and 8000 words") is left out: the engine's answer limit is 2,048 tokens.
 
-The criterion of the length trial is "stays in the range it asked for" (a script; Flexible needs an LLM judge to say if the scene is a conversation). Today's rule in the Narrator preset is an older Marinara Flexible text. The owner thinks a length choice for each Game would be useful, because stories and writing styles want different lengths; ticket 09's length trial confirmed Short (<150 words) and Moderate (150–300 words) hit their range in 60 of 60 answers, and the owner approved filing [issue 88](../../../issues/pending/88-feature-per-game-response-length-option.md) (2026-12-13).
+The criterion of the length trial is "stays in the range it asked for" (a script; Flexible needs an LLM judge to say if the scene is a conversation). Today's rule in the Narrator preset is an older Marinara Flexible text. The owner thinks a length choice for each Game would be useful, because stories and writing styles want different lengths; ticket 09's length trial confirmed Short (<150 words) and Moderate (150–300 words) hit their range in 60 of 60 answers, and the owner approved filing [issue 88](../../../issues/in-progress/88-feature-per-game-response-length-option.md) (2026-12-13).
 
 ## Person and tense combinations
 

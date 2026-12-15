@@ -351,3 +351,33 @@ fn small_context_windows_cap_history_sharing_defaults_only() {
     assert_eq!(ollama.default_max_tokens_for(PresetType::Quantifier), 6_144);
     assert_eq!(ollama.default_max_tokens_for(PresetType::Options), 6_144);
 }
+
+#[test]
+fn response_length_roundtrips_from_str_and_falls_back_on_unknown() {
+    use std::str::FromStr;
+
+    use crate::domain::model::settings::ResponseLength;
+
+    for length in ResponseLength::ALL {
+        assert_eq!(ResponseLength::from_str(length.as_str()), Ok(length));
+        assert_eq!(ResponseLength::parse_or_default(length.as_str()), length);
+    }
+    assert_eq!(ResponseLength::default(), ResponseLength::Flexible);
+    assert!(ResponseLength::from_str("bogus").is_err());
+    assert_eq!(
+        ResponseLength::parse_or_default("bogus"),
+        ResponseLength::Flexible
+    );
+    assert_eq!(
+        ResponseLength::Short.prompt_text(),
+        "Keep your response length under 150 words."
+    );
+    assert_eq!(
+        ResponseLength::Moderate.prompt_text(),
+        "Keep your response length between 150–300 words."
+    );
+    assert_eq!(
+        ResponseLength::Long.prompt_text(),
+        "Keep your response length above 300 words."
+    );
+}

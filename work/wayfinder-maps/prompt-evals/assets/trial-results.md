@@ -182,4 +182,4 @@ Costs: $0.015, $0.019, $0.017, $0.018, $0.017 in the order of the five new games
 
 1. **Keep `second person × past tense` for now.** Because only one of the four person × tense pairs struggles, leave the choice to the player and re-check it after ticket 10's rewrite.
 2. **Raise `not_a_short_action`'s word limit to 60 words.** Updated `SHORT_ACTION_MAX_WORDS` from 30 to 60 in `scripts/eval/checkers/not_a_short_action.py` (at 60 words, Trial F `base` still flags 96.7 % while `if-short-action-and-you` drops to 25.0 %).
-3. **Add an engine issue for a per-Game response length setting.** Filed as [issue 88](../../../issues/pending/88-feature-per-game-response-length-option.md).
+3. **Add an engine issue for a per-Game response length setting.** Filed as [issue 88](../../../issues/in-progress/88-feature-per-game-response-length-option.md).

@@ -111,7 +111,8 @@ impl PromptAssembler {
         let template_vars = context
             .template_vars
             .clone()
-            .with_perspective_and_tense(context.narrative_perspective, context.narrative_tense);
+            .with_perspective_and_tense(context.narrative_perspective, context.narrative_tense)
+            .with_response_length(preset.response_length.unwrap_or_default());
 
         let system_prompt = build_system_prompt(preset, global_rules, &template_vars);
         let post_history_prompt = build_post_history_prompt(preset, &template_vars);

@@ -99,26 +99,45 @@ pub(super) fn insert_built_in_default_when_defaults_exist(
     })?;
     let now = chrono::Utc::now().to_rfc3339();
 
-    conn.execute(
+    let has_response_length: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('prompt_presets') WHERE name = 'response_length'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .db_context("A migration checks prompt_presets columns")?
+        > 0;
+
+    let allowed_modes = allowed_modes_json(&seed.id, &seed.allowed_modes, migration_label)?;
+    let preset_type = seed.preset_type.as_str();
+    let response_length = seed.response_length.map(|length| length.as_str());
+    let mut params: Vec<&dyn rusqlite::ToSql> = vec![
+        &seed.id,
+        &seed_name,
+        &preset_type,
+        &seed.role,
+        &seed.instructions,
+        &seed.writing_style,
+        &seed.output_format,
+        &now,
+        &allowed_modes,
+        &parameters,
+        &seed.option_count,
+    ];
+    let (extra_col, extra_val) = if has_response_length {
+        params.push(&response_length);
+        (", response_length", ", ?12")
+    } else {
+        ("", "")
+    };
+    let sql = format!(
         "INSERT OR IGNORE INTO prompt_presets
              (id, name, preset_type, role, instructions, writing_style, output_format, is_default,
-              created_at, updated_at, allowed_modes, parameters, option_count)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?8, ?9, ?10, ?11)",
-        rusqlite::params![
-            seed.id,
-            seed_name,
-            seed.preset_type.as_str(),
-            seed.role,
-            seed.instructions,
-            seed.writing_style,
-            seed.output_format,
-            now,
-            allowed_modes_json(&seed.id, &seed.allowed_modes, migration_label)?,
-            parameters,
-            seed.option_count,
-        ],
-    )
-    .db_context("A migration inserts a built-in default")?;
+              created_at, updated_at, allowed_modes, parameters, option_count{extra_col})
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?8, ?9, ?10, ?11{extra_val})"
+    );
+    conn.execute(&sql, rusqlite::params_from_iter(params))
+        .db_context("A migration inserts a built-in default")?;
     Ok(())
 }
 
@@ -223,6 +242,7 @@ pub(super) mod test_support {
         pub(in super::super) allowed_modes: Vec<NarratorMode>,
         pub(in super::super) parameters: String,
         pub(in super::super) option_count: Option<i64>,
+        pub(in super::super) response_length: Option<String>,
     }
 
     impl StoredPreset {
@@ -238,6 +258,9 @@ pub(super) mod test_support {
                 allowed_modes: seed.allowed_modes.clone(),
                 parameters: serde_json::to_string(&seed.parameters).unwrap(),
                 option_count: seed.option_count.map(i64::from),
+                response_length: seed
+                    .response_length
+                    .map(|length| length.as_str().to_string()),
             }
         }
     }
@@ -272,28 +295,40 @@ pub(super) mod test_support {
     }
 
     pub(in super::super) fn stored_preset(conn: &Connection, id: &str) -> Option<StoredPreset> {
-        conn.query_row(
+        let has_response_length: bool = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('prompt_presets') WHERE name = 'response_length'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap()
+            > 0;
+        let query = if has_response_length {
             "SELECT name, preset_type, role, instructions, writing_style, output_format,
-                    is_default, allowed_modes, parameters, option_count
-             FROM prompt_presets WHERE id = ?1",
-            [id],
-            |row| {
-                let allowed_modes: String = row.get(7)?;
-                let parameters: String = row.get(8)?;
-                Ok(StoredPreset {
-                    name: row.get(0)?,
-                    preset_type: row.get(1)?,
-                    role: row.get(2)?,
-                    instructions: row.get(3)?,
-                    writing_style: row.get(4)?,
-                    output_format: row.get(5)?,
-                    is_default: row.get::<_, i64>(6)? != 0,
-                    allowed_modes: serde_json::from_str(&allowed_modes).unwrap(),
-                    parameters,
-                    option_count: row.get(9)?,
-                })
-            },
-        )
+                    is_default, allowed_modes, parameters, option_count, response_length
+             FROM prompt_presets WHERE id = ?1"
+        } else {
+            "SELECT name, preset_type, role, instructions, writing_style, output_format,
+                    is_default, allowed_modes, parameters, option_count, NULL
+             FROM prompt_presets WHERE id = ?1"
+        };
+        conn.query_row(query, [id], |row| {
+            let allowed_modes: String = row.get(7)?;
+            let parameters: String = row.get(8)?;
+            Ok(StoredPreset {
+                name: row.get(0)?,
+                preset_type: row.get(1)?,
+                role: row.get(2)?,
+                instructions: row.get(3)?,
+                writing_style: row.get(4)?,
+                output_format: row.get(5)?,
+                is_default: row.get::<_, i64>(6)? != 0,
+                allowed_modes: serde_json::from_str(&allowed_modes).unwrap(),
+                parameters,
+                option_count: row.get(9)?,
+                response_length: row.get(10)?,
+            })
+        })
         .optional()
         .unwrap()
     }

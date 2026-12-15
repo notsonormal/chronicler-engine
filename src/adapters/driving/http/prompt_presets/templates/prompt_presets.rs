@@ -3,9 +3,10 @@
 use askama::Template;
 
 use crate::adapters::driving::http::builders::presets::preset_card_view;
-use crate::adapters::driving::http::view_models::SafeHtml;
+use crate::adapters::driving::http::utils::template_helpers::select_options_html;
+use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
-use crate::domain::model::settings::AppSettings;
+use crate::domain::model::settings::{AppSettings, ResponseLength};
 
 #[derive(Template)]
 #[template(
@@ -87,7 +88,7 @@ impl PromptPresetsTemplate {
     }
 }
 
-/// The Quantifier preset has no Writing Style.
+/// The Quantifier preset has no Writing Style, and only System presets have Response Length.
 #[derive(Template)]
 #[template(
     source = r##"
@@ -117,6 +118,14 @@ impl PromptPresetsTemplate {
             <label for="{{ preset_type }}-preset-output">Output Format</label>
             <textarea id="{{ preset_type }}-preset-output" name="output_format" rows="6" placeholder="Enter output format..."></textarea>
         </div>
+        {% if has_response_length %}
+        <div class="form-group">
+            <label for="{{ preset_type }}-preset-response-length">Response Length</label>
+            <select id="{{ preset_type }}-preset-response-length" name="response_length">
+                {{ response_length_options }}
+            </select>
+        </div>
+        {% endif %}
         <div class="inline-error-slot" data-error-slot="preset-add-{{ preset_type }}" hidden></div>
         <div class="form-actions">
             <button type="submit" class="btn-primary">Add Preset</button>
@@ -131,6 +140,8 @@ pub struct PresetAddFormTemplate {
     preset_type: &'static str,
     title: &'static str,
     has_writing_style: bool,
+    has_response_length: bool,
+    response_length_options: SafeHtml,
 }
 
 impl PresetAddFormTemplate {
@@ -145,6 +156,10 @@ impl PresetAddFormTemplate {
             preset_type: preset_type.as_str(),
             title,
             has_writing_style: preset_type != PresetType::Quantifier,
+            has_response_length: preset_type == PresetType::System,
+            response_length_options: select_options_html(SelectOptionView::response_lengths(
+                ResponseLength::default(),
+            )),
         }
     }
 }

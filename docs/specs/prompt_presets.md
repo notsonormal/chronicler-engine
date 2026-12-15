@@ -497,3 +497,61 @@ Then the Narrator call carries the default response length of the System preset 
 And the Quantifier call carries the default response length of the Quantifier preset type
 And the Options call carries the default response length of the Options preset type
 ```
+
+### System preset response length
+
+A System preset carries an optional response length (`flexible`, `short`, `moderate`, or `long`, defaulting to `flexible` when unset). Only System presets show or accept it. When the preset's output format includes `{{response_length}}`, Narrator calls substitute that choice's instruction.
+
+#### Scenario 21.50: Prompt preset dialogs show Response Length for System presets only
+
+```gherkin
+Given a fresh app state with editable and default presets of each type
+When the client GET /fragment/prompt-presets/new?type={type} for system, quantifier, impersonate and options
+Then only the system Add form includes a response_length select with flexible selected by default
+When the client GET /fragment/prompt-presets/{id}/edit for a System preset with response_length "moderate" and for a Quantifier preset
+Then the System edit form selects "moderate" in response_length and the Quantifier edit form omits response_length
+When the client GET /fragment/prompt-presets/{id}/view for a System preset and for a Quantifier preset
+Then the System view form displays Response Length and the Quantifier view form omits it
+```
+
+#### Scenario 21.51: Create, duplicate, and update preserve or change a System preset's response length
+
+```gherkin
+Given a fresh app state
+When the client POST /prompt-presets with name="Short Story", preset_type="system", and response_length="short"
+Then the response is 200 with an empty body
+And the edit form for "Short Story" selects "short" in response_length
+When the client POST /prompt-presets/{id}/duplicate for "Short Story"
+Then the copy's edit form still selects "short" in response_length
+When the client POST /prompt-presets/{copy_id} with name="Long Story", preset_type="system", and response_length="long"
+Then the copy's edit form selects "long" in response_length
+When the client POST /prompt-presets/{copy_id} with name="Long Story Kept", preset_type="system", and no response_length field
+Then the copy's edit form still selects "long" in response_length
+```
+
+#### Scenario 21.52: Unknown or non-System response length is rejected with 400
+
+```gherkin
+Given a fresh app state with an editable System preset and an editable Quantifier preset
+When the client POST /prompt-presets with preset_type="system" and response_length="bogus"
+Then the response is 400 and no preset is created
+When the client POST /prompt-presets/{system_id} with response_length="bogus"
+Then the response is 400 and the System preset stays unchanged
+When the client POST /prompt-presets with preset_type="quantifier" and response_length="short"
+Then the response is 400 and no preset is created
+When the client POST /prompt-presets/{quantifier_id} with response_length="short"
+Then the response is 400 and the Quantifier preset stays unchanged
+```
+
+#### Scenario 21.53: System preset response length renders into Narrator prompts when the placeholder is present
+
+```gherkin
+Given a Game whose System preset output format contains "{{response_length}}"
+When the preset sets each response length (unset, flexible, short, moderate, long) and the client POST /action with command="look"
+Then the Narrator model call carries that choice's exact response length text
+When the Game's System preset sets response_length "short" but its output format omits "{{response_length}}"
+And the client POST /action with command="look"
+Then the Narrator model call carries neither "{{response_length}}" nor the Short instruction
+When the client POST /action with command="/impersonate"
+Then the Impersonate model call carries neither "{{response_length}}" nor the Short instruction
+```

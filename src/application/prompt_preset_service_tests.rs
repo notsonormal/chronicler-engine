@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
-use crate::application::prompt_preset_service::PromptPresetService;
+use crate::application::prompt_preset_service::{PresetEdit, PromptPresetService};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
+use crate::domain::model::settings::ResponseLength;
 
 type Storage = crate::adapters::driven::storage::Storage;
 
@@ -37,4 +38,44 @@ fn test_save_preset_refuses_an_engine_key_in_the_custom_parameters_and_names_it(
     ));
     assert!(error.to_string().contains("`stream`"), "{error}");
     assert!(storage.get_preset("bad").unwrap().is_none());
+}
+
+#[test]
+fn test_edit_preset_updates_or_preserves_response_length() {
+    let (service, _storage) = make_service();
+    let mut preset = system_preset("len", "Length");
+    preset.response_length = Some(ResponseLength::Short);
+    service.save_preset(&preset).unwrap();
+
+    let kept = service
+        .edit_preset(
+            "len",
+            PresetEdit {
+                name: "Length".to_string(),
+                role: None,
+                instructions: Some("Updated.".to_string()),
+                writing_style: None,
+                output_format: None,
+                allowed_modes: None,
+                response_length: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(kept.response_length, Some(ResponseLength::Short));
+
+    let updated = service
+        .edit_preset(
+            "len",
+            PresetEdit {
+                name: "Length".to_string(),
+                role: None,
+                instructions: Some("Updated.".to_string()),
+                writing_style: None,
+                output_format: None,
+                allowed_modes: None,
+                response_length: Some(ResponseLength::Long),
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.response_length, Some(ResponseLength::Long));
 }

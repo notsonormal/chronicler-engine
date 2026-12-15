@@ -257,6 +257,47 @@ fn test_ensure_presets_reads_the_option_count_of_an_options_preset() {
 }
 
 #[test]
+fn test_ensure_presets_reads_and_validates_response_length() {
+    use crate::domain::model::settings::ResponseLength;
+
+    let temp_data = tempfile::TempDir::new().unwrap();
+    let storage =
+        Storage::new_sqlite(crate::adapters::driven::storage::db::DbPool::new(":memory:").unwrap());
+    let system_dir = temp_data.path().join("prompt_presets").join("system");
+    let quantifier_dir = temp_data.path().join("prompt_presets").join("quantifier");
+    std::fs::create_dir_all(&system_dir).unwrap();
+    std::fs::create_dir_all(&quantifier_dir).unwrap();
+    std::fs::write(
+        system_dir.join("short.json"),
+        r#"{"id": "short_system", "name": "Short", "role": "Narrate.", "response_length": "short"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        system_dir.join("bad_length.json"),
+        r#"{"id": "bad_length", "name": "Bad", "response_length": "tiny"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        quantifier_dir.join("bad_quant_length.json"),
+        r#"{"id": "bad_quant_length", "name": "Bad Quant", "response_length": "short"}"#,
+    )
+    .unwrap();
+
+    ensure_presets(&storage, temp_data.path()).unwrap();
+
+    assert_eq!(
+        storage
+            .get_preset("short_system")
+            .unwrap()
+            .unwrap()
+            .response_length,
+        Some(ResponseLength::Short)
+    );
+    assert!(storage.get_preset("bad_length").unwrap().is_none());
+    assert!(storage.get_preset("bad_quant_length").unwrap().is_none());
+}
+
+#[test]
 fn test_ensure_presets_skips_a_refused_seed_file_and_seeds_the_others() {
     let temp_data = tempfile::TempDir::new().unwrap();
     let storage =

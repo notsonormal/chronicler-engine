@@ -1,5 +1,9 @@
 use rusqlite::Connection;
 
+use super::built_in_default_seeds::SYSTEM_DEFAULT_SEEDS;
+use super::built_in_default_seeds::test_support::{
+    StoredPreset, insert_preset, parse_seed_for_test, stored_preset,
+};
 use super::plumbing::{
     BASE_VERSION, LATEST_VERSION, MIGRATION_STEPS, MigrationStep, migrate_up_to, run_migrations,
 };
@@ -274,4 +278,46 @@ fn test_a_v43_database_upgrades_to_v44_and_old_rows_read_with_no_call_kind() {
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].call_kind, None);
     assert_eq!(rows[1].call_kind, Some(CallKind::Quantifier));
+}
+
+#[test]
+fn test_migration_46_adds_response_length_and_refreshes_system_defaults() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, MIGRATION_STEPS, 45).unwrap();
+    conn.execute_batch("ALTER TABLE prompt_presets DROP COLUMN response_length;")
+        .unwrap();
+    assert!(!has_column(&conn, "prompt_presets", "response_length"));
+
+    insert_preset(&conn, "system_default", "Old Default", "system", true);
+    insert_preset(&conn, "system_if_default", "Old IF", "system", true);
+    insert_preset(&conn, "system_custom", "My System", "system", false);
+    let custom_parameters = r#"{"temperature":0.7}"#;
+    conn.execute(
+        "UPDATE prompt_presets SET parameters = ?1
+         WHERE id IN ('system_default', 'system_if_default')",
+        [custom_parameters],
+    )
+    .unwrap();
+    let custom_before = stored_preset(&conn, "system_custom").unwrap();
+
+    run_migrations(&conn).unwrap();
+
+    assert_eq!(user_version(&conn), LATEST_VERSION);
+    assert!(has_column(&conn, "prompt_presets", "response_length"));
+    for (name, json) in SYSTEM_DEFAULT_SEEDS {
+        let seed = parse_seed_for_test(name, json);
+        let mut expected = StoredPreset::of_seed(&seed);
+        expected.parameters = custom_parameters.to_string();
+        assert_eq!(
+            stored_preset(&conn, &seed.id),
+            Some(expected),
+            "{} refreshes to the response_length template while keeping parameters and NULL response_length",
+            seed.id
+        );
+    }
+    assert_eq!(
+        stored_preset(&conn, "system_custom"),
+        Some(custom_before),
+        "user-edited presets keep their text and stay with NULL response_length"
+    );
 }
