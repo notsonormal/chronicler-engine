@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """
 Comment finder for chronicler-comment-fixer skill.
-Finds and filters comment patterns in Rust, Python, JavaScript, HTML and CSS files.
+Finds and filters comment patterns in Rust, Python, JavaScript/TypeScript, HTML and CSS files.
 """
 
 import argparse
+import ast
 import bisect
+import io
 import re
 import subprocess
+import tokenize
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -59,7 +62,11 @@ class CommentMatch:
 
 SCRIPT_DIR = Path(__file__).parent.resolve()
 WORKSPACE_ROOT = SCRIPT_DIR.parent.parent.parent.parent  # repo root
-UNCOMMITTED_EXTENSIONS = {".rs", ".py", ".js", ".html", ".css"}
+JS_EXTENSIONS = {".js", ".mjs", ".ts"}
+UNCOMMITTED_EXTENSIONS = {".rs", ".py", *JS_EXTENSIONS, ".html", ".css"}
+SCENARIO_TAG_PATTERN = re.compile(
+    r"^//\s*\[docs/specs/[^\]\s]+\.md\]\s*SCENARIO:\s*\d+\.\d+$"
+)
 
 
 def _is_source(path: str | Path) -> bool:
@@ -108,16 +115,26 @@ def get_branch_files(base_branch: Optional[str] = None) -> list[Path]:
 
 
 def get_all_source_files() -> list[Path]:
-    """Get all Rust, Python, JavaScript, HTML and CSS files in the workspace."""
+    """Get all Rust, Python, JavaScript/TypeScript, HTML and CSS files in the workspace."""
     source_files = []
     for pattern in [
         "src/**/*.rs",
         "tests/**/*.rs",
         "*.py",
         "scripts/**/*.py",
+        "*.mjs",
+        "*.ts",
+        "scripts/**/*.mjs",
+        "scripts/**/*.ts",
         "assets/*.js",
+        "assets/*.mjs",
+        "assets/*.ts",
         "assets/*.html",
         "assets/*.css",
+        ".agents/**/*.mjs",
+        ".agents/**/*.ts",
+        ".pi/**/*.mjs",
+        ".pi/**/*.ts",
     ]:
         source_files.extend(f for f in WORKSPACE_ROOT.glob(pattern) if _is_source(f))
     return sorted(set(source_files))
@@ -315,6 +332,55 @@ def _html_comment_lines(lines: list[str]) -> list[tuple[int, str]]:
     return found
 
 
+def _python_docstring_lines(source: str) -> list[tuple[int, str]]:
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return []
+    owners = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, owners) or not node.body:
+            continue
+        first = node.body[0]
+        if not (
+            isinstance(first, ast.Expr)
+            and isinstance(first.value, ast.Constant)
+            and isinstance(first.value.value, str)
+        ):
+            continue
+        value = first.value
+        segment = ast.get_source_segment(source, value)
+        if segment is None:
+            continue
+        for offset, line in enumerate(segment.splitlines()):
+            stripped = line.strip()
+            if stripped:
+                found.append((value.lineno + offset, stripped))
+    return found
+
+
+def _python_hash_comment_lines(source: str) -> list[tuple[int, str]]:
+    found = []
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type == tokenize.COMMENT:
+                found.append((token.start[0], token.string.strip()))
+    except (tokenize.TokenError, IndentationError):
+        pass
+    return found
+
+
+def _python_comment_lines(lines: list[str]) -> list[tuple[int, str]]:
+    source = "".join(lines)
+    comments = _python_docstring_lines(source) + _python_hash_comment_lines(source)
+    return sorted(comments, key=lambda item: item[0])
+
+
+def _is_scenario_tag(content: str) -> bool:
+    return SCENARIO_TAG_PATTERN.match(content) is not None
+
+
 def _comment_lines(suffix: str, lines: list[str]) -> list[tuple[int, str]]:
     """Return `(line_number, text)` for every comment line, by file type."""
     if suffix == ".rs":
@@ -324,12 +390,8 @@ def _comment_lines(suffix: str, lines: list[str]) -> list[tuple[int, str]]:
             if (stripped := line.strip()).startswith(("//", "/*", "*/"))
         ]
     if suffix == ".py":
-        return [
-            (i, stripped)
-            for i, line in enumerate(lines, 1)
-            if (stripped := line.strip()).startswith(("#", '"""', "'''"))
-        ]
-    if suffix == ".js":
+        return _python_comment_lines(lines)
+    if suffix in JS_EXTENSIONS:
         return _js_comment_lines(lines)
     if suffix == ".css":
         return _block_comment_lines(lines)
@@ -359,10 +421,21 @@ def find_comments_in_file(file_path: Path) -> list[CommentMatch]:
 
 def print_results(mode: str, files: list[Path], all_matches: list[tuple[Path, list[CommentMatch]]]) -> None:
     """Print formatted results."""
-    total_comments = sum(len(m) for _, m in all_matches)
-    print(f"# {mode}")
-    print(f"# Files: {len(files)}, Comments: {total_comments}\n")
+    printed = []
+    skipped_scenarios = 0
     for file_path, matches in all_matches:
+        kept = []
+        for match in matches:
+            if _is_scenario_tag(match.content):
+                skipped_scenarios += 1
+            else:
+                kept.append(match)
+        printed.append((file_path, kept))
+    total_comments = sum(len(m) for _, m in printed)
+    print(f"# {mode}")
+    print(f"# Files: {len(files)}, Comments: {total_comments}")
+    print(f"# Skipped SCENARIO: {skipped_scenarios}\n")
+    for file_path, matches in printed:
         for match in matches:
             print(match.format_rich())
 
@@ -374,7 +447,7 @@ def main():
     parser.add_argument("--files", "-f", nargs="*", help="Specific files to check")
     parser.add_argument("--pattern", "-p", help="Glob pattern to match files")
     parser.add_argument("--uncommitted", "-u", action="store_true", help="Check uncommitted files")
-    parser.add_argument("--all", "-a", action="store_true", help="Check all Rust, Python, JavaScript, HTML and CSS files")
+    parser.add_argument("--all", "-a", action="store_true", help="Check all Rust, Python, JavaScript/TypeScript, HTML and CSS files")
     parser.add_argument("--branch", "-b", nargs="?", const="main", metavar="BASE", help="Check files changed in branch vs BASE (default: main)")
     parser.add_argument("--mode", "-m", default="default", help="Output mode (for testing)")
     args = parser.parse_args()
