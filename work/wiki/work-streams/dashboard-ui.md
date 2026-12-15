@@ -7,6 +7,7 @@ Goal: a dashboard that shows the player what the engine did, in the glossary's w
 - Open map: [Fixes from the UI review of 2026-12-14](../../wayfinder-maps/ui-review-fixes/map.md) (build-included; charted 2026-12-14). Its asset `assets/review-2026-12-14/report.md` is the review report, with the shots it cites.
 - Open map: [Dashboard design](../../wayfinder-maps/dashboard-design/map.md) (charted 2026-11-01). It owns the look, the visual sidebar, the phone notes and the app-wide confirm boxes.
 - Open map: [Rewrite a Message](../../wayfinder-maps/rewrite/map.md). All four tickets are resolved. It waits on the owner's use of the panel.
+- Open map: [The story log reaches the whole story](../../wayfinder-maps/story-log/map.md) (charted 2026-12-15). It owns which Messages the story log shows, how the player reaches older ones, and when the log follows new content. It took over pending issues [19](../../issues/pending/19-story-scroll-back.md) and [23](../../issues/pending/23-story-log-earlier-messages-investigation-plan.md), and the story log parts of the UI review ticket on following new content.
 - Pending issues taken over by the UI review fixes map on 2026-12-14: [16](../../issues/pending/16-bug-world-posture-and-detail-saves-can-overwrite-each-other.md) and [51](../../issues/pending/51-chore-the-posture-tests-do-not-check-the-request-the-browser-sends.md).
 
 ## Key context
