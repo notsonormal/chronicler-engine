@@ -24,4 +24,4 @@ Source: `/retro` 2026-12-14 of the `turn-flow` batch build (`df86d919`), tickets
 
 ## Comments
 
-- 2026-12-15: the owner chose a fix; [The browser checks each asset for changes, so `index.html` needs no version numbers](../../../issues/ready/92-feature-assets-revalidate-instead-of-version-numbers.md) builds it.
+- 2026-12-15: the owner chose a fix; [The browser checks each asset for changes, so `index.html` needs no version numbers](../../../issues/in-progress/92-feature-assets-revalidate-instead-of-version-numbers.md) builds it.

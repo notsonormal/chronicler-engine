@@ -224,7 +224,7 @@ Build tickets, each with its source tickets (the owner chose a fix on 2026-12-15
   - [127 — The gate-model hash changes when only a comment changes](./issues/127-gate-hash-changes-on-a-comment.md)
 - [191 — Build: a browser check prints its name before it runs](./issues/191-build-browser-check-names-before-it-runs.md)
   - [174 — A timed-out browser batch names the batch, not the check that hung](./issues/174-a-timed-out-browser-batch-names-no-check.md)
-- [Issue 92 — The browser checks each asset for changes, so `index.html` needs no version numbers](../../issues/ready/92-feature-assets-revalidate-instead-of-version-numbers.md) (one-off issue)
+- [Issue 92 — The browser checks each asset for changes, so `index.html` needs no version numbers](../../issues/in-progress/92-feature-assets-revalidate-instead-of-version-numbers.md) (one-off issue)
   - [179 — Missing `?v=` cache-bust bumps in `assets/index.html` rely on review](./issues/179-asset-cache-bust-versions-unchecked.md)
 
 Other open tickets:
