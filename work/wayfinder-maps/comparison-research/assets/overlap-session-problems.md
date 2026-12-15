@@ -218,7 +218,7 @@ Search: `(root cause|\bprevent\b|\bguardrail\b|add a (check|lint)|\bregression\b
 
 1. **A rule is written after a mistake and does not hold.** Known: the audit measured the classes and found that a "vigilance rule" seldom works, and that "82 and 84" failed where they were tried ([audit.md](../../retro-issue-bucket/audit.md)). Known: it also found "Many proposals were "accepted, unlanded" twice (12, 13, 25, 27, 28)".
 2. **The queue of lessons grows faster than it drains.** Known: "The bucket grows faster than it drains (85 filed, about 20 dispositioned in three weeks)" ([audit.md](../../retro-issue-bucket/audit.md)). Known: 66 tickets were open at that audit. Known: the map now holds 32 landed decisions and 33 Won't do lines.
-3. **The owner asks for the check rather than the sentence.** Known: `2026-10-03T02-01-24-546Z`, "Can you also add a check to remove path:line references from the docs. They always go out of date so there are a bit annoying". Known: the tickets that follow this shape are the ones the audit calls mechanical, for example [111](../../retro-issue-bucket/issues/111-context-avoid-terms-have-no-check.md), [116](../../retro-issue-bucket/issues/116-highest-number-line-has-no-check.md) and [127](../../retro-issue-bucket/issues/127-gate-hash-changes-on-a-comment.md). Inferred: the shape that works is already known and is applied per case.
+3. **The owner asks for the check rather than the sentence.** Known: `2026-10-03T02-01-24-546Z`, "Can you also add a check to remove path:line references from the docs. They always go out of date so there are a bit annoying". Known: the tickets that follow this shape are the ones the audit calls mechanical, for example [111](../../retro-issue-bucket/issues/111-context-avoid-terms-have-no-check.md), [116](../../retro-issue-bucket/issues/116-highest-number-line-has-no-check.md) and ticket 127. Inferred: the shape that works is already known and is applied per case.
 
 ## Group 21 — Agent conduct rules
 
@@ -256,7 +256,7 @@ Ids W-60, W-61, W-62, W-63, V-84.
 
 Search: `(packag\w*|\brelease\b|clean install|generated doc\w*|regenerat\w*|\bversion\b)` gives 51 turns in 43 sessions.
 
-1. **A generated doc can be stale, and the gate repairs it instead of failing.** Known: [ticket 94](../../retro-issue-bucket/issues/94-gate-regenerates-the-two-generated-docs.md) is open: the full gate regenerates `guardrails.md` and `http_routes.md` rather than failing. Known: [ticket 127](../../retro-issue-bucket/issues/127-gate-hash-changes-on-a-comment.md) is open on the gate hash changing on a comment.
+1. **A generated doc can be stale, and the gate repairs it instead of failing.** Known: [ticket 94](../../retro-issue-bucket/issues/94-gate-regenerates-the-two-generated-docs.md) is open: the full gate regenerates `guardrails.md` and `http_routes.md` rather than failing. Known: ticket 127 is open on the gate hash changing on a comment.
 2. **A cost table is copied by hand and is wrong.** Known: every warm-cost value in `AGENTS.md` is 1.5 to 3 times too low, and the banner says the values are journal medians ([tooling and environment §6](../../weekly-retro-2026-11-04/assets/findings/tooling-env.md)). Known: the same file recommends generating the column from the journal.
 3. **There is no clean-install check.** Known: the research ticket recommends "one report-only clean-install step" and records that none exists (`work/wayfinder-maps/comparison-research/issues/04-willison-process-ideas.md`). Known.
 
