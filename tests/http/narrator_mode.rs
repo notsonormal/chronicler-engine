@@ -39,7 +39,7 @@ fn if_prompt_marker() -> &'static str {
 
 // [docs/specs/narrator_mode.md] SCENARIO: 23.1
 #[tokio::test]
-async fn test_if_world_game_inherits_posture_and_bundle_http() {
+async fn test_if_world_game_inherits_mode_perspective_tense_and_bundle_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new().turn("You look around."));
     storage
         .seed_world(&if_world(), &TestMap::single_room("start"))

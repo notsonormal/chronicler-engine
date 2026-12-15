@@ -34,7 +34,7 @@ pub struct Narrated {
 
 pub struct NarrationValues<'a> {
     pub world: &'a WorldCard,
-    /// Resolved posture: the Game's own, else the World's.
+    /// Resolved Perspective and Tense: the Game's own, else the World's.
     pub narrative_perspective: NarrativePerspective,
     pub narrative_tense: NarrativeTense,
     pub room: &'a Room,

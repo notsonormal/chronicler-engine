@@ -367,7 +367,6 @@ fn presets_html(presets: &StubPresets) -> String {
 
 struct StubWorlds {
     worlds: Vec<WorldCard>,
-    posture_failing: bool,
 }
 
 impl StubWorlds {
@@ -387,7 +386,6 @@ impl StubWorlds {
                     ..Default::default()
                 },
             ],
-            posture_failing: false,
         }
     }
 }
@@ -846,7 +844,6 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/prompt-presets/:id/duplicate", post(duplicate_preset))
         .route("/worlds", post(save_world))
         .route("/worlds/:key", post(save_world))
-        .route("/worlds/:key/posture", post(save_world_posture))
         .route("/settings/text-check", post(save_text_check))
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
@@ -1961,19 +1958,6 @@ async fn save_world(
                 ..Default::default()
             }),
         }
-    }
-    state.bump();
-    (StatusCode::OK, "").into_response()
-}
-
-async fn save_world_posture(State(state): State<Arc<StubState>>) -> Response<Body> {
-    if state
-        .worlds
-        .lock()
-        .expect("stub worlds lock poisoned")
-        .posture_failing
-    {
-        return invalid_answer("Unknown narrator mode");
     }
     state.bump();
     (StatusCode::OK, "").into_response()

@@ -200,7 +200,6 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/games/:id/settings", "Game settings", "were not saved"),
     RouteWords::new("/worlds", "World", "was not created"),
     RouteWords::new("/worlds/:key", "World", "was not saved"),
-    RouteWords::new("/worlds/:key/posture", "posture", "was not saved"),
     RouteWords::new("/worlds/:key/delete", "World", "was not deleted"),
     RouteWords::new("/connections/add", "Connection", "was not saved"),
     RouteWords::new("/connections/:id/edit", "Connection", "was not saved"),

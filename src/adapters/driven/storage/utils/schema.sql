@@ -8,7 +8,7 @@ CREATE TABLE games (
     persona_key TEXT NOT NULL DEFAULT '',
     persona_name TEXT NOT NULL DEFAULT '',
     narrator_mode TEXT NOT NULL DEFAULT 'novel',
-    -- The narration path reads posture from the Game, so these copies of the World posture are live data.
+    -- The narration path reads Perspective and Tense from the Game, so these copies from the World are live data.
     narrative_perspective TEXT NOT NULL DEFAULT 'third',
     narrative_tense TEXT NOT NULL DEFAULT 'past',
     active_system_prompt_preset_id TEXT NOT NULL DEFAULT 'system_default',

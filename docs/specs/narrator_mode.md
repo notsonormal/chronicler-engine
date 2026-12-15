@@ -7,9 +7,9 @@ Endpoints:
 
 ## Scenarios
 
-### World-to-game posture inheritance
+### World-to-game Narrator Mode, Perspective and Tense inheritance
 
-#### Scenario 23.1: Creating a game in an Interactive Fiction world inherits the IF posture and prompt bundle
+#### Scenario 23.1: Creating a game in an Interactive Fiction world inherits its Narrator Mode, Perspective, Tense and prompt bundle
 
 ```gherkin
 Given a seeded world in Interactive Fiction mode with perspective "second" and tense "present"
