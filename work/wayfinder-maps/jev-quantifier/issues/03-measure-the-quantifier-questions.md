@@ -1,7 +1,7 @@
 # Measure the Quantifier questions on both case sets
 
 Type: research (AFK)
-Status: open
+Status: claimed
 Blocked by: 02
 
 ## Question
