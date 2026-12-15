@@ -20,11 +20,11 @@ When you respond to feedback or an analysis, judge it on its merits. Open with y
 
 `CODING_STANDARDS.md` holds the rules for code, comments, reviews, tests and docs that no check enforces. Read it before you write or review code. The gate enforces the rest, and its messages say how to fix a failure.
 
-Do not commit or merge into main without explicit approval. You can commit and push branches, especially ones sitting in worktrees. Avoid destructive git commands.
+Do not commit or merge into main without explicit approval. A commit on main that touches only `work/` and stages each path by name needs no approval. You can commit and push branches, especially ones sitting in worktrees. Avoid destructive git commands.
 
 ## Development loop
 
-`tmp/` is the git-ignored folder for scratch files. A clone of another project for research goes in `/tmp/research/<name>/`. Linked worktrees go in `/workspace/worktrees/chronicler-engine/<name>/`.
+`tmp/` is the git-ignored folder for scratch files. A clone of another project for research goes in `/tmp/research/<name>/`. Linked worktrees go in `<main checkout>/../worktrees/chronicler-engine/<name>/`, the folder that the main checkout's `worktrees` link points at.
 
 Every build, lint and test action goes through `python build.py` (`--help` lists the steps). Allow up to 1200 s for a build. In `pi`, run it in the foreground with the bash tool timeout set to 1200. In Antigravity, let `run_command` continue in the background and wait for completion. Other agents build at the same time. So send the output to a file of your own, and read the log named on its first `Full build log:` line:
 
@@ -65,5 +65,5 @@ When you delegate, keep the scope strict, ask for proof of work instead of a sum
 
 ## Prototypes and temporary servers
 
-Serve prototypes and temporary HTML previews on ports `19440–19449` (forwarded to the host machine).
+Serve prototypes and temporary HTML previews on the prototype ports that your global `AGENTS.md` names. It also says how the person opens them.
 

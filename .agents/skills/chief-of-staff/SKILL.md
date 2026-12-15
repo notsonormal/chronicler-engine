@@ -20,7 +20,7 @@ When a task plainly recurs, offer the user a recurring job for it, harness-permi
 
 Some procedures you delegate live in other skills, installed beside this one. To run one, read its `SKILL.md` at the path below, relative to this skill's directory, and follow it.
 
-- **Retro** (`../retro/SKILL.md`): run a retro on about one in five of your subagents' sessions, including those an `implement-batch` run dispatches. Pick first the ones where something went wrong. In place of retro's last step, decide yourself which candidates are worth pursuing, then pursue them.
+- **Retro** (`../retro/SKILL.md`): run a retro on about one in five of your subagents' sessions, including those an `implement-batch` run dispatches. Pick first the ones where something went wrong. In place of retro's last step, file the candidates in the retro bucket, sorted as step 6 of `../simple-after-plan/SKILL.md` says.
 - **After a build** (`../simple-after-plan/SKILL.md`): when a delegated build of an issue or ticket finishes, run that skill. Do so before reporting the work done or asking to commit.
 - **Large chunks of work**: chart a map with `../wayfinder/SKILL.md`, and implement its build tickets with `../implement-batch/SKILL.md` as they become ready.
 
