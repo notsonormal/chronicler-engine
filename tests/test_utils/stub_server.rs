@@ -826,6 +826,7 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/action", post(action_send))
         .route("/connections/add", post(save_connection))
         .route("/connections/:id/edit", post(save_connection))
+        .route("/connections/set-narrator", post(set_narrator))
         .route("/connections/set-quantifier", post(set_quantifier))
         .route("/connections/test", post(test_connection_form))
         .route("/connections/:id/test", post(test_saved_connection))
@@ -1347,9 +1348,30 @@ async fn settings_fragment(State(state): State<Arc<StubState>>) -> Html<String> 
     Html(settings_html(&settings, &roles))
 }
 
+async fn set_narrator(
+    State(state): State<Arc<StubState>>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response<Body> {
+    save_role(state, form, |settings, id| {
+        settings.narration_connection_id = id;
+    })
+    .await
+}
+
 async fn set_quantifier(
     State(state): State<Arc<StubState>>,
     Form(form): Form<HashMap<String, String>>,
+) -> Response<Body> {
+    save_role(state, form, |settings, id| {
+        settings.quantifier_connection_id = id;
+    })
+    .await
+}
+
+async fn save_role(
+    state: Arc<StubState>,
+    form: HashMap<String, String>,
+    assign: impl FnOnce(&mut AppSettings, String),
 ) -> Response<Body> {
     if state
         .role_saves_failing
@@ -1361,11 +1383,8 @@ async fn set_quantifier(
         .role_saves_keep_stored_value
         .load(std::sync::atomic::Ordering::SeqCst);
     if let (Some(id), false) = (form.get("connection_id"), keeps) {
-        state
-            .settings
-            .lock()
-            .expect("stub settings lock poisoned")
-            .quantifier_connection_id = id.clone();
+        let mut settings = state.settings.lock().expect("stub settings lock poisoned");
+        assign(&mut settings, id.clone());
     }
     state.bump();
     if state

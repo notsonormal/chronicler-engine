@@ -1,7 +1,7 @@
 # Show that a Role change saved, and explain an in-use Connection's Delete before the click
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -25,3 +25,12 @@ Done when:
 - The Delete of an in-use Connection is disabled, with a title that names its Roles.
 - The refusal still works through a direct request.
 - The specs and tests match.
+
+## Answer
+
+Built on 2026-12-15 in branch `ui-review-fixes/05-settings-feedback`:
+
+- **Role Saved sign:** each Role select now carries `data-saved-flag` for its row's `role-saved-<role>` flag, reusing the Text Check `saved-flag` mechanism (`assets/dashboard-saves.js`). It shows "Saved" after the server accepts the change and clears when the next change starts.
+- **Delete disabled before the click:** the Settings panel disables Delete on a Connection that a Role uses, with a `title` carrying the same refusal sentence as the server, using the Role names shown on the screen. The server refusal stays as the guard. The disabled state comes from the domain's delete-refusal check, and both the title and the server refusal take their sentence from `SettingsTemplate::connection_delete_refusal_text`, so the button and the direct request cannot disagree.
+- **Last Connection choice:** yes, the last Connection gets the same treatment. Its Delete is disabled with the title "Cannot delete the last connection", matching the server refusal, which stays as the guard. The last-Connection check has the same precedence as the deletion itself.
+- **Specs & tests:** added Scenario 20.80 in `docs/specs/settings.md`, extended Scenario 40.6 in `docs/specs/browser_settings.md` to cover both the Text Check and Role controls, and added Scenarios 40.8 and 40.10 in `docs/specs/browser_settings.md`, with HTTP and browser tests written first. `python build.py --no-browser`, the Settings browser batch and the full `python build.py` gate passed.

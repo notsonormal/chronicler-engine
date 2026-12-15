@@ -252,13 +252,7 @@ async fn check_a_saved_text_check_change_shows_the_saved_line(
         .unwrap();
     wait_until_visible(&page, "#check_mode", Duration::from_secs(5)).await;
 
-    let shown_before: String = page
-        .evaluate::<(), String>(
-            "() => getComputedStyle(document.getElementById('text-check-status'), '::before').content",
-            None,
-        )
-        .await
-        .unwrap();
+    let shown_before = saved_flag_content(&page, "text-check-status").await;
     assert_eq!(
         shown_before, "none",
         "the status line must show no text before a save"
@@ -267,12 +261,10 @@ async fn check_a_saved_text_check_change_shows_the_saved_line(
     select_option_and_await_saved(&page, "#check_mode", "spell", "text-check-status").await;
 }
 
-async fn text_check_saved_content(page: &playwright_rs::Page) -> String {
-    eval_string(
-        page,
-        "() => getComputedStyle(document.getElementById('text-check-status'), '::before').content",
-    )
-    .await
+async fn saved_flag_content(page: &playwright_rs::Page, flag_id: &str) -> String {
+    let script =
+        format!("() => getComputedStyle(document.getElementById('{flag_id}'), '::before').content");
+    eval_string(page, &script).await
 }
 
 // [docs/specs/browser_settings.md] SCENARIO: 40.6
@@ -281,46 +273,63 @@ async fn check_the_saved_line_clears_when_the_next_save_starts(
     _stub: StubServer,
 ) {
     open_settings(&page).await;
-    page.locator("#subtab-text-check")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    wait_until_visible(&page, "#check_mode", Duration::from_secs(5)).await;
 
-    select_option_and_await_saved(&page, "#check_mode", "spell", "text-check-status").await;
-    assert_eq!(text_check_saved_content(&page).await, "\"Saved\"");
+    let passes = [
+        (
+            "#subtab-text-check",
+            "#check_mode",
+            "spell",
+            "grammar",
+            "/settings/text-check",
+            "text-check-status",
+        ),
+        (
+            "#subtab-connections",
+            "#role-select-quantifier",
+            "openrouter-euryale",
+            "openrouter-gpt-4o-mini",
+            "/connections/set-quantifier",
+            "role-saved-quantifier",
+        ),
+    ];
+    for (subtab, selector, first_value, next_value, route, flag_id) in passes {
+        page.locator(subtab).await.click(None).await.unwrap();
+        wait_until_visible(&page, selector, Duration::from_secs(5)).await;
 
-    hold_requests_ending_with(&page, "/settings/text-check").await;
-    page.locator("#check_mode")
-        .await
-        .select_option("grammar", None)
-        .await
-        .unwrap();
-    let held = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
-    )
-    .await;
-    assert!(held, "the next save is held in flight");
-    assert_eq!(
-        text_check_saved_content(&page).await,
-        "none",
-        "the Saved indicator clears as soon as the next save starts"
-    );
+        select_option_and_await_saved(&page, selector, first_value, flag_id).await;
+        assert_eq!(saved_flag_content(&page, flag_id).await, "\"Saved\"");
 
-    release_held_requests_and_wait_for_answers(&page).await;
-    let resaved = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { text_check_saved_content(&page).await == "\"Saved\"" },
-    )
-    .await;
-    assert!(
-        resaved,
-        "the Saved indicator returns once the screen shows the next save"
-    );
+        hold_requests_ending_with(&page, route).await;
+        page.locator(selector)
+            .await
+            .select_option(next_value, None)
+            .await
+            .unwrap();
+        let held = wait_for_condition_async(
+            Duration::from_secs(5),
+            Duration::from_millis(25),
+            || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
+        )
+        .await;
+        assert!(held, "the next save on {selector} is held in flight");
+        assert_eq!(
+            saved_flag_content(&page, flag_id).await,
+            "none",
+            "the Saved line of {flag_id} clears as soon as the next save starts"
+        );
+
+        release_held_requests_and_wait_for_answers(&page).await;
+        let resaved = wait_for_condition_async(
+            Duration::from_secs(5),
+            Duration::from_millis(25),
+            || async { saved_flag_content(&page, flag_id).await == "\"Saved\"" },
+        )
+        .await;
+        assert!(
+            resaved,
+            "the Saved line of {flag_id} returns once the screen shows the next save"
+        );
+    }
 }
 
 // [docs/specs/browser_settings.md] SCENARIO: 40.7
@@ -390,6 +399,124 @@ async fn check_degraded_settings_role_row_shows_time_backend_model_without_story
     );
 }
 
+// [docs/specs/browser_settings.md] SCENARIO: 40.8
+async fn check_a_saved_role_change_shows_the_saved_sign_on_its_row(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    open_settings(&page).await;
+    assert_eq!(
+        saved_flag_content(&page, "role-saved-narrator").await,
+        "none",
+        "the Narrator row must show no Saved sign before a save"
+    );
+    assert_eq!(
+        saved_flag_content(&page, "role-saved-quantifier").await,
+        "none",
+        "the Quantifier row must show no Saved sign before a save"
+    );
+
+    select_option_and_await_saved(
+        &page,
+        "#role-select-quantifier",
+        "openrouter-euryale",
+        "role-saved-quantifier",
+    )
+    .await;
+    assert_eq!(
+        saved_flag_content(&page, "role-saved-quantifier").await,
+        "\"Saved\""
+    );
+    assert_eq!(
+        saved_flag_content(&page, "role-saved-narrator").await,
+        "none",
+        "only the changed Role's row shows the Saved sign"
+    );
+
+    select_option_and_await_saved(
+        &page,
+        "#role-select-narrator",
+        "openrouter-euryale",
+        "role-saved-narrator",
+    )
+    .await;
+    assert_eq!(
+        saved_flag_content(&page, "role-saved-narrator").await,
+        "\"Saved\""
+    );
+}
+
+async fn delete_control_state(
+    page: &playwright_rs::Page,
+    connection_id: &str,
+) -> (bool, bool, String) {
+    let script = format!(
+        r#"() => {{
+            const row = document.getElementById('connection-{connection_id}');
+            const button = row ? row.querySelector('.connection-actions .btn-danger') : null;
+            return [
+                !!button && button.disabled,
+                !!button && button.hasAttribute('title'),
+                button ? (button.getAttribute('title') || '') : '',
+            ];
+        }}"#
+    );
+    page.evaluate::<(), (bool, bool, String)>(&script, None)
+        .await
+        .unwrap()
+}
+
+// [docs/specs/browser_settings.md] SCENARIO: 40.10
+async fn check_moving_a_role_updates_the_delete_controls_of_the_connections_it_leaves_and_joins(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    const A: &str = "openrouter-gpt-4o-mini";
+    const B: &str = "openrouter-euryale";
+    open_settings(&page).await;
+
+    let (a_disabled, _, _) = delete_control_state(&page, A).await;
+    let (b_disabled, b_has_title, _) = delete_control_state(&page, B).await;
+    assert!(
+        a_disabled,
+        "Connection A's Delete must be disabled while both Roles use it"
+    );
+    assert!(
+        !b_disabled && !b_has_title,
+        "unused Connection B's Delete must be enabled with no title attribute"
+    );
+
+    select_option_and_await_saved(&page, "#role-select-quantifier", B, "role-saved-quantifier")
+        .await;
+    let moved_quantifier =
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            let (b_disabled, _, b_title) = delete_control_state(&page, B).await;
+            let (a_disabled, _, a_title) = delete_control_state(&page, A).await;
+            b_disabled
+                && b_title.contains("Quantifier")
+                && a_disabled
+                && a_title.contains("Narrator")
+                && !a_title.contains("Quantifier")
+        })
+        .await;
+    assert!(
+        moved_quantifier,
+        "after Quantifier moves to B, B's Delete is disabled naming Quantifier and A's title names Narrator only"
+    );
+
+    select_option_and_await_saved(&page, "#role-select-narrator", B, "role-saved-narrator").await;
+    let moved_narrator =
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            let (a_disabled, a_has_title, _) = delete_control_state(&page, A).await;
+            !a_disabled && !a_has_title
+        })
+        .await;
+    assert!(
+        moved_narrator,
+        "after Narrator moves to B, A's Delete is enabled and has no title attribute"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -431,6 +558,18 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_degraded_settings_role_row_shows_time_backend_model_without_story_words_or_clear_button,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_saved_role_change_shows_the_saved_sign_on_its_row,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_moving_a_role_updates_the_delete_controls_of_the_connections_it_leaves_and_joins,
         )
         .await;
 }
