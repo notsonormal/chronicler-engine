@@ -101,7 +101,48 @@ async fn test_on_demand_options_render_in_dock_http() {
     assert!(dock.contains("Search the desk"), "{dock}");
     assert!(dock.contains("Question the guard"), "{dock}");
     assert!(dock.contains("Leave the hall"), "{dock}");
+    assert!(
+        dock.contains("<span>Options — pick one, or type your own</span>"),
+        "the label starts with a capital: {dock}"
+    );
     assert_eq!(current_options(&state).len(), 3);
+}
+
+// [docs/specs/options.md] SCENARIO: 24.34
+#[tokio::test]
+async fn test_the_dock_shows_an_option_like_story_text_and_keeps_its_raw_text_http() {
+    let (app, state, _storage) = app_with_script(ScriptedModel::new());
+    let raw = "Ask *Mrs. R.* about the <b>ledger</b> [here](https://example.com/a) ![map](map.png)";
+    seed_offered_set(&state, &[raw]);
+
+    let dock = fetch_part(&app, "options-dock").await;
+
+    let button = dock
+        .split(r#"<button type="button" class="option-btn""#)
+        .nth(1)
+        .and_then(|rest| rest.split("</button>").next())
+        .unwrap_or_else(|| panic!("the dock holds an option button: {dock}"));
+    let (open_tag, button) = button
+        .split_once('>')
+        .unwrap_or_else(|| panic!("the button has an opening tag: {button}"));
+    assert!(
+        button.contains("<em>Mrs. R.</em>") && !button.contains('*'),
+        "the Markdown renders as italics, with no asterisks: {button}"
+    );
+    assert!(
+        button.contains("&lt;b&gt;ledger&lt;/b&gt;"),
+        "a tag in the text shows as text: {button}"
+    );
+    for tag in ["<p>", "<a ", "<img", "<b>"] {
+        assert!(
+            !button.contains(tag),
+            "a button holds no {tag} of the Option's text: {button}"
+        );
+    }
+    assert!(
+        open_tag.contains(r#"data-raw-text="Ask *Mrs. R.* about the &#60;b&#62;ledger&#60;/b&#62; [here](https://example.com/a) ![map](map.png)""#),
+        "the button keeps the raw text of the Option, escaped as an attribute: {open_tag}"
+    );
 }
 
 // [docs/specs/options.md] SCENARIO: 24.25

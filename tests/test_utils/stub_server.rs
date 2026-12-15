@@ -410,7 +410,7 @@ fn world_form_html(world: Option<&WorldCard>) -> String {
 }
 
 const CANNED_OPTIONS: [&str; 3] = [
-    "Ask the bartender about the Test Realm",
+    "Ask the bartender about *Mrs. R.* of the Test Realm",
     "Examine the merchant's pack",
     "Step outside into the night air",
 ];
@@ -485,6 +485,7 @@ struct StubState {
     status: std::sync::Mutex<StubStatus>,
     retrigger_requests: std::sync::atomic::AtomicUsize,
     action_requests: std::sync::atomic::AtomicUsize,
+    last_command: std::sync::Mutex<String>,
     two_swipes: std::sync::atomic::AtomicBool,
     switched: std::sync::atomic::AtomicBool,
     switch_fails: std::sync::atomic::AtomicBool,
@@ -611,6 +612,7 @@ impl StubServer {
             status: std::sync::Mutex::new(StubStatus::default()),
             retrigger_requests: std::sync::atomic::AtomicUsize::new(0),
             action_requests: std::sync::atomic::AtomicUsize::new(0),
+            last_command: std::sync::Mutex::new(String::new()),
             two_swipes: std::sync::atomic::AtomicBool::new(false),
             switched: std::sync::atomic::AtomicBool::new(false),
             switch_fails: std::sync::atomic::AtomicBool::new(false),
@@ -1622,6 +1624,10 @@ async fn action_check(
         .action_requests
         .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let command = form.get("command").map(String::as_str).unwrap_or_default();
+    *state
+        .last_command
+        .lock()
+        .expect("stub last command lock poisoned") = command.to_string();
     if command.contains(TEXT_CHECK_TRIGGER) {
         return (
             StatusCode::OK,

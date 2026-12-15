@@ -145,7 +145,7 @@ Then the response status is 400
 And the Game is idle
 
 When the client POST /autoplay with cycles=100
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/100 Generating narration…" while the first Job is at its narrator call
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/100 Writing an Impersonate Input…" while the first Job is at its narrator call
 
 Given a Game whose Job is held at its narrator call
 When the client POST /autoplay with cycles=0
@@ -158,7 +158,7 @@ And that Job goes on
 ```gherkin
 Given a Game with no Job
 When the client POST /autoplay with no cycles field
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/10 Generating narration…" while the first Job is at its narrator call
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/10 Writing an Impersonate Input…" while the first Job is at its narrator call
 ```
 
 #### Scenario 41.11: While a run holds the Game, every story write is refused, also between two Jobs
@@ -205,12 +205,12 @@ And the Game's Display name, Perspective and Tense are the new ones
 
 ```gherkin
 Given a run with cycles=2 on a Game
-When a Job of the first cycle is at its narrator call
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/2 Generating narration…"
+When the Impersonate Job of the first cycle is at its narrator call
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/2 Writing an Impersonate Input…"
 When the Continue Job of the first cycle is at its narrator call
 Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/2 Generating narration…"
 When the Impersonate Job of the second cycle is at its narrator call
-Then the status display answers the status "autoplay" with the label "Autoplay: cycle 2/2 Generating narration…"
+Then the status display answers the status "autoplay" with the label "Autoplay: cycle 2/2 Writing an Impersonate Input…"
 
 Given a run between its first Job and its second Job
 When the client requests GET /screen?parts=status-display, GET /debug/is_busy and GET /debug/state

@@ -160,7 +160,7 @@ The background work of one accepted request, such as an Action or a Retry. A pla
 _Avoid_: Turn
 
 **Step**:
-One named part of a Job that the player sees while the Job runs. The Steps are writing the story memory, narrating, writing a Draft, quantifying, generating an event, making Options, and writing ahead.
+One named part of a Job that the player sees while the Job runs. The Steps are writing the story memory, narrating, writing an Impersonate Input, writing a Draft, quantifying, generating an event, making Options, and writing ahead.
 _Avoid_: Phase, stage, hook
 
 **Pending row**:

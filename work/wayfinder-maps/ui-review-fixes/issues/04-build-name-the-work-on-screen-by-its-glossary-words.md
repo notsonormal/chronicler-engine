@@ -1,7 +1,7 @@
 # Name the /impersonate status and the Story memory Role by their glossary words
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -24,3 +24,12 @@ Done when:
 - The LLM Messages tab shows "Story memory" for that Role. The other Role names stay as the glossary names them.
 - The specs and tests match.
 - `CONTEXT.md` has the new Step, if one was added.
+
+## Answer
+
+Yes. The glossary has no Step for an Impersonate Input, so the build added one to **Step** in `CONTEXT.md`: "writing an Impersonate Input". It renames no term.
+
+- `Kind::Impersonate` now maps to a new `Step::WritingImpersonateInput`, and `step_label` shows "Writing an Impersonate Input…". Autoplay builds its label from the same function, so a run's Impersonate Job reads "Autoplay: cycle N/M Writing an Impersonate Input…". A Continue Job still reads "Generating narration…".
+- The LLM Messages header, the Open control's `aria-label` and the record dialog title show the Role by its glossary name (`role_label`, through `role_name_shown`), so the stored "memory" shows "Story memory". The stored `agent_name` and the provider session header do not change. The CSS uppercase on the header stays; casing is a look choice for the Dashboard design map.
+- Specs and tests: Scenarios 39.1 and 39.4 of `docs/specs/dashboard.md`, 41.9, 41.10 and 41.13 of `docs/specs/autoplay.md`, 42.1 of `docs/specs/browser_autoplay.md`, and 33.3 and 33.4 of `docs/specs/llm_messages.md`.
+- Left open: the record dialog of a Story memory attempt reads "Story memory (Story memory)", Role plus call kind. The shape is older than this ticket.

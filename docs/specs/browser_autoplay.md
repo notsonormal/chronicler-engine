@@ -21,7 +21,7 @@ Given the dashboard shows a fresh Game and the status display shows "Ready"
 Then #autoplay-cycles holds 10
 When the client presses #autoplay-btn
 Then the engine starts a run with a budget of 10
-And #status-display shows "Autoplay: cycle 1/10 Generating narration…" at once, while the first Job waits for the model
+And #status-display shows "Autoplay: cycle 1/10 Writing an Impersonate Input…" at once, while the first Job waits for the model
 ```
 
 #### Scenario 42.2: The status display shows the progress of the run and the action area offers only Stop

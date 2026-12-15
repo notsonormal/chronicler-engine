@@ -56,6 +56,7 @@ fn status_element(state: &str, class: &str, label: &str) -> String {
 fn step_label(step: &Step) -> &'static str {
     match step {
         Step::Narrating => "Generating narration…",
+        Step::WritingImpersonateInput => "Writing an Impersonate Input…",
         Step::WritingStoryMemory | Step::WritingAhead => "Writing the story memory…",
         Step::Quantifying => "Quantifying…",
         Step::GeneratingEvent => "Generating event…",

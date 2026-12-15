@@ -116,7 +116,7 @@ async fn check_the_autoplay_control_starts_a_run_with_the_default_budget(
         Duration::from_secs(3),
         "the status display shows the run with its budget",
         || async {
-            status_display_text(&page).await == "Autoplay: cycle 1/10 Generating narration…"
+            status_display_text(&page).await == "Autoplay: cycle 1/10 Writing an Impersonate Input…"
         },
     )
     .await;

@@ -20,6 +20,15 @@ pub fn role_label(role: Role) -> &'static str {
     }
 }
 
+/// The glossary name of the Role that a stored `agent_name` names. A name that no Role
+/// holds is shown as stored.
+pub fn role_name_shown(agent_name: &str) -> String {
+    Role::from_agent_name(agent_name).map_or_else(
+        || agent_name.to_string(),
+        |role| role_label(role).to_string(),
+    )
+}
+
 pub fn role_failure_effect(role: Role) -> &'static str {
     match role {
         Role::Narrator => "no narration was written",
