@@ -1,7 +1,7 @@
 # Find why the Quantifier moves a Persona that stays
 
 Type: research (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
