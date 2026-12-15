@@ -1,7 +1,7 @@
 # Label a second set of Quantifier cases
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -17,3 +17,7 @@ Build and label a second Quantifier case set, so the Jev designs are not judged 
 ## Done when
 
 A frozen case set with labels sits in `scripts/eval/cases/`, and `../assets/` records how each label was decided and how many cases of each kind it holds.
+
+## Answer
+
+Resolved 2026-12-14. The set is `scripts/eval/cases/quantifier-jev-second`: 84 cases (55 clear, 29 ambiguous), 33 stays, 19 moves to a map Room, 32 moves off the map, 28 Novel third / 27 Novel second / 29 Interactive Fiction, from the ticket 11 packs and three new Author's Note packs that leave the estate. How each label was decided, the counts, the blind second reading (movement 20 of 20, Characters 17 of 20, the three differences made ambiguous) and the engine's own score on it are in [second-quantifier-case-set.md](../assets/second-quantifier-case-set.md). Only 3 cases return to a place seen earlier off the map; returns to an added Room belong to prompt-evals ticket 15. Spend: $0.1138 at list price for the three new Author's Note packs (OpenCode Go); the blind reader's cost is unknown.
