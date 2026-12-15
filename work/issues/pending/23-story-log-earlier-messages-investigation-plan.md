@@ -1,5 +1,7 @@
 # Plan: How the player reads earlier Messages of a long story
 
+**Taken over (2026-12-15):** by the map [The story log reaches the whole story](../../wayfinder-maps/story-log/map.md). Its tickets hold the open questions now.
+
 **Date:** 2026-10-20
 **Before the move:** Draft — investigation only, no code changes
 **Goal:** Decide how the dashboard lets the player read the Messages that are older than the story window of the story log. Record the decision with evidence.
