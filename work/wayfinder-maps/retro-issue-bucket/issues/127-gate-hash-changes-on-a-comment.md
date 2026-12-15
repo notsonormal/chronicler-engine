@@ -21,3 +21,7 @@ Source: `/retro` 2026-11-22 of [Build the scene entries](../../../_closed/long-t
 ## Options to decide
 
 - **A.** Hash the text with comments blanked, with a test in the script's Python tests.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [Build: `verify_coverage.py` hashes a function without its comments](190-build-coverage-hash-ignores-comments.md) builds it.

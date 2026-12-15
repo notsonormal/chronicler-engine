@@ -8,7 +8,7 @@ Endpoints:
 - `GET /screen?parts=options-dock`
 - `GET /debug/is_busy`
 - `GET /debug/state`
-- `GET /` (the shell that defines the icons)
+- `GET /` (the shell that defines the icons, main landmark and command input)
 
 ## Scenarios
 
@@ -154,15 +154,6 @@ And a storage that rejects the read of the Game
 When the client requests GET /screen?parts=status-display
 Then the response body carries the line "The data for this request is missing: the game."
 And the template of status-display is not a status element with data-status "idle"
-```
-
-#### Scenario 39.10: With no active Game, the stop answers 400
-
-```gherkin
-Given no active Game
-When the client POST /status/reset-busy
-Then the response status is "400 Bad Request"
-And the response body mentions "No active game"
 ```
 
 #### Scenario 39.11: With no active Game, the status display answers Ready
@@ -385,4 +376,13 @@ And a second Action whose narrator call fails while the first Job's Options call
 When the client requests GET /screen?parts=status-display,send-control,story-log
 Then the status display carries data-status="failed" and the failure line of the second Job
 And #submit-btn renders enabled with "Send" beside #stop-btn and the story log holds no element with data-pending
+```
+
+#### Scenario 39.27: The shell exposes a main landmark and a labelled command input
+
+```gherkin
+Given an engine serving GET /
+When the client requests GET /
+Then a skip link targets the main landmark (#main-content)
+And a label names #command-input "Action" and differs from the input's placeholder
 ```

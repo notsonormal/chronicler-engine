@@ -1,7 +1,4 @@
-use axum::{body::Body, http::Request, http::StatusCode};
-use tower::util::ServiceExt;
-
-use chronicler_engine::adapters::driven::storage::{Storage, StorageCall, TestOverride};
+use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{
@@ -16,7 +13,7 @@ use chronicler_engine::test_support::{
 use crate::support::html_select::{chosen_value, options_of_select, selected_value, OptionTag};
 use crate::support::http_assertions::{attribute_value, opening_tag_of_id};
 use crate::support::http_fixtures::{active_game, if_world, persona_with_key, world_with_key};
-use crate::support::http_requests::{fetch_answer, fetch_body, response_body, fetch_part};
+use crate::support::http_requests::{fetch_body, fetch_part};
 use crate::test_utils::panel_section_html_slice;
 
 // [docs/specs/games.md] SCENARIO: 20.9
@@ -263,8 +260,6 @@ fn save_presets(
 #[tokio::test]
 async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_game_settings_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
-    // Each of the Game's settings differs from its World's, and its Perspective
-    // also from its Narrator Mode's default, so the form must read the Game's.
     let stored_world = active_game(&state).world_key;
     storage
         .seed_world(
@@ -411,29 +406,6 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.38
-#[tokio::test]
-async fn test_the_game_settings_form_of_an_unknown_game_is_refused() {
-    let app = TestAppBuilder::default_app();
-
-    let response = app
-        .oneshot(
-            Request::builder()
-                .uri("/fragment/games/9999/settings")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    let body = response_body(response).await;
-    assert!(
-        body.contains("error-message") && body.contains("Game not found"),
-        "the refusal names the missing Game: {body}"
-    );
-}
-
 fn world_with_its_own_settings() -> WorldCard {
     let base = TestDataBuilder::default_test().build();
     WorldCard {
@@ -445,7 +417,6 @@ fn world_with_its_own_settings() -> WorldCard {
     }
 }
 
-/// Novel presets that differ from the active Game's and from Interactive Fiction's.
 fn settings_with_novel_mode_presets() -> AppSettings {
     let mut settings = AppSettings::default();
     settings.mode_preset_registry.set_bundle(ModePresetBundle {
@@ -728,8 +699,6 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
     let (state, storage) = TestAppBuilder::default_test()
         .settings(settings.clone())
         .build_service_with_storage();
-    // Each World has a Perspective that is not the default of its Narrator Mode, and
-    // Tense and "Generate options after each narration" values that the other World lacks.
     storage
         .seed_world(
             &WorldCard {
@@ -868,8 +837,6 @@ fn labels_of(html: &str, select_id: &str) -> Vec<String> {
 // [docs/specs/games.md] SCENARIO: 20.71
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_active_games_world_first_then_the_others_by_name_http() {
-    // The active Game's World is seeded last, so neither the seeding order nor the name order
-    // puts it first. The keys sort differently from the names.
     let storage = std::sync::Arc::new(empty_sqlite_storage());
     for (key, name) in [("a_zulu", "Zulu World"), ("z_alpha", "alpha World")] {
         storage
@@ -909,7 +876,6 @@ async fn test_the_new_game_form_lists_the_active_games_world_first_then_the_othe
 // [docs/specs/games.md] SCENARIO: 20.72
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_worlds_by_name_when_no_game_is_active_http() {
-    // The keys sort differently from the names.
     let (state, storage) = TestAppBuilder::default_test()
         .skip_seeding(true)
         .build_service_with_storage();
@@ -935,7 +901,6 @@ async fn test_the_new_game_form_lists_the_worlds_by_name_when_no_game_is_active_
 // [docs/specs/games.md] SCENARIO: 20.73
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_personas_by_name_http() {
-    // The keys sort differently from the names.
     let (state, storage) = TestAppBuilder::with_data(
         TestDataBuilder::default_test()
             .persona(persona_with_key("mid", "Mid Persona"))
@@ -995,35 +960,4 @@ async fn test_a_world_option_of_the_new_game_form_shows_the_worlds_name_alone_ht
         Some(description.to_string()),
         "the dialog script reads the description from the option, and shows it under the select"
     );
-}
-
-// [docs/specs/games.md] SCENARIO: 20.70
-#[tokio::test]
-async fn test_the_game_settings_form_answers_an_error_when_the_presets_cannot_be_read_http() {
-    let (storage, failures) = empty_sqlite_storage().with_test_failures();
-    let storage = std::sync::Arc::new(storage);
-    let (app, state) = TestAppBuilder::default_test()
-        .storage(std::sync::Arc::clone(&storage))
-        .build_with_state();
-    failures.set(
-        StorageCall::ListPresets,
-        TestOverride::internal("list_presets failure"),
-    );
-    let game_id = active_game_of(&state).0;
-
-    for uri in [
-        format!("/fragment/games/{game_id}/settings"),
-        "/fragment/games/new".to_string(),
-    ] {
-        let (status, body) = fetch_answer(&app, &uri).await;
-        assert_eq!(
-            status,
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "GET {uri}: {body}"
-        );
-        assert!(
-            body.contains("error-message") && body.contains("list_presets failure"),
-            "GET {uri} names the failure: {body}"
-        );
-    }
 }

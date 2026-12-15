@@ -254,6 +254,43 @@ fn a_swipe_state_stored_with_the_removed_story_memory_key_still_loads() {
 }
 
 #[test]
+fn the_added_rooms_of_a_swipe_stored_as_dynamic_rooms_still_load() {
+    let pool = DbPool::new(":memory:").expect("in-memory db should open");
+    let storage = Storage::new_sqlite(pool.clone());
+    let (game_id, message_id) = game_with_message(&storage, "Story", "text", "room1");
+    let with_a_dynamic_room = SWIPE_STATE_WITH_THE_OLD_KEYS.replacen(
+        r#""dynamic_rooms": {}"#,
+        r#""dynamic_rooms": {"dynamic_1700000000": {"id": "dynamic_1700000000",
+            "name": "Misty Glade", "description": "A place you have never seen before.",
+            "exits": {}}}"#,
+        1,
+    );
+    pool.conn()
+        .execute(
+            "UPDATE message_swipes SET state = ?1 WHERE message_id = ?2 AND swipe_index = 0",
+            rusqlite::params![with_a_dynamic_room, message_id as i64],
+        )
+        .expect("the state column should update");
+
+    let state = storage
+        .stories()
+        .swipe_state(
+            game_id,
+            SwipeAt {
+                message: message_id,
+                swipe: 0,
+            },
+        )
+        .expect("the state read should succeed")
+        .expect("the Swipe holds a state");
+
+    assert_eq!(
+        state.movement.added_rooms["dynamic_1700000000"].name,
+        "Misty Glade"
+    );
+}
+
+#[test]
 fn a_swipe_state_is_written_with_the_old_keys() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
     let storage = Storage::new_sqlite(pool.clone());

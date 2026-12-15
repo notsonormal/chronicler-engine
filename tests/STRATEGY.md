@@ -114,14 +114,16 @@ name a Rust identifier, a field path, or a module. **Check:** review-only.
 route. These are each success shape, and each refusal or error status that only
 this route gives. A response that a shared mechanism gives to many routes is
 stated once, not once per route. Such responses are the busy `409`, the stale
-Game `409`, a bad message `400` or `422`, `415`, `403` and a failed part `500`.
-The spec that owns a shared mechanism states it as a Property. For request
-answers, that spec is `screen.md`. One sweep scenario checks the Property. A
-sweep that claims every route checks its table against the router, as
-Scenarios 45.1 and 45.4 of `docs/specs/screen.md` do. A route that the table
-omits then fails the test. **Check:** `integration` fails when the route table of
-such a sweep differs from the router. That a route's spec leaves out the shared
-responses is review-only.
+Game `409`, the stale or deleted last Message `409`, and the no active Game
+`400`. They also cover a bad message `400` or `422`, missing-record
+`400`/`404`, `415`, `403`, storage-failure `500`, and a failed part `500`. The
+spec that owns a shared mechanism states it as a Property. For request answers, that spec is
+`screen.md`. One sweep scenario checks the Property. A sweep that claims every
+route checks its table against the router, as
+Scenarios 45.1, 45.3, 45.4, and 45.29 of `docs/specs/screen.md` do. A route
+that the table omits then fails the test. **Check:** `integration` fails when the route table of such a sweep
+differs from the router. That a route's spec leaves out the shared responses is
+review-only.
 
 **Granularity.** A scenario states one "when X, then Y" rule that the client
 observes. A new scenario needs a different response, a different state change

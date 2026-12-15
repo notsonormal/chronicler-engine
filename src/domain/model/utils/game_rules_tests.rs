@@ -72,6 +72,14 @@ fn quantifier(character_ids: &[&str], destination: Option<&str>) -> QuantifierRe
     QuantifierResult {
         present: character_ids.iter().map(|id| id.to_string()).collect(),
         destination: destination.map(str::to_string),
+        new_room_description: None,
+    }
+}
+
+fn quantifier_adding(destination: &str, description: Option<&str>) -> QuantifierResult {
+    QuantifierResult {
+        new_room_description: description.map(str::to_string),
+        ..quantifier(&[], Some(destination))
     }
 }
 
@@ -283,29 +291,57 @@ fn test_the_step_walks_into_a_room_of_the_map() {
     rule_step(&mut swipe, &quantifier(&["carla"], Some("room2")), &deps).unwrap();
 
     assert_eq!(swipe.movement.current_room_id, "room2");
-    assert!(swipe.movement.dynamic_rooms.is_empty());
+    assert!(swipe.movement.added_rooms.is_empty());
 }
 
 #[test]
 fn test_the_step_adds_a_room_the_map_does_not_know() {
     let deps = deps_with_carla("room1");
+    let mut swipe = swipe_in("room1");
 
-    for destination in ["nonexistent_room", ""] {
+    rule_step(
+        &mut swipe,
+        &quantifier_adding(
+            "Salt Lane Chandlery",
+            Some("A cramped shop that smells of tar."),
+        ),
+        &deps,
+    )
+    .unwrap();
+
+    assert_eq!(swipe.movement.current_room_id, "added_salt_lane_chandlery");
+    let added = &swipe.movement.added_rooms["added_salt_lane_chandlery"];
+    assert_eq!(added.name, "Salt Lane Chandlery");
+    assert_eq!(added.description, "A cramped shop that smells of tar.");
+}
+
+#[test]
+fn test_the_step_describes_an_added_room_the_fixed_way_when_the_answer_gives_no_description() {
+    let deps = deps_with_carla("room1");
+
+    for description in [None, Some(""), Some("  ")] {
+        let mut swipe = swipe_in("room1");
+
+        rule_step(&mut swipe, &quantifier_adding("Cellar", description), &deps).unwrap();
+
+        assert_eq!(
+            swipe.movement.added_rooms["added_cellar"].description,
+            "A place you have never seen before."
+        );
+    }
+}
+
+#[test]
+fn test_the_step_moves_nowhere_for_a_blank_destination() {
+    let deps = deps_with_carla("room1");
+
+    for destination in ["", "   "] {
         let mut swipe = swipe_in("room1");
 
         rule_step(&mut swipe, &quantifier(&[], Some(destination)), &deps).unwrap();
 
-        assert!(
-            swipe.movement.current_room_id.starts_with("dynamic_"),
-            "an unknown destination becomes a room of its own"
-        );
-        assert!(
-            swipe
-                .movement
-                .dynamic_rooms
-                .contains_key(&swipe.movement.current_room_id),
-            "the rules added the room they walked into"
-        );
+        assert_eq!(swipe.movement.current_room_id, "room1");
+        assert!(swipe.movement.added_rooms.is_empty());
     }
 }
 
@@ -313,18 +349,92 @@ fn test_the_step_adds_a_room_the_map_does_not_know() {
 fn test_the_step_uses_a_room_the_rules_added() {
     let deps = deps_with_carla("room1");
     let mut swipe = swipe_in("room1");
-    let added = Room::added("dynamic_secret", "Secret Cave", "Dark and damp.");
-    let added_id = added.id.clone();
-    swipe.movement.dynamic_rooms.insert(added_id.clone(), added);
+    let added_id = "added_secret_cave".to_string();
+    swipe.movement.added_rooms.insert(
+        added_id.clone(),
+        Room::added(added_id.clone(), "Secret Cave", "Dark and damp."),
+    );
 
     rule_step(&mut swipe, &quantifier(&[], Some(&added_id)), &deps).unwrap();
 
     assert_eq!(swipe.movement.current_room_id, added_id);
     assert_eq!(
-        swipe.movement.dynamic_rooms.len(),
+        swipe.movement.added_rooms.len(),
         1,
         "the room is used, not added again"
     );
+}
+
+#[test]
+fn test_the_step_returns_to_an_added_room_by_a_spelling_of_its_name() {
+    let deps = deps_with_carla("room1");
+    let mut swipe = swipe_in("room1");
+    rule_step(
+        &mut swipe,
+        &quantifier_adding("The Parsonage Kitchen", Some("A cold stone kitchen.")),
+        &deps,
+    )
+    .unwrap();
+    swipe.movement.current_room_id = "room1".to_string();
+
+    for spelling in [
+        "parsonage kitchen",
+        "the Parsonage Kitchen!",
+        "Parsonage-Kitchen",
+        "parsonage_kitchen",
+    ] {
+        rule_step(
+            &mut swipe,
+            &quantifier_adding(spelling, Some("A different text that nothing reads.")),
+            &deps,
+        )
+        .unwrap();
+
+        assert_eq!(
+            swipe.movement.current_room_id, "added_parsonage_kitchen",
+            "{spelling}"
+        );
+        assert_eq!(
+            swipe.movement.added_rooms.len(),
+            1,
+            "{spelling} adds no second Room"
+        );
+        assert_eq!(
+            swipe.movement.added_rooms["added_parsonage_kitchen"].description,
+            "A cold stone kitchen.",
+            "the description is written once"
+        );
+        swipe.movement.current_room_id = "room1".to_string();
+    }
+}
+
+#[test]
+fn test_the_step_walks_to_a_map_room_named_by_its_name_or_a_spelling_of_its_id() {
+    let mut map = TestMap::two_rooms("room1", "front_gates");
+    map.overworld.regions[0].rooms[1].name = "Front Gates".to_string();
+    let deps = rules_deps(map, vec![]);
+
+    for destination in ["Front Gates", "the front gates", "FRONT_GATES"] {
+        let mut swipe = swipe_in("room1");
+
+        rule_step(&mut swipe, &quantifier(&[], Some(destination)), &deps).unwrap();
+
+        assert_eq!(
+            swipe.movement.current_room_id, "front_gates",
+            "{destination}"
+        );
+        assert!(swipe.movement.added_rooms.is_empty(), "{destination}");
+    }
+}
+
+#[test]
+fn test_the_step_numbers_the_id_of_an_added_room_that_clashes() {
+    let deps = rules_deps(TestMap::two_rooms("room1", "added_cellar"), vec![]);
+    let mut swipe = swipe_in("room1");
+
+    rule_step(&mut swipe, &quantifier_adding("Cellar", None), &deps).unwrap();
+
+    assert_eq!(swipe.movement.current_room_id, "added_cellar_2");
 }
 
 #[test]
@@ -622,7 +732,7 @@ fn game_rules_event_no_movement() {
     .unwrap();
 
     assert_eq!(swipe.movement.current_room_id, "room1");
-    assert!(swipe.movement.dynamic_rooms.is_empty());
+    assert!(swipe.movement.added_rooms.is_empty());
     assert!(
         swipe.encounters.is_currently_meeting("carla"),
         "an event still updates the Characters present"
@@ -802,12 +912,12 @@ proptest! {
         prop_assert_eq!(scene, named.clone(), "the scene is what the Quantifier named");
         let known = matches!(destination, None | Some("room1") | Some("room2"));
         prop_assert_eq!(
-            swipe.movement.dynamic_rooms.is_empty(),
+            swipe.movement.added_rooms.is_empty(),
             known,
             "only a destination the map does not know adds a room"
         );
         prop_assert_eq!(
-            swipe.movement.current_room_id.starts_with("dynamic_"),
+            swipe.movement.current_room_id.starts_with("added_"),
             !known,
             "the player stands in the destination, added when unknown"
         );

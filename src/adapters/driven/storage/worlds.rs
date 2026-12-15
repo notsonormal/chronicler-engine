@@ -43,6 +43,7 @@ impl WorldBundle {
     pub fn view<'a>(&'a self, state: &'a SwipeState) -> WorldView<'a> {
         WorldView {
             room: state.room(&self.map),
+            added_rooms: &state.movement.added_rooms,
             map: &self.map,
             persona: &self.persona,
             characters: &self.characters,
@@ -151,7 +152,6 @@ impl Storage {
         now: &str,
         mode: WorldWriteMode,
     ) -> Result<i64, EngineError> {
-        // `params!` below binds the shared columns first, then `now`.
         let columns = WORLD_COLUMNS.join(", ");
         let placeholders = (1..=WORLD_COLUMNS.len())
             .map(|position| format!("?{position}"))
@@ -260,7 +260,6 @@ impl Storage {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let now = chrono::Utc::now().to_rfc3339();
-                // `params!` below binds the shared columns first, then `now`, `id`.
                 let assignments = WORLD_COLUMNS
                     .iter()
                     .map(|column| format!("{column}=?"))

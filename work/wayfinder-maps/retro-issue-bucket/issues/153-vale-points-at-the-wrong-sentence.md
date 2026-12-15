@@ -22,3 +22,7 @@ Source: `/retro` 2026-12-08, the coordinator session of issue 68 (`01a25333`, br
 - **A.** `vale_lint.py` reads Vale's JSON output and prints, under each `SentenceLength` or `Semicolon` error, the flagged text (Vale's `Match`, or the line span) with its word count.
 - **B.** The Failures block of `build.py` prints the flagged text for a Vale error.
 - **C.** Nothing: the cost is under a minute per case.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [Build: `build.py` says what failed, and `clippy` runs Vale](188-build-build-py-says-what-failed.md) builds it.

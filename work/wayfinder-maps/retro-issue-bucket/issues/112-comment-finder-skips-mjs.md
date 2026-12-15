@@ -19,3 +19,7 @@ Source: `/retro` 2026-11-09, the session of statechart-models ticket 14 and its 
 
 - **A.** Add `.mjs` and `.ts` to `UNCOMMITTED_EXTENSIONS`, and read them with the `.js` branch of `_comment_lines`. Add a test for one `.mjs` file.
 - **B.** Nothing: the comment fixer can list `.mjs` comments by hand.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [Build: the comment finder reads Python, spec tags and `.mjs` correctly](189-build-comment-finder-fixes.md) builds it.

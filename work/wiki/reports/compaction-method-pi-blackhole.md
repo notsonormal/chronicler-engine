@@ -26,3 +26,9 @@ Ten main-session compactions were replayed: five 1st compactions and five later 
 - 67 of 536 main sessions compacted. Of the 122 compactions two judges could assess, 114 (93 %) continued with no sign of lost context.
 - 65 % of the memory workers' input went to sessions that never compacted, because blackhole did not detect this repo's subagents. The memory workers cost roughly $30–70 over the 60 days.
 - Recommended on 2026-12-03 and not done: a subagent marker so blackhole skips subagent sessions, and `/blackhole cleanup` for about 1,700 leftover files in `~/.pi/agent/pi-blackhole/`. The marker fix named the `delegate` extension. On 2026-12-03, `0aebe1a9` replaced `delegate` with pi-inline-subagents, so that fix no longer applies as written (superseded).
+
+## Update, 2026-12-15: sub-agent briefs lose their end
+
+Retro ticket 150 (closed; see the [retro map](../../wayfinder-maps/retro-issue-bucket/map.md) Decisions so far) found the first sign of lost context named above, in sub-agents, with pi 1.10.0 and blackhole 0.5.20. Blackhole's summary keeps each user message only up to 256 non-stop words (`src/core/brief.ts:7`, no setting), and a sub-agent's brief is its first user message. From 2026-11-15 to 2026-12-15, 52 of 515 sub-agents compacted, and the first summary kept a median 43 % of the brief. A live trial on 2026-12-15 put the full brief back after each summary through pi's `context` event: 3 of 3 runs did every end step, against 2 of 3 with no change (both through `recall`) and 2 of 3 with the steps moved to the front.
+
+The owner kept blackhole on 2026-12-15. The fix goes into pi-inline-subagents (children only), and the roles that list their tools got `recall`. The ticket's `assets/150-compaction-trial/` holds the mechanism map, the counts and the trial kit.

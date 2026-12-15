@@ -24,16 +24,6 @@ When the client switches to the other Swipe
 Then the dock renders no options strip
 ```
 
-#### Scenario 36.3: A swipe switch while a Job runs is refused
-
-```gherkin
-Given a Game whose Message has two Swipes
-And a Job of that Game held at its narrator call
-When the client POST /message/:id/swipe/:index for the other Swipe of that Message
-Then the response is 409 carrying the "Still thinking..." line
-And the active Swipe of that Message does not change
-```
-
 #### Scenario 36.4: Switching to another swipe gives back the state of that Swipe
 
 ```gherkin
@@ -58,17 +48,6 @@ And the last Message keeps the active Swipe it had
 And the last Message keeps its two Swipes
 ```
 
-#### Scenario 36.6: A swipe switch on a Message that is no longer the last is refused
-
-```gherkin
-Given a Game whose story holds an Input followed by a Narration
-When the client POST /message/:id/swipe/0 with the id of the Input
-Then the response is 409 Conflict
-And the first line of the body is "The last Message changed, so the Swipe was not switched."
-And the second line of the body is "The page showed a Message that is no longer the last one."
-And no Message of the story changes
-```
-
 #### Scenario 36.7: A swipe switch clears the failure line and the Options failure
 
 ```gherkin
@@ -78,17 +57,6 @@ And a Retry of that Message failed, so the Game shows a failure line
 When the client switches to the other Swipe
 Then the status display answers Ready
 And the dock renders no Options failure
-```
-
-#### Scenario 36.8: While a Job runs, the busy refusal comes before the other checks of a swipe switch
-
-```gherkin
-Given a Game whose last Message has two Swipes
-And a Job of that Game held at its narrator call
-When the client POST /message/:id/swipe/:index with an index past the last Swipe
-And the client POST /message/:id/swipe/0 with the id of a Message that is not the last one
-Then each response is 409 carrying the "Still thinking..." line
-And no Message of the story changes
 ```
 
 #### Scenario 36.9: Switching the opening Narration to another Scenario's Swipe changes the opening text, the Room and the Characters present

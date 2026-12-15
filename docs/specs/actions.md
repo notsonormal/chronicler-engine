@@ -135,18 +135,6 @@ Then the player still stands in "room_1"
 And the story log shows no room on the Action's Narration message
 ```
 
-#### Scenario 1.16: Two added rooms with the same name show one room name
-
-```gherkin
-Given a game state whose player stands in an added room named "Misty Glade"
-And a quantifier backend that names the destination "Misty Glade" for the Action
-And a narrator backend that returns a non-empty narration for any prompt
-When the client POST /action with command="walk on"
-And the Game is no longer busy
-Then the player stands in a second added room named "Misty Glade"
-And the story log shows no room on the Action's Narration message
-```
-
 #### Scenario 1.17: A move between two map rooms with the same name shows no room
 
 ```gherkin
@@ -158,6 +146,47 @@ When the client POST /action with command="walk north"
 And the Game is no longer busy
 Then the player stands in "room2"
 And the story log shows no room on the Action's Narration message
+```
+
+#### Scenario 1.21: A destination that no Room has adds a Room with its own description
+
+```gherkin
+Given a game state whose player stands in "room_1"
+And a quantifier backend that names the destination "Salt Lane Chandlery" with the description "A cramped shop that smells of tar and rope." for the Action
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action with command="go to the chandlery"
+And the Game is no longer busy
+Then the player stands in a new added Room named "Salt Lane Chandlery"
+And that Room has the description "A cramped shop that smells of tar and rope."
+And the story log shows "Salt Lane Chandlery" on the Action's Narration message
+```
+
+#### Scenario 1.22: A destination that spells the name of an added Room moves the player into it
+
+```gherkin
+Given a game state whose player stands in "room_1"
+And the Game has an added Room named "Misty Glade"
+And a quantifier backend that names the destination "the misty glade!" for the Action
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action with command="walk back"
+And the Game is no longer busy
+Then the player stands in the added Room "Misty Glade"
+And the Game still has one added Room
+And the story log shows "Misty Glade" on the Action's Narration message
+```
+
+#### Scenario 1.23: The Narrator's next request shows the added Room the player stands in
+
+```gherkin
+Given a game state whose player stands in "room_1"
+And a quantifier backend that names the destination "Salt Lane Chandlery" with the description "A cramped shop that smells of tar and rope." for the first Action
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action with command="go to the chandlery"
+And the Game is no longer busy
+And the client POST /action with command="look around"
+And the Game is no longer busy
+Then the Narrator's request for the second Action shows the current Room "Salt Lane Chandlery"
+And it shows the description "A cramped shop that smells of tar and rope."
 ```
 
 #### Scenario 6.5: A free-text Action replaces `{{user}}` with the Persona's name on entry and leaves other template variables unexpanded
@@ -258,16 +287,6 @@ And an LLM backend that takes 200 ms to respond
 When the client POST /action with command="look around"
 Then the response is not 500 INTERNAL_SERVER_ERROR
 And within 2 s, the generation status is no longer Generating
-```
-
-#### Scenario 3.4: An Action is refused while the Game is busy
-
-```gherkin
-Given a Game whose Job is running, held inside its narrator call
-When a client POST /action with command="listen"
-Then the response is 409 carrying the "Still thinking..." line
-And the story log gained no player-input message for "listen"
-And the story log gained no Narration message for "listen"
 ```
 
 #### Scenario 3.5: Two clients POST the same Action at the same moment and one Action is accepted

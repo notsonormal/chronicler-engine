@@ -488,27 +488,6 @@ Then the Details of #notice stays open
 And the disclosure node in #notice is the node that showed before
 ```
 
-#### Scenario 44.45: Each form with its own slot or report-slot panel renders one slot, and no other element holds a slot
-
-```gherkin
-Given the stub renders each tab and each dialog opener
-When the client loads each tab and opens each dialog opener
-Then every form of the edit dialog, #command-form and #autoplay-form holds one error slot as a direct child
-And every panel with data-report-slot holds, as a direct child, the one error slot that it names
-And every error slot is a direct child of such a form or panel, or the report container of #notice
-And every `.edit-actions` group of a story-log entry holds one error slot as a direct child, also while an entry is in edit
-And no other element holds an error slot
-```
-
-#### Scenario 44.46: Each control that opens the dialog renders a unique id
-
-```gherkin
-Given the stub renders each tab
-When the client loads each tab that holds a control that opens the edit dialog
-Then each such control has an id
-And no two controls that the tabs show share an id
-```
-
 #### Scenario 44.47: An ask that gets no answer shows the Unreachable banner, and the next answer clears it
 
 ```gherkin

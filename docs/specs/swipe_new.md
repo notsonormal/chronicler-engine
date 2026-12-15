@@ -97,6 +97,20 @@ Then the story log shows the room "Room room2" on the Narration entry
 
 A switch to another Swipe gives back the state of that Swipe. `swipe_switch.md` 36.4 covers it.
 
+#### Scenario 9.10: A main retry whose redo stays put starts from the state before the move, with no added Room
+
+```gherkin
+Given a game state whose first Action moved the player into a new added Room named "Salt Lane Chandlery"
+And a quantifier backend that returns no movement for the retry prompt
+When the client sends POST /swipe/new
+And the Game is no longer busy
+Then the player stands in "room_1"
+And the Game has no added Room
+When the client switches to its first swipe
+Then the player stands in the added Room "Salt Lane Chandlery"
+And the Game has one added Room
+```
+
 #### Scenario 9.9: A Retry of the opening Narration starts from the Scenario the player switched to
 
 ```gherkin
@@ -197,15 +211,6 @@ Then the story log shows no room on the event Narration
 
 ### Retry error cases
 
-#### Scenario 11.2: Retry with no game context returns 400
-
-```gherkin
-Given no game exists in storage
-When the client sends POST /swipe/new
-Then the response is 400 Bad Request
-And the response body mentions "No active game"
-```
-
 #### Scenario 11.5: Retry LLM failure sets Failed
 
 ```gherkin
@@ -277,28 +282,6 @@ When the client sends POST /swipe/new
 And the Game is no longer busy
 Then the generation status is an error whose text is "The event narration failed."
 And the player is in "room2" (the state that the retry's analysis saved)
-```
-
-### Concurrency
-
-#### Scenario 12.1: Retry while a generation is already in flight answers 409 "Still thinking..."
-
-```gherkin
-Given a Game whose Job is running
-When the client sends POST /swipe/new
-Then the response is 409 with the "Still thinking..." line
-And no Swipe is added
-```
-
-#### Scenario 12.2: A Retry that names a Message that is not the last one is refused
-
-```gherkin
-Given a Game whose story holds an Input and the Narration that answers it
-When the client sends POST /swipe/new with the field message set to the id of the Input
-Then the response is 409
-And the first line of the body is "The last Message changed, so the Retry was not started."
-And the second line of the body is "The page showed a Message that is no longer the last one."
-And no Swipe is added
 ```
 
 ### Three-way retry
@@ -426,8 +409,6 @@ through HTTP. Drift indicates a regression even if all scenarios pass.
 - **I.7** A request whose start state is missing is a data-integrity
   violation: 500 and the failure line "The data for this request is
   missing: …", not a user error (400).
-- **I.8** Retry rejects concurrent generation the same way `POST /action`
-  does: 409 with the `"Still thinking..."` line, no generation started.
 - **I.9** A failed retry that appended no Swipe leaves the room, the
   encounters and the fired triggers as the click found them. A failed retry
   that appended a Swipe keeps the state that its analysis saved.

@@ -14,7 +14,7 @@ Three Agents exist. The Quantifier (`QuantifierAgent`) finds the Characters pres
 Each Agent gives one kind of result, and each kind of result has one landing:
 
 - **Before narration**: the story memory writer runs here. Its new memory entries show in the narrator call and are saved with the new Swipe. The write ahead also runs the writer.
-- **After narration**: the Quantifier runs here, after the text save and before the state update. It answers with a `QuantifierResult`, and the game rules apply it. A runner with no after-narration Agent keeps the Room and the Characters present of the previous state.
+- **After narration**: the Quantifier runs here, after the text save and before the state update. It answers with a `QuantifierResult`, and the game rules apply it. The Quantifier sees the added Rooms of the Swipe state beside the map Rooms. A runner with no after-narration Agent keeps the Room and the Characters present of the previous state.
 - **End of the Job**: the Options agent runs here and answers with an `OfferedSet`. The hook holds at most one Agent. It runs at the two gated Options sites: after a Narration and on demand.
 
 The Quantifier and the story memory writer are state writers. When one of them fails, the Job keeps its part of the previous state and continues.

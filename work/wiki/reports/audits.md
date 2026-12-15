@@ -95,7 +95,7 @@ The audits rarely cite each other. Each problem below was found by two or more a
 
 - Found by: the skills and AGENTS.md audit, the retro bucket audit, and the agent-text audit. On 2026-10-23 the owner kept the index after the skills audit. On 2026-10-25 the retro bucket audit's decision D1 kept it again, recorded as Won't do 09. On 2026-12-04 the agent-text audit measured no gain from the index, which added about 8,500 tokens to every turn.
 - Went to: commit `56415d33` (2026-12-05), which deleted the index and its four generator scripts. That commit supersedes D1.
-- On 2026-12-06: [weekly retro ticket 04](../../wayfinder-maps/weekly-retro-2026-11-04/issues/04-grilling-tooling-trial-harness-target-dirs.md) (open) still named Won't do 09 as a decision in force. [Retro ticket 136](../../wayfinder-maps/retro-issue-bucket/issues/136-index-script-ignores-help.md) lost its cause in the same commit, but it was still open.
+- On 2026-12-06: [weekly retro ticket 04](../../wayfinder-maps/weekly-retro-2026-11-04/issues/04-grilling-tooling-trial-harness-target-dirs.md) (open) still named Won't do 09 as a decision in force. [Retro ticket 136](../../wayfinder-maps/retro-issue-bucket/map.md#wont-do) lost its cause in the same commit, but it was still open.
 
 ### 2.10. The cost of the guardrail tier
 
@@ -181,7 +181,7 @@ Each record below disagreed with git or with another record, or did not exist. T
 3. Invariant tickets 01 and 06 had no answer for world-04 and llm-07, which were fixed through other records (section 2.4).
 4. [Comment ticket 06](../../wayfinder-maps/comment-audit/issues/06-grill-what-a-module-summary-says.md) asked about a rule that `56415d33` deleted. Commits `56415d33` and `dafcf56c` fixed two of the four comments in comment ticket 01.
 5. [Weekly retro ticket 04](../../wayfinder-maps/weekly-retro-2026-11-04/issues/04-grilling-tooling-trial-harness-target-dirs.md) named Won't do 09, which keeps the structure index, as a decision in force. `56415d33` deleted the index (section 2.9).
-6. [Retro ticket 136](../../wayfinder-maps/retro-issue-bucket/issues/136-index-script-ignores-help.md) was open, but its own re-check of 2026-12-05 says that its cause can no longer happen.
+6. [Retro ticket 136](../../wayfinder-maps/retro-issue-bucket/map.md#wont-do) was open, but its own re-check of 2026-12-05 says that its cause can no longer happen.
 7. The [state charts effort page](../work-streams/state-charts.md) counts 11 defect issues from the state-machine sweep. The records hold 14: the eleven, plus 08, 17, and 18.
 8. Two audits had no work record. The agent-text audit keeps its trial data (1.2 GB) in `/workspace/evalruns/`, which no record owns. The report of the architecture review exists only at `/tmp/architecture-review-20261205-2114.html`.
 
@@ -268,7 +268,7 @@ Each entry has the same fields: When, Question, Method, Found, Outcome, On 2026-
   - invariant tickets 04, 05, 07, 11, and 17 to 19
   - long-term memory ticket 21
 
-  The build slot finding went to [retro ticket 129](../../wayfinder-maps/retro-issue-bucket/issues/129-build-slot-has-no-order.md), then to [issue 54](../../issues/closed/54-test-runs-leave-the-build-slot.md) and [issue 55](../../issues/closed/55-the-build-slot-serves-its-waiters-in-order.md). Both issues closed on 2026-12-06. [Effort: build and test speed](../work-streams/build-and-test-speed.md) tells that story.
+  The build slot finding went to [retro ticket 129](../../wayfinder-maps/retro-issue-bucket/map.md#decisions-so-far), then to [issue 54](../../issues/closed/54-test-runs-leave-the-build-slot.md) and [issue 55](../../issues/closed/55-the-build-slot-serves-its-waiters-in-order.md). Both issues closed on 2026-12-06. [Effort: build and test speed](../work-streams/build-and-test-speed.md) tells that story.
 - **On 2026-12-06.** On 2026-11-29 all 15 patches still applied at `8e1f2c77`. Evidence is in `~/.local/share/chronicler-evidence/issues/40/ambition-audit/` (16 MB). The saved C4 proof (N=3) cannot reproduce the N=5 result that the report claims.
 - **Links.** Sections 2.1, 2.2, 2.3, 2.10, and 2.13.
 

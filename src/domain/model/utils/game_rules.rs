@@ -12,9 +12,13 @@ use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::trigger::Trigger;
-use crate::error::{EngineError, Result};
+use crate::domain::model::utils::added_rooms::{add_room, room_id_named};
+use crate::error::Result;
 #[cfg(feature = "diagnostics")]
-use crate::error::InternalError;
+use crate::error::{EngineError, InternalError};
+
+/// For an answer that names a new place and gives no description.
+const ADDED_ROOM_FALLBACK_DESCRIPTION: &str = "A place you have never seen before.";
 
 #[derive(Debug, Clone, Copy)]
 pub struct GameWorld<'a> {
@@ -32,8 +36,10 @@ pub struct RulesOutcome {
     pub fired: Option<EventRecord>,
 }
 
-/// `fired_trigger` must run before `apply_character_transitions`: swapping them
-/// advances `times_met` early and suppresses every first-encounter Trigger.
+/// `Err` is the contradiction of the consistency check, on the state the rules leave.
+///
+/// The Trigger reads `times_met` before the Character events advance it; swapping the
+/// two suppresses every first-encounter Trigger.
 pub fn apply(
     mut state: SwipeState,
     result: &QuantifierResult,
@@ -49,9 +55,15 @@ pub fn apply(
         .collect();
 
     if !is_event {
-        if let Some(destination) = result.destination.as_deref() {
+        let destination = result.destination.as_deref().map(str::trim);
+        if let Some(destination) = destination.filter(|destination| !destination.is_empty()) {
             let room_before = state.movement.current_room_id.clone();
-            attempt_movement(&mut state, destination, world.map);
+            attempt_movement(
+                &mut state,
+                destination,
+                result.new_room_description.as_deref(),
+                world.map,
+            );
             if state.movement.current_room_id != room_before {
                 state.movement.player_chosen_room = false;
             }
@@ -96,22 +108,20 @@ fn fired_trigger(state: &SwipeState, world: &GameWorld<'_>) -> Option<EventRecor
         })
 }
 
-fn attempt_movement(state: &mut SwipeState, destination: &str, map: &MapDef) {
-    if let Err(e) = walk(state, map, destination) {
-        tracing::debug!("Semantic walk failed for '{destination}': {e}");
-        state.add_room(map, destination, "A place you have never seen before.");
-    }
-}
-
-fn walk(state: &mut SwipeState, map: &MapDef, room_id: &str) -> Result<()> {
-    if state.room_by_id(map, room_id).is_none() {
-        return Err(EngineError::Navigation(
-            "You don't see a way to go there.".to_string(),
-        ));
-    }
-
-    state.movement.current_room_id = room_id.to_string();
-    Ok(())
+fn attempt_movement(
+    state: &mut SwipeState,
+    destination: &str,
+    new_room_description: Option<&str>,
+    map: &MapDef,
+) {
+    let room_id = room_id_named(state, map, destination).unwrap_or_else(|| {
+        let description = new_room_description
+            .map(str::trim)
+            .filter(|description| !description.is_empty())
+            .unwrap_or(ADDED_ROOM_FALLBACK_DESCRIPTION);
+        add_room(state, map, destination, description)
+    });
+    state.movement.current_room_id = room_id;
 }
 
 fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransition]) {
@@ -187,10 +197,9 @@ fn evaluate_triggers(
     results
 }
 
-/// The "last Narration after last player Input" ordering over the story is not
-/// a global invariant: `POST /history/delete` legitimately pops a trailing
-/// Narration, so a state whose last Message is an Input is a valid rest state.
-/// This check therefore omits it.
+/// The check omits the "last Narration after last player Input" ordering: `POST /history/delete`
+/// legitimately pops a trailing Narration, so a state whose last Message is an Input is a valid
+/// rest state.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn assert_state_consistency(
     state: &SwipeState,
@@ -216,7 +225,7 @@ pub(crate) fn assert_state_consistency(
 fn assert_room_exists(state: &SwipeState, map: &MapDef) -> Result<()> {
     if state.room(map).is_none() {
         return Err(EngineError::Internal(InternalError::new(format!(
-            "current_room_id '{}' not found in map or dynamic_rooms",
+            "current_room_id '{}' not found in map or added_rooms",
             state.movement.current_room_id
         ))));
     }

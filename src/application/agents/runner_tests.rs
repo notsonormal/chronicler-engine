@@ -49,6 +49,7 @@ fn test_runner_from_configs_keeps_one_agent_per_hook() {
     }];
     let world = WorldView {
         room: map.get_room_by_id("room1"),
+        added_rooms: &std::collections::HashMap::new(),
         map: &map,
         persona: &persona,
         characters: &characters,

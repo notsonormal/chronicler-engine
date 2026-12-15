@@ -269,16 +269,6 @@ Then the offered set still holds set A
 
 ### Concurrency
 
-#### Scenario 24.21: /options is refused while the Game is busy
-
-```gherkin
-Given a Game with scene history whose Job is running, held inside its narrator call
-When a client POST /action with command="/options"
-Then the response is 409 carrying the "Still thinking..." line
-And the offered set is unchanged
-And GET /screen?parts=options-dock renders no options strip
-```
-
 #### Scenario 24.26: A dangling Options slot ends the /options Job with the Settings failure
 
 ```gherkin

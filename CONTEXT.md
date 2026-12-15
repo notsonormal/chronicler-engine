@@ -33,7 +33,8 @@ A part of a World: the starting state of a new Game. It has its starting Room, i
 _Avoid_: Campaign, module
 
 **Room**:
-A place on the map of a World. A Game can add Rooms that the map of its World does not have.
+A place on the map of a World.
+A Game can add Rooms that the map of its World does not have. The Quantifier adds one when the Persona goes to a new place, and the player can add one by hand. An added Room has a name and a description, and its id is `added_` and the words of its name.
 _Avoid_: Location, area
 
 ### Persona and Characters
@@ -126,7 +127,7 @@ A condition in a World that, when a Game's state meets it, causes an event Narra
 _Avoid_: Trigger event, hook, callback
 
 **Quantifier**:
-The Agent that reads the new text of a generation and gives the Quantifier result: the Characters present and the Persona's destination, if any.
+The Agent that reads the new text of a generation and gives the Quantifier result. The result holds the Characters present and the Persona's destination, with a description when the destination is a new place.
 _Avoid_: Scorer, evaluator
 
 **Role**:

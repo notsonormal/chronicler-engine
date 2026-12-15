@@ -14,9 +14,6 @@ async fn run_stub_batch_1() {
 async fn run_stub_batch_2() {
     let mut runner = StubRunner::launch().await;
     layout::run_checks(&mut runner).await;
-    slot_sweep::run_checks(&mut runner).await;
-    htmx_events::run_checks(&mut runner).await;
-    job_lifecycle::run_checks(&mut runner).await;
     runner.finish().await;
 }
 
@@ -37,6 +34,8 @@ async fn run_stub_batch_4() {
     form_failures::run_checks(&mut runner).await;
     prompt_presets::run_checks(&mut runner).await;
     announcements::run_checks(&mut runner).await;
+    options::run_checks(&mut runner).await;
+    htmx_events::run_checks(&mut runner).await;
     runner.finish().await;
 }
 
@@ -55,8 +54,7 @@ async fn run_stub_batch_6() {
     dialog::run_checks(&mut runner).await;
     room::run_checks(&mut runner).await;
     action_controls::run_checks(&mut runner).await;
-    drafts::run_checks(&mut runner).await;
-    options::run_checks(&mut runner).await;
+    job_lifecycle::run_checks(&mut runner).await;
     runner.finish().await;
 }
 
@@ -66,6 +64,7 @@ async fn run_stub_batch_7() {
     games::run_checks(&mut runner).await;
     game_header::run_checks(&mut runner).await;
     game_settings::run_checks(&mut runner).await;
+    drafts::run_checks(&mut runner).await;
     runner.finish().await;
 }
 

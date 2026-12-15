@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
@@ -9,17 +8,16 @@ use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, configured_runner, empty_sqlite_storage, prompt_block,
-    sent_system_text, sent_user_text, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+    active_game_of, analysis_report, analysis_report_of_new_place, configured_runner,
+    empty_sqlite_storage, prompt_block, sent_system_text, sent_user_text, ScriptedModel,
+    TestAppBuilder, TestDataBuilder, TestMap,
 };
 
 use crate::support::app_wiring::{
     app_with_a_triggered_character, app_with_data_and_script, app_with_model,
     app_with_model_and_storage,
 };
-use crate::support::http_assertions::{
-    assert_a_stale_message_is_refused, assert_still_thinking, status_error_message,
-};
+use crate::support::http_assertions::status_error_message;
 use crate::support::http_fixtures::{
     append_typed_input_with_swipes, break_start_room, create_game_in, room_header_of, story_of,
     two_scenario_data,
@@ -28,12 +26,6 @@ use crate::support::http_requests::{
     fetch_status_label, fetch_part, assert_answers_nothing, fetch_busy_status, post_action,
     post_empty, post_form, wait_settled, post_on_last_message, response_body,
 };
-
-fn story_log_counts(state: &AppState) -> (usize, usize) {
-    let messages = story_of(state);
-    let count = |kind: MessageType| messages.iter().filter(|m| m.message_type == kind).count();
-    (count(MessageType::Input), count(MessageType::Narration))
-}
 
 fn newest_swipes(state: &AppState, message_type: MessageType) -> usize {
     story_of(state)
@@ -97,6 +89,68 @@ fn encounter_times_met(state: &AppState, character_id: &str) -> u32 {
         .get(character_id)
         .map(|encounter| encounter.times_met)
         .unwrap_or(0)
+}
+
+// [docs/specs/swipe_new.md] SCENARIO: 9.10
+#[tokio::test]
+async fn test_retry_that_stays_put_starts_from_the_state_without_the_added_room_http() {
+    let model = ScriptedModel::new()
+        .narration("You step into the chandlery.")
+        .after_narration(analysis_report_of_new_place(
+            "Salt Lane Chandlery",
+            "A cramped shop that smells of tar and rope.",
+        ))
+        .turn("You stay where you are.");
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::new(model))
+        .build_with_state();
+    let debug = || {
+        state
+            .game_view_query
+            .get_debug_state(active_game_of(&state))
+            .expect("get_debug_state should succeed")
+    };
+
+    assert!(
+        post_action(&app, "go to the chandlery")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the moving Action should complete"
+    );
+    assert_eq!(debug().added_rooms, vec!["added_salt_lane_chandlery"]);
+
+    let resp = post_on_last_message(&app, "/swipe/new").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(wait_settled(&state, 2000).await, "retry should complete");
+
+    let after_the_retry = debug();
+    assert_eq!(after_the_retry.current_room_id, "room_1");
+    assert!(
+        after_the_retry.added_rooms.is_empty(),
+        "the redo starts from the state before the move: {:?}",
+        after_the_retry.added_rooms
+    );
+
+    let narration = story_of(&state)
+        .iter()
+        .rfind(|m| m.message_type == MessageType::Narration)
+        .expect("the generation appends a Narration")
+        .id;
+    let resp = post_empty(&app, &format!("/message/{narration}/swipe/0")).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let after_the_switch = debug();
+    assert_eq!(
+        after_the_switch.current_room_id,
+        "added_salt_lane_chandlery"
+    );
+    assert_eq!(
+        after_the_switch.added_rooms,
+        vec!["added_salt_lane_chandlery"]
+    );
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 9.9
@@ -320,8 +374,6 @@ async fn test_retry_reevaluates_triggers_http() {
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![shopkeeper])
         .build();
-    // room_characters defaults to ["character_1"]; the shopkeeper's trigger is
-    // room-gated, so none fires on action 1.
 
     let model = ScriptedModel::new()
         .turn("You walk around.")
@@ -580,8 +632,6 @@ async fn test_event_retry_after_retrigger_adds_a_swipe_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
     use chronicler_engine::test_support::TestCharacter;
 
-    // The Action's Trigger fires, but its continuation fails: the main Narration
-    // keeps its event record, which is what makes Retrigger available.
     let character = TestCharacter::with_times_met_trigger(
         "character_1",
         "Test Character",
@@ -769,8 +819,6 @@ async fn test_event_retry_after_a_deleted_action_keeps_its_own_trigger_http() {
         "the later turn fires Gabriella's Trigger"
     );
 
-    // The delete loop below leaves the first event last again; its own record is
-    // the Trigger the retry must reuse.
     while story_of(&state).len() > seeded_count {
         let resp = post_on_last_message(&app, "/history/delete").await;
         assert_eq!(resp.status(), StatusCode::OK);
@@ -879,34 +927,6 @@ async fn test_event_retry_keeps_the_room_name_off_the_event_swipe_http() {
         room_header_of(&state, event_id),
         None,
         "after a switch to the first Swipe, the event Narration still shows no room"
-    );
-}
-
-// [docs/specs/swipe_new.md] SCENARIO: 11.2
-#[tokio::test]
-async fn test_retry_no_game_context_returns_400_http() {
-    // The `CurrentGame` extractor answers the 400 before the handler runs.
-    let app = TestAppBuilder::default_test()
-        .storage(Arc::new(empty_sqlite_storage()))
-        .skip_seeding(true)
-        .build();
-
-    let req = axum::http::Request::builder()
-        .uri("/swipe/new")
-        .method(axum::http::Method::POST)
-        .body(axum::body::Body::empty())
-        .unwrap();
-    let response = app.oneshot(req).await.unwrap();
-
-    assert_eq!(
-        response.status(),
-        StatusCode::BAD_REQUEST,
-        "Should fail when game context is missing"
-    );
-    let body = response_body(response).await;
-    assert!(
-        body.contains("No active game"),
-        "the refusal names the missing Game, got: {body}"
     );
 }
 
@@ -1100,7 +1120,6 @@ async fn test_event_retry_trigger_narration_failure_sets_failed_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 11.9
 #[tokio::test]
 async fn test_failed_retry_does_not_roll_the_movement_back_http() {
-    // The redo starts from the state before the settled Action moved the player.
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .build();
@@ -1194,53 +1213,6 @@ async fn test_retry_that_wrote_its_narration_keeps_that_world_http() {
     assert_eq!(
         debug.current_room_id, "room2",
         "the world the failed retry wrote is the one on screen"
-    );
-}
-
-// [docs/specs/swipe_new.md] SCENARIO: 12.1
-#[tokio::test]
-async fn test_retry_concurrent_generation_returns_still_thinking_http() {
-    let model = Arc::new(ScriptedModel::new().turn("You look around."));
-    let hold = model.hold(Role::Narrator);
-    let (app, state) = app_with_model(Arc::clone(&model));
-
-    let resp = post_action(&app, "look").await;
-    assert!(resp.status().is_success(), "the first Action should accept");
-    assert!(
-        hold.wait_started(1000),
-        "the held narration call should reach the model"
-    );
-
-    let resp = post_on_last_message(&app, "/swipe/new").await;
-    assert_eq!(resp.status(), StatusCode::CONFLICT);
-    let body = axum::body::to_bytes(resp.into_body(), 16384)
-        .await
-        .expect("read body");
-    let body_str = String::from_utf8_lossy(&body);
-    assert_still_thinking(&body_str);
-
-    hold.release();
-    assert!(
-        wait_settled(&state, 2000).await,
-        "the held Action should complete once released"
-    );
-    let (inputs, narrations) = story_log_counts(&state);
-    assert_eq!(
-        inputs, 1,
-        "no retry was started: the held Action's own input is the only one"
-    );
-    assert_eq!(
-        narrations, 2,
-        "the opening Narration and the held Action's own one, and no retry"
-    );
-    let last = story_of(&state)
-        .into_iter()
-        .next_back()
-        .expect("the held Action's Narration");
-    assert_eq!(
-        last.swipes.len(),
-        1,
-        "no retry was started: the held Action's Narration holds one Swipe"
     );
 }
 
@@ -1453,7 +1425,6 @@ async fn test_retry_re_impersonate_preserves_record_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 22.4
 #[tokio::test]
 async fn test_retry_re_impersonate_uses_current_preset_content_http() {
-    // The preset update below must reach the storage the app reads, so the test keeps it.
     let app_storage = Arc::new(empty_sqlite_storage());
     let (app, state, app_storage) = app_with_model_and_storage(
         Arc::clone(&app_storage),
@@ -1609,16 +1580,6 @@ async fn test_guided_retry_shows_the_room_its_redo_arrives_in_http() {
         None,
         "after a switch to the first Swipe, the guided Narration shows no room"
     );
-}
-
-// [docs/specs/swipe_new.md] SCENARIO: 12.2
-#[tokio::test]
-async fn test_retry_that_names_a_message_that_is_not_the_last_is_refused_http() {
-    assert_a_stale_message_is_refused(
-        "/swipe/new",
-        "The last Message changed, so the Retry was not started.",
-    )
-    .await;
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 22.7

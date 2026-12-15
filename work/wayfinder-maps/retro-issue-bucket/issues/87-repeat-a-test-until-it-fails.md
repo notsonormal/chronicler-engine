@@ -39,3 +39,7 @@ How should a repeat run work, and when must a gate use it?
 - **known** The browser step took 332.6 s, against 171 s and 181 s for the same tier earlier that night. `uptime` right after it showed load averages of 11.22, 12.06 and 7.66. Other agents were building.
 - **known** The coordinator wrote one more hand loop: `test-pattern run_options_checks --test-target browser` 3 times (3 of 3 passed), then the browser tier once (50 of 50, 191 s, `logs/build_20261207_002911_2880972.log`).
 - **inferred** This is the browser-tier form of the 2026-11-08 case: a fixed wait that is long enough on an idle machine and too short under load.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [Build: `build.py` says what failed, and `clippy` runs Vale](188-build-build-py-says-what-failed.md) builds it.

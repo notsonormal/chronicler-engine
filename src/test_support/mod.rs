@@ -20,6 +20,9 @@ pub use context::{
 pub use fixtures::*;
 pub use http::{assert_answers_nothing, body_text};
 pub use prompt_scene::{prompt_preset, TestPromptScene};
-pub use scripted_model::{analysis_report, ModelCall, ModelHold, ScriptedModel, STRAY_CALL_MARKER};
+pub use scripted_model::{
+    analysis_report, analysis_report_of_new_place, ModelCall, ModelHold, ScriptedModel,
+    STRAY_CALL_MARKER,
+};
 pub use test_app_builder::TestAppBuilder;
 pub use test_data_builder::{TestData, TestDataBuilder};

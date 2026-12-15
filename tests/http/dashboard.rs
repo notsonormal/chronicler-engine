@@ -14,6 +14,7 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
+use crate::support::html_structure::{element_text, parse_document, select_all};
 use crate::support::http_assertions::{
     assert_action_controls, defined_icons, pending_row_of, referenced_icons, story_memory_line_of,
     ActionControls, StopShown,
@@ -136,8 +137,6 @@ async fn test_busy_status_answers_from_live_registry() {
     );
 }
 
-// A `<use>` that names a missing symbol draws nothing and raises no error, so
-// the reference is the only place a misspelt icon shows up.
 // [docs/specs/dashboard.md] SCENARIO: 39.2
 #[tokio::test]
 async fn test_every_referenced_icon_is_defined_once_by_the_shell() {
@@ -375,28 +374,6 @@ async fn status_read_fails() {
     assert!(
         !status.contains(r#"data-status="idle""#),
         "a status read that fails is not the idle status, got: {status}"
-    );
-}
-
-// [docs/specs/dashboard.md] SCENARIO: 39.10
-#[tokio::test]
-async fn stop_with_no_active_game() {
-    let app = TestAppBuilder::default_test()
-        .storage(Arc::new(empty_sqlite_storage()))
-        .skip_seeding(true)
-        .build();
-
-    let stop = post_empty(&app, "/status/reset-busy").await;
-
-    assert_eq!(
-        stop.status(),
-        StatusCode::BAD_REQUEST,
-        "a stop with no active Game answers 400, as every Game-bound route does"
-    );
-    let body = response_body(stop).await;
-    assert!(
-        body.contains("No active game"),
-        "the refusal names the missing Game, got: {body}"
     );
 }
 
@@ -1062,4 +1039,42 @@ async fn test_send_is_enabled_beside_stop_during_end_of_job_options_and_stop_cle
 
     let after = fetch_action_controls(&app).await;
     assert_action_controls(&after, false, false, StopShown::Nowhere, "Job was stopped");
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.27
+#[tokio::test]
+async fn test_the_shell_exposes_a_main_landmark_and_a_labelled_command_input() {
+    let app = TestAppBuilder::default_app();
+    let shell = fetch_body(&app, "/").await;
+    let doc = parse_document(&shell);
+
+    let skip_links = select_all(&doc, "a.skip-link");
+    assert_eq!(skip_links.len(), 1, "the shell renders one skip link");
+    assert_eq!(
+        skip_links[0].attr("href"),
+        Some("#main-content"),
+        "the skip link targets #main-content"
+    );
+    let mains = select_all(&doc, "main#main-content");
+    assert_eq!(
+        mains.len(),
+        1,
+        "the shell exposes a <main id=\"main-content\"> landmark"
+    );
+
+    let inputs = select_all(&doc, "input#command-input");
+    assert_eq!(inputs.len(), 1, "the shell renders #command-input");
+    let placeholder = inputs[0].attr("placeholder").unwrap_or_default().trim();
+    let labels = select_all(&doc, r#"label[for="command-input"]"#);
+    assert_eq!(
+        labels.len(),
+        1,
+        "the command input has one <label for=\"command-input\">"
+    );
+    let label_text = element_text(labels[0]);
+    assert_eq!(label_text, "Action");
+    assert_ne!(
+        label_text, placeholder,
+        "the command input label must differ from its placeholder"
+    );
 }

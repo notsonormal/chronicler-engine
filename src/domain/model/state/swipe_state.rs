@@ -8,6 +8,7 @@ use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::trigger::Encounters;
+use crate::domain::model::utils::added_rooms::add_room;
 use super::movement::{
     ChosenRoom, MovementState, RoomChoice, ROOM_DESCRIPTION_MAX_CHARS, ROOM_NAME_MAX_CHARS,
 };
@@ -52,15 +53,7 @@ impl SwipeState {
 
     pub fn room_by_id<'a>(&'a self, map: &'a MapDef, room_id: &str) -> Option<&'a Room> {
         map.get_room_by_id(room_id)
-            .or_else(|| self.movement.dynamic_rooms.get(room_id))
-    }
-
-    pub fn add_room(&mut self, map: &MapDef, name: &str, description: &str) -> String {
-        let id = self.movement.next_added_room_id(map);
-        let room = Room::added(id.clone(), name, description);
-        self.movement.current_room_id = id.clone();
-        self.movement.dynamic_rooms.insert(id.clone(), room);
-        id
+            .or_else(|| self.movement.added_rooms.get(room_id))
     }
 
     pub fn apply_room_choice(
@@ -92,7 +85,8 @@ impl SwipeState {
                         "Room description must be {ROOM_DESCRIPTION_MAX_CHARS} characters or fewer"
                     ));
                 }
-                self.add_room(map, name, description);
+                let room_id = add_room(self, map, name, description);
+                self.movement.current_room_id = room_id;
             }
         }
         self.movement.player_chosen_room = true;
@@ -102,7 +96,7 @@ impl SwipeState {
     pub fn apply_chosen_room(&mut self, chosen: &ChosenRoom) {
         if let Some(room) = &chosen.added_room {
             self.movement
-                .dynamic_rooms
+                .added_rooms
                 .insert(chosen.room_id.clone(), room.clone());
         }
         self.movement.current_room_id = chosen.room_id.clone();

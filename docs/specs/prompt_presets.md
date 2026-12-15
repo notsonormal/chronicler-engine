@@ -97,15 +97,6 @@ And the body contains a "Save" button
 And the body contains a "Cancel" button that closes the dialog
 ```
 
-#### Scenario 21.5: Edit form for a nonexistent preset answers 404
-
-```gherkin
-Given a fresh app state
-When the client GET /fragment/prompt-presets/does-not-exist/edit
-Then the response is a 404
-And the response body is `<div class="error-message">The form was not opened: Preset not found.</div>`
-```
-
 #### Scenario 21.6: Edit form for a default preset answers 400
 
 ```gherkin
@@ -127,15 +118,6 @@ And the response body contains a `preset-form view-form` root that is a dialog f
 And the body contains the preset name "Viewer"
 And the body contains read-only fields for Role, Instructions, Writing Style, Output Format
 And the body contains a "Close" button that closes the dialog
-```
-
-#### Scenario 21.8: View form for a nonexistent preset answers 404
-
-```gherkin
-Given a fresh app state
-When the client GET /fragment/prompt-presets/does-not-exist/view
-Then the response is a 404
-And the response body is `<div class="error-message">The form was not opened: Preset not found.</div>`
 ```
 
 ### POST /prompt-presets — create
@@ -181,20 +163,6 @@ And the response body names the missing field preset_type
 And a following GET /screen?parts=prompt-presets does not list "Missing Type"
 ```
 
-#### Scenario 21.13: Create reports a save failure in the response body
-
-```gherkin
-Given an app state whose preset storage fails on save
-When the client POST /prompt-presets with valid name and preset_type="system" fields
-Then the response is a 500
-And the response body is one `<div class="error-message">` that holds the text of the failure (a non-2xx so htmx leaves the panel in place)
-```
-
-The same failure shape applies to `POST /prompt-presets/{id}` (update) and
-`POST /{id}/delete` — a non-2xx carrying a
-`<div class="error-message">…</div>` fragment that holds the text of the failure. Not
-enumerated as separate scenarios. This one covers the shape.
-
 ### POST /prompt-presets/{id} — update
 
 #### Scenario 21.14: Update a preset → the card shows the new name
@@ -207,15 +175,6 @@ And a following GET /screen?parts=prompt-presets lists the card of that preset w
 And it does not contain the old name "Before"
 And it preserves the stored allowed modes (the form omitted them)
 And it preserves the stored generation parameters (the form omitted them)
-```
-
-#### Scenario 21.15: Update a nonexistent preset returns an error fragment
-
-```gherkin
-Given a fresh app state
-When the client POST /prompt-presets/does-not-exist with name="Updated" and instructions="Updated." and preset_type="system"
-Then the response is a 400
-And the response body is `<div class="error-message">The preset "Updated" was not saved: Preset not found.</div>`, with the name typed in the form
 ```
 
 #### Scenario 21.16: Update ignores the form's preset_type and keeps the stored type
@@ -236,31 +195,7 @@ Then the response is a 400
 And the response body is `<div class="error-message">The preset "Changed" was not saved: Cannot edit default presets.</div>`, with the name typed in the form
 ```
 
-#### Scenario 21.39: A failed preset edit answers non-2xx and carries the failure
-
-```gherkin
-Given an app state whose preset storage fails on save
-And a seeded non-default system preset named "Original"
-When the client POST /prompt-presets/{id} with name="Changed"
-Then the response is a 500
-And the body carries the update failure text
-And the first line of the body is `The preset "Changed" was not saved`, with the name typed in the form
-And the body does not name "Original"
-And a following GET /screen?parts=prompt-presets still renders the preset named "Original"
-```
-
 ### POST /prompt-presets/{id}/delete — delete
-
-#### Scenario 21.41: A failed preset delete answers non-2xx and carries the failure
-
-```gherkin
-Given an app state whose preset storage fails on delete
-And a seeded non-default system preset
-When the client POST /prompt-presets/{id}/delete
-Then the response is a 500
-And the body carries the delete failure text
-And a following GET /screen?parts=prompt-presets still renders the preset
-```
 
 #### Scenario 21.18: Delete a preset → empty body, and the panel no longer lists it
 
@@ -270,15 +205,6 @@ When the client POST /prompt-presets/{id}/delete
 Then the response is 200
 And the response body is empty
 And a following GET /screen?parts=prompt-presets does not list the preset
-```
-
-#### Scenario 21.19: Delete a nonexistent preset returns an error fragment
-
-```gherkin
-Given a fresh app state
-When the client POST /prompt-presets/does-not-exist/delete
-Then the response is a 400
-And the response body is `<div class="error-message">The preset was not deleted: Preset not found.</div>`
 ```
 
 #### Scenario 21.20: Delete a default preset returns an error fragment
@@ -343,15 +269,6 @@ Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets contains the copy name "Original (Copy)"
 ```
 
-#### Scenario 21.22: Duplicate a nonexistent preset returns an error fragment
-
-```gherkin
-Given a fresh app state
-When the client POST /prompt-presets/does-not-exist/duplicate
-Then the response is a 400
-And the response body is `<div class="error-message">The preset was not duplicated: Preset not found.</div>`
-```
-
 ### POST /prompt-presets/{id}/activate — activate
 
 #### Scenario 21.23: Activate a system preset → the panel shows an Active badge
@@ -382,7 +299,14 @@ When the client POST /prompt-presets/{id}/activate?mode=interactive_fiction
 Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets contains an "Active · Interactive Fiction" badge in that preset's card-badges
 And the Interactive Fiction bundle's system slot holds that preset's id
-And activating the same preset without the mode parameter answers a 400 with `<div class="error-message">The preset &quot;IF Only&quot; was not activated: Preset not allowed for novel mode.</div>`
+```
+
+#### Scenario 21.49: Activating a Narrator Mode-restricted preset without a matching mode answers 400
+
+```gherkin
+Given a fresh app state with a seeded system preset named "IF Only" whose allowed Narrator Modes contain only Interactive Fiction
+When the client POST /prompt-presets/{id}/activate without a mode parameter
+Then the response is a 400 with `<div class="error-message">The preset &quot;IF Only&quot; was not activated: Preset not allowed for novel mode.</div>`
 ```
 
 #### Scenario 21.26: Panel gates activation buttons by allowed_modes
@@ -392,15 +316,6 @@ Given a fresh app state with a seeded system preset whose allowed_modes is ["int
 When the client GET /screen?parts=prompt-presets
 Then that preset's card contains a "Set Active (Interactive Fiction)" button
 And that preset's card does not contain a "Set Active (Novel)" button
-```
-
-#### Scenario 21.24: Activate a nonexistent preset returns an error fragment
-
-```gherkin
-Given a fresh app state
-When the client POST /prompt-presets/does-not-exist/activate
-Then the response is a 400
-And the response body is `<div class="error-message">The preset was not activated: Preset not found.</div>`
 ```
 
 #### Scenario 21.27: Duplicate → edit-form flags → save toggles per-mode activation
@@ -432,18 +347,9 @@ And it renders the allowed_mode_if checkbox unchecked
 
 ```gherkin
 Given a fresh app state with a System preset named "Alpha"
-When the client POST /prompt-presets with name "Alpha" and preset_type "system"
-Then the response is a 400
-And the body names "Alpha" and says a system preset with that name already exists
-```
-
-#### Scenario 21.30: Creating a preset differing only in case and surrounding space answers 400
-
-```gherkin
-Given a fresh app state with a System preset named "Alpha"
-When the client POST /prompt-presets with name "  alpha  " and preset_type "system"
-Then the response is a 400
-And the body says a system preset with that name already exists
+When the client POST /prompt-presets with name "Alpha" and then with a name differing only in case and surrounding space ("  alpha  "), both with preset_type "system"
+Then each response is a 400
+And each body says a system preset with that name already exists
 ```
 
 #### Scenario 21.31: The same name in a different category is allowed

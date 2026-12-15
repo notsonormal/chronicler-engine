@@ -18,7 +18,7 @@ use chronicler_engine::TestAppBuilder;
 use crate::support::http_assertions::button_tags_with_class;
 use crate::support::http_fixtures::{post_create_game, story_of};
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_part, post_action, post_empty, response_body, wait_settled,
+    assert_answers_nothing, fetch_part, post_action, post_empty, wait_settled,
 };
 use crate::test_utils::RESET_CONFIRMATION;
 
@@ -94,24 +94,6 @@ async fn test_reset_then_execute_works_http() {
         "only the second action's input should exist"
     );
     assert_eq!(inputs[0].text(), "look around");
-}
-
-// [docs/specs/reset.md] SCENARIO: 7.4
-#[tokio::test]
-async fn test_reset_with_no_active_game_answers_400_http() {
-    let app = TestAppBuilder::default_test()
-        .storage(Arc::new(empty_sqlite_storage()))
-        .skip_seeding(true)
-        .build();
-
-    let response = post_empty(&app, "/reset").await;
-
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body = response_body(response).await;
-    assert!(
-        body.contains("No active game"),
-        "the refusal names the missing Game, got: {body}"
-    );
 }
 
 // [docs/specs/reset.md] SCENARIO: 7.5

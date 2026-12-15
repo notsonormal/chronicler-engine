@@ -28,3 +28,7 @@ Should `comment_finder.py` distinguish real Python docstrings from ordinary trip
 ## More evidence (2026-12-14, `test-suite-lean` coordinator session `01a27189` and its sub-agents)
 
 - The integration comment pass: 29 of 1,050 lines the finder reported were string-literal content, not comments (`scripts/tests/test_validate_feature_spec.py` 16, `tests/browser/stub/layout.rs` 8, `tests/infrastructure/guardrails/structure_tests.rs` 4). Parallel comment-fixer sub-agents counted them differently (9 excluded against 2 kept), so the totals needed reconciling.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [Build: the comment finder reads Python, spec tags and `.mjs` correctly](189-build-comment-finder-fixes.md) builds it.

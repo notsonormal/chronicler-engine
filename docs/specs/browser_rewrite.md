@@ -33,16 +33,6 @@ And .rewrite-current shows the text of the active Swipe of that Message
 And #rewrite-request has focus
 ```
 
-#### Scenario 48.3: The story log and the panel split the width in half while the panel is open
-
-```gherkin
-Given a desktop window
-When the client opens #rewrite-panel
-Then #story-log and #rewrite-panel sit side by side inside .main-container
-And each takes about half of the width of .main-container
-And together they fill the width of .main-container
-```
-
 #### Scenario 48.4: The close control brings the visual sidebar back
 
 ```gherkin

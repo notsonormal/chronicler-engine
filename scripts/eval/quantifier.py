@@ -26,9 +26,11 @@ same fixture, so the copy stays matched to the engine. The JSON error text is se
 the fixture; the copy matches only whether there is one.
 
 The criteria score a reading against a frozen label with issue 73's rule
-(``score.py`` of ``issue-73/quantifier/`` in the evidence folder): a destination that is
-a map Room other than the current one is a move to it, the current Room or no
-destination is a stay, and any other destination is a move off the map. A label marked
+(``score.py`` of ``issue-73/quantifier/`` in the evidence folder), with the Room lookup of
+the engine (``added_rooms.rs``): a destination names the Room of the request's list whose
+id it is, else whose name or id it spells the same (``name_key``). A destination that names a Room other
+than the current one is a move to it, one that names the current Room, a blank one and no
+destination are a stay, and any other destination is a move off the map. A label marked
 ambiguous accepts each reading it lists. An invalid answer counts as wrong, as issue 73
 counted it, so the shares stay comparable with its tables.
 """
@@ -37,6 +39,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from typing import NamedTuple
 
 FENCE_START = "```json"
@@ -47,7 +50,7 @@ MOVEMENT_TYPES = {"entering": "Entering", "leaving": "Leaving"}
 CHARACTERS_FIELD = "characters_present"
 CHARACTERS_ALIAS = "npcs_in_room"
 MOVEMENT_FIELD = "movement"
-MOVEMENT_FIELDS = ("type", "destination")
+MOVEMENT_FIELDS = ("type", "destination", "new_room_description")
 # Rust's `trim` and the regex crate's `\s` take the Unicode White_Space set. Python's `\s`
 # and `strip()` take more (U+001C to U+001F), so the set is spelled out.
 RUST_WHITESPACE = (
@@ -65,6 +68,7 @@ class Reading(NamedTuple):
     character_ids: list
     movement_type: str | None
     destination: str | None
+    new_room_description: str | None
     json_error: str | None
     refused: bool
 
@@ -119,7 +123,6 @@ def refuse_constant(name):
 
 
 def struct_fields(pairs, fields, aliases=None):
-    """The known fields of a serde struct read from an object; unknown keys are ignored."""
     aliases = aliases or {}
     found = {}
     for key, value in pairs:
@@ -188,17 +191,18 @@ def read_answer(text, known_character_ids):
     report, json_error = parse_room_report(trimmed)
     if report is not None:
         characters, movement = report
-        movement_type, destination = movement or (None, None)
+        movement_type, destination, new_room_description = movement or (None, None, None)
         return Reading(
             [cid for cid in characters if cid in known_character_ids],
             MOVEMENT_TYPES.get(movement_type.lower()) if movement_type else None,
             destination,
+            new_room_description,
             None,
             False,
         )
     lowered = trimmed.lower()
     found = [cid for cid in known_character_ids if cid.lower() in lowered]
-    return Reading(found, None, None, json_error, not found)
+    return Reading(found, None, None, None, json_error, not found)
 
 
 ROOM_PATTERN = re.compile(r'<Room id="([^"]+)" name="([^"]+)"/>')
@@ -222,6 +226,34 @@ def map_of_request(system_text, user_text):
     }
 
 
+APOSTROPHES = "'\u2019"
+
+
+def name_key(name):
+    """The engine's ``name_key`` (``added_rooms.rs``); both read ``added_room_name_keys.jsonl``."""
+    kept = "".join(
+        character if unicodedata.category(character)[0] in "LN" else " "
+        for character in name.lower()
+        if character not in APOSTROPHES and unicodedata.category(character)[0] != "M"
+    )
+    words = kept.split()
+    if len(words) > 1 and words[0] == "the":
+        words = words[1:]
+    return " ".join(words)
+
+
+def named_room(rooms, destination):
+    if destination in rooms:
+        return destination
+    key = name_key(destination)
+    if not key:
+        return None
+    return next(
+        (room_id for room_id, name in rooms.items() if key in (name_key(name), name_key(room_id))),
+        None,
+    )
+
+
 def room_of(quantifier_map, reading):
     destination = reading.destination
     rooms = quantifier_map["rooms"]
@@ -229,11 +261,13 @@ def room_of(quantifier_map, reading):
     current_id = next(
         (room_id for room_id, name in rooms.items() if name == current_name), current_name
     )
-    if destination is None:
+    if destination is None or not destination.strip():
         return STAY
-    if destination in rooms:
-        return STAY if destination == current_id else destination
-    if destination.strip().lower() in (current_name.lower(), current_id.lower()):
+    destination = destination.strip()
+    named = named_room(rooms, destination)
+    if named is not None:
+        return STAY if named == current_id else named
+    if name_key(destination) in (name_key(current_name), name_key(current_id)):
         return STAY
     return OFF_MAP
 

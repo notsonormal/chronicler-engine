@@ -17,3 +17,7 @@ Should `.agents/skills/chronicler-comment-fixer/SKILL.md` §Carve-outs list the 
 ## More evidence (2026-12-14, `test-suite-lean` coordinator session `01a27189` and its sub-agents)
 
 - Ticket 12: `enum PageUse` in `tests/browser/stub/support.rs` carries variant docs only because `check_enum_variant_docs` forces them; the cleaner shape is a `/// [TRIVIAL_ENUM]` marker with no variant docs. The enum doc scope question here covers `tests/` as well as `src/`.
+
+## Comments
+
+- 2026-12-15: the owner chose a fix; [Build: the comment finder reads Python, spec tags and `.mjs` correctly](189-build-comment-finder-fixes.md) builds it.

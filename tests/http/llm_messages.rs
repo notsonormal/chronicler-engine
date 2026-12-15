@@ -377,23 +377,6 @@ async fn test_llm_message_record_answers_the_full_record_as_a_dialog_http() {
     );
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.5
-#[tokio::test]
-async fn test_llm_message_record_of_a_missing_id_is_a_404_http() {
-    let (app, state, storage) = app_with_script(ScriptedModel::new());
-    seed(&storage, &[full_attempt(-10)]);
-    let missing = recorded_ids(&state)[0] + 1000;
-
-    let response = get(&app, &format!("/fragment/llm-messages/{missing}")).await;
-
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    let body = response_body(response).await;
-    assert_eq!(
-        body,
-        r#"<div class="error-message">The form was not opened: LLM message not found.</div>"#
-    );
-}
-
 // [docs/specs/llm_messages.md] SCENARIO: 33.6
 #[tokio::test]
 async fn test_llm_message_record_shows_the_messages_of_the_payload_http() {

@@ -61,7 +61,7 @@ impl Tail {
             return None;
         }
         let room_id = state.movement.current_room_id.clone();
-        let added_room = state.movement.dynamic_rooms.get(&room_id).cloned();
+        let added_room = state.movement.added_rooms.get(&room_id).cloned();
         Some(ChosenRoom {
             room_id,
             added_room,
