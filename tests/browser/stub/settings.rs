@@ -103,7 +103,7 @@ async fn check_add_and_edit_open_the_connection_form_in_the_dialog(
         .click(None)
         .await
         .unwrap();
-    wait_until_hidden(&page, "#edit-dialog", Duration::from_secs(5)).await;
+    wait_until_dialog_closed(&page, "Cancel closes the dialog").await;
     assert!(
         wait_for_count(&page, "#edit-dialog-body > *", 0).await,
         "closing the dialog empties its body"
@@ -138,7 +138,7 @@ async fn check_add_and_edit_open_the_connection_form_in_the_dialog(
         .click(None)
         .await
         .unwrap();
-    wait_until_hidden(&page, "#edit-dialog", Duration::from_secs(5)).await;
+    wait_until_dialog_closed(&page, "Cancel closes the dialog").await;
 }
 
 // [docs/specs/browser_settings.md] SCENARIO: 40.3
@@ -167,7 +167,7 @@ async fn check_opening_and_closing_the_connection_dialog_keeps_keyboard_focus_wh
         .click(None)
         .await
         .unwrap();
-    wait_until_hidden(&page, "#edit-dialog", Duration::from_secs(5)).await;
+    wait_until_dialog_closed(&page, "Cancel closes the dialog").await;
     assert!(
         wait_until_focused(&page, edit, Duration::from_secs(2)).await,
         "Cancel must land focus on the control that opened the dialog, not on the page body"
